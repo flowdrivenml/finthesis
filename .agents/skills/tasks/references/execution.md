@@ -68,6 +68,56 @@ Keep tightly coupled changes together.
 Use sequential execution when parallelism would introduce unnecessary
 coordination, conflicting modifications, or resource contention.
 
+### 4.1 Dependency-Driven Scheduling
+
+Schedule authorized tasks according to their dependency graph.
+
+Determine effective concurrency from configured agent limits,
+available execution capacity, explicit worker limits and task
+independence.
+
+- Dispatch eligible independent tasks concurrently.
+- Reevaluate eligibility whenever a prerequisite completes.
+- Reuse available worker capacity without waiting for unrelated tasks.
+- Continue independent work when another task is blocked.
+- Serialize only genuine dependencies, conflicting modifications
+  and incompatible shared-resource operations.
+- Establish shared contracts before dispatching dependent tasks.
+- Preserve isolated worktrees and explicit modification ownership.
+- Avoid redundant repository-wide discovery by individual workers.
+
+Workers receive only relevant task specifications, architectural
+references, constraints and verification responsibilities.
+
+### 4.2 Verification Efficiency
+
+Workers execute verification appropriate to their assigned changes.
+
+The coordinator:
+
+- Consolidates overlapping verification requirements.
+- Reuses valid verification evidence for unchanged inputs.
+- Avoids redundant environment provisioning and full-suite execution.
+- Executes required combined verification against the integrated tree.
+- Repeats affected checks when integration invalidates earlier evidence.
+- Preserves mandatory repository verification requirements.
+
+Do not weaken verification, isolation, reproducibility or acceptance
+criteria to increase concurrency.
+
+### 4.3 Utilization Reporting
+
+Report concisely:
+
+- Tasks completed and ROADMAP capabilities affected.
+- Peak concurrent worker count when observable.
+- Material serialization constraints.
+- Remaining blocked work.
+- Verification and integration outcomes.
+- Execution timings when available.
+
+Do not invent utilization or performance measurements.
+
 ## 5. Coordinator Responsibilities
 
 For coordinated assignments, the primary agent acts as coordinator.

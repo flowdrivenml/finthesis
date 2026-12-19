@@ -106,6 +106,80 @@ Do not introduce artificial sequencing between independent tasks.
 Missing dependencies must be identified rather than silently added
 to the implementation scope.
 
+## 5.1 Parallel Capability Selection
+
+For ROADMAP-driven planning, inspect the current implementation state,
+completed assignments, outstanding prerequisites and eligible capabilities
+across applicable stages.
+
+When `scope=parallel`, construct a dependency graph of candidate
+capabilities before selecting the proposed batch.
+
+Prefer multiple independently executable capabilities when:
+
+- Mandatory prerequisites are satisfied or included in the batch.
+- Architectural contracts are sufficiently established.
+- Modification ownership can be isolated.
+- Acceptance criteria can be verified independently.
+- Combined integration remains practical.
+- No additional external authorization is required.
+
+Consider independent capabilities across ROADMAP stages.
+Stage ordering alone does not establish a dependency.
+
+Prioritize:
+
+1. Capabilities that unblock significant downstream work.
+2. Independent capabilities that can execute concurrently.
+3. Completion of existing partially implemented capabilities.
+4. Related work sharing expensive verification or integration costs.
+
+Avoid repeatedly subdividing one capability when independent,
+higher-value ROADMAP work is available.
+
+Do not manufacture tasks to occupy available workers.
+Avoid speculative implementation, premature abstraction and
+unnecessary expansion of architectural scope.
+
+Delegate independent architectural investigation when beneficial.
+Assign each investigator a bounded subsystem and return concise
+findings to the planning coordinator.
+
+The coordinator owns final task selection, dependency resolution,
+shared architectural decisions and batch documentation.
+
+Planning remains lightweight by default. Inspect source, contracts,
+existing tests and verification evidence without compiling, executing
+tests, benchmarking or provisioning environments unless explicitly
+requested.
+
+Persist durable implementation constraints, established architectural
+decisions and relevant edge cases in applicable design documents.
+Distinguish requirements from recommendations and unresolved proposals.
+
+## 5.2 Execution Graph
+
+For multi-capability batches, record in the batch README:
+
+- Selected ROADMAP capabilities.
+- Task dependencies.
+- Modification ownership.
+- Shared contracts and integration boundaries.
+- Initially executable tasks.
+- Tasks unlocked by completed dependencies.
+- Verification responsibilities.
+- Combined acceptance criteria.
+- Deferred capabilities and material blockers.
+
+Represent dependencies using a directed acyclic graph or an
+equivalent dependency table.
+
+Avoid global synchronization barriers between independent tasks.
+A task becomes eligible when its actual prerequisites are satisfied.
+
+Keep the proposed batch independently integrable and verifiable.
+Do not automatically prepare subsequent batches.
+
 ## 6. Task Specification
 
 Use the following structure for individual assignments or a standalone

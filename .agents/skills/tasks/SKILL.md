@@ -25,6 +25,7 @@ preparation, execution, verification, review, and revision.
 | `execute` | Implement, verify, and integrate authorized tasks locally |
 | `review` | Independently evaluate implementations against their requirements |
 | `revise` | Apply authorized corrections and repeat affected verification |
+| `audit` | Independently audit implementations, correct demonstrated in-scope defects and repeat verification |
 
 Infer the mode from the request unless explicitly specified.
 
@@ -89,7 +90,7 @@ All parameters are optional.
 ~~~yaml
 mode: execute
 references: auto
-
+scope: auto
 parallelism: auto
 review: auto
 artifacts: standard
@@ -97,11 +98,12 @@ artifacts: standard
 
 | Parameter | Values |
 |---|---|
-| `mode` | `plan`, `execute`, `review`, `revise` |
+| `mode` | `plan`, `execute`, `review`, `revise`, `audit` |
 | `references` | `auto` or explicit reference selection |
 | `parallelism` | `auto`, `sequential`, positive worker limit |
 | `review` | `auto`, `required`, `none` |
 | `artifacts` | `standard`, `extended`, `none` |
+| `scope` | `auto`, `single`, `parallel` |
 
 Default behavior:
 
@@ -109,6 +111,13 @@ Default behavior:
 - Perform independent review for substantial or high-risk changes.
 - Generate concise results and cumulative Git diffs.
 - Keep implementation and integration local.
+- `scope=auto` selects an appropriate batch scope from authorized
+  objectives, dependencies and available execution capacity.
+- `scope=single` restricts planning to one capability.
+- `scope=parallel` maximizes independently executable capabilities
+  within one proposed batch.
+- Respect explicit scope restrictions regardless of concurrency.
+- Treat available concurrency as an upper bound, not a utilization quota.
 
 Parameters are instruction conventions, not executable configuration.
 
@@ -130,12 +139,70 @@ Do not require the user to manually manage routine orchestration.
 
 ## Revisions
 
-Apply only explicitly approved review findings or task amendments.
+Apply only explicitly approved review findings, task amendments
+or demonstrated in-scope defects authorized through `mode=audit`.
 
 Retain the original task baseline and implementation history.
 
 After revisions, regenerate the current result report and cumulative
 implementation diff. Generate an incremental revision diff where applicable.
+
+## Agent Selection
+
+Prefer repository-defined agents according to assignment.
+
+| Assignment | Agent |
+|---|---|
+| Architecture and planning | `architect` |
+| Implementation | `implementer` |
+| Independent read-only review | `reviewer` |
+| Audit and corrective revision | `auditor` |
+| Performance analysis | `performance` |
+| Conformance verification | `conformance` |
+| Technical research | `researcher` |
+
+Use agent-defined model and reasoning-effort settings.
+Preserve coordinator responsibility for scope, delegation,
+integration and final verification.
+
+## Audit
+
+Explicit invocation of `mode=audit` authorizes independent
+inspection and correction of demonstrated defects within the
+specified implementation scope.
+
+Delegate audit work to `auditor`.
+
+Resolve applicable architecture, implementation, review,
+revision and verification references.
+
+Establish the original requirements and implementation baseline.
+Inspect relevant design notes, actual implementation, dependencies,
+tests and verification evidence.
+
+1. Identify demonstrated defects and specification violations.
+2. Classify findings by severity and affected requirements.
+3. Correct actionable in-scope findings.
+4. Add or update regression coverage.
+5. Execute affected verification.
+6. Re-audit corrections and affected integration boundaries.
+7. Repeat until no actionable findings remain or blocked.
+
+Parallelize independent audit scopes where beneficial.
+Prevent overlapping modification ownership.
+Verify the combined implementation after integration.
+
+Report unresolved architectural conflicts, ambiguous requirements
+and out-of-scope findings without independently resolving them.
+
+Preserve original task history and regenerate applicable result
+reports and cumulative implementation diffs.
+
+Audit is explicitly invoked. Do not automatically initiate an
+audit during ordinary planning, execution, review or revision.
+
+Standalone review remains read-only.
+External-access and publication restrictions remain unchanged.
 
 ## Authorization
 
