@@ -1,6 +1,26 @@
-# MarketForge Roadmap
+# FinThesis Roadmap
 
-MarketForge is a local, configuration-driven workshop for trading robots. The goal is to assemble a robot from reusable components, test it on recorded market events, and deploy it without rewriting its decision logic.
+FinThesis is a local, configuration-driven framework for quantitative financial research. Its goal is to provide a reproducible environment for acquiring, processing, analyzing, and experimenting with financial market data.
+
+The project focuses on historical market data, market microstructure, financial feature engineering, statistical analysis, machine learning, and backtesting.
+
+## Project restructuring
+
+FinThesis was previously developed under the name MarketForge. Following a separation of research and production infrastructure, the project is undergoing architectural restructuring.
+
+Live market connectivity, static trading instance composition, execution, runtime optimization, and deployment have been moved to a separate project, **Latensia**.
+
+FinThesis will continue independently, with an emphasis on research infrastructure and scientific experimentation.
+
+The restructuring includes:
+
+- Removing remaining dependencies on live trading infrastructure.
+- Reorganizing the repository around historical data processing and research.
+- Migrating metadata storage from PostgreSQL to SQLite.
+- Preserving Parquet as the primary storage format for market data.
+- Simplifying installation and reducing infrastructure requirements.
+- Revising the CLI, interactive workspace, and documentation.
+- Reviewing existing research components against the revised architecture.
 
 ## Completed historical milestones
 
@@ -11,29 +31,143 @@ MarketForge is a local, configuration-driven workshop for trading robots. The go
 | Historical normalization and merge | Operational for supported sources and profiles, with canonical event data, specification evidence, and ordered Parquet outputs |
 | Historical pipeline orchestration | Operational from one recipe through archive discovery, managed raw registration, normalization, merge, output verification, and publication registration |
 | Optional quote conversion | Operational for supported routes and reference inputs, with verified output indexing |
-| Workflow and dataset inspection | CLI and interactive Forge workspace for recipe execution, retained run reports, and publication inspection |
+| Workflow and dataset inspection | CLI and interactive workspace for recipe execution, retained run reports, and publication inspection |
 | Research access | Dataset discovery, exact Arrow reads, and lazy Polars queries for compatible fields |
 
-The [historical pipeline guide](https://flowdrivenml.github.io/marketforge/workflows/pipeline/) describes the operational workflow and its prerequisites.
+The [historical pipeline guide](docs/content/workflows/pipeline.md) describes the operational workflow and its prerequisites.
 
-## Verified local workflows
+## Existing research capabilities
 
-| Area | Available today | Remaining acceptance |
-| --- | --- | --- |
-| Live and recording | Typed trade processing, book synchronization and bounded recovery, collector persistence, health reports and [offline startup](docs/content/workflows/offline-live.md) | Native coverage and complete generated lifecycle validation |
-| Spectra | Exact trade bars, imbalances, candle geometry, price grids, liquidity changes, cross-market prices and causal arrival estimates | Broader research hypotheses and their independent evaluation |
-| Research | [Jupyter projects](docs/content/research/getting-started.md), reusable templates, exact Data selections, [persistent Optuna studies and explicit registration](docs/content/research/studies.md) | Independent reproduction requires the original inputs, source and environment |
-| Simulation | [Local replay and paper execution](docs/content/research/replay.md) with one spot goal, reservations, fees, latency and uncertainty | Strategy-specific risk policies and venue acceptance |
-| Static composition | [Builder](workshop/builder/README.md) plans, generated diagnostics, versioned artifacts, Conformance and optional compiler controls | Wider selection, topology and lifecycle review, representative training and measurements |
-| Optimization | Offline trial ownership, controlled evidence checks and isolated host configuration rehearsal | Independent measured validation on designated hardware before promotion |
-| Forge | [Interactive workspace](docs/content/workflows/forge-tui.md) for projects, datasets, studies, results, components, verification history, plans, builds and releases | Remote monitoring requires a verified service |
-| Linux deployment | [Release rehearsal](docs/content/workflows/rehearsal.md), compatibility checks, inert generated packages, interruption recovery and rollback | Real VM enrollment, systemd readiness and generated service acceptance |
+The following capabilities were developed before the project separation and will be reviewed during restructuring.
 
-## Development priorities
+| Area | Existing implementation |
+| --- | --- |
+| Spectra | Exact trade bars, imbalances, candle geometry, price grids, liquidity changes, cross-market prices, and causal arrival estimates |
+| Research | [Jupyter projects](docs/content/research/getting-started.md), reusable templates, dataset selections, [persistent Optuna studies and explicit registration](docs/content/research/studies.md) |
+| Simulation | [Local replay and simulated execution](docs/content/research/replay.md), including reservations, fees, latency, and uncertainty |
+| Workspace | [Interactive workspace](docs/content/workflows/forge-tui.md) for projects, datasets, studies, results, and execution history |
 
-1. Preserve financial identity, continuity, reproducibility and ownership across the historical, research and Live workflows.
-2. Review Builder selection, execution topology and complete-instance acceptance after Spectra integration. Evaluate native bindings only for a demonstrated workload need.
-3. Validate representative compiler, runtime and host candidates under separately approved measurement protocols. Synthetic checks make no performance claim.
-4. Keep remote service acceptance, native acquisition and each trading environment behind their separate operational approvals.
+## Development roadmap
 
-Open technical feedback and feature proposals in [GitHub Issues](https://github.com/flowdrivenml/marketforge/issues).
+### M01 — Architectural restructuring
+
+**Status:** Planned
+
+Establish FinThesis as an independent research framework with minimal infrastructure requirements.
+
+- Remove obsolete live trading components and dependencies.
+- Replace PostgreSQL with SQLite for local metadata management.
+- Review database schemas, migrations, and data integrity guarantees.
+- Simplify repository structure and dependency management.
+- Preserve compatibility with existing historical datasets.
+- Revise installation, configuration, CLI, and interactive workspace workflows.
+- Update documentation and regression coverage.
+
+### M02 — polars-finthesis
+
+**Status:** Planned
+
+Develop a minimal, standalone library of financial methods for Polars, maintained in a separate repository.
+
+The initial objective is to establish a small, well-tested collection of reusable financial computations that integrate naturally with Polars expressions and lazy execution.
+
+Initial scope:
+
+- Financial returns and price transformations.
+- Rolling and exponentially weighted statistics.
+- Volatility and dispersion measures.
+- Volume and liquidity measures.
+- OHLCV and candlestick-derived calculations.
+- Fundamental market microstructure metrics.
+- Numerical correctness and reference validation.
+- Performance benchmarks and usage examples.
+
+The library will remain independently usable outside FinThesis, with minimal dependencies and a consistent public API.
+
+### M03 — Spectra
+
+**Status:** Planned expansion and restructuring
+
+Develop Spectra into a dedicated financial feature generation framework, building on reusable computational methods provided by `polars-finthesis`.
+
+Spectra will manage the construction, parameterization, execution, and reuse of financial features across historical datasets.
+
+Initial scope:
+
+- Declarative feature definitions.
+- Configurable and parameterized feature generation.
+- Feature dependency resolution.
+- Reusable intermediate computations.
+- Parallel execution where computationally beneficial.
+- Multi-instrument and multi-timeframe features.
+- Trade and order book feature generation.
+- Causality and look-ahead bias prevention.
+- Feature provenance and reproducibility.
+- Materialization and inspection of generated feature datasets.
+
+A primary objective is to reduce redundant computation across large research workloads, particularly when processing order book data and exploring extensive parameter spaces.
+
+## Future research directions
+
+The following areas represent longer-term development objectives. Their implementation order will be determined after the foundational milestones are complete.
+
+### Statistical analysis
+
+- Exploratory data analysis.
+- Distributional and temporal properties of financial data.
+- Correlation and dependency analysis.
+- Stationarity and regime analysis.
+- Hypothesis testing and statistical significance.
+- Feature stability and predictive relevance.
+
+### Optimization
+
+- Optuna integration and persistent studies.
+- Feature parameter optimization.
+- Multi-objective optimization.
+- Parallel experiment execution.
+- Reuse of intermediate computations across trials.
+- Experiment comparison and reproducibility.
+
+### Machine learning
+
+- Dataset preparation and labeling.
+- Feature selection and dimensionality reduction.
+- Time-series cross-validation.
+- Model training and evaluation.
+- Data leakage prevention.
+- Model and experiment tracking.
+
+### Backtesting and simulation
+
+- Event-driven historical simulation.
+- Bar-based backtesting.
+- Transaction costs, fees, and slippage.
+- Configurable execution assumptions.
+- Portfolio and risk modeling.
+- Performance attribution and evaluation.
+- Walk-forward analysis.
+
+### Research workspace
+
+- Reusable research project templates.
+- Jupyter notebook integration.
+- Dataset and feature exploration.
+- Experiment management.
+- Study and result comparison.
+- Interactive visualization and reporting.
+
+## Development principles
+
+1. Preserve financial identity, data integrity, and chronological consistency throughout the research pipeline.
+2. Maintain reproducibility across datasets, feature generation, experiments, and evaluations.
+3. Favor composable, independently testable computational methods.
+4. Minimize redundant computation through reusable intermediate datasets.
+5. Establish numerical correctness before pursuing performance optimization.
+6. Support performance claims with reproducible benchmarks and representative workloads.
+7. Keep infrastructure requirements minimal and preserve local ownership of research data.
+8. Maintain a clear separation between quantitative research and production trading infrastructure.
+
+## Feedback and contributions
+
+Technical feedback, research proposals, and feature requests are welcome through [GitHub Issues](https://github.com/flowdrivenml/finthesis/issues).

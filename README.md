@@ -1,61 +1,186 @@
-<div align="center">
+# FinThesis
 
-**[Documentation](https://flowdrivenml.github.io/marketforge/)** · **[Quick Start](https://flowdrivenml.github.io/marketforge/getting-started/quickstart/)** · **[Roadmap](ROADMAP.md)** · **[Releases](https://github.com/flowdrivenml/marketforge/releases)**
+An open-source framework for quantitative financial research, historical market data processing, and experimentation.
 
-<img src="docs/content/assets/branding/logo.png" alt="MarketForge — Overengineering the art of losing money efficiently" width="95%">
+FinThesis provides a local, configuration-driven environment for transforming raw market data into reproducible research datasets. It combines a high-performance Rust processing engine with a Python research environment, allowing researchers to move from historical exchange archives to interactive analysis in Jupyter notebooks.
 
-**An open-source workshop for building, testing, and deploying trading robots.**
+The project focuses on market microstructure, financial feature engineering, statistical analysis, machine learning, and systematic strategy research.
 
-[![Latest release](https://img.shields.io/github/v/release/flowdrivenml/marketforge?sort=date&color=ba4319&labelColor=161411)](https://github.com/flowdrivenml/marketforge/releases)
-[![Python](https://img.shields.io/badge/Python-3.12%2B-ba4319?logo=python&logoColor=white)](forge/pyproject.toml)
-[![Rust](https://img.shields.io/badge/Rust-2024-ba4319?logo=rust&logoColor=white)](engine/Cargo.toml)
-![Linux](https://img.shields.io/badge/Linux-975217?logo=linux&logoColor=white)
-![macOS](https://img.shields.io/badge/macOS-975217?logo=apple&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-ba4319?logo=postgresql&logoColor=white)
+## Philosophy
 
-</div>
-
-![Forge interactive workspace showing market coverage, storage, and recent runs](docs/content/assets/images/tui.png)
-
-The goal is to build a robot once, test it on recorded market events, and deploy the same logic on live feeds. Today, you can turn archived trades and order book updates into ordered Parquet datasets with one recipe, then inspect them in Python.
-
-The [interactive Forge workspace](https://flowdrivenml.github.io/marketforge/workflows/forge-tui/) brings together historical pipelines, market discovery, acquisition, datasets, the instrument catalogue, run history, and configuration.
+- **Reproducibility** — Define data processing workflows through reusable configuration files.
+- **Performance** — Delegate computationally intensive data processing to Rust.
+- **Research flexibility** — Use Python and the scientific computing ecosystem for experimentation.
+- **Data integrity** — Preserve event ordering, source provenance, and processing evidence.
+- **Local ownership** — Keep datasets, configurations, and research artifacts under your control.
+- **Modularity** — Reuse intermediate datasets across independent experiments.
 
 ## Current capabilities
 
-- Discover and acquire historical trades and L2 order-book data from supported exchange archives. Register external recordings in supported formats.
-- Normalize and merge market events with the Rust Engine, with optional quote conversion on supported platforms.
-- Run reusable historical recipes from the CLI or TUI, register verified outputs, and inspect retained execution evidence.
-- Discover datasets and read selected events in Python with Jupyter, Arrow, and Polars.
+### Historical market data
 
-## Explore your data in Python
+- Discover and acquire historical market data from supported exchange archives.
+- Register external recordings in supported formats.
+- Manage instrument catalogues and historical market coverage.
+- Process individual trades and Level 2 order book updates.
 
-After running the Quick Start, find the merged files in a notebook.
+### Data processing
+
+- Normalize exchange-specific market data into consistent representations.
+- Order and merge multiple market event streams.
+- Perform quote currency conversion on supported platforms.
+- Store processed datasets in Apache Parquet.
+- Inspect processing results, dataset metadata, and execution history.
+
+### Research environment
+
+- Discover and query datasets through a Python API.
+- Access selected market events using Apache Arrow and Polars.
+- Explore datasets interactively in Jupyter notebooks.
+- Reuse processed datasets across research projects.
+
+### Interactive workspace
+
+A terminal-based interface brings together market discovery, data acquisition, pipeline execution, dataset inspection, configuration, and run history.
+
+## Architecture
+
+FinThesis separates computationally intensive data processing from interactive research.
+
+```mermaid
+flowchart TD
+    A[Exchange Archives] --> C[Data Acquisition]
+    B[External Recordings] --> D[Data Registration]
+
+    C --> E[Normalization]
+    D --> E
+
+    E --> F[Ordering and Merge]
+    F --> G[Parquet Datasets]
+
+    G --> H[Python Research API]
+
+    H --> I[Jupyter]
+    H --> J[Polars]
+    H --> K[Apache Arrow]
+```
+
+| Component | Responsibility |
+|---|---|
+| Engine | High-performance market data processing in Rust |
+| Forge | Python orchestration, configuration, and dataset management |
+| Workspace | Interactive terminal interface |
+| Research API | Dataset discovery, querying, and scientific computing integration |
+| Storage | Local, columnar Parquet datasets |
+
+## Getting started
+
+### Installation
+
+```bash
+git clone https://github.com/flowdrivenml/finthesis.git
+cd finthesis
+./install.sh
+```
+
+See the [installation guide](docs/content/getting-started/installation.md) for requirements and supported platforms.
+
+### Run your first pipeline
+
+```bash
+mf pipeline run bybit_quickstart
+```
+
+The included recipe downloads historical trades and Level 2 order book updates for the Bybit BTCUSDT linear perpetual, normalizes the records, and produces a merged dataset.
+
+### Launch the interactive workspace
+
+```bash
+mf tui
+```
+
+Open **Data → Merged** to inspect the resulting dataset, its metadata, and available market event streams.
+
+## Research in Python
+
+Install the research dependencies and launch JupyterLab.
+
+```bash
+uv sync --project forge --locked --no-default-groups --group lab
+uv run --project forge --locked --no-default-groups --group lab jupyter lab
+```
+
+### Discover datasets
 
 ```python
 from forge.datasets import MarketData
 
 market = MarketData()
+
 catalog = market.discover(metadata_only=True)
-matches = catalog.find(exchange="bybit", symbol="BTCUSDT", operation="merge")
+
+matches = catalog.find(
+    exchange="bybit",
+    symbol="BTCUSDT",
+    operation="merge",
+)
+
 display(matches.summary())
 ```
 
-Choose the publication from your run and paste its directory path. To find it, inspect the matching publication in Forge and use the directory containing its `manifest.json`.
+### Inspect market events
+
+Select a publication from the previous results and provide the directory containing its `manifest.json`.
 
 ```python
-publication = market.open(input("Merged publication directory: ").strip())
+publication = market.open(
+    input("Publication directory: ").strip()
+)
+
 display(publication.streams())
+
 trades = publication.query(data_type="trades")
-display(trades.head(10, columns=["event_timestamp_ns", "instrument_id"]))
+
+display(
+    trades.head(
+        10,
+        columns=[
+            "event_timestamp_ns",
+            "instrument_id",
+        ],
+    )
+)
 ```
 
-[Python setup](https://flowdrivenml.github.io/marketforge/research/getting-started/) · [Dataset discovery](https://flowdrivenml.github.io/marketforge/research/discovery/) · [Jupyter notebooks](https://flowdrivenml.github.io/marketforge/research/notebooks/) · [Querying](https://flowdrivenml.github.io/marketforge/research/querying/) · [Python API](https://flowdrivenml.github.io/marketforge/research/python-api/)
+## Research directions
 
-## Project status
+FinThesis is being developed to support a broader quantitative research workflow.
 
-Historical workflows are operational. Current work focuses on live feeds and the handoff from historical data to live events. Spectra feature engineering and optimization, machine learning, backtesting, paper trading, and robot deployment are [planned](ROADMAP.md).
+| Area | Focus |
+|---|---|
+| Market microstructure | Order book dynamics, liquidity, trade flow, and price formation |
+| Feature engineering | Reusable financial features and parameterized indicators |
+| Statistical analysis | Hypothesis testing, distributions, and temporal relationships |
+| Optimization | Parameter exploration and systematic experimentation |
+| Machine learning | Feature selection, model training, and evaluation |
+| Backtesting | Historical event replay and strategy evaluation |
+| Research management | Experiment organization, reproducibility, and result comparison |
+
+Historical data processing and dataset access are operational. The remaining research capabilities are under development or planned.
+
+Live market connectivity, order execution, and production trading infrastructure are maintained in a separate repository.
+
+## Documentation
+
+- [Installation](docs/content/getting-started/installation.md)
+- [Quick Start](docs/content/getting-started/quickstart.md)
+- [Interactive Workspace](docs/content/workflows/forge-tui.md)
+- [Historical Pipelines](docs/content/workflows/pipeline.md)
+- [Python Research Environment](docs/content/research/getting-started.md)
+- [Dataset Discovery](docs/content/research/discovery.md)
+- [Dataset Querying](docs/content/research/querying.md)
+- [Jupyter Notebooks](docs/content/research/notebooks.md)
 
 ## License
 
-[Apache License, Version 2.0](LICENSE).
+FinThesis is distributed under the [Apache License 2.0](LICENSE).
