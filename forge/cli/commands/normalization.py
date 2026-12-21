@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import hashlib
 import json
 import tomllib
 from contextlib import nullcontext
@@ -25,8 +24,7 @@ from forge.historical.normalization.recipes import (
     recipe_path,
 )
 from forge.historical.normalization.service import prepare
-from forge.orchestration.registry import checkpoint, cli_execution, finish_cli, rows
-from forge.orchestration.run_summary import mapping
+from forge.orchestration.registry import checkpoint, cli_execution, finish_cli
 from forge.shared.config.library import (
     ConfigurationNameError,
     list_config_names,
@@ -52,29 +50,6 @@ from forge.shared.terminal.normalization import (
     render_recipe,
 )
 from forge.startup.context import ApplicationContext
-
-
-def execution_manifests(result: dict[str, object]) -> dict[str, dict[str, object]]:
-    """Load optional display metrics from the exact verified publication manifests."""
-    manifests: dict[str, dict[str, object]] = {}
-    max_bytes = 16 * 1024 * 1024
-    for job in rows(result.get("jobs")):
-        path, digest = job.get("manifest_path"), job.get("manifest_sha256")
-        if (
-            "processing_counters" in job
-            or job.get("verification") != "verified"
-            or not isinstance(path, str)
-            or not isinstance(digest, str)
-        ):
-            continue
-        try:
-            with Path(path).open("rb") as stream:
-                data = stream.read(max_bytes + 1)
-            if len(data) <= max_bytes and hashlib.sha256(data).hexdigest() == digest:
-                manifests[str(job["dataset_id"])] = dict(mapping(json.loads(data)))
-        except (OSError, ValueError, KeyError):
-            continue
-    return manifests
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
@@ -341,7 +316,6 @@ def run_operation(
                 NormalizationOutcome.from_result(
                     result,
                     registering=action == "register",
-                    manifests=execution_manifests(result) if action == "run" else None,
                 ),
                 root=context.paths.root,
                 registering=action == "register",
@@ -418,9 +392,7 @@ def run_operation(
     elif "execution_id" in result:
         render_normalization_outcome(
             context.console,
-            NormalizationOutcome.from_result(
-                result, registering=False, manifests=execution_manifests(result)
-            ),
+            NormalizationOutcome.from_result(result, registering=False),
             root=context.paths.root,
             registering=False,
         )

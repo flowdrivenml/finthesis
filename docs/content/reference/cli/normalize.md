@@ -211,9 +211,9 @@ Place global `--json` before `normalize`. It emits the command's structured resu
 | Code | Meaning |
 | --- | --- |
 | `0` | Successful local action, preview, preparation, complete execution, registered partial execution, or successful registration. A deletion preview can return zero while reporting a live reference. |
-| `1` | Reported operation failure, blocked or partial preparation, interrupted execution returned as a report, unsuccessful registration, or deletion blocked during apply. |
+| `1` | Reported operation failure, blocked or partial preparation, unsuccessful registration, or deletion blocked during apply. |
 | `2` | Usage, configuration, setup, or preflight error, including rejected Rust batch validation raised as a command error. |
-| `130` | A keyboard interruption handled by the top-level CLI. |
+| `130` | An interrupted execution receipt from `run` or `execute`, or a keyboard interruption handled by the top-level CLI. |
 
 <a id="common-questions"></a>
 <a id="common-normalization-problems"></a>

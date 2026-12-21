@@ -347,7 +347,6 @@ class NormalizationOutcome:
         result: Mapping[str, object],
         *,
         registering: bool,
-        manifests: Mapping[str, Mapping[str, object]] | None = None,
     ) -> "NormalizationOutcome":
         execution = mapping(result.get("execution"))
         logical_run = result.get("logical_run_id") or (
@@ -359,15 +358,7 @@ class NormalizationOutcome:
         verification = str(result.get("verification") or "")
         evidence = rows(result.get("evidence"))
         jobs = rows(result.get("jobs"))
-        verified: list[Mapping[str, object]] = []
-        for job in jobs:
-            if job.get("verification") != "verified":
-                continue
-            manifest = (manifests or {}).get(str(job.get("dataset_id")), {})
-            if manifest:
-                counters = mapping(mapping(manifest.get("processing_metrics")).get("counters"))
-                job = {**manifest, **job, "processing_counters": counters}
-            verified.append(job)
+        verified = [job for job in jobs if job.get("verification") == "verified"]
         outputs = (
             [{**mapping(item.get("manifest")), **item} for item in evidence]
             if registering
