@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import io
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -14,7 +14,7 @@ import pytest
 from forge.shared.database.migrations import migrate_database
 from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
-from scripts.install import provision, setup
+from scripts.install import builds, desktop, provision, setup
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / "scripts/install"
@@ -63,6 +63,10 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (["--minimal", "--dev"], "cannot be combined", 1),
         (["--minimal", "--dry-run"], "Mode: minimal", 0),
         (["--unknown"], "Unknown option", 1),
+        (["--skip-market-init", "--init-markets"], "cannot be combined", 1),
+        (["--minimal", "--desktop"], "requires Studio", 1),
+        (["--init-markets", "--dry-run"], "initialize production market metadata", 0),
+        (["--no-launch", "--dry-run"], "defer market synchronization", 0),
     ],
 )
 def test_arguments_and_nonmutating_commands(
@@ -83,7 +87,7 @@ def test_arguments_and_nonmutating_commands(
     assert before == sorted(workspace.rglob("*"))
     if "--dry-run" in arguments:
         assert "managed normalize/merge/convert" in result.stdout
-    if "--skip-market-init" in arguments:
+    if "--skip-market-init" in arguments and code == 0:
         assert "SQLite registry" in result.stdout
         assert "skip market initialization" in result.stdout
 
@@ -202,7 +206,7 @@ def test_python_resolution_and_locked_sync(
                 "python find >=3.12") if [[ $found == true || -f "$fixture/installed" ]]; then echo "$fixture/python"; else return 1; fi ;;
                 "python install 3.13") touch "$fixture/installed" ;;
                 "python find --managed-python 3.13") [[ -f "$fixture/installed" ]] && echo "$fixture/python" ;;
-                sync*) printf '%s\\n' "$*"; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; for name in ft python jupyter ruff pyright; do cp "$fixture/ft" "$UV_PROJECT_ENVIRONMENT/bin/$name"; done ;;
+                sync*) printf '%s\\n' "$*"; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; for name in ft finthesis python jupyter ruff pyright; do cp "$fixture/ft" "$UV_PROJECT_ENVIRONMENT/bin/$name"; done ;;
             esac
         }
         install_forge
@@ -263,7 +267,7 @@ def test_workspace_and_launcher_reuse(
     setup.launchers(workspace, "runtime")
     setup.launchers(workspace, "dev")
     launcher = profile / ".local/bin/ft"
-    assert launcher.readlink() == workspace / ".install/dev/bin/ft"
+    assert launcher.read_bytes() == setup.launcher_script(workspace, "dev", "ft")
     launcher.unlink()
     launcher.write_text("unrelated")
     with pytest.raises(FinThesisError):
@@ -297,54 +301,54 @@ def test_reject_foreign_file(workspace: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("state", "cli_status", "exit_status", "recorded"),
-    [("complete", 0, 0, True), ("partial", 1, 3, False), ("failed", 1, 3, False)],
+    ("cli_status", "exit_status"), [(0, 0), (1, 3), (2, 3), (130, 130)]
 )
-def test_market_initialization_results(
-    state: str, cli_status: int, exit_status: int, recorded: bool
-) -> None:
+def test_market_initialization_results(cli_status: int, exit_status: int) -> None:
     result = bash(
         """
         source "$1/common.sh"
         root=$1; mode=runtime; environment=production
         install_python=fixture; ft_path=ft; registry_identity=fixture
-        state=$2; cli_status=$3
+        cli_status=$2
         fixture() {
-            case "$2" in
-                already-initialized) return 1 ;;
-                initialize) echo "$state"; return "$cli_status" ;;
-                initialization) cat ;;
-                record-initialization) echo "recorded" ;;
-            esac
+            [[ $2 == initialize && $4 == production && $6 == fixture ]] || exit 11
+            echo "Bybit progress"
+            return "$cli_status"
         }
         market_init
         """,
         str(SCRIPTS),
-        state,
         str(cli_status),
     )
     assert result.returncode == exit_status
-    assert ("recorded" in result.stdout) == recorded
+    assert "Bybit progress" in result.stdout
+    assert ("rankings ready" in result.stdout) == (exit_status == 0)
     if exit_status:
         assert "Local installation and migrations completed" in result.stderr
 
 
-@pytest.mark.parametrize(
-    "report", ["[]", '{"status":"complete","rankings":[null]}', '{"stages":17}']
-)
-def test_invalid_market_report(monkeypatch: pytest.MonkeyPatch, report: str) -> None:
-    monkeypatch.setattr(sys, "stdin", io.StringIO(report))
-    assert setup.initialization() == "Failed (no usable initialization report)"
-
-
-def test_market_initialization_record_is_scoped(workspace: Path) -> None:
+def test_eager_initialization_rechecks_registry_and_ignores_old_marker(
+    workspace: Path,
+) -> None:
+    migrate_database(project_root=workspace, testing=True)
+    state = provision.preflight(workspace, True, ready=True)
+    identity = provision.registry_identity(state)
     (workspace / ".install").mkdir()
-    record = setup.initialization_record
-    assert not record(workspace, "production", "registry:16", write=False)
-    assert record(workspace, "testing", "registry:16", write=True)
-    assert record(workspace, "testing", "registry:16", write=False)
-    assert not record(workspace, "testing", "registry:17", write=False)
-    assert not record(workspace, "production", "registry:16", write=False)
+    (workspace / ".install/market-init-testing").write_text(identity)
+    command = workspace / "ft"
+    executable(
+        command, "[[ $3 == init && $4 == --testing && $# == 4 ]] || exit 11; exit 42"
+    )
+    assert (
+        provision.registry_command(
+            "initialize", workspace, True, [str(command), identity]
+        )
+        == 42
+    )
+    with pytest.raises(FinThesisError, match="changed"):
+        provision.registry_command(
+            "initialize", workspace, True, [str(command), "other"]
+        )
 
 
 def test_launcher_upgrade(
@@ -373,9 +377,9 @@ def test_launcher_upgrade(
     setup.launchers(workspace, "runtime")
     assert original.read_bytes() == b"personal"
     for name in ("ft", "finthesis"):
-        assert (
-            directory / name
-        ).readlink() == workspace / ".install/runtime/bin" / name
+        assert (directory / name).read_bytes() == setup.launcher_script(
+            workspace, "runtime", name
+        )
 
 
 def test_minimal_upgrade_without_accidental_downgrade(
@@ -387,9 +391,9 @@ def test_minimal_upgrade_without_accidental_downgrade(
     with pytest.raises(FinThesisError, match="Studio launchers"):
         setup.launchers(workspace, "minimal")
     for name in ("ft", "finthesis"):
-        assert (
-            tmp_path / ".local/bin" / name
-        ).readlink() == workspace / ".install/runtime/bin" / name
+        assert (tmp_path / ".local/bin" / name).read_bytes() == setup.launcher_script(
+            workspace, "runtime", name
+        )
 
 
 def test_workspace_seeds_missing_runtime_files_only(
@@ -440,6 +444,7 @@ def test_runtime_seed_preserves_migration_guard(
 
 
 def test_studio_build_rejects_bad_toolchain(workspace: Path, tmp_path: Path) -> None:
+    shutil.copytree(SCRIPTS, workspace / "scripts/install")
 
     (workspace / ".install").mkdir()
     result = bash(
@@ -485,12 +490,18 @@ def test_studio_build_installs_only_completed_assets(workspace: Path) -> None:
     assert "-I -m forge.studio.lab_install" in result.stdout
 
 
-def test_upgrade_keeps_existing_python(workspace: Path) -> None:
+@pytest.mark.parametrize("relocated", [False, True])
+def test_upgrade_keeps_existing_python(workspace: Path, relocated: bool) -> None:
     env = workspace / ".install/minimal"
+    original = workspace.parent / "previous checkout" if relocated else workspace
+    pth = env / "lib/python3.13/site-packages/_finthesis.pth"
+    pth.parent.mkdir(parents=True)
+    pth.write_text(str(original))
     (env / "bin").mkdir(parents=True)
     (env / "pyvenv.cfg").touch()
     executable(env / "bin/python", "exit 0")
     executable(env / "bin/ft", "exit 0")
+    executable(env / "bin/finthesis", "exit 0")
     result = bash(
         """
         source "$1/common.sh"
@@ -506,3 +517,156 @@ def test_upgrade_keeps_existing_python(workspace: Path) -> None:
     )
     assert result.returncode == 0
     assert f"--python {env}/bin/python" in result.stdout
+    assert ("--reinstall" in result.stdout) == relocated
+    if relocated:
+        assert (workspace / ".install/launcher-root").read_text() == str(original)
+
+
+def test_launcher_repairs_moved_installation(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    directory = tmp_path / ".local/bin"
+    directory.mkdir(parents=True)
+    env = workspace / ".install/runtime/bin"
+    env.mkdir(parents=True)
+    executable(env / "python", "exit 0")
+    for name in ("ft", "finthesis"):
+        (directory / name).symlink_to(env / name)
+        executable(env / name, 'echo "$PWD $1"')
+    setup.launchers(workspace, "runtime")
+    copied = tmp_path / "duplicate"
+    shutil.copytree(workspace, copied)
+    with pytest.raises(FinThesisError, match="another installation"):
+        setup.launchers(copied, "runtime")
+    moved = workspace.rename(tmp_path / "owner's new checkout")
+    for name in ("ft", "finthesis"):
+        result = subprocess.run(
+            [directory / name], check=False, capture_output=True, text=True
+        )
+        assert result.returncode == 1
+        assert "Rerun ./install.sh" in result.stderr
+    setup.launchers(moved, "runtime")
+    for name in ("ft", "finthesis"):
+        result = subprocess.run(
+            [directory / name, "space separated"],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert result.stdout == f"{tmp_path} space separated\n"
+
+
+def test_desktop_lifecycle(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    path = tmp_path / "data/applications/finthesis-studio.desktop"
+    desktop.configure(workspace, "production", remove=False)
+    assert f'--project-root "{workspace}" studio --production' in path.read_text()
+    desktop.configure(workspace, "testing", remove=False)
+    assert "studio --testing" in path.read_text()
+    (workspace / ".install").mkdir()
+    (workspace / ".install/launcher-root").write_text(str(workspace))
+    moved = workspace.rename(tmp_path / "moved")
+    desktop.configure(moved, "production", remove=False, repair=True)
+    assert f'--project-root "{moved}" studio --testing' in path.read_text()
+    desktop.configure(moved, "testing", remove=True)
+    assert not path.exists()
+    path.write_text("custom")
+    for remove in (True, False):
+        with pytest.raises(ValueError, match="Unmanaged"):
+            desktop.configure(workspace, "testing", remove=remove)
+        assert path.read_text() == "custom"
+
+
+def test_frontend_cache_binds_inputs_tools_and_outputs(
+    workspace: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (workspace / ".install").mkdir()
+    (workspace / "studio/src").mkdir(parents=True)
+    output = workspace / "forge/studio/assets/index.html"
+    output.parent.mkdir(parents=True)
+    source = workspace / "studio/src/main.tsx"
+    source.write_text("code")
+
+    def state() -> str:
+        builds.frontend(workspace, "studio", "v1", None)
+        return capsys.readouterr().out.strip()
+
+    before = state()
+    with pytest.raises(ValueError, match="Incomplete"):
+        builds.frontend(workspace, "studio", "v1", before)
+    output.write_text("app")
+    builds.frontend(workspace, "studio", "v1", before)
+    assert state() == "verified"
+    output.write_text("corrupt")
+    assert state() == before
+    output.write_text("app")
+    assert state() == "verified"
+    builds.frontend(workspace, "studio", "v2", None)
+    assert capsys.readouterr().out.strip() != "verified"
+    source.write_text("edit")
+    assert state() not in ("verified", before)
+    with pytest.raises(ValueError, match="changed during"):
+        builds.frontend(workspace, "studio", "v1", before)
+
+
+def test_engine_cache_binds_toolchain_flags_lock_and_sources(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def version(*args: object, **kwargs: object) -> str:
+        return "fixture compiler"
+
+    monkeypatch.setattr(subprocess, "check_output", version)
+    before = builds.engine_inputs(workspace, "rustc")
+    assert builds.engine_inputs(workspace, "another rustc") != before
+    monkeypatch.setenv("RUSTFLAGS", "-C target-cpu=native")
+    flags = builds.engine_inputs(workspace, "rustc")
+    assert flags != before
+    (workspace / "Cargo.lock").write_text("dependencies")
+    lock = builds.engine_inputs(workspace, "rustc")
+    assert lock != flags
+    (workspace / "engine/src").mkdir()
+    (workspace / "engine/src/lib.rs").write_text("code")
+    assert builds.engine_inputs(workspace, "rustc") != lock
+
+
+@pytest.mark.parametrize(
+    ("arguments", "launch"),
+    [
+        ("export DISPLAY=:1", True),
+        ("export WAYLAND_DISPLAY=wayland-0", True),
+        ("", False),
+        ("export DISPLAY=:1 CI=true", False),
+        ("export DISPLAY=:1 SSH_CONNECTION=remote", False),
+        ("export DISPLAY=:1; mode=minimal", False),
+        ("export DISPLAY=:1; launch=false", False),
+    ],
+)
+def test_interactive_desktop_detection(arguments: str, launch: bool) -> None:
+    source = f"""
+        source "$1/common.sh"
+        unset DISPLAY WAYLAND_DISPLAY CI SSH_CONNECTION
+        uname() {{ echo Linux; }}
+        mode=runtime; launch=true
+        {arguments}
+        should_launch
+    """
+    assert bash(source, str(SCRIPTS)).returncode != 0
+    master, slave = os.openpty()
+    try:
+        result = subprocess.run(
+            ["bash", "-c", source, "fixture", str(SCRIPTS)],
+            stdin=slave,
+            check=False,
+            stdout=slave,
+            timeout=5,
+        )
+        assert (result.returncode == 0) == launch
+    finally:
+        os.close(slave)
+        os.close(master)

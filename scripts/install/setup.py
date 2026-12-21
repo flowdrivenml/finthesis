@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from forge.markets.models import MarketDataError, array, obj
 from forge.shared.errors import FinThesisError
 from forge.shared.terminal.editor import editor_command
 from forge.startup.context import build_context
@@ -54,29 +53,58 @@ def workspace(root: Path) -> None:
     print("  Workspace ready. Forge's editor command resolves on PATH.")
 
 
-def _owned_launcher(root: Path, link: Path, *, legacy: bool = False) -> bool:
-    """Match only the direct absolute symlinks written by this checkout."""
-    modes = ("runtime", "dev") if legacy else ("runtime", "dev", "minimal")
-    return link.is_symlink() and link.readlink() in {
-        root / ".install" / group / "bin" / link.name for group in modes
-    }
+def launcher_script(root: Path, mode: str, name: str) -> bytes:
+    """An exact template distinguishes our launchers from user edits."""
+    return f"""#!/bin/sh
+# Managed by the FinThesis installer.
+root={shlex.quote(str(root))}
+bin="$root/.install/{mode}/bin"
+if [ ! -x "$bin/python" ] || [ ! -x "$bin/{name}" ] || [ ! -f "$root/forge/pyproject.toml" ]; then
+    echo 'FinThesis installation missing or moved. Rerun ./install.sh from your checkout.' >&2
+    exit 1
+fi
+exec "$bin/{name}" "$@"
+""".encode()
+
+
+def installed_mode(root: Path, launcher: Path) -> str | None:
+    """Accept direct links from previous releases and unedited launch scripts."""
+    for mode in ("minimal", "runtime", "dev"):
+        if launcher.is_symlink():
+            if launcher.readlink() == root / ".install" / mode / "bin" / launcher.name:
+                return mode
+        elif launcher.is_file():
+            expected = launcher_script(root, mode, launcher.name)
+            if (
+                launcher.stat().st_size == len(expected)
+                and launcher.read_bytes() == expected
+            ):
+                return mode
+    return None
 
 
 def launchers(root: Path, mode: str, *, check_only: bool = False) -> None:
     directory = Path.home() / ".local/bin"
     links = (directory / "ft", directory / "finthesis")
+    location = root / ".install/launcher-root"
+    owner = root
+    if location.is_file() and not location.is_symlink():
+        previous = Path(location.read_text())
+        if (
+            previous.is_absolute()
+            and not previous.exists()
+            and all(installed_mode(previous, link) for link in links)
+        ):
+            owner = previous
     # Check both destinations before writing either one, including dangling links.
     for link in links:
-        if not _owned_launcher(root, link) and (link.is_symlink() or link.exists()):
+        installed = installed_mode(owner, link)
+        if installed is None and (link.is_symlink() or link.exists()):
             raise FinThesisError(
                 f"Existing executable {link} belongs to another installation. "
                 "Move it yourself or use this checkout's .install environment directly."
             )
-        if (
-            mode == "minimal"
-            and _owned_launcher(root, link)
-            and link.readlink().parent.parent.name != "minimal"
-        ):
+        if mode == "minimal" and installed in {"dev", "runtime"}:
             raise FinThesisError(
                 "Keep the existing Studio launchers. Use .install/minimal/bin/ft directly "
                 "or run ./install.sh without --minimal."
@@ -85,35 +113,38 @@ def launchers(root: Path, mode: str, *, check_only: bool = False) -> None:
         return
     directory.mkdir(parents=True, exist_ok=True)
     for link in links:
-        target = root / ".install" / mode / "bin" / link.name
-        if _owned_launcher(root, link):
-            if link.readlink() == target:
+        contents = launcher_script(root, mode, link.name)
+        if installed_mode(owner, link):
+            if (
+                not link.is_symlink()
+                and link.read_bytes() == contents
+                and os.access(link, os.X_OK)
+            ):
                 continue
             link.unlink()
         # Exclusive creation protects a concurrently created destination.
-        link.symlink_to(target)
+        with tempfile.NamedTemporaryFile(dir=directory) as file:
+            file.write(contents)
+            file.flush()
+            os.chmod(file.name, 0o755)
+            os.link(file.name, link)
 
-    # Old installers wrote these same direct links. uv may already have
-    # removed their targets during sync, so don't dereference them.
+    location.parent.mkdir(exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        dir=location.parent, mode="w", delete_on_close=False
+    ) as file:
+        file.write(str(root))
+        file.close()
+        Path(file.name).replace(location)
+
+    # Old installers wrote these direct links. uv may already have removed
+    # their targets during sync, so don't dereference them.
     for name in ("mf", "marketforge"):
         obsolete = directory / name
-        if _owned_launcher(root, obsolete, legacy=True):
+        if obsolete.is_symlink() and obsolete.readlink() in {
+            root / ".install" / group / "bin" / name for group in ("runtime", "dev")
+        }:
             obsolete.unlink()
-
-
-def engine(target: str) -> bool:
-    state = json.load(sys.stdin)
-    for item in state["targets"]:
-        if item["target"] == target and item["status"] == "verified":
-            result = subprocess.run(
-                [item["path"], "--help"],
-                capture_output=True,
-                text=True,
-                timeout=20,
-                check=False,
-            )
-            return result.returncode == 0 and "--runtime-settings" in result.stdout
-    return False
 
 
 def verify_engines() -> None:
@@ -124,90 +155,15 @@ def verify_engines() -> None:
         print(f"  {target}: verified")
 
 
-def initialization_record(
-    root: Path, purpose: str, identity: str, *, write: bool
-) -> bool:
-    marker = root / ".install" / f"market-init-{purpose}"
-    if not write:
-        return (
-            marker.is_file()
-            and not marker.is_symlink()
-            and marker.read_text() == identity
-        )
-    with tempfile.NamedTemporaryFile(
-        dir=marker.parent, mode="w", delete=False
-    ) as temporary:
-        pending = Path(temporary.name)
-        try:
-            temporary.write(identity)
-            temporary.flush()
-            os.fsync(temporary.fileno())
-            pending.replace(marker)
-        finally:
-            pending.unlink(missing_ok=True)
-    return True
-
-
-def initialization() -> str:
-    try:
-        value = obj(json.load(sys.stdin))
-        stages = [obj(row) for row in array(value.get("stages", []))]
-        rankings = [obj(row) for row in array(value.get("rankings", []))]
-    except (ValueError, MarketDataError):
-        return "Failed (no usable initialization report)"
-    state = value.get("status")
-    if state != "complete":
-        for item in stages:
-            stage = item.get("stage")
-            status = item.get("status")
-            if stage in (
-                "directories",
-                "migrations",
-                "catalogue",
-                "historical_metadata",
-                "rankings",
-            ) and status in ("failed", "partial", "cancelled"):
-                print(f"  {stage}: {status}", file=sys.stderr)
-        for item in rankings:
-            if item.get("policy") in ("turnover", "volume") and item.get("status") in (
-                "failed",
-                "partial",
-                "cancelled",
-            ):
-                print(f"  {item['policy']} ranking: {item['status']}", file=sys.stderr)
-    return (
-        state
-        if isinstance(state, str)
-        and state in ("complete", "partial", "cancelled", "failed")
-        else "Failed"
-    )
-
-
 def main() -> int:
     action, *arguments = sys.argv[1:]
     try:
-        if action == "engine":
-            return 0 if engine(arguments[0]) else 1
-        if action == "initialization":
-            print(initialization())
-            return 0
         if action == "engines":
             verify_engines()
             return 0
         root = Path(arguments[0])
         if action == "workspace":
             workspace(root)
-        elif action in ("already-initialized", "record-initialization"):
-            return (
-                0
-                if initialization_record(
-                    root,
-                    arguments[1],
-                    arguments[2],
-                    write=action == "record-initialization",
-                )
-                else 1
-            )
         elif action in {"launchers", "check-launchers"} and arguments[1] in {
             "runtime",
             "dev",
@@ -219,7 +175,7 @@ def main() -> int:
     except FinThesisError as error:
         print(str(error), file=sys.stderr)
         return 1
-    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, KeyError):
         print(
             "Could not prepare or verify the installer-managed files.", file=sys.stderr
         )

@@ -12,6 +12,10 @@ mode=runtime
 environment=production
 dry_run=false
 skip_market_init=false
+init_markets=false
+launch=true
+desktop=none
+original_path=$PATH
 for option in "$@"; do
   case "$option" in
   --dev)
@@ -24,6 +28,12 @@ for option in "$@"; do
     mode=minimal
     ;;
   --dry-run) dry_run=true ;;
+  --no-launch) launch=false ;;
+  --desktop | --remove-desktop)
+    [[ $desktop == none ]] || fail "Choose one desktop launcher option."
+    desktop=$option
+    ;;
+  --init-markets) init_markets=true ;;
   --skip-market-init) skip_market_init=true ;;
   --help | -h)
     usage
@@ -35,6 +45,26 @@ for option in "$@"; do
     ;;
   esac
 done
+
+if "$skip_market_init" && "$init_markets"; then
+  fail "--init-markets and --skip-market-init cannot be combined."
+fi
+if [[ $desktop == --desktop && $mode == minimal ]]; then
+  fail "--desktop requires Studio. Omit --minimal."
+fi
+if [[ $desktop != none && $(uname -s) != Linux ]]; then
+  fail "The desktop launcher is for Linux."
+fi
+
+if [[ $desktop == --remove-desktop ]]; then
+  if "$dry_run"; then
+    printf '  Plan: remove the managed Studio menu entry.\n'
+    exit 0
+  fi
+  ((EUID != 0)) || fail "Run as your regular account."
+  python3 "$root/scripts/install/desktop.py" "$root" "$environment" "$desktop"
+  exit 0
+fi
 
 stage "Platform and tools"
 case "$(uname -s)" in
@@ -89,14 +119,31 @@ stage "Installation verification"
 ft config show >/dev/null
 ft --help >/dev/null
 ft --json engine status | "$install_python" "$root/scripts/install/setup.py" engines
+if [[ $desktop == none && $(uname -s) == Linux && -f "$root/.install/launcher-root" && ! -L "$root/.install/launcher-root" && $(<"$root/.install/launcher-root") != "$root" ]]; then
+  desktop=--repair-desktop
+fi
+if [[ $desktop != none ]]; then
+  "$install_python" "$root/scripts/install/desktop.py" "$root" "$environment" "$desktop"
+fi
 install_launchers
 
-stage "Market initialization"
-if "$skip_market_init"; then
-  printf '  Skipped. Run the initialization command below when ready.\n'
-else
+printf '\nLocal installation complete (%s). SQLite is ready.\n' "$mode"
+if "$init_markets"; then
+  stage "Market catalogue"
+  trap 'printf "Market initialization cancelled. Local installation is complete.\n" >&2; exit 130' INT TERM
   market_init
+elif "$skip_market_init"; then
+  printf 'Market synchronization skipped.\n'
+else
+  printf 'Market synchronization deferred. Existing local data is available.\n'
 fi
-
-printf '\nInstallation complete (%s).\n' "$mode"
 print_next_steps
+if should_launch; then
+  trap - ERR INT TERM
+  printf '\nStarting FinThesis Studio. Press Ctrl+C to stop the server.\n'
+  status=0
+  "$HOME/.local/bin/ft" --project-root "$root" studio "--$environment" || status=$?
+  if [[ $status != 0 && $status != 130 ]]; then
+    printf 'Studio exited with status %s. Installation is complete. Run ft studio doctor --%s to diagnose.\n' "$status" "$environment" >&2
+  fi
+fi
