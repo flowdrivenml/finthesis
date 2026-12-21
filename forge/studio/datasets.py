@@ -187,10 +187,17 @@ async def lookup(ctx: ApplicationContext, key: str) -> tuple[Row, RawRow, str]:
     stage, _, rest = key.partition(".")
     anchor, _, _ = rest.partition(".")
     if stage in ("Raw", "Normalized", "Merged", "Converted") and len(anchor) <= 64:
-        rows, _ = await workspace_inventory.stage_page(ctx.paths, stage, 0, anchor=anchor)
-        for raw in rows:
-            if _key(stage, raw, registry) == key:
-                return _row(stage, raw, registry), raw, registry
+        offset = 0
+        while True:
+            rows, more = await workspace_inventory.stage_page(
+                ctx.paths, stage, offset, anchor=anchor
+            )
+            for raw in rows:
+                if _key(stage, raw, registry) == key:
+                    return _row(stage, raw, registry), raw, registry
+            if not more:
+                break
+            offset += len(rows)
     raise HTTPException(409, "The inventory or registry changed. Select the data again.")
 
 

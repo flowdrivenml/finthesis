@@ -260,3 +260,57 @@ async def test_marimo_gallery(
             assert definitions["counts"]["len"].sum() == (
                 1 if path.stem in {"depth", "trades"} else 2
             )
+
+
+@pytest.mark.asyncio
+async def test_shared_primary_file_anchor(client: httpx.AsyncClient, tmp_path: Path) -> None:
+    from forge.datasets.workspace_inventory import PAGE_SIZE
+    from forge.shared.database.connection import database_connection, database_dsn
+    from forge.shared.database.sqlite import json_text
+
+    root = tmp_path / "alternate checkout"
+    members = [
+        dict(
+            exchange="bybit",
+            instrument_type="spot",
+            market_category="spot",
+            instrument_id=i,
+            symbol=f"SYMBOL{i}",
+            kind="trade",
+            stream_id=f"trades{i}",
+        )
+        for i in range(1, PAGE_SIZE + 3)
+    ]
+    async with database_connection(database_dsn(root)) as connection:
+        await connection.execute(
+            """INSERT INTO historical_dataset_publications
+               (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
+               VALUES ('studio','967','normalize',?,'manifest.json','{}')""",
+            (str(tmp_path),),
+        )
+        await connection.execute(
+            """INSERT INTO historical_datasets
+               (data_type,start_timestamp_ns,end_timestamp_ns,storage_format,storage_path,
+               status,completed_at,operation,storage_root_key,manifest_path,operation_details,
+               publication_id,primary_file,file_sha256)
+               VALUES ('trade',1,10,'parquet',?,'complete',utc_now(),'normalize',?,'manifest.json',
+               ?,1,'shared.parquet',?)""",
+            (
+                str(tmp_path / "shared.parquet"),
+                str(tmp_path),
+                json_text({"memberships": members}),
+                "a" * 64,
+            ),
+        )
+    async with client:
+        page = (
+            (await client.get(f"/datasets?stage=Normalized&offset={PAGE_SIZE}"))
+            .raise_for_status()
+            .json()
+        )
+        assert len(page["rows"]) == 2 and not page["more"]
+        final = page["rows"][-1]
+        detail = (await client.get("/datasets/" + final["key"])).raise_for_status().json()
+        # Metadata is still addressable even when the physical fixture is absent.
+        assert detail["row"] == final and detail["reason"]
+        assert (await client.get("/datasets/" + final["key"] + "x")).status_code == 409
