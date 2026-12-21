@@ -4,12 +4,13 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack
 from datetime import UTC, datetime
+from itertools import batched
 
 import httpx
 
 from forge.historical.archives.operation import failure_message
 from forge.markets.capabilities import COLLECTION_VERSION, EXCHANGES, MARKETS, resolve_scopes
-from forge.markets.models import Exchange, Market, MarketDataError, string
+from forge.markets.models import Exchange, Instrument, Market, MarketDataError, Observation, string
 from forge.markets.progress import CollectionProgress, ProgressCallback, ScopeProgress
 from forge.markets.providers.public import PublicProvider
 from forge.markets.repository import (
@@ -18,12 +19,14 @@ from forge.markets.repository import (
     json_value,
     publish_observations,
     save_instrument,
-    save_observation,
+    save_instruments,
+    save_observations,
 )
 from forge.shared.async_work import bounded_map
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.connection import database_connection
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
+from forge.shared.http.client import HttpClient
 from forge.shared.http.configured import open_configured_http_client
 
 __all__ = ["EXCHANGES", "MARKETS", "collect"]
@@ -39,8 +42,16 @@ async def collect(
     symbol: str | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     progress: ProgressCallback | None = None,
+    skip_scopes: frozenset[tuple[Exchange, Market]] = frozenset(),
 ) -> dict[str, object]:
-    scopes = resolve_scopes(exchanges, markets)
+    scopes = [scope for scope in resolve_scopes(exchanges, markets) if scope not in skip_scopes]
+    if not scopes:
+        return {
+            "metadata": metadata,
+            "status": "complete",
+            "sources": [],
+            "collection_version": COLLECTION_VERSION,
+        }
     outcomes: list[dict[str, object]] = [
         {
             "exchange": e,
@@ -110,14 +121,19 @@ async def collect(
     try:
         async with AsyncExitStack() as stack:
             # Initialized serially, once per exchange; all scope workers reuse budgets.
-            clients = {
+            clients: dict[Exchange, HttpClient] = {
                 e: await stack.enter_async_context(
                     open_configured_http_client(
                         settings, requests_per_second=0.2, transport=transport
                     )
                 )
-                for e in dict.fromkeys(e for e, _ in scopes)
+                for e in EXCHANGES
+                if any(e == scope[0] for scope in scopes)
             }
+
+            providers = {e: PublicProvider(e, client) for e, client in clients.items()}
+            if ("okx", "linear") in scopes and ("okx", "inverse") in scopes:
+                providers["okx"].share_derivatives = True
 
             async def groups() -> AsyncIterator[int]:
                 # Round-robin exchanges before revisiting a quota-limited upstream.
@@ -135,32 +151,37 @@ async def collect(
                 notify()
                 try:
                     await persist(index)
-                    provider = PublicProvider(e, clients[e])
+                    provider = providers[e]
                     async with database_connection(dsn) as c:
                         if metadata:
                             seen_metadata: set[tuple[str, str]] = set()
                             async for page in provider.pages(m, metadata=True):
                                 fetched = datetime.now(UTC)
-                                for row in page:
-                                    item = provider.instrument(m, row)
-                                    if item is None or (
-                                        symbol is not None and item.symbol != symbol
-                                    ):
-                                        continue
-                                    identity = (item.instrument_type, item.symbol)
-                                    if identity in seen_metadata:
-                                        raise MarketDataError(
-                                            "Duplicate metadata identity in source pages."
+                                for chunk in batched(page, 128):
+                                    records: list[Instrument] = []
+                                    for row in chunk:
+                                        item = provider.instrument(m, row)
+                                        if item is None or (
+                                            symbol is not None and item.symbol != symbol
+                                        ):
+                                            continue
+                                        identity = (item.instrument_type, item.symbol)
+                                        if identity in seen_metadata:
+                                            raise MarketDataError(
+                                                "Duplicate metadata identity in source pages."
+                                            )
+                                        seen_metadata.add(identity)
+                                        records.append(item)
+                                        counts[item.instrument_type] += 1
+                                    if len(records) == 1:
+                                        await save_instrument(
+                                            c, records[0], fetched, sync_id=refresh
                                         )
-                                    seen_metadata.add(identity)
-                                    await save_instrument(c, item, fetched, sync_id=refresh)
-                                    count += 1
-                                    counts[item.instrument_type] += 1
-                                    if count % 100 == 0:
-                                        outcome["collected"] = count
-                                        notify()
-                                outcome["collected"] = count
-                                notify()
+                                    elif records:
+                                        await save_instruments(c, records, fetched, sync_id=refresh)
+                                    count += len(records)
+                                    outcome["collected"] = count
+                                    notify()
                         else:
                             cur = await c.execute(
                                 """SELECT id FROM catalog_instrument_syncs WHERE status IN ('complete','partial','cancelled')
@@ -198,59 +219,58 @@ async def collect(
                             seen: set[tuple[str, str]] = set()
                             async for page in provider.pages(m, metadata=False):
                                 fetched = datetime.now(UTC)
-                                for row in page:
-                                    native = string(
-                                        row.get("symbol")
-                                        or row.get("instId")
-                                        or row.get("currency_pair")
-                                        or row.get("contract")
-                                    )
-                                    hint = row.get("_collection_type")
-                                    if row.get("instType") in {"SWAP", "FUTURES", "SPOT"}:
-                                        reported_type = {
-                                            "SWAP": "perpetual",
-                                            "FUTURES": "future",
-                                            "SPOT": "spot",
-                                        }[str(row["instType"])]
-                                        if hint is not None and reported_type != hint:
+                                for chunk in batched(page, 128):
+                                    observations: list[tuple[int, Observation]] = []
+                                    for row in chunk:
+                                        native = string(
+                                            row.get("symbol")
+                                            or row.get("instId")
+                                            or row.get("currency_pair")
+                                            or row.get("contract")
+                                        )
+                                        hint = row.get("_collection_type")
+                                        if row.get("instType") in {"SWAP", "FUTURES", "SPOT"}:
+                                            reported_type = {
+                                                "SWAP": "perpetual",
+                                                "FUTURES": "future",
+                                                "SPOT": "spot",
+                                            }[str(row["instType"])]
+                                            if hint is not None and reported_type != hint:
+                                                raise MarketDataError(
+                                                    "Ticker instrument type disagrees with its endpoint."
+                                                )
+                                            hint = {
+                                                "SWAP": "perpetual",
+                                                "FUTURES": "future",
+                                                "SPOT": "spot",
+                                            }[str(row["instType"])]
+                                        candidates = [
+                                            (key, item)
+                                            for key, item in by_symbol.get(native, [])
+                                            if hint is None or key[0] == hint
+                                        ]
+                                        if not candidates:
+                                            continue
+                                        if len(candidates) != 1:
                                             raise MarketDataError(
-                                                "Ticker instrument type disagrees with its endpoint."
+                                                "Ambiguous ticker identity; response must identify the contract type."
                                             )
-                                        hint = {
-                                            "SWAP": "perpetual",
-                                            "FUTURES": "future",
-                                            "SPOT": "spot",
-                                        }[str(row["instType"])]
-                                    candidates = [
-                                        (key, item)
-                                        for key, item in by_symbol.get(native, [])
-                                        if hint is None or key[0] == hint
-                                    ]
-                                    if not candidates:
-                                        continue
-                                    if len(candidates) != 1:
-                                        raise MarketDataError(
-                                            "Ambiguous ticker identity; response must identify the contract type."
+                                        key, item = candidates[0]
+                                        if key in seen:
+                                            raise MarketDataError(
+                                                "Duplicate ticker identity in source response."
+                                            )
+                                        observation = provider.observation(
+                                            item.model(), row, fetched=fetched
                                         )
-                                    key, item = candidates[0]
-                                    if key in seen:
-                                        raise MarketDataError(
-                                            "Duplicate ticker identity in source response."
-                                        )
-                                    observation = provider.observation(
-                                        item.model(), row, fetched=fetched
-                                    )
-                                    await save_observation(
-                                        c, refresh, item.id, observation, update_latest=False
-                                    )
-                                    seen.add(key)
-                                    count += 1
-                                    counts[item.instrument_type] += 1
-                                    if count % 100 == 0:
-                                        outcome["collected"] = count
-                                        notify()
-                                outcome["collected"] = count
-                                notify()
+                                        observations.append((item.id, observation))
+                                        seen.add(key)
+                                        counts[item.instrument_type] += 1
+                                    if observations:
+                                        await save_observations(c, refresh, observations)
+                                    count += len(observations)
+                                    outcome["collected"] = count
+                                    notify()
                             missing = sorted(
                                 f"{kind}.{native}" for kind, native in set(selected) - seen
                             )
