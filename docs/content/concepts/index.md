@@ -4,6 +4,8 @@
 
 FinThesis turns source recordings into inspectable historical publications. Each stage carries evidence forward about the bytes it used, how it interpreted them, and what it committed. Start with the objects and their identities, then follow the example through the processing stages. Read the operation guides when you are ready to run commands.
 
+Follow the same instruments through different operations in the [Workflow Explorer](../workflows/explorer.md).
+
 | Question | Start here |
 | --- | --- |
 | What is stored, processed, and published? | [Data model](data-model.mdx) |

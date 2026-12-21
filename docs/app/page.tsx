@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Brand, repository } from "@/lib/layout.shared";
 import { sharing } from "@/lib/metadata";
+import { Mark } from "@/components/diagrams/mark";
 import Tools from "@/components/tools";
 import { Demonstration } from "@/components/demonstration";
 import { Example } from "@/components/example";
@@ -12,26 +13,30 @@ export const metadata = sharing(
 
 const stages = [
   [
+    "acquisition",
     "Acquire",
     "Verify exchange archives or register your own recordings.",
     "workflows/acquisition",
   ],
   [
+    "normalization",
     "Normalize",
     "Map source fields to a common trade or depth schema.",
     "workflows/normalization",
   ],
   [
+    "merge",
     "Merge",
     "Order events across streams and publish a Parquet dataset.",
     "workflows/merge",
   ],
   [
+    "research",
     "Investigate",
     "Trace a result to its inputs and query the events in Python.",
     "research",
   ],
-];
+] as const;
 
 // Captured from docs/content/examples/notebooks/dataset_fixtures.py. Store
 // timestamps as strings because nanoseconds exceed JS integer precision.
@@ -250,14 +255,17 @@ export default function Home() {
             explore them with Python, Apache Arrow and Polars.
           </p>
           <div className="actions" id="get-your-first-dataset">
-            <Link href="/getting-started/quickstart">
-              Run the Bybit example <span>→</span>
+            <Link href="/workflows/explorer">
+              Explore interactive workflows <span>→</span>
             </Link>
-            <Link href="/research/notebooks/#try-synthetic-data">
-              Try synthetic data
+            <Link href="/getting-started/quickstart">
+              Run the Bybit example
             </Link>
           </div>
           <div className="more">
+            <Link href="/research/notebooks/#try-synthetic-data">
+              Try synthetic data
+            </Link>
             <Link href="/workflows/studio">FinThesis Studio</Link>
             <Link href="/examples/bring-your-own-data">
               Bring your own data
@@ -278,23 +286,25 @@ export default function Home() {
         </div>
       </section>
       <section className="workflow" id="explore-finthesis">
-        <h2 id="explore-marketforge">From archive to analysis</h2>
-        <ol>
-          {stages.map(([title, text, path], index) => (
-            <li key={path}>
+        <h2 id="explore-marketforge">Ways to work with historical data</h2>
+        <ul>
+          {stages.map(([role, title, text, path]) => (
+            <li key={path} data-role={role}>
               <Link href={"/" + path}>
-                <span>0{index + 1}</span>
+                <span>
+                  <Mark role={role} />
+                </span>
                 <h3>{title}</h3>
                 <p>{text}</p>
               </Link>
-              {index === 2 && (
+              {role === "merge" && (
                 <Link className="optional" href="/workflows/conversion">
-                  Optional quote conversion →
+                  Convert quote values →
                 </Link>
               )}
             </li>
           ))}
-        </ol>
+        </ul>
       </section>
       <Sample />
       <footer>

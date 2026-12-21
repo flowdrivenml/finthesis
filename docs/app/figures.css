@@ -82,26 +82,36 @@
 .graph [data-role] svg {
   color: var(--accent);
 }
-.graph [data-role="acquisition"],
+.graph [data-role="acquisition"] {
+  --accent: var(--acquire);
+}
 .graph [data-role="registry"],
 .graph [data-role="evidence"] {
   --accent: var(--blue);
 }
-.graph [data-role="source"],
 .graph [data-role="research"] {
+  --accent: var(--research);
+}
+.graph [data-role="source"] {
   --accent: var(--cyan);
 }
+.graph [data-role="conversion"] {
+  --accent: var(--convert);
+}
 .graph [data-role="decision"],
-.graph [data-role="conversion"],
 .graph [data-role="optional"],
 .graph [data-role="recovery"] {
   --accent: var(--orange);
 }
-.graph [data-role="normalization"],
+.graph [data-role="normalization"] {
+  --accent: var(--normalize);
+}
 .graph [data-role="processing"] {
   --accent: var(--lavender);
 }
-.graph [data-role="merge"],
+.graph [data-role="merge"] {
+  --accent: var(--merge);
+}
 .graph [data-role="verification"],
 .graph [data-role="publication"] {
   --accent: var(--mint);

@@ -10,6 +10,8 @@ Start with the [Quick Start](../getting-started/quickstart.md) to run a minimal 
 pipeline
 ```
 
+This sequence belongs to the pipeline command. To stop after acquisition, query separate normalized files or reuse an existing merge, compare the standalone operations in the [Workflow Explorer](explorer.md).
+
 ## Recipe
 
 In **Workflows → Pipeline → New recipe**, enter the UTC interval and add
@@ -28,7 +30,7 @@ Create a starter with `ft pipeline new bybit_spot` and replace its contents
 with the [four-stage example](../reference/configuration/pipeline.md#four-stage-bybit-spot-recipe).
 Use the [recipe reference](../reference/configuration/pipeline.md) to customize it.
 
-`[normalize]` and `[merge]` are optional. Normalization defaults to turnover
+Omitting the `[normalize]` or `[merge]` settings table keeps the corresponding stage and uses its defaults. Normalization defaults to turnover
 ranking. Merge accepts `causal` and `chronological`. When omitted, the existing
 merge planner picks the ordering required by the selected inputs. It derives
 trade, depth, or mixed processing from registered files.

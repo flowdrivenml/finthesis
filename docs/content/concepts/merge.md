@@ -4,6 +4,8 @@ Merge packages compatible normalized observations into a common physical timelin
 
 The running example selects eligible BTCUSDT perpetual trade and depth streams. A combined publication can carry both. For wider work, a publication can include several instruments, markets and execution venues under the compatible instrument namespace. Mode follows the selected contents. One partition can hold observations from many streams and can rotate into more than one Parquet file.
 
+In the [Workflow Explorer](../workflows/explorer.md), compare **Normalized** and **Merged** for the same five streams. The normalized files remain available after the merge.
+
 ## What a row represents
 
 Trade and depth modes have their own physical row layouts. A combined row identifies the event kind and carries the corresponding trade or depth payload. Depth payloads group level changes by observation. Provenance identifies the normalized stream, task, event ordinal and row span. Logical stream identity survives packaging.

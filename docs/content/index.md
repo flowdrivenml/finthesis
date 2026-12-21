@@ -6,6 +6,8 @@ FinThesis turns historical market-data archives into research-ready trade and or
 
 Forge manages the recipes and tracks runs in SQLite. The Rust Engine writes the historical records to Parquet. Open a publication in Python to read Arrow batches or query a selection with Polars.
 
+[Explore interactive workflows →](workflows/explorer.md) Compare separate normalized files with a merged timeline for several instruments.
+
 Use [FinThesis Studio](workflows/studio.md) to review a dataset in your browser, select an interval and open a project notebook in marimo or JupyterLab.
 
 ## Get your first dataset

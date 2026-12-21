@@ -9,6 +9,12 @@ FinThesis turns historical trades and Level 2 order book updates into reproducib
 [![Documentation workflow](https://github.com/flowdrivenml/finthesis/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/flowdrivenml/finthesis/actions/workflows/docs.yml)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-805204)](LICENSE)
 
+[**Explore interactive workflows →**](https://flowdrivenml.github.io/finthesis/workflows/explorer/)
+
+Compare exchange archives, local recordings and existing datasets. See which streams you can query separately or combine in a single timeline.
+
+[![Workflow Explorer showing five Bybit, Binance and OKX streams feeding a merged timeline for research in marimo](docs/content/assets/screens/workflow-explorer.webp)](https://flowdrivenml.github.io/finthesis/workflows/explorer/)
+
 <a name="getting-started"></a>
 
 ## Run the Bybit example
@@ -122,11 +128,14 @@ Use the [merged notebook](https://flowdrivenml.github.io/finthesis/research/note
 
 ```mermaid
 flowchart LR
-    A[Acquire archives] --> N[Normalize]
-    R[Register recordings] --> N
-    N --> M[Merge streams]
-    M --> P[(Parquet)]
-    P --> Q[Python research]
+    A[Acquire archives] --> S[Managed files]
+    R[Register recordings] --> S
+    S -->|Normalize| N[Per-stream Parquet]
+    N --> Q[Python research]
+    N -->|Merge| M[Ordered publication]
+    M --> Q
+    M -->|Convert| C[Indexed valuations]
+    C --> Q
 ```
 
 - **Studio** presents local datasets, workflow evidence and notebook projects in a browser. FinThesis Research opens reviewed inputs in marimo or JupyterLab.

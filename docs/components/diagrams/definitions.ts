@@ -56,7 +56,7 @@ export const diagrams = {
       D: ["publication", "Registered normalized primary files"],
       E: ["merge", "Merge"],
       F: ["publication", "Registered merged publication"],
-      G: ["optional", "Optional Conversion"],
+      G: ["conversion", "Conversion"],
       H: ["conversion", "Verified indexed conversion output"],
     },
     edges: [
@@ -606,12 +606,12 @@ export const diagrams = {
   },
   pipelineRun: {
     caption:
-      "The preparation stop leaves a batch for inspection before execution.",
+      "The pipeline can stop after preparation. Continuing produces a merge, which feeds conversion when the recipe includes a conversion policy.",
     view: "decisions",
     groups: {
       Plan: ["Scope", "Plan", "Raw"],
       Normalize: ["Batch", "Stop", "Run"],
-      Merge: ["Merge", "Result"],
+      Merge: ["Merge", "Result", "Value"],
     },
     title: "Pipeline lifecycle",
     nodes: {
@@ -622,6 +622,7 @@ export const diagrams = {
       Run: ["normalization", "Execute and register normalized files"],
       Merge: ["merge", "Prepare merge from those file IDs"],
       Result: ["publication", "Execute and register merge"],
+      Value: ["conversion", "Convert, verify and index"],
       Stop: ["optional", "Optional stop after preparation"],
     },
     edges: [
@@ -631,6 +632,7 @@ export const diagrams = {
       ["Batch", "Run", "Continue", "dependency"],
       ["Run", "Merge"],
       ["Merge", "Result"],
+      ["Result", "Value", "[convert] configured", "optional"],
       ["Batch", "Stop", "Preparation only", "optional"],
     ],
   },

@@ -30,6 +30,12 @@ The last command serves [the production export](http://127.0.0.1:4173/finthesis/
 3. Use Markdown for prose, fenced code, tables, footnotes and canonical references. MDX additionally supports Fumadocs components such as `<Callout type="warn" title="…">`, native `<details>` and `<Diagram name="architecture" />`. Keep essential warnings visible. Use dollar delimiters for inline mathematics and double dollars on separate lines for display equations. KaTeX renders at build time.
 4. Define ordinary directed graphs in `components/diagrams/definitions.ts`. Give each node ID a `[role, label]` pair. Choose a view and caption, then connect nodes with `[source, target, label?, kind?]` tuples. A fenced block with language `flow` and the diagram key on its own line works in both formats. Use `mermaid` fences for sequences or states. Verify keyboard focus, reset, full screen and narrow layouts. Keep graph definitions consistent with source code and surrounding explanations.
 
+### Workflow Explorer
+
+The explorer has a wide layout in `app/workflows/explorer/`. Its Markdown entry supplies the search title and description. Keep the route in navigation and out of the generic article export. The client in `components/explorer/` renders a static teaching model. Compare instrument scopes and streams with `ft --json acquisition sources` and check request changes against the Forge acquisition, normalization and pipeline models. Only exchange requests have enough information for recipe previews. Keep local paths and registry identifiers out of the examples.
+
+Run `npm test -- explorer.spec.ts` against the export. For changes to the initial view, refresh `content/assets/screens/workflow-explorer.webp` from the dark `.we-box` at a 1250 px viewport after fonts and graph connections load.
+
 ### Stable contracts
 
 `inventory.csv` records the public sources and feature counts from ddceaea9 in original navigation order, followed by the unlisted maintenance bridge. Preserve it as a migration baseline. The checker compares current sources with navigation and the export, verifies fragments and assets, and requires byte equality between the Bybit download and the managed recipe.
