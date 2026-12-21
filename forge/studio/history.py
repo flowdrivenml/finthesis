@@ -1,0 +1,269 @@
+"""Bounded read-only research history for one resolved project at a time."""
+
+import asyncio
+from itertools import islice
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from forge.lab import Research, tracking
+from forge.lab.optimization import baselines
+from forge.lab.tracking import registry
+from forge.shared.database.connection import database_connection, database_dsn
+from forge.shared.presentation.redaction import sensitive_field
+from forge.shared.presentation.runs import safe_text
+from forge.startup.context import ApplicationContext
+
+LIMIT = 25
+type Offset = Annotated[int, Query(ge=0, le=10_000_000)]
+type Digest = Annotated[str, Query(pattern="^[0-9a-f]{64}$")]
+
+
+class HistoryPage(BaseModel):
+    rows: list[dict[str, str]]
+    next_offset: int | None
+    issues: int = 0
+    truncated: bool = False
+
+
+class Observation(BaseModel):
+    section: str
+    label: str
+    value: str
+
+
+class Evidence(BaseModel):
+    digest: str
+    run: str
+    rows: list[Observation]
+    changes: list[str]
+    truncated: bool
+
+
+class Results(BaseModel):
+    first: Evidence
+    second: Evidence | None = None
+    comparison: list[Observation] = Field(default_factory=list[Observation])
+
+
+def text(value: object) -> str:
+    clean = safe_text(str(value))
+    if clean.startswith(("/", "file:", "~", "http:", "https:")):
+        return "[private location]"
+    return clean[:256] + "…" if len(clean) > 256 else clean
+
+
+def _evidence(record: dict[str, Any], digest: str, changes: tuple[str, ...] = ()) -> Evidence:
+    rows: list[Observation] = []
+    limit = 100
+    truncated = False
+    for section in ("metrics", "parameters", "artifacts"):
+        entries = record[section]
+        truncated |= len(entries) > limit
+        for key, item in islice(entries.items(), limit):
+            if sensitive_field(key):
+                value = "[redacted]"
+            elif section == "metrics":
+                value = f"{item['value']['value']} {item['unit']} · {item['meaning']} ({item['value']['type']})"
+            elif section == "parameters":
+                value = f"{item['value']} ({item['type']})"
+            else:
+                value = str(item)
+            rows.append(Observation(section=section, label=key, value=text(value)))
+    selection: dict[str, Any] = record.get("selection") or {}
+    for label, value in (
+        ("Input streams", len(record["inputs"])),
+        ("Evidence fingerprints", len(record["evidence_at_preparation"])),
+        ("Created · ns", record.get("created_ns")),
+        ("Snapshot digest", record.get("snapshot_digest")),
+        ("Reproduced from", record.get("reproduced_from")),
+        ("Completed at selection", selection.get("completed")),
+        ("Completed at registration", record.get("trial_observation", {}).get("completed")),
+    ):
+        if value is not None:
+            rows.append(Observation(section="provenance", label=label, value=str(value)))
+    return Evidence(
+        digest=digest,
+        run=record["run_id"],
+        rows=rows,
+        changes=[text(item) for item in changes[:limit]],
+        truncated=truncated or len(changes) > limit,
+    )
+
+
+def _comparison(record: dict[str, Any]) -> list[Observation]:
+    rows: list[Observation] = []
+    for key in (
+        "matching_inputs",
+        "matching_metric_definitions",
+        "matching_evaluation",
+        "directly_related",
+        "reproducibility",
+        "independently_verified",
+    ):
+        value = record[key]
+        rows.append(
+            Observation(
+                section="comparison",
+                label=key.replace("_", " "),
+                value="Unknown" if value is None else str(value),
+            )
+        )
+    rows.append(
+        Observation(
+            section="comparison",
+            label="missing evidence",
+            value=", ".join(record["missing_evidence"]) or "None reported",
+        )
+    )
+    for name, changes in record["differences"].items():
+        if changes:
+            rows.append(
+                Observation(
+                    section="differences",
+                    label=name.replace("_", " "),
+                    value=text(", ".join(changes[:25])) + ("…" if len(changes) > 25 else ""),
+                )
+            )
+    return rows
+
+
+def router(context: ApplicationContext) -> APIRouter:
+    api = APIRouter(prefix="/history/{project}")
+    paths = context.paths
+
+    def resolve(project: UUID) -> Research:
+        selected = Research.open(str(project), root=paths.root, data_root=paths.data_root)
+        if selected.project.id != str(project):
+            raise HTTPException(409, "Project identity changed. Select a project again.")
+        return selected
+
+    @api.get("/studies")
+    def studies(project: UUID, offset: Offset = 0) -> HistoryPage:
+        page = baselines.discover(resolve(project), offset=offset, limit=LIMIT)
+        return HistoryPage(
+            rows=[
+                dict(
+                    study=item["study_id"],
+                    digest=item["digest"],
+                    revision=str(item["revision"]),
+                    objectives=text(", ".join(item["objectives"])),
+                    ceiling=str(item["trial_ceiling"] or "Unknown"),
+                    storage="Declaration only"
+                    if not item["backend"]
+                    else ("Unavailable" if item["trial_ceiling"] is None else "Persistent"),
+                )
+                for item in page["studies"]
+            ],
+            next_offset=page["next_offset"],
+            issues=len(page["issues"]),
+            truncated=page["truncated"],
+        )
+
+    @api.get("/studies/{study}")
+    def trials(project: UUID, study: UUID, digest: Digest, offset: Offset = 0) -> HistoryPage:
+        from forge.lab.optimization.sessions import history
+
+        try:
+            page = history(resolve(project), study, digest=digest, offset=offset, limit=LIMIT)
+        except (ValueError, KeyError, OSError) as exc:
+            raise HTTPException(
+                409, "Check the study digest and close its active writer before inspecting trials."
+            ) from exc
+        return HistoryPage(
+            rows=[
+                dict(
+                    trial=str(item["number"]),
+                    state=item["state"],
+                    objectives=text(", ".join(map(str, item["values"] or [])) or "Unavailable"),
+                    parameters=text(
+                        ", ".join(
+                            f"{key}={'[redacted]' if sensitive_field(key) else text(value)}"
+                            for key, value in item["parameters"].items()
+                        )
+                        or "None"
+                    ),
+                )
+                for item in page["trials"]
+            ],
+            next_offset=page["next_offset"],
+        )
+
+    @api.get("/snapshots")
+    def snapshots(project: UUID, offset: Offset = 0) -> HistoryPage:
+        page = tracking.discover(resolve(project), offset=offset, limit=LIMIT)
+        return HistoryPage(
+            rows=[
+                dict(
+                    run=str(item.run_id),
+                    created_ns=str(item.created_ns),
+                    metrics=str(item.metrics),
+                    artifacts=str(item.artifacts),
+                    digest=item.digest,
+                )
+                for item in page.summaries
+            ],
+            next_offset=page.next_offset,
+            issues=len(page.issues),
+            truncated=page.truncated,
+        )
+
+    @api.get("/snapshots/{run}")
+    def verify(project: UUID, run: UUID, digest: Digest) -> Results:
+        try:
+            saved = tracking.inspect(resolve(project), run)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(
+                409, "Snapshot verification failed. Check the manifest and retained files."
+            ) from exc
+        if saved.manifest["sha256"] != digest:
+            raise HTTPException(409, "The snapshot changed. Refresh the list.")
+        return Results(first=_evidence(saved.manifest["result"], digest, saved.changes))
+
+    @api.get("/results")
+    async def results(project: UUID, offset: Offset = 0) -> HistoryPage:
+        await asyncio.to_thread(resolve, project)
+        async with database_connection(database_dsn(paths.root)) as connection:
+            page = await registry.results(connection, project, limit=LIMIT + 1, offset=offset)
+        return HistoryPage(
+            rows=[
+                dict(
+                    result=item["result_id"],
+                    run=item["run_id"],
+                    registered=item["registered_at"],
+                    digest=item["digest"],
+                )
+                for item in page[:LIMIT]
+            ],
+            next_offset=offset + LIMIT if len(page) > LIMIT else None,
+        )
+
+    @api.get("/results/{result}")
+    async def inspect(project: UUID, result: UUID, other: UUID | None = None) -> Results:
+        await asyncio.to_thread(resolve, project)
+
+        def evidence(record: dict[str, Any]) -> Evidence:
+            if record["project_id"] != str(project):
+                raise HTTPException(409, "Select results belonging to this project.")
+            return _evidence(record["payload"], record["digest"])
+
+        async with database_connection(database_dsn(paths.root)) as connection:
+            try:
+                if other is None:
+                    return Results(first=evidence(await registry.detail(connection, result)))
+                if result == other:
+                    raise HTTPException(422, "Choose two distinct results.")
+                comparison = await registry.compare(connection, result, other)
+                return Results(
+                    first=evidence(comparison["left"]),
+                    second=evidence(comparison["right"]),
+                    comparison=_comparison(comparison),
+                )
+            except (ValueError, KeyError) as exc:
+                raise HTTPException(
+                    409, "Cannot verify this registered result. Refresh the list."
+                ) from exc
+
+    return api

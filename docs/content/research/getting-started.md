@@ -2,18 +2,26 @@
 
 Open the [Quick Start](../getting-started/quickstart.md) merge and preview the first matching trades. If you have no publication yet, use the same environment for the [synthetic notebook](notebooks.md#try-synthetic-data).
 
-From the checkout, install the locked research dependencies and start JupyterLab.
+The standard installation includes FinThesis Research. Studio offers [marimo](marimo.md) and [JupyterLab](notebooks.md). For a registered stream, [create a reviewed notebook in Studio](../workflows/studio.md). To start with a blank project instead, [create it from the CLI](#start-a-local-research-project).
+
+## Open a checkout notebook
+
+The downloadable notebooks live outside individual research projects. To open them from a standard installation, start a separate Lab from the checkout root.
+
+```bash
+.install/runtime/bin/python -m jupyterlab
+```
+
+Choose the **FinThesis Research** kernel from this installation. A development installation uses `.install/dev/bin/python`. This checkout-wide server runs independently from Studio. Save and stop it in its own terminal.
+
+For a separate manual environment with uv, choose the Python 3 kernel from the Lab you launch here.
 
 ```bash
 uv sync --project forge --locked --no-default-groups --group lab
 uv run --project forge --locked --no-default-groups --group lab jupyter lab
 ```
 
-This creates or updates the uv environment under `forge/.venv` by default. The standard installer has its own runtime environment. In JupyterLab choose the Python 3 kernel from the lab you just launched. If you connect from an existing Jupyter server, register the research kernel first and select **FinThesis Research**:
-
-```bash
-uv run --project forge --locked --no-default-groups --group lab python -m ipykernel install --user --name finthesis-research --display-name "FinThesis Research"
-```
+This creates or updates `forge/.venv` by default. Keep the environment separate from the managed installation.
 
 In a notebook under the checkout, Forge finds the project root by searching upward. To work elsewhere, set `FINTHESIS_PROJECT_ROOT` or pass `MarketData(root=...)`. The default data root is `data` relative to the checkout. If your Forge workspace uses another storage root, pass it explicitly as `data_root`. A relative data root or path passed to `open()` resolves against the project root.
 
@@ -51,7 +59,7 @@ ft --json research show liquidity
 ```
 
 Forge creates `workspace/research/liquidity/project.toml` and
-`notebooks/exploration.ipynb` inside the project. Set `--project-root`
+`notebooks/exploration.ipynb` inside the project. CLI automation defaults to Jupyter notebooks. For a native Python notebook use `ft research notebook liquidity analysis --editor marimo`. Set `--project-root`
 before `research` to select another checkout. A data root override leaves
 project discovery unchanged. Use ASCII letters, digits, underscores and
 hyphens for names, starting with a letter or digit. UUIDs are reserved.

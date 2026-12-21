@@ -1,0 +1,100 @@
+# FinThesis Studio
+
+Open a registered dataset, isolate one stream and carry the selected interval into a Python notebook. The browser connects to Forge on your computer. SQLite holds the registry, Parquet holds the events and FinThesis Research provides two local editors. Choose **marimo** for new interactive notebooks or **JupyterLab** for existing `.ipynb` workflows.
+
+## Start and reopen Studio
+
+After [standard installation](../getting-started/installation.md), run
+
+```bash
+ft studio
+```
+
+Keep the terminal open. On **Overview**, check **Production** and the registry UUID against `ft database status`. If you deliberately prepared data in testing, use `ft studio --testing` and `ft database status --testing` instead. Numbers such as publication ID 3 can mean different things in those two registries.
+
+Studio chooses a free port on `127.0.0.1`. Opening the private `open.html` file printed in the terminal signs you in. Studio replaces the file after each use. Reopen it locally if your tab closes or automatic launch fails. Use `ft studio --no-browser` for manual launch. A second launch for the same checkout and environment reports the existing file. Stop the first process before changing settings or [choosing a port](../reference/cli/forge.md#browser-workspace).
+
+> [!IMPORTANT]
+> Keep the sign-in file, notebook redirects and authenticated session private. Never forward the listener or share access files in issue reports. A kernel runs code with your account’s privileges. Inspect unfamiliar notebook sources before you run them.
+
+## Choose a publication
+
+- **First visit** — On an empty Overview, choose **Try synthetic data**. This creates local files under `synthetic/` in the data root and registers a merged example in the selected registry. Repeating the action reuses its registration. To leave the registry unchanged, use the [temporary notebook fixture](../research/notebooks.md#try-synthetic-data) instead.
+- **After the Bybit run** — Open **Datasets → Merged**. Match the registry publication ID from the [Quick Start](../getting-started/quickstart.md) and select the Bybit BTCUSDT trade stream. If the publication is missing, [inspect the parent run](inspection/runs.md) before repeating the download.
+
+A merged file can contain multiple instruments and event kinds. Check the exchange, market, instrument and stream before filtering. The primary file ID identifies a particular file. A converted output has its own output reference. Raw archives need normalization before research selection.
+
+Use **Filters** to narrow the inventory. Filters apply to the current page. Use the next page if there are no matches. Inside a publication, **Streams** lists individual members, **Lineage** shows retained input references and **Partitions** describes physical organization. Changing an inventory filter leaves the preview bounds independent.
+
+## Select one interval
+
+For the synthetic example, open **Streams** and choose **Select stream** beside the Binance ETHUSDT trades. In **Time coverage**, choose **Event** (`event_timestamp_ns`). Use these exact UTC bounds. You can also enter the integer nanoseconds.
+
+| Bound | UTC | Unix nanoseconds |
+| --- | --- | ---: |
+| Start, included | `2026-10-27 00:00:00.000000001Z` | `1793059200000000001` |
+| End, excluded | `2026-10-27 00:00:00.000000003Z` | `1793059200000000003` |
+
+Choose **Apply to selection** and check the applied bounds. Open **Preview**. Only the first trade qualifies. The middle event belongs to the OKX depth stream and the second Binance trade is exactly at the exclusive end. Use **Raw timestamps** to compare the values. The [temporary notebook](../research/notebooks.md#try-synthetic-data) deliberately selects the other trade.
+
+For the Bybit example, use the requested window from `2026-10-27 00:00:00Z` up to `2026-10-30 00:00:00Z`. Use [system time](../concepts/time.mdx) only when the question concerns that clock. A bounded preview reads a physical prefix and returns up to 50 matches. An empty preview can mean the first matching event falls later in the file. Neither the preview nor the observed endpoints prove uninterrupted coverage.
+
+## Create and open a notebook
+
+1. Choose **Use in Research**. Keep just the selected stream for this example. For a comparison you can **Include additional streams** under the same clock and interval. Select a project or create `liquidity`. Creating a project writes its descriptor immediately under `workspace/research/`.
+2. Keep **marimo** as the notebook environment and choose the `exploration` template. To create a Jupyter notebook instead, select **JupyterLab** and its `exploration` template. Enter `first_trade` as a new notebook name without the extension. Review any template parameters and choose **Review selection**.
+3. Check the project, registry, stream, clock, bounds, ordered files, editor, runtime and destination. The preview creates no notebook. If an input changes, return to the selection and preview again.
+4. Choose **Create & open in marimo** or **Create & open in JupyterLab**. To defer the editor launch, use **Create notebook** instead. Confirmation rechecks the reviewed inputs and writes the notebook exclusively. Existing files are preserved.
+5. Read the setup cell before running it. Creation and opening execute no cells. In [marimo](../research/marimo.md), run the setup and the bounded preview. In JupyterLab, choose **FinThesis Research**, press Shift+Enter to run setup and try this in a fresh cell for the single-file example.
+
+```python
+((rows,),) = research_inputs
+print(rows.request)
+print(rows.head(3))
+```
+
+Compare the event time with your preview. The notebook refers to the reviewed inputs, so it still needs the original files and registry. See [reopen a reviewed selection](../research/reviewed-selection.md) to check the scope after a kernel restart and [JupyterLab tools](../research/notebooks.md#work-in-finthesis-research) for completion, formatting and debugging.
+
+## Review a workflow
+
+**Run the Bybit example** on Overview opens the pipeline recipe. Check `bybit_quickstart` in **Workflows**. Use **Validate** first. Review the action, registry and recipe digest, then confirm. Planning and validation can finish without creating an indexed run. The optional conversion preview leaves the saved recipe unchanged.
+
+Select **Run** and check the download and storage implications before confirming. To inspect prepared inputs before Engine execution, use the stop-after-preparation option. Open **Runs** to follow the current operation. After a cancellation, wait for cleanup to finish. A retained run marked running cannot establish that an external process is still alive.
+
+If a stage fails, inspect the report and diagnostics before retrying. A pipeline stage can retain Engine evidence without a separate child run. For registration recovery, check the exact execution intent and original registry. See [Inspect a run](inspection/runs.md) for the corresponding CLI commands.
+
+## Inspect local settings and storage
+
+**Diagnostics** shows the environment and managed Engine status. In **Configuration**, compare the effective values with their sources before editing a runtime file in the [terminal workspace](forge-tui.md). A pipeline can inherit its operation settings.
+
+Open **Storage** to inspect raw archives and their recorded sizes. Check the selected registry and exact local copy before confirming verification or reconciliation. Both can change recorded status. Pruning or deleting a copy removes local bytes. Review its identity and the proposed action before confirming. See [storage maintenance](storage.md) for cleanup plans and [testing backups](../maintenance/database.md) for the limits of a registry copy.
+
+## Save, stop and resume
+
+Save your work in the editor. Closing a tab leaves the server running. In **Notebooks**, select the same project and open the existing notebook. Studio tracks individual marimo notebooks and a JupyterLab server for the project. With automatic launch disabled, open the private redirect printed in the Studio terminal.
+
+To end a session, save all notebooks and confirm **Stop marimo** for the active notebook or **Stop Lab** for the selected project. Kernel variables disappear. Files remain on disk. Wait for any processing to finish before pressing Ctrl+C in the Studio terminal. This stops Studio and its managed sessions. A separately launched `ft research open liquidity` has its own terminal and lifetime.
+
+## Diagnose and repair
+
+```bash
+ft studio doctor
+```
+
+Compare the profile, interpreter, registry and kernel with the installation you intended. Add `--testing` after `doctor` to check testing. The normal check runs no notebook. To verify the managed kernel explicitly, run
+
+```bash
+ft studio doctor --smoke-test
+```
+
+This runs a disposable marimo calculation and a separate Jupyter kernel check for the installed interpreter and imports. It leaves project notebooks untouched. Check editor interactions separately in each browser session.
+
+| Symptom | Next action |
+| --- | --- |
+| Missing browser bundle, kernel or tooling | Stop managed sessions. Rerun `./install.sh` in the intended checkout, or `./install.sh --dev` for the development profile. A minimal installation omits these tools. |
+| Registry unavailable | Check [database status and identity](../getting-started/installation.md#inspect-a-database) before applying migrations. Avoid creating a second registry to work around an old filename. |
+| Browser stays closed or sign-in fails | Open the current private file on the same machine. Reopen the original file path instead of a cached copy. Omit `--port` if the port is busy. |
+| Notebook saved but the editor failed | Keep the saved notebook. Check the diagnostics, then use **Open existing notebook** or open it from **Notebooks**. |
+| Setup cell rejects a selection | Check the registry UUID, data root, membership and files. [Review the selection again](../research/reviewed-selection.md) and choose a fresh name if the intended inputs changed. |
+
+See [Studio and terminal parity](../development/studio.md#workspace-parity). For terminal-only operations, use [the Forge workspace](forge-tui.md) or the [CLI index](../reference/cli/index.md).

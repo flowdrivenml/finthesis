@@ -4,6 +4,7 @@
     "getting-started",
     "getting-started/installation",
     "getting-started/quickstart",
+    "workflows/studio",
     "workflows/forge-tui"
   ],
   "Workflows": [
@@ -64,6 +65,7 @@
   "Research": [
     "research",
     "research/getting-started",
+    "research/marimo",
     "research/notebooks",
     "research/studies",
     "research/reviewed-selection",
@@ -147,6 +149,7 @@
     "development/merge",
     "development/convert",
     "development/operations",
+    "development/studio",
     "development/forge-tui",
     "development/extending",
     "development/sources",

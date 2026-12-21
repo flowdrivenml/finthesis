@@ -20,6 +20,8 @@ If both exist, stop Studio, Lab, the terminal workspace and any other writers. P
 
 ## Back up and restore the registry
 
+For a browser backup, start `ft studio --testing`, open **Storage** and select **Review backup**. Check the registry UUID and destination before confirming. The new directory under `data/backups/` contains a private copy of registry metadata and configuration. Store it separately from the machine you are protecting. Use the CLI below to choose a custom destination or exercise a restore.
+
 ### Create a Database Backup
 
 Choose a new directory outside the managed configuration, raw data and dataset roots. Replace `BACKUP_DIR` with that path.

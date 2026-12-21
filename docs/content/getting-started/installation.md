@@ -8,13 +8,18 @@ On Ubuntu, Debian, or a Homebrew-supported macOS release, clone the repository a
 git clone https://github.com/flowdrivenml/finthesis.git
 cd finthesis
 ./install.sh
+ft studio
 ```
+
+FinThesis Studio opens in your browser. Check the registry on **Overview** before creating data. The [Studio guide](../workflows/studio.md) takes a merged publication through to a notebook in FinThesis Research. For a terminal session, run `ft tui`.
 
 The installer supports x86-64 and ARM64. Run it as your regular user. Ubuntu and Debian may request `sudo` for packages. On macOS, finish the Apple command-line tools installation and rerun if prompted. The installer asks before bootstrapping Homebrew. It does not run Homebrew as root.
 
 The installer verifies or installs Neovim, Python 3.12 or newer, uv, and Rust/Cargo. The Python interpreter must link against SQLite 3.45 or newer for ordered JSON aggregates. If the selected interpreter lacks that support, the installer tries a uv-managed Python 3.13 and checks again. The current locked Engine requires Rust 1.89 or newer. It synchronizes Forge in `.install/runtime` and builds and checksums the managed normalize, merge, and convert binaries through Forge. The installer creates a new Forge configuration with `presentation.editor = "nvim"` when there is no existing configuration. Existing editor settings, Neovim configuration, and plugins are preserved. Conversion’s atomic publication step currently requires Linux.
 
-It installs the `ft` and `finthesis` entry points under `~/.local/bin`. If they are missing from your PATH, add that directory using your shell’s setup or run `~/.local/bin/ft` directly. An occupied launcher path is reported and left alone. Run workspace commands from the checkout or pass `--project-root PATH` before the command.
+The standard installation includes Studio, marimo and managed JupyterLab. The installer uses a pinned Node.js toolchain to build the browser assets and can provision it temporarily from a verified archive. Running Studio needs no separate Node server. The installer creates missing Engine runtime files for normalization, merge, conversion and pipeline under `data/.config/engine/`. It preserves existing files.
+
+It installs the `ft` and `finthesis` entry points under `~/.local/bin`. If they are missing from your PATH, add that directory using your shell’s setup or run `~/.local/bin/ft` directly. An occupied launcher path is reported and left alone. Installed launchers work outside the checkout. To choose another workspace explicitly, pass `--project-root PATH` before the command.
 
 When upgrading, run the installer in your existing checkout. It retires obsolete launcher links owned by this installation. Update scripts and shell profiles to use `ft` or `finthesis` and `FINTHESIS_PROJECT_ROOT`. Python notebooks still import `forge`. Check the registry UUID and the configured data root before running any processing. Preserve retained reports, publication manifests and reviewed notebooks unchanged.
 
@@ -24,10 +29,14 @@ For the development installer and testing registry, see [contributor setup](../d
 
 | Option | Behavior |
 | --- | --- |
-| `--dev` | Install development tools and select testing. |
+| Default | Install Studio, marimo, JupyterLab, CLI, TUI and Engine under the standard profile. Set up production. |
+| `--dev` | Include Studio, both editors and contributor tools in `.install/dev`. Set up testing. Launch with `ft studio --testing`. |
+| `--minimal` | Set up production with the CLI, terminal workspace and Engine in `.install/minimal`. Excludes Studio and both notebook editors. |
 | `--dry-run` | Inspect the platform and available executables, then print planned stages without making changes. |
 | `--skip-market-init` | Finish local setup and database migrations without collecting provider metadata or building rankings. |
 | `--help` | Show usage. |
+
+Use one profile per invocation. Run `./install.sh` again to upgrade a minimal installation. The installer refuses to redirect full launchers to a minimal profile. A development installation initializes testing, but commands still default to production.
 
 On success, the installer exits with status 0. Market initialization is a separate stage after local setup and database verification. It can contact providers to collect market metadata, enrich historical evidence, and publish rankings. A partial or failed initialization exits with status 3 and retains the completed setup. Retry with `ft init --production` or `ft init --testing` for the selected registry. Cancellation is reported separately. A failed required installation stage exits with status 1.
 
@@ -40,7 +49,7 @@ Reruns reuse compatible tools, verified binaries and migrations. They retain exi
 
 Forge stores registry metadata in a local file under the checkout. The default production file is `data/database/finthesis.sqlite3`. Select `--testing` for `data/database/finthesis_test.sqlite3`. These paths are relative to the project root even if you customize the data storage root. The CLI accepts `--project-root PATH` before the command.
 
-Upgrades continue using an existing registry or Forge settings file under its original name in place. If both old and new names exist for the same file, stop all writers and resolve the conflict before retrying. Never rename a running SQLite database or separate it from its write-ahead log.
+Upgrades continue using an existing registry or Forge settings file under its original name in place. If both old and new names exist for the same file, stop all writers and resolve the conflict before retrying. Never rename a running SQLite database or separate it from its write-ahead log. [Compare the old and new names](../maintenance/database.md#identify-the-registry-before-upgrading) before restoring a backup.
 
 Each file carries its own registry UUID, purpose and migration history. Numeric publication and file IDs are local to that identity. Select the same environment throughout a workflow. Testing can still download data and write managed files.
 
@@ -52,7 +61,7 @@ Use `ft database status` for production or `ft database status --testing` for te
 
 ## Manual installation
 
-Install Neovim, Python 3.12 or newer with SQLite 3.45 or newer, uv, Rust 1.89 or newer and the native compiler tools.
+These commands set up the CLI and Engine only. For the browser and managed kernel, use the standard installer above. Install Neovim, Python 3.12 or newer with SQLite 3.45 or newer, uv, Rust 1.89 or newer and the native compiler tools.
 
 ```bash
 uv sync --project forge --locked --no-default-groups
@@ -73,13 +82,7 @@ ft init --production
 
 ### Inspection and notebook tools
 
-The development installer includes these tools. For a standard or manual installation, install Arrow in the Forge environment for `datasets schema` and `datasets head`:
-
-```bash
-uv pip install --python .install/runtime/bin/python 'pyarrow>=18'
-```
-
-For a manual Forge environment, point `--python` at that environment’s interpreter. Use `--dev` if you also want Polars and JupyterLab.
+Standard and development installations include PyArrow for `ft datasets schema` and `ft datasets head`, plus Polars, Optuna, marimo, JupyterLab and the FinThesis Research kernel. After a minimal install, rerun `./install.sh` to add these tools. For an independent manual environment, use the [locked Lab group](../research/getting-started.md#open-a-checkout-notebook).
 
 ## Verify and troubleshoot
 
@@ -93,7 +96,7 @@ ft engine status
 ft database status
 ```
 
-Check that all three Engine targets are verified.
+Check that all three Engine targets are verified. On a full installation run `ft studio doctor` to check the registry, browser bundle, kernel and editor tools. See [Studio recovery](../workflows/studio.md#diagnose-and-repair) for the disposable execution test.
 
 - If `ft` is unavailable, use the absolute launcher path and check which installation your PATH selects.
 - If a configured registry is rejected, check the workspace, file permissions, database name, purpose, and migration history before retrying. See [database troubleshooting](../maintenance/index.md#find-the-failing-boundary).

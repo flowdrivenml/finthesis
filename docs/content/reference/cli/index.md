@@ -9,10 +9,10 @@ flags, defaults and mutually exclusive options from the installed parser.
 
 | Root help group | Command families and references |
 | --- | --- |
-| Getting Started | [Interactive workspace](forge.md) · [Initialization and diagnostics](maintenance.md) |
+| Getting Started | [Studio](forge.md#browser-workspace) · [Terminal workspace](forge.md) · [Initialization and diagnostics](maintenance.md) |
 | Data Engineering | [Acquisition](acquisition.md) · [Import, profiles and registration](registration.md) · [Normalization](normalize.md) · [Merge](merge.md) · [Conversion](convert.md) · [Pipeline](pipeline.md) |
 | Data & Markets | [Datasets](datasets.md) · [Storage](storage.md) · [Markets and rankings](markets.md) · [Catalogue](catalog.md) |
-| Research | [Projects and templates](../../research/notebooks.md) · [Studies and results](../../research/studies.md) |
+| Research | [marimo](../../research/marimo.md) · [JupyterLab and templates](../../research/notebooks.md) · [Studies and results](../../research/studies.md) |
 | Operations & System | [Runs](runs.md) · [Engine](engine.md) · [Database and configuration](maintenance.md) · [Run and dataset maintenance](../../maintenance/publications.md) |
 
 ```bash

@@ -6,6 +6,7 @@ Forge is the Python orchestration layer. It owns request selection, catalogue an
 
 | Change | Where to start |
 | --- | --- |
+| Browser workflows, dataset explorer and managed notebook sessions | [Studio architecture](studio.md) |
 | CLI, TUI, registry, acquisition, preparation, or recovery | [Forge architecture](forge.md) |
 | Source decoding, canonical values, reconciliation, or depth reconstruction | [Normalization Engine](normalize.md) |
 | Timeline ordering or materialization across publications | [Merge Engine](merge.md) |

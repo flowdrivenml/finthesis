@@ -16,6 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.historical.archives.progress import ProgressSnapshot
 from forge.historical.archives.storage.files import disk
+from forge.historical.conversion import recipes as conversion
+from forge.historical.conversion.evidence import inspect_publication_source
 from forge.historical.pipelines import service as pipeline
 from forge.historical.pipelines.progress import PipelineSnapshot
 from forge.orchestration.inspection import MANAGED_RUN
@@ -53,6 +55,15 @@ class Request(BaseModel):
     refresh: bool = False
 
 
+class ConversionDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    name: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$")
+    kind: Literal["merge", "normalize", "acquisition", "publication"]
+    reference: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$")
+    version: str = Field(default="", pattern=r"^([a-f0-9]{64})?$")
+    target: str = Field(pattern=r"^[A-Z0-9]{1,32}$")
+
+
 class Confirmation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     review: str = Field(pattern=r"^[a-f0-9]{32}$")
@@ -75,7 +86,8 @@ class Review:
     request: Request
     key: str
     registry: str
-    source: recipes.Source
+    path: Path
+    digest: str
     expires: float
     operation_id: str | None = None
 
@@ -162,12 +174,14 @@ async def resolve(context: ApplicationContext, request: Request) -> tuple[str, r
         raise HTTPException(422, "Refresh requires acquisition mapping or download.")
     if action in ("resume", "register"):
         record = await operation_runs.indexed(paths, name)
-        if record["operation"] != family:
+        if record["operation"] != family or record["status"] == "running":
             raise HTTPException(409, "Choose the run in its original workflow.")
         if action == "resume" and family == "pipeline":
             run = await disk(pipeline.resume, context, name)
             source = run.artifacts.report
         elif action == "register" and family in {"normalize", "merge"}:
+            if record.get("resources_truncated"):
+                raise HTTPException(409, "Inspect the complete execution history before recovery.")
             ids = {
                 str(item["reference"])
                 for item in rows(record.get("resources"))
@@ -231,6 +245,32 @@ def router(context: ApplicationContext) -> APIRouter:
         result = await disk(recipes.read_source, context.paths, family, name)
         return {"text": result.submitted.decode(), "version": result.digest}
 
+    @routes.post("/workflows/convert/create")
+    async def create_conversion(body: ConversionDraft) -> dict[str, str]:
+        paths = context.paths
+        ref = body.reference
+        with WorkspaceOwnership(paths):
+            await disk(recipes.read_source, paths, "convert", body.name, create=True)
+            source: conversion.Source | conversion.PublicationSource
+            if body.kind == "publication":
+                if not ref.isdecimal() or ref.startswith("0") or int(ref) >= 2**63 or body.version:
+                    raise HTTPException(422, "Choose an exact merged registry publication ID.")
+                source = await inspect_publication_source(paths, int(ref))
+                interval = source.interval
+            else:
+                selected = await disk(recipes.read_source, paths, body.kind, ref)
+                loaded = await disk(conversion.load_source, paths, body.kind, ref)
+                source = loaded.declaration
+                if (
+                    selected.digest != body.version
+                    or source.sha256 != body.version
+                    or source.path != str(selected.path)
+                ):
+                    raise HTTPException(409, "Upstream recipe changed. Review the current source.")
+                interval = loaded.interval
+            await disk(conversion.create_bound, paths, body.name, source, interval, body.target)
+        return {"name": body.name}
+
     @routes.post("/workflows/form")
     async def form(body: Form) -> dict[str, object]:
         return await disk(recipes.form, body.text, body.changes)
@@ -253,7 +293,9 @@ def router(context: ApplicationContext) -> APIRouter:
         if len(reviews) >= 64:
             del reviews[next(iter(reviews))]
         token = uuid4().hex
-        reviews[token] = Review(request, key, registry, source, monotonic() + 600)
+        reviews[token] = Review(
+            request, key, registry, source.path, source.digest, monotonic() + 600
+        )
         return {
             "review": token,
             "action": key,
@@ -275,7 +317,7 @@ def router(context: ApplicationContext) -> APIRouter:
             raise HTTPException(409, "The reviewed registry changed.")
         request = entry.request
         key, current = await resolve(context, request)
-        if current != entry.source or key != entry.key:
+        if current.path != entry.path or current.digest != entry.digest or key != entry.key:
             raise HTTPException(409, "Input changed. Review it again.")
         # No suspension from the final duplicate check through task publication.
         if entry.operation_id:
