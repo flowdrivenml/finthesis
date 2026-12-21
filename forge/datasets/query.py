@@ -422,7 +422,7 @@ async def browse(
             or args.timeline_reference is not None
         ):
             async with c.transaction(readonly=True):
-                return await browse_projection(c, args, detailed=detailed)
+                return await browse_projection(paths, c, args, detailed=detailed)
         async with c.cursor(row_factory=dict_row) as cur:
             if action in SEARCH_ACTIONS:
                 if args.offset < 0 or (
@@ -646,6 +646,7 @@ async def browse(
 
 
 async def browse_projection(
+    paths: ProjectPaths,
     c: AsyncConnection[TupleRow],
     args: DatasetRequest,
     *,
@@ -687,12 +688,12 @@ async def browse_projection(
         if not outputs:
             raise FinThesisError("No indexed conversion output matches this reference.")
         if action in {"show", "lineage"}:
-            result = await inspect_converted(outputs[0], args, detailed=detailed)
+            result = await inspect_converted(paths, outputs[0], args, detailed=detailed)
             return {
                 **result,
                 "registry_specifications": await publication_specifications(c, outputs[0]),
             }
-        return await inspect_converted(outputs[0], args, detailed=detailed)
+        return await inspect_converted(paths, outputs[0], args, detailed=detailed)
     if action in {"show", "streams"} and args.publication_id is not None:
         selection = replace(args, view="publications", limit=1)
         result = await views.page(c, selection, inspect=True)
@@ -778,7 +779,7 @@ def stream_memberships(members: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 async def inspect_converted(
-    row: dict[str, Any], args: DatasetRequest, *, detailed: bool
+    paths: ProjectPaths, row: dict[str, Any], args: DatasetRequest, *, detailed: bool
 ) -> dict[str, Any]:
     action = args.dataset_action
     files = row["files"]
@@ -796,7 +797,7 @@ async def inspect_converted(
     if action == "lineage":
         return {"file": row, "publication_selection": row["indexed_result"]["input"]}
     if action == "verify":
-        result = await disk(converted.verify_output, row, part)
+        result = await disk(converted.verify_output, paths, row, part)
         return {**result, **({"file": row} if detailed else {})}
     if part is None:
         raise FinThesisError(

@@ -54,7 +54,7 @@ async def registered(connection: AsyncConnection[TupleRow], identity: int) -> di
 
 
 async def indexed_conversion(
-    connection: AsyncConnection[TupleRow], registry: str, key: str
+    paths: ProjectPaths, connection: AsyncConnection[TupleRow], registry: str, key: str
 ) -> dict[str, Any]:
     cursor = await connection.execute(
         """SELECT owner,evidence->>'path',result FROM historical_resolved_work
@@ -69,7 +69,7 @@ async def indexed_conversion(
     if result.get("registry_id") != registry or result.get("work_key") != key:
         raise FinThesisError("Indexed conversion lacks registry-bound execution evidence.")
     entry = await asyncio.to_thread(converted.output_row, key, result, [])
-    await asyncio.to_thread(converted.verify_output, entry, None)
+    await asyncio.to_thread(converted.verify_output, paths, entry, None)
     if stored_path != entry["storage_root"]:
         raise FinThesisError("Conversion path disagrees with its active index.")
     return {
@@ -157,7 +157,7 @@ async def preview(
         ]
         candidates = [
             await verify_registered(connection, paths, registry, identity) for identity in ids
-        ] + [await indexed_conversion(connection, registry, key) for key in output_refs]
+        ] + [await indexed_conversion(paths, connection, registry, key) for key in output_refs]
         active = await connection.execute(
             "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
         )
@@ -269,7 +269,7 @@ async def apply(
                         previous = None
                 if previous is None:
                     current = (
-                        await indexed_conversion(connection, registry, key)
+                        await indexed_conversion(paths, connection, registry, key)
                         if target.get("output_ref")
                         else await verify_registered(connection, paths, registry, key)
                     )

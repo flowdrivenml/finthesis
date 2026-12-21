@@ -8,10 +8,10 @@ from pathlib import Path
 from typing import Any, cast
 
 from forge.historical.archives.storage.files import disk
-from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import registry_id
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import FinThesisError
+from forge.shared.paths import ProjectPaths
 
 MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 
@@ -182,7 +182,7 @@ def checked_path(root: Path, name: str) -> Path:
     return path
 
 
-def verify_output(row: dict[str, Any], part: int | None) -> dict[str, Any]:
+def verify_output(paths: ProjectPaths, row: dict[str, Any], part: int | None) -> dict[str, Any]:
     pins = row["indexed_result"]["publication"]["fingerprints"]
     root = Path(row["storage_root"])
     files = row["files"]
@@ -190,9 +190,11 @@ def verify_output(row: dict[str, Any], part: int | None) -> dict[str, Any]:
     required = {"manifest.json", "execution.json", "conversion-runtime.json"}
     if part is None and set(pins) != required | {file["path"] for file in files}:
         raise FinThesisError("Indexed conversion fingerprint inventory is incomplete.")
-    for name in names:
-        if checksum(checked_path(root, name)) != pins.get(name):
-            raise FinThesisError("Converted artifact differs from its indexed fingerprint.")
+    from forge.historical.engine.fingerprints import verify
+
+    if any(not pins.get(name) for name in names):
+        raise FinThesisError("Indexed conversion fingerprint inventory is incomplete.")
+    verify(paths, {checked_path(root, name): pins[name] for name in names})
     return {
         "status": "verified",
         "scope": "selected converted file and manifest checksums"
