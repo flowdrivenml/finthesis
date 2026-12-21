@@ -148,8 +148,11 @@ def create_app(
                     ):
                         return problem(403, "Return to Studio and submit the review again.")
                     size = headers.get("content-length", "")
-                    if not size.isdecimal() or len(size) > 7 or int(size) > 1_048_576:
-                        return problem(413, "Request exceeds the 1 MiB Studio limit.")
+                    limit = 8 * 1024**2 if path == API + "/research/replay" else 1024**2
+                    if not size.isdecimal() or len(size) > 7 or int(size) > limit:
+                        return problem(
+                            413, f"Request exceeds the {limit // 1024**2} MiB Studio limit."
+                        )
             try:
                 with database_environment(testing=context.testing), pinned_registry(info.registry):
                     if path.startswith(API + "/") and path not in (

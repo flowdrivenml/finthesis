@@ -12,7 +12,7 @@ export type Workspace = PageProps & {
   select: (id: string) => void;
 };
 
-async function request<T>(path: string, init: RequestInit): Promise<T> {
+export async function request<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch("/api/v1" + path, {
     ...init,
     cache: "no-store",

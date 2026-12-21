@@ -123,8 +123,9 @@ async def test_recipe_conflict_and_unsafe_input(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("endpoint", ["cancel", "emergency-stop"])
 async def test_cancel_holds_lock_through_cleanup(
-    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
+    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch, endpoint: str
 ) -> None:
     entered = asyncio.Event()
     cleaned = asyncio.Event()
@@ -154,7 +155,7 @@ async def test_cancel_holds_lock_through_cleanup(
         assert operations.active() and not cleaned.is_set()
         another = await review(session, "run")
         assert (await session.post("/workflows/confirm", json=another)).status_code == 409
-        cancelled = await session.post(f"/operations/{identifier}/cancel")
+        cancelled = await session.post(f"/operations/{identifier}/{endpoint}")
         assert cancelled.json()["state"] == "interrupted"
         assert cleaned.is_set()
         with WorkspaceOwnership(context.paths):
@@ -386,3 +387,71 @@ async def test_exact_timestamp_precision(client: httpx.AsyncClient) -> None:
             assert response.status_code == 422 and "microsecond" in response.text
         else:
             assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_replay_validation(client: httpx.AsyncClient) -> None:
+    for payload in [b'{"version":1,"value":1.0}', b'{"version":1,"version":1}', b"{}"]:
+        result = await client.post(
+            "/research/replay?target=paper",
+            content=payload,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        assert result.status_code == 422
+    assert (await client.get("/operations")).json()["operations"] == []
+
+
+@pytest.mark.engine
+@pytest.mark.asyncio
+async def test_owned_replay(client: httpx.AsyncClient, context: ApplicationContext) -> None:
+    from .test_replay import ROOT, install
+
+    install(context.paths, "paper")
+    workload = ROOT / "engine/src/research/execution/examples/paper.json"
+    result = await client.post(
+        "/research/replay?target=paper",
+        content=workload.read_bytes(),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    identifier = result.raise_for_status().json()["id"]
+    outcome = await settled(client, identifier)
+    assert outcome["result"]["report"]["spent"] == "997"
+    assert (await client.post(f"/operations/{identifier}/emergency-stop")).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_template_import(context: ApplicationContext) -> None:
+    from forge.lab import projects
+    from forge.studio import research
+
+    paths = context.paths
+    source = projects.initialize(paths, "base")
+    projects.notebook(paths, source.id, "example")
+    app = FastAPI()
+    app.include_router(research.router(context))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as session:
+        url = f"/projects/{source.id}/templates"
+        draft = dict(name="custom", scope="project", files=["notebooks/example.ipynb"])
+        assert (await session.post(url, json=draft)).status_code == 200
+        assert (await session.post(url, json=draft)).status_code == 409
+        assert (
+            await session.post(url, json={**draft, "files": ["../outside.ipynb"]})
+        ).status_code == 422
+        assert (
+            await session.post(url, json={**draft, "scope": "bundle", "files": ["../README.md"]})
+        ).status_code == 409
+        assert (await session.post(url, json={**draft, "scope": "bundle"})).status_code == 200
+        route = "/research/bundles"
+        ref = (await session.get(route)).json()[0]["reference"]
+        params = dict(name="fork", reference=ref)
+        preview = (await session.post(route, json=params)).raise_for_status().json()
+        assert preview["project_id"] is None
+        assert (await session.post(route, json=dict(params, confirm="0" * 64))).status_code == 409
+        made = (
+            (await session.post(route, json=dict(params, confirm=preview["digest"])))
+            .raise_for_status()
+            .json()
+        )
+        assert projects.resolve(paths, made["project_id"]).name == "fork"

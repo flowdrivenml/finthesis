@@ -1,3 +1,4 @@
+import { ResearchTools } from "./ResearchTools";
 import type { components } from "./schema";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -526,6 +527,9 @@ export default function Projects({
         <h1>{page === "projects" ? "Projects" : "Notebooks"}</h1>
         <NewProject created={choose} />
       </div>
+      {page === "projects" && (
+        <ResearchTools project={active} choose={choose} navigate={navigate} />
+      )}
       <div className="grid gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
         <aside className="stack">
           <div className="eyebrow">Local research</div>

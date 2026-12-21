@@ -1,6 +1,6 @@
 """Research project inventory and exclusive reviewed notebook creation."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from forge.historical.archives.storage.files import disk
 from forge.lab import editors, handoff, projects
 from forge.lab.editors import Editor
-from forge.lab.projects import templates
+from forge.lab.projects import bundles, templates
 from forge.shared import templates as contracts
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
@@ -23,6 +23,28 @@ type Name = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$")]
 class NewProject(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Name
+
+
+class ImportTemplate(NewProject):
+    scope: Literal["workspace", "project", "bundle"]
+    files: list[Annotated[str, Field(min_length=1, max_length=256)]] = Field(
+        min_length=1, max_length=64
+    )
+
+
+class ProjectDraft(NewProject):
+    reference: str = Field(min_length=1, max_length=256)
+    parameters: dict[str, contracts.Scalar] = Field(
+        default_factory=dict[str, contracts.Scalar], max_length=64
+    )
+    confirm: str | None = Field(default=None, pattern="^[a-f0-9]{64}$")
+
+
+class ProjectPreview(BaseModel):
+    digest: str
+    fingerprint: str
+    files: tuple[str, ...]
+    project_id: str | None
 
 
 class Project(BaseModel):
@@ -95,7 +117,7 @@ def _requirements(value: contracts.Dependencies) -> list[str]:
     ]
 
 
-def _supported(item: templates.Notebook) -> bool:
+def _supported(item: contracts.Template) -> bool:
     for key, spec in item.descriptor.parameters.items():
         if sensitive_field(key) or any(
             type(n) is int and abs(n) >= 2**53
@@ -218,6 +240,64 @@ def router(context: ApplicationContext) -> APIRouter:
             raise HTTPException(
                 409,
                 "Check the project, notebook name and template. Existing notebooks cannot be overwritten.",
+            ) from exc
+
+    @api.post("/projects/{project_id}/templates")
+    def save_template(project_id: UUID, body: ImportTemplate) -> dict[str, str]:
+        try:
+            with WorkspaceOwnership(context.paths):
+                source = projects.resolve(context.paths, str(project_id))
+                if body.scope == "bundle":
+                    bundles.create(context.paths, body.name, source.directory, body.files)
+                else:
+                    if len(body.files) != 1 or body.files[0] not in _project(source).notebooks:
+                        raise HTTPException(422, "Select a project notebook.")
+                    templates.create(
+                        context.paths,
+                        source if body.scope == "project" else None,
+                        body.name,
+                        source.directory / body.files[0],
+                    )
+                return {"name": body.name}
+        except (FinThesisError, ValueError, OSError) as exc:
+            raise HTTPException(
+                409, "Check the selected files and template name. Existing templates are protected."
+            ) from exc
+
+    @api.get("/research/bundles")
+    def project_templates() -> list[Template]:
+        return [
+            Template(
+                reference=item.reference,
+                parameters=item.descriptor.parameters,
+                dependencies=_requirements(item.descriptor.dependencies),
+            )
+            for item in bundles.inventory(context.paths)
+            if _supported(item)
+        ]
+
+    @api.post("/research/bundles")
+    def generate_project(body: ProjectDraft) -> ProjectPreview:
+        try:
+            with WorkspaceOwnership(context.paths):
+                item = contracts.resolve(bundles.inventory(context.paths), body.reference)
+                if not _supported(item) or any(
+                    type(n) is int and abs(n) >= 2**53 for n in body.parameters.values()
+                ):
+                    raise HTTPException(422, "Use browser-safe template parameters.")
+                result = bundles.generate(
+                    context.paths, body.name, item.reference, dict(body.parameters), body.confirm
+                )
+                return ProjectPreview(
+                    digest=result.preview,
+                    fingerprint=result.fingerprint,
+                    files=result.files,
+                    project_id=result.project.id if result.project else None,
+                )
+        except (FinThesisError, ValueError, OSError) as exc:
+            raise HTTPException(
+                409,
+                "Check the project name and parameters. Review the current template before creating the project.",
             ) from exc
 
     @api.post("/research/selections/preview")

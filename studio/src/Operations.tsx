@@ -84,6 +84,10 @@ function Monitor({ id, navigate }: { id: string } & Nav) {
     mutationFn: () => post<Operation>(path + "/cancel"),
     onSuccess: (data) => query.setQueryData(["operation", id], data),
   });
+  const emergency = useMutation({
+    mutationFn: () => post<Operation>(path + "/emergency-stop"),
+    onSuccess: (data) => query.setQueryData(["operation", id], data),
+  });
   const item = status.data;
   useEffect(() => {
     if (item && !item.active) {
@@ -93,7 +97,7 @@ function Monitor({ id, navigate }: { id: string } & Nav) {
   }, [item, query]);
   return (
     <section className="panel stack pad">
-      <ErrorNotice error={status.error || stop.error} />
+      <ErrorNotice error={status.error || stop.error || emergency.error} />
       {item && (
         <>
           <div className="between">
@@ -110,6 +114,22 @@ function Monitor({ id, navigate }: { id: string } & Nav) {
               {item.run_id && (
                 <button onClick={() => navigate("/runs/" + item.run_id)}>
                   Run evidence <ChevronRight />
+                </button>
+              )}
+              {item.active && (
+                <button
+                  className="danger"
+                  disabled={emergency.isPending}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Shorten the shutdown grace period for this Studio operation and its managed processes? Verify retained evidence before retrying.",
+                      )
+                    )
+                      emergency.mutate();
+                  }}
+                >
+                  Emergency stop
                 </button>
               )}
               {item.active && (

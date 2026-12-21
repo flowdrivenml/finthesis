@@ -10,22 +10,26 @@ from typing import Any, Literal, cast
 from uuid import uuid4
 from weakref import WeakSet
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Body, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.application.actions import BY_KEY, WORKFLOW_CONTROLS, Values
 from forge.application.controller import Controller, Operation
 from forge.application.services import execute
+from forge.features import workloads
 from forge.historical.archives.progress import ProgressSnapshot
 from forge.historical.archives.storage.files import disk
 from forge.historical.conversion import recipes as conversion
 from forge.historical.conversion.evidence import inspect_publication_source
+from forge.historical.engine.process import Shutdown
 from forge.historical.pipelines import service as pipeline
 from forge.historical.pipelines.progress import PipelineSnapshot
+from forge.markets.progress import CollectionProgress
 from forge.orchestration.inspection import MANAGED_RUN
 from forge.orchestration.registry import Execution, execution_started, rows
 from forge.shared.database.connection import selected_registry_id
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.redaction import sensitive_field
 from forge.shared.presentation.runs import safe_text
@@ -152,7 +156,7 @@ def snapshot(
     }
     if not summary:
         progress = op.snapshot()
-        if isinstance(progress, (PipelineSnapshot, ProgressSnapshot)):
+        if isinstance(progress, (PipelineSnapshot, ProgressSnapshot, CollectionProgress)):
             progress = asdict(progress)
         info.update(
             error=compact(op.error, context),
@@ -359,6 +363,39 @@ def router(context: ApplicationContext) -> APIRouter:
     @routes.get("/operations/{operation_id}")
     async def operation(operation_id: str) -> dict[str, Any]:
         return snapshot(find(operation_id), context)
+
+    @routes.post("/research/replay")
+    async def replay(
+        target: Literal["spectra", "paper"],
+        payload: bytes = Body(media_type="application/octet-stream"),
+    ) -> dict[str, str]:
+        try:
+            request = await disk(workloads.decode, target, payload)
+        except FinThesisError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+        async def run() -> object:
+            return await workloads.run(context.paths, target, request)
+
+        identity = await selected_registry_id(context.paths.root)
+        if owner.active() or owner.shutdown.emergency:
+            raise HTTPException(409, "Wait for owned work to finish before starting a replay.")
+        owner.registry_identity = identity
+        owner.launch(BY_KEY["research replay"], {"reference": target}, apply=run)
+        assert owner.current
+        return {"id": owner.current.id}
+
+    @routes.post("/operations/{operation_id}/emergency-stop")
+    async def interrupt(operation_id: str) -> dict[str, Any]:
+        item = find(operation_id)
+        if item is not owner.current or not owner.active() or owner.shutdown.emergency:
+            raise HTTPException(409, "Choose the active Studio operation.")
+        if not await owner.emergency_stop():
+            raise HTTPException(
+                409, "Cleanup is unconfirmed. Verify owned processes before restarting Studio."
+            )
+        owner.shutdown = Shutdown()
+        return snapshot(item, context)
 
     @routes.post("/operations/{operation_id}/cancel")
     async def cancel(operation_id: str) -> dict[str, Any]:

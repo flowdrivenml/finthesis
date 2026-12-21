@@ -97,6 +97,21 @@ export function NotebookFields({
           placeholder="liquidity"
         />
       </label>
+      <TemplateParameters template={template} params={params} change={change} />
+    </>
+  );
+}
+export function TemplateParameters({
+  template,
+  params,
+  change,
+}: {
+  template: Template | undefined;
+  params: Record<string, string>;
+  change: (value: Record<string, string>) => void;
+}) {
+  return (
+    <>
       {Object.entries(template?.parameters ?? {}).map(([key, p]) => {
         const props = {
           value: params[key] ?? "",
