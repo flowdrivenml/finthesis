@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 from collections.abc import AsyncIterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -34,7 +35,14 @@ from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.redaction import sensitive_field
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
-from forge.studio import administration, inventory, operation_runs
+from forge.studio import (
+    administration,
+    inventory,
+    operation_runs,
+    workflow_composer,
+    workflow_export,
+    workflow_library,
+)
 from forge.studio import operation_recipes as recipes
 
 _controllers: WeakSet[Controller] = WeakSet()
@@ -54,15 +62,10 @@ async def shutdown(context: ApplicationContext | None = None) -> None:
     )
 
 
-class Request(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class Request(workflow_export.Options):
     family: recipes.Family
-    reference: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$")
-    action: Literal["validate", "plan", "map", "download", "prepare", "run", "resume", "register"]
+    reference: workflow_library.Name
     version: str = Field(default="", pattern=r"^([a-f0-9]{64})?$")
-    stop_after_prepare: bool = False
-    verify_local: bool = False
-    refresh: bool = False
 
 
 class ConversionDraft(BaseModel):
@@ -167,22 +170,48 @@ def snapshot(
     return info
 
 
+def prepared_source(
+    context: ApplicationContext, family: recipes.Family, record: dict[str, Any]
+) -> Path:
+    """Resolve an exact preparation from this registry, never a browser-supplied path."""
+    filename = {
+        "normalize": "normalize-batch.json",
+        "merge": "merge-job.json",
+        "convert": "convert.json",
+    }[family]
+    candidates = {
+        Path(str(row["reference"]))
+        for row in rows(record.get("resources"))
+        if row.get("kind") == ("prepared_batch" if family == "normalize" else "prepared_job")
+        and Path(str(row["reference"])).name == filename
+    }
+    if record.get("resources_truncated") or record["action"] != "prepare" or len(candidates) != 1:
+        raise HTTPException(409, "Choose a standalone preparation with one retained input.")
+    source = candidates.pop()
+    folder = source.parent.name
+    managed = (
+        re.fullmatch(r"normalize-[a-f0-9]{20}(?:-[0-9]+)?", folder)
+        if family == "normalize"
+        else MANAGED_RUN.fullmatch(folder) and folder.startswith(family + "-prepare-")
+    )
+    if not managed or source.parent.parent != context.paths.runs_dir:
+        raise HTTPException(409, "Preparation lies outside the managed runs directory.")
+    return source
+
+
 async def resolve(context: ApplicationContext, request: Request) -> tuple[str, recipes.Source]:
     family = request.family
     paths = context.paths
     action = request.action
     name = request.reference
-    if request.stop_after_prepare and (family, action) != ("pipeline", "run"):
-        raise HTTPException(422, "Stop after preparation applies only to a pipeline run.")
-    if request.verify_local and (family, action) != ("acquisition", "plan"):
-        raise HTTPException(422, "Local verification requires an acquisition plan.")
-    if request.refresh and (family != "acquisition" or action not in ("map", "download")):
-        raise HTTPException(422, "Refresh requires acquisition mapping or download.")
-    if action in ("resume", "register"):
+    request.validate_for(family)
+    if action in ("resume", "register", "execute"):
         record = await operation_runs.indexed(paths, name)
         if record["operation"] != family or record["status"] == "running":
             raise HTTPException(409, "Choose the run in its original workflow.")
-        if action == "resume" and family == "pipeline":
+        if action == "execute" and family in {"normalize", "merge", "convert"}:
+            source = prepared_source(context, family, record)
+        elif action == "resume" and family == "pipeline":
             run = await disk(pipeline.resume, context, name)
             source = run.artifacts.report
         elif action == "register" and family in {"normalize", "merge"}:
@@ -214,7 +243,8 @@ async def resolve(context: ApplicationContext, request: Request) -> tuple[str, r
                 )
             return source.read_bytes()
 
-        return f"{family} {action}", recipes.Source(source, await disk(read))
+        key = family + " run" if action == "execute" else f"{family} {action}"
+        return key, recipes.Source(source, await disk(read))
     prefix = recipes.FAMILIES[family][1]
     if action not in WORKFLOW_CONTROLS[prefix]:
         raise HTTPException(422, "Unsupported workflow action.")
@@ -230,6 +260,9 @@ async def resolve(context: ApplicationContext, request: Request) -> tuple[str, r
 def router(context: ApplicationContext) -> APIRouter:
     routes = APIRouter()
     routes.include_router(operation_runs.router(context))
+    routes.include_router(workflow_library.router(context))
+    routes.include_router(workflow_composer.router(context))
+    routes.include_router(workflow_export.router(context))
 
     owner = Controller(context, invoke=execute)
     routes.include_router(inventory.router(context, owner))
@@ -245,6 +278,20 @@ def router(context: ApplicationContext) -> APIRouter:
             if item.id == operation_id:
                 return item
         raise HTTPException(404, "Operation expired. Open the retained run from Runs.")
+
+    @routes.get("/operations/pipelines/{run_id}/status")
+    async def pipeline_status(run_id: str) -> dict[str, object]:
+        record = await operation_runs.indexed(context.paths, run_id)
+        if record["operation"] != "pipeline":
+            raise HTTPException(422, "Select a pipeline run.")
+        report = await disk(pipeline.status, context.paths, run_id)
+        if report.get("run_id") != run_id:
+            raise HTTPException(409, "Retained report identity changed.")
+        return {
+            "stages": compact(report.get("stages"), context),
+            "state": compact(report.get("state"), context),
+            "index": await pipeline.execution_index(context.paths, report),
+        }
 
     @routes.get("/workflows")
     async def recipe_inventory() -> list[dict[str, object]]:
@@ -335,8 +382,14 @@ def router(context: ApplicationContext) -> APIRouter:
         if owner.active():
             raise HTTPException(409, "Another operation is active. Wait for cleanup in Runs.")
         values: Values = {
-            "reference": str(current.path) if request.action == "register" else request.reference,
+            "reference": str(current.path)
+            if request.action in ("execute", "register")
+            else request.reference,
             "refresh": request.refresh,
+            "allow_partial": request.allow_partial,
+            "dry_run": request.dry_run,
+            "limit": request.limit or 100,
+            "rate": request.rate or "",
             "verify_local": request.verify_local,
             "stop_after": "normalize.prepare" if request.stop_after_prepare else "",
         }

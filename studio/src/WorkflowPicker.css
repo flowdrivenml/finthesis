@@ -1,0 +1,58 @@
+.wf-tools label:not(.row) {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  font-size: 14px;
+}
+.wf-tools :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.wf-tools summary {
+  cursor: pointer;
+  color: var(--cyan);
+}
+.wf-items,
+.wf-basket {
+  overflow: auto;
+  max-height: 16rem;
+  padding: 4px;
+}
+.wf-items {
+  border-block: 1px solid var(--line);
+}
+.wf-tools .wf-items label:not(.row) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 9px;
+}
+.wf-tools .wf-items label:hover,
+.wf-tools .wf-items label:has(input:checked) {
+  background: var(--field);
+  color: var(--cyan);
+}
+.wf-basket {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.wf-basket button {
+  white-space: normal;
+  text-align: left;
+  height: auto;
+}
+.wf-tools .stack,
+.wf-tools .row,
+.wf-tools fieldset {
+  min-width: 0;
+}
+.wf-tools .row {
+  flex-wrap: wrap;
+}
+.wf-tools .row > label,
+.wf-tools .row > label input,
+.wf-tools .row > label select {
+  max-width: 100%;
+}

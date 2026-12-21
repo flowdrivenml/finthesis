@@ -17,6 +17,7 @@ from forge.catalog.models import reference
 from forge.historical.archives.config import AcquisitionInterval
 from forge.historical.archives.storage.files import disk
 from forge.historical.authoring import publish_new
+from forge.historical.imports.formats import sample
 from forge.historical.imports.models import HistoricalSpecs, ImportConfig, freeze_inputs
 from forge.historical.registration import service
 from forge.historical.registration.models import Recipe, recipe_path
@@ -25,6 +26,7 @@ from forge.shared.database.connection import database_connection, database_dsn, 
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
+from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import operation_recipes as recipes
 
@@ -51,7 +53,16 @@ class Recording(BaseModel):
     size: str
 
 
+class Sample(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    folder: str = "inbox"
+    file: Digest
+    member: str | None = Field(default=None, max_length=512)
+    header: bool | None = None
+
+
 class Sources(BaseModel):
+    folders: dict[str, str]
     recordings: list[Recording]
     instruments: list[str]
 
@@ -60,6 +71,7 @@ class Declaration(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     family: Literal["import", "registration"]
     name: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$")
+    folder: str = "inbox"
     files: list[Digest] = Field(min_length=1, max_length=32)
     instrument: Label
     content: Literal["trades", "depth"]
@@ -85,8 +97,31 @@ class Plan(BaseModel):
     specification_fingerprint: str | None
 
 
-def _recordings(paths: ProjectPaths) -> list[Recording]:
-    folder = paths.root / ".recordings"
+def _folders(paths: ProjectPaths) -> dict[str, Path]:
+    folders = {"inbox": paths.root / ".recordings"}
+    for raw in os.environ.get("FINTHESIS_RECORDING_ROOTS", "").split(os.pathsep):
+        path = Path(raw).expanduser()
+        if (
+            raw
+            and path.is_absolute()
+            and path.parent != path
+            and path.resolve() == path
+            and path.is_dir()
+            and not recipes.SENSITIVE.search(raw)
+        ):
+            folders[hashlib.sha256(str(path).encode()).hexdigest()] = path
+    return folders
+
+
+def _folder(paths: ProjectPaths, key: str) -> Path:
+    folder = _folders(paths).get(key)
+    if folder is None:
+        raise HTTPException(409, "Choose a recording directory authorized at Studio startup.")
+    return folder
+
+
+def _recordings(paths: ProjectPaths, key: str = "inbox") -> list[Recording]:
+    folder = _folder(paths, key)
     try:
         fd = os.open(folder, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
     except FileNotFoundError:
@@ -111,6 +146,7 @@ def _recordings(paths: ProjectPaths) -> list[Recording]:
                 if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
                     continue
                 identity = [
+                    key,
                     file.name,
                     metadata.st_dev,
                     metadata.st_ino,
@@ -131,7 +167,7 @@ def _recordings(paths: ProjectPaths) -> list[Recording]:
 
 
 def _select(paths: ProjectPaths, request: Declaration) -> list[Recording]:
-    files = {entry.key: entry for entry in _recordings(paths)}
+    files = {entry.key: entry for entry in _recordings(paths, request.folder)}
     if len(set(request.files)) != len(request.files) or set(request.files) - files.keys():
         raise HTTPException(409, "Recording selection changed. Refresh files and select again.")
     return [files[key] for key in request.files]
@@ -158,7 +194,7 @@ def _config(paths: ProjectPaths, request: Declaration, names: list[str]) -> Impo
             raise HTTPException(422, "Use Registration to declare provider and product.")
         return ImportConfig(
             source_key=request.name,
-            root=str(paths.root / ".recordings"),
+            root=str(_folder(paths, request.folder)),
             files=names,
             data_type="trades" if request.content == "trades" else "order_book_l2",
             source_kind=request.kind,
@@ -175,7 +211,9 @@ def _config(paths: ProjectPaths, request: Declaration, names: list[str]) -> Impo
         {
             "registration": {"version": 1, "name": request.name},
             "source": {
-                "root": ".recordings",
+                "root": ".recordings"
+                if request.folder == "inbox"
+                else str(_folder(paths, request.folder)),
                 "key": request.name,
                 "kind": request.kind,
                 "provider": request.provider,
@@ -253,7 +291,7 @@ def router(context: ApplicationContext) -> APIRouter:
     api = APIRouter()
 
     @api.get("/imports/sources")
-    async def sources() -> Sources:
+    async def sources(folder: str = "inbox") -> Sources:
         async with database_connection(database_dsn(context.paths.root)) as connection:
             page = await catalogue.browse(connection, "instrument", None, limit=100)
         instruments = [
@@ -262,7 +300,39 @@ def router(context: ApplicationContext) -> APIRouter:
             )
             for item in page["instruments"]
         ]
-        return Sources(recordings=await disk(_recordings, context.paths), instruments=instruments)
+        return Sources(
+            folders={key: path.name for key, path in (await disk(_folders, context.paths)).items()},
+            recordings=await disk(_recordings, context.paths, folder),
+            instruments=instruments,
+        )
+
+    @api.post("/imports/sample")
+    async def inspect(body: Sample) -> dict[str, object]:
+        def read() -> dict[str, object]:
+            paths = context.paths
+
+            def filename() -> Path:
+                for file in _recordings(paths, body.folder):
+                    if file.key == body.file:
+                        return _folder(paths, body.folder) / file.name
+                raise HTTPException(409, "Recording changed. Refresh files and select again.")
+
+            path = filename()
+            result = sample(path, body.member, body.header)
+            if filename() != path:
+                raise HTTPException(409, "Source changed. Refresh before sampling again.")
+            text = json.dumps(result, ensure_ascii=False)
+            if (
+                len(text) > 65536
+                or recipes.SENSITIVE.search(text)
+                or safe_text(text, multiline=True) != text
+            ):
+                raise HTTPException(
+                    422, "Inspect this large or potentially private sample locally."
+                )
+            return result
+
+        return await disk(read)
 
     @api.post("/imports/review")
     async def review(request: Declaration) -> Plan:

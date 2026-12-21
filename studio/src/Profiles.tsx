@@ -1,3 +1,4 @@
+import { SampleRecording } from "./Imports";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -451,6 +452,7 @@ export default function Profiles({ context }: Scope) {
       </div>
       {visible && (
         <>
+          <SampleRecording />
           <ErrorNotice error={inventory.error || file.error || create.error} />
           {inventory.data && !inventory.data.supported && (
             <p className="op-warning">

@@ -1,5 +1,6 @@
 import { verifyMarkets } from "./markets.mts";
 import { adminChecks } from "./admin.mts";
+import { workflows } from "./workflows.mts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -304,6 +305,7 @@ test(
     );
     assert.ok(JSON.parse(await readFile(notebookPath, "utf8")).cells.length);
     await adminChecks(page);
+    await workflows(page);
     assert.deepEqual(errors, []);
     // Test CLI foreground launch without relying on cookies from Studio.
     for (const ext of ["py", "ipynb"]) {

@@ -4,8 +4,11 @@ import { FilePlus2, RefreshCw } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import type { components } from "./schema";
 import "./imports.css";
+import { ErrorNotice } from "./OperationControls";
 
-type Sources = components["schemas"]["Sources"];
+type Sources = components["schemas"]["Sources"] & {
+  folders: Record<string, string>;
+};
 type Review = components["schemas"]["Plan"];
 
 function declaration(form: HTMLFormElement, family: string) {
@@ -68,6 +71,106 @@ function Specification() {
   );
 }
 
+function Directory({
+  sources,
+  folder,
+  select,
+}: {
+  sources: Sources;
+  folder: string;
+  select: (key: string) => void;
+}) {
+  return (
+    <label>
+      Recording directory
+      <select value={folder} onChange={(event) => select(event.target.value)}>
+        {Object.entries(sources.folders).map(([key, name]) => (
+          <option key={key} value={key}>
+            {name} · {key.slice(0, 8)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function SampleRecording() {
+  const [open, toggle] = useState(false);
+  const [folder, choose] = useState("inbox");
+  const [recording, pick] = useState("");
+  const [header, setHeader] = useState("");
+  const [member, setMember] = useState("");
+  const files = useQuery({
+    queryKey: ["recordings", folder],
+    queryFn: ({ signal }) =>
+      api<Sources>("/imports/sources?folder=" + folder, signal),
+    enabled: open,
+    refetchOnWindowFocus: false,
+  });
+  const sample = useMutation({
+    mutationFn: () =>
+      post("/imports/sample", {
+        file: recording,
+        folder,
+        member: member || null,
+        header: header ? header === "present" : null,
+      }),
+  });
+  return (
+    <details onToggle={(e) => toggle(e.currentTarget.open)}>
+      <summary>Inspect a recording sample</summary>
+      {files.data && (
+        <fieldset
+          className="op-fields"
+          disabled={sample.isPending}
+          onChange={() => sample.reset()}
+        >
+          <Directory
+            sources={files.data}
+            folder={folder}
+            select={(key) => {
+              choose(key);
+              pick("");
+            }}
+          />
+          <label>
+            Sample file
+            <select value={recording} onChange={(e) => pick(e.target.value)}>
+              <option value="">Select a file</option>
+              {files.data.recordings.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Archive member
+            <input value={member} onChange={(e) => setMember(e.target.value)} />
+          </label>
+          <label>
+            Header
+            <select value={header} onChange={(e) => setHeader(e.target.value)}>
+              <option value="">Detect</option>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={!recording}
+            onClick={() => sample.mutate()}
+          >
+            Read sample
+          </button>
+        </fieldset>
+      )}
+      <ErrorNotice error={files.error || sample.error} />
+      {sample.isSuccess && <pre>{JSON.stringify(sample.data, null, 2)}</pre>}
+    </details>
+  );
+}
+
 export default function Imports({ navigate, context }: Workspace) {
   const url = new URLSearchParams(location.search);
   const family =
@@ -76,11 +179,13 @@ export default function Imports({ navigate, context }: Workspace) {
       : "import";
   const registration = family === "registration";
   const [open, expand] = useState(false);
+  const [folder, setFolder] = useState("inbox");
   const [specs, declare] = useState(false);
   const client = useQueryClient();
   const sources = useQuery({
-    queryKey: ["recordings"],
-    queryFn: ({ signal }) => api<Sources>("/imports/sources", signal),
+    queryKey: ["recordings", folder],
+    queryFn: ({ signal }) =>
+      api<Sources>("/imports/sources?folder=" + folder, signal),
     enabled: open,
     refetchOnWindowFocus: false,
   });
@@ -127,6 +232,7 @@ export default function Imports({ navigate, context }: Workspace) {
         </button>
       </div>
       <div hidden={!open}>
+        <SampleRecording />
         <form
           className="stack"
           onSubmit={(event) => {
@@ -139,8 +245,9 @@ export default function Imports({ navigate, context }: Workspace) {
           <div className="between">
             <p>
               Place files directly in <code>.recordings/</code> in your
-              checkout. For other locations, create a managed recipe in the
-              terminal workspace.
+              checkout. To authorize other directories, set{" "}
+              <code>FINTHESIS_RECORDING_ROOTS</code> to a colon-separated list
+              of absolute paths before launching Studio.
             </p>
             <button
               type="button"
@@ -154,6 +261,17 @@ export default function Imports({ navigate, context }: Workspace) {
               Refresh files
             </button>
           </div>
+          {sources.data && (
+            <Directory
+              sources={sources.data}
+              folder={folder}
+              select={(key) => {
+                setFolder(key);
+                reset();
+              }}
+            />
+          )}
+          <input type="hidden" name="folder" value={folder} />
           {sources.data && !sources.data.recordings.length && (
             <p role="status">
               No supported regular files found. Linked files are excluded.
