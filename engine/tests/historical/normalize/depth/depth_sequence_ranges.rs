@@ -1,4 +1,4 @@
-use marketforge_engine::shared::domain::book::{SequencePolicy, SequenceTracker};
+use finthesis_engine::shared::domain::book::{SequencePolicy, SequenceTracker};
 
 #[test]
 fn accepts_consecutive_ranges() {

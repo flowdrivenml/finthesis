@@ -7,7 +7,7 @@ use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 use crate::support::{fixtures::workload, runtime::TestRun};
 
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         job::{ContentType, InstrumentKind},
         normalize::{
@@ -71,7 +71,7 @@ fn processes_multiple_trade_tasks_into_staging() {
     assert_eq!(job.tasks.len(), selected_tasks.len());
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — REAL MULTI-ARCHIVE TRADE TEST");
+    println!("FINTHESIS — REAL MULTI-ARCHIVE TRADE TEST");
     println!("{}", "=".repeat(90));
 
     println!("Sources     : {}", job.tasks.len());
@@ -81,13 +81,13 @@ fn processes_multiple_trade_tasks_into_staging() {
     // Only diagnostics may be enabled explicitly; resource settings remain the
     // settings loaded from general.toml above.
     let mut config = config;
-    if let Ok(mode) = std::env::var("MARKETFORGE_TEST_DIAGNOSTICS") {
-        use marketforge_engine::shared::historical::config::DiagnosticsMode;
+    if let Ok(mode) = std::env::var("FINTHESIS_TEST_DIAGNOSTICS") {
+        use finthesis_engine::shared::historical::config::DiagnosticsMode;
         config.diagnostics.mode = match mode.as_str() {
             "disabled" => DiagnosticsMode::Disabled,
             "basic" => DiagnosticsMode::Basic,
             "detailed" => DiagnosticsMode::Detailed,
-            _ => panic!("MARKETFORGE_TEST_DIAGNOSTICS must be disabled, basic, or detailed"),
+            _ => panic!("FINTHESIS_TEST_DIAGNOSTICS must be disabled, basic, or detailed"),
         };
     }
     let reporter = ProgressReporter::disabled();

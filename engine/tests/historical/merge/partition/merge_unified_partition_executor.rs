@@ -1,7 +1,7 @@
 #![cfg(feature = "historical")]
 use crate::publication::depth_publication;
 use crate::publication::trade_publication;
-use marketforge_engine::historical::merge::{
+use finthesis_engine::historical::merge::{
     MergePartition, build_depth_inventory, build_trade_inventory, depth_task_intervals,
     plan_unified_partition_inputs, trade_task_intervals,
 };
@@ -11,10 +11,10 @@ use std::{
     path::{Path, PathBuf},
 };
 use {
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::merge::UnifiedPartitionResult,
-    marketforge_engine::historical::merge::execute_unified_partition,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::merge::UnifiedPartitionResult,
+    finthesis_engine::historical::merge::execute_unified_partition,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
 };
 
 // -----------------------------------------------------------------------------
@@ -35,7 +35,7 @@ impl TestDirectory {
             .as_nanos();
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-unified-partition-{}-{timestamp}",
+            "finthesis-unified-partition-{}-{timestamp}",
             std::process::id()
         ));
 
@@ -107,7 +107,7 @@ fn validate_partition_output(staging: &Path, result: &UnifiedPartitionResult) {
 
         assert_eq!(
             reader.schema().as_ref(),
-            marketforge_engine::historical::merge::unified_timeline_schema().as_ref()
+            finthesis_engine::historical::merge::unified_timeline_schema().as_ref()
         );
 
         physical_rows += reader.metadata().file_metadata().num_rows() as u64;
@@ -168,7 +168,7 @@ fn executes_generated_trade_partition() {
 
     validate_partition_output(staging.path(), &result);
 
-    println!("\nMARKETFORGE — TRADE PARTITION");
+    println!("\nFINTHESIS — TRADE PARTITION");
     println!("{}", "=".repeat(80));
     println!("Trade events : {}", result.trade_events);
     println!("Parquet files: {}", result.files_written);
@@ -230,7 +230,7 @@ fn executes_generated_combined_partition() {
 
     validate_partition_output(staging.path(), &result);
 
-    println!("\nMARKETFORGE — COMBINED PARTITION");
+    println!("\nFINTHESIS — COMBINED PARTITION");
     println!("{}", "=".repeat(80));
     println!("Trade events : {}", result.trade_events);
     println!("Depth events : {}", result.depth_events);

@@ -1,6 +1,6 @@
 use crate::{
     historical::job::MergeJob,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 // -----------------------------------------------------------------------------
@@ -160,8 +160,8 @@ pub fn plan_merge_partitions(job: &MergeJob) -> Result<MergePartitionPlan> {
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
@@ -202,7 +202,7 @@ mod tests {
             },
 
             "output": {
-                "dataset_path": "/tmp/marketforge/merged/200"
+                "dataset_path": "/tmp/finthesis/merged/200"
             }
         }))
         .unwrap()

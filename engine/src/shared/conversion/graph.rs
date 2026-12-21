@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{
     shared::domain::instrument::Currency,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use super::planner::ResolvedConversionInstrument;
@@ -247,5 +247,5 @@ impl ConversionGraph {
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

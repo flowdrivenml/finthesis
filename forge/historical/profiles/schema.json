@@ -499,16 +499,16 @@
     {"path": "feeds.<feed>.source.workbook_sheets", "section": "feeds", "title": "Workbook sheets", "variants": [{"type": "literal", "required": "conditional", "default": null, "description": "Number of worksheets supported by the fixed workbook layout.", "allowed_values": [{"value": 1, "meaning": "Exactly one worksheet."}], "constraints": [], "dependencies": ["Required for XLSX and forbidden otherwise. XLSX requires header=true, timestamp-sortable input, exactly timestamp/asks/bids, Unix seconds, and ascending timestamp sort."], "related": [], "profile_types": ["depth"], "source_formats": ["xlsx"], "examples": ["workbook_sheets = 1"], "control": "select"}], "children": []}
   ],
   "rust_sources": {
-    "src/lab/config/catalog.rs": "e3b6375e9ba3871f4986e9395538b8bfab2e09182be5ed6d62eee06a491e7b71",
-    "src/lab/config/catalog/unified.rs": "4ccd1cda9747aa9d4874b92a29ef3cf48069955623e7eed2971629c6650e24c6",
+    "src/lab/config/catalog.rs": "9fcfb4248570b708357b4e8e42470a8bd88fb0ba30a4b8293772d552dd0bcc7e",
+    "src/lab/config/catalog/unified.rs": "acc90b0dde872e5ea69492db98becb29f71267f06d2bcbd8a1a384947f21a8d6",
     "src/shared/domain/canonical/enums.rs": "78cc58acf77ac5eaa47beb85e46b9c3674fa898ebb580796bdcb46fc7b58270c",
     "src/shared/domain/instrument/spec.rs": "02347c92f8adab7001e1e2345c78e11dbdf81b5c3ec9ab829be73375ebbb3ff0",
-    "src/shared/formats/depth/scalar.rs": "3b40412372a308884c007b959151ca1b80e7e0936d778291f3313be2ccc18cef",
-    "src/shared/formats/depth/spec.rs": "1e0233b0946b8fd3fca3300833c39741aacc3a9b91da7386b84c659167c9e83f",
-    "src/shared/formats/depth/transforms.rs": "daa23486195f2b73b6fb40bdfd0651dde71181893ff2c888cc19d7112bf0b375",
+    "src/shared/formats/depth/scalar.rs": "eb8b9a88c3d699bcf0ee0c089299f9174e411f9232468d141b73806c6763b2fd",
+    "src/shared/formats/depth/spec.rs": "7843266de0f43546c29ac9938d81e3feaf0610a845e90a730c552c9b21e93824",
+    "src/shared/formats/depth/transforms.rs": "c192eeb4ff872493b57b95be2e689d81901b20a83d3c3b096a3cc4262d9c35bb",
     "src/shared/formats/trades/native_identity.rs": "0cc6640533c82f993ce5142ae5e78a905cba20ace8fcbfb47725f23ed6074b82",
-    "src/shared/formats/trades/spec.rs": "ca57ea3c48fb0025810e490a28545b39ebc3fd05e32a688713dbab4ef350f50f",
-    "src/shared/formats/trades/transforms.rs": "af1cf2b04337dd9fb75354a528587219a997f93e32f0fa762f3ae31e1277bf57",
+    "src/shared/formats/trades/spec.rs": "6b1fc110e100c0c8711000acc3a6d5a66d2fee916b31fe40f0e17afb768ade15",
+    "src/shared/formats/trades/transforms.rs": "09ca9e7c80a9448f16e92c3f440fff29a65b19f6967d7752fd32c9035a78fb68",
     "src/shared/io/container.rs": "9c2180df304cc7c695ec84b76f2524e8a35fcae21c6e14c2e1ad114d4e4865dd",
     "src/shared/normalization/config.rs": "1c6d7ecb9ac2da68e2db872ee7f6d338aa19dbf2758aa392acfa81773abf2317"
   }

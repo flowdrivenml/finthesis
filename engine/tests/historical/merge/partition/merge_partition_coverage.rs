@@ -1,16 +1,16 @@
 #![cfg(feature = "historical")]
 
 use {
-    marketforge_engine::historical::merge::DepthEventRef,
-    marketforge_engine::historical::merge::DepthEventSource,
-    marketforge_engine::historical::merge::DepthStream,
-    marketforge_engine::historical::merge::KWayDepthMerger,
-    marketforge_engine::historical::merge::MergePartition,
-    marketforge_engine::historical::merge::PartitionDepthStream,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::plan_partition_inputs,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::merge::DepthEventRef,
+    finthesis_engine::historical::merge::DepthEventSource,
+    finthesis_engine::historical::merge::DepthStream,
+    finthesis_engine::historical::merge::KWayDepthMerger,
+    finthesis_engine::historical::merge::MergePartition,
+    finthesis_engine::historical::merge::PartitionDepthStream,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::plan_partition_inputs,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
 };
 
 // -----------------------------------------------------------------------------
@@ -68,8 +68,8 @@ impl From<&DepthEventRef> for EventIdentity {
 
 struct TestContext {
     _workspace: tempfile::TempDir,
-    inventory: Vec<marketforge_engine::historical::merge::DepthTaskInventory>,
-    boundaries: Vec<marketforge_engine::historical::merge::DepthBoundaryLink>,
+    inventory: Vec<finthesis_engine::historical::merge::DepthTaskInventory>,
+    boundaries: Vec<finthesis_engine::historical::merge::DepthBoundaryLink>,
     dataset_order: Vec<u64>,
 }
 
@@ -188,7 +188,7 @@ fn partition_concatenation_matches_sequential_merge() {
     let mut total_events = 0_u64;
     let mut previous_timestamp = None;
 
-    println!("\nMARKETFORGE — PARTITION COVERAGE VALIDATION");
+    println!("\nFINTHESIS — PARTITION COVERAGE VALIDATION");
     println!("{}", "=".repeat(90));
 
     // -------------------------------------------------------------------------

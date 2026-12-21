@@ -1,5 +1,5 @@
 use super::*;
-use marketforge_sdk::subscription::Classify;
+use finthesis_sdk::subscription::Classify;
 
 /// Borrow one parsed envelope or original SBE bytes. Heartbeat policies can
 /// examine the same Value. No reserialization or secondary JSON parse.

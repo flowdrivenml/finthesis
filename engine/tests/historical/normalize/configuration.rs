@@ -1,4 +1,4 @@
-use marketforge_engine::historical::config::{FormatCatalog, load_document_with_catalog};
+use finthesis_engine::historical::config::{FormatCatalog, load_document_with_catalog};
 use std::{
     fs,
     path::PathBuf,
@@ -44,7 +44,7 @@ pub(super) fn lightweight(
 ) -> serde_json::Value {
     job["protocol_version"] = 2.into();
     for task in job["tasks"].as_array_mut().unwrap() {
-        let resolved: marketforge_engine::historical::job::WorkTask =
+        let resolved: finthesis_engine::historical::job::WorkTask =
             serde_json::from_value(task.clone()).unwrap();
         let p = catalog.for_task(&resolved).unwrap().unwrap();
         let obj = task.as_object_mut().unwrap();
@@ -75,7 +75,7 @@ fn lightweight_and_legacy_jobs_resolve_identically() {
     assert_eq!(a.tasks, b.tasks);
     assert_eq!(
         b.protocol_version,
-        marketforge_engine::historical::job::PROCESSING_PROTOCOL_VERSION
+        finthesis_engine::historical::job::PROCESSING_PROTOCOL_VERSION
     );
 }
 #[test]

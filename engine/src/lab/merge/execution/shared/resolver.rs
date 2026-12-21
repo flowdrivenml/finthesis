@@ -9,8 +9,8 @@ use {
     crate::historical::normalize::manifest::DATASET_MANIFEST_FILENAME,
     crate::historical::normalize::manifest::DATASET_MANIFEST_VERSION,
     crate::historical::normalize::manifest::DatasetFile,
-    crate::historical::normalize::manifest::DatasetManifest,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::historical::normalize::manifest::DatasetManifest, crate::shared::error::FinThesisError,
+    crate::shared::error::Result,
 };
 
 // -----------------------------------------------------------------------------
@@ -44,7 +44,7 @@ impl ResolvedMergeInput {
                 .next()
                 .filter(|_| owners.next().is_none())
                 .ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(format!(
+                    FinThesisError::InvalidConfiguration(format!(
                         "publication {}: no unique manifest stream owns {}",
                         self.dataset_id,
                         file.display()
@@ -110,7 +110,7 @@ pub(crate) fn resolve_merge_inputs_with_progress(
         }
 
         let dataset_path = fs::canonicalize(&dataset_path).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to resolve dataset directory {}: {error}",
                 dataset_path.display()
             ))
@@ -132,7 +132,7 @@ pub(crate) fn resolve_merge_inputs_with_progress(
             ));
         }
         let manifest_bytes = fs::read(&manifest_path).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to open dataset manifest {}: {error}",
                 manifest_path.display()
             ))
@@ -149,7 +149,7 @@ pub(crate) fn resolve_merge_inputs_with_progress(
         }
         let manifest: DatasetManifest =
             serde_json::from_slice(&manifest_bytes).map_err(|error| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "invalid dataset manifest {}: {error}",
                     manifest_path.display()
                 ))
@@ -251,13 +251,13 @@ pub(crate) fn resolve_merge_inputs_with_progress(
                     specified.display()
                 );
                 let entry = entries.get(item.path.as_str()).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(format!(
+                    FinThesisError::InvalidConfiguration(format!(
                         "{context}: not a primary manifest member"
                     ))
                 })?;
                 let path = resolve_file(&dataset_path, &entry.path, dataset_id, &mut paths)
                     .map_err(|error| {
-                        MarketForgeError::InvalidConfiguration(format!("{context}: {error}"))
+                        FinThesisError::InvalidConfiguration(format!("{context}: {error}"))
                     })?;
                 if job.submission.is_some() && path != specified {
                     return invalid(format!("{context}: expected canonical file path"));
@@ -266,17 +266,15 @@ pub(crate) fn resolve_merge_inputs_with_progress(
                 {
                     use std::os::unix::fs::MetadataExt;
                     let metadata = path.metadata().map_err(|error| {
-                        MarketForgeError::InvalidConfiguration(format!("{context}: {error}"))
+                        FinThesisError::InvalidConfiguration(format!("{context}: {error}"))
                     })?;
                     if !physical_files.insert((metadata.dev(), metadata.ino())) {
                         return invalid(format!("{context}: duplicate physical file"));
                     }
                 }
                 validate_canonical_file(dataset_id, entry, &path)?;
-                let sha =
-                    crate::historical::normalize::manifest::file_sha256(&path).map_err(|e| {
-                        MarketForgeError::InvalidConfiguration(format!("{context}: {e}"))
-                    })?;
+                let sha = crate::historical::normalize::manifest::file_sha256(&path)
+                    .map_err(|e| FinThesisError::InvalidConfiguration(format!("{context}: {e}")))?;
                 if sha != item.sha256 {
                     return invalid(format!("{context}: SHA-256 mismatch"));
                 }
@@ -302,14 +300,14 @@ pub(crate) fn resolve_merge_inputs_with_progress(
         let checksums = if authoritative_depth {
             let checksums_url = dataset_path.join("publication-checksums.json");
             let contents = fs::read(&checksums_url).map_err(|error| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "publication {dataset_id} missing auxiliary checksums: {error}"
                 ))
             })?;
             Some(
                 serde_json::from_slice::<std::collections::HashMap<String, String>>(&contents)
                     .map_err(|error| {
-                        MarketForgeError::InvalidConfiguration(format!(
+                        FinThesisError::InvalidConfiguration(format!(
                             "publication {dataset_id} has invalid auxiliary checksums: {error}"
                         ))
                     })?,
@@ -338,7 +336,7 @@ pub(crate) fn resolve_merge_inputs_with_progress(
             if let Some(checksums) = &checksums {
                 let actual = crate::historical::normalize::manifest::file_sha256(&path).map_err(
                     |error| {
-                        MarketForgeError::InvalidConfiguration(format!(
+                        FinThesisError::InvalidConfiguration(format!(
                             "cannot hash {}: {error}",
                             path.display()
                         ))
@@ -393,7 +391,7 @@ fn resolve_file(
     let path = dataset_path.join(relative);
 
     let canonical = fs::canonicalize(&path).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "dataset {dataset_id}: cannot resolve {}: {error}",
             path.display()
         ))
@@ -428,7 +426,7 @@ fn resolve_file(
 fn validate_canonical_file(dataset_id: u64, entry: &DatasetFile, path: &Path) -> Result<()> {
     let size = fs::metadata(path)
         .map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "dataset {dataset_id}: cannot inspect {}: {error}",
                 path.display()
             ))
@@ -464,7 +462,7 @@ fn validate_canonical_file(dataset_id: u64, entry: &DatasetFile, path: &Path) ->
 fn validate_auxiliary_file(dataset_id: u64, entry: &AuxiliaryFile, path: &Path) -> Result<()> {
     let size = fs::metadata(path)
         .map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "dataset {dataset_id}: cannot inspect {}: {error}",
                 path.display()
             ))
@@ -486,5 +484,5 @@ fn validate_auxiliary_file(dataset_id: u64, entry: &AuxiliaryFile, path: &Path) 
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

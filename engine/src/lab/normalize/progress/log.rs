@@ -29,7 +29,7 @@ impl DashboardLog {
 
     fn temporary(limit: Option<u64>) -> io::Result<Self> {
         let path = std::env::temp_dir().join(format!(
-            "marketforge-normalize-{}-{}.log",
+            "finthesis-normalize-{}-{}.log",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

@@ -8,7 +8,7 @@ use crate::{
             spool::{RetainedSpool, Workspace},
         },
     },
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use serde::{
     Deserialize, Serialize,
@@ -49,7 +49,7 @@ impl ScopedIntegrityMetrics {
                 .chain(self.daily.keys())
                 .any(|(s, _)| s.task_id != task)
         {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "report scope/task mismatch".into(),
             ));
         }
@@ -63,7 +63,7 @@ impl ScopedIntegrityMetrics {
                     .checked_add(scope.source_file.len() as u64)
                     .map(|n| maximum.max(n))
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration("report identity overflow".into())
+                        FinThesisError::InvalidConfiguration("report identity overflow".into())
                     })
             })?;
         let workspace = Workspace::new(
@@ -190,7 +190,7 @@ impl ScopedIntegrityMetrics {
     /// No detailed-map decoding or job-wide clone is needed for aggregation.
     pub(crate) fn validate_append(&self, other: &Self) -> Result<()> {
         if other.retained.keys().any(|k| self.retained.contains_key(k)) {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "duplicate retained observations".into(),
             ));
         }
@@ -246,7 +246,7 @@ impl Serialize for ScopedIntegrityMetrics {
                                 Ok(()) => Ok(()),
                                 Err(e) => {
                                     failure = Some(e);
-                                    Err(MarketForgeError::InvalidConfiguration(
+                                    Err(FinThesisError::InvalidConfiguration(
                                         "report serialization failed".into(),
                                     ))
                                 }
@@ -263,7 +263,7 @@ impl Serialize for ScopedIntegrityMetrics {
                                     Ok(()) => Ok(()),
                                     Err(e) => {
                                         failure = Some(e);
-                                        Err(MarketForgeError::InvalidConfiguration(
+                                        Err(FinThesisError::InvalidConfiguration(
                                             "report serialization failed".into(),
                                         ))
                                     }

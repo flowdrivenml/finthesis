@@ -24,7 +24,7 @@ the acquisition request schema and one half-open UTC interval `[start, end)`.
 Use the existing scopes and feed options for each exchange. Forge resolves
 archive, instrument, job, dataset, and registry identities.
 
-Create a starter with `mf pipeline new bybit_spot` and replace its contents
+Create a starter with `ft pipeline new bybit_spot` and replace its contents
 with the [four-stage example](../reference/configuration/pipeline.md#four-stage-bybit-spot-recipe).
 Use the [recipe reference](../reference/configuration/pipeline.md) to customize it.
 
@@ -35,7 +35,7 @@ trade, depth, or mixed processing from registered files.
 
 An optional `[convert]` table takes a target quote and conversion policy. The
 pipeline uses the exact merge registered by the preceding stage. Install the
-managed converter with `mf engine build convert` and configure its base runtime
+managed converter with `ft engine build convert` and configure its base runtime
 before running this stage. See [pipeline recipe options](../reference/configuration/pipeline.md#optional-conversion)
 and [reference-trade requirements](../concepts/conversion.md#how-references-become-eligible).
 
@@ -57,10 +57,10 @@ Forge reads its ordinary application and HTTP configuration.
 
 ```bash
 set -o pipefail
-mf engine build normalize
-mf engine build merge
-mf pipeline validate bybit_spot
-mf pipeline plan bybit_spot --testing
+ft engine build normalize
+ft engine build merge
+ft pipeline validate bybit_spot
+ft pipeline plan bybit_spot --testing
 ```
 
 Validation checks recipe structure and options. Planning reads existing
@@ -69,7 +69,7 @@ allocates no output identities, and writes no recipe, job, or registry rows.
 Local archive readiness is confirmed on run.
 
 ```bash
-mf pipeline run bybit_spot --testing
+ft pipeline run bybit_spot --testing
 ```
 
 Forge runs processing stages sequentially to preserve their configured engine
@@ -95,8 +95,8 @@ when available, or the Engine's live terminal output. The window closes
 after Forge has retained the stage outcome, including failures.
 
 ```bash
-mf pipeline run bybit_spot --testing --stage-terminal window
-mf pipeline run bybit_spot --testing --stage-terminal inline
+ft pipeline run bybit_spot --testing --stage-terminal window
+ft pipeline run bybit_spot --testing --stage-terminal inline
 ```
 
 The default `auto` uses inline execution for headless sessions, redirected output,
@@ -114,7 +114,7 @@ terminal. The window mode enables it automatically when that terminal supports i
 ## Inspect a preparation and resume
 
 ```bash
-mf pipeline run bybit_spot --testing --stop-after normalize.prepare --tui
+ft pipeline run bybit_spot --testing --stop-after normalize.prepare --tui
 ```
 
 This stops with validated normalization jobs before execution. The command
@@ -122,12 +122,12 @@ prints the retained run ID and the resume command.
 
 ```bash
 set -o pipefail
-mf pipeline status RUN_ID
-mf --json pipeline status RUN_ID
+ft pipeline status RUN_ID
+ft --json pipeline status RUN_ID
 ```
 
 ```bash
-mf pipeline resume RUN_ID --testing --tui
+ft pipeline resume RUN_ID --testing --tui
 ```
 
 Resume uses the original workspace, storage root and testing registry. It
@@ -159,8 +159,8 @@ stops and retains its evidence for reconciliation. Resume the same run to
 verify a prior commit before starting more processing.
 
 ```bash
-mf runs show RUN_ID --testing
-mf runs report RUN_ID --testing
+ft runs show RUN_ID --testing
+ft runs report RUN_ID --testing
 ```
 
 The parent report lists stage outcomes and relevant publication references.
@@ -207,13 +207,13 @@ prepared artifacts, even when they have no separate logical child run.
 Inspect a run and its outputs using the IDs printed in its summary.
 
 ```bash
-mf runs list --testing --operation pipeline
-mf runs show RUN_ID --testing
-mf runs report RUN_ID --testing
-mf datasets list --testing --operation merge --view publications
-mf datasets list --testing --operation convert --view publications
-mf datasets show --publication-id MERGED_PUBLICATION_ID --testing
-mf datasets show --output-ref CONVERTED_OUTPUT_REF --testing
+ft runs list --testing --operation pipeline
+ft runs show RUN_ID --testing
+ft runs report RUN_ID --testing
+ft datasets list --testing --operation merge --view publications
+ft datasets list --testing --operation convert --view publications
+ft datasets show --publication-id MERGED_PUBLICATION_ID --testing
+ft datasets show --output-ref CONVERTED_OUTPUT_REF --testing
 ```
 
 If processing is complete and the run-history index needs reconciliation,
@@ -222,19 +222,19 @@ same attempt in `runs show`. Repeated apply reports that the attempt is
 already reconciled. This operation never starts an Engine or rewrites outputs.
 
 ```bash
-mf runs reconcile --run-id RUN_ID --testing
-mf runs reconcile --run-id RUN_ID --testing --apply
-mf runs show RUN_ID --testing
+ft runs reconcile --run-id RUN_ID --testing
+ft runs reconcile --run-id RUN_ID --testing --apply
+ft runs show RUN_ID --testing
 ```
 
 The selected registry needs current Forge schema migrations to index
 four-stage resources. Installation or database administrators can check
-`mf database status --testing` before applying pending testing migrations.
+`ft database status --testing` before applying pending testing migrations.
 [Execution and recovery concepts](../concepts/execution.mdx)
 
 ## Troubleshooting
 
-On a fresh registry, normalization can report `No applicable immutable specification` after acquisition succeeds. Run `mf init --production` (or `mf init --testing` for a testing run) and start the recipe again. Initialization can use the registered archive intervals to establish applicable specification evidence, and the pipeline can reuse the raw files.
+On a fresh registry, normalization can report `No applicable immutable specification` after acquisition succeeds. Run `ft init --production` (or `ft init --testing` for a testing run) and start the recipe again. Initialization can use the registered archive intervals to establish applicable specification evidence, and the pipeline can reuse the raw files.
 
 
 | Observation | What to inspect or do |

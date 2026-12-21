@@ -10,7 +10,7 @@ use crate::{
             book::{BookLevel, BookStore},
             canonical::BookSide,
         },
-        error::MarketForgeError,
+        error::FinThesisError,
         formats::depth::{DepthSnapshotAssembler, ExtractedLevel},
         historical::limits::*,
     },
@@ -98,7 +98,7 @@ fn depth_growth_fails_before_mutation() {
         .apply_batch(vec![(BookSide::Bid, Decimal::from(3), level)])
         .unwrap_err();
     assert!(
-        matches!(error, MarketForgeError::ResourceLimit(ref e) if e.stage == "atomic book update" && e.scope.contains("task=7"))
+        matches!(error, FinThesisError::ResourceLimit(ref e) if e.stage == "atomic book update" && e.scope.contains("task=7"))
     );
     assert_eq!(book.bids().len() + book.asks().len(), 2);
     let mut assembler = DepthSnapshotAssembler::new();
@@ -115,7 +115,7 @@ fn depth_growth_fails_before_mutation() {
         .unwrap();
     assert!(matches!(
         assembler.push(1, None, BookSide::Bid, level),
-        Err(MarketForgeError::ResourceLimit(_))
+        Err(FinThesisError::ResourceLimit(_))
     ));
     let snapshot = assembler.finish().unwrap().unwrap();
     assert_eq!(snapshot.bids.len() + snapshot.asks.len(), 2);
@@ -145,7 +145,7 @@ fn retained_results_and_file_capacity_have_owned_lifetimes() {
                 scratch_bytes: 0,
                 open_files: 4
             }),
-            Err(MarketForgeError::ResourceLimit(_))
+            Err(FinThesisError::ResourceLimit(_))
         ));
         // Mock writer finalization is inside the execution reservation.
         assert_eq!(budget.usage().unwrap().memory_bytes, 100);
@@ -176,7 +176,7 @@ fn bounded_metrics_preserve_existing_entries() {
             false,
             Some(HOUR_NS)
         ),
-        Err(MarketForgeError::ResourceLimit(_))
+        Err(FinThesisError::ResourceLimit(_))
     ));
     assert_eq!(original, metrics);
 }
@@ -210,7 +210,7 @@ fn fatal_mock_source_stops_submission_without_losing_previous_metrics() {
     assert!(executions[0].1.error.is_none());
     assert!(matches!(
         executions[1].1.error,
-        Some(MarketForgeError::ResourceLimit(_))
+        Some(FinThesisError::ResourceLimit(_))
     ));
 }
 
@@ -232,10 +232,7 @@ fn mocked_budgeted_work_preserves_other_results_on_impossible_admission() {
     )
     .unwrap();
     assert_eq!(*results[0].as_ref().unwrap(), 1);
-    assert!(matches!(
-        results[1],
-        Err(MarketForgeError::ResourceLimit(_))
-    ));
+    assert!(matches!(results[1], Err(FinThesisError::ResourceLimit(_))));
     assert_eq!(*results[2].as_ref().unwrap(), 2);
     assert_eq!(budget.usage().unwrap().open_files, 0);
 }
@@ -368,7 +365,7 @@ fn mocked_finalization_preserves_resource_error_metrics_and_skipped_cardinality(
         let error = match index {
             0 => None,
             1 => Some(error("book levels", 2, 3, "mock source").into()),
-            _ => Some(MarketForgeError::InvalidConfiguration(
+            _ => Some(FinThesisError::InvalidConfiguration(
                 "source not attempted: preceding stream failure".into(),
             )),
         };
@@ -382,7 +379,7 @@ fn mocked_finalization_preserves_resource_error_metrics_and_skipped_cardinality(
     let mut context = ExecutionContext::default();
     let result = finalize_processing_job(&job, &config, executions, &mut context);
     assert!(
-        matches!(result, Err(MarketForgeError::ResourceLimit(ref e)) if e.stage == "mock source")
+        matches!(result, Err(FinThesisError::ResourceLimit(ref e)) if e.stage == "mock source")
     );
     assert_eq!(context.failed_task_id, Some(2));
     assert_eq!(context.report.tasks.len(), 3);
@@ -398,7 +395,7 @@ fn mocked_finalization_preserves_resource_error_metrics_and_skipped_cardinality(
             output_paths: vec![],
             metrics: Default::default(),
             error: if i == 2 {
-                Some(MarketForgeError::StreamFailure {
+                Some(FinThesisError::StreamFailure {
                     stream: "synthetic".into(),
                     stage: "writer finalization",
                     source: Box::new(error("memory", 1, 2, "footer").into()),
@@ -411,7 +408,7 @@ fn mocked_finalization_preserves_resource_error_metrics_and_skipped_cardinality(
     let mut context = ExecutionContext::default();
     assert!(matches!(
         finalize_processing_job(&job, &config, executions, &mut context),
-        Err(MarketForgeError::StreamFailure { .. })
+        Err(FinThesisError::StreamFailure { .. })
     ));
     assert_eq!(context.failed_task_id, None);
 }
@@ -438,7 +435,7 @@ fn retained_admission_rejects_before_starting_work() {
     assert!(execution < config.resources.memory_budget_bytes);
     // Metadata inspection/admission only: no execution callback or writer exists.
     assert!(
-        matches!(reserve_isolated(&task, &config), Err(MarketForgeError::ResourceLimit(ref e)) if e.resource == "memory bytes" && e.requested == execution + retained)
+        matches!(reserve_isolated(&task, &config), Err(FinThesisError::ResourceLimit(ref e)) if e.resource == "memory bytes" && e.requested == execution + retained)
     );
 }
 #[test]

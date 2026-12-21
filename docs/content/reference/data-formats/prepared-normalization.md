@@ -7,7 +7,7 @@ Forge writes the schema-4 normalization batch. The Rust normalizer validates and
 Use the recipe-first [normalization workflow](../../workflows/normalization/index.md) for ordinary runs. Use separate preparation and submission when you need to inspect and retain the exact job inputs before execution.
 
 ```bash
-mf --json normalize prepare my_dataset --testing > prepare.json &&
+ft --json normalize prepare my_dataset --testing > prepare.json &&
 batch=$(python3 - <<'PYTHON'
 import json
 from pathlib import Path
@@ -18,7 +18,7 @@ if report["status"] != "prepared" or not report["engine_ready"]:
 print(report["batch_path"])
 PYTHON
 ) &&
-mf normalize run "$batch" --testing
+ft normalize run "$batch" --testing
 ```
 
 The guarded command chain submits only a persisted plan with `status = "prepared"` and `engine_ready = true`. Keep `normalize-batch.json`, `prepare-report.json`, and their sibling profile and runtime copies together. Execution checks the retained batch, runtime, executable and profile hashes, verifies the registry identity and raw inputs, and validates the batch again with Rust. Reprepare from the TOML recipe if pinned evidence has changed. See [execution and registration](../cli/normalize.md#execution).
@@ -738,7 +738,7 @@ The batch includes:
 "instrument_namespace": "marketforge:testing:historical:v1"
 ```
 
-This identifies the canonical historical instrument namespace.
+This versioned identifier is part of the stored data contract. Keep its original spelling when reopening historical evidence.
 
 ### Why is a namespace necessary?
 

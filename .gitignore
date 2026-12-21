@@ -190,3 +190,14 @@ handoff.md
 # Local optimizer storage and deployment rehearsals may contain private inputs.
 /workspace/experiments/*/studies/*/optuna/
 /workspace/deployments/
+
+# Local Studio builds and managed research extension
+/forge/studio/assets/
+/forge/studio/labextension/
+/studio/node_modules/
+/studio/lab-theme/node_modules/
+/studio/test-results/
+/studio/playwright-report/
+/.bin/finthesis-convert
+/.bin/finthesis-spectra
+/.bin/finthesis-paper

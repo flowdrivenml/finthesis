@@ -14,7 +14,7 @@ use parquet::{
     file::page_index::column_index::ColumnIndexMetaData,
 };
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 // -----------------------------------------------------------------------------
 // Trade row reference
@@ -401,8 +401,8 @@ impl TradeCursor {
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

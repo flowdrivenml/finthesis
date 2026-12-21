@@ -4,13 +4,13 @@ use std::fs;
 
 use {
     crate::support::migration::template as load_processing_job,
-    marketforge_engine::historical::normalize::ProcessingErrorCode,
-    marketforge_engine::historical::normalize::failure::PROCESSING_FAILURE_FILENAME,
-    marketforge_engine::historical::normalize::failure::PROCESSING_FAILURE_VERSION,
-    marketforge_engine::historical::normalize::failure::ProcessingFailureReport,
-    marketforge_engine::historical::normalize::metrics::IntegrityEvaluation,
-    marketforge_engine::historical::normalize::metrics::IntegrityStatus,
-    marketforge_engine::historical::normalize::metrics::ProcessingMetricsReport,
+    finthesis_engine::historical::normalize::ProcessingErrorCode,
+    finthesis_engine::historical::normalize::failure::PROCESSING_FAILURE_FILENAME,
+    finthesis_engine::historical::normalize::failure::PROCESSING_FAILURE_VERSION,
+    finthesis_engine::historical::normalize::failure::ProcessingFailureReport,
+    finthesis_engine::historical::normalize::metrics::IntegrityEvaluation,
+    finthesis_engine::historical::normalize::metrics::IntegrityStatus,
+    finthesis_engine::historical::normalize::metrics::ProcessingMetricsReport,
 };
 
 const JOB_FILE: &str = "okx.future.linear.trades:BTC-USD_UM-261225";
@@ -19,7 +19,7 @@ fn test_directory() -> crate::support::migration::PersistentDirectory {
     crate::support::migration::PersistentDirectory::new()
 }
 
-fn load_job() -> marketforge_engine::historical::job::ProcessingJob {
+fn load_job() -> finthesis_engine::historical::job::ProcessingJob {
     load_processing_job(JOB_FILE).expect("load processing job")
 }
 
@@ -75,7 +75,7 @@ fn serializes_failure_report() {
         IntegrityStatus::Failed,
     );
 
-    println!("\nMARKETFORGE — FAILURE REPORT");
+    println!("\nFINTHESIS — FAILURE REPORT");
     println!("Job ID       : {}", report.job_id);
     println!("Dataset ID   : {}", report.dataset_id);
     println!("Failed task  : {:?}", report.failed_task_id);

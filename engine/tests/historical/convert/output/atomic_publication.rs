@@ -5,7 +5,7 @@ use std::{
     thread,
 };
 
-use marketforge_engine::historical::convert::output::atomic_publish_directory;
+use finthesis_engine::historical::convert::output::atomic_publish_directory;
 
 fn create_directory(path: &Path, marker: &str) {
     fs::create_dir_all(path).unwrap();

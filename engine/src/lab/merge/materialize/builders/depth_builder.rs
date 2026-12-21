@@ -9,7 +9,7 @@ use arrow_schema::DataType;
 use arrow_select::concat::concat;
 
 use {
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
     crate::shared::persistence::parquet::depth_schema,
 };
 
@@ -391,8 +391,8 @@ fn validate_canonical_identity(batch: &RecordBatch, input: &PhysicalDepthEvent<'
     Ok(())
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

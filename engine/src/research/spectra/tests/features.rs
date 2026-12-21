@@ -1,9 +1,7 @@
-use marketforge_numerical::{Decimal, Domain, FixedPointDecoder};
-use marketforge_sdk::numerical::Denomination::{Base, Quote};
-use marketforge_spectra::{
-    Bars, Error, Footprint, Sampling::*, Side::*, Tick, cross_market, ladder,
-};
-use marketforge_trades::{
+use finthesis_numerical::{Decimal, Domain, FixedPointDecoder};
+use finthesis_sdk::numerical::Denomination::{Base, Quote};
+use finthesis_spectra::{Bars, Error, Footprint, Sampling::*, Side::*, Tick, cross_market, ladder};
+use finthesis_trades::{
     Feed, Market, Route,
     normalize::{Exchange, Instrument, Native, Settings},
 };
@@ -186,9 +184,9 @@ fn price_grid_preserves_net_volume_and_rejects_outside() {
 
 #[test]
 fn spread_ladder_requires_both_sides_and_full_rank_coverage() {
-    use marketforge_books::BTreeBook;
-    use marketforge_depth::{Batch, Coverage, Flat, Header, Level, Sequence};
-    use marketforge_sdk::depth::{
+    use finthesis_books::BTreeBook;
+    use finthesis_depth::{Batch, Coverage, Flat, Header, Level, Sequence};
+    use finthesis_sdk::depth::{
         Apply, Clear,
         Side::{Ask, Bid},
         Snapshot,
@@ -235,7 +233,7 @@ fn spread_ladder_requires_both_sides_and_full_rank_coverage() {
 
 #[test]
 fn price_difference_requires_one_decision_and_common_units() {
-    use marketforge_conversion::causal::*;
+    use finthesis_conversion::causal::*;
     let at = |ns| Stamp {
         ns,
         precision: Precision::Nanos,
@@ -290,23 +288,20 @@ fn price_difference_requires_one_decision_and_common_units() {
     let b = select(Exchange::Bybit, "USD", 5, Decimal::new(2025, 2));
     assert_eq!(cross_market(a, b), Ok((-15, 2)));
     assert_eq!(cross_market(b, a), Ok((15, 2)));
-    assert_eq!(
-        cross_market(a, a),
-        Err(marketforge_spectra::Error::Reference)
-    );
+    assert_eq!(cross_market(a, a), Err(finthesis_spectra::Error::Reference));
     assert_eq!(
         cross_market(a, select(Exchange::Bybit, "USD", 6, 2.into())),
-        Err(marketforge_spectra::Error::Reference)
+        Err(finthesis_spectra::Error::Reference)
     );
     assert_eq!(
         cross_market(a, select(Exchange::Bybit, "EUR", 5, 2.into())),
-        Err(marketforge_spectra::Error::Reference)
+        Err(finthesis_spectra::Error::Reference)
     );
 }
 
 #[test]
 fn irregular_snapshot_exposure_and_transitions_are_separate() {
-    let mut state = marketforge_spectra::LiquidityState::new(1, [10, 20], [2, 1]).unwrap();
+    let mut state = finthesis_spectra::LiquidityState::new(1, [10, 20], [2, 1]).unwrap();
     assert_eq!(state.advance(1, [0, 0], [0, 0]), Err(Error::Time));
     let first = state.advance(4, [8, 40], [3, 5]).unwrap();
     assert_eq!(first.exposure, [30, 60]);
@@ -320,7 +315,7 @@ fn irregular_snapshot_exposure_and_transitions_are_separate() {
 
 #[test]
 fn arrival_rate_uses_elapsed_warmup_and_clamped_gaps() {
-    use marketforge_spectra::ArrivalRate;
+    use finthesis_spectra::ArrivalRate;
     let second = 1_000_000_000;
     let mut intensity = ArrivalRate::new(n(second), n(second / 2));
     assert_eq!(intensity.observe(0), Ok(None));

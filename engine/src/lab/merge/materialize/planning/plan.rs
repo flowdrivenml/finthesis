@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path},
 };
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use {
     crate::historical::merge::materialize::shared::parallel::MaterializationPartitionPlan,
@@ -121,8 +121,8 @@ pub fn build_materialization_plans(
     Ok(plans)
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

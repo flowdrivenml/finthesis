@@ -4,7 +4,7 @@ use arrow_array::{ArrayRef, Int64Array, RecordBatch, UInt8Array, UInt32Array, UI
 use arrow_schema::{DataType, Field, Schema, SchemaRef};
 
 use crate::{
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::formats::depth::DepthEventBoundary,
 };
 
@@ -186,7 +186,7 @@ impl TimelineBatchBuilder {
         ];
 
         RecordBatch::try_new(timeline_schema(), columns).map_err(|error| {
-            MarketForgeError::InvalidCanonical(format!(
+            FinThesisError::InvalidCanonical(format!(
                 "failed to construct merged timeline RecordBatch: {error}"
             ))
         })

@@ -1,10 +1,10 @@
 #![cfg(feature = "historical")]
 
 use {
-    marketforge_engine::historical::merge::DepthStream,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::merge::DepthStream,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
 };
 
 #[test]
@@ -20,7 +20,7 @@ fn streams_generated_depth_archives() {
 
     let boundaries = reconcile_depth_boundaries(&inventory).expect("reconcile boundaries");
 
-    println!("\nMARKETFORGE — LOGICAL DEPTH STREAMS");
+    println!("\nFINTHESIS — LOGICAL DEPTH STREAMS");
 
     for dataset_id in job.inputs {
         let tasks = inventory
@@ -39,7 +39,7 @@ fn streams_generated_depth_archives() {
             events += 1;
 
             if event.event.event_boundary
-                == marketforge_engine::shared::formats::depth::DepthEventBoundary::Initialization
+                == finthesis_engine::shared::formats::depth::DepthEventBoundary::Initialization
             {
                 initializations += 1;
             }

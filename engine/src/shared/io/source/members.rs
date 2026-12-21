@@ -1,7 +1,7 @@
 //! Forward, fully validated member traversal for family sources. No extraction and
 //! no member payload inventory: callers consume each bounded decoder in place.
 use crate::shared::{
-    error::{MarketForgeError, Result},
+    error::{FinThesisError, Result},
     historical::limits,
     io::container::SourceContainer,
 };
@@ -12,8 +12,8 @@ use std::{
     path::{Component, Path},
 };
 
-fn archive(path: &Path, message: impl ToString) -> MarketForgeError {
-    MarketForgeError::ArchiveOpen {
+fn archive(path: &Path, message: impl ToString) -> FinThesisError {
+    FinThesisError::ArchiveOpen {
         path: path.into(),
         message: message.to_string(),
     }
@@ -121,7 +121,7 @@ pub fn with_validated_source_members_accounted(
             })
         }
         SourceContainer::TarGzip => {
-            let file = File::open(path).map_err(|source| MarketForgeError::SourceOpen {
+            let file = File::open(path).map_err(|source| FinThesisError::SourceOpen {
                 path: path.into(),
                 source,
             })?;
@@ -152,7 +152,7 @@ pub fn with_validated_source_members_accounted(
             drain(path, &mut tar.into_inner())
         }
         SourceContainer::Zip => {
-            let file = File::open(path).map_err(|source| MarketForgeError::SourceOpen {
+            let file = File::open(path).map_err(|source| FinThesisError::SourceOpen {
                 path: path.into(),
                 source,
             })?;
@@ -243,7 +243,7 @@ mod tests {
         let error = inventory
             .add(Path::new("synthetic.tar.gz"), "b.data")
             .unwrap_err();
-        assert!(matches!(error, MarketForgeError::ResourceLimit(_)));
+        assert!(matches!(error, FinThesisError::ResourceLimit(_)));
     }
     #[test]
     fn skipping_payload_does_not_bypass_unsupported_tar_entry_validation() {

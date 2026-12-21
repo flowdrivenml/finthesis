@@ -1,7 +1,7 @@
 //! A typed, stateless wallet consumer. No opening snapshot is assumed.
-use marketforge_execution::balance;
-use marketforge_numerical::{Domain, FixedPointDecoder};
-use marketforge_sdk::execution::{Account, Balance, Change, Environment, Update};
+use finthesis_execution::balance;
+use finthesis_numerical::{Domain, FixedPointDecoder};
+use finthesis_sdk::execution::{Account, Balance, Change, Environment, Update};
 
 fn main() {
     let account = Account {

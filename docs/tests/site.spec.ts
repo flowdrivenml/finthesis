@@ -90,8 +90,14 @@ for (const width of [390, 1366]) {
         /reference\/configuration\/application\/\?from=tui#setting-presentation.color$/,
       );
       await expect(page.locator("td:has(:target)")).toBeInViewport();
-      await expect(page.locator("pre").first()).toContainText("mf config show");
+      await expect(page.locator("pre").first()).toContainText("ft config show");
       await page.goto("research/notebooks/");
+      const fixture = await page.request.get(
+        "examples/notebooks/dataset_fixtures.py",
+      );
+      expect(await fixture.body()).toEqual(
+        readFileSync("../forge/studio/dataset_fixtures.py"),
+      );
       const download = page.waitForEvent("download");
       await page
         .getByRole("link", { name: "dataset inspection notebook" })

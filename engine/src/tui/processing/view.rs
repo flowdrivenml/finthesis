@@ -6,7 +6,7 @@ pub(super) fn render(frame: &mut ratatui::Frame, d: &mut ProcessingDashboard) {
     if area.width < 40 || area.height < 10 {
         frame.render_widget(
             Paragraph::new(format!(
-                "MARKETFORGE\n{} active · {} failed\nRead {}\nResize to at least 40 × 10",
+                "FINTHESIS\n{} active · {} failed\nRead {}\nResize to at least 40 × 10",
                 d.active_tasks(),
                 d.failed_tasks(),
                 compact(d.total_records_read())
@@ -48,7 +48,7 @@ pub(super) fn render(frame: &mut ratatui::Frame, d: &mut ProcessingDashboard) {
         .constraints([Constraint::Min(0), Constraint::Length(26)])
         .split(sections[0]);
     frame.render_widget(
-        Paragraph::new(format!(" MARKETFORGE\n {}", d.overview_phase))
+        Paragraph::new(format!(" FINTHESIS\n {}", d.overview_phase))
             .style(Style::default().fg(BLUE).add_modifier(Modifier::BOLD)),
         head[0],
     );

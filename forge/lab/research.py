@@ -168,7 +168,16 @@ class Research:
         data_root: Path | None = None,
         notebook: str | None = None,
     ) -> Self:
-        paths = ProjectPaths.resolve(root=root, data_root=data_root)
+        if root is None and data_root is None:
+            from forge.startup.context import build_context
+
+            config = os.environ.get("FINTHESIS_RESEARCH_CONFIG")
+            paths = build_context(config_file=Path(config) if config else None).paths
+            pinned = os.environ.get("FINTHESIS_RESEARCH_DATA_ROOT")
+            if pinned and paths.data_root != Path(pinned):
+                raise ValueError("Research storage settings changed. Restart the managed server.")
+        else:
+            paths = ProjectPaths.resolve(root=root, data_root=data_root)
         project = projects.resolve(paths, selector)
         metadata = _metadata(project, notebook) if notebook is not None else None
         path = project.directory / "notebooks" / notebook if notebook is not None else None

@@ -1,3 +1,4 @@
+use crate::historical::config::wire;
 mod depth;
 pub(crate) mod integrity;
 mod sink;
@@ -37,10 +38,10 @@ pub(super) fn begin_observation(
     metrics: &mut crate::historical::normalize::metrics::TaskMetrics,
 ) {
     metrics.source = Some(crate::historical::normalize::reconcile::SourceObservation {
-        original_task_id: task.raw_schema["marketforge_source"]["task_id"]
+        original_task_id: task.raw_schema[wire::SOURCE]["task_id"]
             .as_u64()
             .unwrap_or(task.task_id.0),
-        source_priority: task.raw_schema["marketforge_source"]["source_priority"]
+        source_priority: task.raw_schema[wire::SOURCE]["source_priority"]
             .as_u64()
             .unwrap_or(0),
         family_candidate: crate::historical::normalize::streams::is_family(task),

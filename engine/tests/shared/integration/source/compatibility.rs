@@ -1,7 +1,7 @@
 //! Self-contained transport compatibility. Member enumeration deliberately stays
 //! separate from the low-level unique-member reader contract.
-use marketforge_engine::shared::{
-    error::{MarketForgeError, Result},
+use finthesis_engine::shared::{
+    error::{FinThesisError, Result},
     io::{container::SourceContainer, source::with_source_reader},
 };
 use std::{
@@ -15,7 +15,7 @@ fn read_all(reader: &mut dyn Read) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     reader
         .read_to_end(&mut bytes)
-        .map_err(|source| MarketForgeError::SourceRead {
+        .map_err(|source| FinThesisError::SourceRead {
             path: "synthetic source".into(),
             source,
         })?;
@@ -90,7 +90,7 @@ fn synthetic_sources_decode_exact_payloads_and_preserve_member_selection() {
         write(&[("first.csv", FIRST), ("second.csv", SECOND)]);
         assert!(matches!(
             with_source_reader(&path, container, None, read_all),
-            Err(MarketForgeError::AmbiguousArchiveMembers { .. })
+            Err(FinThesisError::AmbiguousArchiveMembers { .. })
         ));
         assert_eq!(
             with_source_reader(&path, container, Some("second.csv"), read_all).unwrap(),

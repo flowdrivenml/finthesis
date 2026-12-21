@@ -1,6 +1,6 @@
 //! Bounded preloaded smoke workload. No network, wire decoding or file I/O in the loop.
-use marketforge_conversion::{Denomination::*, causal::*};
-use marketforge_numerical::{Domain, FixedPointDecoder};
+use finthesis_conversion::{Denomination::*, causal::*};
+use finthesis_numerical::{Domain, FixedPointDecoder};
 use std::hint::black_box;
 use std::time::Instant;
 

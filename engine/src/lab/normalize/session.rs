@@ -14,7 +14,7 @@ use super::{
 use crate::{historical::job::ContentType, shared::normalization::TargetSchema};
 use crate::{
     historical::job::{ProcessingJob, WorkTask, validate_processing_job_structure},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use std::collections::HashMap;
 
@@ -26,7 +26,7 @@ pub struct ProcessingSessionResult {
 #[derive(Debug)]
 struct JobPreflightFailure {
     task_id: Option<u64>,
-    error: MarketForgeError,
+    error: FinThesisError,
 }
 
 // -----------------------------------------------------------------------------
@@ -105,14 +105,14 @@ fn execute_processing_session_inner_impl(
 
     for job in jobs {
         if job.output.dataset_path.exists() {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "final dataset already exists: {}",
                 job.output.dataset_path.display(),
             )));
         }
 
         if job.output.staging_path.exists() {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "staging already exists: {}",
                 job.output.staging_path.display(),
             )));
@@ -155,7 +155,7 @@ fn execute_processing_session_inner_impl(
                     config.resources.workers,
                 )?)
                 .ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration("failure report reserve overflow".into())
+                    FinThesisError::InvalidConfiguration("failure report reserve overflow".into())
                 })?;
             let mut next_maximum = maximum_admitted;
             let admission = (|| -> Result<()> {
@@ -166,7 +166,7 @@ fn execute_processing_session_inner_impl(
                             &config.resources.normalization_limits,
                         )?)
                         .ok_or_else(|| {
-                            MarketForgeError::InvalidConfiguration(
+                            FinThesisError::InvalidConfiguration(
                                 "retained admission overflow".into(),
                             )
                         })?;
@@ -188,7 +188,7 @@ fn execute_processing_session_inner_impl(
                         "memory bytes",
                         config.resources.memory_budget_bytes,
                         next_retained.checked_add(next_maximum).ok_or_else(|| {
-                            MarketForgeError::InvalidConfiguration("admission overflow".into())
+                            FinThesisError::InvalidConfiguration("admission overflow".into())
                         })?,
                         "stream and retained-state admission",
                     )?;
@@ -196,9 +196,7 @@ fn execute_processing_session_inner_impl(
                         "open files",
                         config.resources.normalization_limits.open_files,
                         required.open_files.checked_add(8).ok_or_else(|| {
-                            MarketForgeError::InvalidConfiguration(
-                                "file accounting overflow".into(),
-                            )
+                            FinThesisError::InvalidConfiguration("file accounting overflow".into())
                         })?,
                         "stream admission",
                     )?;
@@ -298,7 +296,7 @@ fn execute_processing_session_inner_impl(
             persist_processing_failure(job, context, failure.error)?
         } else {
             let executions = executions_by_job.remove(&job_index).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "missing session executions for job {}",
                     job.job_id.0,
                 ))
@@ -424,7 +422,7 @@ pub fn execute_session_tasks_with_progress(
             "open files",
             config.resources.normalization_limits.open_files,
             required.open_files.checked_add(headroom).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("file accounting overflow".into())
+                FinThesisError::InvalidConfiguration("file accounting overflow".into())
             })?,
             "session admission",
         )?;
@@ -433,7 +431,7 @@ pub fn execute_session_tasks_with_progress(
         "memory bytes",
         config.resources.memory_budget_bytes,
         retained.checked_add(maximum).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("retained accounting overflow".into())
+            FinThesisError::InvalidConfiguration("retained accounting overflow".into())
         })?,
         "session retained-state admission",
     )?;
@@ -451,7 +449,7 @@ pub fn execute_session_tasks_with_progress(
         |(job_index, unit)| {
             let stopped = report_storage_failed.load(std::sync::atomic::Ordering::Acquire);
             let execution = if stopped {
-                Err(MarketForgeError::NotAttempted {
+                Err(FinThesisError::NotAttempted {
                     reason: "session stopped after report persistence failure".into(),
                 })
             } else {
@@ -461,10 +459,10 @@ pub fn execute_session_tasks_with_progress(
                 Ok(results) => results,
                 Err(error) => {
                     let mut original =
-                        Some(if matches!(error, MarketForgeError::NotAttempted { .. }) {
+                        Some(if matches!(error, FinThesisError::NotAttempted { .. }) {
                             error
                         } else {
-                            MarketForgeError::StreamFailure {
+                            FinThesisError::StreamFailure {
                                 stream: unit.key.clone(),
                                 stage: "stream execution",
                                 source: Box::new(error),
@@ -480,7 +478,7 @@ pub fn execute_session_tasks_with_progress(
                                     output_paths: vec![],
                                     metrics: Default::default(),
                                     error: Some(original.take().unwrap_or_else(|| {
-                                        MarketForgeError::NotAttempted {
+                                        FinThesisError::NotAttempted {
                                             reason: "source not attempted: stream setup failed"
                                                 .into(),
                                         }
@@ -501,7 +499,7 @@ pub fn execute_session_tasks_with_progress(
             let stream_error = results.iter().find_map(|(_, e)| {
                 e.error
                     .as_ref()
-                    .filter(|error| matches!(error, MarketForgeError::StreamFailure { .. }))
+                    .filter(|error| matches!(error, FinThesisError::StreamFailure { .. }))
             });
             if let Some(error) = stream_error {
                 reporter.emit(super::progress::ProgressEvent::StreamFailed {
@@ -529,13 +527,13 @@ pub fn execute_session_tasks_with_progress(
                     None if stream_error.is_none() => {
                         reporter.task_completed(id, &execution.metrics.counters)
                     }
-                    Some(MarketForgeError::StreamFailure { .. }) | None => (),
-                    Some(MarketForgeError::NotAttempted { reason })
+                    Some(FinThesisError::StreamFailure { .. }) | None => (),
+                    Some(FinThesisError::NotAttempted { reason })
                         if execution.metrics.counters.records_read == 0 =>
                     {
                         reporter.task_skipped(id, reason.clone())
                     }
-                    Some(MarketForgeError::NotAttempted { .. }) => (),
+                    Some(FinThesisError::NotAttempted { .. }) => (),
                     Some(error) => reporter.task_failed(id, error.to_string()),
                 }
             }
@@ -610,7 +608,7 @@ fn validate_session(jobs: &[ProcessingJob]) -> Result<()> {
 
         // Staging and final dataset paths must be distinct.
         if staging == dataset {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "job {} staging and dataset paths are identical",
                 job.job_id.0,
             )));
@@ -622,7 +620,7 @@ fn validate_session(jobs: &[ProcessingJob]) -> Result<()> {
                 .iter()
                 .any(|existing| path.starts_with(existing) || existing.starts_with(path))
             {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "overlapping processing session output path: {}",
                     path.display(),
                 )));
@@ -636,7 +634,7 @@ fn validate_session(jobs: &[ProcessingJob]) -> Result<()> {
 
         for task in &job.tasks {
             if !task_ids.insert(task.task_id.0) {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "duplicate task ID {} in job {}",
                     task.task_id.0, job.job_id.0,
                 )));
@@ -647,7 +645,7 @@ fn validate_session(jobs: &[ProcessingJob]) -> Result<()> {
             // -------------------------------------------------------------------------
 
             if task.normalizations.is_empty() {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "task {} contains no normalization configurations",
                     task.task_id.0,
                 )));
@@ -658,7 +656,7 @@ fn validate_session(jobs: &[ProcessingJob]) -> Result<()> {
                 ContentType::Depth => TargetSchema::Depth,
 
                 ContentType::Combined => {
-                    return Err(MarketForgeError::InvalidConfiguration(format!(
+                    return Err(FinThesisError::InvalidConfiguration(format!(
                         "job {} uses unsupported combined output",
                         job.job_id.0,
                     )));
@@ -671,7 +669,7 @@ fn validate_session(jobs: &[ProcessingJob]) -> Result<()> {
                 .iter()
                 .any(|normalization| normalization.target_schema != expected_target)
             {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "task {} normalization target does not match job {} content type",
                     task.task_id.0, job.job_id.0,
                 )));
@@ -680,7 +678,7 @@ fn validate_session(jobs: &[ProcessingJob]) -> Result<()> {
             // Trades require exactly one normalization.
             // Depth may contain multiple snapshot/update normalizations.
             if expected_target == TargetSchema::Trade && task.normalizations.len() != 1 {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "task {} requires exactly one trade normalization",
                     task.task_id.0,
                 )));

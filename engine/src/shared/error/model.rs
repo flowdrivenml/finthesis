@@ -5,7 +5,7 @@ use thiserror::Error;
 use crate::shared::validation::IntegrityCategory;
 
 #[derive(Debug, Error)]
-pub enum MarketForgeError {
+pub enum FinThesisError {
     #[error("conversion interrupted")]
     ConversionInterrupted,
     #[error("native trade identity: {reason}")]
@@ -17,7 +17,7 @@ pub enum MarketForgeError {
     #[error("{source}; reconciliation context: {details}")]
     ReconciliationFailure {
         #[source]
-        source: Box<MarketForgeError>,
+        source: Box<FinThesisError>,
         details: Box<serde_json::Value>,
     },
     #[error("preparation job={job_id}, task={task_id}, stream={stream}, source={}, member={member:?}: {source}",path.display())]
@@ -28,7 +28,7 @@ pub enum MarketForgeError {
         path: PathBuf,
         member: Option<String>,
         #[source]
-        source: Box<MarketForgeError>,
+        source: Box<FinThesisError>,
     },
     #[error("not attempted: {reason}")]
     NotAttempted { reason: String },
@@ -37,13 +37,13 @@ pub enum MarketForgeError {
         stream: String,
         stage: &'static str,
         #[source]
-        source: Box<MarketForgeError>,
+        source: Box<FinThesisError>,
     },
     #[error("{processing}; additionally report persistence failed: {report}")]
     ReportPersistence {
         #[source]
-        processing: Box<MarketForgeError>,
-        report: Box<MarketForgeError>,
+        processing: Box<FinThesisError>,
+        report: Box<FinThesisError>,
     },
     #[error(transparent)]
     ResourceLimit(#[from] ResourceLimitError),
@@ -85,7 +85,7 @@ pub enum MarketForgeError {
     },
 }
 
-pub type Result<T> = std::result::Result<T, MarketForgeError>;
+pub type Result<T> = std::result::Result<T, FinThesisError>;
 
 #[cfg(test)]
 mod tests {
@@ -93,13 +93,13 @@ mod tests {
 
     #[test]
     fn structured_integrity_error_preserves_category() {
-        let error = MarketForgeError::RecordIntegrity {
+        let error = FinThesisError::RecordIntegrity {
             category: IntegrityCategory::InvalidRecord,
             message: "trade price must be positive".to_owned(),
         };
 
         match error {
-            MarketForgeError::RecordIntegrity { category, message } => {
+            FinThesisError::RecordIntegrity { category, message } => {
                 assert_eq!(category, IntegrityCategory::InvalidRecord);
                 assert_eq!(message, "trade price must be positive");
             }
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn structured_integrity_error_formats_correctly() {
-        let error = MarketForgeError::RecordIntegrity {
+        let error = FinThesisError::RecordIntegrity {
             category: IntegrityCategory::TransformationFailure,
             message: "quantity conversion failed".to_owned(),
         };
@@ -135,7 +135,7 @@ pub struct ResourceLimitError {
     pub scope: String,
 }
 
-impl MarketForgeError {
+impl FinThesisError {
     /// Preserve typed causes underneath contextual execution/preparation wrappers.
     pub fn processing_cause(&self) -> &Self {
         match self {

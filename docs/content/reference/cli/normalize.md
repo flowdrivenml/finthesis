@@ -9,7 +9,7 @@ Start with [Normalize historical data](../../workflows/normalization/index.md). 
 
 ## Synopsis and arguments
 
-Commands below follow `mf normalize`. `NAME` is a managed recipe name with an optional `.toml` suffix. Where a TOML path is accepted, use an absolute or directory-qualified path such as `./recipe.toml`.
+Commands below follow `ft normalize`. `NAME` is a managed recipe name with an optional `.toml` suffix. Where a TOML path is accepted, use an absolute or directory-qualified path such as `./recipe.toml`.
 
 | Command | Arguments and options | SQLite | Main effect |
 | --- | --- | --- | --- |
@@ -36,23 +36,23 @@ For registry-backed commands, choose `--testing` or `--production` (the default)
 
 <a id="-from-acquisition-source"></a>
 
-### `mf normalize new`
+### `ft normalize new`
 
 Create and open a new managed recipe. The command refuses to overwrite an existing recipe. `--from-acquisition SOURCE` copies a managed acquisition recipe's TOML into the normalization library. This is an independent copy. Post-edit validation checks only the saved structure. If validation fails, fix the saved draft with `edit`.
 
 ```bash
-mf normalize new my_dataset
+ft normalize new my_dataset
 ```
 
-<a id="mf-normalize-validate"></a>
+<a id="mf-normalize-validate"></a><a id="ft-normalize-validate"></a>
 
 ### List, show, edit, and validate
 
 ```bash
-mf normalize list
-mf normalize show my_dataset
-mf normalize edit my_dataset
-mf normalize validate my_dataset
+ft normalize list
+ft normalize show my_dataset
+ft normalize edit my_dataset
+ft normalize validate my_dataset
 ```
 
 `list` reports invalid entries alongside valid recipes. `show` displays declared source requests or explicit inputs. `edit` uses the configured editor and rechecks the file when the editor exits successfully. `validate` accepts a managed name or explicit TOML path and checks local fields and constraints. Registered file availability, identity resolution, and Rust batch validation belong to preparation.
@@ -60,19 +60,19 @@ mf normalize validate my_dataset
 ### Delete a recipe
 
 ```bash
-mf normalize delete my_dataset
+ft normalize delete my_dataset
 ```
 
-Preview inspects the managed file and checks live references from source-derived merge and conversion recipes. It lists recipes it could not inspect. Detected references block deletion by default. To remove the TOML after reviewing the preview, use `mf normalize delete my_dataset --apply`. To deliberately break the listed references, use `--apply --force`. The command accepts only a regular, single-link managed recipe file and rechecks its identity before unlinking. Raw archives, normalized and merged datasets, registered publications, historical runs, reports, and installed profiles are outside the deletion scope.
+Preview inspects the managed file and checks live references from source-derived merge and conversion recipes. It lists recipes it could not inspect. Detected references block deletion by default. To remove the TOML after reviewing the preview, use `ft normalize delete my_dataset --apply`. To deliberately break the listed references, use `--apply --force`. The command accepts only a regular, single-link managed recipe file and rechecks its identity before unlinking. Raw archives, normalized and merged datasets, registered publications, historical runs, reports, and installed profiles are outside the deletion scope.
 
 ## Engine runtime configuration
 
-`mf normalize config` manages `data/.config/engine/normalize.toml`. Recipes select data and profiles specify how to decode it. The runtime controls Engine behavior.
+`ft normalize config` manages `data/.config/engine/normalize.toml`. Recipes select data and profiles specify how to decode it. The runtime controls Engine behavior.
 
 ```bash
-mf normalize config show --section resources
-mf normalize config schema --field resources.workers
-mf normalize config set resources.workers 12
+ft normalize config show --section resources
+ft normalize config schema --field resources.workers
+ft normalize config set resources.workers 12
 ```
 
 `set` and `unset` preview by default and require `--apply` to save. `edit` validates a draft before asking for confirmation. See [Normalization runtime configuration](../configuration/normalization-runtime.md) for field semantics, defaults, and integrity acknowledgement.
@@ -81,11 +81,11 @@ mf normalize config set resources.workers 12
 
 <a id="-dry-run"></a>
 
-### `mf normalize prepare`
+### `ft normalize prepare`
 
 ```bash
-mf normalize prepare my_dataset --testing --dry-run
-mf normalize prepare my_dataset --testing
+ft normalize prepare my_dataset --testing --dry-run
+ft normalize prepare my_dataset --testing
 ```
 
 A dry run resolves registry and local-file evidence and previews job, task and stream counts. It can use the Engine to check an external source's profile fingerprint. It skips Rust batch validation and returns prospective batch and report locations. Persisted preparation writes the batch and report and, for a `prepared` plan, runs the production Rust batch validator. A saved `partial` plan is diagnostic and cannot be submitted. See [preparation results](../data-formats/prepared-normalization.md#preparation-status).
@@ -102,10 +102,10 @@ A dry run resolves registry and local-file evidence and previews job, task and s
 
 <a id="-tui"></a>
 
-### `mf normalize execute`
+### `ft normalize execute`
 
 ```bash
-mf normalize execute my_dataset --testing
+ft normalize execute my_dataset --testing
 ```
 
 Accepts a managed recipe name or explicit TOML path. It performs persisted preparation and starts execution only after a fully prepared result. Use `--dry-run` for planning only. Use `--tui` on a terminal to show Engine progress. TUI requires interactive stdin, stdout and stderr and is incompatible with global `--json`.
@@ -113,7 +113,7 @@ Accepts a managed recipe name or explicit TOML path. It performs persisted prepa
 <a id="ambiguous-references"></a>
 <a id="how-does-run-distinguish-json-from-toml"></a>
 
-### `mf normalize run`
+### `ft normalize run`
 
 `run` can execute a recipe like `execute`, or submit a prepared JSON batch without repeating recipe selection. Submitted JSON still goes through Rust batch validation, raw-input checks, execution, verification and registration. Use a directory-qualified path to resolve an ambiguity between a local file and a managed recipe name. Existing explicit files are identified as JSON from their opening content, rather than by filename suffix alone. See [manual batch submission](../data-formats/prepared-normalization.md#manual-batch-submission) for a complete example.
 
@@ -166,7 +166,7 @@ The result points to the retained execution report, Engine outcome and execution
 
 ## Registration and recovery
 
-### `mf normalize register`
+### `ft normalize register`
 
 Use the original registry. Registration verifies existing committed output and writes registration receipts. It uses the Engine's output validator and does not run normalization jobs.
 
@@ -177,19 +177,19 @@ Use the original registry. Registration verifies existing committed output and w
 | Canonical primary Parquet path | Resolve and verify its owning publication, then register the selected primary file. |
 
 ```bash
-mf normalize register PATH_TO_EXECUTION_INTENT --testing
+ft normalize register PATH_TO_EXECUTION_INTENT --testing
 ```
 
 Replace the path with the retained `execution-intent.json` shown by the result. An explicit registration retry can register a verified subset of committed jobs. Inspect which outputs survived before recovery. When no usable publication was committed, fix the execution problem and prepare a fresh attempt. Registration recovery can reuse existing matching registrations. See [publication recovery](../data-formats/publication-normalized.md#publication-recovery-and-registration).
 
 ## Profile commands
 
-A normalization profile describes source interpretation. A normalization recipe selects registered inputs. Use the [profile authoring guide](../../workflows/normalization/author-profile.md) and [profile reference](../../workflows/normalization/author-profile.md) for authoring, validation, and installation. Run `mf normalize profiles --help` for the full subcommand inventory.
+A normalization profile describes source interpretation. A normalization recipe selects registered inputs. Use the [profile authoring guide](../../workflows/normalization/author-profile.md) and [profile reference](../../workflows/normalization/author-profile.md) for authoring, validation, and installation. Run `ft normalize profiles --help` for the full subcommand inventory.
 
 ```bash
-mf normalize profiles list
-mf normalize profiles schema --type trades
-mf normalize profiles guide trades
+ft normalize profiles list
+ft normalize profiles schema --type trades
+ft normalize profiles guide trades
 ```
 
 <a id="when-should-i-use-json"></a>

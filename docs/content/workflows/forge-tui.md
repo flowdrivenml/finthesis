@@ -7,9 +7,9 @@ workspace header shows the selected environment and verified connectivity. The
 application resolves the same project root, settings, and registry selection as the CLI.
 
 ```bash
-mf tui
-mf tui --production
-mf tui --testing
+ft tui
+ft tui --production
+ft tui --testing
 ```
 
 ![Forge Overview showing Binance spot trade availability, recorded storage by stage and recent activity](../assets/screens/overview.png)
@@ -19,7 +19,7 @@ mf tui --testing
 A separate workspace or settings file can be selected with the global options.
 
 ```bash
-mf --project-root /path/to/finthesis --config /path/to/settings.toml tui --testing
+ft --project-root /path/to/finthesis --config /path/to/settings.toml tui --testing
 ```
 
 Startup reads local workspace evidence. Network acquisition, market refresh,
@@ -166,8 +166,8 @@ and refresh before attempting a comparison.
 
 ## Overview
 
-The current application uses its original name in the header. It identifies the active area as **MarketForge Workspace ·
-Overview**, **MarketForge Workspace · Configs**, and so on. The monitoring bar
+The header identifies the active area as **FinThesis Workspace ·
+Overview**, **FinThesis Workspace · Configs**, and so on. The monitoring bar
 shows registry connectivity and the selected environment, host CPU and RAM,
 free space on the data-root filesystem, and UTC time. A successful registry
 check verifies identity as well as connectivity. The full verified identity
@@ -789,7 +789,7 @@ sessions leave Forge running and keep the draft for recovery.
 Emergency Stop stops owned processing and exits Forge. Editable windows
 that are already open stay open. To recover a draft after Forge exits,
 use its buffer path in the editor or the copied draft path. The private
-`marketforge-edit-*` directory in the system temporary directory contains
+`finthesis-edit-*` directory in the system temporary directory contains
 the draft and a `.session.json` file with its target and original checksum.
 Recovery lasts while the temporary directory exists.
 

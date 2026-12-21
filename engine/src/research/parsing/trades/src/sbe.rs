@@ -1,9 +1,9 @@
 //! The B04 plan validates schema, template, exact widths, group bounds,
 //! channel/category and symbol before emitting borrowed records.
 use super::*;
-use marketforge_exchanges::Encoding;
-use marketforge_sdk::{numerical::DecodeExponent, subscription::Classify};
-use marketforge_subscription::{Bitget, Config, Frame, GateIo, Metadata, Plan, Selection, Venue};
+use finthesis_exchanges::Encoding;
+use finthesis_sdk::{numerical::DecodeExponent, subscription::Classify};
+use finthesis_subscription::{Bitget, Config, Frame, GateIo, Metadata, Plan, Selection, Venue};
 
 pub fn bitget(
     catalog: &Catalog,

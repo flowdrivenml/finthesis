@@ -1,2 +1,2 @@
 mod model;
-pub use model::{MarketForgeError, ResourceLimitError, Result};
+pub use model::{FinThesisError, ResourceLimitError, Result};

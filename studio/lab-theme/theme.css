@@ -1,0 +1,60 @@
+@import './node_modules/@jupyterlab/theme-dark-extension/style/theme.css';
+@import './node_modules/@fontsource-variable/source-sans-3/index.css';
+@import './node_modules/@fontsource-variable/source-serif-4/index.css';
+@import './node_modules/@fontsource-variable/jetbrains-mono/index.css';
+
+:root {
+  --jp-ui-font-family: "Source Sans 3 Variable", sans-serif;
+  --jp-content-font-family: var(--jp-ui-font-family);
+  --jp-code-font-family: "JetBrains Mono Variable", monospace;
+  --jp-ui-font-size1: 14px;
+  --jp-code-font-size: 14px;
+  --jp-code-line-height: 1.65;
+  --jp-layout-color0: #151513;
+  --jp-layout-color1: #1c1c19;
+  --jp-layout-color2: #252521;
+  --jp-layout-color3: #393935;
+  --jp-border-color1: #57554d;
+  --jp-border-color2: #393935;
+  --jp-ui-font-color0: #fff4df;
+  --jp-ui-font-color1: #e5ddcf;
+  --jp-ui-font-color2: #bdb6a8;
+  --jp-content-font-color1: #e5ddcf;
+  --jp-brand-color1: #bd8630;
+  --jp-cell-editor-background: #10151d;
+  --jp-cell-editor-active-background: #121b26;
+  --jp-cell-editor-border-color: #393935;
+  --jp-cell-editor-active-border-color: #5ce1f6;
+  --jp-cell-inprompt-font-color: #5ce1f6;
+  --jp-cell-outprompt-font-color: #ffce70;
+  --jp-notebook-padding: 24px;
+  --jp-mirror-editor-keyword-color: #c19bff;
+  --jp-mirror-editor-operator-color: #ffce70;
+  --jp-mirror-editor-number-color: #ffa76f;
+  --jp-mirror-editor-property-color: #5ce1f6;
+  --jp-mirror-editor-def-color: #5ce1f6;
+  --jp-mirror-editor-string-color: #64e3af;
+  --jp-mirror-editor-comment-color: #bdb6a8;
+  --jp-error-color1: #ff947c;
+  --jp-rendermime-error-background: #341f20;
+}
+.jp-RenderedHTMLCommon :is(h1, h2, h3) {
+  font-family: "Source Serif 4 Variable", serif;
+  font-weight: 500;
+  color: var(--jp-ui-font-color0);
+}
+.jp-Notebook .jp-Cell.jp-mod-active .jp-Collapser {
+  background: #ffce70;
+}
+.jp-Notebook.jp-mod-editMode .jp-Cell.jp-mod-active .jp-Collapser {
+  background: #5ce1f6;
+}
+.jp-Notebook .jp-InputArea-editor {
+  border-radius: 6px;
+  padding: 8px;
+}
+.jp-MainAreaWidget .jp-Notebook .jp-Cell { margin-bottom: 12px; }
+.jp-LabShell .lm-TabBar-tab.lm-mod-current {
+  box-shadow: inset 0 2px #ffce70;
+  color: #ffce70;
+}

@@ -149,7 +149,7 @@ You can create one from an existing TOML declaration.
 For example:
 
 ```bash
-mf acquisition register new synthetic-equity \
+ft acquisition register new synthetic-equity \
     --from docs/content/examples/catalogue/registration.toml
 ```
 
@@ -170,7 +170,7 @@ You can also create an incomplete draft from an existing source directory.
 For example:
 
 ```bash
-mf acquisition register new private-recorder \
+ft acquisition register new private-recorder \
     --from ./recordings
 ```
 
@@ -189,7 +189,7 @@ nvim data/.config/workflows/data_engineering/import/registration/synthetic-equit
 Or use the configured editor:
 
 ```bash
-mf acquisition register edit synthetic-equity
+ft acquisition register edit synthetic-equity
 ```
 
 The editor command inspects the saved declaration after editing.
@@ -203,7 +203,7 @@ Registration commands accept managed names or explicit paths.
 For example:
 
 ```bash
-mf acquisition register inspect \
+ft acquisition register inspect \
     docs/content/examples/catalogue/registration.toml
 ```
 
@@ -599,7 +599,7 @@ For managed registration recipes, relative source roots resolve against the FinT
 For example, suppose the checkout is:
 
 ```text
-/home/user/projects/marketforge/
+/home/user/projects/finthesis/
 ```
 
 Then:
@@ -611,7 +611,7 @@ root = "docs/content/examples/catalogue"
 resolves to:
 
 ```text
-/home/user/projects/marketforge/docs/content/examples/catalogue/
+/home/user/projects/finthesis/docs/content/examples/catalogue/
 ```
 
 ### Does the working directory matter?

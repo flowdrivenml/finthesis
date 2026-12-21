@@ -12,7 +12,7 @@ use crate::historical::merge::{
 };
 use crate::{
     historical::job::{ContentType, MergeJob},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use std::path::{Path, PathBuf};
 
@@ -75,7 +75,7 @@ fn execute_unified_merge_job_inner(
     use crate::historical::job::MergeTimelineOrdering;
     use crate::historical::merge::depth::inventory::build_depth_inventory_with_order;
     let causal = job.timeline_ordering() == MergeTimelineOrdering::Causal;
-    let profile = !reporter.is_enabled() && std::env::var_os("MARKETFORGE_PROFILE").is_some();
+    let profile = !reporter.is_enabled() && std::env::var_os("FINTHESIS_PROFILE").is_some();
     let execution_started = std::time::Instant::now();
 
     // -------------------------------------------------------------------------
@@ -643,7 +643,7 @@ fn execute_unified_merge_job_inner(
 
     if profile {
         crate::historical::normalize::progress::log::diagnostic(format_args!(
-            "[marketforge-profile] total_executor: {:.3}s",
+            "[finthesis-profile] total_executor: {:.3}s",
             execution_started.elapsed().as_secs_f64(),
         ));
     }
@@ -679,8 +679,8 @@ fn execute_unified_merge_job_inner(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
@@ -694,7 +694,7 @@ fn profile_stage<T>(profile: bool, name: &str, operation: impl FnOnce() -> Resul
 
     if profile {
         crate::historical::normalize::progress::log::diagnostic(format_args!(
-            "[marketforge-profile] {name}: {:.3}s",
+            "[finthesis-profile] {name}: {:.3}s",
             started.elapsed().as_secs_f64(),
         ));
     }

@@ -1,8 +1,9 @@
 use super::sink::TradeSink;
+use crate::historical::config::wire;
 use crate::historical::normalize::progress::WorkerProgress;
 use crate::{
     historical::normalize::worker::decoded::with_source_reader,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::formats::trades::{
         IdentityDecision, InstrumentMatcher, TradeContext, TradeProcessor, resolve_trade_headers,
     },
@@ -41,8 +42,8 @@ fn with_trade_rows<T>(
     task: &WorkTask,
     run: impl FnOnce(csv::ByteRecord, TradeRows<'_>) -> Result<T>,
 ) -> Result<T> {
-    fn parse_error(error: impl std::fmt::Display) -> MarketForgeError {
-        MarketForgeError::RecordIntegrity {
+    fn parse_error(error: impl std::fmt::Display) -> FinThesisError {
+        FinThesisError::RecordIntegrity {
             category: IntegrityCategory::ParseFailure,
             message: error.to_string(),
         }
@@ -52,7 +53,7 @@ fn with_trade_rows<T>(
         task.source_compression,
         task.archive_member.as_deref(),
         |reader| {
-            if task.raw_schema["marketforge_trade_jsonl"] == true {
+            if task.raw_schema[wire::TRADE_JSONL] == true {
                 let headers = resolve_trade_headers(&task.raw_schema, None)?;
                 let names = headers
                     .iter()
@@ -111,7 +112,7 @@ fn with_trade_rows<T>(
             }
 
             let has_headers = task.raw_schema["header"].as_bool().ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "trade raw schema requires boolean header field".into(),
                 )
             })?;
@@ -160,7 +161,7 @@ pub fn process_trade_task<S: TradeSink>(
         .iter()
         .find(|normalization| normalization.target_schema == TargetSchema::Trade)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "trade task does not contain trade normalization".to_owned(),
             )
         })?
@@ -194,7 +195,7 @@ pub fn process_trade_task<S: TradeSink>(
             let trade = processor.process_record(&record)?;
             let timestamp = trade.envelope.event_timestamp_ns;
             if super::ordering::regresses(previous_timestamp, timestamp) {
-                return Err(MarketForgeError::RecordIntegrity {
+                return Err(FinThesisError::RecordIntegrity {
                     category: IntegrityCategory::TimestampRegression,
                     message: format!(
                         "stream {} timestamp regressed at record {}",
@@ -285,7 +286,7 @@ fn process_trade_task_with_metrics_impl<S: TradeSink>(
         .iter()
         .find(|normalization| normalization.target_schema == TargetSchema::Trade)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "trade task does not contain trade normalization".to_owned(),
             )
         })?
@@ -321,7 +322,7 @@ fn process_trade_task_with_metrics_impl<S: TradeSink>(
                     .ok()
                     .and_then(|value| value.checked_add(1))
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
+                        FinThesisError::InvalidConfiguration(
                             "source record index overflow".to_owned(),
                         )
                     })
@@ -338,7 +339,7 @@ fn process_trade_task_with_metrics_impl<S: TradeSink>(
                     // Source I/O and decompression failures are always fatal.
                     if !matches!(
                         error,
-                        MarketForgeError::RecordIntegrity {
+                        FinThesisError::RecordIntegrity {
                             category: IntegrityCategory::ParseFailure,
                             ..
                         }
@@ -390,7 +391,7 @@ fn process_trade_task_with_metrics_impl<S: TradeSink>(
                 let mut file_scope = scope.clone();
                 file_scope.stream_id.clear();
                 super::integrity::record_trace(metrics, &file_scope, &trace, None)?;
-                return Err(MarketForgeError::InvalidConfiguration(error.to_string()));
+                return Err(FinThesisError::InvalidConfiguration(error.to_string()));
             }
             match identity? {
                 IdentityDecision::Skip => {
@@ -420,7 +421,7 @@ fn process_trade_task_with_metrics_impl<S: TradeSink>(
             let trade = match result {
                 Ok(trade) => trade,
 
-                Err(MarketForgeError::RecordIntegrity { category, message }) => {
+                Err(FinThesisError::RecordIntegrity { category, message }) => {
                     record_trade_integrity_error(
                         task,
                         &scope,
@@ -504,7 +505,7 @@ fn process_trade_task_with_metrics_impl<S: TradeSink>(
 
 fn increment(counter: &mut u64, name: &str) -> Result<()> {
     *counter = counter.checked_add(1).ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(format!("processing counter overflow: {name}"))
+        FinThesisError::InvalidConfiguration(format!("processing counter overflow: {name}"))
     })?;
 
     Ok(())
@@ -552,7 +553,7 @@ fn enforce_trade_integrity(
     let evaluation = enforce_immediate_integrity(policy, &combined, category)?;
 
     if evaluation.is_failed() {
-        return Err(MarketForgeError::RecordIntegrity {
+        return Err(FinThesisError::RecordIntegrity {
             category,
             message: format!("immediate integrity policy violation: {message}"),
         });

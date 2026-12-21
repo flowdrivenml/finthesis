@@ -2,7 +2,7 @@
 #[path = "../support/mod.rs"]
 mod support;
 use clap::Parser;
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         job::{ContentType, InstrumentKind},
         normalize::{
@@ -113,7 +113,7 @@ fn deterministic_alternating_trial_order_and_no_exclusions() {
                 .all(|j| j.output.dataset_path.starts_with(&t.directory))
         );
     }
-    let mut b: marketforge_engine::historical::config::PreparedBatch =
+    let mut b: finthesis_engine::historical::config::PreparedBatch =
         serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     b.jobs[0].tasks[0].exchange = Exchange::GateIo;
     b.jobs[0].tasks[0].symbol = Some("BTC_USDT".into());
@@ -142,7 +142,7 @@ fn deterministic_alternating_trial_order_and_no_exclusions() {
 fn dry_run_actual_cli_is_nonexecuting_and_accepts_any_input_location() {
     let (temp, path) = fixture();
     let output = temp.path().join("never-created");
-    let o = Command::new(env!("CARGO_BIN_EXE_marketforge-normalize-benchmark"))
+    let o = Command::new(env!("CARGO_BIN_EXE_finthesis-normalize-benchmark"))
         .current_dir(temp.path())
         .arg("--input")
         .arg("input.json")
@@ -254,7 +254,7 @@ fn mocked_trials_persist_incrementally_and_metadata_cleanup_is_owned() {
     for line in text.lines() {
         let result: TrialResult = serde_json::from_str(line).unwrap();
         result.validate_version().unwrap();
-        let reloaded = marketforge_engine::shared::historical::load_processing_config(
+        let reloaded = finthesis_engine::shared::historical::load_processing_config(
             result.trial.directory.join("effective-config.toml"),
             support::root(),
         )

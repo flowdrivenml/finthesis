@@ -32,6 +32,5 @@ native_dependencies() {
     have nvim || packages+=(neovim)
     have cc && have make || packages+=(build-essential)
     have pkg-config || packages+=(pkg-config)
-    if [[ $mode == dev ]] && ! have node; then packages+=(nodejs); fi
     if [[ -n ${packages[*]-} ]]; then apt_install "${packages[@]}"; fi
 }

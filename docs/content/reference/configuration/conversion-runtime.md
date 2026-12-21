@@ -28,7 +28,7 @@ file_target_mb = 128
 
 ## Effective settings and snapshots
 
-Forge preparation reads and validates a snapshot with matching Python job field constraints. It takes the lower of each recipe resource request and the corresponding base limit. Parquet values come from the base runtime. The prepared job embeds these settings, and the Engine performs its own admission checks for row-group memory, workers and open files. The standalone Engine accepts a lower worker count via `--workers`; managed `mf convert run` uses the prepared settings.
+Forge preparation reads and validates a snapshot with matching Python job field constraints. It takes the lower of each recipe resource request and the corresponding base limit. Parquet values come from the base runtime. The prepared job embeds these settings, and the Engine performs its own admission checks for row-group memory, workers and open files. The standalone Engine accepts a lower worker count via `--workers`; managed `ft convert run` uses the prepared settings.
 
 Editing the base configuration affects future preparation. A retained job supplies its own runtime values and pins the executable used to validate it. Re-prepare when you want new base settings or after changing the pinned managed binary. Committed output records the submitted job and effective settings in `conversion-runtime.json`. See the [prepared job contract](../data-formats/prepared-conversion.md).
 

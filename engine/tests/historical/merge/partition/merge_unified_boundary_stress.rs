@@ -1,6 +1,6 @@
 #![cfg(feature = "historical")]
 
-use marketforge_engine::historical::merge::{
+use finthesis_engine::historical::merge::{
     KWayEventMerger, MergeEventRef, MergeEventSource, MergeKey, TradeEventRef,
     UnifiedTimelineRecord,
 };
@@ -22,7 +22,7 @@ impl SyntheticSource {
 }
 
 impl MergeEventSource for SyntheticSource {
-    fn next_event(&mut self) -> marketforge_engine::shared::error::Result<Option<MergeEventRef>> {
+    fn next_event(&mut self) -> finthesis_engine::shared::error::Result<Option<MergeEventRef>> {
         Ok(self.events.next().map(MergeEventRef::Trade))
     }
 }

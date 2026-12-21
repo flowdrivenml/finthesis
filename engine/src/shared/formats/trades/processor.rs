@@ -3,7 +3,7 @@ use csv::ByteRecord;
 use crate::{
     shared::domain::canonical::{EventEnvelope, Exchange, Trade},
     shared::domain::instrument::InstrumentSpec,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::{NormalizationConfig, TargetSchema},
     shared::normalization::{normalize_quantity, parse_decimal, parse_timestamp_ns},
     shared::validation::IntegrityCategory,
@@ -56,7 +56,7 @@ impl TradeProcessor {
         context: TradeContext,
     ) -> Result<Self> {
         if normalization.target_schema != TargetSchema::Trade {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "trade processor requires target_schema=trade".to_owned(),
             ));
         }
@@ -219,7 +219,7 @@ fn resolve_name(headers: &ByteRecord, name: &str) -> Result<ResolvedField> {
         .position(|header| header == name.as_bytes())
         .map(|index| ResolvedField { index })
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "required trade CSV column not found: {name}"
             ))
         })
@@ -229,7 +229,7 @@ fn required<'a>(record: &'a ByteRecord, field: ResolvedField, name: &str) -> Res
     record
         .get(field.index)
         .filter(|value| !value.is_empty())
-        .ok_or_else(|| MarketForgeError::RecordIntegrity {
+        .ok_or_else(|| FinThesisError::RecordIntegrity {
             category: IntegrityCategory::InvalidRecord,
             message: format!("missing required trade field: {name}"),
         })
@@ -248,7 +248,7 @@ fn optional_string(record: &ByteRecord, field: Option<ResolvedField>) -> Result<
         return Ok(None);
     }
 
-    let value = std::str::from_utf8(value).map_err(|error| MarketForgeError::RecordIntegrity {
+    let value = std::str::from_utf8(value).map_err(|error| FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: format!("invalid UTF-8 in trade identifier: {error}"),
     })?;
@@ -265,7 +265,7 @@ fn optional_u64(record: &ByteRecord, field: Option<ResolvedField>) -> Result<Opt
         return Ok(None);
     }
 
-    let value = std::str::from_utf8(value).map_err(|error| MarketForgeError::RecordIntegrity {
+    let value = std::str::from_utf8(value).map_err(|error| FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: format!("invalid UTF-8 in trade sequence: {error}"),
     })?;
@@ -273,15 +273,15 @@ fn optional_u64(record: &ByteRecord, field: Option<ResolvedField>) -> Result<Opt
     value
         .parse::<u64>()
         .map(Some)
-        .map_err(|error| MarketForgeError::RecordIntegrity {
+        .map_err(|error| FinThesisError::RecordIntegrity {
             category: IntegrityCategory::InvalidRecord,
             message: format!("invalid trade sequence: {value}: {error}"),
         })
 }
 
-fn timestamp_error(error: MarketForgeError) -> MarketForgeError {
+fn timestamp_error(error: FinThesisError) -> FinThesisError {
     match error {
-        MarketForgeError::InvalidCanonical(message) => MarketForgeError::RecordIntegrity {
+        FinThesisError::InvalidCanonical(message) => FinThesisError::RecordIntegrity {
             category: IntegrityCategory::InvalidRecord,
             message,
         },

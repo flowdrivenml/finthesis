@@ -1,12 +1,12 @@
 #![cfg(feature = "historical")]
-use marketforge_engine::historical::merge::DepthEventSource;
+use finthesis_engine::historical::merge::DepthEventSource;
 
 use {
-    marketforge_engine::historical::merge::DepthStream,
-    marketforge_engine::historical::merge::KWayDepthMerger,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::merge::DepthStream,
+    finthesis_engine::historical::merge::KWayDepthMerger,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
 };
 
 #[test]
@@ -59,7 +59,7 @@ fn merges_generated_depth_events_chronologically() {
 
     assert_eq!(events, 8);
 
-    println!("\nMARKETFORGE — K-WAY DEPTH MERGE");
+    println!("\nFINTHESIS — K-WAY DEPTH MERGE");
     println!("Streams       : {}", job.inputs.len());
     println!("Merged events : {}", events);
     println!("Ordering      : VERIFIED");

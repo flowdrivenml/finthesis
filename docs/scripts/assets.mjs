@@ -21,6 +21,11 @@ for (const directory of ["examples", "assets"]) {
     copyFileSync(source, destination);
   }
 }
+// The synthetic starter and the downloadable notebook use the same generator.
+copyFileSync(
+  "../forge/studio/dataset_fixtures.py",
+  "public/examples/notebooks/dataset_fixtures.py",
+);
 copyFileSync(
   "node_modules/mermaid/dist/mermaid.min.js",
   "public/assets/mermaid.min.js",

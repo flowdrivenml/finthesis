@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::{
     shared::domain::canonical::BookSide,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::validation::IntegrityCategory,
 };
 
@@ -108,8 +108,8 @@ fn parse_side(value: &str) -> Result<BookSide> {
     }
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::RecordIntegrity {
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     }

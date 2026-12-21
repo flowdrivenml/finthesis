@@ -1,5 +1,5 @@
 use super::{TestResult, root};
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         config::{FormatCatalog, PreparedBatch, ResolvedBatch, load_normalization_batch},
         normalize::{ProcessingResult, execute_processing_job},
@@ -46,7 +46,7 @@ impl TestRun {
         let base = std::env::temp_dir()
             .canonicalize()
             .map_err(|error| error.to_string())?
-            .join("marketforge-historical-tests")
+            .join("finthesis-historical-tests")
             .join(name);
         let mut ancestor = PathBuf::new();
         for component in base.components() {
@@ -257,13 +257,13 @@ pub fn sample_prefix(run: &mut TestRun, batch: &mut PreparedBatch, lines: usize)
                     for _ in 0..lines {
                         let n = std::io::BufRead::read_until(&mut reader, b'\n', &mut bytes)
                             .map_err(|source| {
-                                marketforge_engine::shared::error::MarketForgeError::SourceRead {
+                                finthesis_engine::shared::error::FinThesisError::SourceRead {
                                     path: task.input_path.clone(),
                                     source,
                                 }
                             })?;
                         if n == 0 || bytes.len() > MAX_BYTES || bytes.last() != Some(&b'\n') {
-                            return Err(marketforge_engine::shared::error::MarketForgeError::InvalidConfiguration(
+                            return Err(finthesis_engine::shared::error::FinThesisError::InvalidConfiguration(
                                 format!("expected {lines} complete prefix records within {MAX_BYTES} bytes"),
                             ));
                         }
@@ -327,7 +327,7 @@ pub fn sample_prefix(run: &mut TestRun, batch: &mut PreparedBatch, lines: usize)
 }
 
 /// Read the bounded prefix archive produced by `sample_prefix`, never a full archive.
-pub fn sample_bytes(task: &marketforge_engine::historical::job::WorkTask) -> TestResult<Vec<u8>> {
+pub fn sample_bytes(task: &finthesis_engine::historical::job::WorkTask) -> TestResult<Vec<u8>> {
     with_source_reader(
         &task.input_path,
         task.source_compression,
@@ -339,7 +339,7 @@ pub fn sample_bytes(task: &marketforge_engine::historical::job::WorkTask) -> Tes
                 &mut bytes,
             )
             .map_err(|source| {
-                marketforge_engine::shared::error::MarketForgeError::SourceRead {
+                finthesis_engine::shared::error::FinThesisError::SourceRead {
                     path: task.input_path.clone(),
                     source,
                 }

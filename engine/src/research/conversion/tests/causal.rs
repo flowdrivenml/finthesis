@@ -1,5 +1,5 @@
-use marketforge_conversion::{Contract, Denomination::*, causal::*};
-use marketforge_numerical::{
+use finthesis_conversion::{Contract, Denomination::*, causal::*};
+use finthesis_numerical::{
     Decimal, DecimalDecoder, Domain, Error as Numeric, FixedPointDecoder, IntegerTickDecoder,
 };
 
@@ -565,7 +565,7 @@ fn same_decision_still_requires_current_revision_source_and_policy() {
         Err(Error::InvalidTerms)
     );
     assert_eq!(
-        marketforge_conversion::convert(1.into(), Native, Native, None, None).unwrap(),
+        finthesis_conversion::convert(1.into(), Native, Native, None, None).unwrap(),
         "1e-0"
     );
 }

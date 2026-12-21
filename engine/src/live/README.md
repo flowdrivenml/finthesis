@@ -1,5 +1,7 @@
 # Live public trades
 
+> **Historical archive.** These examples describe retired targets from before the split. The target variables stand for the package names in a historical checkout. Current FinThesis builds omit them. See [Latensia](https://github.com/flowdrivenml/latensia) for live infrastructure.
+
 Default startup stays offline and dependency-free. The `live-trades`
 feature adds a handwritten, single-connection [composition](live_trades.rs).
 It needs neither an admission policy nor a reference-price service.
@@ -50,7 +52,7 @@ record. No strategy, order or venue operation occurs.
 
 ## Selecting a session
 
-Supply the following arguments to the feature-enabled `marketforge-live` binary.
+Supply the following arguments to the feature-enabled `${LIVE_TARGET}` binary.
 
 ```text
 trades PEER FEED MARKET ENCODING FRAME_LIMIT SYMBOL@REVISION [SYMBOL@REVISION]
@@ -118,7 +120,7 @@ new and its parent must exist. For a self-contained loopback example
 with no venue connection, run the focused integration test.
 
 ```bash
-cargo test --frozen -p marketforge-live --features observability --test live_trades operational_reports_are_independent_of_trade_delivery
+cargo test --frozen -p ${LIVE_TARGET} --features observability --test live_trades operational_reports_are_independent_of_trade_delivery
 ```
 
 [Operational reporting](operational.rs) publishes a one-second snapshot
@@ -209,11 +211,11 @@ Run the deterministic [peers](tests/live_trades.rs) offline. The optional
 second pair uses existing B06 files and the trade replay's digest pins.
 
 ```sh
-cargo run --locked -p marketforge-live
-cargo test --locked -p marketforge-live --features live-trades --test live_trades
-export MARKETFORGE_B04_FIXTURES="$HOME/.local/share/marketforge/fixtures"
-cargo run --locked --release -p marketforge-trades --features normalize --example replay -- "$MARKETFORGE_B04_FIXTURES"
-cargo test --locked --release -p marketforge-live --features live-trades --test live_trades -- --nocapture
+cargo run --locked -p ${LIVE_TARGET}
+cargo test --locked -p ${LIVE_TARGET} --features live-trades --test live_trades
+export FINTHESIS_B04_FIXTURES="$HOME/.local/share/finthesis/fixtures"
+cargo run --locked --release -p finthesis-trades --features normalize --example replay -- "$FINTHESIS_B04_FIXTURES"
+cargo test --locked --release -p ${LIVE_TARGET} --features live-trades --test live_trades -- --nocapture
 ```
 
 The optional executable check plays original acknowledgments and trades

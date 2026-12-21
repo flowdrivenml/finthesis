@@ -38,7 +38,7 @@ The boundaries are implemented through ordinary Python calls, typed models, data
 
 ## Repository map
 
-The Python project is configured by `forge/pyproject.toml`. Both `mf` and `marketforge` invoke `forge.cli.main:main`.[^entry]
+The Python project is configured by `forge/pyproject.toml`. Both `ft` and `finthesis` invoke `forge.cli.main:main`.[^entry]
 
 | Package | Responsibility | Useful starting points |
 |---|---|---|
@@ -103,7 +103,7 @@ A new command should normally keep these responsibilities separate:
 | Human-readable output | Terminal renderer or operation display |
 | Structured result | Service result and CLI JSON emission |
 
-This separation lets another workflow call the service directly. The pipeline uses that ability to compose operations without launching nested `mf` commands.
+This separation lets another workflow call the service directly. The pipeline uses that ability to compose operations without launching nested `ft` commands.
 
 Runtime errors handled by `main()` can be emitted as JSON on stderr. Argument-parser errors follow the parser’s own path. Operation handlers also determine their own success, partial-result, and failure statuses, so contributors should inspect the relevant handler before changing exit behavior.[^entry]
 
@@ -153,14 +153,14 @@ Operation models extend the project’s settings conventions while defining thei
 
 ### Path resolution
 
-`ProjectPaths` resolves the project root from an explicit argument, `MARKETFORGE_PROJECT_ROOT`, or an enclosing workspace. A recognized workspace contains `forge/pyproject.toml` and an `engine/` directory.
+`ProjectPaths` resolves the project root from an explicit argument, `FINTHESIS_PROJECT_ROOT`, or an enclosing workspace. A recognized workspace contains `forge/pyproject.toml` and an `engine/` directory.
 
 Constructing `ProjectPaths` does not create directories.
 
 | Location | Resolution |
 |---|---|
 | Managed executables | `<project-root>/.bin/` |
-| Application settings | `<project-root>/data/.config/forge/marketforge.toml` |
+| Application settings | `<project-root>/data/.config/forge/finthesis.toml` |
 | Managed configuration libraries | `<project-root>/data/.config/` |
 | Managed raw files | `<data-root>/raw/` |
 | Dataset publications | `<data-root>/datasets/` |

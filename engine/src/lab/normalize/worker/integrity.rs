@@ -6,7 +6,7 @@ use {
     crate::historical::normalize::metrics::ScopedIntegrityMetrics,
     crate::historical::normalize::metrics::TaskMetrics,
     crate::historical::normalize::metrics::enforce_immediate_integrity,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 pub fn record_integrity_error(
@@ -23,7 +23,7 @@ pub fn record_integrity_error(
         .records_rejected
         .checked_add(1)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("records_rejected counter overflow".to_owned())
+            FinThesisError::InvalidConfiguration("records_rejected counter overflow".to_owned())
         })?;
 
     metrics.integrity.record(IntegrityDiagnostic {
@@ -60,7 +60,7 @@ pub fn enforce_integrity(
     let evaluation = enforce_immediate_integrity(policy, &combined, category)?;
 
     if evaluation.is_failed() {
-        return Err(MarketForgeError::RecordIntegrity {
+        return Err(FinThesisError::RecordIntegrity {
             category,
             message: format!("immediate integrity policy violation: {message}"),
         });
@@ -74,10 +74,10 @@ pub(super) fn record_trace(
     metrics: &mut TaskMetrics,
     scope: &IntegrityScope,
     trace: &crate::shared::validation::IntegrityObservationTrace,
-    error: Option<&MarketForgeError>,
+    error: Option<&FinThesisError>,
 ) -> Result<()> {
     let failed = match error {
-        Some(MarketForgeError::RecordIntegrity { category, .. }) => Some(*category),
+        Some(FinThesisError::RecordIntegrity { category, .. }) => Some(*category),
         _ => None,
     };
     metrics.scoped_integrity.record_successes(
@@ -90,22 +90,22 @@ pub(super) fn record_trace(
 pub(crate) fn csv_source_error(
     task: &crate::historical::job::WorkTask,
     error: csv::Error,
-) -> MarketForgeError {
+) -> FinThesisError {
     let message = error.to_string();
     match error.into_kind() {
         csv::ErrorKind::Io(source) => {
             // Routed scratch iterators carry their original engine error through
             // csv::Error. Do not relabel a scratch failure as source corruption.
-            if source.get_ref().is_some_and(|e| e.is::<MarketForgeError>()) {
+            if source.get_ref().is_some_and(|e| e.is::<FinThesisError>()) {
                 return *source
                     .into_inner()
                     .unwrap()
-                    .downcast::<MarketForgeError>()
+                    .downcast::<FinThesisError>()
                     .unwrap();
             }
             crate::shared::historical::limits::source_error(task.input_path.clone(), source)
         }
-        _ => MarketForgeError::RecordIntegrity {
+        _ => FinThesisError::RecordIntegrity {
             category: IntegrityCategory::ParseFailure,
             message,
         },

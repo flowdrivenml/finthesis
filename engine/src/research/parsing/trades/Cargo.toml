@@ -1,25 +1,25 @@
 [package]
-name = "marketforge-trades"
+name = "finthesis-trades"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-marketforge-conversion = { workspace = true, optional = true }
-marketforge-numerical = { workspace = true, optional = true }
-marketforge-sdk.workspace = true
-marketforge-subscription.workspace = true
-marketforge-exchanges.workspace = true
+finthesis-conversion = { workspace = true, optional = true }
+finthesis-numerical = { workspace = true, optional = true }
+finthesis-sdk.workspace = true
+finthesis-subscription.workspace = true
+finthesis-exchanges.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
 
 [dev-dependencies]
-marketforge-numerical.workspace = true
+finthesis-numerical.workspace = true
 sha2 = "0.11"
 
 [features]
-normalize = ["dep:marketforge-conversion", "dep:marketforge-numerical"]
+normalize = ["dep:finthesis-conversion", "dep:finthesis-numerical"]
 
 [[test]]
 name = "normalize"

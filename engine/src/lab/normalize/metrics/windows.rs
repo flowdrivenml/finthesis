@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use crate::shared::validation::IntegrityCategory;
 
@@ -34,14 +34,14 @@ impl CategoryObservation {
 
     pub fn record(&mut self, violated: bool) -> Result<()> {
         let eligible = self.eligible.checked_add(1).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "integrity eligible-observation counter overflow".to_owned(),
             )
         })?;
 
         let violations = if violated {
             self.violations.checked_add(1).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "integrity violation counter overflow".to_owned(),
                 )
             })?
@@ -57,7 +57,7 @@ impl CategoryObservation {
 
     pub fn merge(&mut self, other: &Self) -> Result<()> {
         let eligible = self.eligible.checked_add(other.eligible).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "integrity eligible-observation counter overflow".to_owned(),
             )
         })?;
@@ -66,7 +66,7 @@ impl CategoryObservation {
             .violations
             .checked_add(other.violations)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "integrity violation counter overflow".to_owned(),
                 )
             })?;
@@ -286,7 +286,7 @@ impl ScopedIntegrityMetrics {
         event_timestamp_ns: Option<i64>,
     ) -> Result<()> {
         if !self.retained.is_empty() {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "cannot record observations after source report sealing".into(),
             ));
         }
@@ -351,16 +351,12 @@ impl ScopedIntegrityMetrics {
                 .checked_add(self.hourly.len())
                 .and_then(|n| n.checked_add(self.daily.len()))
                 .ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(
-                        "metric entry accounting overflow".into(),
-                    )
+                    FinThesisError::InvalidConfiguration("metric entry accounting overflow".into())
                 })?;
             requested = requested
                 .checked_add(usize::from(!self.files.contains_key(scope)))
                 .ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(
-                        "metric entry accounting overflow".into(),
-                    )
+                    FinThesisError::InvalidConfiguration("metric entry accounting overflow".into())
                 })?;
             if let Some(timestamp) = event_timestamp_ns {
                 requested = requested
@@ -369,7 +365,7 @@ impl ScopedIntegrityMetrics {
                         WindowGranularity::Hourly.start_ns(timestamp),
                     ))))
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
+                        FinThesisError::InvalidConfiguration(
                             "metric entry accounting overflow".into(),
                         )
                     })?;
@@ -379,7 +375,7 @@ impl ScopedIntegrityMetrics {
                         WindowGranularity::Daily.start_ns(timestamp),
                     ))))
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
+                        FinThesisError::InvalidConfiguration(
                             "metric entry accounting overflow".into(),
                         )
                     })?;

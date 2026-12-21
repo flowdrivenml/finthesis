@@ -9,7 +9,7 @@ use {
     crate::historical::merge::depth::inventory::DepthTaskInventory,
 };
 use {
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
     crate::shared::formats::depth::DepthEventBoundary,
     crate::shared::persistence::parquet::IndexedDepthEvent,
 };
@@ -172,7 +172,7 @@ impl DepthStream {
 
                 // The first event of a task must be an initialization.
                 let first = cursor.next_event()?.ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(format!(
+                    FinThesisError::InvalidConfiguration(format!(
                         "dataset {} task {}: empty depth event index",
                         self.dataset_id, task_id
                     ))
@@ -199,7 +199,7 @@ impl DepthStream {
                         .get(&(previous.task_id, task_id))
                         .copied()
                         .ok_or_else(|| {
-                            MarketForgeError::InvalidConfiguration(format!(
+                            FinThesisError::InvalidConfiguration(format!(
                                 "dataset {}: missing boundary relation {} -> {}",
                                 self.dataset_id, previous.task_id, task_id
                             ))
@@ -325,7 +325,7 @@ impl DepthStream {
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 
 // -----------------------------------------------------------------------------

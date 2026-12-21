@@ -14,7 +14,7 @@ use {
     crate::historical::convert::reference::ReferenceObservation,
     crate::historical::convert::reference::ReferenceState,
     crate::historical::merge::PhysicalMergeManifest, crate::historical::merge::UnifiedMergeMode,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 use crate::historical::convert::execution::{
@@ -313,8 +313,8 @@ fn column<'a, T: Array + 'static>(batch: &'a RecordBatch, name: &str) -> Result<
         })
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

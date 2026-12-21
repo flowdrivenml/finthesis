@@ -21,6 +21,12 @@ from pydantic import BaseModel
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
+RESEARCH_KERNEL = {
+    "display_name": "FinThesis Research",
+    "language": "python",
+    "name": "finthesis-research",
+}
+
 
 class _Identity(BaseModel):
     id: UUID
@@ -237,9 +243,7 @@ def notebook(paths: ProjectPaths, selector: str, name: str) -> Path:
     content: dict[str, object] = {
         "nbformat": 4,
         "nbformat_minor": 5,
-        "metadata": {
-            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}
-        },
+        "metadata": {"kernelspec": RESEARCH_KERNEL},
         "cells": [
             {
                 "id": "objective",
@@ -271,7 +275,9 @@ def notebook(paths: ProjectPaths, selector: str, name: str) -> Path:
 def lab_command(paths: ProjectPaths, selector: str) -> tuple[Project, list[str]]:
     project = resolve(paths, selector)
     if find_spec("jupyterlab") is None:
-        raise FinThesisError("Install the Forge lab dependency group to open JupyterLab.")
+        raise FinThesisError(
+            "Run ./install.sh without --minimal or install the lab group to open JupyterLab."
+        )
     with ExitStack() as stack:
         fd = _checked(stack, project)
         with suppress(FileNotFoundError):

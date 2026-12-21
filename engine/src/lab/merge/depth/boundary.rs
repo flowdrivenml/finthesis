@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::historical::normalize::boundary::BoundaryContinuity;
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use crate::historical::merge::depth::boundary_summary::MergeBoundarySnapshot;
 use crate::historical::merge::depth::inventory::DepthTaskInventory;
@@ -109,7 +109,7 @@ fn validate_stream_identity(
         || a.stream_id != b.stream_id
         || a.symbol != b.symbol
     {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "dataset {}: tasks {} and {} belong to different streams",
             previous.dataset_id, previous.task_id, next.task_id,
         )));

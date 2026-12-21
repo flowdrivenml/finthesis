@@ -3,10 +3,8 @@
 mod common;
 
 use common::{CENTS, MALFORMED, OUT_OF_RANGE};
-use marketforge_numerical::{
-    Decimal, DecimalDecoder, Domain, FixedPointDecoder, IntegerTickDecoder,
-};
-use marketforge_sdk::numerical::DecodeNumber;
+use finthesis_numerical::{Decimal, DecimalDecoder, Domain, FixedPointDecoder, IntegerTickDecoder};
+use finthesis_sdk::numerical::DecodeNumber;
 use std::{hint::black_box, time::Instant};
 
 fn measure<T>(representation: &str, operation: &str, mut sample: impl FnMut(usize) -> T) {

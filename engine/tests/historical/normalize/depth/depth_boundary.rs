@@ -3,12 +3,12 @@
 use rust_decimal::Decimal;
 
 use {
-    marketforge_engine::historical::normalize::boundary::BoundaryBookLevel,
-    marketforge_engine::historical::normalize::boundary::BoundaryBookState,
-    marketforge_engine::historical::normalize::boundary::BoundarySnapshot,
-    marketforge_engine::historical::normalize::boundary::fingerprint_book,
-    marketforge_engine::shared::domain::book::BookLevel,
-    marketforge_engine::shared::domain::book::BookStore,
+    finthesis_engine::historical::normalize::boundary::BoundaryBookLevel,
+    finthesis_engine::historical::normalize::boundary::BoundaryBookState,
+    finthesis_engine::historical::normalize::boundary::BoundarySnapshot,
+    finthesis_engine::historical::normalize::boundary::fingerprint_book,
+    finthesis_engine::shared::domain::book::BookLevel,
+    finthesis_engine::shared::domain::book::BookStore,
 };
 
 // -----------------------------------------------------------------------------
@@ -54,6 +54,14 @@ fn state() -> BoundaryBookState {
 // -----------------------------------------------------------------------------
 // Fingerprint determinism
 // -----------------------------------------------------------------------------
+
+#[test]
+fn version_one_book_evidence_survives_the_product_rename() {
+    assert_eq!(
+        fingerprint_book(&state()),
+        "sha256:f4252ce4e16e9db952b59ac74a6aba98dec99737883b061da516ece825fa43da"
+    );
+}
 
 #[test]
 fn identical_books_have_identical_fingerprints() {

@@ -1,6 +1,6 @@
 //! Shared legacy/runtime checks; no I/O or normalization dependencies.
 use super::{IntegrityAction, IntegrityPolicy, IntegrityRule, IntegrityWindowRule, ResourceConfig};
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 // -----------------------------------------------------------------------------
 // Resource validation
@@ -98,5 +98,5 @@ fn validate_rate(name: &str, rate: f64) -> Result<()> {
 }
 
 fn invalid<T>(message: &str) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.to_owned()))
+    Err(FinThesisError::InvalidConfiguration(message.to_owned()))
 }

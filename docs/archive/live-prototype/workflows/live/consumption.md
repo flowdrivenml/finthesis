@@ -28,4 +28,4 @@ server and client over local sockets with actual Router, SourceProcessor,
 production Merge, and production Convert. Exchange input is normalized test data.
 No historical dataset is read.
 
-See the [streaming protocol](../../reference/live/streaming-protocol.md) and the [Rust consumer example](https://github.com/flowdrivenml/marketforge/blob/main/examples/engine/live/stream-consumer.rs).
+See the [streaming protocol](../../reference/live/streaming-protocol.md) and the [Rust consumer example](https://github.com/flowdrivenml/finthesis/blob/main/examples/engine/live/stream-consumer.rs).

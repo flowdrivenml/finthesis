@@ -6,7 +6,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use marketforge_engine::historical::merge::MergeCommitPaths;
+use finthesis_engine::historical::merge::MergeCommitPaths;
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -19,7 +19,7 @@ impl TestDirectory {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-merge-commit-{}-{id}",
+            "finthesis-merge-commit-{}-{id}",
             std::process::id()
         ));
 

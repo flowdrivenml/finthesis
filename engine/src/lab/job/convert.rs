@@ -6,7 +6,7 @@ use super::instrument::InstrumentKind;
 use super::{MergeParquetConfig, MergeResources};
 use crate::{
     shared::domain::instrument::{Currency, InstrumentIdentity},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 pub const CONVERT_JOB_SCHEMA_VERSION: u32 = 1;
@@ -304,5 +304,5 @@ impl ConvertJob {
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::PathBuf};
 
 use crate::historical::merge::materialize::readers::reader::CanonicalForwardCursor;
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 use arrow_array::RecordBatch;
 use arrow_array::{Array, Int64Array};
 use std::collections::HashSet;
@@ -145,7 +145,7 @@ impl GroupedCanonicalDecoder {
         // BTreeMap iteration is deterministic.
         // Physical row-group order does not determine output event order.
         for (key, reads) in &plan.groups {
-            if std::env::var_os("MARKETFORGE_PROFILE").is_some() {
+            if std::env::var_os("FINTHESIS_PROFILE").is_some() {
                 self.profile_group_requests += 1;
 
                 if !self
@@ -307,8 +307,8 @@ impl GroupedCanonicalDecoder {
 // Extract exact rows from a sequence of Arrow batches
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

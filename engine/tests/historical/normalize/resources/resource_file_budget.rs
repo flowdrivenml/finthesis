@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use marketforge_engine::historical::normalize::resources::{ResourceBudget, ResourceRequirements};
+use finthesis_engine::historical::normalize::resources::{ResourceBudget, ResourceRequirements};
 
 // -----------------------------------------------------------------------------
 // Helpers

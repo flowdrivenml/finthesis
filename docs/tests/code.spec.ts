@@ -3,29 +3,34 @@ import { testingCommands, tokenize } from "../components/highlight";
 
 test("the shell grammar retains quoted values, continuations and comments", async () => {
   const source =
-    'mf runs show RUN_ID \\\n  --recipe "mf foo" --limit 5 "$HOME" escaped\\ value # --skip';
+    'ft runs show RUN_ID \\\n  --recipe "ft foo" --limit 5 "$HOME" escaped\\ value # --skip';
   const lines = await tokenize(source, "sh");
   expect(
     lines.map((line) => line.map((token) => token.content).join("")).join("\n"),
   ).toBe(source);
   const color = (word: string) =>
     lines.flat().find((t) => t.content === word)?.color;
-  expect(color("mf")).toBe("var(--gold)");
+  expect(color("ft")).toBe("var(--gold)");
   expect(color("show")).toBe("var(--cyan)");
   expect(color("RUN_ID")).toBe("var(--placeholder)");
   expect(color("--recipe")).toBe("var(--lavender)");
   expect(color("# --skip")).toBe("var(--shiki-token-comment)");
-  expect(color('"mf foo"')).toBe("var(--shiki-token-string-expression)");
-  const [command] = await tokenize("mf --json runs list --limit=5", "bash");
+  expect(color('"ft foo"')).toBe("var(--shiki-token-string-expression)");
+  const [command] = await tokenize("ft --json runs list --limit=5", "bash");
   expect(command.find((token) => token.content === "runs")?.color).toBe(
     "var(--cyan)",
   );
   expect(command.at(-1)?.color).toBe("var(--shiki-token-constant)");
   expect(command.map((token) => token.content).join("")).toBe(
-    "mf --json runs list --limit=5",
+    "ft --json runs list --limit=5",
   );
-  expect(() => testingCommands("mf datasets delete --apply")).toThrow();
-  expect(() => testingCommands("mf runs report RUN_ID --testing")).toThrow();
+  const [full] = await tokenize("finthesis runs list", "bash");
+  expect(full[0].color).toBe("var(--gold)");
+  expect(testingCommands("finthesis runs list")).toBe(
+    "finthesis runs list --testing",
+  );
+  expect(() => testingCommands("ft datasets delete --apply")).toThrow();
+  expect(() => testingCommands("ft runs report RUN_ID --testing")).toThrow();
 });
 
 test("language aliases, configuration semantics and plain text fallback", async () => {
@@ -40,8 +45,8 @@ test("language aliases, configuration semantics and plain text fallback", async 
   expect(rows[1][0].color).toBe("var(--cyan)");
   expect(rows[1].at(-1)?.color).toBe("var(--shiki-token-string-expression)");
   for (const [language, source] of Object.entries({
-    bash: "mf tui",
-    shell: "mf tui",
+    bash: "ft tui",
+    shell: "ft tui",
     python: "import math",
     pycon: ">>> import math",
     json: '{"k":true}',
@@ -67,7 +72,7 @@ test("the selected inspection command is the only one copied", async ({
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("workflows/inspection/runs/");
   const command =
-    "mf runs list --operation pipeline --recipe bybit_quickstart --limit 5";
+    "ft runs list --operation pipeline --recipe bybit_quickstart --limit 5";
   const panel = page
     .locator("figure.example")
     .filter({ hasText: command })
@@ -117,4 +122,12 @@ test("copy excludes Python console prompts", async ({ page, context }) => {
     "page = await market.find_registered(\n    testing=False,",
   );
   expect(copied).not.toMatch(/^(>>>|\.\.\.)/m);
+});
+
+test("CLI bookmarks retain the former fragment and display the current command", async ({
+  page,
+}) => {
+  await page.goto("reference/cli/merge/#mf-merge-run");
+  await expect(page.locator("h3#ft-merge-run")).toBeInViewport();
+  await expect(page.locator("h3#ft-merge-run a")).toHaveText("ft merge run");
 });

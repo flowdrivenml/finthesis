@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 #[cfg(target_os = "linux")]
 pub fn atomic_publish_directory(staging: &Path, final_path: &Path) -> Result<()> {
@@ -15,7 +15,7 @@ pub fn atomic_publish_directory(staging: &Path, final_path: &Path) -> Result<()>
     }
 
     renameat_with(CWD, staging, CWD, final_path, RenameFlags::NOREPLACE).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "atomic conversion publication failed: \
              {} -> {}: {error}",
             staging.display(),
@@ -32,5 +32,5 @@ pub fn atomic_publish_directory(_staging: &Path, _final_path: &Path) -> Result<(
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

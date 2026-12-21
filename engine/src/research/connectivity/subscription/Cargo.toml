@@ -1,11 +1,11 @@
 [package]
-name = "marketforge-subscription"
+name = "finthesis-subscription"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-marketforge-sdk.workspace = true
-marketforge-exchanges.workspace = true
+finthesis-sdk.workspace = true
+finthesis-exchanges.workspace = true
 serde_json = { workspace = true, features = ["arbitrary_precision"] }
 thiserror.workspace = true

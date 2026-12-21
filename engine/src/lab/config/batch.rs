@@ -3,6 +3,7 @@ use super::{
     FormatCatalog, MarketCategory,
     catalog::{fingerprint, invalid},
 };
+use crate::historical::config::wire;
 use crate::{
     historical::job::*,
     shared::{
@@ -269,7 +270,7 @@ impl PreparedBatch {
         let mut identities = BTreeMap::new();
         let mut namespace_bytes = 0u64;
         for task in jobs.iter().flat_map(|j| &j.tasks) {
-            let concrete = task.raw_schema["marketforge_source"]["instrument"].clone();
+            let concrete = task.raw_schema[wire::SOURCE]["instrument"].clone();
             let instrument: OfflineInstrument =
                 serde_json::from_value(concrete).map_err(|e| invalid(e.to_string()))?;
             let semantic = identity(&instrument)?;
@@ -706,9 +707,8 @@ impl PreparedBatch {
                             Err(error) if t.scope.is_some() => Some(error.to_string()),
                             Err(error) => return Err(error),
                         };
-                    task.raw_schema["marketforge_profile"] =
-                        json!({"id":id,"sha256":profile.fingerprint});
-                    task.raw_schema["marketforge_source"] = json!({"task_id":t.task_id,"stream_id":t.stream_id,"stream_rank":t.stream_rank,"scope":t.scope,"source_options":t.source_options,"prepared_schema_version":4,"source_priority":source_priority,"instrument_selection":t.instrument_selection,"instrument_namespace":self.instrument_namespace,"instrument":i,"deferred_instrument_error":deferred_instrument_error,"instrument_catalog_sha256":instrument_catalog_sha256,"identity_strategy":if t.scope.as_ref().is_some_and(|s|s.family_id.is_some()) {Some("marketforge-concrete-id-sha256-62-v1; exact catalog overrides")} else {None},"metadata_origin":if self.instruments.iter().any(|exact|exact.instrument_id==i.instrument_id) {"exact_catalog"} else {"family_assertion"},"inherited_family":t.scope.as_ref().and_then(|s|s.family_id).and_then(|id|self.families.iter().find(|f|f.family_id==id)),"source_symbol_hint":if t.scope.as_ref().is_some_and(|s|s.family_id.is_some()) { task.archive_member.as_deref().and_then(|m|family_discovery::filename_symbol(t.exchange,m)).or_else(||t.input_path.file_name().and_then(|n|n.to_str()).and_then(|n|family_discovery::filename_symbol(t.exchange,n))) } else { None },"family_specification_sha256":t.scope.as_ref().and_then(|s|s.family_id).and_then(|id|self.families.iter().find(|f|f.family_id==id)).map(fingerprint).transpose()?});
+                    task.raw_schema[wire::PROFILE] = json!({"id":id,"sha256":profile.fingerprint});
+                    task.raw_schema[wire::SOURCE] = json!({"task_id":t.task_id,"stream_id":t.stream_id,"stream_rank":t.stream_rank,"scope":t.scope,"source_options":t.source_options,"prepared_schema_version":4,"source_priority":source_priority,"instrument_selection":t.instrument_selection,"instrument_namespace":self.instrument_namespace,"instrument":i,"deferred_instrument_error":deferred_instrument_error,"instrument_catalog_sha256":instrument_catalog_sha256,"identity_strategy":if t.scope.as_ref().is_some_and(|s|s.family_id.is_some()) {Some(wire::ALLOCATION_STRATEGY)} else {None},"metadata_origin":if self.instruments.iter().any(|exact|exact.instrument_id==i.instrument_id) {"exact_catalog"} else {"family_assertion"},"inherited_family":t.scope.as_ref().and_then(|s|s.family_id).and_then(|id|self.families.iter().find(|f|f.family_id==id)),"source_symbol_hint":if t.scope.as_ref().is_some_and(|s|s.family_id.is_some()) { task.archive_member.as_deref().and_then(|m|family_discovery::filename_symbol(t.exchange,m)).or_else(||t.input_path.file_name().and_then(|n|n.to_str()).and_then(|n|family_discovery::filename_symbol(t.exchange,n))) } else { None },"family_specification_sha256":t.scope.as_ref().and_then(|s|s.family_id).and_then(|id|self.families.iter().find(|f|f.family_id==id)).map(fingerprint).transpose()?});
                     let footprint =
                         crate::historical::normalize::resources::prepared_task_memory(&task)?;
                     prepared_bytes = prepared_bytes
@@ -741,7 +741,7 @@ impl PreparedBatch {
             })();
             if let Err(error) = preparation {
                 reporter.task_failed(progress, error.to_string());
-                return Err(crate::shared::error::MarketForgeError::PreparationFailure {
+                return Err(crate::shared::error::FinThesisError::PreparationFailure {
                     job_id: job.job_id.0,
                     task_id: t.task_id.0,
                     stream: t.stream_id.0.clone(),

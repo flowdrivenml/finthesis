@@ -29,7 +29,7 @@ python3 scripts/engine/live/fixtures.py check
 Use `python3 scripts/engine/live/fixtures.py collect --help` to capture missing
 data from public endpoints. Normal test runs never collect from exchanges.
 The fixture inventory, verified quota inputs, and offline test commands are
-documented in the [Live fixture workflow](https://github.com/flowdrivenml/marketforge/blob/main/scripts/engine/live/README.md).
+documented in the [Live fixture workflow](https://github.com/flowdrivenml/finthesis/blob/main/scripts/engine/live/README.md).
 
 ## Application
 

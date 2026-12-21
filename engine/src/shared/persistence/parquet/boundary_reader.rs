@@ -7,7 +7,7 @@ use crate::shared::{
         DepthBoundaryManifest, SnapshotCoverage,
     },
     domain::canonical::Exchange,
-    error::{MarketForgeError, ResourceLimitError, Result},
+    error::{FinThesisError, ResourceLimitError, Result},
     historical::limits::{self, LimitScope, NormalizationLimits},
 };
 use serde::{
@@ -97,8 +97,8 @@ pub struct BoundaryReadSummary {
     pub peak_source_bytes: u64,
     pub peak_source_levels: usize,
 }
-fn invalid(s: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(s.into())
+fn invalid(s: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(s.into())
 }
 struct Control {
     remaining: Cell<u64>,
@@ -344,7 +344,7 @@ struct Sources<'a, F> {
     control: Rc<Control>,
     callback: &'a mut F,
     summary: &'a mut BoundaryReadSummary,
-    callback_error: &'a mut Option<MarketForgeError>,
+    callback_error: &'a mut Option<FinThesisError>,
 }
 impl<'de, F: FnMut(DepthSourceBoundary) -> Result<()>> DeserializeSeed<'de> for Sources<'_, F> {
     type Value = ();
@@ -429,7 +429,7 @@ struct Document<'a, F> {
     control: Rc<Control>,
     callback: &'a mut F,
     summary: &'a mut BoundaryReadSummary,
-    callback_error: &'a mut Option<MarketForgeError>,
+    callback_error: &'a mut Option<FinThesisError>,
 }
 impl<'de, F: FnMut(DepthSourceBoundary) -> Result<()>> DeserializeSeed<'de> for Document<'_, F> {
     type Value = ();

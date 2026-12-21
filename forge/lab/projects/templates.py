@@ -15,6 +15,7 @@ from typing import Literal, cast
 from pydantic import Field
 
 from forge.lab.projects import (
+    RESEARCH_KERNEL,
     Project,
     checked_directory,
     open_directory,
@@ -32,9 +33,7 @@ _LIMIT = 8 * 1024 * 1024
 _BUILTIN: dict[str, object] = {
     "nbformat": 4,
     "nbformat_minor": 5,
-    "metadata": {
-        "kernelspec": {"name": "python3", "language": "python", "display_name": "Python 3"}
-    },
+    "metadata": {"kernelspec": RESEARCH_KERNEL},
     "cells": [
         {
             "cell_type": "markdown",
@@ -319,6 +318,24 @@ def generate(
         kernel = cast(dict[str, object], meta.get("kernelspec", {}))
         if kernel.get("language") != "python":
             raise FinThesisError("Expected a Python notebook with a free forge-data cell ID.")
+        meta["kernelspec"] = RESEARCH_KERNEL
+        if item.scope == "builtin":
+            cells[0]["source"] = (
+                "# Exploration\n\nWhich instruments and intervals are present? Run the setup above to reopen the reviewed inputs."
+            )
+            cells[1]["source"] = (
+                "for rows in research_inputs[0]:\n"
+                "    display(rows.request)\n"
+                '    display(rows.head(5, columns=["instrument_id"]))'
+            )
+            cells.append(
+                {
+                    "cell_type": "markdown",
+                    "metadata": {},
+                    "id": "observations",
+                    "source": "## Observations\n\nRecord gaps and assumptions before drawing conclusions.",
+                }
+            )
         if {"research_project", "research_inputs"} & item.descriptor.parameters.keys():
             raise FinThesisError("Reserved research parameter name.")
         cells.insert(

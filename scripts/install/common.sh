@@ -12,8 +12,10 @@ need() { have "$1" || fail "Cannot find $1 on PATH. Install it or make it availa
 
 usage() {
     cat <<'HELP'
-Usage: ./install.sh [--dev] [--dry-run] [--skip-market-init]
-  --dev               Install contributor tools and select the testing registry.
+Usage: ./install.sh [--dev | --minimal] [--dry-run] [--skip-market-init]
+  Default             Install Studio, JupyterLab, CLI and TUI.
+  --minimal           Install only CLI and TUI with the managed Engine.
+  --dev               Install the full profile and contributor tools and select the testing registry.
   --dry-run           Inspect executable availability and print the plan.
   --skip-market-init  Finish local setup without provider collection or rankings.
   --help              Show this help.
@@ -29,8 +31,11 @@ print_plan() {
         fi
     done
     printf '  Plan: native dependencies via %s, locked Forge %s environment, managed normalize/merge/convert.\n' "$native_manager" "$mode"
+    if [[ $mode != minimal ]]; then
+        printf '  Plan: Studio and Lab groups. Build with Node %s and npm, provisioned temporarily if needed.\n' "$studio_node_version"
+    fi
     if [[ $mode == dev ]]; then
-        printf '  Plan: dev and lab groups, Rust formatting/lint components.\n'
+        printf '  Plan: dev group, Rust formatting/lint components.\n'
     fi
     printf '  Plan: initialize, migrate and verify the %s SQLite registry in data/database.\n' "$environment"
     if "$skip_market_init"; then
@@ -114,8 +119,17 @@ install_forge() {
     install_env="$root/.install/$mode"
     ft_path="$install_env/bin/ft"
     install_python="$install_env/bin/python"
+    if [[ -L "$install_env" || ( -e "$install_env" && ! -f "$install_env/pyvenv.cfg" ) ]]; then
+        fail "The selected installer environment is not a virtual environment owned by this layout."
+    fi
     local python
-    if ! python=$(uv python find '>=3.12') || ! "$python" -c 'import sqlite3,sys; sys.exit(sqlite3.sqlite_version_info < (3,45))'; then
+    if [[ -f "$install_env/pyvenv.cfg" ]]; then
+        # Switching the Python minor release can recreate a venv, including
+        # user-installed kernels. Keep the existing interpreter on upgrades.
+        python="$install_python"
+        "$python" -I -c 'import sqlite3,sys; sys.exit(sys.version_info < (3,12) or sqlite3.sqlite_version_info < (3,45))' ||
+            fail "Preserve or move the incompatible environment at $install_env before reinstalling."
+    elif ! python=$(uv python find '>=3.12') || ! "$python" -c 'import sqlite3,sys; sys.exit(sqlite3.sqlite_version_info < (3,45))'; then
         uv python install 3.13
         python=$(uv python find --managed-python 3.13)
     fi
@@ -123,17 +137,21 @@ install_forge() {
     local -a groups
     groups=(--no-default-groups)
     if [[ $mode == dev ]]; then
-        groups+=(--group dev --group lab)
+        groups+=(--group dev)
     fi
-    if [[ -L "$install_env" || ( -e "$install_env" && ! -f "$install_env/pyvenv.cfg" ) ]]; then
-        fail "The selected installer environment is not a virtual environment owned by this layout."
+    if [[ $mode != minimal ]]; then
+        groups+=(--group studio)
     fi
     UV_PROJECT_ENVIRONMENT="$install_env" uv sync --project "$root/forge" --locked --python "$python" "${groups[@]}"
     ft --version
-    if [[ $mode == dev ]]; then
+    if [[ $mode != minimal ]]; then
         "$install_env/bin/jupyter" lab --version
-        "$install_python" -c 'import ipykernel, polars, pyarrow, pytest, pytest_asyncio'
+        "$install_python" -I -c 'import fastapi, uvicorn, ipykernel, polars, pyarrow, optuna, pylsp, jupyter_lsp, jupyterlab_code_formatter'
+        "$install_python" -I -c 'import marimo, numpy, scipy, matplotlib, altair, plotly, duckdb'
         "$install_env/bin/ruff" --version
+    fi
+    if [[ $mode == dev ]]; then
+        "$install_python" -I -c 'import pytest, pytest_asyncio'
         "$install_env/bin/pyright" --version
     fi
 }
@@ -145,7 +163,7 @@ configure_forge() {
 }
 
 check_launchers() {
-    "$install_python" "$root/scripts/install/setup.py" check-launchers "$root"
+    "$install_python" "$root/scripts/install/setup.py" check-launchers "$root" "$mode"
 }
 
 install_launchers() {
@@ -190,6 +208,9 @@ market_init() {
 }
 
 print_next_steps() {
+    if [[ $mode != minimal ]]; then
+        printf 'Open FinThesis Studio:\n  ft studio --%s\n' "$environment"
+    fi
     printf 'From the checkout:\n  ft --help\n  ft tui --%s\n  ft init --%s  (retry or run market initialization)\n' "$environment" "$environment"
     printf 'CLI directory: %s/.local/bin\n' "$HOME"
     printf 'If it is missing from your PATH, add that directory or invoke the executable there directly.\n'

@@ -1,7 +1,7 @@
 use crate::shared::validation::IntegrityCategory;
 use crate::{
     shared::domain::canonical::TradeSide,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 pub fn parse_buy_sell(value: &[u8]) -> Result<TradeSide> {
@@ -13,7 +13,7 @@ pub fn parse_buy_sell(value: &[u8]) -> Result<TradeSide> {
         _ => {
             let value = String::from_utf8_lossy(value);
 
-            Err(MarketForgeError::RecordIntegrity {
+            Err(FinThesisError::RecordIntegrity {
                 category: IntegrityCategory::InvalidRecord,
                 message: format!("invalid trade side: {value}"),
             })

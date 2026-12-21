@@ -12,10 +12,10 @@ uv run --project forge --locked --no-default-groups --group lab jupyter lab
 This creates or updates the uv environment under `forge/.venv` by default. The standard installer has its own runtime environment. In JupyterLab choose the Python 3 kernel from the lab you just launched. If you connect from an existing Jupyter server, register the research kernel first and select **FinThesis Research**:
 
 ```bash
-uv run --project forge --locked --no-default-groups --group lab python -m ipykernel install --user --name marketforge-research --display-name "FinThesis Research"
+uv run --project forge --locked --no-default-groups --group lab python -m ipykernel install --user --name finthesis-research --display-name "FinThesis Research"
 ```
 
-In a notebook under the checkout, Forge finds the project root by searching upward. To work elsewhere, set `MARKETFORGE_PROJECT_ROOT` or pass `MarketData(root=...)`. The default data root is `data` relative to the checkout. If your Forge workspace uses another storage root, pass it explicitly as `data_root`. A relative data root or path passed to `open()` resolves against the project root.
+In a notebook under the checkout, Forge finds the project root by searching upward. To work elsewhere, set `FINTHESIS_PROJECT_ROOT` or pass `MarketData(root=...)`. The default data root is `data` relative to the checkout. If your Forge workspace uses another storage root, pass it explicitly as `data_root`. A relative data root or path passed to `open()` resolves against the project root.
 
 ```python
 from forge.datasets import MarketData
@@ -44,10 +44,10 @@ the checkout. These commands use the ordinary Forge environment and
 work without a database or Jupyter installation.
 
 ```bash
-mf research init liquidity
-mf research notebook liquidity exploration
-mf research list
-mf --json research show liquidity
+ft research init liquidity
+ft research notebook liquidity exploration
+ft research list
+ft --json research show liquidity
 ```
 
 Forge creates `workspace/research/liquidity/project.toml` and
@@ -75,15 +75,15 @@ If you [saved a snapshot](python-api.md#preserve-a-local-experiment-result)
 and lost its run UUID, list the local results for your project.
 
 ```bash
-mf research snapshots liquidity
-mf --json research snapshots liquidity --limit 10
+ft research snapshots liquidity
+ft --json research snapshots liquidity --limit 10
 ```
 
 Copy a run UUID from the listing and replace `RUN_UUID` below to check
 the manifest and all saved artifact bytes.
 
 ```bash
-mf research snapshots liquidity RUN_UUID
+ft research snapshots liquidity RUN_UUID
 ```
 
 The listing checks metadata only. Follow the displayed offset for another

@@ -7,7 +7,7 @@ The recipe derives source raw, file dataset, and merge publication IDs at runtim
 ## Minimal recipe
 
 This recipe selects one Bybit trade archive scope. Save it in the pipeline
-library and run `mf pipeline validate NAME` before inspecting the plan. The
+library and run `ft pipeline validate NAME` before inspecting the plan. The
 interval selects archives, and local readiness is checked separately.
 
 ```toml

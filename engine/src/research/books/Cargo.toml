@@ -1,9 +1,9 @@
 [package]
-name = "marketforge-books"
+name = "finthesis-books"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-marketforge-depth.workspace = true
-marketforge-sdk.workspace = true
+finthesis-depth.workspace = true
+finthesis-sdk.workspace = true

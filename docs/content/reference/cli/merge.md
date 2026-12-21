@@ -9,19 +9,19 @@ Use the [merge guide](../../workflows/merge.md) for a complete recipe-first work
 
 ## Synopsis and arguments
 
-Commands in the tables follow `mf merge`. `NAME` identifies a managed recipe, optionally with a `.toml` suffix. `RECIPE` accepts that name or a directory-qualified or absolute TOML path. Explicit paths resolve from the command's working directory.
+Commands in the tables follow `ft merge`. `NAME` identifies a managed recipe, optionally with a `.toml` suffix. `RECIPE` accepts that name or a directory-qualified or absolute TOML path. Explicit paths resolve from the command's working directory.
 
-| Command | Syntax after `mf merge` | Reads and effects |
+| Command | Syntax after `ft merge` | Reads and effects |
 | --- | --- | --- |
-| [new](#mf-merge-new) | `new NAME [--from-normalize SOURCE] [--testing or --production]` | Creates a managed TOML. Source-derived creation also discovers registry candidates. |
+| [new](#ft-merge-new) | `new NAME [--from-normalize SOURCE] [--testing or --production]` | Creates a managed TOML. Source-derived creation also discovers registry candidates. |
 | [edit](#recipe-management) | `edit RECIPE` | Opens a draft in the editor and replaces the file after local validation and a conflict check. |
 | [list](#recipe-management) | `list` | Reads the managed library and reports local parse and structure status. |
 | [show](#recipe-management) | `show RECIPE` | Reads a recipe and explains configured selection, ordering and precedence. |
-| [validate](#mf-merge-validate) | `validate RECIPE` | Checks local structure and, for derived recipes, the local source reference. |
+| [validate](#ft-merge-validate) | `validate RECIPE` | Checks local structure and, for derived recipes, the local source reference. |
 | [delete](#delete-a-recipe) | `delete NAME [--apply [--force]]` | Previews or removes one managed recipe after checking live references. |
-| [prepare](#mf-merge-prepare) | `prepare RECIPE [--dry-run] [--testing or --production]` | Resolves registry and local evidence. Persisted preparation writes job and report evidence and attempts Rust validation. |
-| [run](#mf-merge-run) | `run REFERENCE [--tui] [--testing or --production]` | Runs a recipe or submits a prepared job. Verifies output and registers eligible primary files. |
-| [register](#mf-merge-register) | `register REFERENCE [--testing or --production]` | Verifies existing committed output and registers or reuses eligible primary-file records. |
+| [prepare](#ft-merge-prepare) | `prepare RECIPE [--dry-run] [--testing or --production]` | Resolves registry and local evidence. Persisted preparation writes job and report evidence and attempts Rust validation. |
+| [run](#ft-merge-run) | `run REFERENCE [--tui] [--testing or --production]` | Runs a recipe or submits a prepared job. Verifies output and registers eligible primary files. |
+| [register](#ft-merge-register) | `register REFERENCE [--testing or --production]` | Verifies existing committed output and registers or reuses eligible primary-file records. |
 | [config](#engine-runtime-configuration) | `config SUBCOMMAND …` | Inspects or changes the base Engine runtime. |
 
 Production is the default for registry-backed actions. Use `--testing` for the testing registry. Prepare, run and register need SQLite and local input or output evidence. Plain recipe creation and local recipe operations need no database. The runtime commands require a managed Engine and use local files.
@@ -30,9 +30,9 @@ Production is the default for registry-backed actions. Use `--testing` for the t
 
 | Identifier | Meaning and where to find it | Where to use it |
 | --- | --- | --- |
-| Forge run ID | Logical orchestration run from the result or run history | `mf runs show RUN_ID` and `mf runs report RUN_ID` |
-| Registry publication ID | Registry record for one publication, which can contain multiple files and streams. Find it in publication results or the dataset publication view | `selection.publication_ids` for normalized inputs and `mf datasets show --publication-id PUBLICATION_ID` |
-| Registered primary-file ID | Registry record for one physical Parquet primary. Find it in file inventories or registration results | `dataset_ids` for explicit normalized inputs and positional `mf datasets show FILE_ID` or `mf datasets verify FILE_ID` |
+| Forge run ID | Logical orchestration run from the result or run history | `ft runs show RUN_ID` and `ft runs report RUN_ID` |
+| Registry publication ID | Registry record for one publication, which can contain multiple files and streams. Find it in publication results or the dataset publication view | `selection.publication_ids` for normalized inputs and `ft datasets show --publication-id PUBLICATION_ID` |
+| Registered primary-file ID | Registry record for one physical Parquet primary. Find it in file inventories or registration results | `dataset_ids` for explicit normalized inputs and positional `ft datasets show FILE_ID` or `ft datasets verify FILE_ID` |
 | Engine publication ID | Engine-side publication identity from output evidence, exposed as `engine_dataset_id` | Engine manifest and provenance bindings |
 | Engine job ID | Submitted job's `job_id` from the prepared job or execution report | Engine diagnostics and retained job evidence |
 
@@ -40,10 +40,10 @@ Run and dataset inspection require the registry environment associated with the 
 
 ## Recipe management
 
-### `mf merge new`
+### `ft merge new`
 
 ```bash
-mf merge new first_merge --from-normalize my_dataset --testing
+ft merge new first_merge --from-normalize my_dataset --testing
 ```
 
 Creates a new managed recipe exclusively. Without `--from-normalize` it creates a template with illustrative file IDs. With the option, it accepts a managed normalization recipe name or an explicit TOML path, copies the interval, saves the source reference, and reports discovery from the selected registry. Discovery blockers can appear in a successfully created draft. A human interactive invocation opens an editor. Global JSON and noninteractive invocations create the file without opening an editor. Creation precedes editing, so an editor or validation failure can leave the original draft. The discovery report comes from before the editor. Preview preparation again after editing.
@@ -51,19 +51,19 @@ Creates a new managed recipe exclusively. Without `--from-normalize` it creates 
 ### Edit, list, and show
 
 ```bash
-mf merge edit first_merge
-mf merge list
-mf merge show first_merge
+ft merge edit first_merge
+ft merge list
+ft merge show first_merge
 ```
 
 `edit` opens a temporary draft using the configured editor or its Neovim fallback. It checks recipe structure and applicable source reference before replacing the original, and refuses a changed original. An invalid draft leaves the original intact and its path is reported for correction. Editing requires a terminal and rejects global JSON.
 
 `list` keeps malformed recipes visible with an invalid status. `show` explains declared selection and ordering without resolving registry candidates or validating the referenced normalization file. Use `--json` before `merge` for the structured inventory or recipe fields.
 
-### `mf merge validate`
+### `ft merge validate`
 
 ```bash
-mf merge validate first_merge
+ft merge validate first_merge
 ```
 
 Checks both recipe shapes and loads the referenced normalization recipe for the derived form. Use preparation to verify eligible files, matching provenance, ranks and Engine compatibility.
@@ -71,10 +71,10 @@ Checks both recipe shapes and loads the referenced normalization recipe for the 
 ### Delete a recipe
 
 ```bash
-mf merge delete first_merge
+ft merge delete first_merge
 ```
 
-Preview accepts managed names only and can inspect a malformed target TOML because the target is treated as a file. Forge checks managed conversion recipes for live references and lists recipes it could not inspect. Detected live references block apply. After reviewing the preview, use `mf merge delete first_merge --apply` to remove the recipe. `--apply --force` allows breaking detected references and still enforces managed scope and file safety. Apply checks the file's identity before unlinking and rejects unsafe entries or a changed target during the operation. The preview and a later apply each inspect the current file.
+Preview accepts managed names only and can inspect a malformed target TOML because the target is treated as a file. Forge checks managed conversion recipes for live references and lists recipes it could not inspect. Detected live references block apply. After reviewing the preview, use `ft merge delete first_merge --apply` to remove the recipe. `--apply --force` allows breaking detected references and still enforces managed scope and file safety. Apply checks the file's identity before unlinking and rejects unsafe entries or a changed target during the operation. The preview and a later apply each inspect the current file.
 
 Deletion affects only the managed recipe. Datasets, run evidence, runtime configuration and registry records are outside its scope. Explicit publication deletion is a separate [Datasets operation](datasets.md).
 
@@ -86,11 +86,11 @@ Deletion affects only the managed recipe. Datasets, run evidence, runtime config
 
 ## Preparation
 
-### `mf merge prepare`
+### `ft merge prepare`
 
 ```bash
-mf merge prepare first_merge --testing --dry-run
-mf merge prepare first_merge --testing
+ft merge prepare first_merge --testing --dry-run
+ft merge prepare first_merge --testing
 ```
 
 Preparation resolves source selection, registered file and publication identities, checksums and stream ownership. It derives ranks and ordering and checks observed bounds. Persisted preparation writes evidence and asks the managed Rust Engine to validate the job. See [preparation evidence](../data-formats/prepared-merge.md#preparation-evidence).
@@ -111,16 +111,16 @@ Dry run reads registry and local evidence, including input files. It skips the j
 
 ## Execution
 
-### `mf merge run`
+### `ft merge run`
 
 ```bash
-mf merge run first_merge --testing
+ft merge run first_merge --testing
 ```
 
-A recipe reference runs the full prepare, execute, verify, and register sequence. A prepared job JSON reference, such as `mf merge run ./PATH_TO_MERGE_JOB.json --testing`, submits that job and checks it again. Use the exact reported path. `run` distinguishes a JSON object from a recipe by file content. If a bare local file and a managed recipe both match, qualify the intended path. Use the original registry and keep a prepared job with its report and retained runtime. Standalone JSON without retained registry identity is accepted only in testing, subject to job and registry checks.
+A recipe reference runs the full prepare, execute, verify, and register sequence. A prepared job JSON reference, such as `ft merge run ./PATH_TO_MERGE_JOB.json --testing`, submits that job and checks it again. Use the exact reported path. `run` distinguishes a JSON object from a recipe by file content. If a bare local file and a managed recipe both match, qualify the intended path. Use the original registry and keep a prepared job with its report and retained runtime. Standalone JSON without retained registry identity is accepted only in testing, subject to job and registry checks.
 
 ```bash
-mf merge run first_merge --testing --tui
+ft merge run first_merge --testing --tui
 ```
 
 `--tui` opens the Rust progress monitor on interactive stdin, stdout and stderr. It is incompatible with global JSON. The dashboard shows input verification, timeline construction, output writing, and physical verification as separate phases. It distinguishes active partitions from the worker ceiling. Keep the terminal attached through shutdown when cancelling. Forge prints the final managed result after the monitor closes. Engine commit is followed by Forge verification and registration. In ordinary runs Forge captures Engine stdout and stderr in the execution directory where available and prints the final Forge result on stdout. The result points to the retained intent, submission, Engine outcome and Forge execution report. For standalone Forge execution, look under the configured run root in `merge-execute-…/execution-result.json`. Engine diagnostics can include `engine-stderr.log` or `engine-tui.log`. An interruption can leave only partial evidence or a committed output. Check the output and retained state before retrying.
@@ -151,10 +151,10 @@ Dry-run `reuse_plan.status` can report `would_execute`, `would_reuse`, `needs_re
 
 ## Registration and recovery
 
-### `mf merge register`
+### `ft merge register`
 
 ```bash
-mf merge register PATH_TO_EXECUTION_INTENT --testing
+ft merge register PATH_TO_EXECUTION_INTENT --testing
 ```
 
 Replace the operand with the retained `execution-intent.json`. Use the original environment and registry. Intent recovery checks registry identity, the submitted job fingerprint, input lineage and the expected committed output. A committed publication directory or its `manifest.json` selects all eligible primary files, and a canonical primary Parquet path selects that file. A Forge run ID and staging directory are not registration references.
@@ -165,7 +165,7 @@ Forge uses the managed Engine to validate existing output, checks the physical p
 
 Every leaf operates on the base `data/.config/engine/merge.toml` and takes no database option. Sections are `resources`, `parquet` and `partitioning`. See the [runtime reference](../configuration/merge-runtime.md) for types, defaults, validation, precedence and safe editing.
 
-| Command after `mf merge config` | Purpose | Example after `mf merge config` |
+| Command after `ft merge config` | Purpose | Example after `ft merge config` |
 | --- | --- | --- |
 | `show [--all or --section SECTION]` | Read the overview, all fields, or a table section. | `show --section resources` |
 | `get FIELD` | Read one dotted field with its configured and effective values. | `get resources.workers` |
@@ -187,7 +187,7 @@ Config write commands preview by default and require `--apply` to save. The shar
 Place global `--json` before `merge`. Stdout contains the structured result, while command errors can be emitted to stderr. Execution receipts use schema version 1 and keep numeric IDs, counters and nanosecond timestamps exact as JSON integers. The prepared-job wire contract separately encodes the pinned input Engine publication ID as decimal text. Persisted operation output may also carry the logical run identity.
 
 ```bash
-mf --json merge run first_merge --testing > merge-result.json
+ft --json merge run first_merge --testing > merge-result.json
 ```
 
 Check `status`, `execution`, `verification`, and `registration`. Registered primary-file IDs are the values of `catalogue_dataset_ids`, keyed by output path. Use them with [dataset inspection](../../workflows/inspection/datasets.md). See [run inspection](runs.md) for the logical Forge run record.

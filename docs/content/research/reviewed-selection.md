@@ -43,7 +43,7 @@ beyond the requested bounds.
 
 The next example uses a local research fixture under review. It is optional and separate from the historical pipeline. Consider one individual-trade stream with prices exact
 to two decimal places and base quantities exact to three. After
-installing the optional local Spectra fixture with `mf engine build spectra --offline --jobs 1` from a populated Cargo cache, make a one-trade bar
+installing the optional local Spectra fixture with `ft engine build spectra --offline --jobs 1` from a populated Cargo cache, make a one-trade bar
 for each execution. Confirm that the feed reports aggressor side and
 individual executions before using this adapter.
 

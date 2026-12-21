@@ -1,5 +1,6 @@
 //! Configuration/routing components only. No normalizer execution or real input.
 use super::*;
+use crate::historical::config::wire;
 pub(crate) fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
@@ -100,7 +101,7 @@ fn expansion_preserves_original_priority_and_is_deterministic() {
     let a = resolved(&b);
     assert_eq!(a.tasks.len(), 4);
     for t in &a.tasks {
-        let source = &t.raw_schema["marketforge_source"];
+        let source = &t.raw_schema[wire::SOURCE];
         assert_eq!(
             source["source_priority"],
             if source["task_id"] == 900 {
@@ -191,7 +192,7 @@ fn metadata_is_deferred_for_unencountered_family_candidates() {
         job.tasks
             .iter()
             .filter(|t| t.instrument_id == 12)
-            .all(|t| t.raw_schema["marketforge_source"]["deferred_instrument_error"].is_string())
+            .all(|t| t.raw_schema[wire::SOURCE]["deferred_instrument_error"].is_string())
     );
     let mut b = batch();
     b.instruments.pop();
@@ -294,7 +295,7 @@ fn family_expansion_cannot_allocate_an_unadmitted_fanout() {
         )
         .unwrap_err();
     assert!(
-        matches!(error.processing_cause(),crate::shared::error::MarketForgeError::ResourceLimit(e) if e.resource=="prepared expansion bytes" && e.scope.contains("job=41") && e.scope.contains("source task=900"))
+        matches!(error.processing_cause(),crate::shared::error::FinThesisError::ResourceLimit(e) if e.resource=="prepared expansion bytes" && e.scope.contains("job=41") && e.scope.contains("source task=900"))
     );
 }
 
@@ -326,7 +327,7 @@ fn canonical_samples_keep_authority_and_are_independent_of_task_order() {
         assert_eq!(task.instrument_id, input.instrument_id.unwrap());
         assert_eq!(task.stream_id.0, stream);
         assert_eq!(
-            task.raw_schema["marketforge_source"]["instrument_namespace"],
+            task.raw_schema[wire::SOURCE]["instrument_namespace"],
             selected.instrument_namespace
         );
     }

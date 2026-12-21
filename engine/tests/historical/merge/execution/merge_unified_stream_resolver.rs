@@ -1,14 +1,14 @@
 use crate::publication::{
     DEPTH_STREAM, TRADE_STREAM, make_job, resolve_fixture, trade_publication, write_job,
 };
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     job::load_committed_processing_job,
     merge::{UnifiedMergeStreamKind, resolve_unified_merge_streams},
 };
 use std::{fs, path::Path};
 
-fn rewrite_provenance(path: &Path, job: &marketforge_engine::historical::job::ProcessingJob) {
-    use marketforge_engine::historical::normalize::manifest::write_publication_checksums;
+fn rewrite_provenance(path: &Path, job: &finthesis_engine::historical::job::ProcessingJob) {
+    use finthesis_engine::historical::normalize::manifest::write_publication_checksums;
     let checksums: std::collections::BTreeMap<std::path::PathBuf, String> =
         serde_json::from_slice(&fs::read(path.join("publication-checksums.json")).unwrap())
             .unwrap();

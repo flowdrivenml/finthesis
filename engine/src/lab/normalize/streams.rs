@@ -8,11 +8,12 @@ use super::{
     task::TaskExecution,
     worker::TradeSink,
 };
+use crate::historical::config::wire;
 use crate::{
     historical::job::{ProcessingJob, WorkTask},
     shared::{
         domain::canonical::Trade,
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
         normalization::TargetSchema,
     },
 };
@@ -66,8 +67,8 @@ pub(crate) struct StreamUnit<'a> {
     pub tasks: Vec<(usize, &'a WorkTask)>,
     pub key: String,
 }
-fn invalid(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 fn fingerprint(value: &impl Serialize) -> Result<String> {
     use sha2::{Digest, Sha256};
@@ -76,12 +77,12 @@ fn fingerprint(value: &impl Serialize) -> Result<String> {
     )))
 }
 pub(crate) fn is_family(task: &WorkTask) -> bool {
-    task.raw_schema["marketforge_source"]["prepared_schema_version"].as_u64() == Some(4)
-        && !task.raw_schema["marketforge_source"]["scope"].is_null()
+    task.raw_schema[wire::SOURCE]["prepared_schema_version"].as_u64() == Some(4)
+        && !task.raw_schema[wire::SOURCE]["scope"].is_null()
 }
 pub(crate) fn priority(index: usize, task: &WorkTask) -> u64 {
-    if task.raw_schema["marketforge_source"]["prepared_schema_version"].as_u64() == Some(4) {
-        task.raw_schema["marketforge_source"]["source_priority"]
+    if task.raw_schema[wire::SOURCE]["prepared_schema_version"].as_u64() == Some(4) {
+        task.raw_schema[wire::SOURCE]["source_priority"]
             .as_u64()
             .unwrap_or(index as u64)
     } else {
@@ -97,9 +98,9 @@ pub(super) fn stream_key(task: &WorkTask) -> Result<String> {
         task.instrument,
         task.normalizations,
         task.source_ordering,
-        task.raw_schema["marketforge_source"]["instrument_namespace"],
-        task.raw_schema["marketforge_profile"],
-        task.raw_schema["marketforge_source"]["source_options"]
+        task.raw_schema[wire::SOURCE]["instrument_namespace"],
+        task.raw_schema[wire::PROFILE],
+        task.raw_schema[wire::SOURCE]["source_options"]
     ]))
 }
 pub(crate) fn plan(job: &ProcessingJob) -> Result<Vec<StreamUnit<'_>>> {
@@ -110,11 +111,11 @@ pub(crate) fn plan(job: &ProcessingJob) -> Result<Vec<StreamUnit<'_>>> {
                 "family-routing",
                 task.exchange,
                 task.instrument.instrument_kind,
-                task.raw_schema["marketforge_source"]["stream_id"],
-                task.raw_schema["marketforge_source"]["instrument_namespace"],
-                task.raw_schema["marketforge_source"]["scope"]["identifier"],
-                task.raw_schema["marketforge_profile"],
-                task.raw_schema["marketforge_source"]["source_options"]
+                task.raw_schema[wire::SOURCE]["stream_id"],
+                task.raw_schema[wire::SOURCE]["instrument_namespace"],
+                task.raw_schema[wire::SOURCE]["scope"]["identifier"],
+                task.raw_schema[wire::PROFILE],
+                task.raw_schema[wire::SOURCE]["source_options"]
             ]))?
         } else {
             stream_key(task)?
@@ -350,7 +351,7 @@ pub(crate) fn execute(
                     task_id: task.task_id.0,
                     output_paths: vec![],
                     metrics: Default::default(),
-                    error: Some(MarketForgeError::NotAttempted {
+                    error: Some(FinThesisError::NotAttempted {
                         reason: "source not attempted: preceding stream failure".into(),
                     }),
                 },
@@ -429,7 +430,7 @@ pub(crate) fn execute(
             }
         });
         if let Err(error) = result {
-            executions.last_mut().unwrap().1.error = Some(MarketForgeError::StreamFailure {
+            executions.last_mut().unwrap().1.error = Some(FinThesisError::StreamFailure {
                 stream: unit.key.clone(),
                 stage: "writer finalization",
                 source: Box::new(error),
@@ -441,7 +442,7 @@ pub(crate) fn execute(
                 sources,
             };
             if let Err(error) = write_output(&path, &output) {
-                executions.last_mut().unwrap().1.error = Some(MarketForgeError::StreamFailure {
+                executions.last_mut().unwrap().1.error = Some(FinThesisError::StreamFailure {
                     stream: unit.key.clone(),
                     stage: "writer finalization",
                     source: Box::new(error),
@@ -525,9 +526,9 @@ mod tests {
                     task.instrument.contract_kind = Some(ContractKind::Linear);
                 }
                 4 => task.instrument.tick_size += rust_decimal::Decimal::ONE,
-                5 => task.raw_schema["marketforge_profile"]["sha256"] = "different-profile".into(),
+                5 => task.raw_schema[wire::PROFILE]["sha256"] = "different-profile".into(),
                 _ => {
-                    task.raw_schema["marketforge_source"]["source_options"] =
+                    task.raw_schema[wire::SOURCE]["source_options"] =
                         serde_json::json!({"feed":"snapshot"})
                 }
             }

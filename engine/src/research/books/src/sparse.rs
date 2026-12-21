@@ -1,6 +1,6 @@
 use super::{Book, Error, Storage, index};
-use marketforge_depth::Level;
-use marketforge_sdk::depth::Side;
+use finthesis_depth::Level;
+use finthesis_sdk::depth::Side;
 use std::collections::{BTreeMap, HashSet};
 use std::hash::Hash;
 use std::ops::{Bound, RangeInclusive};
@@ -70,8 +70,8 @@ impl<C, P, Q, M, const B: bool, const E: bool> SortedVecBook<C, P, Q, M, B, E> {
     ///
     /// The slice cannot outlive the next mutation.
     /// ```compile_fail,E0502
-    /// use marketforge_books::SortedVecBook;
-    /// use marketforge_sdk::depth::{Clear, Side};
+    /// use finthesis_books::SortedVecBook;
+    /// use finthesis_sdk::depth::{Clear, Side};
     /// let mut book = SortedVecBook::<_>::new("spot/x/v1", 8).unwrap();
     /// let bids = book.ascending(Side::Bid);
     /// book.clear();

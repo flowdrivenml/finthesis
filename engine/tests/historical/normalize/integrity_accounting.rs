@@ -1,6 +1,6 @@
 //! Small synthetic records, production resolution, no real archive requirements.
 use super::support::{fixtures::*, runtime::*};
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         config::{Feed, PreparedBatch},
         job::*,
@@ -492,7 +492,7 @@ fn policy_actions_and_window_boundaries_remain_explicit() {
 }
 #[test]
 fn xlsx_observation_callback_preserves_parse_units_and_valid_failure_timestamp() {
-    use marketforge_engine::shared::io::decode::XlsxDepthDecoder;
+    use finthesis_engine::shared::io::decode::XlsxDepthDecoder;
     let xml = r#"<worksheet><sheetData><row r="1"><c r="A1"><v>1</v></c><c r="B1" t="inlineStr"><is><t>[[101,1]]</t></is></c><c r="C1" t="inlineStr"><is><t>[[100,1]]</t></is></c></row><row r="2"><c r="A2"><v>2</v></c><c r="B2" t="inlineStr"><is><t>broken</t></is></c><c r="C2" t="inlineStr"><is><t>[[100,1]]</t></is></c></row></sheetData></worksheet>"#;
     let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
     z.start_file(

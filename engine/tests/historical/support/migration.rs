@@ -4,17 +4,17 @@ use super::{
     root,
     runtime::{Overrides, TestRun},
 };
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{config::*, job::*},
     shared::{
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
         historical::ProcessingConfig,
     },
 };
 use serde_json::json;
 use std::path::{Path, PathBuf};
-fn error(s: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(s.into())
+fn error(s: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(s.into())
 }
 fn case(label: &str) -> Result<(&str, &str, &str, &str, &str)> {
     let (profile, symbol) = label
@@ -108,7 +108,7 @@ pub fn template(label: impl AsRef<str>) -> Result<ProcessingJob> {
             "start": "1970-01-01T00:00:00Z",
             "end": "1970-01-02T00:00:00Z"
         },
-        "instrument_namespace": "marketforge-profile-unit-v1",
+        "instrument_namespace": "finthesis-profile-unit-v1",
         "instruments": [entry],
         "jobs": [{
             "operation": "normalize",

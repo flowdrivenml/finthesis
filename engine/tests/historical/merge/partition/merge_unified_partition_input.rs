@@ -1,7 +1,7 @@
 #![cfg(feature = "historical")]
 use crate::publication::depth_publication;
 use crate::publication::trade_publication;
-use marketforge_engine::historical::merge::{
+use finthesis_engine::historical::merge::{
     MergePartition, build_depth_inventory, build_trade_inventory, depth_task_intervals,
     plan_partition_inputs, plan_unified_partition_inputs, trade_task_intervals,
 };

@@ -5,7 +5,7 @@ mod control;
 mod sbe;
 pub use classify::{Frame, Hit, JsonHeader, Metadata};
 pub use control::State;
-use marketforge_exchanges::{Catalog, Encoding, Exchange, Market, Subscription};
+use finthesis_exchanges::{Catalog, Encoding, Exchange, Market, Subscription};
 pub use sbe::{Exponents, Timestamps};
 use serde_json::{Value, json};
 use std::{marker::PhantomData, time::Duration};

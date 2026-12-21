@@ -13,16 +13,16 @@ Rankings publish an immutable view of eligible retained observations under a nam
 Create a policy and open it in Neovim.
 
 ```bash
-mf markets rank new activity
+ft markets rank new activity
 nvim data/.config/markets/rankings/activity.toml
 ```
 
 Replace the template with the [minimal turnover example](../../reference/configuration/markets.md#complete-examples). It selects the same Bybit BTCUSDT spot instrument as the discovery and refresh guides and compares its native USDT turnover. To compare a broader currency universe, choose the explicit automatic or manual conversion example and make sure its references are available.
 
 ```bash
-mf markets rank validate activity
-mf markets rank build activity --testing
-mf --json markets rank list --testing
+ft markets rank validate activity
+ft markets rank build activity --testing
+ft --json markets rank list --testing
 ```
 
 Build reads retained observations and writes a published snapshot. Use fresh observations from the [matching refresh](market-statistics.md#refresh-a-synchronized-selection). Policy validation checks local fields. Build additionally checks catalogue membership, observation evidence and eligibility. A broad policy requires recent full-scope certification unless partial coverage is allowed. An explicit instrument list keeps this example narrow without relaxing data-quality checks.
@@ -32,28 +32,28 @@ Build reads retained observations and writes a published snapshot. Use fresh obs
 Use the [grouped-volume example](../../reference/configuration/markets.md#complete-examples) in a separate policy named `base_activity`. That example selects BTCUSDT and ETHUSDT. Repeat synchronization and refresh for ETHUSDT before building so both groups have observations.
 
 ```bash
-mf markets sync --exchange bybit --market spot --instrument ETHUSDT --testing
-mf markets refresh --exchange bybit --market spot --instrument ETHUSDT --testing
-mf markets rank new base_activity
+ft markets sync --exchange bybit --market spot --instrument ETHUSDT --testing
+ft markets refresh --exchange bybit --market spot --instrument ETHUSDT --testing
+ft markets rank new base_activity
 nvim data/.config/markets/rankings/base_activity.toml
-mf markets rank validate base_activity
-mf markets rank build base_activity --testing
-mf markets rank show base_activity --testing --base-asset ETH
+ft markets rank validate base_activity
+ft markets rank build base_activity --testing
+ft markets rank show base_activity --testing --base-asset ETH
 ```
 
 ## Inspect a pinned result
 
 ```bash
-mf markets rank show activity --testing --excluded --all
-mf markets rank show activity --testing --instrument-type perpetual --quote-asset USDT
-mf --json markets rank show activity --testing
+ft markets rank show activity --testing --excluded --all
+ft markets rank show activity --testing --instrument-type perpetual --quote-asset USDT
+ft --json markets rank show activity --testing
 ```
 
 A name resolves the latest published snapshot by creation time then UUID, both descending. The JSON inventory includes UUIDs even when the narrow terminal table omits them. Use a returned `SNAPSHOT_UUID` to pin one publication; replace that placeholder in commands. Name resolution applies no age/partial-universe cutoff, so inspect creation time and coverage rather than assuming latest means fresh.
 
 ```bash
-mf markets rank show SNAPSHOT_UUID --testing --conversion 1
-mf markets rank show SNAPSHOT_UUID --testing --base-asset ETH --match 'ETH*'
+ft markets rank show SNAPSHOT_UUID --testing --conversion 1
+ft markets rank show SNAPSHOT_UUID --testing --base-asset ETH --match 'ETH*'
 ```
 
 `--conversion` accepts a stored full instrument reference or unique storage position. It exposes native amount, rate, path, timestamps and source observations; volume snapshots expose derivation evidence. Human `show` defaults to at most 50 included rows and grouped exclusion reasons; `--excluded` adds excluded rows and `--all` removes row limits. JSON always returns all matching entries and evidence, regardless of human row limit. Filters preserve original positions/group ranks and do not rebuild the snapshot.
@@ -81,8 +81,8 @@ New snapshots freeze the policy document and hash, algorithm, observation and co
 After a suitable metadata sync and with standard `turnover.toml`/`volume.toml` policies already installed:
 
 ```bash
-mf markets rank update turnover --testing
-mf markets rank update --testing
+ft markets rank update turnover --testing
+ft markets rank update --testing
 ```
 
 Unlike `build`, `update` performs one global statistics refresh, then publishes the named standard policy or both independently, pinned to that refresh. It accepts only `turnover` and `volume`, not custom names, and does not create missing policy files or synchronize metadata. A partial refresh/build can produce nonzero status even if one snapshot was published. Inspect each result; no automatic rollback of the other successful publication is implied.

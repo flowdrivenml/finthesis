@@ -8,7 +8,7 @@ use arrow_array::{
 use parquet::{arrow::ArrowWriter, file::properties::WriterProperties};
 use serde_json::json;
 
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         job::{MergeParquetConfig, MergeTimeRange, MergeTimelineOrdering, ProcessingJob},
         merge::{
@@ -435,13 +435,13 @@ pub fn create_with_omitted_trades(
 pub fn prepared_binding(
     directory: &Path,
     manifest: &PhysicalMergeManifest,
-) -> marketforge_engine::historical::job::PreparedConversionPublication {
-    use marketforge_engine::historical::job::{
+) -> finthesis_engine::historical::job::PreparedConversionPublication {
+    use finthesis_engine::historical::job::{
         ConversionNormalizationEvidence, ConversionStreamKind, PreparedConversionPublication,
         PreparedConversionStream,
     };
-    use marketforge_engine::historical::normalize::manifest::write_publication_checksums;
-    use marketforge_engine::shared::domain::instrument::{Currency, InstrumentIdentity};
+    use finthesis_engine::historical::normalize::manifest::write_publication_checksums;
+    use finthesis_engine::shared::domain::instrument::{Currency, InstrumentIdentity};
 
     write_publication_checksums(
         directory,
@@ -470,7 +470,7 @@ pub fn prepared_binding(
                 identity: InstrumentIdentity {
                     exchange: stream.exchange.clone(),
                     symbol: stream.symbol.clone(),
-                    instrument_kind: marketforge_engine::historical::job::InstrumentKind::Spot,
+                    instrument_kind: finthesis_engine::historical::job::InstrumentKind::Spot,
                     contract_kind: None,
                 },
                 base_currency: Currency::new(*base).unwrap(),

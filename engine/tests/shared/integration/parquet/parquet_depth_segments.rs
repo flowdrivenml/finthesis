@@ -6,7 +6,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-use marketforge_engine::{
+use finthesis_engine::{
     shared::domain::book::BookSegment,
     shared::persistence::parquet::{
         DepthSegmentManifest, read_depth_segments, write_depth_segments,
@@ -19,7 +19,7 @@ fn temp_directory() -> PathBuf {
     let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
 
     let path = std::env::temp_dir().join(format!(
-        "marketforge-depth-segments-{}-{id}",
+        "finthesis-depth-segments-{}-{id}",
         std::process::id()
     ));
 

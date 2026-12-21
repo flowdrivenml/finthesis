@@ -14,7 +14,7 @@ It works without the scientific packages.
 
 To try the [project notebook](../examples/notebooks/research_project.ipynb),
 use a disposable checkout with the [Lab environment](getting-started.md).
-Run `mf research init liquidity` at its root. With a fresh, unused
+Run `ft research init liquidity` at its root. With a fresh, unused
 `example` directory name, prepare the synthetic publication from that root.
 
 ```python
@@ -152,7 +152,7 @@ can shift entries between pages.
 Listing reads bounded manifests without hashing artifacts or source
 data. Use `inspect(project, summary.run_id)` to verify a run again from
 disk, including all saved artifacts. The [CLI](getting-started.md#find-a-saved-result)
-offers the same operations with version 1 JSON via `mf --json`.
+offers the same operations with version 1 JSON via `ft --json`.
 
 ## MarketData
 

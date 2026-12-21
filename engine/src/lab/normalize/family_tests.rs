@@ -1,5 +1,6 @@
 //! Isolated forward reader/routing tests. Never invoke a worker or writer.
 use super::*;
+use crate::historical::config::wire;
 use crate::historical::config::{
     InstrumentSelection, PreparedBatch, selection_test_support as support,
 };
@@ -25,7 +26,7 @@ fn route_sources(
         .unwrap();
     }
     for task in &mut job.tasks {
-        let priority = task.raw_schema["marketforge_source"]["source_priority"]
+        let priority = task.raw_schema[wire::SOURCE]["source_priority"]
             .as_u64()
             .unwrap();
         task.input_path = temp.path().join(format!("{priority}.csv"));
@@ -181,7 +182,7 @@ fn one_mixed_decode_and_bounded_queues_replace_per_symbol_archive_reads() {
     let limited = route(&group, &Quota::new(1), &support::runtime_in(temp.path()));
     assert!(matches!(
         limited.failure,
-        Some((_, MarketForgeError::ResourceLimit(_)))
+        Some((_, FinThesisError::ResourceLimit(_)))
     ));
     assert!(limited.inputs.is_empty());
 }

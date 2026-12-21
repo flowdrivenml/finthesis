@@ -3,7 +3,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn invoke(data: &[u8], success: bool) -> Value {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_marketforge-spectra"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_finthesis-spectra"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -79,7 +79,7 @@ fn reject_invalid_contract_or_tail_without_output() {
 
 #[test]
 fn help_is_independent_of_stdin() {
-    let output = Command::new(env!("CARGO_BIN_EXE_marketforge-spectra"))
+    let output = Command::new(env!("CARGO_BIN_EXE_finthesis-spectra"))
         .arg("--help")
         .output()
         .unwrap();
@@ -87,7 +87,7 @@ fn help_is_independent_of_stdin() {
     assert!(
         String::from_utf8(output.stdout)
             .unwrap()
-            .contains("marketforge-spectra")
+            .contains("finthesis-spectra")
     );
 }
 

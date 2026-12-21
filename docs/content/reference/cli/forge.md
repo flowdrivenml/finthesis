@@ -3,13 +3,13 @@
 # Forge workspace commands
 
 ```bash
-mf tui
+ft tui
 ```
 
 Use the testing registry only when you intend to inspect or change that separate environment.
 
 ```bash
-mf tui --testing
+ft tui --testing
 ```
 
 The Textual workspace starts in the selected Forge project. It requires interactive stdin, stdout and stderr, and rejects global `--json`. Production is the default. Use `--production` to select it explicitly or `--testing` to select testing. Operations launched inside the UI use the selected verified registry and can write the same managed data and registry state as their CLI counterparts. See [Forge workspace](../../workflows/forge-tui.md) for screens and interaction. [CLI index](index.md)

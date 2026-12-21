@@ -15,7 +15,7 @@ use parquet::{
 
 use crate::{
     historical::job::MergeParquetConfig,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use {
@@ -512,8 +512,8 @@ fn count_event_kinds(batch: &RecordBatch, mode: UnifiedMergeMode) -> Result<(u64
     }
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

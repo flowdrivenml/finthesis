@@ -6,6 +6,7 @@ set -Eeuo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 cd -- "$root"
 source "$root/scripts/install/common.sh"
+source "$root/scripts/install/studio.sh"
 
 mode=runtime
 environment=production
@@ -14,8 +15,13 @@ skip_market_init=false
 for option in "$@"; do
   case "$option" in
   --dev)
+    [[ $mode != minimal ]] || fail "--minimal and --dev cannot be combined."
     mode=dev
     environment=testing
+    ;;
+  --minimal)
+    [[ $mode != dev ]] || fail "--minimal and --dev cannot be combined."
+    mode=minimal
     ;;
   --dry-run) dry_run=true ;;
   --skip-market-init) skip_market_init=true ;;
@@ -65,8 +71,12 @@ printf '  Verified %s\n' "$neovim_version"
 
 stage "Forge and CLI"
 install_forge
-configure_forge
 check_launchers
+if [[ $mode != minimal ]]; then
+  stage "FinThesis Studio and Research"
+  build_studio
+fi
+configure_forge
 
 stage "Managed Engine"
 install_engines

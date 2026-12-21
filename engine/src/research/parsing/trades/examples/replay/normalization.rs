@@ -1,7 +1,7 @@
 //! Additional assertions against the independently checked native fields.
 use super::*;
-use marketforge_numerical::DecimalDecoder;
-use marketforge_subscription::{Bitget, GateIo, Plan};
+use finthesis_numerical::DecimalDecoder;
+use finthesis_subscription::{Bitget, GateIo, Plan};
 use normalize::{
     Contract, Converted, Denomination::*, Destination, Exchange, Instrument, Native, Settings, Side,
 };
@@ -173,7 +173,7 @@ pub(super) fn verify(
         let separated = input.normalize().unwrap();
         let direct = fused(b).unwrap();
         if x["request"]["ws"].is_string() {
-            use marketforge_subscription::{Binance, Bybit, Okx};
+            use finthesis_subscription::{Binance, Bybit, Okx};
             use normalize::{Packet, binary_selected, text};
             let bindings = [Settings::new(route, spec, p, Native(q)).unwrap()];
             let inspected = if let Some(plan) = bit {

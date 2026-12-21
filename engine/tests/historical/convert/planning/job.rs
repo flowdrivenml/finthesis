@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::conversion_fixture::canonical_job;
-use marketforge_engine::historical::job::{
+use finthesis_engine::historical::job::{
     ConversionPathPolicy, ConversionPriceSource, ConvertOperation, InstrumentKind, load_convert_job,
 };
 
@@ -12,13 +12,11 @@ fn production_loader_reads_canonical_combined_job() {
     assert_eq!(job.operation, ConvertOperation::Convert);
     assert_eq!(
         job.input_merge,
-        PathBuf::from("/home/pasha/projects/marketforge/data/datasets/merged/2079541492669036539")
+        PathBuf::from("/home/pasha/projects/finthesis/data/datasets/merged/2079541492669036539")
     );
     assert_eq!(
         job.output.dataset_path,
-        PathBuf::from(
-            "/home/pasha/projects/marketforge/data/datasets/converted/265083950276773788"
-        )
+        PathBuf::from("/home/pasha/projects/finthesis/data/datasets/converted/265083950276773788")
     );
     assert_eq!(job.schema_version, 1);
     assert_eq!(job.source.merge_job_id, 2079541492669036539);

@@ -10,18 +10,18 @@ use std::{
 pub fn resolve(explicit: Option<&Path>, invocation: &Path) -> io::Result<PathBuf> {
     let root = if let Some(path) = explicit {
         invocation.join(path).canonicalize()?
-    } else if let Some(path) = env::var_os("MARKETFORGE_PROJECT_ROOT") {
+    } else if let Some(path) = env::var_os("FINTHESIS_PROJECT_ROOT") {
         if path.to_string_lossy().trim().is_empty() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "MARKETFORGE_PROJECT_ROOT must not be empty",
+                "FINTHESIS_PROJECT_ROOT must not be empty",
             ));
         }
         let root = invocation.join(path).canonicalize()?;
         if !is_workspace(&root) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("invalid MarketForge workspace: {}", root.display()),
+                format!("invalid FinThesis workspace: {}", root.display()),
             ));
         }
         root

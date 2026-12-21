@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use csv::ByteRecord;
 
-use marketforge_engine::{
+use finthesis_engine::{
     shared::domain::canonical::Trade,
-    shared::error::MarketForgeError,
+    shared::error::FinThesisError,
     shared::formats::trades::{
         IdentityDecision, InstrumentMatcher, TradeContext, TradeProcessor, resolve_trade_headers,
     },
@@ -45,7 +45,7 @@ fn configuration_key(task: &WorkTask) -> String {
 
 pub(super) fn discover_trade_tasks() -> BTreeMap<String, WorkTask> {
     use crate::support::{fixtures::workload, runtime::TestRun};
-    use marketforge_engine::historical::job::ContentType;
+    use finthesis_engine::historical::job::ContentType;
 
     let mut batch = workload().expect("load prepared normalization fixture");
 
@@ -157,7 +157,7 @@ fn normalize_real_trade_archives() {
     let expected_configurations = tasks.len();
 
     println!("\n{}", "=".repeat(100));
-    println!("MARKETFORGE — REAL TRADE ARCHIVE NORMALIZATION");
+    println!("FINTHESIS — REAL TRADE ARCHIVE NORMALIZATION");
     println!("{}", "=".repeat(100));
 
     println!("Configurations discovered : {}", tasks.len());
@@ -333,7 +333,7 @@ fn process_sample(task: &WorkTask) -> Result<usize, String> {
             // Read actual CSV headers when present.
             let actual_headers = if has_headers {
                 Some(decoder.headers().map_err(|error| {
-                    MarketForgeError::InvalidConfiguration(format!("CSV header error: {error}"))
+                    FinThesisError::InvalidConfiguration(format!("CSV header error: {error}"))
                 })?)
             } else {
                 None
@@ -357,7 +357,7 @@ fn process_sample(task: &WorkTask) -> Result<usize, String> {
 
             for record in decoder.records().take(MAX_PREFIX_RECORDS) {
                 let record = record.map_err(|error| {
-                    MarketForgeError::InvalidCanonical(format!("CSV record error: {error}"))
+                    FinThesisError::InvalidCanonical(format!("CSV record error: {error}"))
                 })?;
 
                 // Check instrument identity before normalization.

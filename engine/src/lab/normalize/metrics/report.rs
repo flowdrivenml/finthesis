@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{
     historical::job::WorkTask,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 // -----------------------------------------------------------------------------
 // Live task metrics
@@ -114,7 +114,7 @@ impl ProcessingMetricsReport {
             .iter()
             .any(|existing| existing.task_id == task.task_id)
         {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "duplicate task metrics report: {}",
                 task.task_id
             )));

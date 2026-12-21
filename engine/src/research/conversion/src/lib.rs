@@ -2,8 +2,8 @@
 #[cfg(feature = "causal")]
 pub mod causal;
 
-use marketforge_numerical::Decimal;
-pub use marketforge_sdk::numerical::Denomination;
+use finthesis_numerical::Decimal;
+pub use finthesis_sdk::numerical::Denomination;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ConversionError;

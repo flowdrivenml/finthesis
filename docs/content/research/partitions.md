@@ -25,10 +25,10 @@ Use `part.row_groups()` for per-file group rows and recorded compressed column-c
 ## CLI and Forge workspace
 
 ```bash
-mf datasets partitions --publication-id PUBLICATION_ID --testing
-mf datasets partitions --publication-id PUBLICATION_ID --partition PARTITION --row-groups --testing
-mf datasets schema --publication-id PUBLICATION_ID --partition PARTITION --testing
-mf datasets head --publication-id PUBLICATION_ID --partition PARTITION --row-group 0 --data-type trades --limit 20 --testing
+ft datasets partitions --publication-id PUBLICATION_ID --testing
+ft datasets partitions --publication-id PUBLICATION_ID --partition PARTITION --row-groups --testing
+ft datasets schema --publication-id PUBLICATION_ID --partition PARTITION --testing
+ft datasets head --publication-id PUBLICATION_ID --partition PARTITION --row-group 0 --data-type trades --limit 20 --testing
 ```
 
 Replace the publication ID and locator with values from the preceding commands. For a converted output, substitute `--output-ref OUTPUT_REF` for `--publication-id`. A registered primary-file ID can also be passed positionally. In the Forge workspace, use **Physical partitions** on a publication or indexed conversion, then select a row to open its schema, groups, or preview controls.

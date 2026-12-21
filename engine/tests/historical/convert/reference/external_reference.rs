@@ -1,11 +1,11 @@
-use marketforge_engine::historical::convert::reference::ExternalReferencePosition;
+use finthesis_engine::historical::convert::reference::ExternalReferencePosition;
 
 use {
-    marketforge_engine::historical::convert::reference::ExternalReferenceCursor,
-    marketforge_engine::historical::convert::reference::ReferenceKey,
-    marketforge_engine::historical::convert::reference::ReferenceState,
-    marketforge_engine::historical::convert::reference::ReferenceUnavailable,
-    marketforge_engine::historical::merge::{PhysicalMergeManifest, UnifiedMergeMode},
+    finthesis_engine::historical::convert::reference::ExternalReferenceCursor,
+    finthesis_engine::historical::convert::reference::ReferenceKey,
+    finthesis_engine::historical::convert::reference::ReferenceState,
+    finthesis_engine::historical::convert::reference::ReferenceUnavailable,
+    finthesis_engine::historical::merge::{PhysicalMergeManifest, UnifiedMergeMode},
 };
 
 const MAX_STALENESS_NS: u64 = 5_000_000_000;
@@ -22,7 +22,7 @@ fn state_snapshot(
     String,
     u64,
     ReferenceKey,
-    marketforge_engine::historical::convert::ConversionDecimal,
+    finthesis_engine::historical::convert::ConversionDecimal,
 )> {
     let mut observations = state
         .observations()
@@ -316,7 +316,7 @@ fn prints_external_reference_summary() {
 
     println!();
     println!("{}", "=".repeat(85));
-    println!("MARKETFORGE — EXTERNAL TRADE REFERENCES");
+    println!("FINTHESIS — EXTERNAL TRADE REFERENCES");
     println!("{}", "=".repeat(85));
 
     println!("Reference streams : {}", state.len());

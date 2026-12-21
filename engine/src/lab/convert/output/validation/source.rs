@@ -13,7 +13,7 @@ use std::{
 use {
     crate::historical::convert::execution::CONVERSION_READ_BATCH_SIZE,
     crate::historical::convert::execution::PhysicalConversionReader,
-    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::MarketForgeError,
+    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -494,8 +494,8 @@ pub fn validate_source_preservation_with_progress(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

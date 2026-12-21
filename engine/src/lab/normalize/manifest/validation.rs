@@ -1,7 +1,7 @@
 use super::DatasetManifest;
 use crate::{
     historical::job::ContentType,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use std::collections::HashSet;
 impl<M: std::borrow::Borrow<crate::historical::normalize::metrics::ProcessingMetricsReport>>
@@ -16,11 +16,11 @@ impl<M: std::borrow::Borrow<crate::historical::normalize::metrics::ProcessingMet
             .map(|task| (task.task_id, task))
             .collect();
         if reports.len() != processing_metrics.tasks.len() {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "duplicate source metrics".into(),
             ));
         }
-        let invalid = |s: &str| MarketForgeError::InvalidConfiguration(s.into());
+        let invalid = |s: &str| FinThesisError::InvalidConfiguration(s.into());
         if self.streams.is_empty() {
             if self.files.iter().any(|f| f.path.starts_with("streams/")) {
                 return Err(invalid("stream files require ownership metadata"));

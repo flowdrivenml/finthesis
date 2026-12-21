@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use {
     crate::historical::normalize::executor::commit_dataset,
     crate::historical::normalize::executor::prepare_staging_path,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 // -----------------------------------------------------------------------------
@@ -23,13 +23,13 @@ impl MergeCommitPaths {
         }
 
         let parent = dataset_path.parent().ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "merge dataset path has no parent directory".to_owned(),
             )
         })?;
 
         let name = dataset_path.file_name().ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("merge dataset path has no filename".to_owned())
+            FinThesisError::InvalidConfiguration("merge dataset path has no filename".to_owned())
         })?;
 
         let staging_path = parent.join(format!(".{}.staging-{job_id}", name.to_string_lossy(),));
@@ -61,5 +61,5 @@ impl MergeCommitPaths {
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

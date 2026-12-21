@@ -5,10 +5,10 @@ Inspect configuration, initialize workspace services, migrate and back up or res
 
 ## Synopsis and arguments
 
-### `mf init`
+### `ft init`
 
 ```text
-mf init [-h] [--testing | --production] [--silent]
+ft init [-h] [--testing | --production] [--silent]
 ```
 
 | Argument or option | Parser contract |
@@ -16,10 +16,10 @@ mf init [-h] [--testing | --production] [--silent]
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `--silent` | Default `false`. |
 
-### `mf doctor`
+### `ft doctor`
 
 ```text
-mf doctor [-h] [--testing | --production]
+ft doctor [-h] [--testing | --production]
 ```
 
 | Argument or option | Parser contract |
@@ -53,10 +53,10 @@ Invalid CLI usage exits 2. The default environment is production. Use
 `--testing` to inspect the testing registry explicitly.
 
 ```bash
-mf doctor
-mf doctor --testing
-mf --json doctor
-mf --json doctor --testing
+ft doctor
+ft doctor --testing
+ft --json doctor
+ft --json doctor --testing
 ```
 
 JSON retains `checked_at`, Python and database fields, migration lists,
@@ -70,16 +70,16 @@ Review [Forge application settings](../configuration/application.md),
 [database prerequisites](../../getting-started/installation.md#select-a-sqlite-registry),
 and [managed Engine setup](engine.md) as directed by the report.
 
-### `mf config show`
+### `ft config show`
 
 ```text
-mf config show [-h]
+ft config show [-h]
 ```
 
-### `mf database backup`
+### `ft database backup`
 
 ```text
-mf database backup [-h] --testing backup_path
+ft database backup [-h] --testing backup_path
 ```
 
 | Argument or option | Parser contract |
@@ -87,10 +87,10 @@ mf database backup [-h] --testing backup_path
 | `--testing` | Required. |
 | `backup_path` | Required. New backup directory or existing verified backup for restore. |
 
-### `mf database restore`
+### `ft database restore`
 
 ```text
-mf database restore [-h] --testing --destination DESTINATION
+ft database restore [-h] --testing --destination DESTINATION
                                     --disposable-testing
                                     backup_path
 ```
@@ -99,23 +99,23 @@ mf database restore [-h] --testing --destination DESTINATION
 | --- | --- |
 | `--testing` | Required. |
 | `backup_path` | Required. New backup directory or existing verified backup for restore. |
-| `--destination` | Required. Fresh marketforge_restore_<hex> disposable database only. |
+| `--destination` | Required. Fresh finthesis_restore_<hex> disposable database only. |
 | `--disposable-testing` | Required. |
 
-### `mf database migrate`
+### `ft database migrate`
 
 ```text
-mf database migrate [-h] (--production | --testing)
+ft database migrate [-h] (--production | --testing)
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `--testing`, `--production` | Choose exactly one environment. |
 
-### `mf database status`
+### `ft database status`
 
 ```text
-mf database status [-h] [--testing | --production]
+ft database status [-h] [--testing | --production]
 ```
 
 Status reports missing schemas even when migration history is current. The success message requires an initialized registry, all required schemas and no pending migrations.
@@ -133,7 +133,7 @@ FinThesis supports selecting a configuration file explicitly through the global 
 For example:
 
 ```bash
-mf --config ./workspace-settings.toml config show
+ft --config ./workspace-settings.toml config show
 ```
 
 This loads the application settings from:
@@ -161,7 +161,7 @@ Instead of repeatedly editing one file, you can keep separate application config
 You can inspect the selected configuration in JSON:
 
 ```bash
-mf --config ./workspace-settings.toml --json config show
+ft --config ./workspace-settings.toml --json config show
 ```
 
 The result includes the selected public settings and their resolved paths.
@@ -177,7 +177,7 @@ It does not select an acquisition recipe.
 For example:
 
 ```bash
-mf acquisition map bybit-btc-20261027 --testing
+ft acquisition map bybit-btc-20261027 --testing
 ```
 
 uses a named acquisition recipe.
@@ -185,7 +185,7 @@ uses a named acquisition recipe.
 Meanwhile:
 
 ```bash
-mf --config ./workspace-settings.toml \
+ft --config ./workspace-settings.toml \
     acquisition map bybit-btc-20261027 \
     --testing
 ```
@@ -204,27 +204,27 @@ These are two different configuration responsibilities.
 
 ### Registry files
 
-Forge opens the SQLite registry under `data/database/` in the selected workspace. Production uses `marketforge.sqlite3`. Testing uses `marketforge_test.sqlite3`. Neither requires a password. Check the [file selection rules](../../getting-started/installation.md#select-a-sqlite-registry) before applying changes.
+Forge opens the SQLite registry under `data/database/` in the selected workspace. On fresh installs, Production uses `finthesis.sqlite3`. Testing uses `finthesis_test.sqlite3`. Neither requires a password. Check the [file selection rules](../../getting-started/installation.md#select-a-sqlite-registry) before applying changes.
 
 ### Database identity protection
 
-A testing operation expects the file `marketforge_test.sqlite3`, an internal purpose of `testing` and a valid registry UUID. Production expects the production filename and purpose. The UUID distinguishes two registries even when they have the same purpose and contain the same numeric dataset IDs. A run pinned to one registry cannot simply resume against another.
+A testing operation expects the file `finthesis_test.sqlite3` or its recognized legacy filename, an internal purpose of `testing` and a valid registry UUID. Production expects the production filename and purpose. The UUID distinguishes two registries even when they have the same purpose and contain the same numeric dataset IDs. A run pinned to one registry cannot simply resume against another.
 
 The [file selection checks](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/connection.py) reject a symlink at the registry or its parent, an unexpected filename and a file with multiple hard links. Keep a dedicated registry file for each environment.
 
 ## Check the Database Status
 
-Run `mf database status --testing` before using a new checkout. For structured output, place `--json` before the command family.
+Run `ft database status --testing` before using a new checkout. For structured output, place `--json` before the command family.
 
 ```bash
-mf --json database status --testing
+ft --json database status --testing
 ```
 
 ### What does the status command check?
 
 | Field | Interpretation |
 | --- | --- |
-| `database`, `environment` | Selected name and requested environment. For testing these are `marketforge_test` and `testing`. |
+| `database`, `environment` | Selected name and requested environment. For testing these are `finthesis_test` and `testing`. |
 | `initialized` | Whether Forge recognized registry metadata and identity. Check the other fields before starting work. |
 | `database_id`, `purpose` | Registry UUID and purpose. Both are null for a missing file. |
 | `applied`, `pending` | Ordered core migration versions already recorded and still required by this checkout. |
@@ -248,10 +248,10 @@ A migration is a numbered SQL file that advances the registry schema. Version nu
 
 ### Apply pending migrations
 
-Choose exactly one environment. The following command updates the testing registry. Use `mf database migrate --production` only when you intend to change production.
+Choose exactly one environment. The following command updates the testing registry. Use `ft database migrate --production` only when you intend to change production.
 
 ```bash
-mf database migrate --testing
+ft database migrate --testing
 ```
 
 Forge can create the registry directory and file. It starts an immediate SQLite transaction, initializes metadata for an empty database and verifies the identity and applied history. It applies pending files in order and checks expected objects and foreign keys before committing. It then requests write-ahead logging. If that last step fails, inspect the database again before retrying because the schema transaction may already have committed.
@@ -267,15 +267,15 @@ The migration report distinguishes newly applied versions from those previously 
 ### Verify the migration result
 
 ```bash
-mf database status --testing
-mf doctor --testing
+ft database status --testing
+ft doctor --testing
 ```
 
 Confirm the intended purpose, a populated identity, no pending migrations and no missing objects. Doctor also checks environment prerequisites outside the registry. A current registry says nothing about market catalogue coverage or the presence of referenced Parquet files.
 
 ### When should I run migrations?
 
-Migrate when preparing a workspace manually or when a new checkout requires additional versions. The standard installer already performs this stage. Use `mf init` separately when you intend to collect and enrich market metadata and refresh rankings.
+Migrate when preparing a workspace manually or when a new checkout requires additional versions. The standard installer already performs this stage. Use `ft init` separately when you intend to collect and enrich market metadata and refresh rankings.
 
 ---
 
@@ -286,7 +286,7 @@ Migrate when preparing a workspace manually or when a new checkout requires addi
 FinThesis provides a command that performs several setup and market-information tasks together:
 
 ```bash
-mf init --testing
+ft init --testing
 ```
 
 This is more than a database initialization command.
@@ -337,7 +337,7 @@ It requires access to the supported provider endpoints involved in that collecti
 
 It may also take longer than a simple database migration because it performs multiple operations.
 
-**Do not use `mf init` when you only need to inspect the configuration or apply database migrations.**
+**Do not use `ft init` when you only need to inspect the configuration or apply database migrations.**
 
 Use the narrower command for the task you actually need.
 
@@ -352,7 +352,7 @@ If you want to download BTCUSDT trades and order-book archives, use the acquisit
 For example:
 
 ```bash
-mf acquisition download bybit-btc-20261027 --testing
+ft acquisition download bybit-btc-20261027 --testing
 ```
 
 This assumes the named acquisition recipe already exists.
@@ -411,7 +411,7 @@ A repeated run may collect newer market observations and publish new ranking sna
 
 It is not necessarily a no-op.
 
-If only the database schema needs updating, use `mf database migrate --production` or `mf database migrate --testing`.
+If only the database schema needs updating, use `ft database migrate --production` or `ft database migrate --testing`.
 
 If only a particular market needs a metadata refresh, inspect the supported market-management commands rather than assuming the full initialization workflow is necessary.
 
@@ -455,7 +455,7 @@ A disposable database is a separate database created for temporary or controlled
 For example:
 
 ```text
-marketforge_test
+finthesis_test
 ```
 
 may be your existing testing registry.
@@ -463,7 +463,7 @@ may be your existing testing registry.
 A restored copy might use a different name:
 
 ```text
-marketforge_restore_a1b2c3d4
+finthesis_restore_a1b2c3d4
 ```
 
 These are separate SQLite databases.
@@ -566,15 +566,15 @@ The relevant maintenance commands support global JSON output.
 For example:
 
 ```bash
-mf --json database status --testing
+ft --json database status --testing
 ```
 
 ```bash
-mf --json init --testing
+ft --json init --testing
 ```
 
 ```bash
-mf --json config show
+ft --json config show
 ```
 
 The global `--json` option must appear before the command name.
@@ -593,7 +593,7 @@ Remove private paths and sensitive configuration from logs before sharing them.
 
 ### The registry is uninitialized
 
-Confirm the project root and environment. Inspect file access and run `mf database status --testing` for the testing file. Only initialize it with `mf database migrate --testing` after confirming the destination. A fresh registry cannot reconstruct registrations from a different workspace.
+Confirm the project root and environment. Inspect file access and run `ft database status --testing` for the testing file. Only initialize it with `ft database migrate --testing` after confirming the destination. A fresh registry cannot reconstruct registrations from a different workspace.
 
 ### The testing database identity is rejected
 
@@ -602,7 +602,7 @@ Confirm the project root and environment. Inspect file access and run `mf databa
 Inspect:
 
 ```bash
-mf database status --testing
+ft database status --testing
 ```
 
 Confirm that the selected file belongs to the intended testing database.
@@ -616,13 +616,13 @@ Do not bypass the identity check by modifying database metadata manually.
 Run:
 
 ```bash
-mf database migrate --testing
+ft database migrate --testing
 ```
 
 Then inspect:
 
 ```bash
-mf database status --testing
+ft database status --testing
 ```
 
 ### A migration fails
@@ -644,7 +644,7 @@ Investigate the mismatch before retrying.
 Inspect the configured data root:
 
 ```bash
-mf config show
+ft config show
 ```
 
 Check the filesystem permissions and available space.
@@ -708,7 +708,7 @@ Use a new destination for a clean retry.
 Choose a fresh name such as:
 
 ```text
-marketforge_restore_a1b2c3d4
+finthesis_restore_a1b2c3d4
 ```
 
 The suffix must contain 8–32 lowercase hexadecimal characters.

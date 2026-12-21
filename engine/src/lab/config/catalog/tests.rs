@@ -1,5 +1,6 @@
 //! Configuration-only unified profile checks. No source archive access.
 use super::*;
+use crate::historical::config::wire;
 use tempfile::TempDir;
 const PROFILE: &str = include_str!(
     "../../../../../data/.config/engine/normalize/profiles/trades/binance.perpetual.linear.trades.toml"
@@ -199,7 +200,7 @@ fn native_trade_identity_contract_is_strict_and_fingerprinted() {
         );
         let catalog = load(&text).unwrap();
         assert_eq!(
-            catalog.get(id).unwrap().physical.raw_schema["marketforge_trade_identity"]["scope"],
+            catalog.get(id).unwrap().physical.raw_schema[wire::TRADE_IDENTITY]["scope"],
             scope
         );
         assert_ne!(
@@ -231,7 +232,7 @@ fn native_trade_identity_contract_is_strict_and_fingerprinted() {
             .get("bybit.spot.spot.trades")
             .unwrap()
             .physical
-            .raw_schema["marketforge_trade_identity"]["scope"],
+            .raw_schema[wire::TRADE_IDENTITY]["scope"],
         "source_local"
     );
     assert!(
@@ -240,7 +241,7 @@ fn native_trade_identity_contract_is_strict_and_fingerprinted() {
             .unwrap()
             .physical
             .raw_schema
-            .get("marketforge_trade_identity")
+            .get(wire::TRADE_IDENTITY)
             .is_none()
     );
 }

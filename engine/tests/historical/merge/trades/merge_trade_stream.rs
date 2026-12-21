@@ -1,5 +1,5 @@
 use crate::publication::trade_publication;
-use marketforge_engine::historical::merge::{TradeEventRef, TradeStream, build_trade_inventory};
+use finthesis_engine::historical::merge::{TradeEventRef, TradeStream, build_trade_inventory};
 
 fn assert_stream(range: Option<(i64, i64)>, expected: &[(u64, u64, i64)]) {
     let workspace = tempfile::tempdir().unwrap();

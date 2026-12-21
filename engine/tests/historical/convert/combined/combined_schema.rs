@@ -1,8 +1,8 @@
 use arrow_schema::DataType;
 
 use {
-    marketforge_engine::historical::convert::output::converted_combined_schema,
-    marketforge_engine::historical::merge::physical_combined_schema,
+    finthesis_engine::historical::convert::output::converted_combined_schema,
+    finthesis_engine::historical::merge::physical_combined_schema,
 };
 
 #[test]

@@ -10,7 +10,7 @@ use {
     crate::historical::convert::ConversionPlan,
     crate::historical::convert::reference::ExternalReferenceCursor,
     crate::historical::convert::reference::ReferenceState,
-    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::MarketForgeError,
+    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -176,8 +176,8 @@ pub fn build_depth_reference_checkpoints_with_progress(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

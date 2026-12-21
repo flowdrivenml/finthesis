@@ -1,5 +1,5 @@
 use crate::publication::depth_publication;
-use marketforge_engine::historical::merge::{build_depth_inventory, reconcile_depth_boundaries};
+use finthesis_engine::historical::merge::{build_depth_inventory, reconcile_depth_boundaries};
 
 #[test]
 fn builds_generated_depth_inventory() {

@@ -29,8 +29,8 @@ uv run --project forge --locked --group dev --group lab pytest -c forge/pyprojec
 To exercise the real converter with Forge-generated jobs and synthetic merge input, build the debug binary and opt in explicitly. These tests use temporary directories and substitute fixture discovery, so they exercise the process handoff and committed output without a database.
 
 ```bash
-cargo build --locked --manifest-path engine/Cargo.toml --features historical,monitor-tui --bin marketforge-convert
-MARKETFORGE_TEST_CONVERT_BINARY="$PWD/target/debug/marketforge-convert" \
+cargo build --locked --manifest-path engine/Cargo.toml --features historical,monitor-tui --bin finthesis-convert
+FINTHESIS_TEST_CONVERT_BINARY="$PWD/target/debug/finthesis-convert" \
   uv run --project forge --locked --group dev --group lab pytest -c forge/pyproject.toml \
   forge/tests/unit/historical/conversion/test_conversion.py -k forge_prepared_job_runs_in_real_engine
 ```
@@ -66,12 +66,12 @@ There is no checked-in CI workflow defining an additional required matrix in thi
 
 Registry operations can write real files. Follow the [testing registry setup](setup.md#set-up-the-testing-registry-when-needed) and inspect each fixture’s paths and cleanup policy. Use only a verified testing identity.
 
-The Forge workflow fixture requires `MARKETFORGE_FORGE_INTEGRATION=1`, a managed normalizer, historical runtime settings and profiles. Its ordinary cases use pytest temporary roots. The optional Databento BYOD case has external JSONL prerequisites and retains isolated output under `data/tests/historical/normalize/`. Other integration fixtures have their own cleanup scope. [Workflow fixture and tests](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/integration/forge_workflow/test_workflow.py) · [BYOD example](../examples/bring-your-own-data/databento/index.md)
+The Forge workflow fixture requires `FINTHESIS_FORGE_INTEGRATION=1`, a managed normalizer, historical runtime settings and profiles. Its ordinary cases use pytest temporary roots. The optional Databento BYOD case has external JSONL prerequisites and retains isolated output under `data/tests/historical/normalize/`. Other integration fixtures have their own cleanup scope. [Workflow fixture and tests](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/integration/forge_workflow/test_workflow.py) · [BYOD example](../examples/bring-your-own-data/databento/index.md)
 
 To run the synthetic trade/depth workflow case after setting up the guarded registry and normalizer:
 
 ```bash
-MARKETFORGE_FORGE_INTEGRATION=1 uv run --project forge --locked --group dev --group lab \
+FINTHESIS_FORGE_INTEGRATION=1 uv run --project forge --locked --group dev --group lab \
   pytest -c forge/pyproject.toml \
   forge/tests/integration/forge_workflow/test_workflow.py::test_trade_depth_registration_prepare_edit_execute_retry
 ```
@@ -104,20 +104,20 @@ cargo test --locked --manifest-path engine/Cargo.toml --features historical \
 To inspect a portable output directly, export the 12-row dashboard fixture into a temporary directory and run it with the managed historical converter.
 
 ```bash
-mf engine build convert
+ft engine build convert
 preview=$(mktemp -d)
-MARKETFORGE_CONVERSION_PREVIEW_DIR="$preview" \
+FINTHESIS_CONVERSION_PREVIEW_DIR="$preview" \
   cargo test --locked --manifest-path engine/Cargo.toml --features historical \
   --test historical_convert portable::export_conversion_dashboard_preview -- --ignored --exact
 job=$(find "$preview" -name job.json -print -quit)
-.bin/marketforge-convert --job "$job" --validate
-.bin/marketforge-convert --job "$job" --run
+.bin/finthesis-convert --job "$job" --validate
+.bin/finthesis-convert --job "$job" --run
 jq '{statistics, integrity}' "$(dirname "$job")/converted/manifest.json"
 ```
 
 Expect 12 physical rows, including one reconstruction record, with six identity, five converted and one unavailable valuation. Both `source_preservation` and `conversion_validation` pass. To inspect the monitor, use `--run --tui` in an interactive terminal with a fresh fixture destination.
 
-The optional recorded check requires the exact pinned Bybit publication. A relocated copy can be selected with `MARKETFORGE_RECORDED_CONVERT_INPUT`. The prefix case materializes 4,096 events, including causal reconstruction and reference prehistory. The ignored `publishes_canonical_recorded_conversion` test is the full recorded replay and requires space for the converted publication.
+The optional recorded check requires the exact pinned Bybit publication. A relocated copy can be selected with `FINTHESIS_RECORDED_CONVERT_INPUT`. The prefix case materializes 4,096 events, including causal reconstruction and reference prehistory. The ignored `publishes_canonical_recorded_conversion` test is the full recorded replay and requires space for the converted publication.
 
 ```bash
 cargo test --locked --manifest-path engine/Cargo.toml --features historical-real-tests \

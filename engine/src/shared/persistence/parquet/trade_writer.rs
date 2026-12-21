@@ -11,7 +11,7 @@ use parquet::{
 
 use crate::{
     shared::domain::canonical::Trade,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::persistence::config::ParquetResourceConfig,
 };
 
@@ -45,13 +45,13 @@ pub struct ParquetTradeWriter {
 impl ParquetTradeWriter {
     pub fn new(output_dir: impl AsRef<Path>, resources: ParquetResourceConfig) -> Result<Self> {
         if resources.row_group_target_bytes == 0 || resources.file_target_bytes == 0 {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "Parquet resource targets must be greater than zero".to_owned(),
             ));
         }
 
         if resources.file_target_bytes < resources.row_group_target_bytes {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "Parquet file target must be at least the row-group target".to_owned(),
             ));
         }
@@ -59,7 +59,7 @@ impl ParquetTradeWriter {
         let output_dir = output_dir.as_ref().to_path_buf();
 
         fs::create_dir_all(&output_dir).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to create Parquet output directory {}: {error}",
                 output_dir.display()
             ))
@@ -93,7 +93,7 @@ impl ParquetTradeWriter {
                 "stream output files",
                 limits.metric_entries,
                 self.next_file_index.checked_add(1).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration("file count overflow".into())
+                    FinThesisError::InvalidConfiguration("file count overflow".into())
                 })?,
                 "writer file creation",
             )?;
@@ -103,14 +103,14 @@ impl ParquetTradeWriter {
             .join(format!("part-{:06}.parquet", self.next_file_index));
 
         if path.exists() {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "Parquet output already exists: {}",
                 path.display()
             )));
         }
 
         let file = File::create(&path).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to create Parquet file {}: {error}",
                 path.display()
             ))
@@ -119,7 +119,7 @@ impl ParquetTradeWriter {
         let properties = WriterProperties::builder()
             .set_compression(Compression::ZSTD(ZstdLevel::try_new(3).map_err(
                 |error| {
-                    MarketForgeError::InvalidConfiguration(format!(
+                    FinThesisError::InvalidConfiguration(format!(
                         "invalid ZSTD compression level: {error}"
                     ))
                 },
@@ -128,7 +128,7 @@ impl ParquetTradeWriter {
 
         let writer =
             ArrowWriter::try_new(file, trade_schema(), Some(properties)).map_err(|error| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "failed to initialize Parquet writer: {error}"
                 ))
             })?;
@@ -157,13 +157,11 @@ impl ParquetTradeWriter {
         )?;
         let previous_row_groups = writer.flushed_row_groups().len();
         writer.write(&batch).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
-                "failed to write Parquet batch: {error}"
-            ))
+            FinThesisError::InvalidConfiguration(format!("failed to write Parquet batch: {error}"))
         })?;
 
         writer.flush().map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to flush Parquet row group: {error}"
             ))
         })?;
@@ -173,7 +171,7 @@ impl ParquetTradeWriter {
             .row_groups_written
             .checked_add((writer.flushed_row_groups().len() - previous_row_groups) as u64)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("Parquet row group counter overflow".into())
+                FinThesisError::InvalidConfiguration("Parquet row group counter overflow".into())
             })?;
         self.metrics.trades_written += batch.num_rows() as u64;
 
@@ -195,7 +193,7 @@ impl ParquetTradeWriter {
         };
 
         writer.close().map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to finalize Parquet file: {error}"
             ))
         })?;
@@ -221,13 +219,13 @@ impl ParquetTradeWriter {
     }
     fn ensure_writable(&self) -> Result<()> {
         if self.failed {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "Parquet writer is in a failed state".to_owned(),
             ));
         }
 
         if self.finished {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "Parquet writer has already been finalized".to_owned(),
             ));
         }
@@ -277,7 +275,7 @@ impl ParquetTradeWriter {
 
     pub fn finish(&mut self) -> Result<()> {
         if self.failed {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "cannot finalize a failed Parquet writer".to_owned(),
             ));
         }

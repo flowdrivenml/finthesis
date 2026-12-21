@@ -7,10 +7,10 @@ Discover, plan, download, inspect and edit managed acquisition recipes. [Workflo
 
 ## Synopsis and arguments
 
-### `mf acquisition plan`
+### `ft acquisition plan`
 
 ```text
-mf acquisition plan [-h] [--testing | --production] --cache-only
+ft acquisition plan [-h] [--testing | --production] --cache-only
                                     [--verify-local] [--limit LIMIT]
                                     configuration_name
 ```
@@ -23,54 +23,54 @@ mf acquisition plan [-h] [--testing | --production] --cache-only
 | `--verify-local` | Default `false`. Read-only integrity verification of the bounded plan sample. |
 | `--limit` | Default `100`.  Integer. |
 
-### `mf acquisition list`
+### `ft acquisition list`
 
 ```text
-mf acquisition list [-h]
+ft acquisition list [-h]
 ```
 
-### `mf acquisition sources`
+### `ft acquisition sources`
 
 ```text
-mf acquisition sources [-h]
+ft acquisition sources [-h]
 ```
 
 Lists adapter-supported instrument types, market categories, data types and scopes. The command reads adapter definitions locally. See [historical sources](../acquisition-sources.md) for discovery constraints.
 
-### `mf acquisition new`
+### `ft acquisition new`
 
 ```text
-mf acquisition new [-h] configuration_name
+ft acquisition new [-h] configuration_name
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `configuration_name` | Required. Saved configuration name, optionally ending in .toml. |
 
-### `mf acquisition edit`
+### `ft acquisition edit`
 
 ```text
-mf acquisition edit [-h] configuration_name
+ft acquisition edit [-h] configuration_name
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `configuration_name` | Required. Saved configuration name, optionally ending in .toml. |
 
-### `mf acquisition validate`
+### `ft acquisition validate`
 
 ```text
-mf acquisition validate [-h] configuration_name
+ft acquisition validate [-h] configuration_name
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `configuration_name` | Required. Saved configuration name, optionally ending in .toml. |
 
-### `mf acquisition map`
+### `ft acquisition map`
 
 ```text
-mf acquisition map [-h] [--testing | --production] [--refresh]
+ft acquisition map [-h] [--testing | --production] [--refresh]
                                    [--requests-per-second REQUESTS_PER_SECOND]
                                    [--silent]
                                    configuration_name
@@ -84,10 +84,10 @@ mf acquisition map [-h] [--testing | --production] [--refresh]
 | `--requests-per-second` | Optional. Number. Positive request rate override, capped by the adapter's upstream budget. |
 | `--silent` | Default `false`. Suppress progress; retain final results and failures. Global --json emits JSON results. |
 
-### `mf acquisition download`
+### `ft acquisition download`
 
 ```text
-mf acquisition download [-h] [--testing | --production] [--refresh]
+ft acquisition download [-h] [--testing | --production] [--refresh]
                                         [--requests-per-second REQUESTS_PER_SECOND]
                                         [--silent]
                                         configuration_name
@@ -121,8 +121,8 @@ The following table summarizes the exchange archive-acquisition commands.
 ### Configuration inventory and validation
 
 ```bash
-mf acquisition list
-mf acquisition validate getting_started
+ft acquisition list
+ft acquisition validate getting_started
 ```
 
 The inventory reads the managed TOML files locally and shows request counts and
@@ -145,17 +145,17 @@ Both `map` and `download` accept these options:
 Examples:
 
 ```bash
-mf acquisition map getting_started --testing --refresh
+ft acquisition map getting_started --testing --refresh
 ```
 
 ```bash
-mf acquisition download getting_started \
+ft acquisition download getting_started \
     --testing \
     --requests-per-second 0.5
 ```
 
 ```bash
-mf acquisition download getting_started \
+ft acquisition download getting_started \
     --testing \
     --silent
 ```
@@ -171,7 +171,7 @@ You can lower the requested rate using `--requests-per-second`.
 For example:
 
 ```bash
-mf acquisition map getting_started \
+ft acquisition map getting_started \
     --testing \
     --requests-per-second 0.5
 ```
@@ -191,7 +191,7 @@ See the [HTTP configuration reference](../configuration/acquisition.md#applicati
 The planning command uses:
 
 ```text
-mf acquisition plan NAME --testing --cache-only [--verify-local] [--limit N]
+ft acquisition plan NAME --testing --cache-only [--verify-local] [--limit N]
 ```
 
 | Option | Meaning |
@@ -210,11 +210,11 @@ Planning is a read-only inspection tool, not a saved download job or a complete 
 Use the global `--json` option when you need machine-readable results:
 
 ```bash
-mf --json acquisition map getting_started --testing
+ft --json acquisition map getting_started --testing
 ```
 
 ```bash
-mf --json acquisition download getting_started --testing
+ft --json acquisition download getting_started --testing
 ```
 
 The human output summarizes request outcomes, coverage evidence, and the retained
@@ -223,9 +223,9 @@ JSON continues to return configuration names. Validation JSON returns the
 structural result and parsed configuration.
 
 ```bash
-mf --json acquisition list
-mf --json acquisition validate getting_started
-mf --json runs report RUN_ID --testing
+ft --json acquisition list
+ft --json acquisition validate getting_started
+ft --json runs report RUN_ID --testing
 ```
 
 The `--json` option belongs before the command name.
@@ -328,10 +328,10 @@ archive outcomes. A partial acquisition remains a nonzero command outcome.
 Live progress is emitted separately from the final result.
 
 ```bash
-mf acquisition map getting_started --testing
-mf --json acquisition map getting_started --testing
-mf --json runs list --testing --operation acquisition --limit 10
-mf runs report RUN_ID --testing
+ft acquisition map getting_started --testing
+ft --json acquisition map getting_started --testing
+ft --json runs list --testing --operation acquisition --limit 10
+ft runs report RUN_ID --testing
 ```
 
 Use an actual ID from the acquisition result. The SQLite record, retained

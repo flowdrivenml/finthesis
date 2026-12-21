@@ -3,7 +3,7 @@
 use super::*;
 #[cfg(feature = "normalize")]
 mod socket;
-use marketforge_sdk::numerical::DecodeNumber;
+use finthesis_sdk::numerical::DecodeNumber;
 use serde::Deserialize;
 use serde::de::{MapAccess, SeqAccess, Visitor, value::MapAccessDeserializer};
 use serde_json::{from_slice, value::RawValue};

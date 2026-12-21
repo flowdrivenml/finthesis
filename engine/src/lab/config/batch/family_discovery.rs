@@ -2,6 +2,7 @@
 //! entries inherit only the explicitly asserted family specifications.
 use super::*;
 use crate::historical::config::CompiledProfile;
+use crate::historical::config::wire;
 use crate::shared::{
     historical::limits,
     io::{
@@ -14,7 +15,7 @@ use crate::shared::{
 /// mappings always win; allocation collisions are errors, never probing/renumbering.
 fn allocated_id(namespace: &str, instrument: &OfflineInstrument) -> Result<i64> {
     let hash = fingerprint(&json!([
-        "marketforge-concrete-id-sha256-62-v1",
+        wire::ALLOCATION_DOMAIN,
         namespace,
         identity(instrument)?
     ]))?;
@@ -97,7 +98,7 @@ pub(crate) fn filename_symbol(exchange: Exchange, name: &str) -> Option<String> 
     family_of(exchange, InstrumentKind::Future, symbol)?;
     Some(symbol.into())
 }
-fn csv_error(path: &Path, error: csv::Error) -> crate::shared::error::MarketForgeError {
+fn csv_error(path: &Path, error: csv::Error) -> crate::shared::error::FinThesisError {
     match error.into_kind() {
         csv::ErrorKind::Io(error) => limits::source_error(path.into(), error),
         error => invalid(format!(

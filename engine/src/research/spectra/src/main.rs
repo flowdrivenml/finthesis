@@ -1,5 +1,5 @@
 //! Bounded replay adapter. No market connections and no persistent side effects.
-use marketforge_spectra::{Bar, Bars, Sampling, Tick};
+use finthesis_spectra::{Bar, Bars, Sampling, Tick};
 #[path = "../../parsing/workload.rs"]
 mod workload;
 use serde::{Deserialize, Serialize};
@@ -43,7 +43,7 @@ fn run() -> Result<(), String> {
         if flag == "--help" && args.next().is_none() {
             return writeln!(
                 io::stdout(),
-                "Usage: marketforge-spectra < trades.json > bars.json (schema v1)"
+                "Usage: finthesis-spectra < trades.json > bars.json (schema v1)"
             )
             .map_err(|e| e.to_string());
         }

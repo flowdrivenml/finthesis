@@ -1,5 +1,5 @@
 use super::configuration::{Temp, formats, lightweight, root};
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         config::load_document_with_catalog,
         job::*,
@@ -111,7 +111,7 @@ impl DepthSink for Depth {
 }
 #[test]
 fn observed_gateio_spot_snapshot_keeps_bid_and_ask_orientation() {
-    use marketforge_engine::shared::domain::canonical::BookSide;
+    use finthesis_engine::shared::domain::canonical::BookSide;
     use rust_decimal::Decimal;
     let catalog = formats();
     let raw = representatives()
@@ -156,7 +156,7 @@ fn observed_gateio_spot_snapshot_keeps_bid_and_ask_orientation() {
 
 #[test]
 fn committed_configuration_preserves_effective_runtime_settings_and_checksum() {
-    use marketforge_engine::historical::normalize::{
+    use finthesis_engine::historical::normalize::{
         ProcessingStatus, execute_processing_job, session::execute_processing_session,
     };
     use sha2::{Digest, Sha256};
@@ -176,7 +176,7 @@ fn committed_configuration_preserves_effective_runtime_settings_and_checksum() {
         job.tasks.truncate(1);
         job.output.staging_path = temp.0.join("staging");
         job.output.dataset_path = temp.0.join("dataset");
-        let mut config = marketforge_engine::shared::historical::load_processing_config(
+        let mut config = finthesis_engine::shared::historical::load_processing_config(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("src/shared/historical/config/fixtures/runtime.toml"),
             root(),

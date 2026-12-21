@@ -1,5 +1,5 @@
 use crate::{merge_test_job::bounded_runtime, publication::make_job};
-use marketforge_engine::historical::{job::ContentType, merge::resolve_merge_inputs};
+use finthesis_engine::historical::{job::ContentType, merge::resolve_merge_inputs};
 
 #[test]
 fn resolves_generated_merge_inputs() {

@@ -22,7 +22,7 @@ impl OrderedParquetReader {
     fn new(directory: &Path) -> Self {
         let manifest = serde_json::from_reader::<
             _,
-            marketforge_engine::historical::convert::output::ConversionManifest,
+            finthesis_engine::historical::convert::output::ConversionManifest,
         >(File::open(directory.join("manifest.json")).unwrap())
         .unwrap();
         manifest.validate().unwrap();

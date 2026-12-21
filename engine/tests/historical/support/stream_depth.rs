@@ -1,6 +1,6 @@
 use crate::case_run::CaseRun as TestRun;
 use crate::support::migration::template;
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         job::*,
         merge::{self, DepthEventCursor, ResolvedMergeInput},
@@ -310,7 +310,7 @@ fn depth_recovery_segments_are_rebased_across_sources() {
 }
 #[test]
 fn depth_writer_failure_after_sources_remains_failed() {
-    use marketforge_engine::{
+    use finthesis_engine::{
         historical::normalize::{
             metrics::TaskMetrics, resolve_sequence_policy, worker::process_depth_task_with_metrics,
         },
@@ -411,7 +411,7 @@ fn production_depth_execution_preserves_degraded_sequence_order() {
         .replace("1201", "1199");
     std::fs::write(&task.input_path, bytes).unwrap();
     config.timestamp_regression.depth.policy =
-        marketforge_engine::shared::historical::policies::DepthTimestamp::Preserve;
+        finthesis_engine::shared::historical::policies::DepthTimestamp::Preserve;
     config.timestamp_regression.depth.max_regression_ms = 1;
     config.integrity_policy.timestamp_regression.action = IntegrityAction::Degrade;
     config.integrity_policy.timestamp_regression.max_count = Some(10);

@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::{
     shared::domain::canonical::TradeSide,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::{parse_buy_sell, parse_decimal},
     shared::validation::IntegrityCategory,
 };
@@ -19,13 +19,13 @@ pub fn transform_side(raw: &[u8], spec: &SideSpec) -> Result<TradeSide> {
         SideTransform::Map => {
             let key = parse_utf8(raw, "side")?.to_ascii_lowercase();
 
-            let mapped =
-                spec.values
-                    .get(&key)
-                    .ok_or_else(|| MarketForgeError::RecordIntegrity {
-                        category: IntegrityCategory::InvalidRecord,
-                        message: format!("side mapping does not contain value: {key}"),
-                    })?;
+            let mapped = spec
+                .values
+                .get(&key)
+                .ok_or_else(|| FinThesisError::RecordIntegrity {
+                    category: IntegrityCategory::InvalidRecord,
+                    message: format!("side mapping does not contain value: {key}"),
+                })?;
 
             if mapped.eq_ignore_ascii_case("unknown") {
                 Ok(TradeSide::Unknown)
@@ -46,7 +46,7 @@ pub fn transform_side(raw: &[u8], spec: &SideSpec) -> Result<TradeSide> {
             };
 
             let mapped = mapped.ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "sign_to_side mapping is incomplete".to_owned(),
                 )
             })?;
@@ -81,7 +81,7 @@ pub fn transform_bool(raw: &[u8], spec: &BoolSpec) -> Result<bool> {
 
         BoolTransform::Equals => {
             let expected = spec.value.as_ref().ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "equals transform requires a comparison value".to_owned(),
                 )
             })?;
@@ -118,14 +118,14 @@ fn value_equals(actual: &str, expected: &Value) -> bool {
 }
 
 fn parse_utf8<'a>(raw: &'a [u8], field: &str) -> Result<&'a str> {
-    std::str::from_utf8(raw).map_err(|error| MarketForgeError::RecordIntegrity {
+    std::str::from_utf8(raw).map_err(|error| FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: format!("invalid UTF-8 in {field}: {error}"),
     })
 }
 
 fn invalid_record<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::RecordIntegrity {
+    Err(FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     })

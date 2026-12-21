@@ -3,12 +3,12 @@
 use std::fs;
 
 use {
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::execute_merge_partitions_parallel,
-    marketforge_engine::historical::merge::plan_merge_partitions,
-    marketforge_engine::historical::merge::plan_partition_inputs,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::execute_merge_partitions_parallel,
+    finthesis_engine::historical::merge::plan_merge_partitions,
+    finthesis_engine::historical::merge::plan_partition_inputs,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
 };
 
 #[test]
@@ -54,7 +54,7 @@ fn executes_parallel_merge_partitions() {
 
     assert!(total_files > 0);
 
-    println!("\nMARKETFORGE — PARALLEL MERGE");
+    println!("\nFINTHESIS — PARALLEL MERGE");
     println!("{}", "=".repeat(80));
 
     for result in &results {

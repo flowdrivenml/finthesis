@@ -1,9 +1,9 @@
 use std::io::Write;
 
-use marketforge_engine::shared::domain::instrument::{ContractKind, InstrumentKind};
-use marketforge_engine::shared::domain::instrument::{InstrumentCatalog, InstrumentIdentity};
+use finthesis_engine::shared::domain::instrument::{ContractKind, InstrumentKind};
+use finthesis_engine::shared::domain::instrument::{InstrumentCatalog, InstrumentIdentity};
 
-fn load_catalog(json: &str) -> marketforge_engine::shared::error::Result<InstrumentCatalog> {
+fn load_catalog(json: &str) -> finthesis_engine::shared::error::Result<InstrumentCatalog> {
     let mut file = tempfile::NamedTempFile::new().unwrap();
 
     file.write_all(json.as_bytes()).unwrap();

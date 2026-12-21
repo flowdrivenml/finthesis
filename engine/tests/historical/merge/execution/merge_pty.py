@@ -228,7 +228,7 @@ try:
     elif cancel:
         assert sent
         if forge:
-            assert b"INTERRUPTED" in after and after.count(b"MarketForge") == 1, after
+            assert b"INTERRUPTED" in after and after.count(b"FinThesis") == 1, after
         else:
             assert not after.strip(), after
     else:
@@ -248,7 +248,7 @@ try:
             assert b"submitted_sha256" not in after, after
             print(after.decode())
         elif forge:
-            assert after.count(b"MarketForge") == 1 and b"Published Output" in after, (
+            assert after.count(b"FinThesis") == 1 and b"Published Output" in after, (
                 after
             )
             assert (

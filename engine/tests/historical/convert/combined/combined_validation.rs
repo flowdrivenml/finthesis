@@ -7,10 +7,10 @@ use parquet::{
 use std::sync::Arc;
 use std::{fs, path::PathBuf};
 use {
-    marketforge_engine::historical::convert::execution::materialize_combined_conversion,
-    marketforge_engine::historical::convert::output::validate_converted_combined,
-    marketforge_engine::historical::convert::plan_conversion,
-    marketforge_engine::historical::convert::resolve_conversion_catalog,
+    finthesis_engine::historical::convert::execution::materialize_combined_conversion,
+    finthesis_engine::historical::convert::output::validate_converted_combined,
+    finthesis_engine::historical::convert::plan_conversion,
+    finthesis_engine::historical::convert::resolve_conversion_catalog,
 };
 
 const STALENESS_NS: u64 = 5_000_000_000;
@@ -175,7 +175,7 @@ fn corrupt_conversion_rate(batch: RecordBatch) -> RecordBatch {
     replace_column(batch, "conversion_rate", Arc::new(modified))
 }
 fn converted_fixture() -> (tempfile::TempDir, PathBuf) {
-    use marketforge_engine::historical::merge::UnifiedMergeMode;
+    use finthesis_engine::historical::merge::UnifiedMergeMode;
 
     let temporary = tempfile::tempdir().unwrap();
     let root = temporary.path();
@@ -205,8 +205,8 @@ fn converted_fixture() -> (tempfile::TempDir, PathBuf) {
 fn rejects_incorrect_combined_trade_price() {
     let (_temporary, output) = converted_fixture();
 
-    let files = marketforge_engine::historical::convert::output::discover_conversion_files(&output)
-        .unwrap();
+    let files =
+        finthesis_engine::historical::convert::output::discover_conversion_files(&output).unwrap();
 
     rewrite_parquet(&files[0], corrupt_trade_price);
 
@@ -217,8 +217,8 @@ fn rejects_incorrect_combined_trade_price() {
 fn rejects_incorrect_combined_depth_price() {
     let (_temporary, output) = converted_fixture();
 
-    let files = marketforge_engine::historical::convert::output::discover_conversion_files(&output)
-        .unwrap();
+    let files =
+        finthesis_engine::historical::convert::output::discover_conversion_files(&output).unwrap();
 
     rewrite_parquet(&files[0], corrupt_depth_price);
 
@@ -229,8 +229,8 @@ fn rejects_incorrect_combined_depth_price() {
 fn rejects_incorrect_combined_conversion_rate() {
     let (_temporary, output) = converted_fixture();
 
-    let files = marketforge_engine::historical::convert::output::discover_conversion_files(&output)
-        .unwrap();
+    let files =
+        finthesis_engine::historical::convert::output::discover_conversion_files(&output).unwrap();
 
     rewrite_parquet(&files[0], corrupt_conversion_rate);
 
@@ -239,7 +239,7 @@ fn rejects_incorrect_combined_conversion_rate() {
 
 #[test]
 fn parallel_combined_validation_matches_sequential() {
-    use marketforge_engine::historical::convert::output::validate_converted_combined_parallel;
+    use finthesis_engine::historical::convert::output::validate_converted_combined_parallel;
 
     let (_temporary, output) = converted_fixture();
 
@@ -274,7 +274,7 @@ fn parallel_combined_validation_matches_sequential() {
 
     println!();
     println!("{}", "=".repeat(90));
-    println!("MARKETFORGE — PARALLEL COMBINED VALIDATION");
+    println!("FINTHESIS — PARALLEL COMBINED VALIDATION");
     println!("{}", "=".repeat(90));
 
     println!("Events          : {}", parallel.events);

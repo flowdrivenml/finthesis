@@ -1,6 +1,6 @@
-use marketforge_engine::shared::domain::book::{SequencePolicy, SequenceTracker};
+use finthesis_engine::shared::domain::book::{SequencePolicy, SequenceTracker};
 
-use marketforge_engine::{shared::error::MarketForgeError, shared::validation::IntegrityCategory};
+use finthesis_engine::{shared::error::FinThesisError, shared::validation::IntegrityCategory};
 
 #[test]
 fn initializes_from_snapshot() {
@@ -37,7 +37,7 @@ fn detects_sequence_gap() {
 
     assert!(matches!(
         error,
-        MarketForgeError::RecordIntegrity {
+        FinThesisError::RecordIntegrity {
             category: IntegrityCategory::SequenceGap,
             ..
         }
@@ -64,7 +64,7 @@ fn rejects_update_before_snapshot() {
 
     assert!(matches!(
         error,
-        MarketForgeError::RecordIntegrity {
+        FinThesisError::RecordIntegrity {
             category: IntegrityCategory::MissingSnapshot,
             ..
         }

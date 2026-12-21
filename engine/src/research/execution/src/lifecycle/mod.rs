@@ -6,8 +6,8 @@
 //! Retain until process shutdown. Dropping the owner discards all proof.
 //! A fresh owner requires a fresh physical namespace and explicit association.
 use super::{Binding, Error, Terms, intents};
-use marketforge_numerical::{Decimal, DecimalDecoder, Domain};
-use marketforge_sdk::execution::*;
+use finthesis_numerical::{Decimal, DecimalDecoder, Domain};
+use finthesis_sdk::execution::*;
 use std::collections::{HashMap, HashSet};
 mod actions;
 mod ledger;

@@ -1,7 +1,7 @@
 //! Fixed-size provenance frames are validated as a stream before publication.
 use crate::{
     historical::normalize::{metrics::TaskMetricsReport, streams::StreamOutput},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use std::{
     collections::HashMap,
@@ -21,7 +21,7 @@ pub(super) fn validate(
     reports: &HashMap<u64, &TaskMetricsReport>,
 ) -> Result<()> {
     let invalid = |s: &str| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "trade source-position validation: {}: {s}",
             path.display()
         ))

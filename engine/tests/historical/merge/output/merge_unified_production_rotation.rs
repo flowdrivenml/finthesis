@@ -3,7 +3,7 @@ use crate::{
     publication::{make_job, rotating_trade_publication},
 };
 use arrow_array::{UInt8Array, UInt64Array};
-use marketforge_engine::historical::merge::{
+use finthesis_engine::historical::merge::{
     PhysicalMergeManifest, UnifiedMergeMode, execute_unified_merge_job, physical_combined_schema,
     validate_committed_merge,
 };

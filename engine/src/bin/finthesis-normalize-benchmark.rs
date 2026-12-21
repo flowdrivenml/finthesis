@@ -1,11 +1,9 @@
 use clap::Parser;
-use marketforge_engine::historical::normalize::benchmark::{model::Args, plan, runner};
+use finthesis_engine::historical::normalize::benchmark::{model::Args, plan, runner};
 fn execute() -> Result<(), String> {
     let args = Args::parse();
     if let Some(command) = &args.command {
-        use marketforge_engine::historical::normalize::benchmark::{
-            model::AnalysisCommand, reports,
-        };
+        use finthesis_engine::historical::normalize::benchmark::{model::AnalysisCommand, reports};
         match command {
             AnalysisCommand::Summarize {
                 run,
@@ -22,7 +20,7 @@ fn execute() -> Result<(), String> {
                 project_root,
             } => {
                 let invocation = std::env::current_dir().map_err(|e| e.to_string())?;
-                let root = marketforge_engine::shared::workspace::resolve(
+                let root = finthesis_engine::shared::workspace::resolve(
                     project_root.as_deref(),
                     &invocation,
                 )
@@ -37,7 +35,7 @@ fn execute() -> Result<(), String> {
                     &root,
                     output.as_deref(),
                 )?;
-                let report:marketforge_engine::historical::normalize::benchmark::comparison::Comparison=serde_json::from_slice(&std::fs::read(directory.join("comparison.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+                let report:finthesis_engine::historical::normalize::benchmark::comparison::Comparison=serde_json::from_slice(&std::fs::read(directory.join("comparison.json")).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
                 eprintln!(
                     "Comparison: {} ({:?})",
                     directory.display(),
@@ -69,7 +67,7 @@ fn execute() -> Result<(), String> {
         .map(|p| plan::absolute_from(p, &invocation));
     let directory = runner::execute_plan(plan, requested.as_deref())?;
     eprintln!("Benchmark results: {}", directory.display());
-    let run: marketforge_engine::historical::normalize::benchmark::model::RunMetadata =
+    let run: finthesis_engine::historical::normalize::benchmark::model::RunMetadata =
         serde_json::from_slice(
             &std::fs::read(directory.join("run.json")).map_err(|e| e.to_string())?,
         )

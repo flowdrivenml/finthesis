@@ -36,6 +36,13 @@ studio = ["finthesis[studio]"]
 studio = ["finthesis[lab]", "fastapi>=0.120,<1", "uvicorn>=0.34,<1"]
 lab = [
     "optuna>=4.9,<5",
+    "marimo[lsp]>=0.26.1,<0.27",
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "altair",
+    "plotly",
+    "duckdb",
     "pyarrow>=18",
     "polars>=1",
     "ipykernel>=7.4.0",
@@ -52,12 +59,12 @@ lab = [
 # Editable installs therefore need the repository root on the import path.
 [tool.hatch.build]
 dev-mode-dirs = [".."]
+artifacts = ["/studio/assets/**", "/studio/labextension/**"]
 
 
 # Explicitly select application packages.
 # Tests, helper scripts, and project configuration are not wheel contents.
 [tool.hatch.build.targets.wheel]
-artifacts = ["/studio/assets/**"]
 only-include = [
   "__init__.py",
   "startup",

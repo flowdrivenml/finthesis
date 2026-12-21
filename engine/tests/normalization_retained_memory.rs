@@ -1,10 +1,10 @@
 //! Synthetic lifetime/overflow regressions. No real archive is opened by these tests.
-use marketforge_engine as fixture_engine;
-use marketforge_engine::{
+use finthesis_engine as fixture_engine;
+use finthesis_engine::{
     historical::normalize::{manifest::*, metrics::*},
     shared::{
         domain::{book::boundary::*, canonical::Exchange},
-        error::MarketForgeError,
+        error::FinThesisError,
         historical::limits::NormalizationLimits,
         persistence::parquet::*,
     },
@@ -137,7 +137,7 @@ fn bounds(count: usize) -> BoundaryReadLimits {
 fn visit(
     path: &Path,
     b: BoundaryReadLimits,
-) -> marketforge_engine::shared::error::Result<BoundaryReadSummary> {
+) -> finthesis_engine::shared::error::Result<BoundaryReadSummary> {
     visit_depth_stream_boundaries(path, b, |_| Ok(()))
 }
 #[test]
@@ -227,13 +227,13 @@ fn decoding_limits_apply_to_source_bytes_strings_arrays_and_inventory() {
     b.max_source_bytes = 128;
     assert!(matches!(
         visit(dir.path(), b),
-        Err(MarketForgeError::ResourceLimit(_))
+        Err(FinThesisError::ResourceLimit(_))
     ));
     b = bounds(2);
     b.max_string_bytes = 4;
     assert!(matches!(
         visit(dir.path(), b),
-        Err(MarketForgeError::ResourceLimit(_))
+        Err(FinThesisError::ResourceLimit(_))
     ));
     let b = bounds(0);
     write_sources(dir.path(), 0, 0);
@@ -252,11 +252,11 @@ fn reader_preserves_callback_errors_and_field_order() {
     std::fs::write(path, text).unwrap();
     assert_eq!(visit(dir.path(), bounds(1)).unwrap().sources, 1);
     let result = visit_depth_stream_boundaries(dir.path(), bounds(1), |_| {
-        Err(MarketForgeError::NotAttempted {
+        Err(FinThesisError::NotAttempted {
             reason: "injected visitor failure".into(),
         })
     });
-    assert!(matches!(result, Err(MarketForgeError::NotAttempted { .. })));
+    assert!(matches!(result, Err(FinThesisError::NotAttempted { .. })));
 }
 fn scope(id: u64) -> IntegrityScope {
     IntegrityScope {
@@ -337,7 +337,7 @@ fn borrowed_manifest_json_matches_the_owned_persisted_contract() {
         protocol_version: 3,
         job_id: 1,
         dataset_id: 2,
-        content_type: marketforge_engine::historical::job::ContentType::Trades,
+        content_type: finthesis_engine::historical::job::ContentType::Trades,
         processing_quality: None,
         events_written: 0,
         files_written: 0,
@@ -389,7 +389,7 @@ fn scope_map_deserialization_does_not_build_a_second_entry_inventory() {
 }
 #[test]
 fn merged_integrity_preserves_denominators_windows_unattributed_and_order() {
-    use marketforge_engine::historical::job::{
+    use finthesis_engine::historical::job::{
         IntegrityAction, IntegrityPolicy, IntegrityRule, IntegrityWindowRule, IntegrityWindows,
     };
     let rule = IntegrityRule {
@@ -486,7 +486,7 @@ fn oversized_nested_values_are_rejected_before_unbounded_decode_allocation() {
     b.max_source_bytes = 1024 * 1024;
     b.max_string_bytes = 64;
     let (result, _, peak) = measured(|| visit(dir.path(), b));
-    assert!(matches!(result, Err(MarketForgeError::ResourceLimit(_))));
+    assert!(matches!(result, Err(FinThesisError::ResourceLimit(_))));
     assert!(peak < 64 * 1024, "{peak}");
     let s = source(0, 10000);
     write(&s);
@@ -498,7 +498,7 @@ fn oversized_nested_values_are_rejected_before_unbounded_decode_allocation() {
 }
 #[test]
 fn finalization_reserves_one_boundary_workspace_and_keeps_report_admission_honest() {
-    use marketforge_engine::historical::{
+    use finthesis_engine::historical::{
         config::FormatCatalog,
         job::ContentType,
         normalize::{load_processing_config, resources::inspect_admission},
@@ -621,7 +621,7 @@ fn book_vector_growth_stays_inside_the_admitted_capacity() {
 fn completed_sources_keep_only_summaries_and_stream_exact_details() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut config =
-        marketforge_engine::historical::normalize::load_processing_config(runtime_fixture(), root)
+        finthesis_engine::historical::normalize::load_processing_config(runtime_fixture(), root)
             .unwrap();
     let temp = tempfile::tempdir().unwrap();
     config.resources.scratch_path = temp.path().into();
@@ -711,7 +711,7 @@ fn completed_sources_keep_only_summaries_and_stream_exact_details() {
 fn failed_report_spill_preserves_observations_and_shared_quota() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut config =
-        marketforge_engine::historical::normalize::load_processing_config(runtime_fixture(), root)
+        finthesis_engine::historical::normalize::load_processing_config(runtime_fixture(), root)
             .unwrap();
     let temp = tempfile::tempdir().unwrap();
     config.resources.scratch_path = temp.path().into();
@@ -747,7 +747,7 @@ fn failed_report_spill_preserves_observations_and_shared_quota() {
 fn truncated_retained_observations_reject_serialization_instead_of_claiming_a_complete_report() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut config =
-        marketforge_engine::historical::normalize::load_processing_config(runtime_fixture(), root)
+        finthesis_engine::historical::normalize::load_processing_config(runtime_fixture(), root)
             .unwrap();
     let temp = tempfile::tempdir().unwrap();
     config.resources.scratch_path = temp.path().into();
@@ -782,7 +782,7 @@ fn truncated_retained_observations_reject_serialization_instead_of_claiming_a_co
 fn report_frame_capacity_follows_scope_identity_without_lowering_metric_limits() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut config =
-        marketforge_engine::historical::normalize::load_processing_config(runtime_fixture(), root)
+        finthesis_engine::historical::normalize::load_processing_config(runtime_fixture(), root)
             .unwrap();
     let temp = tempfile::tempdir().unwrap();
     config.resources.scratch_path = temp.path().into();

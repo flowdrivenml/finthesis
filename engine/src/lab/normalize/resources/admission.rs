@@ -6,7 +6,7 @@ use crate::{
         job::ProcessingJob,
         normalize::{ProcessingConfig, streams},
     },
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use serde::Serialize;
 #[derive(Debug, Serialize)]
@@ -52,8 +52,8 @@ pub struct StreamAdmission {
     pub required_bytes: u64,
     pub open_files: u64,
 }
-fn overflow() -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration("admission diagnostic overflow".into())
+fn overflow() -> FinThesisError {
+    FinThesisError::InvalidConfiguration("admission diagnostic overflow".into())
 }
 fn add(a: &mut u64, b: u64) -> Result<()> {
     *a = a.checked_add(b).ok_or_else(overflow)?;
@@ -133,7 +133,7 @@ pub fn inspect_admission(
                 }
             }
             let (base, b) = selected.ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("empty execution unit".into())
+                FinThesisError::InvalidConfiguration("empty execution unit".into())
             })?;
             let reconciliation = if streams::needs_reconciliation(&unit, config) {
                 limits.reconciliation_bytes
@@ -173,7 +173,7 @@ pub fn inspect_admission(
         .and_then(|n| n.checked_add(d.retained_boundary_allowance_bytes))
         .ok_or_else(overflow)?;
     if retained != decomposed {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "retained admission diagnostic disagrees with production estimator".into(),
         ));
     }

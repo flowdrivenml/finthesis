@@ -7,10 +7,10 @@ Validate, register and inspect catalogue declarations. Catalog lists show regist
 
 ## Synopsis and arguments
 
-### `mf catalog exchange add`
+### `ft catalog exchange add`
 
 ```text
-mf catalog exchange add [-h] [--testing | --production] --from SOURCE
+ft catalog exchange add [-h] [--testing | --production] --from SOURCE
 ```
 
 | Argument or option | Parser contract |
@@ -18,20 +18,20 @@ mf catalog exchange add [-h] [--testing | --production] --from SOURCE
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `--from` | Required. |
 
-### `mf catalog exchange list`
+### `ft catalog exchange list`
 
 ```text
-mf catalog exchange list [-h] [--testing | --production]
+ft catalog exchange list [-h] [--testing | --production]
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf catalog exchange show`
+### `ft catalog exchange show`
 
 ```text
-mf catalog exchange show [-h] [--testing | --production] reference
+ft catalog exchange show [-h] [--testing | --production] reference
 ```
 
 | Argument or option | Parser contract |
@@ -39,20 +39,20 @@ mf catalog exchange show [-h] [--testing | --production] reference
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `reference` | Required. |
 
-### `mf catalog exchange validate`
+### `ft catalog exchange validate`
 
 ```text
-mf catalog exchange validate [-h] --file SOURCE
+ft catalog exchange validate [-h] --file SOURCE
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `--file` | Required. |
 
-### `mf catalog instrument add`
+### `ft catalog instrument add`
 
 ```text
-mf catalog instrument add [-h] [--testing | --production] --from SOURCE
+ft catalog instrument add [-h] [--testing | --production] --from SOURCE
 ```
 
 | Argument or option | Parser contract |
@@ -60,20 +60,20 @@ mf catalog instrument add [-h] [--testing | --production] --from SOURCE
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `--from` | Required. |
 
-### `mf catalog instrument list`
+### `ft catalog instrument list`
 
 ```text
-mf catalog instrument list [-h] [--testing | --production]
+ft catalog instrument list [-h] [--testing | --production]
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf catalog instrument show`
+### `ft catalog instrument show`
 
 ```text
-mf catalog instrument show [-h] [--testing | --production] reference
+ft catalog instrument show [-h] [--testing | --production] reference
 ```
 
 | Argument or option | Parser contract |
@@ -81,20 +81,20 @@ mf catalog instrument show [-h] [--testing | --production] reference
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `reference` | Required. |
 
-### `mf catalog instrument validate`
+### `ft catalog instrument validate`
 
 ```text
-mf catalog instrument validate [-h] --file SOURCE
+ft catalog instrument validate [-h] --file SOURCE
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `--file` | Required. |
 
-### `mf catalog specs add`
+### `ft catalog specs add`
 
 ```text
-mf catalog specs add [-h] [--testing | --production] --from SOURCE
+ft catalog specs add [-h] [--testing | --production] --from SOURCE
 ```
 
 | Argument or option | Parser contract |
@@ -102,20 +102,20 @@ mf catalog specs add [-h] [--testing | --production] --from SOURCE
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `--from` | Required. |
 
-### `mf catalog specs list`
+### `ft catalog specs list`
 
 ```text
-mf catalog specs list [-h] [--testing | --production]
+ft catalog specs list [-h] [--testing | --production]
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf catalog specs show`
+### `ft catalog specs show`
 
 ```text
-mf catalog specs show [-h] [--testing | --production] reference
+ft catalog specs show [-h] [--testing | --production] reference
 ```
 
 | Argument or option | Parser contract |
@@ -123,10 +123,10 @@ mf catalog specs show [-h] [--testing | --production] reference
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `reference` | Required. |
 
-### `mf catalog specs validate`
+### `ft catalog specs validate`
 
 ```text
-mf catalog specs validate [-h] --file SOURCE
+ft catalog specs validate [-h] --file SOURCE
 ```
 
 | Argument or option | Parser contract |
@@ -137,7 +137,7 @@ mf catalog specs validate [-h] --file SOURCE
 
 FinThesis provides the same four basic operations for exchanges, instruments, and specifications.
 
-These commands use the `mf catalog` namespace.
+These commands use the `ft catalog` namespace.
 
 ### Supported entities
 
@@ -152,7 +152,7 @@ The current manual catalogue CLI supports:
 The general command structure is:
 
 ```text
-mf catalog ENTITY ACTION
+ft catalog ENTITY ACTION
 ```
 
 Replace `ENTITY` with one of the supported entity names.
@@ -169,13 +169,13 @@ Replace `ENTITY` with one of the supported entity names.
 ### Validate
 
 ```text
-mf catalog ENTITY validate --file PATH
+ft catalog ENTITY validate --file PATH
 ```
 
 For example:
 
 ```bash
-mf catalog instrument validate \
+ft catalog instrument validate \
     --file docs/content/examples/catalogue/instrument.toml
 ```
 
@@ -186,13 +186,13 @@ It does not establish that the corresponding records are already present in SQLi
 ### Add
 
 ```text
-mf catalog ENTITY add --from PATH --testing
+ft catalog ENTITY add --from PATH --testing
 ```
 
 For example:
 
 ```bash
-mf catalog instrument add \
+ft catalog instrument add \
     --from docs/content/examples/catalogue/instrument.toml \
     --testing
 ```
@@ -204,13 +204,13 @@ The command checks the relevant existing identities and rejects conflicting info
 ### List
 
 ```text
-mf catalog ENTITY list --testing
+ft catalog ENTITY list --testing
 ```
 
 For example:
 
 ```bash
-mf catalog instrument list --testing
+ft catalog instrument list --testing
 ```
 
 This lists the corresponding registered records.
@@ -218,13 +218,13 @@ This lists the corresponding registered records.
 ### Show
 
 ```text
-mf catalog ENTITY show REFERENCE --testing
+ft catalog ENTITY show REFERENCE --testing
 ```
 
 For example:
 
 ```bash
-mf catalog instrument show \
+ft catalog instrument show \
     example_exchange.equity.equity.AAPL \
     --testing
 ```
@@ -244,11 +244,11 @@ All catalogue actions support the global `--json` option.
 For example:
 
 ```bash
-mf --json catalog instrument list --testing
+ft --json catalog instrument list --testing
 ```
 
 ```bash
-mf --json catalog specs show \
+ft --json catalog specs show \
     example_exchange.equity.equity.AAPL \
     --testing
 ```
@@ -331,7 +331,7 @@ Most catalogue errors involve invalid declarations, missing dependencies, or con
 First inspect the exchange:
 
 ```bash
-mf catalog exchange show example_exchange --testing
+ft catalog exchange show example_exchange --testing
 ```
 
 If it does not exist, register the appropriate exchange declaration.
@@ -345,7 +345,7 @@ Then retry the instrument registration.
 Inspect the instrument:
 
 ```bash
-mf catalog instrument show \
+ft catalog instrument show \
     example_exchange.equity.equity.AAPL \
     --testing
 ```
@@ -359,7 +359,7 @@ If it is absent, register the instrument declaration first.
 Run the relevant validation command:
 
 ```bash
-mf catalog specs validate \
+ft catalog specs validate \
     --file docs/content/examples/catalogue/specs.toml
 ```
 
@@ -376,7 +376,7 @@ Inspect the existing record before retrying.
 For example:
 
 ```bash
-mf catalog instrument show \
+ft catalog instrument show \
     example_exchange.equity.equity.AAPL \
     --testing
 ```
@@ -392,7 +392,7 @@ Do not change the symbol or market classification arbitrarily to bypass the conf
 Inspect the existing specification evidence:
 
 ```bash
-mf --json catalog specs show \
+ft --json catalog specs show \
     example_exchange.equity.equity.AAPL \
     --testing
 ```
@@ -422,7 +422,7 @@ Do not extend a validity interval without evidence that the values were actually
 Check:
 
 ```bash
-mf database status --testing
+ft database status --testing
 ```
 
 See [Database setup](../../getting-started/installation.md) for the registry paths and identity checks.

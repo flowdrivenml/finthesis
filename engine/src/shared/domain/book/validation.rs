@@ -2,7 +2,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     shared::domain::canonical::Price,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::validation::IntegrityCategory,
 };
 
@@ -50,7 +50,7 @@ pub(super) fn validate_level(level: &BookLevel) -> Result<()> {
 }
 
 pub(super) fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::RecordIntegrity {
+    Err(FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     })
