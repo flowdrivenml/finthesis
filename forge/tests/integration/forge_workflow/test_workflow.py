@@ -1,4 +1,4 @@
-"""Small real Rust/PostgreSQL workflow in disposable schemas and storage roots.
+"""Small real Rust/SQLite workflow in disposable schemas and storage roots.
 
 Enable explicitly: MARKETFORGE_FORGE_INTEGRATION=1 pytest ...
 No shared schema is migrated; each run owns a random schema for every migrated namespace.
@@ -7,7 +7,6 @@ No shared schema is migrated; each run owns a random schema for every migrated n
 import asyncio
 import json
 import os
-import re
 import shutil
 import zipfile
 from collections import Counter
@@ -19,9 +18,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-import psycopg
 import pytest
-from psycopg import sql
 
 from forge.historical.engine import work
 from forge.historical.engine.managed import checksum
@@ -32,7 +29,6 @@ from forge.historical.profiles.service import register as register_profile
 from forge.historical.registration import service as registration
 from forge.orchestration import registry as run_registry
 from forge.shared.config.toml import dumps
-from forge.shared.database.migrations import MIGRATED_SCHEMAS, load_migrations
 from forge.shared.database.testing import testing_connection as db_connection
 from forge.shared.database.testing import testing_dsn as db_dsn
 from forge.shared.paths import ProjectPaths
@@ -53,67 +49,34 @@ def isolated(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> Iterator[Any]:
     if getattr(request, "param", None) == "persistent":
-        tmp_path = ROOT / "data/tests/historical/normalize" / f"byod-{uuid4().hex}"
+        tmp_path = tmp_path / "data/tests/historical/normalize" / f"byod-{uuid4().hex}"
         tmp_path.mkdir(parents=True)
-    prefix = "fi_" + uuid4().hex[:12]
-    mapping = {name: prefix + "_" + name for name in MIGRATED_SCHEMAS}
     dsn = db_dsn(ROOT)
-
-    def rewrite(query: Any) -> Any:
-        if isinstance(query, str):
-            for name, replacement in mapping.items():
-                query = re.sub(r"\b" + name + r"\b", replacement, query)
-            query = query.replace(
-                f"marketforge:testing:{mapping['historical']}:v1",
-                "marketforge:testing:historical:v1",
-            )
-        return query
-
-    class Cursor(psycopg.AsyncCursor[Any]):
-        async def execute(self, query: Any, params: Any = None, **kwargs: Any) -> Any:
-            try:
-                return await super().execute(rewrite(query), params, **kwargs)
-            except psycopg.Error as error:
-                print(type(error).__name__, error.diag.message_primary)
-                raise
-
-        async def executemany(self, query: Any, params_seq: Any, **kwargs: Any) -> None:
-            await super().executemany(rewrite(query), params_seq, **kwargs)
 
     @asynccontextmanager
     async def connection(_: str) -> AsyncGenerator[Any]:
         async with db_connection(dsn) as c:
-            c.cursor_factory = Cursor
             yield c
 
     async def initialize() -> None:
-        async with connection(dsn) as c:
-            async with c.transaction():
-                for migration in load_migrations():
-                    await c.execute(migration.sql)
-                    if migration.version == 12:
-                        # Legacy remote/external ID=1 collisions must preserve both
-                        # copy locations and map onto distinct stable source objects.
-                        await c.execute(
-                            "INSERT INTO catalog.exchanges(code,name) VALUES('binance','synthetic legacy') ON CONFLICT DO NOTHING"
-                        )
-                        await c.execute("""INSERT INTO historical.remote_archives(exchange_id,scope_key,scope_json,data_type,source_object_key,filename,start_at,end_at)
-                        VALUES((SELECT id FROM catalog.exchanges WHERE code='binance'),'legacy-remote','{"instrument_type":"spot","market_category":"spot","scope_kind":"instrument","scope_identifier":"OTHER"}','trades','old-remote','old.zip','2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')""")
-                        await c.execute(
-                            "INSERT INTO historical.external_sources(source_key,source_kind,root_uri) VALUES('legacy-local','recording','/original/location')"
-                        )
-                        await c.execute("""INSERT INTO historical.external_archives(external_source_id,source_object_key,sha256,bytes_expected,identity_json,data_type,normalization_readiness,import_provenance)
-                        VALUES(1,'old-local',repeat('a',64),1,'{"exchange":"binance","instrument_type":"spot","market_category":"spot","symbol":"OTHER"}','trades','requires_profile','{}')""")
-                        await c.execute(
-                            "INSERT INTO historical.local_archives(remote_archive_id,storage_root_key,relative_path) VALUES(1,'legacy-root','unchanged/remote.zip')"
-                        )
-                        await c.execute(
-                            "INSERT INTO historical.local_archives(external_archive_id,storage_root_key,relative_path) VALUES(1,'legacy-root','unchanged/local.csv')"
-                        )
+        async with connection(dsn) as c, c.transaction():
+            await c.execute("""INSERT INTO historical_raw_objects(exchange_id,scope_key,scope_json,data_type,source_object_key,filename,start_at,end_at)
+                VALUES((SELECT id FROM catalog_exchanges WHERE code='binance'),'legacy-remote','{"instrument_type":"spot","market_category":"spot","scope_kind":"instrument","scope_identifier":"OTHER"}','trades','old-remote','old.zip','2026-01-01T00:00:00Z','2026-01-02T00:00:00Z')""")
+            await c.execute(
+                "INSERT INTO historical_raw_sources(source_key,source_kind,root_uri) VALUES('legacy-local','recording','/original/location')"
+            )
+            await c.execute("""INSERT INTO historical_raw_objects(raw_source_id,acquisition_method,venue_code,scope_key,scope_json,data_type,source_object_key,filename)
+                VALUES(last_insert_rowid(),'local_copy','binance','local','{}','trades','old-local','old-local')""")
+            await c.execute("""INSERT INTO historical_raw_interpretations(raw_object_id,external_source_id,source_object_key,sha256,bytes_expected,identity_json,data_type,normalization_readiness,import_provenance)
+                SELECT id,raw_source_id,'old-local',repeat('a',64),1,'{"exchange":"binance","instrument_type":"spot","market_category":"spot","symbol":"OTHER"}','trades','requires_profile','{}' FROM historical_raw_objects WHERE acquisition_method='local_copy'""")
+            await c.execute(
+                "INSERT INTO historical_local_archives(remote_archive_id,storage_root_key,relative_path) VALUES(1,'legacy-root','unchanged/remote.zip')"
+            )
+            await c.execute(
+                "INSERT INTO historical_local_archives(external_archive_id,storage_root_key,relative_path) VALUES(1,'legacy-root','unchanged/local.csv')"
+            )
 
     asyncio.run(initialize())
-    # All production service queries use real PostgreSQL, redirected only at the
-    # cursor boundary to operation-owned schemas. Environment guards stay real.
     for module in (
         registration,
         datasets,
@@ -175,18 +138,7 @@ def isolated(
     (paths.root / "forge").mkdir()
     (paths.root / "forge/pyproject.toml").write_text("")
     (paths.root / "engine").mkdir()
-    try:
-        yield paths, connection
-    finally:
-
-        async def cleanup() -> None:
-            async with db_connection(dsn) as c:
-                for schema in reversed(list(mapping.values())):
-                    await c.execute(
-                        sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema))
-                    )
-
-        asyncio.run(cleanup())
+    yield paths, connection
 
 
 def test_trade_depth_registration_prepare_edit_execute_retry(
@@ -197,12 +149,12 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
     async def legacy_mapping() -> None:
         async with connection("") as c:
             cur = await c.execute(
-                "SELECT legacy_origin,legacy_id,raw_object_id FROM historical.legacy_raw_identity_map ORDER BY legacy_origin"
+                "SELECT legacy_origin,legacy_id,raw_object_id FROM historical_legacy_raw_identity_map ORDER BY legacy_origin"
             )
             entries = await cur.fetchall()
             assert len(entries) == 2 and entries[0][1] == entries[1][1] == 1
             assert entries[0][2] != entries[1][2]
-            cur = await c.execute("SELECT relative_path FROM historical.local_archives ORDER BY id")
+            cur = await c.execute("SELECT relative_path FROM historical_local_archives ORDER BY id")
             assert await cur.fetchall() == [("unchanged/remote.zip",), ("unchanged/local.csv",)]
 
     asyncio.run(legacy_mapping())
@@ -233,7 +185,7 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
             async with c.transaction():
                 registered = await register_remote_archive(c, archive)
             cur = await c.execute(
-                "SELECT o.acquisition_method,s.provider FROM historical.remote_archives r JOIN historical.raw_objects o ON o.id=r.id JOIN historical.raw_sources s ON s.id=o.raw_source_id WHERE r.id=%s",
+                "SELECT o.acquisition_method,s.provider FROM historical_remote_archives r JOIN historical_raw_objects o ON o.id=r.id JOIN historical_raw_sources s ON s.id=o.raw_source_id WHERE r.id=?",
                 (registered.id,),
             )
             assert await cur.fetchone() == ("exchange_download", "binance")
@@ -385,10 +337,10 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
     async def check() -> None:
         async with connection("") as c:
             cur = await c.execute(
-                "SELECT count(*) FROM historical.datasets WHERE status='complete'"
+                "SELECT count(*) FROM historical_datasets WHERE status='complete'"
             )
             assert (await cur.fetchone())[0] == 2
-            cur = await c.execute("SELECT count(*) FROM historical.dataset_raw_inputs")
+            cur = await c.execute("SELECT count(*) FROM historical_dataset_raw_inputs")
             assert (await cur.fetchone())[0] == 2
 
     asyncio.run(check())
@@ -413,7 +365,7 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
             primary = await (
                 await c.execute(
                     """SELECT d.id,p.id,p.engine_dataset_id,d.operation_details
-                        FROM historical.datasets d JOIN historical.dataset_publications p
+                        FROM historical_datasets d JOIN historical_dataset_publications p
                         ON p.id=d.publication_id WHERE d.operation='normalize'
                         AND d.data_type='trade' LIMIT 1"""
                 )
@@ -505,7 +457,7 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
 
 
 def test_catalogue_enrichment_immutable_idempotent_and_family_authority(isolated: Any) -> None:
-    """Fresh/upgrade migrations and inference use real isolated PostgreSQL schemas."""
+    """Fresh/upgrade migrations and inference use real isolated SQLite schemas."""
     from forge.historical.metadata.policy import NAMESPACE
     from forge.historical.metadata.service import enrich
 
@@ -514,7 +466,7 @@ def test_catalogue_enrichment_immutable_idempotent_and_family_authority(isolated
     async def check() -> None:
         async with connection("") as c:
             await c.execute(
-                "INSERT INTO catalog.exchanges(code,name) VALUES('okx','synthetic OKX') ON CONFLICT DO NOTHING"
+                "INSERT INTO catalog_exchanges(code,name) VALUES('okx','synthetic OKX') ON CONFLICT DO NOTHING"
             )
             for symbol, kind, market in [
                 ("BTC-USDT-SWAP", "perpetual", "linear"),
@@ -522,8 +474,8 @@ def test_catalogue_enrichment_immutable_idempotent_and_family_authority(isolated
                 ("BTC-USD_UM-260925", "future", "linear"),
             ]:
                 cur = await c.execute(
-                    """INSERT INTO catalog.instruments(exchange_id,symbol,instrument_type,market_category,base_asset,quote_asset,settlement_asset,expiry_ns)
-                 VALUES((SELECT id FROM catalog.exchanges WHERE code='okx'),%s,%s,%s,'BTC','USD','BTC',1790323200000000000) RETURNING id""",
+                    """INSERT INTO catalog_instruments(exchange_id,symbol,instrument_type,market_category,base_asset,quote_asset,settlement_asset,expiry_ns)
+                 VALUES((SELECT id FROM catalog_exchanges WHERE code='okx'),?,?,?,'BTC','USD','BTC',1790323200000000000) RETURNING id""",
                     (symbol, kind, market),
                 )
                 row = await cur.fetchone()
@@ -532,43 +484,43 @@ def test_catalogue_enrichment_immutable_idempotent_and_family_authority(isolated
                 # One expired member deliberately lacks specs and uses its BTC reference.
                 if symbol.endswith("261225") or kind == "perpetual":
                     await c.execute(
-                        """INSERT INTO catalog.instrument_specs(instrument_id,quantity_type,contract_value,contract_value_asset,tick_size,fetched_at) VALUES(%s,'contracts',0.01,'BTC',0.100000000000000001,'2026-11-05T00:00:00Z')""",
+                        """INSERT INTO catalog_instrument_specs(instrument_id,quantity_type,contract_value,contract_value_asset,tick_size,fetched_at) VALUES(?,'contracts',0.01,'BTC',0.100000000000000001,'2026-11-05T00:00:00Z')""",
                         (instrument_id,),
                     )
                 await c.execute(
-                    "INSERT INTO catalog.instrument_api_raw(instrument_id,fetched_at,raw_json) VALUES(%s,'2026-11-05T00:00:00Z','{}')",
+                    "INSERT INTO catalog_instrument_api_raw(instrument_id,fetched_at,raw_json) VALUES(?,'2026-11-05T00:00:00Z','{}')",
                     (instrument_id,),
                 )
-            before = await c.execute("SELECT count(*) FROM historical.local_archives")
+            before = await c.execute("SELECT count(*) FROM historical_local_archives")
             raw_count = await before.fetchone()
             first = await enrich(c, paths, discover_archives=False)
             assert first["concrete_instruments"]["catalogue_inferred"] == 2
             assert first["concrete_instruments"]["reference_contract_inferred"] == 1
             cur = await c.execute(
-                "SELECT id,namespace,instrument_id,fingerprint,definition FROM historical.specification_evidence ORDER BY id"
+                "SELECT id,namespace,instrument_id,fingerprint,definition FROM historical_specification_evidence ORDER BY id"
             )
             original = await cur.fetchall()
             assert len(original) == 3
             assert all(
                 row[1] == NAMESPACE and not row[4]["historically_verified"] for row in original
             )
-            cur = await c.execute("SELECT count(*) FROM historical.family_membership_evidence")
+            cur = await c.execute("SELECT count(*) FROM historical_family_membership_evidence")
             members = await cur.fetchone()
             assert members == (3,)
             await enrich(c, paths, discover_archives=False)
             cur = await c.execute(
-                "SELECT id,namespace,instrument_id,fingerprint,definition FROM historical.specification_evidence ORDER BY id"
+                "SELECT id,namespace,instrument_id,fingerprint,definition FROM historical_specification_evidence ORDER BY id"
             )
             assert await cur.fetchall() == original
-            cur = await c.execute("SELECT count(*) FROM historical.family_membership_evidence")
+            cur = await c.execute("SELECT count(*) FROM historical_family_membership_evidence")
             assert await cur.fetchone() == members
-            cur = await c.execute("SELECT count(*) FROM historical.local_archives")
+            cur = await c.execute("SELECT count(*) FROM historical_local_archives")
             assert await cur.fetchone() == raw_count
-            import psycopg
+            import sqlite3
 
-            with pytest.raises(psycopg.Error, match="immutable"):
+            with pytest.raises(sqlite3.Error, match="immutable"):
                 async with c.transaction():
-                    await c.execute("UPDATE historical.specification_evidence SET definition='{}'")
+                    await c.execute("UPDATE historical_specification_evidence SET definition='{}'")
 
     asyncio.run(check())
 
@@ -614,7 +566,7 @@ def test_databento_recordings(
         async with connection("") as c:
             sources = await c.execute(
                 "SELECT provider, product, provenance->>'declaration' "
-                "FROM historical.raw_sources WHERE source_key=%s",
+                "FROM historical_raw_sources WHERE source_key=?",
                 ("databento-xnas-itch-aapl-20241028",),
             )
             ((provider, product, provenance),) = await sources.fetchall()
@@ -623,11 +575,11 @@ def test_databento_recordings(
             bindings = await c.execute(
                 """SELECT o.filename, o.venue_code, o.start_at, o.end_at,
                           i.sha256, i.format_profile, i.specifications_json,
-                          i.import_provenance->'binding'
-                   FROM historical.raw_sources s
-                   JOIN historical.raw_objects o ON o.raw_source_id=s.id
-                   JOIN historical.raw_interpretations i ON i.raw_object_id=o.id
-                   WHERE s.source_key=%s""",
+                          i.import_provenance->'binding' AS 'binding [JSON_TEXT]'
+                   FROM historical_raw_sources s
+                   JOIN historical_raw_objects o ON o.raw_source_id=s.id
+                   JOIN historical_raw_interpretations i ON i.raw_object_id=o.id
+                   WHERE s.source_key=?""",
                 ("databento-xnas-itch-aapl-20241028",),
             )
             expected = {"AAPL_trades.jsonl": "trades", "AAPL_orderbook_L2.jsonl": "depth"}
@@ -806,7 +758,7 @@ def test_databento_recordings(
 
 
 def test_concurrent_registration_only(isolated: Any) -> None:
-    """Exercise advisory-lock retries in isolated schemas with no engine work."""
+    """Exercise serialized registrations in an isolated registry with no engine work."""
     paths, connection = isolated
 
     async def check() -> None:
@@ -847,10 +799,10 @@ def test_concurrent_registration_only(isolated: Any) -> None:
         assert results[0]["catalogue_dataset_ids"] == results[1]["catalogue_dataset_ids"]
         assert sorted(result["counts"]["new"] for result in results) == [0, 2]
         async with connection("") as c:
-            cur = await c.execute("SELECT count(*) FROM historical.dataset_publications")
+            cur = await c.execute("SELECT count(*) FROM historical_dataset_publications")
             assert await cur.fetchone() == (1,)
             cur = await c.execute(
-                "SELECT count(*) FROM historical.datasets WHERE publication_id IS NOT NULL"
+                "SELECT count(*) FROM historical_datasets WHERE publication_id IS NOT NULL"
             )
             assert await cur.fetchone() == (2,)
 
@@ -892,7 +844,6 @@ def test_tui_acquisition_normalization_requires_applicable_specification(
 
     paths, connection = isolated
     dsn = db_dsn(ROOT)
-    monkeypatch.setenv("TEST_DATABASE_KEY", dsn)
     for module in (operation, inventory, query, workflows):
         monkeypatch.setattr(module, "database_connection", connection)
 
@@ -979,7 +930,7 @@ scope = { kind = "instrument", identifier = "BTCUSDT" }
                 kind: type[Form] | type[Inspection] | type[Confirm] | type[ActionMenu],
             ) -> None:
                 async with asyncio.timeout(10):
-                    while not isinstance(app.screen, kind):
+                    while not isinstance(app.screen, kind) or not app.screen.is_mounted:
                         if isinstance(app.screen, Detail):
                             pytest.fail(app.screen.value_text)
                         await pilot.pause(0.03)
@@ -1022,6 +973,7 @@ scope = { kind = "instrument", identifier = "BTCUSDT" }
 
             app.open_action(BY_KEY["acquisition new"])
             await wait_for(Form)
+            await pilot.pause()
             form = app.screen
             assert isinstance(form, Form)
             for key, value in {

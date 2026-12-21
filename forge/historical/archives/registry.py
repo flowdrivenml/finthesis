@@ -3,17 +3,13 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from psycopg import AsyncConnection
-from psycopg.pq import TransactionStatus
-from psycopg.rows import TupleRow, class_row
-from psycopg.types.json import Jsonb
-
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
 from forge.historical.archives.models import (
     DiscoveredArchive,
     archive_scope_document,
     archive_scope_key,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row, json_text
 from forge.shared.errors import MarketForgeError
 
 
@@ -45,12 +41,12 @@ async def register_remote_archive(
     Does not commit, create schemas, open connections, or download anything.
     The caller must start a transaction before calling this function.
     """
-    if connection.info.transaction_status != TransactionStatus.INTRANS:
+    if connection.in_transaction is False:
         raise ArchiveRegistryError("Archive registration requires an active transaction.")
 
     async with connection.cursor(row_factory=class_row(_Exchange)) as cursor:
         await cursor.execute(
-            "SELECT id FROM catalog.exchanges WHERE code = %s",
+            "SELECT id FROM catalog_exchanges WHERE code = ?",
             (archive.request.exchange,),
         )
         exchange = await cursor.fetchone()
@@ -61,7 +57,7 @@ async def register_remote_archive(
     async with connection.cursor(row_factory=class_row(RegisteredArchive)) as cursor:
         await cursor.execute(
             """
-            INSERT INTO historical.raw_objects AS existing (
+            INSERT INTO historical_raw_objects AS existing (
                 exchange_id,
                 scope_key,
                 scope_json,
@@ -80,14 +76,14 @@ async def register_remote_archive(
                 last_checked_at
             )
             VALUES (
-                %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s,
+                ?, ?, ?, ?, ?, ?, ?, ?,
+                ?, ?, ?, ?,
                 'available',
-                statement_timestamp(),
-                statement_timestamp(),
-                statement_timestamp()
+                utc_now(),
+                utc_now(),
+                utc_now()
             )
-            ON CONFLICT ON CONSTRAINT remote_archives_identity_key
+            ON CONFLICT(exchange_id,scope_key,data_type,source_object_key)
             DO UPDATE SET
                 filename = EXCLUDED.filename,
                 download_url = EXCLUDED.download_url,
@@ -106,7 +102,7 @@ async def register_remote_archive(
             (
                 exchange.id,
                 archive.scope_key,
-                Jsonb(archive_scope_document(archive.request)),
+                json_text(archive_scope_document(archive.request)),
                 archive.request.data_type,
                 archive.source_object_key,
                 archive.filename,
@@ -180,24 +176,24 @@ async def list_available_remote_archives(
                 archive.url_expires_at,
                 archive.source_etag,
                 archive.source_last_modified
-            FROM historical.remote_archives AS archive
-            JOIN catalog.exchanges AS exchange
+            FROM historical_remote_archives AS archive
+            JOIN catalog_exchanges AS exchange
                 ON exchange.id = archive.exchange_id
-            WHERE exchange.code = %s
-                AND archive.scope_key = %s
-                AND archive.scope_json = %s
-                AND archive.data_type = %s
+            WHERE exchange.code = ?
+                AND archive.scope_key = ?
+                AND archive.scope_json = ?
+                AND archive.data_type = ?
                 AND archive.remote_status = 'available'
-                AND archive.start_at < %s
-                AND archive.end_at > %s
-                AND archive.id > %s
+                AND archive.start_at < ?
+                AND archive.end_at > ?
+                AND archive.id > ?
             ORDER BY archive.id
-            LIMIT %s
+            LIMIT ?
             """,
             (
                 request.exchange,
                 archive_scope_key(request),
-                Jsonb(archive_scope_document(request)),
+                json_text(archive_scope_document(request)),
                 request.data_type,
                 interval.end,
                 interval.start,

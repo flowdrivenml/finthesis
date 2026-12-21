@@ -9,14 +9,13 @@ from typing import cast
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.cli.commands import markets, rankings
 from forge.cli.main import main
 from forge.markets.models import Exchange, Market
 from forge.markets.progress import CollectionProgress, ProgressCallback, ScopeProgress
 from forge.shared.config.models import HttpSettings
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 

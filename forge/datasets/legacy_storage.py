@@ -5,9 +5,8 @@ import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from sqlite3 import Error
 from typing import Any, cast
-
-from psycopg import AsyncConnection, Error
 
 from forge.shared.database.connection import database_dsn, expected_database, is_testing
 from forge.shared.errors import MarketForgeError
@@ -133,31 +132,25 @@ async def catalogue(paths: ProjectPaths, *, lock: bool = False) -> AsyncGenerato
     """Inspect the supported legacy catalogue; apply holds shared locks without writing it."""
     dsn = database_dsn(paths.root, testing=False)
     expected = expected_database(dsn, testing=False)
-    async with await AsyncConnection.connect(dsn, connect_timeout=5) as connection:
-        if not lock:
-            await connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        else:
-            await connection.execute("SET LOCAL lock_timeout='5s'")
+    from forge.shared.database.sqlite import open_registry_file
+
+    async with (
+        open_registry_file(Path(dsn), mode="rw" if lock else "ro") as connection,
+        connection.transaction(readonly=not lock),
+    ):
         identity = await connection.execute(
-            """SELECT current_database(), to_regclass('forge_meta.database_identity') IS NOT NULL,
-                      to_regclass('historical.dataset_publications') IS NOT NULL,
-                      to_regclass('catalog.datasets') IS NOT NULL"""
+            """SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='forge_meta_database_identity'),
+          EXISTS(SELECT 1 FROM sqlite_schema WHERE name='historical_dataset_publications'),
+          EXISTS(SELECT 1 FROM sqlite_schema WHERE name='catalog_datasets')""",
         )
         row = await identity.fetchone()
-        if not row or row[0] != expected:
-            raise MarketForgeError(
-                "Connected database differs from the configured production database."
-            )
-        if row[1] or row[2] or not row[3]:
+        if not row or row[0] or row[1] or not row[2]:
             raise MarketForgeError(
                 "Production is neither a verified Forge registry nor a supported legacy catalogue."
             )
-        if lock:
-            await connection.execute(
-                "LOCK TABLE catalog.datasets, catalog.schema_meta IN SHARE MODE"
-            )
+
         cursor = await connection.execute(
-            "SELECT key,value FROM catalog.schema_meta WHERE key IN ('schema_version','project_root')"
+            "SELECT key,value FROM catalog_schema_meta WHERE key IN ('schema_version','project_root')"
         )
         metadata = dict(await cursor.fetchall())
         if metadata.get("schema_version") != "9":
@@ -169,7 +162,7 @@ async def catalogue(paths: ProjectPaths, *, lock: bool = False) -> AsyncGenerato
             raise MarketForgeError("Declared legacy production project root is not absolute.")
         cursor = await connection.execute(
             """SELECT id,storage_path,data_type,storage_format,status
-               FROM catalog.datasets ORDER BY id"""
+               FROM catalog_datasets ORDER BY id"""
         )
         raw = [
             {"id": item, "path": path, "data_type": kind, "storage_format": fmt, "status": state}
@@ -192,7 +185,7 @@ async def production_catalogue(paths: ProjectPaths) -> dict[str, Any]:
         async with catalogue(paths) as evidence:
             return evidence
     except Error as error:
-        return {"state": "unavailable", "sqlstate": error.sqlstate}
+        return {"state": "unavailable", "reason": error.sqlite_errorname}
     except (MarketForgeError, OSError, ValueError, RuntimeError) as error:
         return {"state": "unavailable", "reason": str(error)}
 

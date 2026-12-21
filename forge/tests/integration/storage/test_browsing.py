@@ -1,4 +1,4 @@
-"""Joined identities and all-record nominal coverage in guarded PostgreSQL."""
+"""Joined identities and all-record nominal coverage in guarded SQLite."""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -6,8 +6,6 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.config import (
     AcquisitionInterval,
@@ -20,6 +18,7 @@ from forge.historical.archives.registry import register_remote_archive
 from forge.historical.archives.storage.acquire import root_key
 from forge.markets.models import Instrument, array, obj
 from forge.markets.repository import json_value, save_instrument
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.storage.browsing import coverage, list_archives
 from forge.storage.models import StorageFilters
 
@@ -44,9 +43,9 @@ class RegistryFixture:
     ) -> int:
         self.serial += 1
         cur = await self.connection.execute(
-            """INSERT INTO historical.local_archives
+            """INSERT INTO historical_local_archives
             (remote_archive_id,external_archive_id,storage_root_key,relative_path,status,bytes_written,sha256,downloaded_at,last_verified_at)
-            VALUES(%s,%s,%s,%s,%s,10,%s,now(),now()) RETURNING id""",
+            VALUES(?,?,?,?,?,10,?,utc_now(),utc_now()) RETURNING id""",
             (
                 remote,
                 external,
@@ -76,16 +75,16 @@ class RegistryFixture:
 
     async def external(self, *, source_key: str, symbol: str, declared: bool = True) -> int:
         cur = await self.connection.execute(
-            "INSERT INTO historical.external_sources(source_key,source_kind,root_uri) VALUES(%s,'recording','file:///fixture') RETURNING id",
+            "INSERT INTO historical_raw_sources(source_key,source_kind,root_uri) VALUES(?,'recording','file:///fixture') RETURNING id",
             (self.tag + source_key,),
         )
         source = await cur.fetchone()
         assert source is not None
         object_cursor = await self.connection.execute(
-            """INSERT INTO historical.raw_objects
+            """INSERT INTO historical_raw_objects
                (acquisition_method,raw_source_id,venue_code,scope_key,scope_json,data_type,
                 source_object_key,filename,start_at,end_at,remote_status)
-               VALUES('local_copy',%s,'gateio',%s,'{}','order_book_l2',%s,'capture.bin',%s,%s,'unknown')
+               VALUES('local_copy',?,'gateio',?,'{}','order_book_l2',?,'capture.bin',?,?,'unknown')
                RETURNING id""",
             (
                 source[0],
@@ -98,10 +97,10 @@ class RegistryFixture:
         raw = await object_cursor.fetchone()
         assert raw is not None
         cur = await self.connection.execute(
-            """INSERT INTO historical.raw_interpretations
+            """INSERT INTO historical_raw_interpretations
             (raw_object_id,external_source_id,source_object_key,sha256,bytes_expected,identity_json,specifications_json,data_type,
              declared_start_at,declared_end_at,normalization_readiness,import_provenance)
-            VALUES(%s,%s,%s,%s,10,%s,%s,'order_book_l2',%s,%s,'requires_profile','{}') RETURNING id""",
+            VALUES(?,?,?,?,10,?,?,'order_book_l2',?,?,'requires_profile','{}') RETURNING id""",
             (
                 raw[0],
                 source[0],
@@ -193,7 +192,7 @@ async def test_identity_assets_family_external_and_root_isolation(
     imported = await f.external(source_key="one", symbol=symbol)
     await f.external(source_key="two", symbol=symbol, declared=False)
     # All browsing is SELECT-only; paths deliberately do not exist.
-    await database.execute("SET LOCAL transaction_read_only=on")
+    await database.execute("PRAGMA query_only=ON")
     result = await list_archives(database, f.root, StorageFilters())
     rows = [obj(row) for row in array(result["archives"])]
     assert len(rows) == 5 and len({r["id"] for r in rows}) == 5
@@ -278,20 +277,20 @@ async def test_feed_variants_and_pagination_do_not_truncate_coverage(
     remote, _ = await f.remote(request(symbol, gate=True))
     # Force coverage aggregation to account for more than a thousand duplicate local copies.
     await database.execute(
-        """INSERT INTO historical.local_archives
+        """INSERT INTO historical_local_archives
         (remote_archive_id,storage_root_key,relative_path,status,bytes_written,sha256,downloaded_at)
-        SELECT %s,%s,%s||n::text,'complete',10,%s,now() FROM generate_series(1,1001) n""",
+        SELECT ?,?,?||CAST(n AS TEXT),'complete',10,?,utc_now() FROM (WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1001) SELECT n FROM seq)""",
         (remote, root_key(f.root), f.tag + "/copy", "a" * 64),
     )
     await f.remote(request(symbol, gate=True), start=3, end=4)
     await f.remote(request(symbol, gate=True, snapshot=True), start=0, end=4)
     unknown, _ = await f.remote(request(symbol, gate=True), start=1, end=2)
     await database.execute(
-        "UPDATE historical.remote_archives SET scope_json=scope_json||'{\"source_feed\":null}'::jsonb WHERE id=%s",
+        "UPDATE historical_raw_objects SET scope_json=json_set(scope_json,'$.source_feed',NULL) WHERE id=?",
         (unknown,),
     )
     await f.local(remote=remote, status="failed")
-    await database.execute("SET LOCAL transaction_read_only=on")
+    await database.execute("PRAGMA query_only=ON")
     filters = StorageFilters(start=BASE - timedelta(days=1), end=BASE + timedelta(days=5), limit=1)
     result = await coverage(database, f.root, filters, include_gaps=True)
     assert obj(result["pagination"])["total"] == 3
@@ -331,7 +330,7 @@ async def test_native_globs_treat_sql_wildcards_literally(
     f = RegistryFixture(database, tmp_path / "raw", "GLOB" + uuid4().hex[:10].upper())
     for suffix in ("ETH_USDT", "ETHXUSDT", "ETH%USDT", "ETHBTC"):
         await f.remote(request(f.tag + suffix))
-    await database.execute("SET LOCAL transaction_read_only=on")
+    await database.execute("PRAGMA query_only=ON")
     for suffix in ("ETH_USDT", "ETH%USDT"):
         value = await list_archives(
             database, f.root, StorageFilters(match=f.tag.lower() + suffix.lower())
@@ -389,30 +388,31 @@ async def test_workspace_raw_groups_keep_source_windows_and_exact_archive_ids(
         ),
         BASE,
     )
-    await database.execute(
+    bindings = await database.execute(
         """
-        WITH bindings AS (
-            INSERT INTO historical.raw_interpretations (
+            INSERT INTO historical_raw_interpretations (
                 raw_object_id,external_source_id,source_object_key,sha256,bytes_expected,
                 identity_json,specifications_json,data_type,normalization_readiness,import_provenance,
                 binding_fingerprint
             )
             SELECT a.raw_object_id,a.external_source_id,a.source_object_key,a.sha256,a.bytes_expected,
-                a.identity_json || jsonb_build_object('symbol',candidate.symbol),
+                json_patch(a.identity_json,json_object('symbol',candidate.value)),
                 a.specifications_json,a.data_type,a.normalization_readiness,
-                '{"binding":{"readiness":{"normalization_handoff":"ready"}}}'::jsonb,
-                encode(sha256(convert_to(candidate.symbol,'UTF8')),'hex')
-            FROM historical.local_archives l JOIN historical.raw_interpretations a
+                '{"binding":{"readiness":{"normalization_handoff":"ready"}}}',
+                sha256_hex(candidate.value)
+            FROM historical_local_archives l JOIN historical_raw_interpretations a
                 ON a.id=l.external_archive_id
-            CROSS JOIN unnest(%s::text[]) candidate(symbol)
-            WHERE l.id=%s
+            CROSS JOIN json_each(?) candidate
+            WHERE l.id=?
             RETURNING id
-        )
-        INSERT INTO historical.raw_bindings(local_archive_id,interpretation_id)
-            SELECT %s,id FROM bindings
         """,
-        ([symbol, second_symbol], external, external),
+        ([symbol, second_symbol], external),
     )
+    for (binding,) in await bindings.fetchall():
+        await database.execute(
+            "INSERT INTO historical_raw_bindings(local_archive_id,interpretation_id) VALUES(?,?)",
+            (external, binding),
+        )
 
     @asynccontextmanager
     async def fixture_connection(_: ProjectPaths) -> AsyncGenerator[AsyncConnection[TupleRow]]:

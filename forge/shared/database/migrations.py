@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import re
+import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 from typing import Final
-
-import psycopg
-from psycopg.rows import class_row
+from uuid import UUID, uuid4
 
 from forge.shared.database.connection import (
     DatabaseError,
@@ -18,18 +18,15 @@ from forge.shared.database.connection import (
     expected_database,
     verify_identity,
 )
+from forge.shared.database.sqlite import open_database
 from forge.shared.errors import MarketForgeError
 
 MIGRATED_SCHEMAS: Final = (
     "catalog",
     "historical",
     "ranking",
-    "workshop_conformance",
-    "workshop_benchmarking",
-    "workshop_registry",
     "research",
 )
-_MIGRATION_LOCK: Final[int] = 0x4D464F5247450001
 
 
 class MigrationError(MarketForgeError):
@@ -131,6 +128,77 @@ def validate_history(
             )
 
 
+def execute_script(db: sqlite3.Connection, sql: str) -> None:
+    """Only the migration runner may commit or roll back the batch."""
+
+    def authorize(action: int, *_: object) -> int:
+        if action in (
+            sqlite3.SQLITE_TRANSACTION,
+            sqlite3.SQLITE_SAVEPOINT,
+            sqlite3.SQLITE_ATTACH,
+            sqlite3.SQLITE_DETACH,
+        ):
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+
+    db.set_authorizer(authorize)
+    try:
+        execute_statements(db, sql)
+    finally:
+        db.set_authorizer(None)
+
+
+def execute_statements(db: sqlite3.Connection, sql: str) -> None:
+    # executescript would implicitly commit the enclosing transaction.
+    start = 0
+    for end, char in enumerate(sql, 1):
+        if char == ";" and sqlite3.complete_statement(sql[start:end]):
+            db.execute(sql[start:end])
+            start = end
+    if sql[start:].strip():
+        db.execute(sql[start:])
+
+
+def history(db: sqlite3.Connection) -> tuple[AppliedMigration, ...]:
+    return tuple(
+        AppliedMigration(*row)
+        for row in db.execute(
+            "SELECT version,name,checksum FROM forge_meta_schema_migrations WHERE stream='core' ORDER BY version"
+        )
+    )
+
+
+def identity_of(db: sqlite3.Connection, testing: bool) -> UUID:
+    rows = db.execute(
+        "SELECT database_id,purpose,singleton FROM forge_meta_database_identity"
+    ).fetchall()
+    return verify_identity(rows[0] if len(rows) == 1 and rows[0][2] == 1 else None, testing=testing)
+
+
+def missing_objects(db: sqlite3.Connection, migrations: tuple[Migration, ...]) -> tuple[str, ...]:
+    required = {
+        name
+        for m in migrations
+        for name in re.findall(r"CREATE (?:UNIQUE )?(?:TABLE|INDEX|VIEW|TRIGGER) (\w+)", m.sql)
+    }
+    return tuple(
+        sorted(required - {row[0] for row in db.execute("SELECT name FROM sqlite_schema")})
+    )
+
+
+def require_current(db: sqlite3.Connection, testing: bool) -> UUID:
+    identity = identity_of(db, testing)
+    try:
+        migrations = load_migrations()
+        applied = history(db)
+        validate_history(migrations, applied)
+        if len(applied) != len(migrations) or missing_objects(db, migrations):
+            raise DatabaseError("SQLite registry requires migration or repair.")
+    except MigrationError as error:
+        raise DatabaseError(str(error)) from error
+    return identity
+
+
 def migrate_database(
     directory: Path | None = None,
     *,
@@ -152,104 +220,48 @@ def migrate_database(
     )
 
     try:
-        with psycopg.connect(
-            dsn,
-            autocommit=True,
-            connect_timeout=10,
-        ) as connection:
-            database = connection.execute("SELECT current_database()").fetchone()
-
-            if database != (name,):
-                raise MigrationError("Connected database differs from the configured database.")
-
-            with connection.transaction():
-                locked = connection.execute(
-                    "SELECT pg_try_advisory_xact_lock(%s)",
-                    (_MIGRATION_LOCK,),
-                ).fetchone()
-
-                if locked != (True,):
-                    raise MigrationError("Another Forge migration runner is active.")
-
-                connection.execute("SET LOCAL lock_timeout = '5s'")
-                metadata = connection.execute("""
-                    SELECT to_regclass('forge_meta.database_identity') IS NOT NULL,
-                           to_regclass('forge_meta.schema_migrations') IS NOT NULL
-                    """).fetchone()
-                if metadata == (False, False):
-                    existing_schema = connection.execute(
-                        """
-                        SELECT EXISTS (
-                            SELECT FROM pg_namespace
-                            WHERE nspname = ANY(%s)
-                        )
-                        """,
-                        (list(MIGRATED_SCHEMAS),),
-                    ).fetchone()
-                    if existing_schema == (True,):
-                        raise MigrationError(
-                            "Existing Forge schemas have no migration metadata. "
-                            "Review database provisioning before bootstrapping."
-                        )
-                    connection.execute(bootstrap.encode("utf-8"), prepare=False)
-                    connection.execute(
-                        "INSERT INTO forge_meta.database_identity(singleton, purpose) VALUES (TRUE, %s)",
-                        (purpose,),
-                    )
-                elif metadata != (True, True):
-                    raise MigrationError("Forge migration metadata is incomplete.")
-
-                identity = connection.execute("""
-                    SELECT database_id, purpose
-                    FROM forge_meta.database_identity
-                    WHERE singleton
-                    """).fetchone()
-                verify_identity(identity, testing=testing)
-
-                with connection.cursor(
-                    row_factory=class_row(AppliedMigration),
-                ) as cursor:
-                    cursor.execute("""
-                        SELECT version, name, checksum
-                        FROM forge_meta.schema_migrations
-                        WHERE stream = 'core'
-                        ORDER BY version
-                        """)
-                    applied = tuple(cursor.fetchall())
-
-                validate_history(migrations, applied)
-                pending = migrations[len(applied) :]
-
-                for migration in pending:
-                    connection.execute(
-                        migration.sql.encode("utf-8"),
-                        prepare=False,
-                    )
-                    connection.execute(
-                        """
-                        INSERT INTO forge_meta.schema_migrations
-                            (stream, version, name, checksum)
-                        VALUES ('core', %s, %s, %s)
-                        """,
-                        (
-                            migration.version,
-                            migration.name,
-                            migration.checksum,
-                        ),
-                    )
-
+        path = Path(dsn)
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not path.exists():
+            path.touch(mode=0o600, exist_ok=True)
+        with closing(open_database(path)) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            objects = {row[0] for row in connection.execute("SELECT name FROM sqlite_schema")}
+            if not objects:
+                execute_script(connection, bootstrap)
+                connection.execute(
+                    "INSERT INTO forge_meta_database_identity(database_id,purpose) VALUES (?,?)",
+                    (str(uuid4()), purpose),
+                )
+            elif not {"forge_meta_database_identity", "forge_meta_schema_migrations"} <= objects:
+                raise MigrationError("Forge migration metadata is incomplete or missing.")
+            identity_of(connection, testing)
+            applied = history(connection)
+            if objects and not applied:
+                raise MigrationError("Incomplete registry history.")
+            validate_history(migrations, applied)
+            pending = migrations[len(applied) :]
+            for migration in pending:
+                execute_script(connection, migration.sql)
+                connection.execute(
+                    "INSERT INTO forge_meta_schema_migrations(stream,version,name,checksum) VALUES ('core',?,?,?)",
+                    (migration.version, migration.name, migration.checksum),
+                )
+            if (
+                missing_objects(connection, migrations)
+                or connection.execute("PRAGMA foreign_key_check").fetchone()
+            ):
+                raise MigrationError("Incomplete or inconsistent registry.")
+            connection.execute("COMMIT")
+            if connection.execute("PRAGMA journal_mode=WAL").fetchone() != ("wal",):
+                raise MigrationError("Could not enable SQLite WAL.")
         return MigrationResult(
-            database=name,
-            applied=tuple(migration.version for migration in pending),
-            already_applied=tuple(migration.version for migration in applied),
+            name, tuple(m.version for m in pending), tuple(m.version for m in applied)
         )
-    except DatabaseError as error:
-        raise MigrationError(str(error)) from None
-    except psycopg.Error:
+    except (DatabaseError, sqlite3.Error, OSError, ValueError) as error:
         raise MigrationError(
-            f"PostgreSQL could not complete the {purpose} migration transaction. "
-            "Verify credentials, schema state, and migration privileges."
-        ) from None
+            f"SQLite could not complete the {purpose} migration transaction."
+        ) from error
 
 
 def migrate_testing_database(

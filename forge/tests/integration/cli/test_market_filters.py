@@ -9,11 +9,10 @@ from typing import cast
 from uuid import UUID
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.cli.commands import markets, rankings
 from forge.cli.main import main
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 SNAPSHOT = UUID("00000000-0000-0000-0000-000000000001")
 

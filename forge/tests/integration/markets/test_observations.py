@@ -5,11 +5,10 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.markets.models import Instrument, Observation
 from forge.markets.repository import browse, save_instrument, save_observation
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -25,7 +24,7 @@ async def test_retains_observations_and_never_regresses_latest_cache(
     identity = await save_instrument(database, instrument, now)
     assert await save_instrument(database, instrument, now) == identity
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status) VALUES ('{}','running') RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status) VALUES ('{}','running') RETURNING id"
     )
     row = await cur.fetchone()
     assert row is not None
@@ -42,7 +41,7 @@ async def test_retains_observations_and_never_regresses_latest_cache(
     )
     await save_observation(database, refresh, identity, current)
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status) VALUES ('{}','running') RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status) VALUES ('{}','running') RETURNING id"
     )
     row = await cur.fetchone()
     assert row is not None
@@ -60,7 +59,7 @@ async def test_retains_observations_and_never_regresses_latest_cache(
     assert rows[0]["open_interest"] is None
     assert rows[0]["stale"] is False
     cur = await database.execute(
-        "SELECT count(*) FROM catalog.metric_observations WHERE instrument_id=%s", (identity,)
+        "SELECT count(*) FROM catalog_metric_observations WHERE instrument_id=?", (identity,)
     )
     assert await cur.fetchone() == (2,)
 
@@ -89,7 +88,7 @@ async def test_same_window_older_fetch_does_not_replace_newer_cache(
         o.model_copy(update={"fetched_at": now - timedelta(minutes=1), "turnover": Decimal(999)}),
     ):
         cur = await database.execute(
-            "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+            "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
         )
         row = await cur.fetchone()
         assert row is not None

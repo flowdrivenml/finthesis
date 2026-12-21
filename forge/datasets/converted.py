@@ -7,12 +7,10 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.historical.archives.storage.files import disk
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import registry_id
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 
 MAX_MANIFEST_BYTES = 16 * 1024 * 1024
@@ -112,7 +110,9 @@ async def indexed_outputs(
 ) -> tuple[list[dict[str, Any]], str, list[str]]:
     """Read canonical work records and source membership from one registry snapshot."""
     capability = await (
-        await connection.execute("SELECT to_regclass('historical.resolved_work')")
+        await connection.execute(
+            "SELECT name FROM sqlite_schema WHERE name='historical_resolved_work'"
+        )
     ).fetchone()
     if capability is None or capability[0] is None:
         return [], "unavailable", []
@@ -121,27 +121,27 @@ async def indexed_outputs(
         await connection.execute(
             """
             WITH indexed AS (
-                SELECT work_key,result,owner FROM historical.resolved_work
-                WHERE registry_id=%s AND operation='convert' AND result->>'status'='complete'
-                      AND (%s::text IS NULL OR work_key=%s)
+                SELECT work_key,result,owner FROM historical_resolved_work
+                WHERE registry_id=? AND operation='convert' AND result->>'status'='complete'
+                      AND (? IS NULL OR work_key=?)
             ), parents AS (
-                SELECT DISTINCT result#>>'{input,registry_publication_id}' AS id FROM indexed
+                SELECT DISTINCT result->>'$.input.registry_publication_id' AS id FROM indexed
             ), members AS (
-                SELECT p.id::text AS id, jsonb_agg(DISTINCT member) AS items
+                SELECT CAST(p.id AS TEXT) AS id, json_group_array(DISTINCT json(member.value)) AS items
                 FROM parents parent
-                JOIN historical.dataset_publications p ON p.id=CASE
-                    WHEN parent.id ~ '^[0-9]{1,19}$'
-                      AND parent.id::numeric <= 9223372036854775807 THEN parent.id::bigint END
-                JOIN historical.datasets d ON d.publication_id=p.id
-                CROSS JOIN LATERAL jsonb_array_elements(
-                    CASE WHEN jsonb_typeof(d.operation_details->'memberships')='array'
-                         THEN d.operation_details->'memberships' ELSE '[]'::jsonb END
+                JOIN historical_dataset_publications p ON p.id=CASE
+                    WHEN parent.id REGEXP '^[0-9]{1,19}$'
+                      AND parent.id <= 9223372036854775807 THEN parent.id END
+                JOIN historical_datasets d ON d.publication_id=p.id
+                CROSS JOIN json_each(
+                    CASE WHEN json_type(d.operation_details->'memberships')='array'
+                         THEN d.operation_details->'memberships' ELSE '[]' END
                 ) member
                 WHERE d.primary_file IS NOT NULL
                 GROUP BY p.id
             )
-            SELECT i.work_key,i.result,COALESCE(m.items,'[]'::jsonb),i.owner
-            FROM indexed i LEFT JOIN members m ON m.id=i.result#>>'{input,registry_publication_id}'
+            SELECT i.work_key,i.result,COALESCE(m.items,'[]') AS "items [JSON_TEXT]",i.owner
+            FROM indexed i LEFT JOIN members m ON m.id=CAST(i.result->>'$.input.registry_publication_id' AS TEXT)
             ORDER BY i.work_key
             """,
             (identity, output_ref, output_ref),

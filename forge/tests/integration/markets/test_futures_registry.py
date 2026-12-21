@@ -5,13 +5,12 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.markets.models import Instrument, MarketDataError, Observation
 from forge.markets.ranking.policy import RankingPolicy
 from forge.markets.ranking.service import build, show
 from forge.markets.repository import browse, iter_instruments, save_instrument, save_observation
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -54,17 +53,17 @@ async def test_ranking_filters_before_paging_over_10000_records(
     database: AsyncConnection[TupleRow],
 ) -> None:
     prefix = "UNIVERSE_" + uuid4().hex
-    cur = await database.execute("SELECT id FROM catalog.exchanges WHERE code='bybit'")
+    cur = await database.execute("SELECT id FROM catalog_exchanges WHERE code='bybit'")
     row = await cur.fetchone()
     assert row is not None
     await database.execute(
-        """INSERT INTO catalog.instruments(exchange_id,symbol,instrument_type,market_category,base_asset,quote_asset,status)
-        SELECT %s,%s||n::text,'perpetual','linear','BTC','USDT','active' FROM generate_series(1,10005) n""",
+        """INSERT INTO catalog_instruments(exchange_id,symbol,instrument_type,market_category,base_asset,quote_asset,status)
+        SELECT ?,?||CAST(n AS TEXT),'perpetual','linear','BTC','USDT','active' FROM (WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<10005) SELECT n FROM seq)""",
         (row[0], prefix),
     )
     await database.execute(
-        """INSERT INTO catalog.instrument_specs(instrument_id,quantity_type,fetched_at)
-        SELECT id,'base',now() FROM catalog.instruments WHERE symbol LIKE %s""",
+        """INSERT INTO catalog_instrument_specs(instrument_id,quantity_type,fetched_at)
+        SELECT id,'base',utc_now() FROM catalog_instruments WHERE symbol LIKE ?""",
         (prefix + "%",),
     )
     refs = [f"bybit.linear.{prefix}{i}" for i in range(1, 10006)]
@@ -81,7 +80,7 @@ async def test_ranking_filters_before_paging_over_10000_records(
     now = datetime.now(UTC)
     identity = await save_instrument(database, target, now)
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
     )
     row = await cur.fetchone()
     assert row is not None
@@ -138,7 +137,7 @@ async def test_successful_scope_of_partial_global_refresh_can_rank(
     )
     identity = await save_instrument(database, item, now)
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at,source_outcomes) VALUES('{}','partial',now(),%s) RETURNING id",
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at,source_outcomes) VALUES('{}','partial',utc_now(),?) RETURNING id",
         (
             json_value(
                 [

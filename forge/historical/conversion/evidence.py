@@ -214,9 +214,8 @@ async def resolve_binding(
 async def inspect_publication_source(paths: ProjectPaths, publication_id: int) -> PublicationSource:
     async with (
         database_connection(database_dsn(paths.root)) as connection,
-        connection.transaction(),
+        connection.transaction(readonly=True),
     ):
-        await connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         registry = await registry_id(connection)
         pub = await selectable_publication(connection, publication_id)
         return await checked_binding(connection, pub, registry)
@@ -271,7 +270,7 @@ async def registered_files(
         """
         SELECT id,primary_file,storage_path,file_sha256,status,operation,storage_format,
                operation_details AS summary,start_timestamp_ns,end_timestamp_ns
-        FROM historical.datasets WHERE publication_id=%s ORDER BY primary_file,id
+        FROM historical_datasets WHERE publication_id=? ORDER BY primary_file,id
     """,
         (pub.id,),
     )
@@ -348,7 +347,7 @@ async def verify_publication(
     links = await rows(
         connection,
         """
-        SELECT dataset_id,input_dataset_id FROM historical.dataset_inputs WHERE dataset_id=ANY(%s)
+        SELECT dataset_id,input_dataset_id FROM historical_dataset_inputs WHERE dataset_id IN (SELECT value FROM json_each(?))
     """,
         ([file["id"] for file in files],),
     )

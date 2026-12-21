@@ -26,7 +26,6 @@ from forge.cli.commands.config import show_config
 from forge.cli.commands.conversion import configure as configure_conversion
 from forge.cli.commands.database import migrate_database, show_database_status
 from forge.cli.commands.datasets import configure as configure_datasets
-from forge.cli.commands.deploy import configure as configure_deploy
 from forge.cli.commands.engine import configure as configure_engine
 from forge.cli.commands.imports import configure as configure_imports
 from forge.cli.commands.initialization import configure as configure_initialization
@@ -46,7 +45,6 @@ from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.commands.registration import configure as configure_registration
 from forge.cli.commands.research import configure as configure_research
 from forge.cli.commands.template import configure as configure_template
-from forge.cli.commands.workshop import configure as configure_workshop
 from forge.cli.environment import add_database_options
 from forge.cli.help import HelpParser
 from forge.cli.sorting import add_sorting
@@ -125,12 +123,6 @@ def build_parser() -> HelpParser:
 
     tui = commands.add_parser("tui", help="Open the interactive Forge workspace.")
     add_database_options(tui)
-    configure_deploy(
-        commands.add_parser("deploy", help="Plan or rehearse a Linux release in a local fixture.")
-    )
-    configure_workshop(
-        commands.add_parser("workshop", help="Inspect registered components and recorded evidence.")
-    )
     configure_research(commands.add_parser("research", help="Manage local research projects."))
     configure_template(commands.add_parser("template", help="Manage local notebook templates."))
 

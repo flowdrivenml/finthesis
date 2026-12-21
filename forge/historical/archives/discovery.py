@@ -4,10 +4,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, class_row
-from psycopg.types.json import Jsonb
-
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
 from forge.historical.archives.models import (
     DiscoveredArchive,
@@ -17,6 +13,7 @@ from forge.historical.archives.models import (
 from forge.historical.archives.registry import CachedRemoteArchive, register_remote_archive
 from forge.historical.archives.scans import find_fresh_discovery
 from forge.historical.archives.sources.base import ArchiveSource, DiscoveryError
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row, json_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,15 +52,15 @@ async def discover(
     async with connection.transaction():
         cursor = await connection.execute(
             """
-            INSERT INTO historical.discovery_scans (
+            INSERT INTO historical_discovery_scans (
                 exchange_id, scope_key, scope_json, data_type,
                 searched_start_at, searched_end_at, adapter_version
-            ) SELECT id, %s, %s, %s, %s, %s, %s
-            FROM catalog.exchanges WHERE code = %s RETURNING id
+            ) SELECT id, ?, ?, ?, ?, ?, ?
+            FROM catalog_exchanges WHERE code = ? RETURNING id
             """,
             (
                 archive_scope_key(request),
-                Jsonb(archive_scope_document(request)),
+                json_text(archive_scope_document(request)),
                 request.data_type,
                 interval.start,
                 interval.end,
@@ -73,7 +70,7 @@ async def discover(
         )
         row = await cursor.fetchone()
         if row is None:
-            raise DiscoveryError("Exchange is not registered in catalog.exchanges.")
+            raise DiscoveryError("Exchange is not registered in catalog_exchanges.")
         scan_id: int = row[0]
     try:
         batch: list[DiscoveredArchive] = []
@@ -96,10 +93,10 @@ async def discover(
             # Invalidate overlapping snapshots only after successful discovery.
             await connection.execute(
                 """
-                UPDATE historical.discovery_scans SET status = 'partial'
-                WHERE exchange_id = (SELECT exchange_id FROM historical.discovery_scans WHERE id = %s)
-                    AND scope_key = %s AND data_type = %s AND status = 'complete'
-                    AND searched_start_at < %s AND searched_end_at > %s
+                UPDATE historical_discovery_scans SET status = 'partial'
+                WHERE exchange_id = (SELECT exchange_id FROM historical_discovery_scans WHERE id = ?)
+                    AND scope_key = ? AND data_type = ? AND status = 'complete'
+                    AND searched_start_at < ? AND searched_end_at > ?
                 """,
                 (
                     scan_id,
@@ -111,11 +108,11 @@ async def discover(
             )
             cursor = await connection.execute(
                 """
-                UPDATE historical.discovery_scans SET status = 'complete',
-                    completed_at = statement_timestamp(),
-                    refresh_after = statement_timestamp() + %s,
-                    archives_found = (SELECT count(*) FROM historical.discovery_scan_archives WHERE scan_id = %s)
-                WHERE id = %s RETURNING archives_found
+                UPDATE historical_discovery_scans SET status = 'complete',
+                    completed_at = utc_now(),
+                    refresh_after = utc_after(?),
+                    archives_found = (SELECT count(*) FROM historical_discovery_scan_archives WHERE scan_id = ?)
+                WHERE id = ? RETURNING archives_found
                 """,
                 (fresh_for, scan_id, scan_id),
             )
@@ -126,7 +123,7 @@ async def discover(
     except BaseException as error:
         async with connection.transaction():
             await connection.execute(
-                "UPDATE historical.discovery_scans SET status = %s, error_message = %s WHERE id = %s",
+                "UPDATE historical_discovery_scans SET status = ?, error_message = ? WHERE id = ?",
                 (
                     "failed" if isinstance(error, Exception) else "cancelled",
                     "Discovery did not complete; retry or inspect endpoint compatibility.",
@@ -143,7 +140,7 @@ async def _persist_batch(
         for item in batch:
             registered = await register_remote_archive(connection, item)
             await connection.execute(
-                """INSERT INTO historical.discovery_scan_archives VALUES (%s, %s)
+                """INSERT INTO historical_discovery_scan_archives VALUES (?, ?)
                    ON CONFLICT DO NOTHING""",
                 (scan_id, registered.id),
             )
@@ -163,11 +160,11 @@ async def scan_archives(
             """
             SELECT a.id, a.source_object_key, a.filename, a.start_at, a.end_at,
                 a.download_url, a.url_expires_at, a.source_etag, a.source_last_modified
-            FROM historical.remote_archives a
-            JOIN historical.discovery_scan_archives m ON m.remote_archive_id = a.id
-            JOIN historical.discovery_scans s ON s.id = m.scan_id
-            WHERE m.scan_id = %s AND (s.status = 'complete' OR (%s AND s.status = 'partial'))
-                AND a.start_at < %s AND a.end_at > %s AND a.id > %s
+            FROM historical_remote_archives a
+            JOIN historical_discovery_scan_archives m ON m.remote_archive_id = a.id
+            JOIN historical_discovery_scans s ON s.id = m.scan_id
+            WHERE m.scan_id = ? AND (s.status = 'complete' OR (? AND s.status = 'partial'))
+                AND a.start_at < ? AND a.end_at > ? AND a.id > ?
             ORDER BY a.id LIMIT 100
             """,
             (scan_id, allow_superseded, interval.end, interval.start, after_id),

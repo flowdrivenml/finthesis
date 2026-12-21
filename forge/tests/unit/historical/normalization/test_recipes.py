@@ -49,10 +49,8 @@ async def test_no_published_snapshot_is_optional() -> None:
     from typing import cast
     from unittest.mock import AsyncMock
 
-    from psycopg import AsyncConnection
-    from psycopg.rows import TupleRow
-
     from forge.historical.normalization.batch import ranking_positions
+    from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
     c = AsyncMock()
     c.execute.return_value.fetchone.return_value = None
@@ -89,12 +87,10 @@ async def test_dry_run_and_publication_share_read_only_planner(
     from typing import cast
     from unittest.mock import AsyncMock, patch
 
-    from psycopg import AsyncConnection
-    from psycopg.rows import TupleRow
-
     from forge.historical.archives.config import AcquisitionConfig
     from forge.historical.archives.templates import ACQUISITION_TEMPLATE
     from forge.historical.normalization.batch import BatchPlan, prepare_batch
+    from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
     paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
     recipe = AcquisitionConfig.model_validate(tomllib.loads(ACQUISITION_TEMPLATE))
@@ -117,12 +113,10 @@ async def test_dry_run_and_publication_share_read_only_planner(
 
     class Connection:
         @asynccontextmanager
-        async def transaction(self) -> AsyncGenerator[None]:
+        async def transaction(self, *, readonly: bool) -> AsyncGenerator[None]:
+            assert readonly
+            queries.append("readonly")
             yield
-
-        async def execute(self, query: str) -> None:
-            assert query == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
-            queries.append(query)
 
     @asynccontextmanager
     async def connect(dsn: str) -> AsyncGenerator[AsyncConnection[TupleRow]]:

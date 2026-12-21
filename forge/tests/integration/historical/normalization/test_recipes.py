@@ -9,9 +9,6 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
 
 from forge.catalog.models import Specification
 from forge.catalog.service import add_specification
@@ -30,6 +27,7 @@ from forge.historical.metadata.resolution import profile_fingerprints
 from forge.historical.normalization.batch import plan_batch, publish_batch
 from forge.markets.models import Instrument, array, obj
 from forge.markets.repository import save_instrument
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 from forge.shared.paths import ProjectPaths
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
@@ -113,8 +111,8 @@ async def test_two_forge_jobs_three_tasks_deduplicated_and_no_engine(
                     z.writestr("native-symbol.data", "{}\n")
                     z.writestr("another-contract.data", "{}\n")
             await database.execute(
-                """INSERT INTO historical.local_archives(remote_archive_id,storage_root_key,relative_path,
-                status,bytes_written,sha256,downloaded_at) VALUES(%s,%s,%s,'complete',%s,%s,%s)""",
+                """INSERT INTO historical_local_archives(remote_archive_id,storage_root_key,relative_path,
+                status,bytes_written,sha256,downloaded_at) VALUES(?,?,?,'complete',?,?,?)""",
                 (
                     remote.id,
                     root_key(paths.raw_dir),
@@ -261,8 +259,8 @@ async def test_family_assets_use_persisted_members_and_historical_specs(
         z.writestr("second-contract.csv", "second")
     archive = await (
         await database.execute(
-            """INSERT INTO historical.local_archives(remote_archive_id,storage_root_key,relative_path,
-            status,bytes_written,sha256,downloaded_at) VALUES(%s,%s,%s,'complete',%s,%s,%s)
+            """INSERT INTO historical_local_archives(remote_archive_id,storage_root_key,relative_path,
+            status,bytes_written,sha256,downloaded_at) VALUES(?,?,?,'complete',?,?,?)
             RETURNING id""",
             (
                 remote.id,
@@ -277,17 +275,17 @@ async def test_family_assets_use_persisted_members_and_historical_specs(
     assert archive is not None
     family_row = await (
         await database.execute(
-            """INSERT INTO historical.family_authority(namespace,exchange,instrument_type,market_category,identifier)
-               VALUES(%s,'okx','future','linear',%s) RETURNING id""",
+            """INSERT INTO historical_family_authority(namespace,exchange,instrument_type,market_category,identifier)
+               VALUES(?,'okx','future','linear',?) RETURNING id""",
             (NAMESPACE, family),
         )
     ).fetchone()
     assert family_row is not None
     await database.execute(
-        """INSERT INTO historical.family_membership_evidence
+        """INSERT INTO historical_family_membership_evidence
            (family_id,namespace,instrument_id,method,fingerprint,definition)
-           SELECT %s,namespace,instrument_id,'archive_derived',repeat('a',64),'{}'
-           FROM historical.instrument_authority WHERE namespace=%s AND identity_key=ANY(%s)""",
+           SELECT ?,namespace,instrument_id,'archive_derived',repeat('a',64),'{}'
+           FROM historical_instrument_authority WHERE namespace=? AND identity_key IN (SELECT value FROM json_each(?))""",
         (family_row[0], NAMESPACE, [f"okx/future/linear/{symbol}" for symbol in symbols]),
     )
     members = [
@@ -297,15 +295,15 @@ async def test_family_assets_use_persisted_members_and_historical_specs(
         )
     ]
     await database.execute(
-        """INSERT INTO historical.archive_identity_evidence
+        """INSERT INTO historical_archive_identity_evidence
            (local_archive_id,input_sha256,profile_fingerprint,policy_version,definition)
-           VALUES(%s,%s,%s,%s,%s)""",
+           VALUES(?,?,?,?,?)""",
         (
             archive[0],
             checksum(file),
             fingerprints[profile_id],
             POLICY_VERSION,
-            Jsonb({"symbols": symbols, "members": members}),
+            json_text({"symbols": symbols, "members": members}),
         ),
     )
     recipe = AcquisitionConfig(
@@ -404,8 +402,8 @@ async def test_bitget_pair_preserves_provenance_and_uses_resolved_ranking(
         file.parent.mkdir(parents=True)
         file.write_bytes(b"Complete archive contents belong to the engine")
         await database.execute(
-            """INSERT INTO historical.local_archives(remote_archive_id,storage_root_key,relative_path,
-            status,bytes_written,sha256,downloaded_at) VALUES(%s,%s,%s,'complete',%s,%s,%s)""",
+            """INSERT INTO historical_local_archives(remote_archive_id,storage_root_key,relative_path,
+            status,bytes_written,sha256,downloaded_at) VALUES(?,?,?,'complete',?,?,?)""",
             (
                 remote.id,
                 root_key(paths.raw_dir),

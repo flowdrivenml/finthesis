@@ -173,10 +173,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             except OwnershipConflictError:
                 pass
             async with database_connection(database_dsn(context.paths.root)) as connection:
-                async with connection.transaction():
-                    await connection.execute(
-                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
-                    )
+                async with connection.transaction(readonly=True):
                     plan = await preview(
                         connection,
                         context.paths,

@@ -2,11 +2,9 @@
 
 from pathlib import Path
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-
 from forge.historical.archives.storage.acquire import reuse_registered, root_key
 from forge.historical.archives.storage.files import contained, disk, fingerprint, validate_file
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import MarketForgeError
 
 
@@ -25,11 +23,11 @@ async def inventory(
         await cur.execute(
             """SELECT l.*,CASE WHEN l.external_archive_id IS NULL THEN 'remote' ELSE 'external' END AS origin,
             r.filename,a.source_object_key AS external_object,a.normalization_readiness,a.identity_json
-            FROM historical.local_archives l LEFT JOIN historical.remote_archives r ON r.id=l.remote_archive_id
-            LEFT JOIN historical.external_archives a ON a.id=l.external_archive_id
-            WHERE l.storage_root_key=%s AND (%s::bigint IS NULL OR l.id=%s) AND (%s::text IS NULL OR l.status=%s)
-              AND (%s::text IS NULL OR (%s='external')=(l.external_archive_id IS NOT NULL))
-            ORDER BY l.id DESC LIMIT %s""",
+            FROM historical_local_archives l LEFT JOIN historical_remote_archives r ON r.id=l.remote_archive_id
+            LEFT JOIN historical_external_archives a ON a.id=l.external_archive_id
+            WHERE l.storage_root_key=? AND (? IS NULL OR l.id=?) AND (? IS NULL OR l.status=?)
+              AND (? IS NULL OR (?='external')=(l.external_archive_id IS NOT NULL))
+            ORDER BY l.id DESC LIMIT ?""",
             (root_key(root), archive_id, archive_id, status, status, origin, origin, limit),
         )
         return list(await cur.fetchall())
@@ -67,7 +65,7 @@ async def maintain(
                     cleanup_partials=False,
                 )
                 cur = await c.execute(
-                    "SELECT status FROM historical.local_archives WHERE id=%s", (identity,)
+                    "SELECT status FROM historical_local_archives WHERE id=?", (identity,)
                 )
                 current = await cur.fetchone()
                 result["status"] = current[0] if current else "missing_record"
@@ -77,7 +75,7 @@ async def maintain(
             elif not await disk(path.is_file):
                 result["verification"] = "missing"
                 await c.execute(
-                    "UPDATE historical.local_archives SET status='missing',updated_at=now() WHERE id=%s",
+                    "UPDATE historical_local_archives SET status='missing',updated_at=utc_now() WHERE id=?",
                     (identity,),
                 )
             elif row["sha256"] is None or row["bytes_written"] is None:
@@ -89,8 +87,8 @@ async def maintain(
                     await disk(validate_file, path)
                 result["verification"] = "verified" if matches else "corrupt"
                 await c.execute(
-                    """UPDATE historical.local_archives SET status=CASE WHEN %s THEN status ELSE 'corrupt' END,
-                    last_verified_at=CASE WHEN %s THEN now() ELSE last_verified_at END,updated_at=now() WHERE id=%s""",
+                    """UPDATE historical_local_archives SET status=CASE WHEN ? THEN status ELSE 'corrupt' END,
+                    last_verified_at=CASE WHEN ? THEN utc_now() ELSE last_verified_at END,updated_at=utc_now() WHERE id=?""",
                     (matches, matches, identity),
                 )
         except Exception:

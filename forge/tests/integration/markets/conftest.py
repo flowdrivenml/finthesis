@@ -27,28 +27,32 @@ async def collection_scope() -> AsyncIterator[CollectionScope]:
     finally:
         async with connect_test(scope.dsn) as c, c.transaction():
             cur = await c.execute(
-                "SELECT id FROM catalog.metric_refreshes WHERE scope_json->>'symbol'=%s",
+                "SELECT id FROM catalog_metric_refreshes WHERE scope_json->>'symbol'=?",
                 (scope.symbol,),
             )
             refreshes = [r[0] for r in await cur.fetchall()]
             await c.execute(
-                "DELETE FROM catalog.instrument_metrics WHERE instrument_id IN (SELECT id FROM catalog.instruments WHERE symbol=%s)",
+                "DELETE FROM catalog_instrument_metrics WHERE instrument_id IN (SELECT id FROM catalog_instruments WHERE symbol=?)",
                 (scope.symbol,),
             )
             await c.execute(
-                "DELETE FROM catalog.metric_observations WHERE refresh_id=ANY(%s)", (refreshes,)
+                "DELETE FROM catalog_metric_observations WHERE refresh_id IN (SELECT value FROM json_each(?))",
+                (refreshes,),
             )
             await c.execute(
-                "DELETE FROM catalog.instrument_api_raw WHERE instrument_id IN (SELECT id FROM catalog.instruments WHERE symbol=%s)",
+                "DELETE FROM catalog_instrument_api_raw WHERE instrument_id IN (SELECT id FROM catalog_instruments WHERE symbol=?)",
                 (scope.symbol,),
             )
             await c.execute(
-                "DELETE FROM catalog.instrument_specs WHERE instrument_id IN (SELECT id FROM catalog.instruments WHERE symbol=%s)",
+                "DELETE FROM catalog_instrument_specs WHERE instrument_id IN (SELECT id FROM catalog_instruments WHERE symbol=?)",
                 (scope.symbol,),
             )
-            await c.execute("DELETE FROM catalog.instruments WHERE symbol=%s", (scope.symbol,))
-            await c.execute("DELETE FROM catalog.metric_refreshes WHERE id=ANY(%s)", (refreshes,))
+            await c.execute("DELETE FROM catalog_instruments WHERE symbol=?", (scope.symbol,))
             await c.execute(
-                "DELETE FROM catalog.instrument_syncs WHERE scope_json->>'symbol'=%s",
+                "DELETE FROM catalog_metric_refreshes WHERE id IN (SELECT value FROM json_each(?))",
+                (refreshes,),
+            )
+            await c.execute(
+                "DELETE FROM catalog_instrument_syncs WHERE scope_json->>'symbol'=?",
                 (scope.symbol,),
             )

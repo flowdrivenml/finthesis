@@ -205,7 +205,8 @@ async def test_retained_priorities_require_historical_identity_and_comparable_en
         execute = AsyncMock()
 
         @asynccontextmanager
-        async def transaction(self):
+        async def transaction(self, *, readonly: bool):
+            assert readonly
             yield
 
     @asynccontextmanager

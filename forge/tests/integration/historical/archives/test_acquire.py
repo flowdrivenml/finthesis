@@ -1,4 +1,4 @@
-"""Stream, verify, and reconcile acquisitions using PostgreSQL and fixture HTTP."""
+"""Stream, verify, and reconcile acquisitions using SQLite and fixture HTTP."""
 
 import asyncio
 import gzip
@@ -7,8 +7,6 @@ from pathlib import Path
 import httpx
 import pytest
 import pytest_asyncio
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 import forge.historical.archives.storage.acquire as acquire_module
 from forge.historical.archives.models import DiscoveredArchive
@@ -19,6 +17,7 @@ from forge.historical.archives.registry import (
 )
 from forge.historical.archives.storage.acquire import acquire
 from forge.historical.archives.storage.files import ArchiveFileError
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.http.client import open_http_client
 from forge.shared.http.rate_limit import RequestRateLimiter
 
@@ -93,7 +92,7 @@ async def test_corrupt_or_missing_file_is_not_reused(
     assert second.local_archive_id != first.local_archive_id
     assert second.relative_path != first.relative_path
     cursor = await connection.execute(
-        "SELECT status FROM historical.local_archives WHERE id = %s", (first.local_archive_id,)
+        "SELECT status FROM historical_local_archives WHERE id = ?", (first.local_archive_id,)
     )
     assert await cursor.fetchone() == ("missing" if missing else "corrupt",)
 
@@ -147,7 +146,7 @@ async def test_error_document_never_registers_complete(
         with pytest.raises(ArchiveFileError):
             await acquire(connection, http, remote, tmp_path)
     cursor = await connection.execute(
-        "SELECT status FROM historical.local_archives WHERE remote_archive_id = %s", (remote.id,)
+        "SELECT status FROM historical_local_archives WHERE remote_archive_id = ?", (remote.id,)
     )
     assert await cursor.fetchall() == [("failed",)]
     assert await asyncio.to_thread(lambda: list(tmp_path.rglob("*.part"))) == []
@@ -251,9 +250,9 @@ async def test_hard_interruption_discards_unverified_partial_reservation(
     await asyncio.to_thread(partial.parent.mkdir, parents=True)
     await asyncio.to_thread(partial.write_bytes, b"unfinished transfer")
     cursor = await connection.execute(
-        """INSERT INTO historical.local_archives
+        """INSERT INTO historical_local_archives
             (remote_archive_id, storage_root_key, relative_path, status)
-            VALUES (%s, %s, %s, 'downloading') RETURNING id""",
+            VALUES (?, ?, ?, 'downloading') RETURNING id""",
         (remote.id, root_key(tmp_path), relative),
     )
     old = await cursor.fetchone()
@@ -269,6 +268,6 @@ async def test_hard_interruption_discards_unverified_partial_reservation(
     assert result.local_archive_id != old[0]
     assert not partial.exists()
     cursor = await connection.execute(
-        "SELECT status FROM historical.local_archives WHERE id = %s", (old[0],)
+        "SELECT status FROM historical_local_archives WHERE id = ?", (old[0],)
     )
     assert await cursor.fetchone() == ("failed",)

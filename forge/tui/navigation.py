@@ -69,16 +69,10 @@ NAVIGATION = Navigation(
     Area("Catalogue", tuple(catalogue.LABELS), "Search catalogue"),
     Area("Runs", ("Retained", "Indexed", "Owned"), "Find retained run"),
     Area("Configs", tuple(CONFIG_TABS), refresh="editor"),
-    Area("Instances", ("Builds", "Releases", "Plans"), "Find assessment, build, role or profile"),
     Area(
         "Lab",
         ("Projects", "Notebooks", "Snapshots", "Studies", "Results"),
         "Find project or notebook",
-    ),
-    Area(
-        "Workshop",
-        ("Components", "Validation", "Benchmarks"),
-        "Find implementation, binding or verification",
     ),
 )
 AREAS = tuple(NAVIGATION.areas)

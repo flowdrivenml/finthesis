@@ -7,9 +7,7 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import unquote, urlsplit
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.paths import ProjectPaths
 
 DEPENDENCY_CHECKS = (
@@ -86,7 +84,7 @@ async def blockers(
 ) -> list[str]:
     identity = int(str(row["id"]))
     cursor = await c.execute(
-        "SELECT dataset_id FROM historical.dataset_raw_inputs WHERE local_archive_id=%s ORDER BY dataset_id",
+        "SELECT dataset_id FROM historical_dataset_raw_inputs WHERE local_archive_id=? ORDER BY dataset_id",
         (identity,),
     )
     found = [

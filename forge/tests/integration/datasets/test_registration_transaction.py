@@ -1,18 +1,17 @@
 """Test the catalogue transaction with isolated evidence and generated keys."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.storage.acquire import root_key
 from forge.historical.engine.managed import checksum
 from forge.historical.normalization import datasets
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.database.testing import TestingDatabaseError as DatabaseUnavailable
 from forge.shared.paths import ProjectPaths
 
@@ -37,20 +36,20 @@ async def test_dataset_transactions(
         return int(row[0])
 
     venue = await add(
-        "INSERT INTO catalog.exchanges(code,name) VALUES(%s,'Fixture') RETURNING id",
+        "INSERT INTO catalog_exchanges(code,name) VALUES(?,'Fixture') RETURNING id",
         ("test_" + uuid4().hex[:12],),
     )
     remote = await add(
-        """INSERT INTO historical.raw_objects(exchange_id,scope_key,scope_json,data_type,
+        """INSERT INTO historical_raw_objects(exchange_id,scope_key,scope_json,data_type,
         source_object_key,filename,start_at,end_at)
-        VALUES(%s,'fixture','{}','trades','synthetic','synthetic','2024-01-01','2024-01-02')
+        VALUES(?,'fixture','{}','trades','synthetic','synthetic','2024-01-01','2024-01-02')
         RETURNING id""",
         (venue,),
     )
     local = await add(
-        """INSERT INTO historical.local_archives(remote_archive_id,storage_root_key,relative_path,
+        """INSERT INTO historical_local_archives(remote_archive_id,storage_root_key,relative_path,
         status,bytes_written,sha256,downloaded_at)
-        VALUES(%s,%s,'synthetic','complete',%s,%s,now()) RETURNING id""",
+        VALUES(?,?,'synthetic','complete',?,?,utc_now()) RETURNING id""",
         (remote, root_key(paths.raw_dir), archive.stat().st_size, digest),
     )
     namespace = "fixture:" + uuid4().hex
@@ -84,7 +83,7 @@ async def test_dataset_transactions(
             "resolved_job": {},
         }
 
-    normalized = {
+    normalized: dict[str, Any] = {
         **evidence(normalized_path, "normalize", "900000000000000000"),
         "processing_runtime_sha256": "c" * 64,
         "resolved_job": {
@@ -103,15 +102,18 @@ async def test_dataset_transactions(
     }
 
     @asynccontextmanager
-    async def unavailable(_: str) -> AsyncIterator[AsyncConnection[TupleRow]]:
+    async def unavailable(_: str) -> AsyncGenerator[AsyncConnection[TupleRow]]:
         raise DatabaseUnavailable("fixture outage")
         yield database
 
     @asynccontextmanager
-    async def connect(_: str) -> AsyncIterator[AsyncConnection[TupleRow]]:
+    async def connect(_: str) -> AsyncGenerator[AsyncConnection[TupleRow]]:
         yield database
 
-    monkeypatch.setattr(datasets, "database_dsn", lambda root: "verified-fixture")
+    def fixture_path(root: Path) -> str:
+        return "verified-fixture"
+
+    monkeypatch.setattr(datasets, "database_dsn", fixture_path)
     monkeypatch.setattr(datasets, "database_connection", unavailable)
     pending = await datasets.register_verified(
         paths, [normalized], receipt_directory=tmp_path / "outage"
@@ -140,7 +142,7 @@ async def test_dataset_transactions(
     )
     assert single["catalogue_dataset_ids"] == {str(normalized_path / name): normalized_id}
     cur = await database.execute(
-        "SELECT local_archive_id,input_sha256 FROM historical.dataset_raw_inputs WHERE dataset_id=%s",
+        "SELECT local_archive_id,input_sha256 FROM historical_dataset_raw_inputs WHERE dataset_id=?",
         (normalized_id,),
     )
     assert await cur.fetchone() == (local, digest)
@@ -170,12 +172,12 @@ async def test_dataset_transactions(
     )
     assert outcome["registration"] == "registered", outcome
     cur = await database.execute(
-        "SELECT operation,start_timestamp_ns FROM historical.datasets WHERE id=%s",
+        "SELECT operation,start_timestamp_ns FROM historical_datasets WHERE id=?",
         (next(iter(outcome["catalogue_dataset_ids"].values())),),
     )
     assert await cur.fetchone() == ("merge", normalized["manifest"]["start_timestamp_ns"])
     cur = await database.execute(
-        "SELECT evidence->'selected_dataset_inputs' FROM historical.dataset_publications WHERE operation='merge' AND instrument_namespace=%s",
+        "SELECT evidence->'selected_dataset_inputs' AS 'inputs [JSON_TEXT]' FROM historical_dataset_publications WHERE operation='merge' AND instrument_namespace=?",
         (namespace,),
     )
     assert await cur.fetchone() == ([normalized_id],)

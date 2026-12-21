@@ -117,9 +117,9 @@ def test_reports_migration_failure(
     "missing",
     [
         (),
-        ("workshop_conformance",),
-        ("workshop_benchmarking",),
-        ("workshop_registry",),
+        ("catalog",),
+        ("ranking",),
+        ("historical",),
         ("research",),
     ],
 )

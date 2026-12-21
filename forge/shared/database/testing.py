@@ -1,10 +1,7 @@
-"""Compatibility helpers for explicitly testing-only database operations."""
+"""Guard registry access for testing-only operations."""
 
 from contextlib import AbstractAsyncContextManager
 from pathlib import Path
-
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.shared.database.connection import (
     DatabaseError as TestingDatabaseError,
@@ -13,6 +10,7 @@ from forge.shared.database.connection import (
     database_connection,
     database_dsn,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 __all__ = ["TestingDatabaseError", "testing_connection", "testing_dsn"]
 

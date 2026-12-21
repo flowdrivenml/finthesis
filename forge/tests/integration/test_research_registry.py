@@ -1,24 +1,20 @@
 """Transactional registration of a real published snapshot under the test guard."""
 
+import sqlite3
 from decimal import Decimal
 from pathlib import Path
-from typing import LiteralString, cast
 from uuid import UUID, uuid4
 
-import psycopg
 import pytest
 
 from forge.lab import Research, projects
 from forge.lab.tracking import Metric, prepare, publish, registry
-from forge.shared.database.migrations import load_migrations
 from forge.shared.paths import ProjectPaths
 
 
 async def _project(database: registry.Connection, tmp_path: Path) -> Research:
-    await database.execute("SET LOCAL lock_timeout='2s'")
-    if await (await database.execute("SELECT to_regnamespace('research')")).fetchone() == (None,):
-        sql = next(m.sql for m in load_migrations() if m.version == 28)
-        await database.execute(cast(LiteralString, sql))
+    await database.execute("PRAGMA busy_timeout=2000")
+    await database.execute("SELECT 1 FROM research_results LIMIT 0")
     (tmp_path / "engine").mkdir()
     (tmp_path / "forge").mkdir()
     (tmp_path / "forge/pyproject.toml").touch()
@@ -56,9 +52,9 @@ async def test_registration(database: registry.Connection, tmp_path: Path) -> No
     assert await project.register_result(database, run, digest=digest) == saved
     with pytest.raises(ValueError, match="Conflicting"):
         await project.register_result(database, run, digest=digest, environment={"x": "2"})
-    with pytest.raises(psycopg.errors.RaiseException):
+    with pytest.raises(sqlite3.IntegrityError):
         async with database.transaction():
-            await database.execute("DELETE FROM research.results WHERE result_id=%s", (first,))
+            await database.execute("DELETE FROM research_results WHERE result_id=?", (first,))
     (snapshot.directory / "artifacts/notes").write_text("different")
     with pytest.raises(ValueError, match="Corrupt"):
         await project.register_result(database, run, digest=digest)

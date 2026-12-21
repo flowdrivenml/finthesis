@@ -12,14 +12,12 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
 from rich.console import Console
 
 from forge.datasets import converted as converted_index
 from forge.datasets import parquet, query, views, workspace_inventory
 from forge.shared.database.connection import registry_id
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.dataset_browse import next_page, render_browse, render_detail
 from forge.shared.terminal.theme import build_theme
@@ -73,16 +71,16 @@ async def test_stage_views(
         manifest.write_text("{}")
         selected = await (
             await database.execute(
-                """INSERT INTO historical.dataset_publications
+                """INSERT INTO historical_dataset_publications
             (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-            VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+            VALUES (?,?,?,?,?,?) RETURNING id""",
                 (
                     token,
                     token + operation + suffix,
                     operation,
                     str(location),
                     str(manifest),
-                    Jsonb({"manifest_sha256": sha256(b"{}").hexdigest()}),
+                    json_text({"manifest_sha256": sha256(b"{}").hexdigest()}),
                 ),
             )
         ).fetchone()
@@ -95,11 +93,11 @@ async def test_stage_views(
             path.write_bytes(b"fixture")
             saved = await (
                 await database.execute(
-                    """INSERT INTO historical.datasets
+                    """INSERT INTO historical_datasets
                 (data_type,start_timestamp_ns,end_timestamp_ns,storage_format,storage_path,status,
                 completed_at,operation,storage_root_key,manifest_path,operation_details,
                 publication_id,primary_file,file_sha256)
-                VALUES (%s,%s,%s,'parquet',%s,'complete',now(),%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                VALUES (?,?,?,'parquet',?,'complete',utc_now(),?,?,?,?,?,?,?) RETURNING id""",
                     (
                         "trade_l2"
                         if len(members) > 1
@@ -112,7 +110,7 @@ async def test_stage_views(
                         operation,
                         str(location),
                         str(manifest),
-                        Jsonb(
+                        json_text(
                             {
                                 "memberships": members,
                                 "size_bytes": sizes[idx] if sizes else 7,
@@ -206,10 +204,10 @@ async def test_stage_views(
     indexed_records = [indexed("USDT", "a"), indexed("USDT", "b"), indexed("USDC", "a")]
     for key, receipt in indexed_records:
         await database.execute(
-            """INSERT INTO historical.resolved_work
+            """INSERT INTO historical_resolved_work
             (registry_id,operation,work_key,owner,evidence,result)
-            VALUES (%s,'convert',%s,'fixture','{}'::jsonb,%s)""",
-            (registry, key, Jsonb(receipt)),
+            VALUES (?,'convert',?,'fixture','{}',?)""",
+            (registry, key, json_text(receipt)),
         )
     request = query.DatasetRequest("list", view="publications", search=token, limit=1)
     result = await views.page(database, request)
@@ -418,9 +416,9 @@ async def test_stage_views(
         assert "Trades + Depth" in rendered
 
     await database.execute(
-        """INSERT INTO historical.publication_supersessions
+        """INSERT INTO historical_publication_supersessions
         (publication_id,canonical_id,state,cleanup_id,evidence)
-        VALUES (%s,%s,'retained',%s,'{}'::jsonb)""",
+        VALUES (?,?,'retained',?,'{}')""",
         (merged, normalized, uuid4()),
     )
     ordinary = await views.page(database, replace(request, operation="merge"))
@@ -560,7 +558,7 @@ async def test_conversion_capability_distinguishes_missing_index_from_empty() ->
     assert connection.execute.await_count == 1
 
     index_cursor = AsyncMock()
-    index_cursor.fetchone.return_value = ("historical.resolved_work",)
+    index_cursor.fetchone.return_value = ("historical_resolved_work",)
     identity_cursor = AsyncMock()
     identity_cursor.fetchone.return_value = (uuid4(), "testing")
     rows_cursor = AsyncMock()
@@ -587,27 +585,27 @@ async def test_workspace_registry_aggregation_and_half_open_windows(
     baseline = await workspace_inventory.summary(paths)
     exchange = await (
         await database.execute(
-            "INSERT INTO catalog.exchanges(code,name) VALUES (%s,%s) RETURNING id",
+            "INSERT INTO catalog_exchanges(code,name) VALUES (?,?) RETURNING id",
             (token, "Disposable workspace fixture"),
         )
     ).fetchone()
     assert exchange
     await database.execute(
-        """INSERT INTO catalog.instruments(exchange_id,symbol,instrument_type,market_category)
-           VALUES (%s,'ABCTEST','spot','spot'),(%s,'OTHERTEST','option','linear')""",
+        """INSERT INTO catalog_instruments(exchange_id,symbol,instrument_type,market_category)
+           VALUES (?,'ABCTEST','spot','spot'),(?,'OTHERTEST','option','linear')""",
         (exchange[0], exchange[0]),
     )
     ids: list[str] = []
     for number, day in enumerate((1, 2, 4)):
         archived = await (
             await database.execute(
-                """INSERT INTO historical.remote_archives
+                """INSERT INTO historical_raw_objects
               (exchange_id,scope_key,scope_json,data_type,source_object_key,filename,start_at,end_at)
-              VALUES (%s,%s,%s,'trades',%s,%s,%s,%s) RETURNING id""",
+              VALUES (?,?,?,'trades',?,?,?,?) RETURNING id""",
                 (
                     exchange[0],
                     token,
-                    Jsonb(
+                    json_text(
                         {
                             "scope_kind": "instrument",
                             "scope_identifier": "ABCTEST",
@@ -625,9 +623,9 @@ async def test_workspace_registry_aggregation_and_half_open_windows(
         assert archived
         local = await (
             await database.execute(
-                """INSERT INTO historical.local_archives
+                """INSERT INTO historical_local_archives
              (remote_archive_id,storage_root_key,relative_path,status,bytes_written,sha256,downloaded_at)
-             VALUES (%s,%s,%s,'complete',10,%s,now()) RETURNING id""",
+             VALUES (?,?,?,'complete',10,?,utc_now()) RETURNING id""",
                 (archived[0], root_key(paths.raw_dir), f"a{number}.gz", "f" * 64),
             )
         ).fetchone()

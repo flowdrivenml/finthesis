@@ -10,12 +10,9 @@ from pathlib import Path
 from typing import Any, cast
 from uuid import UUID
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
-
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import registry_id
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.storage.managed_files import FileChanged, FileSnapshot, snapshot, unlink_reviewed
@@ -168,10 +165,6 @@ async def claim(
     target_id = target["publication_id"]
     survivor = canonical["publication_id"] if canonical else None
     async with connection.transaction():
-        await connection.execute(
-            "LOCK TABLE historical.dataset_publications, historical.datasets, historical.dataset_inputs, "
-            "historical.execution_runs IN SHARE ROW EXCLUSIVE MODE"
-        )
         retained = (force_plan or {}).get("retained", [])
         identities = [item["publication_id"] for item in retained]
         if target_id is not None:
@@ -180,9 +173,9 @@ async def claim(
             identities.append(survivor)
         rows = await connection.execute(
             """SELECT p.id,p.storage_root,p.evidence->>'manifest_sha256',
-                      (SELECT array_agg(d.id ORDER BY d.id) FROM historical.datasets d
-                       WHERE d.publication_id=p.id AND d.status='complete')
-               FROM historical.dataset_publications p WHERE p.id=ANY(%s) ORDER BY p.id""",
+                      (SELECT json_group_array(d.id ORDER BY d.id) FROM historical_datasets d
+                       WHERE d.publication_id=p.id AND d.status='complete') AS "files [JSON_TEXT]"
+               FROM historical_dataset_publications p WHERE p.id IN (SELECT value FROM json_each(?)) ORDER BY p.id""",
             (identities,),
         )
         actual = {row[0]: row[1:] for row in await rows.fetchall()}
@@ -202,27 +195,24 @@ async def claim(
             return True
         previous_aliases: list[dict[str, Any]] = []
         if force_plan:
-            await connection.execute(
-                "LOCK TABLE historical.resolved_work IN SHARE ROW EXCLUSIVE MODE"
-            )
             if explicit:
                 prior = await connection.execute(
-                    """SELECT 1 FROM historical.publication_supersessions
-                       WHERE publication_id=%s OR canonical_id=%s LIMIT 1""",
+                    """SELECT 1 FROM historical_publication_supersessions
+                       WHERE publication_id=? OR canonical_id=? LIMIT 1""",
                     (target_id, target_id),
                 )
                 if await prior.fetchone():
                     raise MarketForgeError("Publication already participates in a supersession.")
                 active_work = await connection.execute(
-                    """SELECT 1 FROM historical.resolved_work
-                       WHERE evidence->>'path'=%s AND result IS NULL""",
+                    """SELECT 1 FROM historical_resolved_work
+                       WHERE evidence->>'path'=? AND result IS NULL""",
                     (target["path"],),
                 )
                 if await active_work.fetchone():
                     raise MarketForgeError("An existing work claim still owns the publication.")
                 await connection.execute(
-                    """DELETE FROM historical.resolved_work
-                       WHERE registry_id=%s AND operation=%s AND result->>'path'=%s""",
+                    """DELETE FROM historical_resolved_work
+                       WHERE registry_id=? AND operation=? AND result->>'path'=?""",
                     (await registry_id(connection), target["operation"], target["path"]),
                 )
             else:
@@ -233,8 +223,8 @@ async def claim(
         else:
             assert canonical is not None
             prior = await connection.execute(
-                """SELECT publication_id,canonical_id,state FROM historical.publication_supersessions
-                   WHERE publication_id=ANY(%s)""",
+                """SELECT publication_id,canonical_id,state FROM historical_publication_supersessions
+                   WHERE publication_id IN (SELECT value FROM json_each(?))""",
                 ([target_id, survivor],),
             )
             prior_rows = await prior.fetchall()
@@ -246,8 +236,8 @@ async def claim(
             if not review and prior_rows:
                 return False
             work = await connection.execute(
-                """SELECT result->>'path' FROM historical.resolved_work
-                   WHERE operation=%s AND work_key=%s FOR SHARE""",
+                """SELECT result->>'path' FROM historical_resolved_work
+                   WHERE operation=? AND work_key=?""",
                 (target["operation"], target["work_key"]),
             )
             index = await work.fetchone()
@@ -259,7 +249,7 @@ async def claim(
             raise MarketForgeError("Force cascade requires a reviewed physical target.")
         if review:
             active = await connection.execute(
-                "SELECT 1 FROM historical.execution_runs WHERE status IN ('pending','running') LIMIT 1"
+                "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
             )
             if await active.fetchone():
                 raise MarketForgeError("Selected registry has an active historical run.")
@@ -281,48 +271,46 @@ async def claim(
                     raise MarketForgeError("Registered dependencies changed since force preview.")
                 for node in graph["dependents"]:
                     await connection.execute(
-                        """INSERT INTO historical.publication_invalidations
+                        """INSERT INTO historical_publication_invalidations
                            (publication_id,source_publication_id,cleanup_id,evidence)
-                           VALUES(%s,%s,%s,%s)""",
-                        (node["publication_id"], target_id, cleanup_id, Jsonb(node)),
+                           VALUES(?,?,?,?)""",
+                        (node["publication_id"], target_id, cleanup_id, json_text(node)),
                     )
                     await connection.execute(
-                        """UPDATE historical.datasets SET status='superseded'
-                           WHERE publication_id=%s AND status='complete'""",
+                        """UPDATE historical_datasets SET status='superseded'
+                           WHERE publication_id=? AND status='complete'""",
                         (node["publication_id"],),
                     )
             else:
                 deps = await connection.execute(
-                    """SELECT 1 FROM historical.dataset_inputs WHERE input_dataset_id=ANY(%s)
-                       UNION ALL SELECT 1 FROM historical.dataset_publications
-                       WHERE evidence->'selected_dataset_inputs' ?| %s
-                          OR evidence->'selected_dataset_inputs' @> ANY(%s::jsonb[])
+                    """SELECT 1 FROM historical_dataset_inputs WHERE input_dataset_id IN (SELECT value FROM json_each(?))
+                       UNION ALL SELECT 1 FROM historical_dataset_publications
+                       WHERE EXISTS(SELECT 1 FROM json_each(evidence,'$.selected_dataset_inputs') WHERE CAST(value AS TEXT) IN (SELECT value FROM json_each(?)))
                        LIMIT 1""",
                     (
                         [f["id"] for f in target["files"]],
                         [str(f["id"]) for f in target["files"]],
-                        [Jsonb([f["id"]]) for f in target["files"]],
                     ),
                 )
                 if await deps.fetchone():
                     raise MarketForgeError("A registered dependency appeared after review.")
             await connection.execute(
-                "UPDATE historical.datasets SET status='superseded' WHERE publication_id=%s AND status='complete'",
+                "UPDATE historical_datasets SET status='superseded' WHERE publication_id=? AND status='complete'",
                 (target_id,),
             )
         await connection.execute(
-            """INSERT INTO historical.publication_supersessions
-                (publication_id,canonical_id,state,cleanup_id,evidence) VALUES (%s,%s,%s,%s,%s)
+            """INSERT INTO historical_publication_supersessions
+                (publication_id,canonical_id,state,cleanup_id,evidence) VALUES (?,?,?,?,?)
                ON CONFLICT (publication_id) DO UPDATE
                SET canonical_id=EXCLUDED.canonical_id, state=EXCLUDED.state,
                    cleanup_id=EXCLUDED.cleanup_id, evidence=EXCLUDED.evidence
-               WHERE publication_supersessions.state='retained'""",
+               WHERE historical_publication_supersessions.state='retained'""",
             (
                 target_id,
                 survivor,
                 "retiring" if review else "retained",
                 cleanup_id,
-                Jsonb(
+                json_text(
                     {
                         "target": target,
                         "canonical": canonical,
@@ -356,10 +344,10 @@ async def prepare_canonical_switch(
     """Retarget mutable links and work results in the retirement transaction."""
     target_id, survivor_id = target["publication_id"], survivor["publication_id"]
     cursor = await connection.execute(
-        """SELECT publication_id,canonical_id,state,to_jsonb(s)
-           FROM historical.publication_supersessions s
-           WHERE publication_id=ANY(%s) OR canonical_id=%s ORDER BY publication_id
-           FOR UPDATE""",
+        """SELECT publication_id,canonical_id,state,json_object('publication_id',s.publication_id,'canonical_id',s.canonical_id,'state',s.state,'cleanup_id',s.cleanup_id,'created_at',s.created_at,'removed_at',s.removed_at,'evidence',json(s.evidence)) AS "record [JSON_TEXT]"
+           FROM historical_publication_supersessions s
+           WHERE publication_id IN (SELECT value FROM json_each(?)) OR canonical_id=? ORDER BY publication_id
+          """,
         ([target_id, survivor_id], target_id),
     )
     previous: list[dict[str, Any]] = []
@@ -381,11 +369,11 @@ async def prepare_canonical_switch(
             raise MarketForgeError("A historical canonical link cannot be safely reassigned.")
         previous.append(evidence)
     await connection.execute(
-        "DELETE FROM historical.publication_supersessions WHERE publication_id=%s AND canonical_id=%s",
+        "DELETE FROM historical_publication_supersessions WHERE publication_id=? AND canonical_id=?",
         (survivor_id, target_id),
     )
     await connection.execute(
-        "UPDATE historical.publication_supersessions SET canonical_id=%s WHERE canonical_id=%s",
+        "UPDATE historical_publication_supersessions SET canonical_id=? WHERE canonical_id=?",
         (survivor_id, target_id),
     )
     registry = await registry_id(connection)
@@ -395,8 +383,8 @@ async def prepare_canonical_switch(
             keys.add(item["current_profile_order_key"])
     for key in sorted(keys):
         cursor = await connection.execute(
-            """SELECT result->>'path' FROM historical.resolved_work
-               WHERE registry_id=%s AND operation=%s AND work_key=%s FOR UPDATE""",
+            """SELECT result->>'path' FROM historical_resolved_work
+               WHERE registry_id=? AND operation=? AND work_key=?""",
             (registry, target["operation"], key),
         )
         old = await cursor.fetchone()
@@ -408,8 +396,8 @@ async def prepare_canonical_switch(
             continue
         result = survivor["reuse_result"]
         await connection.execute(
-            """INSERT INTO historical.resolved_work(registry_id,operation,work_key,owner,evidence,result)
-               VALUES (%s,%s,%s,%s,%s,%s)
+            """INSERT INTO historical_resolved_work(registry_id,operation,work_key,owner,evidence,result)
+               VALUES (?,?,?,?,?,?)
                ON CONFLICT (registry_id,operation,work_key)
                DO UPDATE SET owner=excluded.owner,evidence=excluded.evidence,result=excluded.result""",
             (
@@ -417,14 +405,14 @@ async def prepare_canonical_switch(
                 target["operation"],
                 key,
                 result["execution_id"],
-                Jsonb(
+                json_text(
                     {
                         "path": survivor["path"],
                         "source": "force_canonical_selection",
                         "report_path": survivor["evidence_source"],
                     }
                 ),
-                Jsonb(result),
+                json_text(result),
             ),
         )
     return previous
@@ -441,36 +429,35 @@ async def claim_converted(
     from forge.datasets.force_cleanup import require_testing
 
     require_testing()
-    await connection.execute("LOCK TABLE historical.resolved_work IN SHARE ROW EXCLUSIVE MODE")
     active = await connection.execute(
-        "SELECT 1 FROM historical.execution_runs WHERE status IN ('pending','running') LIMIT 1"
+        "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
     )
     if await active.fetchone():
         raise MarketForgeError("Selected registry has an active historical run.")
     identity = await registry_id(connection)
     ref = target["output_ref"]
     row = await connection.execute(
-        """SELECT evidence->>'path',result FROM historical.resolved_work
-           WHERE registry_id=%s AND operation='convert' AND work_key=%s""",
+        """SELECT evidence->>'path',result FROM historical_resolved_work
+           WHERE registry_id=? AND operation='convert' AND work_key=?""",
         (identity, ref),
     )
     if await row.fetchone() != (target["path"], target["indexed_result"]):
         raise MarketForgeError("Indexed conversion changed after review.")
     inserted = await connection.execute(
-        """INSERT INTO historical.converted_output_deletions
-           (registry_id,work_key,cleanup_id,state,evidence) VALUES (%s,%s,%s,'retiring',%s)
+        """INSERT INTO historical_converted_output_deletions
+           (registry_id,work_key,cleanup_id,state,evidence) VALUES (?,?,?,'retiring',?)
            ON CONFLICT (registry_id,work_key) DO UPDATE
            SET cleanup_id=EXCLUDED.cleanup_id,state='retiring',removed_at=NULL,
-               created_at=clock_timestamp(),evidence=EXCLUDED.evidence || jsonb_build_object(
-                   'prior_deletions',COALESCE(converted_output_deletions.evidence->'prior_deletions','[]'::jsonb)
-                     || jsonb_build_array(to_jsonb(converted_output_deletions)-'evidence'
-                        || jsonb_build_object('evidence',converted_output_deletions.evidence-'prior_deletions')))
-           WHERE converted_output_deletions.state='removed'""",
+               created_at=utc_now(),evidence=json_set(EXCLUDED.evidence,'$.prior_deletions',
+                   json_insert(COALESCE(historical_converted_output_deletions.evidence->'prior_deletions','[]'),'$[#]',
+                     json_object('registry_id',registry_id,'work_key',work_key,'cleanup_id',cleanup_id,'state',state,
+                     'created_at',created_at,'removed_at',removed_at,'evidence',json_remove(evidence,'$.prior_deletions'))))
+           WHERE historical_converted_output_deletions.state='removed'""",
         (
             identity,
             ref,
             cleanup_id,
-            Jsonb(
+            json_text(
                 {
                     "target": target,
                     "canonical": None,
@@ -484,16 +471,16 @@ async def claim_converted(
     if inserted.rowcount != 1:
         raise MarketForgeError("A conversion deletion is already in progress.")
     await connection.execute(
-        """DELETE FROM historical.resolved_work
-           WHERE registry_id=%s AND operation='convert' AND work_key=%s""",
+        """DELETE FROM historical_resolved_work
+           WHERE registry_id=? AND operation='convert' AND work_key=?""",
         (identity, ref),
     )
 
 
 async def finish(connection: AsyncConnection[TupleRow], publication_id: int) -> None:
     await connection.execute(
-        """UPDATE historical.publication_supersessions SET state='removed',removed_at=clock_timestamp()
-           WHERE publication_id=%s AND state='retiring'""",
+        """UPDATE historical_publication_supersessions SET state='removed',removed_at=utc_now()
+           WHERE publication_id=? AND state='retiring'""",
         (publication_id,),
     )
 
@@ -700,13 +687,13 @@ async def referenced_paths(
 ) -> list[str]:
     """Find overlapping registered paths, including filesystem aliases."""
     cursor = await connection.execute(
-        """SELECT storage_root FROM historical.dataset_publications
-           WHERE %s::bigint IS NULL OR id<>%s
-           UNION SELECT d.storage_path FROM historical.datasets d
+        """SELECT storage_root FROM historical_dataset_publications
+           WHERE ? IS NULL OR id<>?
+           UNION SELECT d.storage_path FROM historical_datasets d
            WHERE d.publication_id IS NULL AND d.storage_path IS NOT NULL
-           UNION SELECT evidence->>'path' FROM historical.resolved_work
-           WHERE operation='convert' AND evidence ? 'path'
-             AND (%s::text IS NULL OR work_key<>%s)""",
+           UNION SELECT evidence->>'path' FROM historical_resolved_work
+           WHERE operation='convert' AND json_type(evidence,'$.path') IS NOT NULL
+             AND (? IS NULL OR work_key<>?)""",
         (excluded_id, excluded_id, excluded_output_ref, excluded_output_ref),
     )
     overlaps: list[str] = []
@@ -728,7 +715,7 @@ async def referenced_paths(
     if include_lineage:
         cursor = await connection.execute(
             """SELECT id,storage_root,evidence->'resolved_job',evidence->'merge_inputs'
-               FROM historical.dataset_publications WHERE operation='merge'"""
+               FROM historical_dataset_publications WHERE operation='merge'"""
         )
         for identity, root, job, inputs in await cursor.fetchall():
             if identity != excluded_id and any(

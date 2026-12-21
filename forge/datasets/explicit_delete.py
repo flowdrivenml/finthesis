@@ -5,9 +5,6 @@ from contextlib import nullcontext
 from typing import Any
 from uuid import uuid4
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.datasets import converted, deduplication, force_cleanup, legacy_storage
 from forge.shared.database.connection import (
     database_connection,
@@ -17,6 +14,7 @@ from forge.shared.database.connection import (
     registry_id,
     selected_registry_id,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths
@@ -28,11 +26,11 @@ OPERATION = "explicit_delete"
 async def registered(connection: AsyncConnection[TupleRow], identity: int) -> dict[str, Any]:
     cursor = await connection.execute(
         """SELECT p.operation,p.engine_dataset_id,p.instrument_namespace,p.storage_root,
-                  p.evidence->'execution',p.evidence->'inventory_sha256',p.evidence->'raw_sha256',
-                  jsonb_agg(jsonb_build_object('id',d.id,'primary',d.primary_file,'path',d.storage_path,
-                             'sha256',d.file_sha256,'status',d.status) ORDER BY d.id)
-           FROM historical.dataset_publications p JOIN historical.datasets d ON d.publication_id=p.id
-           WHERE p.id=%s GROUP BY p.id""",
+                  p.evidence->'execution' AS "execution [JSON_TEXT]",p.evidence->'inventory_sha256' AS "inventory_sha256 [JSON_TEXT]",p.evidence->'raw_sha256' AS "raw_sha256 [JSON_TEXT]",
+                  json_group_array(json_object('id',d.id,'primary',d.primary_file,'path',d.storage_path,
+                             'sha256',d.file_sha256,'status',d.status) ORDER BY d.id) AS "files [JSON_TEXT]"
+           FROM historical_dataset_publications p JOIN historical_datasets d ON d.publication_id=p.id
+           WHERE p.id=? GROUP BY p.id""",
         (identity,),
     )
     row = await cursor.fetchone()
@@ -58,8 +56,8 @@ async def indexed_conversion(
     connection: AsyncConnection[TupleRow], registry: str, key: str
 ) -> dict[str, Any]:
     cursor = await connection.execute(
-        """SELECT owner,evidence->>'path',result FROM historical.resolved_work
-           WHERE registry_id=%s AND operation='convert' AND work_key=%s
+        """SELECT owner,evidence->>'path',result FROM historical_resolved_work
+           WHERE registry_id=? AND operation='convert' AND work_key=?
              AND result->>'status'='complete'""",
         (registry, key),
     )
@@ -160,7 +158,7 @@ async def preview(
             await verify_registered(connection, paths, registry, identity) for identity in ids
         ] + [await indexed_conversion(connection, registry, key) for key in output_refs]
         active = await connection.execute(
-            "SELECT 1 FROM historical.execution_runs WHERE status IN ('pending','running') LIMIT 1"
+            "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
         )
         busy = bool(await active.fetchone())
         for item in candidates:
@@ -195,14 +193,14 @@ async def journal(
 ) -> tuple[Any, ...] | None:
     if target.get("output_ref"):
         cursor = await connection.execute(
-            """SELECT cleanup_id,state,evidence FROM historical.converted_output_deletions
-               WHERE registry_id=%s AND work_key=%s""",
+            """SELECT cleanup_id,state,evidence FROM historical_converted_output_deletions
+               WHERE registry_id=? AND work_key=?""",
             (registry, target["output_ref"]),
         )
     else:
         cursor = await connection.execute(
-            """SELECT cleanup_id,state,evidence FROM historical.publication_supersessions
-               WHERE publication_id=%s""",
+            """SELECT cleanup_id,state,evidence FROM historical_publication_supersessions
+               WHERE publication_id=?""",
             (target["publication_id"],),
         )
     return await cursor.fetchone()
@@ -343,9 +341,9 @@ async def apply(
             raise MarketForgeError("Testing registry changed during cleanup.")
         cursor = await connection.execute(
             """SELECT i.publication_id,s.publication_id
-               FROM historical.publication_invalidations i
-               JOIN historical.publication_supersessions s ON s.publication_id=i.source_publication_id
-               WHERE s.evidence#>>'{force_plan,digest}'=%s ORDER BY i.publication_id""",
+               FROM historical_publication_invalidations i
+               JOIN historical_publication_supersessions s ON s.publication_id=i.source_publication_id
+               WHERE s.evidence->>'$.force_plan.digest'=? ORDER BY i.publication_id""",
             (reviewed["plan_digest"],),
         )
         result["invalidated_downstream"] = [

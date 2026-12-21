@@ -1,4 +1,4 @@
-"""Immutable acquisitions with PostgreSQL reservations and crash recovery."""
+"""Immutable acquisitions with SQLite reservations and crash recovery."""
 
 import hashlib
 import re
@@ -8,9 +8,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 from uuid import uuid4
-
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, class_row
 
 from forge.historical.archives.registry import CachedRemoteArchive
 from forge.historical.archives.storage.files import (
@@ -23,6 +20,7 @@ from forge.historical.archives.storage.files import (
     sync_file,
     validate_file,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row
 from forge.shared.http.client import HttpClient
 
 
@@ -58,10 +56,10 @@ async def complete(connection: AsyncConnection[TupleRow], local_id: int) -> None
     """Idempotent final registration; checksum and destination were reserved first."""
     async with connection.transaction():
         await connection.execute(
-            """UPDATE historical.local_archives SET status = 'complete',
-                downloaded_at = COALESCE(downloaded_at, statement_timestamp()),
-                last_verified_at = statement_timestamp(), updated_at = statement_timestamp(),
-                failure_message = NULL WHERE id = %s""",
+            """UPDATE historical_local_archives SET status = 'complete',
+                downloaded_at = COALESCE(downloaded_at, utc_now()),
+                last_verified_at = utc_now(), updated_at = utc_now(),
+                failure_message = NULL WHERE id = ?""",
             (local_id,),
         )
 
@@ -69,8 +67,8 @@ async def complete(connection: AsyncConnection[TupleRow], local_id: int) -> None
 async def _status(connection: AsyncConnection[TupleRow], local_id: int, status: str) -> None:
     async with connection.transaction():
         await connection.execute(
-            """UPDATE historical.local_archives SET status = %s,
-                updated_at = statement_timestamp() WHERE id = %s""",
+            """UPDATE historical_local_archives SET status = ?,
+                updated_at = utc_now() WHERE id = ?""",
             (status, local_id),
         )
 
@@ -93,8 +91,8 @@ async def reuse_registered(
         async with connection.cursor(row_factory=class_row(LocalArchive)) as cursor:
             await cursor.execute(
                 """SELECT id, relative_path, status, bytes_written, sha256,
-                    source_etag, source_last_modified FROM historical.local_archives
-                    WHERE (remote_archive_id = %s OR external_archive_id = %s) AND storage_root_key = %s AND id > %s
+                    source_etag, source_last_modified FROM historical_local_archives
+                    WHERE (remote_archive_id = ? OR external_archive_id = ?) AND storage_root_key = ? AND id > ?
                       AND status IN ('complete', 'downloading') ORDER BY id LIMIT 100""",
                 (remote_archive_id, external_archive_id, root_key(root), after_id),
             )
@@ -211,10 +209,10 @@ async def acquire(
     await disk(destination.parent.mkdir, parents=True, exist_ok=True)
     async with connection.transaction():
         cursor = await connection.execute(
-            """INSERT INTO historical.local_archives (
+            """INSERT INTO historical_local_archives (
                 remote_archive_id, storage_root_key, relative_path, status,
                 source_etag, source_last_modified
-            ) VALUES (%s, %s, %s, 'downloading', %s, %s) RETURNING id""",
+            ) VALUES (?, ?, ?, 'downloading', ?, ?) RETURNING id""",
             (remote.id, root_key(root), relative, remote.source_etag, remote.source_last_modified),
         )
         row = await cursor.fetchone()
@@ -251,8 +249,8 @@ async def acquire(
         checksum = digest.hexdigest()
         async with connection.transaction():
             await connection.execute(
-                """UPDATE historical.local_archives SET bytes_written = %s, sha256 = %s,
-                    updated_at = statement_timestamp() WHERE id = %s""",
+                """UPDATE historical_local_archives SET bytes_written = ?, sha256 = ?,
+                    updated_at = utc_now() WHERE id = ?""",
                 (size, checksum, local_id),
             )
         durable = True

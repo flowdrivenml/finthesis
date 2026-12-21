@@ -2,15 +2,13 @@
 
 from pathlib import Path
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.historical.archives.config import AcquisitionConfig
 from forge.historical.archives.discovery import scan_archives
 from forge.historical.archives.scans import find_fresh_discovery
 from forge.historical.archives.sources.exchanges import ExchangeSource
 from forge.historical.archives.storage.acquire import root_key
 from forge.historical.archives.storage.files import contained, disk, fingerprint
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 
 
@@ -49,8 +47,8 @@ async def plan(
             if len(archives) >= limit:
                 break
             cur = await c.execute(
-                """SELECT id,relative_path,bytes_written,sha256 FROM historical.local_archives
-                WHERE remote_archive_id=%s AND storage_root_key=%s AND status='complete' ORDER BY id DESC LIMIT 1""",
+                """SELECT id,relative_path,bytes_written,sha256 FROM historical_local_archives
+                WHERE remote_archive_id=? AND storage_root_key=? AND status='complete' ORDER BY id DESC LIMIT 1""",
                 (remote.id, root_key(root)),
             )
             local = await cur.fetchone()

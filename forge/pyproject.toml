@@ -13,7 +13,6 @@ license = "Apache-2.0"
 dependencies = [
   "beautifulsoup4",
   "httpx",
-  "psycopg[binary,pool]>=3,<4",
   "pydantic>=2,<3",
   "PyYAML>=6,<7",
   "rich",
@@ -55,7 +54,6 @@ only-include = [
   "catalog",
   "historical",
   "datasets",
-  "deployment",
   "orchestration",
   "storage",
   "features",
@@ -124,7 +122,7 @@ asyncio_mode = "strict"
 
 markers = [
   "integration: component integration tests",
-  "database: requires the explicitly configured testing database",
+  "database: uses an isolated SQLite testing database",
   "network: explicitly enabled external-network tests",
   "engine: requires real Rust engine executables",
   "terminal: requires terminal or PTY interaction",

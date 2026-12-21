@@ -5,15 +5,13 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import LiteralString
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-
 from forge.historical.archives.storage.files import contained, disk
 from forge.historical.engine.managed import checksum
 from forge.historical.metadata.resolution import family, profile_fingerprints, specification
 from forge.historical.normalization.resolution import positive_decimal, require
 from forge.historical.normalization.selection import RegisteredInput
 from forge.markets.models import array, obj
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
@@ -40,8 +38,8 @@ def asset(value: object, name: str) -> str:
 # Both lookups load the same catalogue specifications; only the identity predicate differs.
 INSTRUMENT_SELECT: LiteralString = """SELECT i.*, e.code AS exchange, s.tick_size,
     s.contract_value, s.contract_value_asset, s.quantity_type
-    FROM catalog.instruments i JOIN catalog.exchanges e ON e.id=i.exchange_id
-    LEFT JOIN catalog.instrument_specs s ON s.instrument_id=i.id """
+    FROM catalog_instruments i JOIN catalog_exchanges e ON e.id=i.exchange_id
+    LEFT JOIN catalog_instrument_specs s ON s.instrument_id=i.id """
 
 
 def bitget_spot_pair(identifier: str) -> tuple[str, str]:
@@ -142,12 +140,12 @@ async def resolve_archive(
         await cursor.execute(
             INSTRUMENT_SELECT
             + """
-               WHERE e.code=%s AND i.market_category=%s AND i.instrument_type=%s
-               AND ((%s='instrument' AND i.symbol=%s)
-                 OR (%s='base_coin' AND i.base_asset=%s)
-                 OR (%s='family' AND
-                   (SELECT raw.raw_json->>'instFamily' FROM catalog.instrument_api_raw raw
-                    WHERE raw.instrument_id=i.id ORDER BY raw.fetched_at DESC,raw.id DESC LIMIT 1)=%s))
+               WHERE e.code=? AND i.market_category=? AND i.instrument_type=?
+               AND ((?='instrument' AND i.symbol=?)
+                 OR (?='base_coin' AND i.base_asset=?)
+                 OR (?='family' AND
+                   (SELECT raw.raw_json->>'instFamily' FROM catalog_instrument_api_raw raw
+                    WHERE raw.instrument_id=i.id ORDER BY raw.fetched_at DESC,raw.id DESC LIMIT 1)=?))
                ORDER BY i.id""",
             (
                 row["exchange"],
@@ -177,8 +175,8 @@ async def resolve_archive(
             await cursor.execute(
                 INSTRUMENT_SELECT
                 + """WHERE e.code='bitget' AND i.instrument_type='spot'
-                AND i.market_category='spot' AND lower(i.base_asset)=lower(%s)
-                AND lower(i.quote_asset)=lower(%s) ORDER BY i.id""",
+                AND i.market_category='spot' AND lower(i.base_asset)=lower(?)
+                AND lower(i.quote_asset)=lower(?) ORDER BY i.id""",
                 (base, quote),
             )
             instruments = list(await cursor.fetchall())
@@ -364,7 +362,7 @@ async def resolve_archive(
             + str(task["symbol"])
         )
         cur = await connection.execute(
-            "SELECT instrument_id FROM historical.instrument_authority WHERE namespace=%s AND identity_key=%s",
+            "SELECT instrument_id FROM historical_instrument_authority WHERE namespace=? AND identity_key=?",
             ("marketforge:testing:historical:v1", key),
         )
         authority = await cur.fetchone()

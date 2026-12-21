@@ -245,17 +245,16 @@ async def registry(
     paths: ProjectPaths, start: int, end: int
 ) -> tuple[list[tuple[Any, ...]], dict[int, tuple[Any, ...]], dict[int, dict[str, str]]]:
     async with database_connection(database_dsn(paths.root)) as connection:
-        async with connection.transaction():
-            await connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        async with connection.transaction(readonly=True):
             cursor = await connection.execute(
                 """SELECT d.id,d.publication_id,d.primary_file,d.operation_details,
                           d.start_timestamp_ns,d.end_timestamp_ns,d.status,d.storage_path,d.file_sha256
-                   FROM historical.datasets d
-                   JOIN historical.dataset_publications p ON p.id=d.publication_id
+                   FROM historical_datasets d
+                   JOIN historical_dataset_publications p ON p.id=d.publication_id
                    WHERE d.operation='normalize' AND p.operation='normalize'
                      AND d.storage_format='parquet' AND d.primary_file IS NOT NULL
                      AND d.status <> 'superseded'
-                     AND d.start_timestamp_ns < %s AND d.end_timestamp_ns >= %s
+                     AND d.start_timestamp_ns < ? AND d.end_timestamp_ns >= ?
                    ORDER BY d.id""",
                 (end, start),
             )
@@ -263,21 +262,21 @@ async def registry(
             ids = sorted({row[1] for row in files})
             cursor = await connection.execute(
                 """SELECT p.id,p.engine_dataset_id,p.instrument_namespace,p.storage_root,
-                          p.evidence || jsonb_build_object('canonical_id', s.canonical_id)
-                   FROM historical.dataset_publications p
-                   LEFT JOIN historical.publication_supersessions s ON s.publication_id=p.id
-                   WHERE p.id=ANY(%s)""",
+                          p.evidence || json_object('canonical_id', s.canonical_id)
+                   FROM historical_dataset_publications p
+                   LEFT JOIN historical_publication_supersessions s ON s.publication_id=p.id
+                   WHERE p.id IN (SELECT value FROM json_each(?))""",
                 (ids,),
             )
             publications = {row[0]: row[1:] for row in await cursor.fetchall()}
             cursor = await connection.execute(
                 """SELECT DISTINCT d.publication_id,l.relative_path,s.source_key
-                   FROM historical.dataset_raw_inputs i
-                   JOIN historical.datasets d ON d.id=i.dataset_id
-                   JOIN historical.local_archives l ON l.id=i.local_archive_id
-                   JOIN historical.raw_objects o ON o.id=l.raw_object_id
-                   JOIN historical.raw_sources s ON s.id=o.raw_source_id
-                   WHERE d.publication_id=ANY(%s) AND l.storage_root_key=%s
+                   FROM historical_dataset_raw_inputs i
+                   JOIN historical_datasets d ON d.id=i.dataset_id
+                   JOIN historical_local_archives l ON l.id=i.local_archive_id
+                   JOIN historical_raw_objects o ON o.id=l.raw_object_id
+                   JOIN historical_raw_sources s ON s.id=o.raw_source_id
+                   WHERE d.publication_id IN (SELECT value FROM json_each(?)) AND l.storage_root_key=?
                      AND l.sha256=i.input_sha256""",
                 (ids, root_key(paths.raw_dir)),
             )

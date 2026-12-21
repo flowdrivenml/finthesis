@@ -13,7 +13,6 @@ from forge.orchestration import registry
 from forge.orchestration.registry_maintenance import index_legacy, reconcile
 from forge.orchestration.runs import inspect_run
 from forge.shared.database.connection import DatabaseError, database_environment
-from forge.shared.database.credentials import TEST_DATABASE_KEY
 from forge.shared.database.testing import testing_connection as registry_connection
 from forge.shared.database.testing import testing_dsn as registry_dsn
 from forge.shared.errors import MarketForgeError
@@ -29,7 +28,6 @@ async def managed_paths(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncGenerator[ProjectPaths]:
     dsn = registry_dsn(ROOT)
-    monkeypatch.setenv(TEST_DATABASE_KEY, dsn)
     (tmp_path / "forge").mkdir()
     (tmp_path / "forge/pyproject.toml").touch()
     (tmp_path / "engine").mkdir()
@@ -39,18 +37,18 @@ async def managed_paths(
         yield paths
     async with registry_connection(dsn) as connection, connection.transaction():
         await connection.execute(
-            """DELETE FROM historical.execution_resources WHERE attempt_id IN (
-                SELECT a.attempt_id FROM historical.execution_attempts a JOIN historical.execution_runs r USING(run_id)
-                WHERE left(r.artifact_root,length(%s))=%s)""",
+            """DELETE FROM historical_execution_resources WHERE attempt_id IN (
+                SELECT a.attempt_id FROM historical_execution_attempts a JOIN historical_execution_runs r USING(run_id)
+                WHERE substr(r.artifact_root,1,length(?))=?)""",
             (prefix, prefix),
         )
         await connection.execute(
-            """DELETE FROM historical.execution_attempts WHERE run_id IN (
-                SELECT run_id FROM historical.execution_runs WHERE left(artifact_root,length(%s))=%s)""",
+            """DELETE FROM historical_execution_attempts WHERE run_id IN (
+                SELECT run_id FROM historical_execution_runs WHERE substr(artifact_root,1,length(?))=?)""",
             (prefix, prefix),
         )
         await connection.execute(
-            "DELETE FROM historical.execution_runs WHERE left(artifact_root,length(%s))=%s",
+            "DELETE FROM historical_execution_runs WHERE substr(artifact_root,1,length(?))=?",
             (prefix, prefix),
         )
 
@@ -294,11 +292,11 @@ async def test_run_history_order_is_global_and_stable(managed_paths: ProjectPath
         created.append(execution.id)
     async with registry.connection_for(managed_paths) as (connection, _):
         await connection.execute(
-            "UPDATE historical.execution_runs SET started_at=%s WHERE run_id=ANY(%s)",
+            "UPDATE historical_execution_runs SET started_at=? WHERE run_id IN (SELECT value FROM json_each(?))",
             ("2025-01-01T00:00:00Z", created[:2]),
         )
         await connection.execute(
-            "UPDATE historical.execution_runs SET started_at=%s WHERE run_id=%s",
+            "UPDATE historical_execution_runs SET started_at=? WHERE run_id=?",
             ("2025-01-01T01:00:00.000001+01:00", created[2]),
         )
     tied = sorted(created[:2])

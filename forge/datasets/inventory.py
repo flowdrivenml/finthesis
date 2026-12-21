@@ -3,11 +3,9 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.historical.archives.storage.acquire import root_key
 from forge.shared.database.connection import database_connection, database_dsn
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.paths import ProjectPaths
 
 
@@ -56,35 +54,35 @@ BASE = """
 WITH files AS (
     SELECT d.id, p.id AS publication, p.operation,
         CASE WHEN p.operation='normalize' THEN p.instrument_namespace ELSE (
-            SELECT CASE WHEN count(DISTINCT parent->>'namespace')=1 THEN max(parent->>'namespace') END
-            FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p.evidence->'merge_inputs')='array'
-                THEN p.evidence->'merge_inputs' ELSE '[]'::jsonb END) parent
+            SELECT CASE WHEN count(DISTINCT parent.value->>'namespace')=1 THEN max(parent.value->>'namespace') END
+            FROM json_each(CASE WHEN json_type(p.evidence->'merge_inputs')='array'
+                THEN p.evidence->'merge_inputs' ELSE '[]' END) parent
         ) END AS namespace,
         d.data_type, d.operation_details AS details,
-        CASE WHEN d.operation_details->>'size_bytes' ~ '^[0-9]+$'
-             THEN (d.operation_details->>'size_bytes')::numeric END AS bytes,
-        CASE WHEN d.operation_details->>'rows' ~ '^[0-9]+$'
-             THEN (d.operation_details->>'rows')::numeric END AS rows
-    FROM historical.dataset_publications p
-    JOIN historical.datasets d ON d.publication_id=p.id AND d.primary_file IS NOT NULL
+        CASE WHEN d.operation_details->>'size_bytes' REGEXP '^[0-9]+$'
+             THEN (d.operation_details->>'size_bytes') END AS bytes,
+        CASE WHEN d.operation_details->>'rows' REGEXP '^[0-9]+$'
+             THEN (d.operation_details->>'rows') END AS rows
+    FROM historical_dataset_publications p
+    JOIN historical_datasets d ON d.publication_id=p.id AND d.primary_file IS NOT NULL
     WHERE p.operation IN ('normalize','merge') AND d.status='complete'
 ), members AS (
-    SELECT f.id, f.publication, f.operation, f.namespace, item->>'instrument_id' AS instrument,
-        item->>'exchange' AS exchange, item->>'symbol' AS symbol, item->>'stream_id' AS stream,
-        item->>'instrument_type' AS instrument_type, item->>'market_category' AS category,
-        CASE COALESCE(item->>'kind', item->>'data_type', f.data_type)
+    SELECT f.id, f.publication, f.operation, f.namespace, item.value->>'instrument_id' AS instrument,
+        item.value->>'exchange' AS exchange, item.value->>'symbol' AS symbol, item.value->>'stream_id' AS stream,
+        item.value->>'instrument_type' AS instrument_type, item.value->>'market_category' AS category,
+        CASE COALESCE(item.value->>'kind', item.value->>'data_type', f.data_type)
              WHEN 'trade' THEN 'trade' WHEN 'trades' THEN 'trade'
              WHEN 'l2' THEN 'depth' WHEN 'depth' THEN 'depth'
              WHEN 'order_book_l2' THEN 'depth' ELSE 'other' END AS kind,
-        CASE WHEN COALESCE(item->>'observed_end_ns',item->>'end_timestamp_ns') ~ '^-?[0-9]{1,18}$'
-             THEN COALESCE(item->>'observed_end_ns',item->>'end_timestamp_ns')::bigint
-             WHEN COALESCE(item->>'observed_end_ns',item->>'end_timestamp_ns') ~ '^-?[0-9]{19}$'
-             THEN COALESCE(item->>'observed_end_ns',item->>'end_timestamp_ns')::numeric END AS latest
+        CASE WHEN COALESCE(item.value->>'observed_end_ns',item.value->>'end_timestamp_ns') REGEXP '^-?[0-9]{1,18}$'
+             THEN COALESCE(item.value->>'observed_end_ns',item.value->>'end_timestamp_ns')
+             WHEN COALESCE(item.value->>'observed_end_ns',item.value->>'end_timestamp_ns') REGEXP '^-?[0-9]{19}$'
+             THEN COALESCE(item.value->>'observed_end_ns',item.value->>'end_timestamp_ns') END AS latest
     FROM files f
-    CROSS JOIN LATERAL jsonb_array_elements(
-        CASE WHEN jsonb_typeof(f.details->'memberships')='array'
-        THEN f.details->'memberships' ELSE '[]'::jsonb END) item
-    WHERE f.namespace IS NOT NULL AND NULLIF(item->>'instrument_id','') IS NOT NULL AND NULLIF(item->>'exchange','') IS NOT NULL
+    CROSS JOIN json_each(
+        CASE WHEN json_type(f.details->'memberships')='array'
+        THEN f.details->'memberships' ELSE '[]' END) item
+    WHERE f.namespace IS NOT NULL AND NULLIF(item.value->>'instrument_id','') IS NOT NULL AND NULLIF(item.value->>'exchange','') IS NOT NULL
 )
 """
 
@@ -93,9 +91,9 @@ MARKETS = (
     + """
 SELECT namespace, exchange, instrument, COALESCE(MAX(symbol),instrument),
     COALESCE(MAX(instrument_type),''), COALESCE(MAX(category),''),
-    BOOL_OR(kind='trade'), BOOL_OR(kind='depth'), MAX(latest)
+    max(kind='trade'), max(kind='depth'), MAX(latest)
 FROM members GROUP BY namespace, exchange, instrument
-ORDER BY exchange, MAX(symbol), namespace, instrument LIMIT %s OFFSET %s
+ORDER BY exchange, MAX(symbol), namespace, instrument LIMIT ? OFFSET ?
 """
 )
 
@@ -109,7 +107,7 @@ TOTALS = (
     FROM members WHERE NULLIF(stream,'') IS NOT NULL
     GROUP BY namespace, exchange, instrument, stream
 )
-SELECT (SELECT count(DISTINCT (namespace, exchange, instrument)) FROM members),
+SELECT (SELECT count(DISTINCT json_array(namespace, exchange, instrument)) FROM members),
        (SELECT count(DISTINCT exchange) FROM members),
        (SELECT count(*) FROM streams),
        (SELECT count(*) FROM streams WHERE kind='trade'),
@@ -125,7 +123,7 @@ STAGES = (
     + """
 SELECT operation, count(DISTINCT publication), count(*), sum(bytes),
        count(*)-count(bytes), CASE WHEN count(*)=count(rows) THEN sum(rows) END,
-       (SELECT count(DISTINCT (namespace,exchange,instrument,stream)) FROM members m
+       (SELECT count(DISTINCT json_array(namespace,exchange,instrument,stream)) FROM members m
         WHERE NULLIF(stream,'') IS NOT NULL AND m.operation=f.operation)
 FROM files f GROUP BY operation
 """
@@ -133,9 +131,10 @@ FROM files f GROUP BY operation
 
 
 async def inventory(paths: ProjectPaths) -> Inventory:
-    async with database_connection(database_dsn(paths.root)) as conn, conn.transaction():
-        await conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        await conn.execute("SET LOCAL statement_timeout = '5s'")
+    async with (
+        database_connection(database_dsn(paths.root)) as conn,
+        conn.transaction(readonly=True),
+    ):
         return await summarize(conn)
 
 
@@ -185,21 +184,23 @@ def market_from_row(row: tuple[object, ...]) -> Market:
 
 
 async def market_page(paths: ProjectPaths, offset: int) -> tuple[tuple[Market, ...], bool]:
-    async with database_connection(database_dsn(paths.root)) as conn, conn.transaction():
-        await conn.execute("SET TRANSACTION READ ONLY")
-        await conn.execute("SET LOCAL statement_timeout = '5s'")
+    async with (
+        database_connection(database_dsn(paths.root)) as conn,
+        conn.transaction(readonly=True),
+    ):
         items = await (await conn.execute(MARKETS, (26, offset))).fetchall()
     return tuple(market_from_row(row) for row in items[:25]), len(items) > 25
 
 
 async def raw_inventory(paths: ProjectPaths) -> tuple[int, int | None]:
-    async with database_connection(database_dsn(paths.root)) as conn, conn.transaction():
-        await conn.execute("SET TRANSACTION READ ONLY")
-        await conn.execute("SET LOCAL statement_timeout = '5s'")
+    async with (
+        database_connection(database_dsn(paths.root)) as conn,
+        conn.transaction(readonly=True),
+    ):
         row = await (
             await conn.execute(
-                "SELECT count(*), sum(bytes_written) FROM historical.local_archives "
-                "WHERE status='complete' AND storage_root_key=%s",
+                "SELECT count(*), sum(bytes_written) FROM historical_local_archives "
+                "WHERE status='complete' AND storage_root_key=?",
                 (root_key(paths.raw_dir),),
             )
         ).fetchone()
@@ -210,20 +211,21 @@ async def raw_inventory(paths: ProjectPaths) -> tuple[int, int | None]:
 async def publication_page(
     paths: ProjectPaths, offset: int, operation: str | None, market: Market | None
 ) -> tuple[list[dict[str, object]], bool]:
-    async with database_connection(database_dsn(paths.root)) as conn, conn.transaction():
-        await conn.execute("SET TRANSACTION READ ONLY")
-        await conn.execute("SET LOCAL statement_timeout = '5s'")
+    async with (
+        database_connection(database_dsn(paths.root)) as conn,
+        conn.transaction(readonly=True),
+    ):
         rows = await (
             await conn.execute(
                 BASE
                 + """
             SELECT p.id, p.engine_dataset_id, p.operation, count(DISTINCT f.id)
-            FROM files f JOIN historical.dataset_publications p ON f.publication=p.id
-            WHERE (%s::text IS NULL OR p.operation=%s)
-              AND (%s::text IS NULL OR EXISTS (
+            FROM files f JOIN historical_dataset_publications p ON f.publication=p.id
+            WHERE (? IS NULL OR p.operation=?)
+              AND (? IS NULL OR EXISTS (
                   SELECT 1 FROM members m WHERE m.publication=p.id
-                  AND m.namespace=%s AND m.exchange=%s AND m.instrument=%s))
-            GROUP BY p.id ORDER BY p.id DESC LIMIT 26 OFFSET %s
+                  AND m.namespace=? AND m.exchange=? AND m.instrument=?))
+            GROUP BY p.id ORDER BY p.id DESC LIMIT 26 OFFSET ?
         """,
                 (
                     operation,

@@ -1,14 +1,12 @@
-"""Inventory counts against isolated PostgreSQL publication metadata."""
+"""Inventory counts against isolated SQLite publication metadata."""
 
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
 
 from forge.datasets import inventory as subject
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -25,16 +23,18 @@ async def test_inventory_deduplicates_registered_files_and_canonical_streams(
     for operation in ("normalize", "merge"):
         record = await (
             await database.execute(
-                """INSERT INTO historical.dataset_publications
+                """INSERT INTO historical_dataset_publications
                 (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-                VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
+                VALUES (?,?,?,?,?,?) RETURNING id""",
                 (
                     namespace if operation == "normalize" else namespace + "-publication",
                     operation,
                     operation,
                     path,
                     path + "/manifest",
-                    Jsonb({"merge_inputs": [{"namespace": namespace}, {"namespace": namespace}]}),
+                    json_text(
+                        {"merge_inputs": [{"namespace": namespace}, {"namespace": namespace}]}
+                    ),
                 ),
             )
         ).fetchone()
@@ -74,10 +74,10 @@ async def test_inventory_deduplicates_registered_files_and_canonical_streams(
             **({"size_bytes": size} if size is not None else {}),
         }
         await database.execute(
-            """INSERT INTO historical.datasets (data_type,start_timestamp_ns,end_timestamp_ns,
+            """INSERT INTO historical_datasets (data_type,start_timestamp_ns,end_timestamp_ns,
             storage_format,storage_path,status,completed_at,operation,storage_root_key,manifest_path,
             operation_details,publication_id,primary_file,file_sha256)
-            VALUES ('trade',1,2,'parquet',%s,%s,CASE WHEN %s='complete' THEN now() END,%s,%s,%s,%s,%s,%s,%s)""",
+            VALUES ('trade',1,2,'parquet',?,?,CASE WHEN ?='complete' THEN utc_now() END,?,?,?,?,?,?,?)""",
             (
                 path + "/" + name,
                 state,
@@ -85,7 +85,7 @@ async def test_inventory_deduplicates_registered_files_and_canonical_streams(
                 operation,
                 path,
                 path + "/manifest",
-                Jsonb(details),
+                json_text(details),
                 ids[operation],
                 name,
                 "a" * 64,
@@ -102,7 +102,7 @@ async def test_inventory_deduplicates_registered_files_and_canonical_streams(
 
     selected = subject.Market(namespace, exchange, "100", "SHARED", "", "spot", True, True, None)
     count = await (
-        await database.execute("SELECT count(*) FROM historical.dataset_publications")
+        await database.execute("SELECT count(*) FROM historical_dataset_publications")
     ).fetchone()
     assert count
     # Page through retained rows with the actual bounded market SQL.

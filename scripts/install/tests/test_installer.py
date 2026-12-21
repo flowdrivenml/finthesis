@@ -1,16 +1,14 @@
-"""Installer tests with mocked native tools and opt-in isolated PostgreSQL."""
+"""Installer tests with mocked native tools and isolated SQLite."""
 
 from __future__ import annotations
 
-import os
 import shutil
+import sqlite3
 import subprocess
 from pathlib import Path
 
-import psycopg
 import pytest
 
-from forge.shared.database.credentials import PRODUCTION_DATABASE_KEY, TEST_DATABASE_KEY
 from forge.shared.database.migrations import migrate_database
 from forge.shared.database.status import inspect_database
 from forge.shared.errors import MarketForgeError
@@ -18,7 +16,7 @@ from scripts.install import provision, setup
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS = ROOT / "scripts/install"
-LIVE_CONFIG = Path("data/.config/live")
+USER_CONFIG = Path("data/.config/custom")
 
 
 def bash(source: str, *args: str) -> subprocess.CompletedProcess[str]:
@@ -42,8 +40,6 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (root / "forge").mkdir(parents=True)
     (root / "forge/pyproject.toml").touch()
     (root / "engine").mkdir()
-    for key in (PRODUCTION_DATABASE_KEY, TEST_DATABASE_KEY):
-        monkeypatch.delenv(key, raising=False)
     return root
 
 
@@ -52,7 +48,7 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     [
         (["--dry-run"], "Registry: production", 0),
         (
-            ["--dev", "--dry-run", "--skip-postgres", "--skip-market-init"],
+            ["--dev", "--dry-run", "--skip-market-init"],
             "Registry: testing",
             0,
         ),
@@ -78,9 +74,8 @@ def test_arguments_and_nonmutating_commands(
     assert before == sorted(workspace.rglob("*"))
     if "--dry-run" in arguments:
         assert "managed normalize/merge/convert" in result.stdout
-        assert "initialize missing Live general configuration" not in result.stdout
-    if "--skip-postgres" in arguments:
-        assert "skip PostgreSQL packages and provisioning" in result.stdout
+    if "--skip-market-init" in arguments:
+        assert "SQLite registry" in result.stdout
         assert "skip market initialization" in result.stdout
 
 
@@ -193,7 +188,8 @@ def test_python_resolution_and_locked_sync(tmp_path: Path, python_found: bool) -
         uv() {
             case "$*" in
                 "python find >=3.12") if [[ $found == true || -f "$fixture/installed" ]]; then echo "$fixture/python"; else return 1; fi ;;
-                "python install 3.12") touch "$fixture/installed" ;;
+                "python install 3.13") touch "$fixture/installed" ;;
+                "python find --managed-python 3.13") [[ -f "$fixture/installed" ]] && echo "$fixture/python" ;;
                 sync*) printf '%s\\n' "$*"; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; cp "$fixture/mf" "$UV_PROJECT_ENVIRONMENT/bin/mf" ;;
             esac
         }
@@ -209,36 +205,21 @@ def test_python_resolution_and_locked_sync(tmp_path: Path, python_found: bool) -
     assert (tmp_path / "installed").exists() is not python_found
 
 
-@pytest.mark.parametrize(
-    ("code", "skip", "expected"),
-    [(0, True, 0), (4, True, 1), (4, False, 0), (1, False, 1)],
-)
-def test_postgres_stage_stops_before_dependent_actions(
-    code: int, skip: bool, expected: int
-) -> None:
+@pytest.mark.parametrize("code", [0, 1])
+def test_sqlite_stage_stops_on_failure(code: int) -> None:
     result = bash(
         """
-        root=$1; source "$root/common.sh"; source "$root/database.sh"
-        environment=testing; install_python=database_helper; mf_path=mf; skip_postgres=$3
-        state=$2
-        database_helper() {
-            case "$2" in
-                check) return "$state" ;;
-                provision) state=0; echo provision ;;
-                migrate) echo "database migrate --testing" >&2; echo fixture ;;
-            esac
-        }
-        local_postgres() { echo local; pg_admin=(psql); pg_socket=/tmp; pg_port=5432; }
-        mf() { echo "$*"; }
+        root=$1; source "$root/database.sh"
+        environment=testing; install_python=database_helper; mf_path=mf; state=$2
+        database_helper() { [[ $2 == migrate && $4 == testing ]] || exit 2; echo fixture; return "$state"; }
         ensure_database
+        echo "$registry_identity"
         """,
         str(SCRIPTS),
         str(code),
-        str(skip).lower(),
     )
-    assert result.returncode == expected
-    assert ("database migrate --testing" in result.stderr) == (expected == 0)
-    assert ("provision\n" in result.stdout) == (code == 4 and not skip)
+    assert result.returncode == code
+    assert ("fixture" in result.stdout) == (code == 0)
 
 
 def test_workspace_and_launcher_reuse(
@@ -248,7 +229,7 @@ def test_workspace_and_launcher_reuse(
 ) -> None:
     monkeypatch.setattr(shutil, "which", lambda _: "/fixture/editor")
     setup.workspace(workspace)
-    target = workspace / LIVE_CONFIG / "general.toml"
+    target = workspace / USER_CONFIG / "general.toml"
     assert not target.exists()
     target.parent.mkdir(parents=True, exist_ok=True)
     operator_config = b"unmanaged prototype settings"
@@ -275,237 +256,29 @@ def test_workspace_and_launcher_reuse(
     assert launcher.read_text() == "unrelated"
 
 
-def test_bad_names_and_missing_credentials(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    with pytest.raises(provision.MissingDatabaseCredentials):
-        provision.preflight(workspace, True)
-    monkeypatch.setenv(TEST_DATABASE_KEY, "dbname=marketforge")
-    with pytest.raises(
-        MarketForgeError, match="must explicitly select marketforge_test"
-    ):
-        provision.preflight(workspace, True)
+@pytest.mark.parametrize("testing", [True, False])
+def test_sqlite_initialization_and_reuse(workspace: Path, testing: bool) -> None:
+    assert not provision.preflight(workspace, testing).initialized
+    with pytest.raises(MarketForgeError):
+        provision.preflight(workspace, testing, ready=True)
+    migrate_database(project_root=workspace, testing=testing)
+    state = provision.preflight(workspace, testing, ready=True)
+    assert state.purpose == ("testing" if testing else "production")
+    assert not migrate_database(project_root=workspace, testing=testing).applied
+    assert provision.preflight(workspace, testing, ready=True) == state
+    assert not (workspace / ".secrets").exists()
+    assert not inspect_database(project_root=workspace, testing=not testing).initialized
 
 
-def test_existing_unconfigured_local_conflict_preserves_data(
-    workspace: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def admin(_: list[str], socket: str, port: str, statement: str) -> str:
-        if statement.startswith("SHOW"):
-            return "180000"
-        assert "SELECT pg_get_userbyid" in statement
-        return "existing_owner"
-
-    monkeypatch.setattr(provision, "admin_query", admin)
-    with pytest.raises(MarketForgeError, match="already exists"):
-        provision.provision(workspace, True, "/tmp", "5432", ["psql"])
-    assert not (workspace / ".secrets/postgres.env").exists()
-
-
-def test_provision_replaces_blank_key_without_changing_other_credentials(
-    workspace: Path,
-) -> None:
-    source = workspace / ".secrets/postgres.env"
-    source.parent.mkdir()
-    dsn = "postgresql://synthetic@127.0.0.1/marketforge_test"
-    production = 'PRODUCTION_DATABASE_KEY="postgresql://synthetic@localhost/marketforge"\r\n'
-    previous = "\ufeff" + production + "export TEST_DATABASE_KEY = # provision locally\r\n"
-    contents = provision.credential_file_contents(previous, TEST_DATABASE_KEY, dsn)
-    provision.write_private(source, contents, replace=False)
-    assert source.read_bytes().startswith(("\ufeff" + production).encode())
-    assert contents.count(TEST_DATABASE_KEY) == 1
-    assert provision.resolve_database_dsn(project_root=workspace, testing=True) == dsn
-    assert source.stat().st_mode & 0o777 == 0o600
-    with pytest.raises(MarketForgeError, match="Credential file changed"):
-        provision.credential_file_contents(contents, TEST_DATABASE_KEY, dsn)
-
-
-
-def test_real_postgres_isolated(
-    workspace: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    binaries = os.getenv("MARKETFORGE_INSTALL_TEST_PG_BIN")
-    if not binaries or os.getuid() == 0:
-        pytest.skip("Set MARKETFORGE_INSTALL_TEST_PG_BIN and run as a non-root user.")
-    bindir = Path(binaries)
-    # Keep socket paths short and let PostgreSQL enforce authentication over TCP.
-    from socket import socket
-    from tempfile import TemporaryDirectory
-
-    with socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        port = str(sock.getsockname()[1])
-    owner = subprocess.check_output(["id", "-un"], text=True).strip()
-    with TemporaryDirectory(prefix="mf-pg-") as short:
-        data = tmp_path / "pg"
-
-        def pg(tool: str) -> str:
-            return str(bindir / tool)
-
-        env = {
-            key: value for key, value in os.environ.items() if not key.startswith("PG")
-        }
-        subprocess.run(
-            [
-                pg("initdb"),
-                "-D",
-                str(data),
-                "--auth-local=trust",
-                "--auth-host=scram-sha-256",
-                "-U",
-                owner,
-            ],
-            env=env,
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
-        subprocess.run(
-            [
-                pg("pg_ctl"),
-                "-D",
-                str(data),
-                "-l",
-                str(tmp_path / "pg.log"),
-                "-o",
-                f"-k {short} -p {port} -c listen_addresses=127.0.0.1",
-                "start",
-            ],
-            env=env,
-            check=True,
-            stdout=subprocess.DEVNULL,
-        )
-        try:
-            dotfile = workspace / ".secrets/postgres.env"
-            dotfile.parent.mkdir()
-            dotfile.write_text(
-                "UNRELATED='literal extension setting'"
-            )  # No trailing newline.
-            dotfile.chmod(0o600)
-            admin = [pg("psql"), "-U", owner]
-            for testing in (True, False):
-                provision.provision(workspace, testing, short, port, admin)
-                provision.preflight(workspace, testing)
-                assert migrate_database(testing=testing, project_root=workspace).applied
-                first = inspect_database(testing=testing, project_root=workspace)
-                assert first.purpose == ("testing" if testing else "production")
-                assert first.database_id
-                assert not migrate_database(
-                    testing=testing, project_root=workspace
-                ).applied
-                provision.preflight(workspace, testing, ready=True)
-                original = dotfile.read_bytes()
-                provision.provision(workspace, testing, short, port, admin)
-                assert original == dotfile.read_bytes()
-                assert (
-                    inspect_database(
-                        testing=testing, project_root=workspace
-                    ).database_id
-                    == first.database_id
-                )
-            assert dotfile.read_text().startswith(
-                "UNRELATED='literal extension setting'\n"
-            )
-            assert dotfile.stat().st_mode & 0o777 == 0o600
-            assert "postgresql://" not in capsys.readouterr().out
-            dsn = provision.resolve_database_dsn(project_root=workspace, testing=True)
-            with psycopg.connect(dsn) as connection:
-                connection.execute(
-                    "UPDATE forge_meta.database_identity SET purpose = 'production'"
-                )
-            with pytest.raises(MarketForgeError, match="purpose testing"):
-                provision.preflight(workspace, True)
-
-            # This dedicated database has an existing object but no Forge identity.
-            provision.admin_query(
-                admin, short, port, "CREATE DATABASE installer_conflict;"
-            )
-            provision.admin_query(
-                admin,
-                short,
-                port,
-                r"\connect installer_conflict" + "\nCREATE SCHEMA catalog;",
-            )
-            key = PRODUCTION_DATABASE_KEY
-            previous = os.environ.get(key)
-            try:
-                os.environ[key] = psycopg.conninfo.make_conninfo(
-                    host=short, port=port, user=owner, dbname="installer_conflict"
-                )
-                with pytest.raises(MarketForgeError, match="existing objects"):
-                    provision.preflight(workspace, False)
-            finally:
-                if previous is None:
-                    os.environ.pop(key, None)
-                else:
-                    os.environ[key] = previous
-        finally:
-            subprocess.run(
-                [pg("pg_ctl"), "-D", str(data), "-m", "fast", "stop"],
-                env=env,
-                check=True,
-                stdout=subprocess.DEVNULL,
-            )
-
-
-@pytest.mark.parametrize("fresh", [True, False])
-def test_apt_postgres_cluster_handling(tmp_path: Path, fresh: bool) -> None:
-    executable(tmp_path / "psql", "exit 0")
-    result = bash(
-        """
-        source "$1/common.sh"; source "$1/linux.sh"
-        PATH="$2:$PATH"; state=$3
-        pg_lsclusters() {
-            case "$state" in
-                true) return 0 ;;
-                new) echo "18 main 5432 down postgres ignored" ;;
-                *) echo "18 main 5432 online postgres ignored" ;;
-            esac
-        }
-        apt_install() { echo "install $*"; state=new; }
-        pg_ctlcluster() { :; }
-        pg_isready() { return 1; }
-        sudo() { echo "start $*"; state=online; }
-        local_postgres
-        echo "port $pg_port"
-        """,
-        str(SCRIPTS),
-        str(tmp_path),
-        str(fresh).lower(),
-    )
-    assert result.returncode == 0, result.stderr
-    assert ("install postgresql" in result.stdout) == fresh
-    assert ("start pg_ctlcluster" in result.stdout) == fresh
-    assert "port 5432" in result.stdout
-
-
-@pytest.mark.parametrize("ready", [True, False])
-def test_macos_existing_postgres_preserved(tmp_path: Path, ready: bool) -> None:
-    (tmp_path / "bin").mkdir()
-    executable(tmp_path / "bin/pg_isready", "exit 0" if ready else "exit 1")
-    result = bash(
-        """
-        source "$1/common.sh"; source "$1/macos.sh"
-        fixture=$2
-        brew() {
-            case "$*" in
-                "list --formula") echo postgresql@17 ;;
-                "--prefix postgresql@17") echo "$fixture" ;;
-                *) echo "unexpected brew operation"; return 1 ;;
-            esac
-        }
-        local_postgres
-        echo "port $pg_port"
-        """,
-        str(SCRIPTS),
-        str(tmp_path),
-    )
-    if ready:
-        assert result.returncode == 0
-        assert "port 5432" in result.stdout
-    else:
-        assert result.returncode == 1
-        assert "Existing Homebrew PostgreSQL is unavailable" in result.stderr
-    assert "unexpected brew" not in result.stdout
+def test_reject_foreign_file(workspace: Path) -> None:
+    directory = workspace / "data/database"
+    directory.mkdir(parents=True)
+    with sqlite3.connect(directory / "marketforge.sqlite3") as db:
+        db.execute("CREATE TABLE unrelated(id INTEGER)")
+    with pytest.raises(MarketForgeError):
+        provision.preflight(workspace, False)
+    with pytest.raises(MarketForgeError):
+        migrate_database(project_root=workspace, testing=False)
 
 
 @pytest.mark.parametrize(

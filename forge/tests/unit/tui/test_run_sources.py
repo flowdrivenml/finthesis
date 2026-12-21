@@ -11,12 +11,11 @@ from textual.widgets import Button
 from forge.lab import Research
 from forge.lab.optimization import StudyDefinition
 from forge.tests.unit.lab.test_studies import study as study
-from forge.tests.unit.tui.test_build_views import settled, snapshot, workspace
+from forge.tests.unit.tui.workspace import settled, snapshot, workspace
 from forge.tui import lab, run_sources
 from forge.tui.app import ForgeApp
 from forge.tui.controller import Operation
 from forge.tui.inspection import ActionMenu
-from forge.tui.observation import Observation
 from forge.tui.operation_view import OperationView
 from forge.tui.screens import Detail
 
@@ -42,7 +41,6 @@ async def test_run_sources(study: StudyDefinition, size: tuple[int, int]) -> Non
     with (
         patch("forge.tui.app.selected_registry_id", return_value=identity),
         patch.object(lab, "database_dsn", side_effect=AssertionError),
-        patch("forge.tui.workshop.workshop.browse") as browse,
     ):
         async with app.run_test(size=size) as pilot:
             await settled(app)
@@ -50,19 +48,11 @@ async def test_run_sources(study: StudyDefinition, size: tuple[int, int]) -> Non
             await pilot.press("f2")
             await choose(app, pilot, "Run sources…")
             assert isinstance(app.screen, ActionMenu) and "1 project" in app.screen.heading
-            await choose(app, pilot, "Live, bootstrap and collector · local")
-            assert isinstance(app.screen, Observation)
-            await pilot.press("escape")
-            assert (app.area, app.view) == ("Runs", "Retained")
-            app.resource_table().focus()
-            await pilot.press("f2")
-            await choose(app, pilot, "Run sources…")
             await choose(app, pilot, "Studies and trials · local")
             await choose(app, pilot, f"{project.project.name} · {project.project.id}")
             await settled(app)
             assert (app.area, app.view, app.lab_project) == ("Lab", "Studies", project.project.id)
             assert not app.controller.history
-            browse.assert_not_awaited()
 
             app.controller.current = Operation("owned", "research replay", "failed")
             app.controller.history.append(app.controller.current)
@@ -76,13 +66,6 @@ async def test_run_sources(study: StudyDefinition, size: tuple[int, int]) -> Non
             assert isinstance(app.screen, OperationView)
             assert app.screen.operation is app.controller.current
             await pilot.press("escape")
-            app.resource_table().focus()
-            await pilot.press("f2")
-            await choose(app, pilot, "Run sources…")
-            await choose(app, pilot, "Build assessments · local")
-            await settled(app)
-            assert (app.area, app.view) == ("Instances", "Builds")
-            browse.assert_not_awaited()
     assert snapshot(project.paths.root) == before
 
 
@@ -171,32 +154,6 @@ async def test_selected_trial_link(study: StudyDefinition) -> None:
 
 
 @pytest.mark.asyncio
-async def test_overview_to_workshop(tmp_path: Path) -> None:
-    from forge.orchestration import workshop
-
-    app = workspace(tmp_path)
-    app.initial_area = "Overview"
-    identity = str(uuid4())
-    with (
-        patch("forge.tui.app.selected_registry_id", return_value=identity),
-        patch("forge.tui.app.workspace_runs", return_value=[]),
-        patch("forge.tui.app.workspace_inventory.summary", side_effect=OSError),
-        patch("forge.tui.app.workspace_inventory.stage_page", return_value=([], False)),
-        patch.object(workshop, "browse", return_value=workshop.Page(identity, (), False)) as browse,
-    ):
-        async with app.run_test(size=(80, 24)) as pilot:
-            await pilot.pause()
-            await pilot.press("f2")
-            assert isinstance(app.screen, ActionMenu) and "0 projects" in app.screen.heading
-            browse.assert_not_awaited()
-            await choose(app, pilot, "Validation history · registry")
-            await settled(app)
-            assert (app.area, app.view) == ("Workshop", "Validation")
-            assert browse.await_args and browse.await_args.kwargs["registry"] == identity
-            assert not app.controller.history
-
-
-@pytest.mark.asyncio
 async def test_stale_source_menu(tmp_path: Path) -> None:
     app = workspace(tmp_path)
     app.initial_area, app.initial_view = "Runs", "Owned"
@@ -205,7 +162,7 @@ async def test_stale_source_menu(tmp_path: Path) -> None:
             await settled(app)
 
             async def delayed(*_: object) -> lab.Page:
-                await app.switch("Instances", "Builds")
+                await app.switch("Lab", "Projects")
                 await app.switch("Runs", "Owned")
                 return lab.Page([], False, None)
 

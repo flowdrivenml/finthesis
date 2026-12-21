@@ -7,11 +7,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from psycopg import AsyncConnection
-from psycopg.pq import TransactionStatus
-from psycopg.rows import TupleRow, dict_row
-from psycopg.types.json import Jsonb
-
 from forge.datasets import converted, parquet, timelines, views
 from forge.datasets.dataset import Dataset
 from forge.datasets.discovery import group, inventory
@@ -28,6 +23,7 @@ from forge.shared.database.connection import (
     database_purpose,
     registry_id,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.shared.sorting import ordered
@@ -36,7 +32,7 @@ COLUMNS = """d.id,d.operation,d.data_type,d.storage_path,d.primary_file,d.file_s
 d.status,d.storage_format,d.start_timestamp_ns,d.end_timestamp_ns,d.operation_details AS summary,
 p.id AS publication_id,p.engine_dataset_id,p.instrument_namespace,p.storage_root,p.manifest_path,
 p.evidence->>'manifest_sha256' AS manifest_sha256,
-p.evidence#>>'{resolved_job,job_id}' AS engine_job_id"""
+p.evidence->>'$.resolved_job.job_id' AS engine_job_id"""
 SEARCH_ACTIONS = {"list", "coverage", "find"}
 DATA_TYPES = {
     "trade": "trade",
@@ -179,11 +175,11 @@ async def open_registered(
                 "SELECT "
                 + COLUMNS
                 + """, s.state AS retired, i.publication_id AS invalidated
-                FROM historical.datasets d
-                JOIN historical.dataset_publications p ON p.id=d.publication_id
-                LEFT JOIN historical.publication_supersessions s ON s.publication_id=p.id
-                LEFT JOIN historical.publication_invalidations i ON i.publication_id=p.id
-                WHERE (%s::bigint IS NULL OR p.id=%s) AND (%s::bigint IS NULL OR d.id=%s)
+                FROM historical_datasets d
+                JOIN historical_dataset_publications p ON p.id=d.publication_id
+                LEFT JOIN historical_publication_supersessions s ON s.publication_id=p.id
+                LEFT JOIN historical_publication_invalidations i ON i.publication_id=p.id
+                WHERE (? IS NULL OR p.id=?) AND (? IS NULL OR d.id=?)
                     AND d.primary_file IS NOT NULL
                 ORDER BY d.primary_file""",
                 (args.publication_id, args.publication_id, args.id, args.id),
@@ -377,10 +373,7 @@ async def browse(
             )
         )
         if physical:
-            start_snapshot = c.info.transaction_status == TransactionStatus.IDLE
-            async with c.transaction():
-                if start_snapshot:
-                    await c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            async with c.transaction(readonly=True):
                 dataset = await open_registered(c, args)
                 return await disk(inspect_physical, dataset, args)
         if (
@@ -389,10 +382,7 @@ async def browse(
             or args.output_ref is not None
             or args.timeline_reference is not None
         ):
-            start_snapshot = c.info.transaction_status == TransactionStatus.IDLE
-            async with c.transaction():
-                if start_snapshot:
-                    await c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            async with c.transaction(readonly=True):
                 return await browse_projection(c, args, detailed=detailed)
         async with c.cursor(row_factory=dict_row) as cur:
             if action in SEARCH_ACTIONS:
@@ -403,33 +393,33 @@ async def browse(
                 await cur.execute(
                     """SELECT """
                     + COLUMNS
-                    + """ FROM historical.datasets d
-                    JOIN historical.dataset_publications p ON d.publication_id=p.id
-                    WHERE (%(operation)s::text IS NULL OR d.operation=%(operation)s)
-                    AND (%(data_type)s::text IS NULL OR d.data_type=%(data_type)s)
-                    AND (%(status)s::text IS NULL AND d.status<>'superseded' OR d.status=%(status)s)
-                    AND (%(publication)s::text IS NOT NULL OR %(status)s::text IS NOT NULL
-                        OR NOT EXISTS (SELECT 1 FROM historical.publication_supersessions s
+                    + """ FROM historical_datasets d
+                    JOIN historical_dataset_publications p ON d.publication_id=p.id
+                    WHERE (:operation IS NULL OR d.operation=:operation)
+                    AND (:data_type IS NULL OR d.data_type=:data_type)
+                    AND (:status IS NULL AND d.status<>'superseded' OR d.status=:status)
+                    AND (:publication IS NOT NULL OR :status IS NOT NULL
+                        OR NOT EXISTS (SELECT 1 FROM historical_publication_supersessions s
                                        WHERE s.publication_id=p.id))
-                    AND (%(publication)s::text IS NULL OR p.engine_dataset_id=%(publication)s)
-                    AND (%(start)s::bigint IS NULL OR d.end_timestamp_ns >= %(start)s)
-                    AND (%(end)s::bigint IS NULL OR d.start_timestamp_ns < %(end)s)
+                    AND (:publication IS NULL OR p.engine_dataset_id=:publication)
+                    AND (:start IS NULL OR d.end_timestamp_ns >= :start)
+                    AND (:end IS NULL OR d.start_timestamp_ns < :end)
                     AND (
-                       (%(exchange)s::text IS NULL AND %(instrument)s::text IS NULL
-                        AND %(instrument_type)s::text IS NULL AND %(market_category)s::text IS NULL)
+                       (:exchange IS NULL AND :instrument IS NULL
+                        AND :instrument_type IS NULL AND :market_category IS NULL)
                        OR EXISTS (
-                          SELECT 1 FROM jsonb_array_elements(d.operation_details->'memberships') AS s
-                          WHERE (%(exchange)s::text IS NULL OR s->>'exchange'=%(exchange)s)
-                            AND (%(instrument)s::text IS NULL OR lower(s->>'symbol')=lower(%(instrument)s)
-                                 OR s->>'instrument_id'=%(instrument)s)
-                            AND (%(instrument_type)s::text IS NULL OR s->>'instrument_type'=%(instrument_type)s)
-                            AND (%(market_category)s::text IS NULL OR s->>'market_category'=%(market_category)s)
-                            AND (%(start)s::bigint IS NULL OR (s->>'end_timestamp_ns')::bigint >= %(start)s)
-                            AND (%(end)s::bigint IS NULL OR (s->>'start_timestamp_ns')::bigint < %(end)s)
+                          SELECT 1 FROM json_each(d.operation_details->'memberships') AS s
+                          WHERE (:exchange IS NULL OR s.value->>'exchange'=:exchange)
+                            AND (:instrument IS NULL OR lower(s.value->>'symbol')=lower(:instrument)
+                                 OR CAST(s.value->>'instrument_id' AS TEXT)=:instrument)
+                            AND (:instrument_type IS NULL OR s.value->>'instrument_type'=:instrument_type)
+                            AND (:market_category IS NULL OR s.value->>'market_category'=:market_category)
+                            AND (:start IS NULL OR (s.value->>'end_timestamp_ns') >= :start)
+                            AND (:end IS NULL OR (s.value->>'start_timestamp_ns') < :end)
                        )
                     ) ORDER BY """
                     + order
-                    + " LIMIT %(limit)s OFFSET %(offset)s",
+                    + " LIMIT :limit OFFSET :offset",
                     {
                         **asdict(args),
                         "limit": args.limit if not detailed else args.limit + 1,
@@ -462,16 +452,16 @@ async def browse(
             if args.id is None or args.id <= 0:
                 raise MarketForgeError("A positive registry primary-file ID is required.")
             await cur.execute(
-                "SELECT " + COLUMNS + " FROM historical.datasets d "
-                "JOIN historical.dataset_publications p ON d.publication_id=p.id WHERE d.id=%s",
+                "SELECT " + COLUMNS + " FROM historical_datasets d "
+                "JOIN historical_dataset_publications p ON d.publication_id=p.id WHERE d.id=?",
                 (args.id,),
             )
             row = await cur.fetchone()
             if row is None:
                 await cur.execute(
-                    """SELECT d.id,d.primary_file FROM historical.dataset_registration_migrations m
-                    JOIN historical.datasets d ON d.publication_id=m.publication_id
-                    WHERE m.legacy_dataset_id=%s ORDER BY d.primary_file""",
+                    """SELECT d.id,d.primary_file FROM historical_dataset_registration_migrations m
+                    JOIN historical_datasets d ON d.publication_id=m.publication_id
+                    WHERE m.legacy_dataset_id=? ORDER BY d.primary_file""",
                     (args.id,),
                 )
                 replacements = await cur.fetchall()
@@ -494,20 +484,20 @@ async def browse(
                         limit=args.limit,
                     )
                 await cur.execute(
-                    """SELECT local_archive_id,input_sha256 FROM historical.dataset_raw_inputs
-                    WHERE dataset_id=%s ORDER BY local_archive_id""",
+                    """SELECT local_archive_id,input_sha256 FROM historical_dataset_raw_inputs
+                    WHERE dataset_id=? ORDER BY local_archive_id""",
                     (args.id,),
                 )
                 contributions = await cur.fetchall()
                 await cur.execute(
-                    "SELECT input_dataset_id FROM historical.dataset_inputs WHERE dataset_id=%s ORDER BY input_dataset_id",
+                    "SELECT input_dataset_id FROM historical_dataset_inputs WHERE dataset_id=? ORDER BY input_dataset_id",
                     (args.id,),
                 )
                 dataset_contributions = await cur.fetchall()
                 await cur.execute(
-                    """SELECT evidence->'selected_raw_inputs' AS raw_inputs,
-                    evidence->'selected_dataset_inputs' AS dataset_inputs FROM historical.dataset_publications
-                    WHERE id=%s""",
+                    """SELECT evidence->'selected_raw_inputs' AS 'raw_inputs [JSON_TEXT]',
+                    evidence->'selected_dataset_inputs' AS 'dataset_inputs [JSON_TEXT]' FROM historical_dataset_publications
+                    WHERE id=?""",
                     (row["publication_id"],),
                 )
                 return {
@@ -596,7 +586,7 @@ async def browse(
 
                 return await disk(read)
             await cur.execute(
-                "SELECT evidence FROM historical.dataset_publications WHERE id=%s",
+                "SELECT evidence FROM historical_dataset_publications WHERE id=?",
                 (row["publication_id"],),
             )
             saved = await cur.fetchone()
@@ -604,8 +594,8 @@ async def browse(
             evidence = saved["evidence"]
             summary = next(s for s in file_summaries(evidence) if s["path"] == row["primary_file"])
             await cur.execute(
-                "UPDATE historical.datasets SET operation_details=%s WHERE id=%s",
-                (Jsonb(summary), args.id),
+                "UPDATE historical_datasets SET operation_details=? WHERE id=?",
+                (json_text(summary), args.id),
             )
             return {"id": args.id, "summary": summary}
 
@@ -865,80 +855,79 @@ async def publications(
         else (None if descending is None else "desc" if descending else "asc"),
     )
     async with database_connection(database_dsn(paths.root)) as connection:
-        await connection.execute("SET statement_timeout = '5s'")
         async with connection.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 """
                 SELECT p.id AS registry_publication_id,p.engine_dataset_id,p.operation,
                     p.instrument_namespace,p.manifest_path,
                     p.evidence->>'manifest_sha256' AS manifest_sha256,
-                    p.evidence->'manifest'->'streams' AS streams,
-                    CASE WHEN %(reference_for)s::bigint IS NOT NULL
-                         THEN p.evidence->'file_memberships' END AS reference_memberships,
+                    p.evidence->'manifest'->'streams' AS "streams [JSON_TEXT]",
+                    CASE WHEN :reference_for IS NOT NULL
+                         THEN p.evidence->'file_memberships' END AS "reference_memberships [JSON_TEXT]",
                     p.evidence->'manifest'->>'integrity_status' AS integrity,
-                    p.evidence->'manifest'->'time_range' AS requested_interval,
+                    p.evidence->'manifest'->'time_range' AS "requested_interval [JSON_TEXT]",
                     files.earliest AS first_observed_ns,
                     files.latest AS last_observed_ns,
-                    p.evidence->'execution' AS execution,
-                    coalesce(p.evidence->'generation',p.evidence->'execution'->'generation') AS generation,
-                    p.evidence->'manifest'->'events_written' AS events,
+                    p.evidence->'execution' AS "execution [JSON_TEXT]",
+                    coalesce(p.evidence->'generation',p.evidence->'execution'->'generation') AS "generation [JSON_TEXT]",
+                    p.evidence->'manifest'->'events_written' AS "events [JSON_TEXT]",
                     files.bytes AS bytes_written,
                     files.primary_file_count,
                     files.first_file_id AS representative_file_id
-                FROM historical.dataset_publications p
-                JOIN LATERAL (
-                    SELECT COUNT(*) AS primary_file_count, MIN(d.id) AS first_file_id,
+                FROM historical_dataset_publications p
+                JOIN (
+                    SELECT d.publication_id,COUNT(*) AS primary_file_count, MIN(d.id) AS first_file_id,
                         MIN(d.start_timestamp_ns) AS earliest,MAX(d.end_timestamp_ns) AS latest,
-                        SUM(CASE WHEN d.operation_details->>'size_bytes' ~ '^[0-9]+$' THEN
-                            (d.operation_details->>'size_bytes')::numeric END) AS bytes,
-                        CASE WHEN bool_and(coalesce(d.operation_details->>'size_bytes' ~ '^[0-9]+$',false))
-                             THEN SUM(CASE WHEN d.operation_details->>'size_bytes' ~ '^[0-9]+$' THEN
-                                 (d.operation_details->>'size_bytes')::numeric END) END AS complete_bytes
-                    FROM historical.datasets d WHERE d.publication_id=p.id AND d.primary_file IS NOT NULL AND d.status='complete'
-                ) files ON files.primary_file_count>0
-                WHERE (%(identity)s::bigint IS NULL OR p.id=%(identity)s)
-                    AND (%(operation)s::text IS NULL OR p.operation=%(operation)s)
-                    AND (%(reference_for)s::bigint IS NULL OR (
-                        p.id <> %(reference_for)s
+                        SUM(CASE WHEN d.operation_details->>'size_bytes' REGEXP '^[0-9]+$' THEN
+                            (d.operation_details->>'size_bytes') END) AS bytes,
+                        CASE WHEN min(coalesce(d.operation_details->>'size_bytes' REGEXP '^[0-9]+$',false))
+                             THEN SUM(CASE WHEN d.operation_details->>'size_bytes' REGEXP '^[0-9]+$' THEN
+                                 (d.operation_details->>'size_bytes') END) END AS complete_bytes
+                    FROM historical_datasets d WHERE d.primary_file IS NOT NULL AND d.status='complete' GROUP BY d.publication_id
+                ) files ON files.publication_id=p.id
+                WHERE (:identity IS NULL OR p.id=:identity)
+                    AND (:operation IS NULL OR p.operation=:operation)
+                    AND (:reference_for IS NULL OR (
+                        p.id <> :reference_for
                         AND p.operation='merge'
                         AND p.evidence->'manifest'->>'mode'='trades'
                         AND p.instrument_namespace = (
-                            SELECT instrument_namespace FROM historical.dataset_publications
-                            WHERE id=%(reference_for)s AND operation='merge')
-                        AND NOT EXISTS (SELECT 1 FROM historical.publication_supersessions s
+                            SELECT instrument_namespace FROM historical_dataset_publications
+                            WHERE id=:reference_for AND operation='merge')
+                        AND NOT EXISTS (SELECT 1 FROM historical_publication_supersessions s
                                         WHERE s.publication_id=p.id)
-                        AND NOT EXISTS (SELECT 1 FROM historical.publication_invalidations i
+                        AND NOT EXISTS (SELECT 1 FROM historical_publication_invalidations i
                                         WHERE i.publication_id=p.id)
                     ))
-                    AND (%(publication)s::text IS NULL OR p.engine_dataset_id=%(publication)s OR p.id::text=%(publication)s)
+                    AND (:publication IS NULL OR p.engine_dataset_id=:publication OR CAST(p.id AS TEXT)=:publication)
                     AND EXISTS (
-                        SELECT 1 FROM historical.datasets d
+                        SELECT 1 FROM historical_datasets d
                         WHERE d.publication_id=p.id AND d.primary_file IS NOT NULL AND d.status='complete'
-                          AND (%(start)s::bigint IS NULL OR d.end_timestamp_ns >= %(start)s)
-                          AND (%(end)s::bigint IS NULL OR d.start_timestamp_ns < %(end)s)
+                          AND (:start IS NULL OR d.end_timestamp_ns >= :start)
+                          AND (:end IS NULL OR d.start_timestamp_ns < :end)
                           AND (
-                            (p.engine_dataset_id ILIKE %(search)s OR p.id::text ILIKE %(search)s OR %(search)s='%%')
-                            AND %(instrument)s::text IS NULL AND %(exchange)s::text IS NULL
-                            AND %(type)s::text IS NULL AND %(market)s::text IS NULL
-                            AND (%(data_type)s::text IS NULL OR d.data_type=%(data_type)s)
+                            (p.engine_dataset_id LIKE :search OR CAST(p.id AS TEXT) LIKE :search OR :search='%')
+                            AND :instrument IS NULL AND :exchange IS NULL
+                            AND :type IS NULL AND :market IS NULL
+                            AND (:data_type IS NULL OR d.data_type=:data_type)
                             OR EXISTS (
-                                SELECT 1 FROM jsonb_array_elements(COALESCE(d.operation_details->'memberships','[]')) m
-                                WHERE (%(instrument)s::text IS NULL OR lower(m->>'symbol')=lower(%(instrument)s)
-                                       OR m->>'instrument_id'=%(instrument)s)
-                                  AND (%(exchange)s::text IS NULL OR m->>'exchange'=%(exchange)s)
-                                  AND (%(data_type)s::text IS NULL OR d.data_type=%(data_type)s
-                                       OR (%(data_type)s='trade' AND m->>'kind'='trade')
-                                       OR (%(data_type)s='l2' AND m->>'kind'='depth'))
-                                  AND (%(type)s::text IS NULL OR m->>'instrument_type'=%(type)s)
-                                  AND (%(market)s::text IS NULL OR m->>'market_category'=%(market)s)
-                                  AND (p.engine_dataset_id ILIKE %(search)s OR p.id::text ILIKE %(search)s
-                                       OR m->>'symbol' ILIKE %(search)s OR m->>'exchange' ILIKE %(search)s)
+                                SELECT 1 FROM json_each(COALESCE(d.operation_details->'memberships','[]')) m
+                                WHERE (:instrument IS NULL OR lower(m.value->>'symbol')=lower(:instrument)
+                                       OR CAST(m.value->>'instrument_id' AS TEXT)=:instrument)
+                                  AND (:exchange IS NULL OR m.value->>'exchange'=:exchange)
+                                  AND (:data_type IS NULL OR d.data_type=:data_type
+                                       OR (:data_type='trade' AND m.value->>'kind'='trade')
+                                       OR (:data_type='l2' AND m.value->>'kind'='depth'))
+                                  AND (:type IS NULL OR m.value->>'instrument_type'=:type)
+                                  AND (:market IS NULL OR m.value->>'market_category'=:market)
+                                  AND (p.engine_dataset_id LIKE :search OR CAST(p.id AS TEXT) LIKE :search
+                                       OR m.value->>'symbol' LIKE :search OR m.value->>'exchange' LIKE :search)
                             )
                           )
                     )
                 ORDER BY """
                 + ordering.sql()
-                + " LIMIT %(limit)s OFFSET %(offset)s",
+                + " LIMIT :limit OFFSET :offset",
                 {
                     "identity": identity,
                     "reference_for": reference_for,
@@ -960,12 +949,12 @@ async def publications(
             if identity is not None and rows:
                 await cursor.execute(
                     """
-                    SELECT DISTINCT m AS member FROM historical.datasets d
-                    CROSS JOIN LATERAL jsonb_array_elements(
-                        CASE WHEN jsonb_typeof(d.operation_details->'memberships')='array'
-                             THEN d.operation_details->'memberships' ELSE '[]'::jsonb END
+                    SELECT DISTINCT m.value AS "member [JSON_TEXT]" FROM historical_datasets d
+                    CROSS JOIN json_each(
+                        CASE WHEN json_type(d.operation_details->'memberships')='array'
+                             THEN d.operation_details->'memberships' ELSE '[]' END
                     ) m
-                    WHERE d.publication_id=%s AND d.primary_file IS NOT NULL AND d.status='complete'
+                    WHERE d.publication_id=? AND d.primary_file IS NOT NULL AND d.status='complete'
                     """,
                     (identity,),
                 )
@@ -975,11 +964,11 @@ async def publications(
                 await cursor.execute(
                     """
                     SELECT id AS registry_primary_file_id,primary_file,file_sha256,data_type,
-                           operation_details->'size_bytes' AS size_bytes,
-                           operation_details->'partition_id' AS partition_id,
+                           operation_details->>'size_bytes' AS size_bytes,
+                           operation_details->>'partition_id' AS partition_id,
                            start_timestamp_ns AS first_observed_ns,end_timestamp_ns AS last_observed_ns
-                    FROM historical.datasets WHERE publication_id=%s AND primary_file IS NOT NULL
-                    ORDER BY id LIMIT 51 OFFSET %s
+                    FROM historical_datasets WHERE publication_id=? AND primary_file IS NOT NULL
+                    ORDER BY id LIMIT 51 OFFSET ?
                 """,
                     (identity, file_offset),
                 )

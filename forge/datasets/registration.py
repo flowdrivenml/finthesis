@@ -6,11 +6,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
-
 from forge.historical.archives.storage.files import disk
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 from forge.shared.errors import MarketForgeError
 
 
@@ -180,12 +177,11 @@ async def register_files(
     namespace, engine = evidence["instrument_namespace"], evidence["engine_dataset_id"]
     root, operation = evidence["path"], evidence["operation"]
     raw = raw or set()
-    await c.execute(
-        "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (f"{namespace}:{engine}",)
-    )
+    if not c.in_transaction:
+        raise MarketForgeError("Publication registration requires a write transaction.")
     if parents:
         cursor = await c.execute(
-            "SELECT id FROM historical.datasets WHERE id=ANY(%s) AND status='complete' FOR SHARE",
+            "SELECT id FROM historical_datasets WHERE id IN (SELECT value FROM json_each(?)) AND status='complete'",
             (parents,),
         )
         if {row[0] for row in await cursor.fetchall()} != set(parents):
@@ -201,19 +197,19 @@ async def register_files(
         "selected_dataset_inputs": parents or [],
     }
     cur = await c.execute(
-        """INSERT INTO historical.dataset_publications
+        """INSERT INTO historical_dataset_publications
         (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-        VALUES(%s,%s,%s,%s,%s,%s)
+        VALUES(?,?,?,?,?,?)
         ON CONFLICT(instrument_namespace,engine_dataset_id) DO NOTHING RETURNING id""",
-        (namespace, engine, operation, root, evidence["manifest_path"], Jsonb(shared)),
+        (namespace, engine, operation, root, evidence["manifest_path"], json_text(shared)),
     )
     row = await cur.fetchone()
     if row:
         publication = row[0]
     else:
         cur = await c.execute(
-            """SELECT id,evidence FROM historical.dataset_publications
-            WHERE instrument_namespace=%s AND engine_dataset_id=%s""",
+            """SELECT id,evidence FROM historical_dataset_publications
+            WHERE instrument_namespace=? AND engine_dataset_id=?""",
             (namespace, engine),
         )
         previous = await cur.fetchone()
@@ -227,19 +223,19 @@ async def register_files(
             ):
                 raise MarketForgeError(f"Publication {engine} conflicts on {key}.")
     retired = await c.execute(
-        """SELECT 1 FROM historical.datasets
-           WHERE publication_id=%s AND status='superseded' LIMIT 1""",
+        """SELECT 1 FROM historical_datasets
+           WHERE publication_id=? AND status='superseded' LIMIT 1""",
         (publication,),
     )
     if await retired.fetchone():
         raise MarketForgeError("This registry publication has been superseded.")
     if legacy_id is None:
         cur = await c.execute(
-            """SELECT d.id FROM historical.datasets d
-            LEFT JOIN historical.dataset_registration_migrations m ON m.legacy_dataset_id=d.id
+            """SELECT d.id FROM historical_datasets d
+            LEFT JOIN historical_dataset_registration_migrations m ON m.legacy_dataset_id=d.id
             WHERE d.publication_id IS NULL AND m.legacy_dataset_id IS NULL AND
-            d.operation_details->>'instrument_namespace'=%s AND
-            d.operation_details->>'engine_dataset_id'=%s""",
+            d.operation_details->>'instrument_namespace'=? AND
+            d.operation_details->>'engine_dataset_id'=?""",
             (namespace, engine),
         )
         if await cur.fetchone():
@@ -256,10 +252,10 @@ async def register_files(
         digest = evidence["inventory_sha256"][relative]
         filepath = str(Path(root) / relative)
         cur = await c.execute(
-            """INSERT INTO historical.datasets(data_type,start_timestamp_ns,end_timestamp_ns,
+            """INSERT INTO historical_datasets(data_type,start_timestamp_ns,end_timestamp_ns,
             storage_format,storage_path,status,completed_at,operation,storage_root_key,manifest_path,
             operation_details,publication_id,primary_file,file_sha256)
-            VALUES(%s,%s,%s,'parquet',%s,'complete',statement_timestamp(),%s,%s,%s,%s,%s,%s,%s)
+            VALUES(?,?,?,'parquet',?,'complete',utc_now(),?,?,?,?,?,?,?)
             ON CONFLICT(publication_id,primary_file) WHERE primary_file IS NOT NULL
             DO NOTHING RETURNING id""",
             (
@@ -272,7 +268,7 @@ async def register_files(
                 operation,
                 root,
                 evidence["manifest_path"],
-                Jsonb(summary),
+                json_text(summary),
                 publication,
                 relative,
                 digest,
@@ -289,8 +285,8 @@ async def register_files(
                 {tuple(raw_by_path[p]) for p in task_paths if p in raw_by_path}
             ):
                 await c.execute(
-                    """INSERT INTO historical.dataset_raw_inputs(dataset_id,local_archive_id,input_sha256)
-                    VALUES(%s,%s,%s)""",
+                    """INSERT INTO historical_dataset_raw_inputs(dataset_id,local_archive_id,input_sha256)
+                    VALUES(?,?,?)""",
                     (dataset, archive_id, sha),
                 )
             for parent in summary["contributing_dataset_ids"]:
@@ -299,13 +295,13 @@ async def register_files(
                         "File contribution is missing from the publication selection."
                     )
                 await c.execute(
-                    "INSERT INTO historical.dataset_inputs(dataset_id,input_dataset_id) VALUES(%s,%s)",
+                    "INSERT INTO historical_dataset_inputs(dataset_id,input_dataset_id) VALUES(?,?)",
                     (dataset, parent),
                 )
         else:
             cur = await c.execute(
-                """SELECT id,file_sha256,storage_path FROM historical.datasets
-                WHERE publication_id=%s AND primary_file=%s""",
+                """SELECT id,file_sha256,storage_path FROM historical_datasets
+                WHERE publication_id=? AND primary_file=?""",
                 (publication, relative),
             )
             row = await cur.fetchone()
@@ -320,7 +316,7 @@ async def register_files(
         raise MarketForgeError("Requested file is not a primary manifest member.")
     if legacy_id is not None:
         await c.execute(
-            """INSERT INTO historical.dataset_registration_migrations VALUES(%s,%s)
+            """INSERT INTO historical_dataset_registration_migrations VALUES(?,?)
             ON CONFLICT(legacy_dataset_id) DO NOTHING""",
             (legacy_id, publication),
         )

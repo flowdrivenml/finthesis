@@ -47,23 +47,23 @@ async def test_failed_metadata_pages_do_not_remove_existing_catalogue(
         )
         assert result["status"] == "partial"
         async with connect_test(dsn) as c:
-            cur = await c.execute("SELECT status FROM catalog.instruments WHERE id=%s", (identity,))
+            cur = await c.execute("SELECT status FROM catalog_instruments WHERE id=?", (identity,))
             assert await cur.fetchone() == ("active",)
             cur = await c.execute(
-                "SELECT status, source_outcomes->0->>'error' FROM catalog.instrument_syncs WHERE id=%s",
+                "SELECT status, source_outcomes->0->>'error' FROM catalog_instrument_syncs WHERE id=?",
                 (result["refresh_id"],),
             )
             assert await cur.fetchone() == ("partial", "Controlled second-page failure")
     finally:
         async with connect_test(dsn) as c, c.transaction():
             await c.execute(
-                "DELETE FROM catalog.instrument_api_raw WHERE instrument_id=%s", (identity,)
+                "DELETE FROM catalog_instrument_api_raw WHERE instrument_id=?", (identity,)
             )
             await c.execute(
-                "DELETE FROM catalog.instrument_specs WHERE instrument_id=%s", (identity,)
+                "DELETE FROM catalog_instrument_specs WHERE instrument_id=?", (identity,)
             )
-            await c.execute("DELETE FROM catalog.instruments WHERE id=%s", (identity,))
+            await c.execute("DELETE FROM catalog_instruments WHERE id=?", (identity,))
             if result:
                 await c.execute(
-                    "DELETE FROM catalog.instrument_syncs WHERE id=%s", (result["refresh_id"],)
+                    "DELETE FROM catalog_instrument_syncs WHERE id=?", (result["refresh_id"],)
                 )

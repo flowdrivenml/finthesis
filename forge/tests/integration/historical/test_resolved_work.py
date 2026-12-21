@@ -1,7 +1,6 @@
 """Verify ownership arbitration on a migrated testing registry."""
 
 import asyncio
-import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,9 +17,9 @@ from forge.shared.errors import MarketForgeError
 
 @pytest.mark.asyncio
 async def test_work_claim_excludes_a_second_materializing_owner(tmp_path: Path) -> None:
-    dsn = os.environ.get("TEST_DATABASE_KEY")
-    if not dsn:
-        pytest.skip("Set TEST_DATABASE_KEY to a migrated disposable testing database.")
+    from forge.shared.database.testing import testing_dsn as registry_file
+
+    dsn = registry_file()
     with database_environment(testing=True):
         registry = await selected_registry_id(tmp_path)
         first = WorkIndex(tmp_path, registry, "convert", "attempt-a")
@@ -49,6 +48,6 @@ async def test_work_claim_excludes_a_second_materializing_owner(tmp_path: Path) 
         finally:
             async with database_connection(dsn) as connection:
                 await connection.execute(
-                    "DELETE FROM historical.resolved_work WHERE registry_id=%s AND work_key=%s",
+                    "DELETE FROM historical_resolved_work WHERE registry_id=? AND work_key=?",
                     (registry, key),
                 )

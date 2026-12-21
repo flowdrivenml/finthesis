@@ -1,17 +1,14 @@
-"""Testing catalogue operations over the existing PostgreSQL authority."""
+"""Testing catalogue operations over the existing SQLite authority."""
 
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, LiteralString
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-from psycopg.types.json import Jsonb
-
 from forge.catalog.models import Exchange, Instrument, Specification, reference
 from forge.catalog.sorting import CATALOG, SPEC_SHOW
 from forge.historical.imports.models import HistoricalSpecs, ImportIdentity
 from forge.historical.metadata.policy import NAMESPACE, economic_signature, fingerprint
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
 from forge.shared.errors import MarketForgeError
 
 Connection = AsyncConnection[TupleRow]
@@ -19,16 +16,16 @@ IDENTITIES: LiteralString = """
  SELECT i.id, e.code AS exchange, i.instrument_type, i.market_category, i.symbol,
         i.base_asset, i.quote_asset, i.settlement_asset, i.status,
         a.instrument_id AS historical_instrument_id, a.namespace, a.definition AS authority,
-        EXISTS (SELECT 1 FROM catalog.instrument_specs cs WHERE cs.instrument_id=i.id)
-        OR EXISTS (SELECT 1 FROM historical.specification_evidence se
+        EXISTS (SELECT 1 FROM catalog_instrument_specs cs WHERE cs.instrument_id=i.id)
+        OR EXISTS (SELECT 1 FROM historical_specification_evidence se
             WHERE (se.namespace,se.instrument_id)=(a.namespace,a.instrument_id)) AS has_specifications
- FROM catalog.instruments i JOIN catalog.exchanges e ON e.id=i.exchange_id
- LEFT JOIN historical.instrument_authority a ON a.namespace=%s AND
+ FROM catalog_instruments i JOIN catalog_exchanges e ON e.id=i.exchange_id
+ LEFT JOIN historical_instrument_authority a ON a.namespace=? AND
  a.identity_key=e.code||'/'||i.instrument_type||'/'||i.market_category||'/'||i.symbol
 """
 SPECS: LiteralString = """
  SELECT s.id, s.fingerprint, s.evidence_kind, s.source_observed_at, s.definition
- FROM historical.specification_evidence s WHERE s.namespace=%s AND s.instrument_id=%s ORDER BY
+ FROM historical_specification_evidence s WHERE s.namespace=? AND s.instrument_id=? ORDER BY
 """
 COLUMNS = (
     "quantity_type",
@@ -51,7 +48,7 @@ async def rows(
 
 
 async def exchange(c: Connection, code: str) -> dict[str, Any]:
-    found = await rows(c, "SELECT id,code,name FROM catalog.exchanges WHERE code=%s", (code,))
+    found = await rows(c, "SELECT id,code,name FROM catalog_exchanges WHERE code=?", (code,))
     if not found:
         raise MarketForgeError(
             f"Exchange {code!r} is missing. Register it with mf catalog exchange add."
@@ -68,9 +65,7 @@ async def instrument(
     )
     found = await rows(
         c,
-        IDENTITIES
-        + " WHERE (e.code,i.instrument_type,i.market_category,i.symbol)=(%s,%s,%s,%s)"
-        + (" FOR UPDATE OF i" if lock else ""),
+        IDENTITIES + " WHERE (e.code,i.instrument_type,i.market_category,i.symbol)=(?,?,?,?)",
         (
             NAMESPACE,
             identity.exchange,
@@ -96,7 +91,7 @@ async def add(c: Connection, declaration: Exchange | Instrument | Specification)
     async with c.transaction():
         if isinstance(declaration, Exchange):
             await c.execute(
-                "INSERT INTO catalog.exchanges(code,name) VALUES(%s,%s) ON CONFLICT(code) DO NOTHING",
+                "INSERT INTO catalog_exchanges(code,name) VALUES(?,?) ON CONFLICT(code) DO NOTHING",
                 (declaration.code, declaration.name),
             )
             result = await exchange(c, declaration.code)
@@ -106,8 +101,8 @@ async def add(c: Connection, declaration: Exchange | Instrument | Specification)
         if isinstance(declaration, Instrument):
             venue = await exchange(c, declaration.exchange)
             await c.execute(
-                """INSERT INTO catalog.instruments(exchange_id,instrument_type,market_category,symbol,
-                base_asset,quote_asset,settlement_asset,status) VALUES(%s,%s,%s,%s,%s,%s,%s,%s)
+                """INSERT INTO catalog_instruments(exchange_id,instrument_type,market_category,symbol,
+                base_asset,quote_asset,settlement_asset,status) VALUES(?,?,?,?,?,?,?,?)
                 ON CONFLICT(exchange_id,instrument_type,market_category,symbol) DO NOTHING""",
                 (
                     venue["id"],
@@ -137,7 +132,7 @@ async def preview_add(
         return await add_specification(c, declaration, preview=True)
     if isinstance(declaration, Exchange):
         existing = await rows(
-            c, "SELECT id,name FROM catalog.exchanges WHERE code=%s", (declaration.code,)
+            c, "SELECT id,name FROM catalog_exchanges WHERE code=?", (declaration.code,)
         )
         if existing and existing[0]["name"] != declaration.name:
             raise MarketForgeError("Exchange declaration conflicts with the existing name.")
@@ -145,8 +140,7 @@ async def preview_add(
         await exchange(c, declaration.exchange)
         existing = await rows(
             c,
-            IDENTITIES
-            + " WHERE (e.code,i.instrument_type,i.market_category,i.symbol)=(%s,%s,%s,%s)",
+            IDENTITIES + " WHERE (e.code,i.instrument_type,i.market_category,i.symbol)=(?,?,?,?)",
             (
                 NAMESPACE,
                 declaration.exchange,
@@ -230,8 +224,7 @@ async def add_specification(
     if revision is None:
         previous = await rows(
             c,
-            "SELECT * FROM catalog.instrument_specs WHERE instrument_id=%s"
-            + ("" if preview else " FOR UPDATE"),
+            "SELECT * FROM catalog_instrument_specs WHERE instrument_id=?",
             (entry["id"],),
         )
         observation = declaration.fetched_at
@@ -257,14 +250,14 @@ async def add_specification(
                 "historical_instrument_id": entry["historical_instrument_id"],
             }
         await c.execute(
-            """INSERT INTO catalog.instrument_specs(instrument_id,quantity_type,contract_value,
+            """INSERT INTO catalog_instrument_specs(instrument_id,quantity_type,contract_value,
             contract_value_asset,tick_size,qty_step,min_qty,max_qty,min_notional,fetched_at)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            VALUES(?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(instrument_id) DO UPDATE SET quantity_type=excluded.quantity_type,
             contract_value=excluded.contract_value,contract_value_asset=excluded.contract_value_asset,
             tick_size=excluded.tick_size,qty_step=excluded.qty_step,min_qty=excluded.min_qty,
             max_qty=excluded.max_qty,min_notional=excluded.min_notional,fetched_at=excluded.fetched_at
-            WHERE catalog.instrument_specs.fetched_at<excluded.fetched_at""",
+            WHERE catalog_instrument_specs.fetched_at<excluded.fetched_at""",
             (entry["id"], *(values[key] for key in COLUMNS), observation),
         )
     if preview:
@@ -275,10 +268,10 @@ async def add_specification(
     return (
         await rows(
             c,
-            """INSERT INTO historical.specification_evidence(namespace,instrument_id,fingerprint,definition,
-        source_instrument_id,source_observed_at) VALUES(%s,%s,%s,%s,%s,%s)
+            """INSERT INTO historical_specification_evidence(namespace,instrument_id,fingerprint,definition,
+        source_instrument_id,source_observed_at) VALUES(?,?,?,?,?,?)
         RETURNING id,fingerprint,evidence_kind,source_observed_at,definition""",
-            (*identity, key, Jsonb(definition), entry["id"], declaration.fetched_at),
+            (*identity, key, json_text(definition), entry["id"], declaration.fetched_at),
         )
     )[0]
 
@@ -315,9 +308,9 @@ async def browse(
             else {
                 "exchanges": await rows(
                     c,
-                    "SELECT id,code,name FROM catalog.exchanges WHERE concat_ws(' ',code,name) ILIKE %s ORDER BY "
+                    "SELECT id,code,name FROM catalog_exchanges WHERE concat_ws(' ',code,name) LIKE ? ORDER BY "
                     + ordering.sql()
-                    + " LIMIT %s OFFSET %s",
+                    + " LIMIT ? OFFSET ?",
                     (pattern, limit, offset),
                 )
             }
@@ -338,7 +331,7 @@ async def browse(
                 iter(
                     await rows(
                         c,
-                        "SELECT * FROM catalog.instrument_specs WHERE instrument_id=%s",
+                        "SELECT * FROM catalog_instrument_specs WHERE instrument_id=?",
                         (entry["id"],),
                     )
                 ),
@@ -350,13 +343,13 @@ async def browse(
         }
     if kind == "instrument":
         where: LiteralString = """ WHERE concat_ws(' ',e.code,i.symbol,i.instrument_type,i.market_category,
-                         e.code||'.'||i.instrument_type||'.'||i.market_category||'.'||i.symbol) ILIKE %s
-          AND (%s::text IS NULL OR e.code=%s) AND (%s::text IS NULL OR i.instrument_type=%s)
-          AND (%s::text IS NULL OR i.market_category=%s) AND (%s::text IS NULL OR i.symbol=%s)
-          AND (%s::text IS NULL OR lower(i.base_asset)=lower(%s))
-          AND (%s::text IS NULL OR lower(i.quote_asset)=lower(%s))
-          AND (%s::text IS NULL OR lower(i.settlement_asset)=lower(%s))
-          AND (%s::text IS NULL OR i.status=%s) ORDER BY """
+                         e.code||'.'||i.instrument_type||'.'||i.market_category||'.'||i.symbol) LIKE ?
+          AND (? IS NULL OR e.code=?) AND (? IS NULL OR i.instrument_type=?)
+          AND (? IS NULL OR i.market_category=?) AND (? IS NULL OR i.symbol=?)
+          AND (? IS NULL OR lower(i.base_asset)=lower(?))
+          AND (? IS NULL OR lower(i.quote_asset)=lower(?))
+          AND (? IS NULL OR lower(i.settlement_asset)=lower(?))
+          AND (? IS NULL OR i.status=?) ORDER BY """
         filters_values = tuple(
             options.get(key)
             for key in (
@@ -373,7 +366,7 @@ async def browse(
         )
         entries = await rows(
             c,
-            IDENTITIES + where + ordering.sql() + " LIMIT %s OFFSET %s",
+            IDENTITIES + where + ordering.sql() + " LIMIT ? OFFSET ?",
             (NAMESPACE, pattern, *filters_values, limit, offset),
         )
         for entry in entries:
@@ -383,23 +376,23 @@ async def browse(
         "current_specifications": await rows(
             c,
             """SELECT e.code AS exchange,i.instrument_type,i.market_category,i.symbol,s.*
-            FROM catalog.instrument_specs s JOIN catalog.instruments i ON i.id=s.instrument_id
-            JOIN catalog.exchanges e ON e.id=i.exchange_id
+            FROM catalog_instrument_specs s JOIN catalog_instruments i ON i.id=s.instrument_id
+            JOIN catalog_exchanges e ON e.id=i.exchange_id
             WHERE concat_ws(' ',e.code,i.symbol,i.instrument_type,i.market_category,s.fetched_at,
-                concat_ws('.',e.code,i.instrument_type,i.market_category,i.symbol)) ILIKE %s
-            ORDER BY e.code,i.instrument_type,i.market_category,i.symbol,i.id LIMIT %s OFFSET %s""",
+                concat_ws('.',e.code,i.instrument_type,i.market_category,i.symbol)) LIKE ?
+            ORDER BY e.code,i.instrument_type,i.market_category,i.symbol,i.id LIMIT ? OFFSET ?""",
             (pattern, limit, offset),
         ),
         "specifications": await rows(
             c,
             """SELECT a.identity_key,s.id,s.fingerprint,s.evidence_kind,s.source_observed_at,s.definition
-        FROM historical.specification_evidence s JOIN historical.instrument_authority a
+        FROM historical_specification_evidence s JOIN historical_instrument_authority a
         ON (a.namespace,a.instrument_id)=(s.namespace,s.instrument_id)
-        WHERE s.namespace=%s AND concat_ws(' ',a.identity_key,
-            regexp_replace(a.identity_key,'^([^/]+)/([^/]+)/([^/]+)/','\\1.\\2.\\3.'),
-            s.id,s.fingerprint,s.source_observed_at,s.definition->>'valid_from',s.definition->>'valid_to') ILIKE %s ORDER BY """
+        WHERE s.namespace=? AND concat_ws(' ',a.identity_key,
+            instrument_reference(a.identity_key),
+            s.id,s.fingerprint,s.source_observed_at,s.definition->>'valid_from',s.definition->>'valid_to') LIKE ? ORDER BY """
             + ordering.sql()
-            + " LIMIT %s OFFSET %s",
+            + " LIMIT ? OFFSET ?",
             (NAMESPACE, pattern, limit, offset),
         ),
     }
@@ -408,9 +401,9 @@ async def browse(
 async def currency_codes(connection: Connection) -> tuple[str, ...]:
     """List currency codes declared by the instrument catalogue."""
     cursor = await connection.execute(
-        """SELECT DISTINCT asset
-           FROM catalog.instruments i
-           CROSS JOIN LATERAL (VALUES (i.base_asset), (i.quote_asset), (i.settlement_asset)) a(asset)
-           WHERE asset ~ '^[A-Z0-9]+$' ORDER BY asset LIMIT 2000"""
+        """SELECT DISTINCT a.value AS asset
+           FROM catalog_instruments i
+           CROSS JOIN json_each(json_array(i.base_asset,i.quote_asset,i.settlement_asset)) a
+           WHERE asset REGEXP '^[A-Z0-9]+$' ORDER BY asset LIMIT 2000"""
     )
     return tuple(str(row[0]) for row in await cursor.fetchall())

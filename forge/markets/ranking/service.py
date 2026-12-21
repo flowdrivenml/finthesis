@@ -8,9 +8,6 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID, uuid4
 
-from psycopg import AsyncConnection
-from psycopg.pq import TransactionStatus
-from psycopg.rows import TupleRow, dict_row
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from forge.markets.capabilities import COLLECTION_VERSION, EXCHANGES, resolve_scopes
@@ -31,6 +28,7 @@ from forge.markets.ranking.volume import evaluate_volume, measure
 from forge.markets.repository import iter_instruments, json_value
 from forge.markets.sorting import ENTRIES, SNAPSHOTS
 from forge.shared.database.connection import database_flag
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 
 
 @dataclass(frozen=True)
@@ -214,15 +212,7 @@ async def build(
     refresh_id: int | None = None,
 ) -> UUID:
     observed = now or datetime.now(UTC)
-    owned = c.info.transaction_status == TransactionStatus.IDLE
     async with c.transaction():
-        # Freeze metadata and retained observations in one read snapshot. No network.
-        if owned:
-            await c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-        else:
-            current = await c.execute("SHOW transaction_isolation")
-            if await current.fetchone() != ("repeatable read",):
-                raise MarketDataError("Caller-owned ranking transactions require REPEATABLE READ.")
         # Filter in SQL before keyset pagination, never truncate a global catalog first.
         universe = [
             i
@@ -312,11 +302,11 @@ async def build(
         if not policy.instruments:
             for exchange, market in resolve_scopes(policy.exchanges or None, policy.markets):
                 cur = await c.execute(
-                    """SELECT completed_at FROM catalog.metric_refreshes
-                    WHERE scope_json->>'collection_version'=%s AND scope_json->>'symbol' IS NULL
-                      AND (%s::bigint IS NULL OR id=%s)
+                    """SELECT completed_at FROM catalog_metric_refreshes
+                    WHERE scope_json->>'collection_version'=? AND scope_json->>'symbol' IS NULL
+                      AND (? IS NULL OR id=?)
                       AND status IN ('complete','partial','cancelled')
-                      AND EXISTS(SELECT 1 FROM jsonb_array_elements(source_outcomes) s WHERE s->>'exchange'=%s AND s->>'market'=%s AND s->>'status'='complete')
+                      AND EXISTS(SELECT 1 FROM json_each(source_outcomes) s WHERE s.value->>'exchange'=? AND s.value->>'market'=? AND s.value->>'status'='complete')
                     ORDER BY completed_at DESC,id DESC LIMIT 1""",
                     (COLLECTION_VERSION, refresh_id, refresh_id, exchange, market),
                 )
@@ -353,9 +343,9 @@ async def build(
         algorithm = VOLUME_ALGORITHM if policy.metric == "volume" else ALGORITHM
         canonical = json.dumps(document, sort_keys=True, separators=(",", ":"))
         await c.execute(
-            """INSERT INTO ranking.snapshots(id,policy_name,policy_json,policy_sha256,algorithm_version,
+            """INSERT INTO ranking_snapshots(id,policy_name,policy_json,policy_sha256,algorithm_version,
             comparison_currency,comparison_basis,created_at,status,partial_universe,universe_count,included_count)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'draft',%s,%s,%s)""",
+            VALUES(?,?,?,?,?,?,?,?,'draft',?,?,?)""",
             (
                 snapshot,
                 name,
@@ -421,8 +411,8 @@ async def build(
                 if conversion_id is None:
                     x = e.conversion
                     cur = await c.execute(
-                        """INSERT INTO ranking.conversions(snapshot_id,evidence_sha256,method,source_currency,comparison_currency,target_exchange,rate,numerator,denominator,evidence_json)
-                      VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+                        """INSERT INTO ranking_conversions(snapshot_id,evidence_sha256,method,source_currency,comparison_currency,target_exchange,rate,numerator,denominator,evidence_json)
+                      VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id""",
                         (
                             snapshot,
                             key,
@@ -443,13 +433,13 @@ async def build(
                     conversions[key] = conversion_id
                     for index, leg in enumerate(x.legs):
                         await c.execute(
-                            "INSERT INTO ranking.conversion_inputs(conversion_id,observation_id,leg_index) VALUES(%s,%s,%s)",
+                            "INSERT INTO ranking_conversion_inputs(conversion_id,observation_id,leg_index) VALUES(?,?,?)",
                             (conversion_id, leg.source.observation_id, index),
                         )
             await c.execute(
-                """INSERT INTO ranking.entries(snapshot_id,instrument_id,instrument_reference,observation_id,position,score,exclusion_reason,fallback_reason,conversion_id,native_turnover,native_unit,
+                """INSERT INTO ranking_entries(snapshot_id,instrument_id,instrument_reference,observation_id,position,score,exclusion_reason,fallback_reason,conversion_id,native_turnover,native_unit,
                 base_asset,group_rank,volume_unit,volume_estimated,volume_evidence,instrument_metadata)
-                VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     snapshot,
                     e.instrument_id,
@@ -479,7 +469,7 @@ async def build(
                     ),
                 ),
             )
-        await c.execute("UPDATE ranking.snapshots SET status='published' WHERE id=%s", (snapshot,))
+        await c.execute("UPDATE ranking_snapshots SET status='published' WHERE id=?", (snapshot,))
         return snapshot
 
 
@@ -506,12 +496,12 @@ async def list_snapshots(
     async with c.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             """SELECT id,policy_name,created_at,comparison_currency,partial_universe,universe_count,included_count
-            FROM ranking.snapshots WHERE status='published' AND (policy_name ILIKE %s OR id::text ILIKE %s)
-              AND (%s::text IS NULL OR lower(comparison_currency)=lower(%s))
-              AND (%s::text IS NULL OR partial_universe=(%s='partial'))
+            FROM ranking_snapshots WHERE status='published' AND (policy_name LIKE ? OR CAST(id AS TEXT) LIKE ?)
+              AND (? IS NULL OR lower(comparison_currency)=lower(?))
+              AND (? IS NULL OR partial_universe=(?='partial'))
             ORDER BY """
             + ordering.sql()
-            + " LIMIT %s OFFSET %s",
+            + " LIMIT ? OFFSET ?",
             (f"%{search}%", f"%{search}%", currency, currency, universe, universe, limit, offset),
         )
         return list(await cur.fetchall())
@@ -520,7 +510,7 @@ async def list_snapshots(
 async def find_latest_snapshot(c: AsyncConnection[TupleRow], name: str) -> UUID | None:
     """Exact policy lookup; partial and old publications remain usable priorities."""
     cur = await c.execute(
-        "SELECT id FROM ranking.snapshots WHERE policy_name=%s AND status='published' "
+        "SELECT id FROM ranking_snapshots WHERE policy_name=? AND status='published' "
         "ORDER BY created_at DESC,id DESC LIMIT 1",
         (name,),
     )
@@ -554,56 +544,48 @@ async def show(
     ordering = ENTRIES.resolve(sort, order)
     async with c.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT * FROM ranking.snapshots WHERE id=%s AND status='published'", (snapshot,)
+            "SELECT * FROM ranking_snapshots WHERE id=? AND status='published'", (snapshot,)
         )
         header = await cur.fetchone()
         if header is None:
             raise MarketDataError("Published ranking not found.")
         await cur.execute(
-            """SELECT r.*,COALESCE(metadata.value->>'exchange',e.code) AS exchange,
-            COALESCE(metadata.value->>'instrument_type',i.instrument_type) AS instrument_type,
-            COALESCE(metadata.value->>'market',i.market_category) AS market_category,
-            COALESCE(metadata.value->>'symbol',i.symbol) AS symbol,
-            COALESCE(r.base_asset,metadata.value->>'base',i.base_asset) AS base_asset,
-            COALESCE(metadata.value->>'quote',i.quote_asset) AS quote_asset,
-            jsonb_build_object(
+            """SELECT r.*,COALESCE(coalesce(r.instrument_metadata->>'exchange',r.volume_evidence->>'$.instrument_specification.exchange',o.raw_json->>'$.instrument_specification.exchange'),e.code) AS exchange,
+            COALESCE(coalesce(r.instrument_metadata->>'instrument_type',r.volume_evidence->>'$.instrument_specification.instrument_type',o.raw_json->>'$.instrument_specification.instrument_type'),i.instrument_type) AS instrument_type,
+            COALESCE(coalesce(r.instrument_metadata->>'market',r.volume_evidence->>'$.instrument_specification.market',o.raw_json->>'$.instrument_specification.market'),i.market_category) AS market_category,
+            COALESCE(coalesce(r.instrument_metadata->>'symbol',r.volume_evidence->>'$.instrument_specification.symbol',o.raw_json->>'$.instrument_specification.symbol'),i.symbol) AS symbol,
+            COALESCE(r.base_asset,coalesce(r.instrument_metadata->>'base',r.volume_evidence->>'$.instrument_specification.base',o.raw_json->>'$.instrument_specification.base'),i.base_asset) AS base_asset,
+            COALESCE(coalesce(r.instrument_metadata->>'quote',r.volume_evidence->>'$.instrument_specification.quote',o.raw_json->>'$.instrument_specification.quote'),i.quote_asset) AS quote_asset,
+            json_object(
               'symbol',CASE WHEN r.instrument_metadata->>'symbol' IS NOT NULL THEN 'publication'
-                WHEN r.volume_evidence#>>'{instrument_specification,symbol}' IS NOT NULL THEN 'retained_volume_observation'
-                WHEN o.raw_json#>>'{instrument_specification,symbol}' IS NOT NULL THEN 'retained_observation'
+                WHEN r.volume_evidence->>'$.instrument_specification.symbol' IS NOT NULL THEN 'retained_volume_observation'
+                WHEN o.raw_json->>'$.instrument_specification.symbol' IS NOT NULL THEN 'retained_observation'
                 ELSE 'current_catalogue' END,
               'base_asset',CASE WHEN r.base_asset IS NOT NULL THEN 'publication_group'
                 WHEN r.instrument_metadata->>'base' IS NOT NULL THEN 'publication'
-                WHEN r.volume_evidence#>>'{instrument_specification,base}' IS NOT NULL THEN 'retained_volume_observation'
-                WHEN o.raw_json#>>'{instrument_specification,base}' IS NOT NULL THEN 'retained_observation'
+                WHEN r.volume_evidence->>'$.instrument_specification.base' IS NOT NULL THEN 'retained_volume_observation'
+                WHEN o.raw_json->>'$.instrument_specification.base' IS NOT NULL THEN 'retained_observation'
                 ELSE 'current_catalogue' END,
               'quote_asset',CASE WHEN r.instrument_metadata->>'quote' IS NOT NULL THEN 'publication'
-                WHEN r.volume_evidence#>>'{instrument_specification,quote}' IS NOT NULL THEN 'retained_volume_observation'
-                WHEN o.raw_json#>>'{instrument_specification,quote}' IS NOT NULL THEN 'retained_observation'
+                WHEN r.volume_evidence->>'$.instrument_specification.quote' IS NOT NULL THEN 'retained_volume_observation'
+                WHEN o.raw_json->>'$.instrument_specification.quote' IS NOT NULL THEN 'retained_observation'
                 ELSE 'current_catalogue' END
-            ) AS metadata_sources,
-            COALESCE(r.native_turnover,o.turnover) AS native_turnover,COALESCE(r.native_unit,o.turnover_unit) AS native_unit,o.turnover_estimated,
+            ) AS "metadata_sources [JSON_TEXT]",
+            COALESCE(r.native_turnover,o.turnover) AS "native_turnover [DECIMAL_TEXT]",COALESCE(r.native_unit,o.turnover_unit) AS native_unit,o.turnover_estimated,
             o.mapping_version,o.source_observed_at,o.fetched_at,o.window_start,o.window_end,o.window_basis,
-            o.raw_json->'interpretation' AS turnover_evidence,
+            o.raw_json->'interpretation' AS "turnover_evidence [JSON_TEXT]",
             x.method AS conversion_method,x.evidence_json AS conversion_evidence
-            FROM ranking.entries r JOIN catalog.instruments i ON i.id=r.instrument_id JOIN catalog.exchanges e ON e.id=i.exchange_id
-            LEFT JOIN catalog.metric_observations o ON o.id=r.observation_id
-            LEFT JOIN ranking.conversions x ON x.id=r.conversion_id
-            CROSS JOIN LATERAL (
-              SELECT jsonb_strip_nulls(
-                  CASE WHEN jsonb_typeof(o.raw_json->'instrument_specification')='object'
-                       THEN o.raw_json->'instrument_specification' ELSE '{}'::jsonb END)
-                || jsonb_strip_nulls(
-                  CASE WHEN jsonb_typeof(r.volume_evidence->'instrument_specification')='object'
-                       THEN r.volume_evidence->'instrument_specification' ELSE '{}'::jsonb END)
-                || jsonb_strip_nulls(COALESCE(r.instrument_metadata,'{}'::jsonb)) AS value
-            ) metadata
-            WHERE r.snapshot_id=%s AND (%s::text IS NULL OR COALESCE(metadata.value->>'instrument_type',i.instrument_type)=%s)
-              AND (%s::text IS NULL OR lower(COALESCE(r.base_asset,metadata.value->>'base',i.base_asset))=lower(%s))
-              AND (%s::text IS NULL OR lower(COALESCE(metadata.value->>'quote',i.quote_asset))=lower(%s))
-              AND (%s::text IS NULL OR COALESCE(metadata.value->>'symbol',i.symbol) ILIKE %s ESCAPE '!')
+            FROM ranking_entries r JOIN catalog_instruments i ON i.id=r.instrument_id JOIN catalog_exchanges e ON e.id=i.exchange_id
+            LEFT JOIN catalog_metric_observations o ON o.id=r.observation_id
+            LEFT JOIN ranking_conversions x ON x.id=r.conversion_id
+
+            WHERE r.snapshot_id=? AND (? IS NULL OR COALESCE(coalesce(r.instrument_metadata->>'instrument_type',r.volume_evidence->>'$.instrument_specification.instrument_type',o.raw_json->>'$.instrument_specification.instrument_type'),i.instrument_type)=?)
+              AND (? IS NULL OR lower(COALESCE(r.base_asset,coalesce(r.instrument_metadata->>'base',r.volume_evidence->>'$.instrument_specification.base',o.raw_json->>'$.instrument_specification.base'),i.base_asset))=lower(?))
+              AND (? IS NULL OR lower(COALESCE(coalesce(r.instrument_metadata->>'quote',r.volume_evidence->>'$.instrument_specification.quote',o.raw_json->>'$.instrument_specification.quote'),i.quote_asset))=lower(?))
+              AND (? IS NULL OR COALESCE(coalesce(r.instrument_metadata->>'symbol',r.volume_evidence->>'$.instrument_specification.symbol',o.raw_json->>'$.instrument_specification.symbol'),i.symbol) LIKE ? ESCAPE '!')
             ORDER BY (r.position IS NULL), """
             + (
-                "COALESCE(r.base_asset,metadata.value->>'base',i.base_asset) ASC NULLS LAST, "
+                "COALESCE(r.base_asset,coalesce(r.instrument_metadata->>'base',r.volume_evidence->>'$.instrument_specification.base',o.raw_json->>'$.instrument_specification.base'),i.base_asset) ASC NULLS LAST, "
                 if header["algorithm_version"] == VOLUME_ALGORITHM
                 else ""
             )
@@ -628,7 +610,7 @@ async def show(
             for r in entries
         )
         await cur.execute(
-            "SELECT * FROM ranking.conversions WHERE snapshot_id=%s ORDER BY id", (snapshot,)
+            "SELECT * FROM ranking_conversions WHERE snapshot_id=? ORDER BY id", (snapshot,)
         )
         return {
             "snapshot": header,
@@ -703,7 +685,7 @@ async def resolve_snapshot(
     c: AsyncConnection[TupleRow], snapshot: UUID, streams: list[ConcreteStream]
 ) -> list[ResolvedStream]:
     cur = await c.execute(
-        "SELECT policy_json->>'metric' FROM ranking.snapshots WHERE id=%s AND status='published'",
+        "SELECT policy_json->>'metric' FROM ranking_snapshots WHERE id=? AND status='published'",
         (snapshot,),
     )
     header = await cur.fetchone()
@@ -715,7 +697,7 @@ async def resolve_snapshot(
         )
     # Pinned priorities only: no price resolution, policy rebuild, or full snapshot materialization.
     cur = await c.execute(
-        "SELECT instrument_reference,position FROM ranking.entries WHERE snapshot_id=%s AND position IS NOT NULL AND instrument_reference=ANY(%s::text[])",
+        "SELECT instrument_reference,position FROM ranking_entries WHERE snapshot_id=? AND position IS NOT NULL AND instrument_reference IN (SELECT value FROM json_each(?))",
         (snapshot, list({s.instrument_reference for s in streams})),
     )
     return resolve_streams({row[0]: row[1] for row in await cur.fetchall()}, streams)

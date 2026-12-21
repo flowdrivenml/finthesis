@@ -4,11 +4,8 @@ import json
 from typing import cast
 from uuid import UUID
 
-from psycopg import AsyncConnection
-from psycopg.pq import TransactionStatus
-from psycopg.rows import TupleRow, dict_row
-
 from forge.markets.ranking.coordination import ranking_lock
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
@@ -52,7 +49,7 @@ async def dependencies(c: AsyncConnection[TupleRow], paths: ProjectPaths) -> dic
     found = managed_references(paths)
     async with c.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
-            "SELECT id,operation_details,manifest_path,result_report_path FROM historical.datasets"
+            "SELECT id,operation_details,manifest_path,result_report_path FROM historical_datasets"
         )
         for row in await cursor.fetchall():
             references = snapshot_references(row["operation_details"])
@@ -65,15 +62,15 @@ async def dependencies(c: AsyncConnection[TupleRow], paths: ProjectPaths) -> dic
                         pass
             for snapshot in references:
                 found.setdefault(snapshot, []).append(f"Dataset {row['id']}")
-        await cursor.execute("SELECT to_regclass('historical.jobs') AS relation")
+        await cursor.execute(
+            "SELECT name AS relation FROM sqlite_schema WHERE name='historical_jobs'"
+        )
         row = await cursor.fetchone()
         if row and row["relation"] is not None:
-            await cursor.execute("SELECT to_jsonb(j) AS document FROM historical.jobs j")
+            await cursor.execute("SELECT * FROM historical_jobs")
             for row in await cursor.fetchall():
-                for snapshot in snapshot_references(row["document"]):
-                    found.setdefault(snapshot, []).append(
-                        "Registered historical job: " + str(row["document"])
-                    )
+                for snapshot in snapshot_references(row):
+                    found.setdefault(snapshot, []).append("Registered historical job: " + str(row))
     return found
 
 
@@ -99,19 +96,15 @@ async def delete_snapshots(
     expected_eligible: frozenset[str] | None = None,
 ) -> dict[str, object]:
     identity, policy = selection(selector, all_snapshots)
-    owned = c.info.transaction_status == TransactionStatus.IDLE
     async with ranking_lock(c, shared=not apply):
-        async with c.transaction():
-            if not apply and owned:
-                await c.execute("SET TRANSACTION READ ONLY")
+        async with c.transaction(readonly=not apply):
             async with c.cursor(row_factory=dict_row) as cursor:
                 await cursor.execute(
                     """SELECT id,policy_name,created_at,status,included_count,
-                    universe_count-included_count AS excluded_count FROM ranking.snapshots
-                    WHERE (%s OR (%s::uuid IS NOT NULL AND id=%s)
-                       OR (%s::text IS NOT NULL AND policy_name=%s AND status='published'))
-                    ORDER BY created_at DESC,id DESC"""
-                    + (" FOR UPDATE" if apply else ""),
+                    universe_count-included_count AS excluded_count FROM ranking_snapshots
+                    WHERE (? OR (? IS NOT NULL AND id=?)
+                       OR (? IS NOT NULL AND policy_name=? AND status='published'))
+                    ORDER BY created_at DESC,id DESC""",
                     (all_snapshots, identity, identity, policy, policy),
                 )
                 rows = list(await cursor.fetchall())
@@ -134,9 +127,24 @@ async def delete_snapshots(
                 blockers = references.get(snapshot, [])
                 removed = False
                 if apply and not blockers:
-                    cursor = await c.execute("SELECT ranking.delete_snapshot(%s)", (row["id"],))
-                    result = await cursor.fetchone()
-                    removed = bool(result and result[0])
+                    c.target = snapshot
+                    try:
+                        await c.execute(
+                            "DELETE FROM ranking_entries WHERE snapshot_id=?", (snapshot,)
+                        )
+                        await c.execute(
+                            "DELETE FROM ranking_conversion_inputs WHERE conversion_id IN (SELECT id FROM ranking_conversions WHERE snapshot_id=?)",
+                            (snapshot,),
+                        )
+                        await c.execute(
+                            "DELETE FROM ranking_conversions WHERE snapshot_id=?", (snapshot,)
+                        )
+                        cursor = await c.execute(
+                            "DELETE FROM ranking_snapshots WHERE id=?", (snapshot,)
+                        )
+                        removed = cursor.rowcount == 1
+                    finally:
+                        c.target = None
                 results.append(
                     {
                         **{

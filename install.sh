@@ -10,7 +10,6 @@ source "$root/scripts/install/common.sh"
 mode=runtime
 environment=production
 dry_run=false
-skip_postgres=false
 skip_market_init=false
 for option in "$@"; do
   case "$option" in
@@ -19,7 +18,6 @@ for option in "$@"; do
     environment=testing
     ;;
   --dry-run) dry_run=true ;;
-  --skip-postgres) skip_postgres=true ;;
   --skip-market-init) skip_market_init=true ;;
   --help | -h)
     usage
@@ -53,7 +51,7 @@ if "$dry_run"; then
   exit 0
 fi
 
-((EUID != 0)) || fail "Run as the account that will use MarketForge. APT and PostgreSQL administration request elevation separately."
+((EUID != 0)) || fail "Run as the account that will use MarketForge. APT requests elevation separately."
 trap 'unexpected_failure "$?"' ERR
 trap 'fail "Interrupted. Completed stages are retained; rerun to continue."' INT TERM
 
@@ -73,7 +71,7 @@ check_launchers
 stage "Managed Engine"
 install_engines
 
-stage "PostgreSQL"
+stage "SQLite"
 source "$root/scripts/install/database.sh"
 ensure_database
 

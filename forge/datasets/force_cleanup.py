@@ -6,9 +6,6 @@ from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.datasets import canonical, deduplication, legacy_storage, publication_cleanup
 from forge.shared.database.connection import (
     database_connection,
@@ -18,6 +15,7 @@ from forge.shared.database.connection import (
     pinned_registry,
     registry_id,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths
@@ -34,26 +32,26 @@ async def dependency_graph(connection: AsyncConnection[TupleRow], source: int) -
     cursor = await connection.execute(
         """WITH RECURSIVE refs AS (
              SELECT input_dataset_id AS input, d.publication_id AS child, d.id AS consumer
-             FROM historical.dataset_inputs i JOIN historical.datasets d ON d.id=i.dataset_id
+             FROM historical_dataset_inputs i JOIN historical_datasets d ON d.id=i.dataset_id
              WHERE d.status<>'superseded'
              UNION
-             SELECT d.id,p.id,NULL::bigint FROM historical.dataset_publications p
-             CROSS JOIN LATERAL jsonb_array_elements_text(
-               COALESCE(NULLIF(p.evidence->'selected_dataset_inputs','null'::jsonb),'[]'::jsonb)) v
-             JOIN historical.datasets d ON d.id::text=v.value
-             WHERE EXISTS (SELECT 1 FROM historical.datasets f
+             SELECT d.id,p.id,NULL FROM historical_dataset_publications p
+             CROSS JOIN json_each(
+               COALESCE(NULLIF(p.evidence->'selected_dataset_inputs','null'),'[]')) v
+             JOIN historical_datasets d ON d.id=v.value
+             WHERE EXISTS (SELECT 1 FROM historical_datasets f
                            WHERE f.publication_id=p.id AND f.status<>'superseded')
            ), edges AS (
              SELECT d.publication_id AS parent, r.child, r.consumer, d.id AS input
-             FROM refs r JOIN historical.datasets d ON d.id=r.input
+             FROM refs r JOIN historical_datasets d ON d.id=r.input
            ), closure(id) AS (
-             SELECT %s::bigint UNION SELECT e.child FROM edges e JOIN closure c ON c.id=e.parent
+             SELECT ? UNION SELECT e.child FROM edges e JOIN closure c ON c.id=e.parent
              WHERE e.child IS NOT NULL
            )
            SELECT e.parent,e.child,e.consumer,e.input,d.storage_path,p.evidence->>'manifest_sha256'
            FROM edges e JOIN closure c ON c.id=e.parent
-           JOIN historical.datasets d ON d.id=e.input
-           LEFT JOIN historical.dataset_publications p ON p.id=e.parent
+           JOIN historical_datasets d ON d.id=e.input
+           LEFT JOIN historical_dataset_publications p ON p.id=e.parent
            ORDER BY e.parent,e.child,e.consumer,e.input""",
         (source,),
     )
@@ -77,13 +75,13 @@ async def dependency_graph(connection: AsyncConnection[TupleRow], source: int) -
     ids = sorted({edge["child"] for edge in edges if edge["child"] is not None})
     cursor = await connection.execute(
         """SELECT p.id,p.operation,p.engine_dataset_id,p.storage_root,
-                  p.evidence->>'manifest_sha256',p.evidence->'execution',p.evidence->'resolved_job',
-                  COALESCE((SELECT jsonb_agg(jsonb_build_object('id', d.id, 'path',d.storage_path,
+                  p.evidence->>'manifest_sha256',p.evidence->'execution' AS "execution [JSON_TEXT]",p.evidence->'resolved_job' AS "resolved_job [JSON_TEXT]",
+                  COALESCE((SELECT json_group_array(json_object('id', d.id, 'path',d.storage_path,
                            'sha256',d.file_sha256,'status',d.status) ORDER BY d.id)
-                            FROM historical.datasets d WHERE d.publication_id=p.id),'[]'::jsonb),
-                  EXISTS (SELECT 1 FROM historical.publication_supersessions s
+                            FROM historical_datasets d WHERE d.publication_id=p.id),'[]') AS "files [JSON_TEXT]",
+                  EXISTS (SELECT 1 FROM historical_publication_supersessions s
                           WHERE s.canonical_id=p.id OR s.publication_id=p.id)
-           FROM historical.dataset_publications p WHERE p.id=ANY(%s) ORDER BY p.id""",
+           FROM historical_dataset_publications p WHERE p.id IN (SELECT value FROM json_each(?)) ORDER BY p.id""",
         (ids,),
     )
     nodes: list[dict[str, Any]] = [
@@ -113,7 +111,7 @@ async def dependency_graph(connection: AsyncConnection[TupleRow], source: int) -
         str(Path(edge["input_path"]).parent) for edge in edges if edge["input_path"]
     )
     cursor = await connection.execute(
-        "SELECT storage_root FROM historical.dataset_publications WHERE id=%s", (source,)
+        "SELECT storage_root FROM historical_dataset_publications WHERE id=?", (source,)
     )
     root = await cursor.fetchone()
     if root:
@@ -124,7 +122,7 @@ async def dependency_graph(connection: AsyncConnection[TupleRow], source: int) -
     cursor = await connection.execute(
         """SELECT work_key,evidence->>'path',result->'input',result->'external_reference',
                   result->>'result_path',result IS NULL
-           FROM historical.resolved_work WHERE operation='convert' ORDER BY work_key"""
+           FROM historical_resolved_work WHERE operation='convert' ORDER BY work_key"""
     )
     conversions: list[dict[str, Any]] = []
     for key, path, source_binding, reference, report, pending in await cursor.fetchall():
@@ -218,9 +216,9 @@ async def revalidate_graph(
     if current == reviewed:
         return True
     cursor = await connection.execute(
-        """SELECT i.publication_id FROM historical.publication_invalidations i
-           JOIN historical.publication_supersessions s ON s.publication_id=i.source_publication_id
-           WHERE s.evidence->'force_plan'->>'digest'=%s""",
+        """SELECT i.publication_id FROM historical_publication_invalidations i
+           JOIN historical_publication_supersessions s ON s.publication_id=i.source_publication_id
+           WHERE s.evidence->'force_plan'->>'digest'=?""",
         (force_plan["digest"],),
     )
     invalidated = {row[0] for row in await cursor.fetchall()}
@@ -428,7 +426,7 @@ async def preview(paths: ProjectPaths, operation: str) -> dict[str, Any]:
         if await registry_id(connection) != report["registry_id"]:
             raise MarketForgeError("Testing registry changed during planning.")
         active = await connection.execute(
-            "SELECT 1 FROM historical.execution_runs WHERE status IN ('pending','running') LIMIT 1"
+            "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
         )
         busy = bool(await active.fetchone())
         await optimize_groups(connection, report)
@@ -484,8 +482,8 @@ async def apply(
     }
     async with database_connection(database_dsn(paths.root)) as connection:
         pending = await connection.execute(
-            """SELECT cleanup_id,evidence FROM historical.publication_supersessions
-               WHERE state='retiring' AND evidence->'force_plan'->>'digest'=%s""",
+            """SELECT cleanup_id,evidence FROM historical_publication_supersessions
+               WHERE state='retiring' AND evidence->'force_plan'->>'digest'=?""",
             (plan_digest,),
         )
         resume = {
@@ -612,9 +610,9 @@ async def apply(
                 report["blocked_actions"].append({"publication_id": identity, "reason": str(error)})
     async with database_connection(database_dsn(paths.root)) as connection:
         cursor = await connection.execute(
-            """SELECT i.publication_id,i.source_publication_id FROM historical.publication_invalidations i
-               JOIN historical.publication_supersessions s ON s.publication_id=i.source_publication_id
-               WHERE s.evidence->'force_plan'->>'digest'=%s ORDER BY i.publication_id""",
+            """SELECT i.publication_id,i.source_publication_id FROM historical_publication_invalidations i
+               JOIN historical_publication_supersessions s ON s.publication_id=i.source_publication_id
+               WHERE s.evidence->'force_plan'->>'digest'=? ORDER BY i.publication_id""",
             (plan_digest,),
         )
         report["invalidated_downstream"] = [
@@ -622,15 +620,15 @@ async def apply(
             for publication, source in await cursor.fetchall()
         ]
         cursor = await connection.execute(
-            """SELECT publication_id FROM historical.publication_supersessions
-               WHERE state='retiring' AND evidence->'force_plan'->>'digest'=%s""",
+            """SELECT publication_id FROM historical_publication_supersessions
+               WHERE state='retiring' AND evidence->'force_plan'->>'digest'=?""",
             (plan_digest,),
         )
         report["retired_publications"].extend(row[0] for row in await cursor.fetchall())
         cursor = await connection.execute(
-            """SELECT publication_id FROM historical.publication_supersessions
-               WHERE evidence->'force_plan'->>'digest'=%s
-                 AND evidence#>'{force_plan,legacy_ownership,risk_acknowledged}'='true'::jsonb
+            """SELECT publication_id FROM historical_publication_supersessions
+               WHERE evidence->'force_plan'->>'digest'=?
+                 AND evidence->'$.force_plan.legacy_ownership.risk_acknowledged'='true'
                ORDER BY publication_id""",
             (plan_digest,),
         )

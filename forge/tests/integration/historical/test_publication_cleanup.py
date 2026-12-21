@@ -2,12 +2,10 @@
 
 import asyncio
 import json
-import os
 from pathlib import Path
 from typing import Any
 
 import pytest
-from psycopg.types.json import Jsonb
 
 from forge.datasets import deduplication, force_cleanup, publication_cleanup
 from forge.historical.conversion.execution import require_live_prepared_inputs
@@ -19,6 +17,7 @@ from forge.shared.database.connection import (
     database_environment,
     selected_registry_id,
 )
+from forge.shared.database.sqlite import json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
@@ -43,25 +42,25 @@ async def seed(
     hashes = {filename: checksum(dataset / filename) for filename in records}
     async with database_connection(database_dsn(paths.root)) as connection:
         cursor = await connection.execute(
-            """INSERT INTO historical.dataset_publications
+            """INSERT INTO historical_dataset_publications
                (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-               VALUES ('dedup-integration',%s,%s,%s,%s,%s) RETURNING id""",
+               VALUES ('dedup-integration',?,?,?,?,?) RETURNING id""",
             (
                 name,
                 op,
                 str(dataset),
                 str(dataset / "manifest.json"),
-                Jsonb({"manifest_sha256": hashes["manifest.json"], "inventory_sha256": hashes}),
+                json_text({"manifest_sha256": hashes["manifest.json"], "inventory_sha256": hashes}),
             ),
         )
         row = await cursor.fetchone()
         assert row is not None
         publication = row[0]
         cursor = await connection.execute(
-            """INSERT INTO historical.datasets
+            """INSERT INTO historical_datasets
                (data_type,start_timestamp_ns,end_timestamp_ns,storage_format,storage_path,status,
                completed_at,operation,storage_root_key,manifest_path,publication_id,primary_file,file_sha256)
-               VALUES ('trade',1,2,'parquet',%s,'complete',clock_timestamp(),%s,%s,%s,%s,'part.parquet',%s)
+               VALUES ('trade',1,2,'parquet',?,'complete',utc_now(),?,?,?,?,'part.parquet',?)
                RETURNING id""",
             (
                 str(dataset / "part.parquet"),
@@ -89,8 +88,9 @@ async def seed(
 async def test_retirement_recovery_and_independent_protected_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    if os.environ.get("MARKETFORGE_TEST_CLEANUP_DISPOSABLE") != "1":
-        pytest.skip("Requires two explicitly disposable migrated registries.")
+    from forge.shared.database.migrations import migrate_database
+
+    migrate_database(testing=False)
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     with database_environment(testing=True):
         fixture_root = paths.data_root / "tests/historical/normalize" / "pipeline-fixture"
@@ -123,13 +123,13 @@ async def test_retirement_recovery_and_independent_protected_target(
         _, child, _ = await seed(paths, "105", b"consumer", op="merge")
         async with database_connection(database_dsn(paths.root)) as connection:
             await connection.execute(
-                "INSERT INTO historical.dataset_inputs VALUES (%s,%s)", (child, protected_file)
+                "INSERT INTO historical_dataset_inputs VALUES (?,?)", (child, protected_file)
             )
             # Keep the canonical preference anchored independently of scan order.
             await connection.execute(
-                """INSERT INTO historical.publication_supersessions
+                """INSERT INTO historical_publication_supersessions
                    (publication_id,canonical_id,state,cleanup_id,evidence)
-                   VALUES (%s,%s,'retained','00000000-0000-0000-0000-000000000010','{}')""",
+                   VALUES (?,?,'retained','00000000-0000-0000-0000-000000000010','{}')""",
                 (protected, canonical),
             )
         evidence = {canonical: canonical_proof, redundant: proof, protected: protected_proof}
@@ -171,7 +171,12 @@ async def test_retirement_recovery_and_independent_protected_target(
         shared = await deduplication.inventory(paths, "normalize", apply=False)
         assert not fixture_group(shared)["physical_removal_eligible"]
         with monkeypatch.context() as environment:
-            environment.setenv("PRODUCTION_DATABASE_KEY", "dbname=marketforge_test")
+            from forge.shared.database.connection import is_testing
+
+            def selected(root: Path) -> str:
+                return database_dsn(root) if is_testing() else str(tmp_path / "marketforge.sqlite3")
+
+            environment.setattr("forge.shared.database.connection.database_dsn", selected)
             missing = await deduplication.inventory(paths, "normalize", apply=False)
             assert not fixture_group(missing)["physical_removal_eligible"]
             assert missing["other_registry_error"]
@@ -183,10 +188,10 @@ async def test_retirement_recovery_and_independent_protected_target(
         with database_environment(testing=False):
             async with database_connection(database_dsn(paths.root)) as connection:
                 await connection.execute(
-                    "DELETE FROM historical.datasets WHERE id=%s", (foreign_file,)
+                    "DELETE FROM historical_datasets WHERE id=?", (foreign_file,)
                 )
                 await connection.execute(
-                    "DELETE FROM historical.dataset_publications WHERE id=%s",
+                    "DELETE FROM historical_dataset_publications WHERE id=?",
                     (foreign_publication,),
                 )
         preview = await deduplication.inventory(paths, "normalize", apply=False)
@@ -207,7 +212,7 @@ async def test_retirement_recovery_and_independent_protected_target(
         assert await asyncio.to_thread(Path(proof["path"]).is_dir)
         async with database_connection(database_dsn(paths.root)) as connection:
             cursor = await connection.execute(
-                "SELECT status FROM historical.datasets WHERE id=%s", (redundant_file,)
+                "SELECT status FROM historical_datasets WHERE id=?", (redundant_file,)
             )
             assert await cursor.fetchone() == ("superseded",)
 
@@ -231,14 +236,14 @@ async def test_retirement_recovery_and_independent_protected_target(
         _, grandchild_file, child_proof = await seed(paths, "106", b"transitive", op="merge")
         async with database_connection(database_dsn(paths.root)) as connection:
             await connection.execute(
-                "INSERT INTO historical.dataset_inputs VALUES (%s,%s)", (grandchild_file, child)
+                "INSERT INTO historical_dataset_inputs VALUES (?,?)", (grandchild_file, child)
             )
         affected, affected_file, affected_proof = await seed(
             paths, "107", b"old canonical consumer", op="merge"
         )
         async with database_connection(database_dsn(paths.root)) as connection:
             await connection.execute(
-                "INSERT INTO historical.dataset_inputs VALUES (%s,%s)",
+                "INSERT INTO historical_dataset_inputs VALUES (?,?)",
                 (affected_file, canonical_file),
             )
         reviewed = await force_cleanup.preview(paths, "normalize")
@@ -319,25 +324,20 @@ async def test_refuses_unreviewed_changes_and_multiple_links(tmp_path: Path) -> 
 async def test_reviewed_legacy_clearance_and_explicit_risk(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    if os.environ.get("MARKETFORGE_TEST_CLEANUP_DISPOSABLE") != "1":
-        pytest.skip("Requires a disposable legacy catalogue database.")
-    from psycopg import AsyncConnection
-    from psycopg.conninfo import make_conninfo
+    from forge.shared.database.sqlite import open_registry_file
 
-    dsn = make_conninfo(os.environ["TEST_DATABASE_KEY"], dbname="marketforge_fixture_legacy")
-    monkeypatch.setenv("PRODUCTION_DATABASE_KEY", dsn)
-    async with await AsyncConnection.connect(dsn) as legacy:
-        await legacy.execute("CREATE SCHEMA catalog")
-        await legacy.execute("CREATE TABLE catalog.schema_meta(key text PRIMARY KEY, value text)")
-        await legacy.execute("INSERT INTO catalog.schema_meta VALUES ('schema_version','9')")
+    dsn = database_dsn(testing=False)
+    async with open_registry_file(Path(dsn), mode="rwc") as legacy:
+        await legacy.execute("CREATE TABLE catalog_schema_meta(key text PRIMARY KEY, value text)")
+        await legacy.execute("INSERT INTO catalog_schema_meta VALUES ('schema_version','9')")
         await legacy.execute(
-            """CREATE TABLE catalog.datasets(id bigint PRIMARY KEY, storage_path text,
+            """CREATE TABLE catalog_datasets(id bigint PRIMARY KEY, storage_path text,
                data_type text, storage_format text,status text)"""
         )
         await legacy.execute(
-            """INSERT INTO catalog.datasets
-               SELECT i,'data/processed/'||i,'trade','parquet','complete'
-               FROM generate_series(1,45) i"""
+            """INSERT INTO catalog_datasets
+               WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<45) SELECT i,'data/processed/'||i,'trade','parquet','complete'
+               FROM seq"""
         )
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     with database_environment(testing=True):
@@ -385,9 +385,9 @@ async def test_reviewed_legacy_clearance_and_explicit_risk(
         survivor_path = Path(proofs[group["canonical_publication_id"]]["path"])
         foreign = paths.datasets_dir / "merged/exclusive-b"
         # Protect the other group with a known reference even under acknowledgement.
-        async with await AsyncConnection.connect(dsn) as legacy:
+        async with open_registry_file(Path(dsn)) as legacy:
             await legacy.execute(
-                "INSERT INTO catalog.datasets VALUES(46,%s,'trade','parquet','complete')",
+                "INSERT INTO catalog_datasets VALUES(46,?,'trade','parquet','complete')",
                 (str(foreign),),
             )
         preview = await force_cleanup.preview(paths, "merge")
@@ -400,9 +400,9 @@ async def test_reviewed_legacy_clearance_and_explicit_risk(
         deduplication.save_preview(paths, preview)
         unacknowledged = await force_cleanup.apply(paths, "merge", preview)
         assert unacknowledged["physical_files_removed"] == 0
-        async with await AsyncConnection.connect(dsn) as legacy:
+        async with open_registry_file(Path(dsn)) as legacy:
             await legacy.execute(
-                "INSERT INTO catalog.datasets VALUES(47,%s,'trade','parquet','complete')",
+                "INSERT INTO catalog_datasets VALUES(47,?,'trade','parquet','complete')",
                 (str(target_path),),
             )
         blocked = await force_cleanup.apply(
@@ -413,8 +413,8 @@ async def test_reviewed_legacy_clearance_and_explicit_risk(
         )
         assert blocked["physical_files_removed"] == 0
         assert blocked["blocked_actions"] and await asyncio.to_thread(target_path.is_dir)
-        async with await AsyncConnection.connect(dsn) as legacy:
-            await legacy.execute("DELETE FROM catalog.datasets WHERE id=47")
+        async with open_registry_file(Path(dsn)) as legacy:
+            await legacy.execute("DELETE FROM catalog_datasets WHERE id=47")
         target_file = target_path / "part.parquet"
         await asyncio.to_thread(target_file.touch)
         changed = await force_cleanup.apply(
@@ -466,10 +466,10 @@ async def test_reviewed_legacy_clearance_and_explicit_risk(
         # the remaining target can be removed without the acknowledgement.
         anchor = tmp_path / "original-production-root"
         anchor.mkdir()
-        async with await AsyncConnection.connect(dsn) as legacy:
-            await legacy.execute("DELETE FROM catalog.datasets WHERE id=46")
+        async with open_registry_file(Path(dsn)) as legacy:
+            await legacy.execute("DELETE FROM catalog_datasets WHERE id=46")
             await legacy.execute(
-                "INSERT INTO catalog.schema_meta VALUES ('project_root',%s)", (str(anchor),)
+                "INSERT INTO catalog_schema_meta VALUES ('project_root',?)", (str(anchor),)
             )
         exclusive = await force_cleanup.preview(paths, "merge")
         assert not exclusive["legacy_risk_targets"]
@@ -483,8 +483,9 @@ async def test_reviewed_legacy_clearance_and_explicit_risk(
 async def test_explicit_deletion_keeps_non_equivalent_survivor_and_resumes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    if os.environ.get("MARKETFORGE_TEST_CLEANUP_DISPOSABLE") != "1":
-        pytest.skip("Requires disposable testing and production registries.")
+    from forge.shared.database.migrations import migrate_database
+
+    migrate_database(testing=False)
     from forge.datasets import explicit_delete
 
     paths = ProjectPaths(tmp_path, tmp_path / "data")
@@ -494,7 +495,7 @@ async def test_explicit_deletion_keeps_non_equivalent_survivor_and_resumes(
         dependent, dependent_file, dependent_disk = await seed(paths, "consumer", b"dependent")
         async with database_connection(database_dsn(paths.root)) as connection:
             await connection.execute(
-                "INSERT INTO historical.dataset_inputs VALUES (%s,%s)",
+                "INSERT INTO historical_dataset_inputs VALUES (?,?)",
                 (dependent_file, file_id),
             )
         proof = {survivor: survivor_disk, retired: retired_disk}
@@ -561,8 +562,9 @@ async def test_explicit_deletion_keeps_non_equivalent_survivor_and_resumes(
 
 
 async def test_explicit_indexed_conversion_has_no_registry_publication_id(tmp_path: Path) -> None:
-    if os.environ.get("MARKETFORGE_TEST_CLEANUP_DISPOSABLE") != "1":
-        pytest.skip("Requires disposable testing and production registries.")
+    from forge.shared.database.migrations import migrate_database
+
+    migrate_database(testing=False)
     from forge.datasets import explicit_delete
 
     paths = ProjectPaths(tmp_path, tmp_path / "data")
@@ -597,9 +599,9 @@ async def test_explicit_indexed_conversion_has_no_registry_publication_id(tmp_pa
         }
         async with database_connection(database_dsn(paths.root)) as connection:
             await connection.execute(
-                """INSERT INTO historical.resolved_work(registry_id,operation,work_key,owner,evidence,result)
-                   VALUES (%s,'convert',%s,'convert-fixture',%s,%s)""",
-                (registry, key, Jsonb({"path": str(root)}), Jsonb(result)),
+                """INSERT INTO historical_resolved_work(registry_id,operation,work_key,owner,evidence,result)
+                   VALUES (?,'convert',?,'convert-fixture',?,?)""",
+                (registry, key, json_text({"path": str(root)}), json_text(result)),
             )
         plan = await explicit_delete.preview(paths, [], [key], [], cascade=False)
         assert plan["status"] == "ready", plan["targets"]

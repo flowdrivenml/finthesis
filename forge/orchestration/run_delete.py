@@ -10,8 +10,6 @@ from pathlib import Path
 from typing import Any, Literal, LiteralString, cast
 from uuid import UUID
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from forge.datasets import legacy_storage
@@ -26,6 +24,7 @@ from forge.shared.database.connection import (
     database_purpose,
     pinned_registry,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import MarketForgeError
 from forge.shared.ownership import OwnershipError, WorkspaceOwnership, acquire_file_lock
 from forge.shared.paths import ProjectPaths
@@ -259,17 +258,17 @@ async def gather(
 async def expand(
     connection: AsyncConnection[TupleRow], selected: list[str], descend: bool
 ) -> tuple[list[str], set[str]]:
-    # PostgreSQL UNION deduplicates overlapping selections and terminates even if old links form a cycle.
+    # SQLite UNION deduplicates overlapping selections and terminates even if old links form a cycle.
     if not descend:
         return sorted(set(selected)), set()
     entries = await gather(
         connection,
         """
         WITH RECURSIVE expanded(id) AS (
-          SELECT unnest(%s::text[]) UNION
-          SELECT r.run_id FROM historical.execution_runs r JOIN expanded e ON r.parent_run_id=e.id
+          SELECT value FROM json_each(?) UNION
+          SELECT r.run_id FROM historical_execution_runs r JOIN expanded e ON r.parent_run_id=e.id
         )
-        SELECT e.id, r.parent_run_id FROM expanded e LEFT JOIN historical.execution_runs r ON r.run_id=e.id
+        SELECT e.id, r.parent_run_id FROM expanded e LEFT JOIN historical_execution_runs r ON r.run_id=e.id
         ORDER BY e.id LIMIT 1001
     """,
         (selected,),
@@ -343,10 +342,10 @@ async def dependencies(
     work = await gather(
         connection,
         """
-        SELECT operation,work_key,owner,evidence,result FROM historical.resolved_work w
-        WHERE owner=ANY(%s) OR EXISTS (
-          SELECT 1 FROM unnest(%s::text[]) AS token
-          WHERE strpos(w.evidence::text,token)>0 OR strpos(w.result::text,token)>0
+        SELECT operation,work_key,owner,evidence,result FROM historical_resolved_work w
+        WHERE owner IN (SELECT value FROM json_each(?)) OR EXISTS (
+          SELECT 1 FROM json_each(?) AS token
+          WHERE instr(CAST(w.evidence AS TEXT),token.value)>0 OR instr(CAST(w.result AS TEXT),token.value)>0
         ) LIMIT 10001
     """,
         (names, tokens),
@@ -384,7 +383,7 @@ async def dependencies(
     if foreign:
         foreign_owners = await gather(
             connection,
-            "SELECT run_id,artifact_root FROM historical.execution_runs WHERE artifact_root=ANY(%s)",
+            "SELECT run_id,artifact_root FROM historical_execution_runs WHERE artifact_root IN (SELECT value FROM json_each(?))",
             (paths_reviewed,),
         )
         for target in targets:
@@ -398,10 +397,10 @@ async def dependencies(
     publications = await gather(
         connection,
         """
-        SELECT p.id,p.storage_root,p.manifest_path,p.evidence FROM historical.dataset_publications p
-        WHERE EXISTS (SELECT 1 FROM unnest(%s::text[]) token WHERE
-          strpos(p.evidence::text,token)>0 OR strpos(p.storage_root,token)>0
-          OR strpos(p.manifest_path,token)>0) LIMIT 10001
+        SELECT p.id,p.storage_root,p.manifest_path,p.evidence FROM historical_dataset_publications p
+        WHERE EXISTS (SELECT 1 FROM json_each(?) token WHERE
+          instr(CAST(p.evidence AS TEXT),token.value)>0 OR instr(p.storage_root,token.value)>0
+          OR instr(p.manifest_path,token.value)>0) LIMIT 10001
     """,
         (tokens,),
     )
@@ -411,10 +410,10 @@ async def dependencies(
         connection,
         """
         SELECT d.id,d.operation_details,d.storage_path,d.manifest_path,d.result_report_path
-        FROM historical.datasets d WHERE d.publication_id IS NULL AND EXISTS (
-            SELECT 1 FROM unnest(%s::text[]) token WHERE strpos(d.operation_details::text,token)>0
-              OR strpos(d.storage_path,token)>0 OR strpos(d.manifest_path,token)>0
-              OR strpos(d.result_report_path,token)>0
+        FROM historical_datasets d WHERE d.publication_id IS NULL AND EXISTS (
+            SELECT 1 FROM json_each(?) token WHERE instr(CAST(d.operation_details AS TEXT),token.value)>0
+              OR instr(d.storage_path,token.value)>0 OR instr(d.manifest_path,token.value)>0
+              OR instr(d.result_report_path,token.value)>0
         ) LIMIT 10001
     """,
         (tokens,),
@@ -425,17 +424,17 @@ async def dependencies(
         connection,
         """
         WITH refs AS (
-            SELECT run_id,artifact_root AS location FROM historical.execution_runs
-            UNION ALL SELECT run_id,report_path FROM historical.execution_runs
-            UNION ALL SELECT run_id,report_path FROM historical.execution_attempts
-            UNION ALL SELECT run_id,outcome_path FROM historical.execution_attempts
+            SELECT run_id,artifact_root AS location FROM historical_execution_runs
+            UNION ALL SELECT run_id,report_path FROM historical_execution_runs
+            UNION ALL SELECT run_id,report_path FROM historical_execution_attempts
+            UNION ALL SELECT run_id,outcome_path FROM historical_execution_attempts
             UNION ALL SELECT a.run_id,x.reference
-              FROM historical.execution_resources x JOIN historical.execution_attempts a USING(attempt_id)
-              WHERE x.kind=ANY(%s)
+              FROM historical_execution_resources x JOIN historical_execution_attempts a USING(attempt_id)
+              WHERE x.kind IN (SELECT value FROM json_each(?))
         )
         SELECT DISTINCT run_id,location FROM refs
-        WHERE NOT (run_id=ANY(%s)) AND EXISTS (
-            SELECT 1 FROM unnest(%s::text[]) token WHERE strpos(location,token)>0
+        WHERE NOT (run_id IN (SELECT value FROM json_each(?))) AND EXISTS (
+            SELECT 1 FROM json_each(?) token WHERE instr(location,token.value)>0
         ) LIMIT 10001
     """,
         (sorted(ARTIFACT_KINDS), [] if foreign else selected, tokens),
@@ -578,8 +577,8 @@ async def review(
     records = await gather(
         connection,
         """
-        SELECT * FROM historical.execution_runs
-        WHERE run_id=ANY(%s) AND database_id=%s AND database_purpose=%s
+        SELECT * FROM historical_execution_runs
+        WHERE run_id IN (SELECT value FROM json_each(?)) AND database_id=? AND database_purpose=?
     """,
         (ids, registry, database_purpose()),
     )
@@ -587,15 +586,15 @@ async def review(
     direct_children = await gather(
         connection,
         """
-        SELECT run_id,parent_run_id,database_id::text,database_purpose
-        FROM historical.execution_runs WHERE parent_run_id=ANY(%s) ORDER BY run_id
+        SELECT run_id,parent_run_id,CAST(database_id AS TEXT) AS database_id,database_purpose
+        FROM historical_execution_runs WHERE parent_run_id IN (SELECT value FROM json_each(?)) ORDER BY run_id
     """,
         (ids,),
     )
     attempts = await gather(
         connection,
         """
-        SELECT * FROM historical.execution_attempts WHERE run_id=ANY(%s) ORDER BY run_id,number
+        SELECT * FROM historical_execution_attempts WHERE run_id IN (SELECT value FROM json_each(?)) ORDER BY run_id,number
     """,
         (ids,),
     )
@@ -603,16 +602,16 @@ async def review(
         connection,
         """
         SELECT a.run_id,x.stage,x.kind,x.reference,x.attempt_id
-        FROM historical.execution_resources x JOIN historical.execution_attempts a USING(attempt_id)
-        WHERE a.run_id=ANY(%s) ORDER BY a.run_id,a.number,x.stage,x.kind,x.reference
+        FROM historical_execution_resources x JOIN historical_execution_attempts a USING(attempt_id)
+        WHERE a.run_id IN (SELECT value FROM json_each(?)) ORDER BY a.run_id,a.number,x.stage,x.kind,x.reference
     """,
         (ids,),
     )
     existing = await gather(
         connection,
         """
-        SELECT run_id,mode,state,plan_id FROM historical.execution_run_deletions
-        WHERE database_id=%s AND run_id=ANY(%s)
+        SELECT run_id,mode,state,plan_id FROM historical_execution_run_deletions
+        WHERE database_id=? AND run_id IN (SELECT value FROM json_each(?))
     """,
         (registry, ids),
     )
@@ -759,7 +758,7 @@ async def review(
         separately_indexed = await gather(
             connection,
             """
-            SELECT run_id,artifact_root FROM historical.execution_runs WHERE artifact_root=ANY(%s)
+            SELECT run_id,artifact_root FROM historical_execution_runs WHERE artifact_root IN (SELECT value FROM json_each(?))
         """,
             (sorted(aliases),),
         )
@@ -856,10 +855,7 @@ async def preview(
     async with connection_for(paths) as (connection, registry):
         try:
             with WorkspaceOwnership(paths):
-                async with connection.transaction():
-                    await connection.execute(
-                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
-                    )
+                async with connection.transaction(readonly=True):
                     plan = await review(
                         paths, connection, registry, requested, children=children, mode=mode
                     )
@@ -927,21 +923,16 @@ def load(paths: ProjectPaths, source: Path) -> tuple[Plan, str]:
 
 
 async def locked(connection: AsyncConnection[TupleRow]) -> None:
-    await connection.execute("SET LOCAL lock_timeout = '5s'")
-    await connection.execute("""
-        LOCK TABLE historical.execution_runs, historical.execution_attempts,
-                   historical.execution_resources, historical.execution_run_deletions,
-                   historical.resolved_work, historical.dataset_publications, historical.datasets
-        IN SHARE ROW EXCLUSIVE MODE
-    """)
+    if not connection.in_transaction:
+        raise MarketForgeError("Deletion requires a write transaction.")
 
 
 async def journal_rows(connection: AsyncConnection[TupleRow], plan: Plan) -> list[dict[str, Any]]:
     return await gather(
         connection,
         """
-        SELECT run_id,plan_id,plan_digest,state FROM historical.execution_run_deletions
-        WHERE database_id=%s AND run_id=ANY(%s) ORDER BY run_id
+        SELECT run_id,plan_id,plan_digest,state FROM historical_execution_run_deletions
+        WHERE database_id=? AND run_id IN (SELECT value FROM json_each(?)) ORDER BY run_id
     """,
         (plan.registry_id, [item.run_id for item in plan.targets]),
     )
@@ -1191,10 +1182,10 @@ async def apply(paths: ProjectPaths, source: Path) -> dict[str, Any]:
                     async with connection.cursor() as cursor:
                         await cursor.executemany(
                             """
-                            INSERT INTO historical.execution_run_deletions
+                            INSERT INTO historical_execution_run_deletions
                                 (run_id,database_id,database_purpose,mode,state,plan_id,plan_digest,
                                  operation,original_status,parent_run_id,receipt_path,artifact_roots)
-                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                         """,
                             [
                                 (
@@ -1234,23 +1225,24 @@ async def apply(paths: ProjectPaths, source: Path) -> dict[str, Any]:
                                 )
                         await connection.execute(
                             """
-                            DELETE FROM historical.execution_resources WHERE attempt_id IN (
-                                SELECT attempt_id FROM historical.execution_attempts WHERE run_id=ANY(%s)
+                            DELETE FROM historical_execution_resources WHERE attempt_id IN (
+                                SELECT attempt_id FROM historical_execution_attempts WHERE run_id IN (SELECT value FROM json_each(?))
                             )
                         """,
                             (targets,),
                         )
                         await connection.execute(
-                            "DELETE FROM historical.execution_attempts WHERE run_id=ANY(%s)",
+                            "DELETE FROM historical_execution_attempts WHERE run_id IN (SELECT value FROM json_each(?))",
                             (targets,),
                         )
                         await connection.execute(
-                            "DELETE FROM historical.execution_runs WHERE run_id=ANY(%s)", (targets,)
+                            "DELETE FROM historical_execution_runs WHERE run_id IN (SELECT value FROM json_each(?))",
+                            (targets,),
                         )
                         await connection.execute(
                             """
-                            UPDATE historical.execution_run_deletions SET state='removed'
-                            WHERE database_id=%s AND plan_id=%s
+                            UPDATE historical_execution_run_deletions SET state='removed'
+                            WHERE database_id=? AND plan_id=?
                         """,
                             (registry, plan.plan_id),
                         )

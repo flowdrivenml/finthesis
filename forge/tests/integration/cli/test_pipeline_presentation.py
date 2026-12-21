@@ -94,7 +94,7 @@ def test_pipeline_library_and_validation(
 
 def test_blocked_plan_with_real_stdout_and_stderr_pipes(workspace: Path) -> None:
     source = install(workspace, convert=True)
-    env = {**os.environ, "NO_COLOR": "1", "TEST_DATABASE_KEY": "dbname=invalid_test"}
+    env = {**os.environ, "NO_COLOR": "1"}
     command = [
         sys.executable,
         "-m",

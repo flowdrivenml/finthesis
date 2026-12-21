@@ -5,17 +5,16 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from io import StringIO
 from pathlib import Path
+from sqlite3 import OperationalError
 from typing import Any
 from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection, AsyncCursor, OperationalError
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
 from rich.console import Console
 
 from forge.datasets import parquet, query, views
+from forge.shared.database.sqlite import AsyncConnection, AsyncCursor, TupleRow, json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.dataset_timelines import render_timeline, render_timelines
@@ -51,26 +50,26 @@ async def test_timeline_membership_paging_and_snapshot(
     ) -> tuple[int, int]:
         engine = str(uuid4().int % 2**63)
         cursor = await database.execute(
-            """INSERT INTO historical.dataset_publications
+            """INSERT INTO historical_dataset_publications
             (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-            VALUES (%s,%s,'normalize',%s,%s,%s) RETURNING id""",
+            VALUES (?,?,'normalize',?,?,?) RETURNING id""",
             (
                 namespace,
                 engine,
                 root,
                 f"{root}/manifest.json",
-                Jsonb({"manifest": {"protocol_version": protocol}}),
+                json_text({"manifest": {"protocol_version": protocol}}),
             ),
         )
         row = await cursor.fetchone()
         assert row is not None
         publication = int(row[0])
         cursor = await database.execute(
-            """INSERT INTO historical.datasets
+            """INSERT INTO historical_datasets
             (data_type,start_timestamp_ns,end_timestamp_ns,storage_format,storage_path,status,
             completed_at,operation,storage_root_key,manifest_path,operation_details,
             publication_id,primary_file,file_sha256)
-            VALUES ('trade_l2',%s,%s,'parquet',%s,'complete',now(),'normalize',%s,%s,%s,%s,%s,%s)
+            VALUES ('trade_l2',?,?,'parquet',?,'complete',utc_now(),'normalize',?,?,?,?,?,?)
             RETURNING id""",
             (
                 min(
@@ -80,7 +79,7 @@ async def test_timeline_membership_paging_and_snapshot(
                 f"{root}/{publication}.parquet",
                 root,
                 f"{root}/manifest.json",
-                Jsonb({"memberships": members, "integrity": integrity}),
+                json_text({"memberships": members, "integrity": integrity}),
                 publication,
                 f"{publication}.parquet",
                 "a" * 64,
@@ -136,7 +135,7 @@ async def test_timeline_membership_paging_and_snapshot(
     forbidden = Mock(side_effect=AssertionError("Timeline browsing must use registry metadata"))
     monkeypatch.setattr(parquet, "schema", forbidden)
     monkeypatch.setattr(query, "checksum", forbidden)
-    calls = Mock(wraps=AsyncCursor.execute)
+    calls = Mock(wraps=AsyncCursor[Any].execute)
 
     async def measured(self: AsyncCursor[Any], sql: Any, *args: Any, **kwargs: Any) -> Any:
         return await calls(self, sql, *args, **kwargs)
@@ -249,7 +248,7 @@ async def test_timeline_query_errors_do_not_become_empty_pages(
     database: AsyncConnection[TupleRow],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    execute = Mock(wraps=AsyncCursor.execute)
+    execute = Mock(wraps=AsyncCursor[Any].execute)
 
     async def fail_page(self: AsyncCursor[Any], sql: Any, *args: Any, **kwargs: Any) -> Any:
         if isinstance(sql, str) and "WITH registered" in sql:

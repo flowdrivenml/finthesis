@@ -1,4 +1,4 @@
-"""Native-symbol globs compiled for bound PostgreSQL ILIKE patterns."""
+"""Native-symbol globs compiled for bound SQLite LIKE patterns."""
 
 
 def symbol_pattern(pattern: str | None) -> str | None:

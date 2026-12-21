@@ -35,9 +35,8 @@ async def plan(paths: ProjectPaths, recipe: PipelineRecipe, source: Path) -> dic
     try:
         async with (
             database_connection(database_dsn(paths.root)) as connection,
-            connection.transaction(),
+            connection.transaction(readonly=True),
         ):
-            await connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             for request in recipe.requests:
                 options = request.source_options
                 filters = StorageFilters(

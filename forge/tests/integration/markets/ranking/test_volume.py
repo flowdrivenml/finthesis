@@ -5,13 +5,12 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.markets.models import Instrument, MarketDataError, Observation, array, obj
 from forge.markets.ranking.policy import RankingPolicy
 from forge.markets.ranking.service import build, latest_snapshot, resolve_snapshot, show
 from forge.markets.repository import json_value, save_instrument, save_observation
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -58,7 +57,7 @@ async def test_grouped_volume_freezes_evidence_and_prior_publication(
     ]
     identities = [await save_instrument(database, i, now) for i in instruments]
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
     )
     record = await cur.fetchone()
     assert record is not None
@@ -136,10 +135,10 @@ async def test_grouped_volume_freezes_evidence_and_prior_publication(
         await resolve_snapshot(database, snapshot, [])
     # Changing current specs does not change retained group, quantity or derivation.
     await database.execute(
-        "UPDATE catalog.instruments SET base_asset='CHANGED' WHERE id=%s", (identities[2],)
+        "UPDATE catalog_instruments SET base_asset='CHANGED' WHERE id=?", (identities[2],)
     )
     await database.execute(
-        "UPDATE catalog.instrument_specs SET contract_value=999 WHERE instrument_id=%s",
+        "UPDATE catalog_instrument_specs SET contract_value=999 WHERE instrument_id=?",
         (identities[2],),
     )
     assert await show(database, snapshot) == original
@@ -168,7 +167,7 @@ async def test_failed_scope_and_wrong_unit_are_excluded(
 
     async def refresh(status: str) -> int:
         cur = await database.execute(
-            "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at,source_outcomes) VALUES('{}',%s,now(),%s) RETURNING id",
+            "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at,source_outcomes) VALUES('{}',?,utc_now(),?) RETURNING id",
             (
                 status,
                 json_value(
@@ -208,7 +207,7 @@ async def test_failed_scope_and_wrong_unit_are_excluded(
             )
             if index == 1 and refresh_id == current:
                 await database.execute(
-                    "UPDATE catalog.metric_observations SET base_unit='BTC' WHERE id=%s",
+                    "UPDATE catalog_metric_observations SET base_unit='BTC' WHERE id=?",
                     (observation,),
                 )
     policy = RankingPolicy(

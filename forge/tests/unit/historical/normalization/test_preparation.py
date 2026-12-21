@@ -11,14 +11,13 @@ from typing import cast
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 from pydantic import ValidationError
 
 from forge.cli.main import main
 from forge.historical.normalization.config import PreparationRequest
 from forge.historical.normalization.mapping import resolve_archive
 from forge.markets.models import array, obj
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.storage.dependencies import prepared_references
@@ -137,14 +136,13 @@ class Connection:
         return Cursor(self)
 
     @asynccontextmanager
-    async def transaction(self) -> AsyncGenerator[None]:
+    async def transaction(self, *, readonly: bool) -> AsyncGenerator[None]:
+        assert readonly
+        self.queries.append("readonly")
         yield
 
     async def execute(self, query: str, parameters: object = None) -> "Connection":
-        assert (
-            query == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
-            or "instrument_authority" in query
-        )
+        assert "instrument_authority" in query
         self.queries.append(query)
         return self
 
@@ -404,7 +402,7 @@ archive_member="second.csv"
     assert not (paths.data_root / "datasets/normalized").exists()
     assert Path(str(result["report_path"])).is_file()
     assert result["engine_ready"] is True
-    assert c.queries.count("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY") == 2
+    assert c.queries.count("readonly") == 2
 
 
 @pytest.mark.parametrize("family", [False, True])

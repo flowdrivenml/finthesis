@@ -15,7 +15,7 @@ from textual.widgets import Button, Input, Static, TextArea
 from forge.lab import Research, projects, tracking
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.window import GhosttyWindow
-from forge.tests.unit.tui.test_build_views import settled, snapshot, workspace
+from forge.tests.unit.tui.workspace import settled, snapshot, workspace
 from forge.tui import lab
 from forge.tui.inspection import ActionMenu
 from forge.tui.screens import Detail
@@ -239,6 +239,7 @@ async def test_stale_details(project: Research) -> None:
 async def test_registered_source(project: Research) -> None:
     pytest.importorskip("pyarrow")
     from docs.content.examples.notebooks.dataset_fixtures import START, build
+
     from forge.datasets import MarketData
     from forge.lab import RegisteredSource, StreamRequest
 

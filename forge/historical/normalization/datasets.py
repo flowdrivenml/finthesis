@@ -7,9 +7,6 @@ from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.datasets.registration import register_files
 from forge.historical.archives.selection import ArchiveSelectionError
 from forge.historical.archives.storage.acquire import root_key
@@ -24,6 +21,7 @@ from forge.shared.database.connection import (
     registry_id,
     require_registry,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
@@ -193,18 +191,18 @@ async def raw_inputs(
         if not path.is_relative_to(raw_root):
             raise MarketForgeError(f"Required raw lineage is unavailable for {path}.")
         cur = await c.execute(
-            """SELECT l.id,l.sha256 FROM historical.local_archives l
-            WHERE l.status='complete' AND l.storage_root_key=%s AND l.relative_path=%s
+            """SELECT l.id,l.sha256 FROM historical_local_archives l
+            WHERE l.status='complete' AND l.storage_root_key=? AND l.relative_path=?
             AND (l.external_archive_id IS NULL OR EXISTS (
-                SELECT 1 FROM historical.raw_interpretations i
+                SELECT 1 FROM historical_raw_interpretations i
                 WHERE i.sha256=l.sha256
-                AND i.import_provenance #>> '{binding,readiness,normalization_handoff}'='ready'
+                AND i.import_provenance->>'$.binding.readiness.normalization_handoff'='ready'
                 AND (i.id=l.external_archive_id OR EXISTS (
-                    SELECT 1 FROM historical.raw_bindings b
+                    SELECT 1 FROM historical_raw_bindings b
                     WHERE b.local_archive_id=l.id AND b.interpretation_id=i.id
                 ))
             ))
-            ORDER BY l.id FOR SHARE OF l""",
+            ORDER BY l.id""",
             (root_key(paths.raw_dir), str(path.relative_to(raw_root))),
         )
         rows = await cur.fetchall()
@@ -283,12 +281,12 @@ async def dataset_inputs(c: AsyncConnection[TupleRow], evidence: dict[str, Any])
     ids: list[int] = []
     for item in evidence["merge_inputs"]:
         cur = await c.execute(
-            """SELECT d.id FROM historical.datasets d
-            JOIN historical.dataset_publications p ON p.id=d.publication_id
-            WHERE d.operation='normalize' AND d.status='complete' AND d.id=%s
-              AND p.storage_root=%s AND p.instrument_namespace=%s AND p.engine_dataset_id=%s
-              AND p.evidence->>'manifest_sha256'=%s AND d.primary_file=%s AND d.file_sha256=%s
-            FOR SHARE OF d""",
+            """SELECT d.id FROM historical_datasets d
+            JOIN historical_dataset_publications p ON p.id=d.publication_id
+            WHERE d.operation='normalize' AND d.status='complete' AND d.id=?
+              AND p.storage_root=? AND p.instrument_namespace=? AND p.engine_dataset_id=?
+              AND p.evidence->>'manifest_sha256'=? AND d.primary_file=? AND d.file_sha256=?
+           """,
             (
                 item["database_id"],
                 item["path"],
@@ -347,11 +345,6 @@ async def register_verified(
                 if execution is not None:
                     require_registry(execution, identity)
                 receipt["registry_id"] = identity
-                for evidence in ordered:
-                    await c.execute(
-                        "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
-                        (evidence["instrument_namespace"] + ":" + evidence["engine_dataset_id"],),
-                    )
                 for evidence in ordered:
                     if evidence["operation"] == "normalize":
                         links = await raw_link_map(c, paths, evidence)

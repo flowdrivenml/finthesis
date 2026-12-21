@@ -68,7 +68,7 @@ async def test_global_overlap_bounds_and_shared_upstream_budget(
     assert snapshots[-1].finished == 14 and len(snapshots[-1].scopes) == 14
     async with connect_test(collection_scope.dsn) as c:
         cur = await c.execute(
-            "SELECT source_outcomes FROM catalog.instrument_syncs WHERE id=%s",
+            "SELECT source_outcomes FROM catalog_instrument_syncs WHERE id=?",
             (result["refresh_id"],),
         )
         stored = await cur.fetchone()
@@ -146,7 +146,7 @@ async def test_cancellation_records_active_and_not_started_scopes(
     assert sum(bool(s["started"]) for s in sources) == 2
     async with connect_test(collection_scope.dsn) as c:
         cur = await c.execute(
-            "SELECT status,jsonb_array_length(source_outcomes) FROM catalog.instrument_syncs WHERE id=%s",
+            "SELECT status,json_array_length(source_outcomes) FROM catalog_instrument_syncs WHERE id=?",
             (result["refresh_id"],),
         )
         assert await cur.fetchone() == ("cancelled", 14)
@@ -179,7 +179,7 @@ async def test_exact_ticker_types_and_failed_scope_do_not_freshen_cache(
     async with connect_test(collection_scope.dsn) as c:
         identities = [await save_instrument(c, i, now) for i in items]
         sync_cur = await c.execute(
-            "INSERT INTO catalog.instrument_syncs(scope_json,status,completed_at,source_outcomes) VALUES(%s,'complete',now(),%s) RETURNING id",
+            "INSERT INTO catalog_instrument_syncs(scope_json,status,completed_at,source_outcomes) VALUES(?,'complete',utc_now(),?) RETURNING id",
             (
                 json_value(
                     {"symbol": collection_scope.symbol, "collection_version": COLLECTION_VERSION}
@@ -191,11 +191,11 @@ async def test_exact_ticker_types_and_failed_scope_do_not_freshen_cache(
         assert sync is not None
         for identity in identities:
             await c.execute(
-                "INSERT INTO catalog.instrument_sync_members(sync_id,instrument_id) VALUES(%s,%s)",
+                "INSERT INTO catalog_instrument_sync_members(sync_id,instrument_id) VALUES(?,?)",
                 (sync[0], identity),
             )
         cur = await c.execute(
-            "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES(%s,'complete',now()) RETURNING id",
+            "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES(?,'complete',utc_now()) RETURNING id",
             (json_value({"symbol": collection_scope.symbol}),),
         )
         row = await cur.fetchone()
@@ -265,11 +265,9 @@ async def test_exact_ticker_types_and_failed_scope_do_not_freshen_cache(
         assert values == {"perpetual": Decimal(200), "future": Decimal(250)}
         assert all(not r["stale"] for r in rows)
         prior_ids = {r["instrument_type"]: r["observation_id"] for r in rows}
-    from psycopg import AsyncConnection
-    from psycopg.rows import TupleRow
-
     import forge.markets.service as service
     from forge.markets.repository import publish_observations
+    from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
     async def fail_publication(
         c: AsyncConnection[TupleRow], refresh: int, exchange: str, market: str
@@ -383,7 +381,7 @@ async def test_successful_empty_listing_retains_old_contract_without_requiring_i
     )
     async with connect_test(collection_scope.dsn) as c:
         cur = await c.execute(
-            "SELECT status,instrument_type FROM catalog.instruments WHERE id=%s", (identity,)
+            "SELECT status,instrument_type FROM catalog_instruments WHERE id=?", (identity,)
         )
         assert await cur.fetchone() == ("active", "future")
 
@@ -395,12 +393,10 @@ async def test_concurrent_writes_own_connections_and_register_scope_membership(
 ) -> None:
     from datetime import datetime
 
-    from psycopg import AsyncConnection
-    from psycopg.rows import TupleRow
-
     import forge.markets.service as service
     from forge.markets.models import Instrument
     from forge.markets.repository import save_instrument
+    from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -466,7 +462,7 @@ async def test_concurrent_writes_own_connections_and_register_scope_membership(
     assert result["status"] == "complete" and len(connections) == 3
     async with connect_test(collection_scope.dsn) as c:
         cur = await c.execute(
-            "SELECT count(*) FROM catalog.instrument_sync_members WHERE sync_id=%s",
+            "SELECT count(*) FROM catalog_instrument_sync_members WHERE sync_id=?",
             (result["refresh_id"],),
         )
         assert await cur.fetchone() == (3,)

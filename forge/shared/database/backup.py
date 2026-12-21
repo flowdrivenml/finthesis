@@ -6,99 +6,58 @@ import json
 import os
 import re
 import shutil
-import subprocess
-from functools import partial
+import sqlite3
+import time
+from contextlib import closing
 from pathlib import Path
-
-import psycopg
-from psycopg.conninfo import conninfo_to_dict, make_conninfo
-from psycopg.sql import SQL, Identifier
+from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from forge.historical.engine.process import ProcessControl
+from forge.shared.database.connection import expected_database
+from forge.shared.database.migrations import MIGRATED_SCHEMAS, require_current
+from forge.shared.database.sqlite import open_database
 from forge.shared.database.testing import testing_connection
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
-SCHEMAS = ("forge_meta", "catalog", "historical", "ranking")
+SCHEMAS = ("forge_meta", *MIGRATED_SCHEMAS)
 
 
-def tool_environment(dsn: str, database: str) -> dict[str, str]:
-    if database != "marketforge_test":
-        validate_destination(database)
-    values = conninfo_to_dict(dsn)
-    if values.get("dbname") != "marketforge_test":
-        raise MarketForgeError("Backup/restore source must explicitly select marketforge_test.")
-    environment = {k: v for k, v in os.environ.items() if not k.startswith("PG")}
-    keys = {
-        "host": "PGHOST",
-        "hostaddr": "PGHOSTADDR",
-        "port": "PGPORT",
-        "user": "PGUSER",
-        "password": "PGPASSWORD",
-        "sslmode": "PGSSLMODE",
-        "sslcert": "PGSSLCERT",
-        "sslkey": "PGSSLKEY",
-        "sslrootcert": "PGSSLROOTCERT",
-        "connect_timeout": "PGCONNECT_TIMEOUT",
-        "options": "PGOPTIONS",
-    }
-    for key, name in keys.items():
-        if key in values:
-            environment[name] = str(values[key])
-    environment["PGDATABASE"] = database
-    return environment
+def snapshot(
+    source: Path, target: Path, control: ProcessControl | None, *, renew: bool = False
+) -> str:
+    deadline = time.monotonic() + 300
 
+    def progress(status: int, remaining: int, total: int) -> None:
+        if time.monotonic() > deadline or (control and control.cancelled):
+            raise MarketForgeError("SQLite snapshot cancelled or timed out.")
 
-def invoke(
-    program: str,
-    arguments: list[str],
-    environment: dict[str, str],
-    *,
-    control: ProcessControl | None = None,
-) -> None:
-    executable = shutil.which(program)
-    if executable is None:
-        raise MarketForgeError(program + " is unavailable; install the PostgreSQL client tools.")
     try:
-        if control is None:
-            code = subprocess.run(
-                [executable, *arguments],
-                env=environment,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=300,
-                check=False,
-            ).returncode
-        else:
-            with (
-                subprocess.Popen(
-                    [executable, *arguments],
-                    env=environment,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    start_new_session=True,
-                ) as child,
-                control.track(child),
+        with (
+            closing(open_database(source, mode="ro")) as src,
+            closing(open_database(target, mode="rwc")) as dest,
+        ):
+            src.backup(dest, pages=128, progress=progress)
+            identity = require_current(dest, True)
+            if (
+                dest.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
+                or dest.execute("PRAGMA foreign_key_check").fetchone()
             ):
-                try:
-                    code = child.wait(timeout=300)
-                except subprocess.TimeoutExpired:
-                    child.kill()
-                    child.wait()
-                    raise
-    except subprocess.TimeoutExpired:
-        raise MarketForgeError(
-            program + " exceeded its 300-second limit; destination retained for inspection."
-        ) from None
-    if code:
-        raise MarketForgeError(
-            program
-            + " failed (exit "
-            + str(code)
-            + "); check database permissions and client/server compatibility. Credentials and server diagnostics were suppressed."
-        )
+                raise MarketForgeError("SQLite integrity validation failed.")
+            if renew:
+                dest.execute(
+                    "UPDATE forge_meta_database_identity SET database_id=? WHERE singleton",
+                    (str(uuid4()),),
+                )
+            dest.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            if not renew:
+                dest.execute("PRAGMA journal_mode=DELETE")
+            else:
+                dest.execute("PRAGMA journal_mode=WAL")
+            return str(identity)
+    except sqlite3.Error as error:
+        raise MarketForgeError("Could not verify the SQLite snapshot.") from error
 
 
 def validate_destination(name: str) -> None:
@@ -119,11 +78,11 @@ def digest(path: Path) -> str:
 async def reference_audit(dsn: str, paths: ProjectPaths) -> dict[str, object]:
     async with testing_connection(dsn) as c:
         cur = await c.execute(
-            "SELECT count(*) FROM historical.local_archives WHERE status='complete'"
+            "SELECT count(*) FROM historical_local_archives WHERE status='complete'"
         )
         row = await cur.fetchone()
         cur = await c.execute(
-            "SELECT storage_root_key,relative_path FROM historical.local_archives WHERE status='complete' ORDER BY id LIMIT 1000"
+            "SELECT storage_root_key,relative_path FROM historical_local_archives WHERE status='complete' ORDER BY id LIMIT 1000"
         )
         selected = await cur.fetchall()
         from forge.historical.archives.storage.acquire import root_key
@@ -137,7 +96,7 @@ async def reference_audit(dsn: str, paths: ProjectPaths) -> dict[str, object]:
             elif not contained(paths.raw_dir, relative).is_file():
                 missing.append(relative)
         cur = await c.execute(
-            """SELECT id,storage_path,manifest_path,result_report_path FROM historical.datasets ORDER BY id LIMIT 1000"""
+            """SELECT id,storage_path,manifest_path,result_report_path FROM historical_datasets ORDER BY id LIMIT 1000"""
         )
         datasets: list[dict[str, object]] = []
         for identity, storage, manifest, report in await cur.fetchall():
@@ -165,7 +124,6 @@ async def reference_audit(dsn: str, paths: ProjectPaths) -> dict[str, object]:
 def backup(
     dsn: str, paths: ProjectPaths, destination: Path, *, control: ProcessControl | None = None
 ) -> dict[str, object]:
-    run_tool = invoke if control is None else partial(invoke, control=control)
     audit = asyncio.run(reference_audit(dsn, paths))
     destination = destination.expanduser().resolve()
     if (
@@ -179,19 +137,8 @@ def backup(
     if destination.exists():
         raise MarketForgeError("Backup destination must not already exist.")
     destination.mkdir(parents=True, mode=0o700)
-    archive = destination / "registry.dump"
-    run_tool(
-        "pg_dump",
-        [
-            "--format=custom",
-            "--no-owner",
-            "--no-acl",
-            *[arg for schema in SCHEMAS for arg in ("--schema", schema)],
-            "--file",
-            str(archive),
-        ],
-        tool_environment(dsn, "marketforge_test"),
-    )
+    archive = destination / "registry.sqlite3"
+    identity = snapshot(Path(dsn), archive, control)
     archive.chmod(0o600)
     copied: list[dict[str, object]] = []
     total = 0
@@ -212,7 +159,8 @@ def backup(
             shutil.copyfile(path, target)
             copied.append({"path": str(relative), "sha256": digest(target)})
     manifest = {
-        "version": 1,
+        "version": 2,
+        "registry_id": identity,
         "status": "complete",
         "schemas": list(SCHEMAS),
         "registry_sha256": digest(archive),
@@ -232,15 +180,18 @@ def backup(
 def restore(
     dsn: str, backup_root: Path, destination: str, *, control: ProcessControl | None = None
 ) -> dict[str, object]:
-    run_tool = invoke if control is None else partial(invoke, control=control)
     validate_destination(destination)
     manifest_path = backup_root / "manifest.json"
-    archive = backup_root / "registry.dump"
+    archive = backup_root / "registry.sqlite3"
     from forge.markets.models import array, obj, string
 
     manifest = obj(json.loads(manifest_path.read_text()))
     if (
-        manifest.get("version") != 1
+        manifest.get("version") != 2
+        or archive.is_symlink()
+        or manifest_path.is_symlink()
+        or manifest.get("schemas") != list(SCHEMAS)
+        or any(os.path.lexists(str(archive) + suffix) for suffix in ("-wal", "-journal"))
         or manifest.get("status") != "complete"
         or digest(archive) != manifest.get("registry_sha256")
     ):
@@ -252,56 +203,30 @@ def restore(
         if (
             relative.is_absolute()
             or ".." in relative.parts
+            or candidate.is_symlink()
             or not candidate.resolve().is_relative_to((backup_root / "configuration").resolve())
             or digest(candidate) != row.get("sha256")
         ):
             raise MarketForgeError("Configuration snapshot integrity failed.")
 
-    async def create() -> None:
-        async with testing_connection(dsn) as c:
-            cur = await c.execute("SELECT 1 FROM pg_database WHERE datname=%s", (destination,))
-            if await cur.fetchone() is not None:
-                raise MarketForgeError(
-                    "Restore destination already exists; refusing any overwrite."
-                )
-            cur = await c.execute("SELECT rolcreatedb FROM pg_roles WHERE rolname=current_user")
-            if await cur.fetchone() != (True,):
-                raise MarketForgeError(
-                    "Testing role lacks CREATEDB; an administrator must grant disposable testing-database creation. No database was replaced."
-                )
-            await c.execute(
-                SQL("CREATE DATABASE {} TEMPLATE template0").format(Identifier(destination))
-            )
-
-    asyncio.run(create())
-    run_tool(
-        "pg_restore",
-        [
-            "--exit-on-error",
-            "--single-transaction",
-            "--no-owner",
-            "--no-acl",
-            "--dbname",
-            destination,
-            str(archive),
-        ],
-        tool_environment(dsn, destination),
-    )
-    # Only this explicitly created disposable destination may bypass the normal
-    # marketforge_test name guard, and its restored purpose must still be testing.
-    try:
-        with psycopg.connect(make_conninfo(dsn, dbname=destination), autocommit=True) as c:
-            if c.execute("SELECT current_database()").fetchone() != (destination,) or c.execute(
-                "SELECT purpose FROM forge_meta.database_identity WHERE singleton"
-            ).fetchone() != ("testing",):
-                raise MarketForgeError("Restored disposable database failed its identity checks.")
-            c.execute(
-                "UPDATE forge_meta.database_identity SET database_id=gen_random_uuid() WHERE singleton"
-            )
-    except psycopg.Error:
-        raise MarketForgeError(
-            "Disposable restore identity verification failed; destination retained for inspection."
-        ) from None
+    expected_database(dsn, testing=True)
+    with closing(open_database(Path(dsn), mode="ro")) as selected:
+        require_current(selected, True)
+    target = Path(dsn).with_name(destination + ".sqlite3")
+    if any(os.path.lexists(str(target) + suffix) for suffix in ("", "-wal", "-shm", "-journal")):
+        raise MarketForgeError("Restore destination already exists. Refusing any overwrite.")
+    with TemporaryDirectory(dir=target.parent) as temp:
+        staged = Path(temp) / target.name
+        identity = snapshot(archive, staged, control, renew=True)
+        if identity != manifest.get("registry_id"):
+            raise MarketForgeError("Backup registry identity mismatch.")
+        staged.chmod(0o600)
+        try:
+            os.link(staged, target)
+        except FileExistsError:
+            raise MarketForgeError(
+                "Restore destination already exists. Refusing any overwrite."
+            ) from None
     return {
         "status": "restored",
         "database": destination,

@@ -181,14 +181,14 @@ async def select_inputs(
         query = """SELECT d.id,d.storage_path,d.primary_file,d.file_sha256,d.operation_details,
                    d.start_timestamp_ns,d.end_timestamp_ns,p.storage_root,p.engine_dataset_id,
                    p.instrument_namespace,p.evidence->>'manifest_sha256',p.manifest_path,p.id
-                   FROM historical.datasets d JOIN historical.dataset_publications p ON p.id=d.publication_id
+                   FROM historical_datasets d JOIN historical_dataset_publications p ON p.id=d.publication_id
                    WHERE d.operation='normalize' AND p.operation='normalize' AND d.status='complete'
                    AND d.storage_format='parquet' AND d.primary_file IS NOT NULL"""
         rows: list[tuple[Any, ...]]
         eligible = """ AND NOT EXISTS (
-            SELECT 1 FROM historical.publication_invalidations i WHERE i.publication_id=p.id
+            SELECT 1 FROM historical_publication_invalidations i WHERE i.publication_id=p.id
         ) AND NOT EXISTS (
-            SELECT 1 FROM historical.publication_supersessions s
+            SELECT 1 FROM historical_publication_supersessions s
             WHERE s.publication_id=p.id AND s.state <> 'retained'
         )"""
         if publication_ids is not None:
@@ -197,7 +197,7 @@ async def select_inputs(
             cur = await c.execute(
                 query
                 + eligible
-                + " AND p.id=ANY(%s) ORDER BY array_position(%s::bigint[],p.id),d.id",
+                + " AND p.id IN (SELECT value FROM json_each(?)) ORDER BY (SELECT key FROM json_each(?) WHERE value=p.id),d.id",
                 (publication_ids, publication_ids),
             )
             rows = list(await cur.fetchall())
@@ -209,7 +209,7 @@ async def select_inputs(
         elif ids is not None:
             cur = await c.execute(
                 query
-                + " AND d.id=ANY(%s)"
+                + " AND d.id IN (SELECT value FROM json_each(?))"
                 + (eligible if expected_publications is not None else ""),
                 (ids,),
             )
@@ -223,7 +223,7 @@ async def select_inputs(
             rows = []
             for engine, root, item in references:
                 cur = await c.execute(
-                    query + " AND p.storage_root=%s AND d.primary_file=%s AND d.file_sha256=%s",
+                    query + " AND p.storage_root=? AND d.primary_file=? AND d.file_sha256=?",
                     (root, item["path"], item["sha256"]),
                 )
                 found = await cur.fetchall()

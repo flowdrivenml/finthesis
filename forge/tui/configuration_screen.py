@@ -357,12 +357,11 @@ class ConfigurationEditor(Vertical):
                     self.database_status = {
                         "Inspection state": str(error),
                         "Inspection stage": error.stage,
-                        "Connected": error.connected,
                     }
                     if error.status:
                         self.database_status["Observed registry"] = asdict(error.status)
                 else:
-                    self.database_status = {"Connected": True, **asdict(result)}
+                    self.database_status = asdict(result)
                 return
             for key in tuple(CONFIG_TABS.values()) if component == "coverage" else (component,):
                 if key not in COMPONENTS:

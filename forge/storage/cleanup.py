@@ -6,12 +6,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, cast
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.historical.archives.operation import failure_message
 from forge.historical.archives.storage.acquire import download_filename, root_key
 from forge.shared.database.connection import registry_id
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
@@ -194,8 +192,8 @@ async def inspect_target(
         return target
     prefix = "/".join(parts[:2]) + "/"
     cursor = await c.execute(
-        """SELECT id FROM historical.local_archives WHERE storage_root_key=%s AND id<>%s
-                             AND left(relative_path,length(%s))=%s LIMIT 1""",
+        """SELECT id FROM historical_local_archives WHERE storage_root_key=? AND id<>?
+                             AND substr(relative_path,1,length(?))=? LIMIT 1""",
         (root_key(paths.raw_dir), target.local_id, prefix, prefix),
     )
     if await cursor.fetchone() is not None:
@@ -289,14 +287,14 @@ def totals(targets: list[Target]) -> dict[str, int]:
 
 async def retire_failed(c: AsyncConnection[TupleRow], local_id: int) -> None:
     await c.execute(
-        "UPDATE historical.local_archives SET status='deleted',updated_at=statement_timestamp() WHERE id=%s AND status='failed'",
+        "UPDATE historical_local_archives SET status='deleted',updated_at=utc_now() WHERE id=? AND status='failed'",
         (local_id,),
     )
 
 
 async def retire_archive(c: AsyncConnection[TupleRow], local_id: int, status: str) -> None:
     cursor = await c.execute(
-        "UPDATE historical.local_archives SET status='deleted',updated_at=statement_timestamp() WHERE id=%s AND status=%s RETURNING id",
+        "UPDATE historical_local_archives SET status='deleted',updated_at=utc_now() WHERE id=? AND status=? RETURNING id",
         (local_id, status),
     )
     if await cursor.fetchone() is None:
@@ -356,7 +354,7 @@ async def apply(
             try:
                 async with c.transaction():
                     await c.execute(
-                        "SELECT id FROM historical.local_archives WHERE id=%s AND storage_root_key=%s FOR UPDATE",
+                        "SELECT id FROM historical_local_archives WHERE id=? AND storage_root_key=?",
                         (target.local_id, root_key(paths.raw_dir)),
                     )
                     row = await current_record(c, paths, target.local_id)
@@ -365,12 +363,12 @@ async def apply(
                     origin_id = row.get("remote_archive_id")
                     if origin_id is not None:
                         await c.execute(
-                            "SELECT id FROM historical.remote_archives WHERE id=%s FOR SHARE",
+                            "SELECT id FROM historical_remote_archives WHERE id=?",
                             (origin_id,),
                         )
                     elif row.get("external_archive_id") is not None:
                         await c.execute(
-                            "SELECT id FROM historical.external_archives WHERE id=%s FOR SHARE",
+                            "SELECT id FROM historical_external_archives WHERE id=?",
                             (row["external_archive_id"],),
                         )
                     row = await current_record(c, paths, target.local_id)

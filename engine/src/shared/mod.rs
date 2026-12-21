@@ -7,8 +7,6 @@ pub mod io;
 pub mod merge;
 pub mod normalization;
 pub mod persistence;
-#[cfg(feature = "postgres")]
-pub(crate) mod secret_file;
 #[cfg(feature = "monitor-tui")]
 pub mod terminal;
 pub mod validation;

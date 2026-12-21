@@ -1,25 +1,24 @@
-"""Doctor CLI verification with a read-only PostgreSQL inspection fixture."""
+"""Doctor CLI verification with a read-only SQLite inspection fixture."""
 
 from __future__ import annotations
 
 import io
 import json
 import shlex
+from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
-from uuid import UUID
 
-import psycopg
 import pytest
 from rich.cells import cell_len
 
 from forge.cli.main import build_parser, main
 from forge.historical.engine.managed import TARGETS, checksum
 from forge.shared.database import status
-from forge.shared.database.credentials import PRODUCTION_DATABASE_KEY, TEST_DATABASE_KEY
-from forge.shared.database.migrations import AppliedMigration, Migration
+from forge.shared.database.migrations import Migration, migrate_database
+from forge.shared.database.sqlite import open_database
 from forge.startup import diagnostics
 
 
@@ -39,11 +38,6 @@ def ready_workspace(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (workspace / ".bin/manifest.json").write_text(
         json.dumps({"schema_version": 1, "targets": sources})
     )
-    monkeypatch.setenv(PRODUCTION_DATABASE_KEY, "dbname=fixture password=must-not-appear")
-    monkeypatch.setenv(TEST_DATABASE_KEY, "dbname=marketforge_test password=must-not-appear")
-    monkeypatch.setattr(
-        diagnostics.shutil, "which", MagicMock(return_value="/fixture/postgres-tool")
-    )
     monkeypatch.setattr(
         diagnostics.os,
         "statvfs",
@@ -53,81 +47,34 @@ def ready_workspace(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return workspace
 
 
-def postgres_fixture(
+def sqlite_fixture(
     monkeypatch: pytest.MonkeyPatch, scenario: str = "healthy", *, testing: bool = False
 ) -> MagicMock:
-    purpose = "testing" if testing else "production"
-    database = "marketforge_test" if testing else "fixture"
-    if scenario == "wrong-name":
-        database = "unexpected"
-    core = ("forge_meta", "catalog", "historical", "ranking", "research")
-    workshop = ("workshop_conformance", "workshop_benchmarking", "workshop_registry")
-    present = {
-        "empty": (),
-        "empty-existing": ("historical",),
-        "empty-workshop": ("workshop_registry",),
-        "pending": core,
-        "schema": ("forge_meta", "catalog", "ranking", *workshop),
-        "missing-conformance": (*core, "workshop_benchmarking", "workshop_registry"),
-        "missing-benchmarking": (*core, "workshop_conformance", "workshop_registry"),
-        "missing-registry": (*core, "workshop_conformance", "workshop_benchmarking"),
-    }.get(scenario, (*core, *workshop))
-    connection = MagicMock()
-    connection.__enter__.return_value = connection
-    connection.execute.side_effect = [
-        MagicMock(),  # Read-only transaction
-        MagicMock(),  # Statement timeout
-        MagicMock(),  # Lock timeout
-        psycopg.errors.QueryCanceled("must-not-appear")
-        if scenario == "query-timeout"
-        else MagicMock(fetchone=lambda: (database,)),
-        MagicMock(
-            fetchone=lambda: (
-                (False, False)
-                if scenario.startswith("empty")
-                else (True, False)
-                if scenario == "incomplete"
-                else (True, True)
+    path = Path(status.database_dsn(testing=testing))
+    migrate_database(testing=testing)
+    if scenario in {"empty", "empty-existing", "incomplete"}:
+        path.unlink()
+    with closing(open_database(path, mode="rwc")) as db:
+        if scenario == "empty-existing":
+            db.execute("CREATE TABLE unrelated(id INTEGER)")
+        if scenario == "incomplete":
+            db.execute("CREATE TABLE forge_meta_schema_migrations(version INTEGER)")
+        if scenario == "identity":
+            db.execute("DELETE FROM forge_meta_database_identity")
+        if scenario == "wrong-name":
+            db.execute("UPDATE forge_meta_database_identity SET purpose='production'")
+        if scenario == "history":
+            db.execute("UPDATE forge_meta_schema_migrations SET checksum=?", ("0" * 64,))
+        if scenario == "pending":
+            migrations = (
+                *status.load_migrations(),
+                Migration(2, "0002_pending.sql", "a" * 64, "CREATE TABLE future(id INTEGER);"),
             )
-        ),
-        *(
-            []
-            if scenario.startswith("empty")
-            else [
-                MagicMock(
-                    fetchone=lambda: (
-                        UUID(int=1),
-                        ("production" if testing else "testing")
-                        if scenario == "identity"
-                        else purpose,
-                    )
-                )
-            ]
-        ),
-        MagicMock(fetchall=lambda: [(schema,) for schema in present]),
-    ]
-    migration = Migration(1, "0001_core.sql", "fixture-checksum", "-- fixture")
-    monkeypatch.setattr(status, "load_migrations", lambda: (migration,))
-    cursor = connection.cursor.return_value.__enter__.return_value
-    cursor.fetchall.return_value = (
-        []
-        if scenario == "pending"
-        else [
-            AppliedMigration(
-                1, migration.name, "altered" if scenario == "history" else migration.checksum
-            )
-        ]
-    )
-    if scenario in {"timeout", "offline"}:
-        failure = (
-            psycopg.errors.ConnectionTimeout("must-not-appear")
-            if scenario == "timeout"
-            else psycopg.OperationalError("must-not-appear")
-        )
-        connect = MagicMock(side_effect=failure)
-    else:
-        connect = MagicMock(return_value=connection)
-    monkeypatch.setattr(status.psycopg, "connect", connect)
+            monkeypatch.setattr(status, "load_migrations", lambda: migrations)
+        if scenario == "schema":
+            db.execute("DROP TABLE research_results")
+    connect = MagicMock(wraps=open_database)
+    monkeypatch.setattr(status, "open_database", connect)
     return connect
 
 
@@ -147,18 +94,8 @@ def statuses(report: dict[str, Any]) -> dict[str, str]:
 
 
 def assert_read_only(connect: MagicMock) -> None:
-    assert connect.call_args.kwargs["connect_timeout"] == 10
-    executed = [str(call.args[0]).strip() for call in connect.return_value.execute.call_args_list]
-    assert executed[:3] == [
-        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
-        "SET LOCAL statement_timeout = '5s'",
-        "SET LOCAL lock_timeout = '5s'",
-    ]
-    assert all(sql.startswith("SELECT") for sql in executed[3:])
-    cursor = connect.return_value.cursor.return_value.__enter__.return_value
-    assert all(
-        str(call.args[0]).strip().startswith("SELECT") for call in cursor.execute.call_args_list
-    )
+    assert connect.called
+    assert all(call.kwargs == {"mode": "ro"} for call in connect.call_args_list)
 
 
 @pytest.mark.parametrize(
@@ -171,7 +108,7 @@ def test_healthy_environment_and_legacy_json(
     selection: tuple[str, ...],
     testing: bool,
 ) -> None:
-    connect = postgres_fixture(monkeypatch, testing=testing)
+    connect = sqlite_fixture(monkeypatch, testing=testing)
     before = set(ready_workspace.rglob("*"))
     code, report = payload(ready_workspace, capsys, *selection)
     assert code == 0
@@ -183,7 +120,6 @@ def test_healthy_environment_and_legacy_json(
     assert report["python_ready"]
     assert report["storage_writable"]
     assert report["applied_migrations"] == [1] and report["pending_migrations"] == []
-    assert all(report["postgres_tools"].values())
     assert report["engine_readiness"]["targets"]
     assert before == set(ready_workspace.rglob("*"))
     assert_read_only(connect)
@@ -197,16 +133,9 @@ def test_healthy_environment_and_legacy_json(
         ("incomplete", "registry", False),
         ("identity", "identity", False),
         ("wrong-name", "identity", False),
-        ("query-timeout", "identity", False),
         ("history", "history", False),
         ("pending", "migrations", True),
         ("schema", "schemas", False),
-        ("empty-workshop", "registry", False),
-        ("missing-registry", "schemas", False),
-        ("missing-conformance", "schemas", False),
-        ("missing-benchmarking", "schemas", False),
-        ("offline", "connection", False),
-        ("timeout", "connection", False),
     ],
 )
 def test_database_states_are_isolated_and_actions_match(
@@ -217,7 +146,7 @@ def test_database_states_are_isolated_and_actions_match(
     failed: str,
     suggest_migrate: bool,
 ) -> None:
-    connect = postgres_fixture(monkeypatch, scenario, testing=True)
+    connect = sqlite_fixture(monkeypatch, scenario, testing=True)
     code, report = payload(ready_workspace, capsys, "--testing")
     checks = statuses(report)
     assert code == 1 and report["readiness"] == "not_ready"
@@ -239,33 +168,29 @@ def test_database_states_are_isolated_and_actions_match(
     )
     for command in actions:
         build_parser().parse_args(shlex.split(command)[1:])
-    if scenario in {"timeout", "offline"}:
-        assert connect.call_args.kwargs["connect_timeout"] == 10
-        assert checks["database.identity"] == checks["database.migrations"] == "unknown"
-    else:
-        assert_read_only(connect)
-        assert checks["database.connection"] == "passed"
+    assert_read_only(connect)
+    assert checks["database.file"] == "passed"
 
 
-def test_missing_credentials_and_invalid_configuration_are_reported(
+def test_invalid_path_and_invalid_configuration_are_reported(
     ready_workspace: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.delenv(PRODUCTION_DATABASE_KEY)
+    monkeypatch.setattr(status, "database_dsn", MagicMock(return_value="invalid"))
     config = ready_workspace / "data/.config/forge/marketforge.toml"
     config.parent.mkdir(parents=True)
     config.write_text('version = 99\nunknown = "must-not-appear"\n')
     code, report = payload(ready_workspace, capsys)
     checks = statuses(report)
     assert code == 1
-    assert checks["environment.config"] == checks["database.connection"] == "failed"
-    assert checks["engine.merge"] == checks["postgres_tools.pg_dump"] == "passed"
+    assert checks["environment.config"] == checks["database.file"] == "failed"
+    assert checks["engine.merge"] == "passed"
     assert checks["storage.root"] == "unknown"
-    assert PRODUCTION_DATABASE_KEY in json.dumps(report)
+    assert "Registry file inaccessible" in json.dumps(report)
 
 
-def test_invalid_workspace_still_checks_python_and_tools(
+def test_invalid_workspace_still_checks_python_and_storage(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -273,7 +198,7 @@ def test_invalid_workspace_still_checks_python_and_tools(
     code, report = payload(destination, capsys)
     assert code == 1
     assert statuses(report)["environment.workspace"] == "failed"
-    assert "postgres_tools.pg_restore" in statuses(report)
+    assert "database.file" in statuses(report)
     assert not destination.exists()
 
 
@@ -282,7 +207,7 @@ def test_missing_engines_and_recorded_smoke_failure_preserve_storage_checks(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    postgres_fixture(monkeypatch)
+    sqlite_fixture(monkeypatch)
     manifest = ready_workspace / ".bin/manifest.json"
     metadata = json.loads(manifest.read_text())
     metadata["targets"]["merge"]["smoke"]["exit_code"] = 1
@@ -302,10 +227,9 @@ def test_missing_engines_and_recorded_smoke_failure_preserve_storage_checks(
         ("missing", "indeterminate", "unknown"),
         ("readonly", "not_ready", "failed"),
         ("low", "ready_with_warnings", "passed"),
-        ("tools", "ready_with_warnings", "passed"),
     ],
 )
-def test_read_only_storage_and_optional_tools(
+def test_read_only_storage(
     ready_workspace: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -313,7 +237,7 @@ def test_read_only_storage_and_optional_tools(
     expected: str,
     required_status: str,
 ) -> None:
-    postgres_fixture(monkeypatch)
+    sqlite_fixture(monkeypatch)
     if condition == "missing":
         (ready_workspace / "data").rmdir()
     if condition in {"low", "readonly"}:
@@ -326,8 +250,6 @@ def test_read_only_storage_and_optional_tools(
                 )
             ),
         )
-    if condition == "tools":
-        monkeypatch.setattr(diagnostics.shutil, "which", MagicMock(return_value=None))
     code, report = payload(ready_workspace, capsys)
     assert report["readiness"] == expected
     assert code == int(expected in {"indeterminate", "not_ready"})
@@ -338,8 +260,6 @@ def test_read_only_storage_and_optional_tools(
         assert not (ready_workspace / "data").exists()
     if condition == "low":
         assert statuses(report)["storage.capacity"] == "warning"
-    if condition == "tools":
-        assert not any(report["postgres_tools"].values())
 
 
 def test_unsupported_python_remains_a_required_failure(
@@ -347,7 +267,7 @@ def test_unsupported_python_remains_a_required_failure(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    postgres_fixture(monkeypatch)
+    sqlite_fixture(monkeypatch)
     monkeypatch.setattr(
         diagnostics, "sys", SimpleNamespace(version="3.11.0", version_info=(3, 11, 0))
     )
@@ -358,7 +278,7 @@ def test_unsupported_python_remains_a_required_failure(
 
 
 @pytest.mark.parametrize("width", [80, 120, 160])
-@pytest.mark.parametrize("scenario", ["healthy", "empty", "offline"])
+@pytest.mark.parametrize("scenario", ["healthy", "empty", "history"])
 def test_terminal_readiness_matches_json(
     ready_workspace: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -367,9 +287,8 @@ def test_terminal_readiness_matches_json(
     width: int,
 ) -> None:
     monkeypatch.setenv("COLUMNS", str(width))
-    postgres_fixture(monkeypatch, scenario)
+    sqlite_fixture(monkeypatch, scenario)
     code, report = payload(ready_workspace, capsys)
-    postgres_fixture(monkeypatch, scenario)
     assert main(["--project-root", str(ready_workspace), "doctor"]) == code
     output = capsys.readouterr().out
     assert "MarketForge · Doctor" in output and "PRODUCTION" in output
@@ -387,8 +306,12 @@ def test_color_marks_warnings_and_failures(
     ready_workspace: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    postgres_fixture(monkeypatch, "offline")
-    monkeypatch.setattr(diagnostics.shutil, "which", MagicMock(return_value=None))
+    sqlite_fixture(monkeypatch, "history")
+    monkeypatch.setattr(
+        diagnostics.os,
+        "statvfs",
+        MagicMock(return_value=SimpleNamespace(f_bavail=1024, f_frsize=4096, f_flag=0)),
+    )
     config = ready_workspace / "color.toml"
     config.write_text('[presentation]\ncolor = "always"\n')
     output = io.StringIO()
@@ -416,7 +339,7 @@ async def test_tui_doctor_reuses_report_and_selected_environment(
     from forge.startup.context import build_context
     from forge.tui.services import system
 
-    postgres_fixture(monkeypatch, "empty", testing=True)
+    sqlite_fixture(monkeypatch, "empty", testing=True)
     context = build_context(project_root=ready_workspace, testing=True)
     result = await system("doctor", {}, context, lambda _: None)
     assert isinstance(result, dict)

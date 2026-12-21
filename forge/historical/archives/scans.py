@@ -3,14 +3,10 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from psycopg import AsyncConnection
-from psycopg.pq import TransactionStatus
-from psycopg.rows import TupleRow, class_row
-from psycopg.types.json import Jsonb
-
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
 from forge.historical.archives.models import archive_scope_document, archive_scope_key
 from forge.historical.archives.registry import ArchiveRegistryError
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row, json_text
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +38,7 @@ async def record_completed_discovery(
 
     This function does not commit or perform network requests.
     """
-    if connection.info.transaction_status != TransactionStatus.INTRANS:
+    if connection.in_transaction is False:
         raise ArchiveRegistryError("Discovery registration requires an active transaction.")
 
     if isinstance(archives_found, bool) or archives_found < 0:
@@ -57,7 +53,7 @@ async def record_completed_discovery(
     async with connection.cursor(row_factory=class_row(CompletedDiscoveryScan)) as cursor:
         await cursor.execute(
             """
-            INSERT INTO historical.discovery_scans (
+            INSERT INTO historical_discovery_scans (
                 exchange_id,
                 scope_key,
                 scope_json,
@@ -72,23 +68,23 @@ async def record_completed_discovery(
             )
             SELECT
                 exchange.id,
-                %s,
-                %s,
-                %s,
-                %s,
-                %s,
+                ?,
+                ?,
+                ?,
+                ?,
+                ?,
                 'complete',
-                statement_timestamp(),
-                statement_timestamp() + %s,
-                %s,
-                %s
-            FROM catalog.exchanges AS exchange
-            WHERE exchange.code = %s
+                utc_now(),
+                utc_after(?),
+                ?,
+                ?
+            FROM catalog_exchanges AS exchange
+            WHERE exchange.code = ?
             RETURNING id, completed_at, refresh_after, archives_found
             """,
             (
                 archive_scope_key(request),
-                Jsonb(archive_scope_document(request)),
+                json_text(archive_scope_document(request)),
                 request.data_type,
                 interval.start,
                 interval.end,
@@ -131,25 +127,25 @@ async def find_fresh_discovery(
                 scan.completed_at,
                 scan.refresh_after,
                 scan.archives_found
-            FROM historical.discovery_scans AS scan
-            JOIN catalog.exchanges AS exchange
+            FROM historical_discovery_scans AS scan
+            JOIN catalog_exchanges AS exchange
                 ON exchange.id = scan.exchange_id
-            WHERE exchange.code = %s
-                AND scan.scope_key = %s
-                AND scan.scope_json = %s
-                AND scan.data_type = %s
-                AND scan.adapter_version = %s
+            WHERE exchange.code = ?
+                AND scan.scope_key = ?
+                AND scan.scope_json = ?
+                AND scan.data_type = ?
+                AND scan.adapter_version = ?
                 AND scan.status = 'complete'
-                AND scan.searched_start_at <= %s
-                AND scan.searched_end_at >= %s
-                AND scan.refresh_after > statement_timestamp()
+                AND scan.searched_start_at <= ?
+                AND scan.searched_end_at >= ?
+                AND scan.refresh_after > utc_now()
             ORDER BY scan.completed_at DESC, scan.id DESC
             LIMIT 1
             """,
             (
                 request.exchange,
                 archive_scope_key(request),
-                Jsonb(archive_scope_document(request)),
+                json_text(archive_scope_document(request)),
                 request.data_type,
                 adapter_version,
                 interval.start,

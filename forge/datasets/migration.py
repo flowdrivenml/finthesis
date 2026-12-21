@@ -3,24 +3,23 @@
 from pathlib import Path
 from typing import Any
 
-from psycopg.rows import dict_row
-
 from forge.datasets.registration import file_summaries, register_files
 from forge.historical.archives.storage.acquire import root_key
 from forge.historical.archives.storage.files import disk
 from forge.historical.normalization.datasets import verify
 from forge.shared.database.connection import database_connection, database_dsn
+from forge.shared.database.sqlite import dict_row
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
 
 async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
-    plans = []
+    plans: list[dict[str, Any]] = []
     async with database_connection(database_dsn(paths.root)) as c:
         async with c.cursor(row_factory=dict_row) as cursor:
             await cursor.execute(
                 """SELECT d.id,d.storage_path,d.operation,d.operation_details,m.publication_id
-                FROM historical.datasets d LEFT JOIN historical.dataset_registration_migrations m
+                FROM historical_datasets d LEFT JOIN historical_dataset_registration_migrations m
                   ON m.legacy_dataset_id=d.id
                 WHERE d.status='complete' AND d.publication_id IS NULL
                   AND d.operation IN ('normalize','merge') ORDER BY d.id"""
@@ -55,8 +54,8 @@ async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
                         )
                 cur = await c.execute(
                     """SELECT r.local_archive_id,r.input_sha256,l.storage_root_key,l.relative_path
-                    FROM historical.dataset_raw_inputs r JOIN historical.local_archives l
-                    ON l.id=r.local_archive_id WHERE r.dataset_id=%s""",
+                    FROM historical_dataset_raw_inputs r JOIN historical_local_archives l
+                    ON l.id=r.local_archive_id WHERE r.dataset_id=?""",
                     (ident,),
                 )
                 links = await cur.fetchall()
@@ -70,9 +69,9 @@ async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
                     path: link[1] for path, link in evidence["raw_links_by_path"].items()
                 }
                 cur = await c.execute(
-                    """SELECT d.primary_file,d.id FROM historical.datasets d
-                    JOIN historical.dataset_publications p ON p.id=d.publication_id
-                    WHERE p.instrument_namespace=%s AND p.engine_dataset_id=%s
+                    """SELECT d.primary_file,d.id FROM historical_datasets d
+                    JOIN historical_dataset_publications p ON p.id=d.publication_id
+                    WHERE p.instrument_namespace=? AND p.engine_dataset_id=?
                     ORDER BY d.primary_file""",
                     (evidence["instrument_namespace"], evidence["engine_dataset_id"]),
                 )
@@ -88,8 +87,8 @@ async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
                     },
                 )
                 cur = await c.execute(
-                    """SELECT dataset_id,input_dataset_id FROM historical.dataset_inputs
-                    WHERE dataset_id=%s OR input_dataset_id=%s ORDER BY 1,2""",
+                    """SELECT dataset_id,input_dataset_id FROM historical_dataset_inputs
+                    WHERE dataset_id=? OR input_dataset_id=? ORDER BY 1,2""",
                     (ident, ident),
                 )
                 plan["legacy_dataset_input_references"] = await cur.fetchall()

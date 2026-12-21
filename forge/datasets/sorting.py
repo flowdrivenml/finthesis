@@ -75,7 +75,7 @@ LEGACY_FILES = SortSpec(
             "recorded size",
             "desc",
             (
-                "CASE WHEN d.operation_details->>'size_bytes' ~ '^[0-9]+$' THEN (d.operation_details->>'size_bytes')::numeric END",
+                "CASE WHEN d.operation_details->>'size_bytes' REGEXP '^[0-9]+$' THEN CAST(d.operation_details->>'size_bytes' AS INTEGER) END",
             ),
         ),
     },
@@ -104,7 +104,7 @@ REGISTERED_PUBLICATIONS = SortSpec(
         "engine": SortField(
             "Engine publication ID",
             columns=(
-                "CASE WHEN p.engine_dataset_id ~ '^[0-9]+$' THEN p.engine_dataset_id::numeric END",
+                "CASE WHEN p.engine_dataset_id REGEXP '^[0-9]+$' THEN p.engine_dataset_id COLLATE exact_decimal END",
             ),
         ),
         "size": SortField("recorded size", "desc", ("files.complete_bytes",)),

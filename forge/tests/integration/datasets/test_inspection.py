@@ -9,12 +9,10 @@ from typing import Any, LiteralString, Never
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
 
 from forge.cli.commands import datasets
 from forge.datasets import query
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 from forge.shared.paths import ProjectPaths
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
@@ -62,15 +60,15 @@ async def test_file_search_and_inspection(
     manifest = str(tmp_path / "manifest.json")
     sha = "a" * 64
     publication = await insert(
-        """INSERT INTO historical.dataset_publications
+        """INSERT INTO historical_dataset_publications
         (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-        VALUES(%s,%s,'normalize',%s,%s,%s) RETURNING id""",
+        VALUES(?,?,'normalize',?,?,?) RETURNING id""",
         (
             token,
             engine,
             root,
             manifest,
-            Jsonb(
+            json_text(
                 {
                     "selected_raw_inputs": [[i, sha] for i in range(1, 301)],
                     "selected_dataset_inputs": [],
@@ -107,10 +105,10 @@ async def test_file_search_and_inspection(
 
     async def add(primary: str, kind: str, members: list[dict[str, str | int]]) -> int:
         return await insert(
-            """INSERT INTO historical.datasets(data_type,start_timestamp_ns,end_timestamp_ns,
+            """INSERT INTO historical_datasets(data_type,start_timestamp_ns,end_timestamp_ns,
             storage_format,storage_path,status,completed_at,operation,storage_root_key,manifest_path,
             operation_details,publication_id,primary_file,file_sha256)
-            VALUES(%s,%s,%s,'parquet',%s,'complete',now(),'normalize',%s,%s,%s,%s,%s,%s)
+            VALUES(?,?,?,'parquet',?,'complete',utc_now(),'normalize',?,?,?,?,?,?)
             RETURNING id""",
             (
                 kind,
@@ -119,7 +117,7 @@ async def test_file_search_and_inspection(
                 str(tmp_path / primary),
                 root,
                 manifest,
-                Jsonb(
+                json_text(
                     {
                         "rows": 3,
                         "memberships": members,
@@ -179,24 +177,29 @@ async def test_file_search_and_inspection(
     assert await search("--exchange", "bybit", "--limit", "1", "--offset", "1") == ([depth], False)
 
     venue = await insert(
-        "INSERT INTO catalog.exchanges(code,name) VALUES(%s,'Fixture') RETURNING id",
+        "INSERT INTO catalog_exchanges(code,name) VALUES(?,'Fixture') RETURNING id",
         ("test_" + token[:12],),
     )
     raw = await insert(
-        """INSERT INTO historical.raw_objects(exchange_id,scope_key,scope_json,data_type,
+        """INSERT INTO historical_raw_objects(exchange_id,scope_key,scope_json,data_type,
         source_object_key,filename,start_at,end_at)
-        VALUES(%s,%s,%s,'trades',%s,'native-name.zip','2024-01-01','2024-01-02') RETURNING id""",
-        (venue, token, Jsonb({"scope_kind": "family", "scope_identifier": "BTC-USD_UM"}), token),
+        VALUES(?,?,?,'trades',?,'native-name.zip','2024-01-01','2024-01-02') RETURNING id""",
+        (
+            venue,
+            token,
+            json_text({"scope_kind": "family", "scope_identifier": "BTC-USD_UM"}),
+            token,
+        ),
     )
     archive = await insert(
-        """INSERT INTO historical.local_archives(remote_archive_id,storage_root_key,relative_path,
+        """INSERT INTO historical_local_archives(remote_archive_id,storage_root_key,relative_path,
         status,bytes_written,sha256,downloaded_at)
-        VALUES(%s,%s,'other.zip','complete',12,%s,now()) RETURNING id""",
+        VALUES(?,?,'other.zip','complete',12,?,utc_now()) RETURNING id""",
         (raw, root, sha),
     )
     await database.execute(
-        """INSERT INTO historical.dataset_raw_inputs(dataset_id,local_archive_id,input_sha256)
-        VALUES(%s,%s,%s)""",
+        """INSERT INTO historical_dataset_raw_inputs(dataset_id,local_archive_id,input_sha256)
+        VALUES(?,?,?)""",
         (trade, archive, sha),
     )
     viewed = await invoke("lineage", str(trade), as_json=False)

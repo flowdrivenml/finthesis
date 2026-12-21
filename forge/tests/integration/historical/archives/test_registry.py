@@ -4,8 +4,6 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
 from forge.historical.archives.models import DiscoveredArchive
@@ -18,6 +16,7 @@ from forge.historical.archives.scans import (
     find_fresh_discovery,
     record_completed_discovery,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -43,8 +42,8 @@ async def test_rediscovery_updates_existing_row(
     cursor = await connection.execute(
         """
         SELECT count(*)
-        FROM historical.remote_archives
-        WHERE source_object_key = %s
+        FROM historical_remote_archives
+        WHERE source_object_key = ?
         """,
         (archive.source_object_key,),
     )
@@ -89,8 +88,8 @@ async def test_rejects_conflicting_coverage(
     cursor = await connection.execute(
         """
         SELECT start_at, end_at, download_url
-        FROM historical.remote_archives
-        WHERE id = %s
+        FROM historical_remote_archives
+        WHERE id = ?
         """,
         (first.id,),
     )
@@ -138,8 +137,8 @@ async def test_records_successful_empty_discovery(
     cursor = await connection.execute(
         """
         SELECT status, searched_start_at, searched_end_at, adapter_version
-        FROM historical.discovery_scans
-        WHERE id = %s
+        FROM historical_discovery_scans
+        WHERE id = ?
         """,
         (scan.id,),
     )
@@ -170,13 +169,13 @@ async def test_archive_and_scan_roll_back_together(
         )
 
     cursor = await connection.execute(
-        "SELECT id FROM historical.remote_archives WHERE id = %s",
+        "SELECT id FROM historical_remote_archives WHERE id = ?",
         (registered.id,),
     )
     assert await cursor.fetchone() is None
 
     cursor = await connection.execute(
-        "SELECT id FROM historical.discovery_scans WHERE id = %s",
+        "SELECT id FROM historical_discovery_scans WHERE id = ?",
         (scan.id,),
     )
     assert await cursor.fetchone() is None
@@ -326,9 +325,9 @@ async def test_does_not_reuse_incompatible_scan(
     elif mismatch == "expired":
         await connection.execute(
             """
-            UPDATE historical.discovery_scans
-            SET refresh_after = statement_timestamp() - INTERVAL '1 second'
-            WHERE id = %s
+            UPDATE historical_discovery_scans
+            SET refresh_after = utc_after(-1000000)
+            WHERE id = ?
             """,
             (recorded.id,),
         )
@@ -336,9 +335,9 @@ async def test_does_not_reuse_incompatible_scan(
     else:
         await connection.execute(
             """
-            UPDATE historical.discovery_scans
-            SET status = %s
-            WHERE id = %s
+            UPDATE historical_discovery_scans
+            SET status = ?
+            WHERE id = ?
             """,
             (mismatch, recorded.id),
         )
@@ -497,9 +496,9 @@ async def test_excludes_unavailable_archives(
 
     await connection.execute(
         """
-        UPDATE historical.remote_archives
+        UPDATE historical_raw_objects
         SET remote_status = 'unavailable'
-        WHERE id = %s
+        WHERE id = ?
         """,
         (registered.id,),
     )

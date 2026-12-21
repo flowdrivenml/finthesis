@@ -83,18 +83,28 @@ def test_rejects_history_missing_a_local_predecessor(tmp_path: Path) -> None:
         )
 
 
-def test_requires_testing_connection_without_production_fallback(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("TEST_DATABASE_KEY", raising=False)
-    monkeypatch.setenv(
-        "PRODUCTION_DATABASE_KEY",
-        "postgresql://unused/marketforge",
-    )
+def test_requires_testing_connection_without_production_fallback(tmp_path: Path) -> None:
+    production = tmp_path / "marketforge.sqlite3"
+    with pytest.raises(MigrationError, match="marketforge_test"):
+        migrate_testing_database(dsn=str(production))
+    assert not production.exists()
 
-    (tmp_path / "forge").mkdir()
-    (tmp_path / "forge/pyproject.toml").touch()
-    (tmp_path / "engine").mkdir()
-    with pytest.raises(MigrationError, match="TEST_DATABASE_KEY"):
-        migrate_testing_database(project_root=tmp_path)
+
+def test_fresh_migration_rollback() -> None:
+    from forge.scripts.verify_first_migration import main
+
+    main()
+
+
+def test_migration_cannot_commit_partial_schema(tmp_path: Path) -> None:
+    import sqlite3
+    from contextlib import closing
+
+    path = tmp_path / "marketforge_test.sqlite3"
+    (tmp_path / "0001_invalid.sql").write_text(
+        "CREATE TABLE partial(id INTEGER); COMMIT; SELECT * FROM absent;"
+    )
+    with pytest.raises(MigrationError):
+        migrate_testing_database(tmp_path, dsn=str(path))
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT name FROM sqlite_schema").fetchall() == []

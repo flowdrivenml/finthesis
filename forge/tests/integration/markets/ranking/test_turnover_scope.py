@@ -6,14 +6,13 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.markets.models import Instrument, Observation, array, obj
 from forge.markets.providers.public import PublicProvider
 from forge.markets.ranking.policy import RankingPolicy
 from forge.markets.ranking.service import build, show
 from forge.markets.repository import browse, instruments, save_instrument, save_observation
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.http.client import open_http_client
 from forge.shared.http.rate_limit import RequestRateLimiter
 
@@ -44,7 +43,7 @@ async def test_reality_mapping_refresh_preserves_published_snapshot_and_raw_evid
     )
     ids = [await save_instrument(database, i, now) for i in (old_instrument, other)]
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
     )
     row = await cur.fetchone()
     assert row is not None
@@ -83,7 +82,7 @@ async def test_reality_mapping_refresh_preserves_published_snapshot_and_raw_evid
     assert "legacy Bitget" in str(rows[-1]["exclusion_reason"])
     assert await show(database, legacy) == before
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
     )
     row = await cur.fetchone()
     assert row is not None
@@ -111,7 +110,7 @@ async def test_reality_mapping_refresh_preserves_published_snapshot_and_raw_evid
     assert document["entries"][0]["native_turnover"] == "55046.2049"
     assert document["entries"][0]["turnover_evidence"]["turnover_field"] == "platformTurnover24h"
     cur = await database.execute(
-        "SELECT raw_json FROM catalog.metric_observations WHERE id=%s", (entry["observation_id"],)
+        "SELECT raw_json FROM catalog_metric_observations WHERE id=?", (entry["observation_id"],)
     )
     retained = await cur.fetchone()
     assert retained is not None and retained[0]["ticker"] == ticker

@@ -6,13 +6,12 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.config import AcquisitionConfig
 from forge.historical.normalization.batch import dense_ranks, plan_batch, publish_batch, used_ids
 from forge.historical.normalization.mapping import ResolvedArchive
 from forge.markets.models import array, obj
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.storage.dependencies import prepared_references

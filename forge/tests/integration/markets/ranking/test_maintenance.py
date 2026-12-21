@@ -2,23 +2,22 @@
 
 import asyncio
 import json
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import LiteralString, cast
 from uuid import UUID, uuid4
 
-import psycopg
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.normalization.batch import ranking_positions
 from forge.markets.models import Instrument, Observation, array, obj
-from forge.markets.ranking.coordination import RANKING_LOCK, ranking_lock
+from forge.markets.ranking.coordination import ranking_lock
 from forge.markets.ranking.deletion import delete_snapshots
 from forge.markets.ranking.service import find_latest_snapshot, latest_snapshot
 from forge.markets.repository import json_value, save_instrument, save_observation
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.database.testing import testing_connection as connect_testing
 from forge.shared.database.testing import testing_dsn as guarded_dsn
 from forge.shared.paths import ProjectPaths
@@ -45,7 +44,7 @@ async def seed(
     )
     identity = await save_instrument(c, instrument, now)
     cur = await c.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
     )
     row = await cur.fetchone()
     assert row is not None
@@ -70,31 +69,31 @@ async def seed(
     )
     snapshot = uuid4()
     await c.execute(
-        """INSERT INTO ranking.snapshots(id,policy_name,policy_json,policy_sha256,algorithm_version,
+        """INSERT INTO ranking_snapshots(id,policy_name,policy_json,policy_sha256,algorithm_version,
         comparison_currency,comparison_basis,created_at,status,partial_universe,universe_count,included_count)
-        VALUES(%s,%s,%s,%s,'maintenance-fixture','USD','{}',%s,'draft',true,1,1)""",
+        VALUES(?,?,?,?,'maintenance-fixture','USD','{}',?,'draft',true,1,1)""",
         (snapshot, policy, json_value({"metric": "turnover_24h"}), "a" * 64, now),
     )
     cur = await c.execute(
-        """INSERT INTO ranking.conversions(snapshot_id,evidence_sha256,method,source_currency,
+        """INSERT INTO ranking_conversions(snapshot_id,evidence_sha256,method,source_currency,
         comparison_currency,target_exchange,rate,numerator,denominator,evidence_json)
-        VALUES(%s,%s,'direct','USDT','USD','bybit',1,'1','1','{}') RETURNING id""",
+        VALUES(?,?,'direct','USDT','USD','bybit',1,'1','1','{}') RETURNING id""",
         (snapshot, "b" * 64),
     )
     row = await cur.fetchone()
     assert row is not None
     conversion = int(row[0])
     await c.execute(
-        "INSERT INTO ranking.conversion_inputs(conversion_id,observation_id,leg_index) VALUES(%s,%s,0)",
+        "INSERT INTO ranking_conversion_inputs(conversion_id,observation_id,leg_index) VALUES(?,?,0)",
         (conversion, observation),
     )
     await c.execute(
-        """INSERT INTO ranking.entries(snapshot_id,instrument_id,instrument_reference,observation_id,
-        position,score,conversion_id,native_turnover,native_unit) VALUES(%s,%s,%s,%s,1,1,%s,1,'USDT')""",
+        """INSERT INTO ranking_entries(snapshot_id,instrument_id,instrument_reference,observation_id,
+        position,score,conversion_id,native_turnover,native_unit) VALUES(?,?,?,?,1,1,?,1,'USDT')""",
         (snapshot, identity, instrument.reference, observation, conversion),
     )
     if published:
-        await c.execute("UPDATE ranking.snapshots SET status='published' WHERE id=%s", (snapshot,))
+        await c.execute("UPDATE ranking_snapshots SET status='published' WHERE id=?", (snapshot,))
     return snapshot, identity, observation, conversion
 
 
@@ -131,14 +130,14 @@ async def test_preview_apply_cleanup_and_ordinary_guards(
     two, _, _, _ = await seed(database, policy)
     unrelated, _, _, _ = await seed(database, policy + "_other")
     checks: list[tuple[LiteralString, tuple[object, ...]]] = [
-        ("DELETE FROM ranking.snapshots WHERE id=%s", (one,)),
-        ("UPDATE ranking.snapshots SET partial_universe=false WHERE id=%s", (one,)),
-        ("DELETE FROM ranking.entries WHERE snapshot_id=%s", (one,)),
-        ("DELETE FROM ranking.conversion_inputs WHERE conversion_id=%s", (conversion,)),
-        ("DELETE FROM catalog.metric_observations WHERE id=%s", (observation,)),
+        ("DELETE FROM ranking_snapshots WHERE id=?", (one,)),
+        ("UPDATE ranking_snapshots SET partial_universe=false WHERE id=?", (one,)),
+        ("DELETE FROM ranking_entries WHERE snapshot_id=?", (one,)),
+        ("DELETE FROM ranking_conversion_inputs WHERE conversion_id=?", (conversion,)),
+        ("DELETE FROM catalog_metric_observations WHERE id=?", (observation,)),
     ]
     for query, parameters in checks:
-        with pytest.raises(psycopg.Error, match="immutable"):
+        with pytest.raises(sqlite3.Error, match="immutable"):
             async with database.transaction():
                 await database.execute(query, parameters)
     preview = await delete_snapshots(database, paths, policy)
@@ -153,16 +152,16 @@ async def test_preview_apply_cleanup_and_ordinary_guards(
     ]:
         # Fixed fixture identifiers only; production queries remain parameterized.
         queries: dict[str, LiteralString] = {
-            "entries": "SELECT count(*) FROM ranking.entries WHERE snapshot_id=%s",
-            "conversions": "SELECT count(*) FROM ranking.conversions WHERE snapshot_id=%s",
-            "conversion_inputs": "SELECT count(*) FROM ranking.conversion_inputs WHERE conversion_id=%s",
+            "entries": "SELECT count(*) FROM ranking_entries WHERE snapshot_id=?",
+            "conversions": "SELECT count(*) FROM ranking_conversions WHERE snapshot_id=?",
+            "conversion_inputs": "SELECT count(*) FROM ranking_conversion_inputs WHERE conversion_id=?",
         }
         cur = await database.execute(queries[table], (value,))
         assert await cur.fetchone() == (0,)
-    cur = await database.execute("SELECT id FROM catalog.instruments WHERE id=%s", (instrument,))
+    cur = await database.execute("SELECT id FROM catalog_instruments WHERE id=?", (instrument,))
     assert await cur.fetchone() == (instrument,)
     cur = await database.execute(
-        "SELECT id FROM catalog.metric_observations WHERE id=%s", (observation,)
+        "SELECT id FROM catalog_metric_observations WHERE id=?", (observation,)
     )
     assert await cur.fetchone() == (observation,)
     assert await latest_snapshot(database, policy + "_other") == unrelated
@@ -172,9 +171,9 @@ async def test_preview_apply_cleanup_and_ordinary_guards(
     assert result["deleted_ids"] == [str(two)]
     assert (await delete_snapshots(database, paths, policy))["matched_count"] == 0
     # The local maintenance permission was restored, including for another publication.
-    with pytest.raises(psycopg.Error, match="immutable"):
+    with pytest.raises(sqlite3.Error, match="immutable"):
         async with database.transaction():
-            await database.execute("DELETE FROM ranking.snapshots WHERE id=%s", (unrelated,))
+            await database.execute("DELETE FROM ranking_snapshots WHERE id=?", (unrelated,))
 
 
 @pytest.mark.asyncio
@@ -191,8 +190,8 @@ async def test_mixed_selection_blocks_managed_job_and_dataset_references(
         json.dumps({"ranking_snapshot": str(blocked), "jobs": []})
     )
     await database.execute(
-        """INSERT INTO historical.datasets(data_type,start_timestamp_ns,end_timestamp_ns,storage_format,status,operation,operation_details)
-        VALUES('trade',0,1,'parquet','pending','normalize',%s)""",
+        """INSERT INTO historical_datasets(data_type,start_timestamp_ns,end_timestamp_ns,storage_format,status,operation,operation_details)
+        VALUES('trade',0,1,'parquet','pending','normalize',?)""",
         (json_value({"ranking_snapshot": str(blocked)}),),
     )
     result = await delete_snapshots(database, paths, policy, apply=True)
@@ -213,13 +212,17 @@ async def test_mixed_selection_blocks_managed_job_and_dataset_references(
 
 @pytest.mark.asyncio
 async def test_active_preparation_lock_blocks_deletion_until_publication_boundary(
-    database: AsyncConnection[TupleRow], tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
-    async with connect_testing(guarded_dsn(ROOT)) as other:
-        async with ranking_lock(database, shared=True):
-            cur = await other.execute("SELECT pg_try_advisory_lock(%s)", (RANKING_LOCK,))
-            assert await cur.fetchone() == (False,)
+    async with (
+        connect_testing(guarded_dsn(ROOT)) as other,
+        connect_testing(guarded_dsn(ROOT)) as reader,
+    ):
+        async with ranking_lock(reader, shared=True):
+            with pytest.raises(BlockingIOError):
+                async with other.file_lock("ranking", wait=False):
+                    pytest.fail("A shared lock must block maintenance")
             task = asyncio.create_task(delete_snapshots(other, paths, str(uuid4()), apply=True))
             # Let the real database receive the deletion request; it must remain blocked.
             with pytest.raises(TimeoutError):
@@ -244,15 +247,13 @@ async def test_isolated_policy_automatic_creation_and_cleanup_uses_real_workflow
 
     policy = "maintenance_auto_" + uuid4().hex
     paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
-    cur = await database.execute("SELECT id FROM ranking.snapshots")
+    cur = await database.execute("SELECT id FROM ranking_snapshots")
     original = {row[0] for row in await cur.fetchall()}
     old, instrument, observation, _ = await seed(database, policy, now=datetime.now(UTC))
     assert (await delete_snapshots(database, paths, policy, apply=True))["deleted_ids"] == [
         str(old)
     ]
-    cur = await database.execute(
-        "SELECT symbol FROM catalog.instruments WHERE id=%s", (instrument,)
-    )
+    cur = await database.execute("SELECT symbol FROM catalog_instruments WHERE id=?", (instrument,))
     row = await cur.fetchone()
     assert row is not None
     tmp_path.joinpath(policy + ".toml").write_text(f"""version=1
@@ -261,7 +262,7 @@ instruments=["bybit.spot.{row[0]}"]
 allow_partial_universe=true
 """)
     cur = await database.execute(
-        "SELECT refresh_id FROM catalog.metric_observations WHERE id=%s", (observation,)
+        "SELECT refresh_id FROM catalog_metric_observations WHERE id=?", (observation,)
     )
     row = await cur.fetchone()
     assert row is not None
@@ -286,7 +287,7 @@ allow_partial_universe=true
     result = await delete_snapshots(database, paths, policy, apply=True)
     assert result["deleted_ids"] == [str(created.snapshot)]
     assert tmp_path.joinpath(policy + ".toml").exists()
-    cur = await database.execute("SELECT id FROM ranking.snapshots")
+    cur = await database.execute("SELECT id FROM ranking_snapshots")
     assert {row[0] for row in await cur.fetchall()} == original
 
 

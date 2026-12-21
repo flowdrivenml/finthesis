@@ -369,9 +369,8 @@ async def discover(
     blockers: list[str] = []
     async with (
         database_connection(database_dsn(paths.root)) as connection,
-        connection.transaction(),
+        connection.transaction(readonly=True),
     ):
-        await connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         found = (
             [await resolve_binding(connection, direct)]
             if direct
