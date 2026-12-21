@@ -11,11 +11,13 @@ env/
 /.planning/
 /examples/
 
-# Track only the Pages workflow under .github.
+# Track the Pages workflow and contribution templates.
 /.github/*
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/docs.yml
+!/.github/ISSUE_TEMPLATE/
+!/.github/pull_request_template.md
 
 # Python cache / compiled files
 __pycache__/

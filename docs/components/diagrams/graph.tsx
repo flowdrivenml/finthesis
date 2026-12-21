@@ -188,6 +188,8 @@ export function Graph({ diagram }: { diagram: Diagram }) {
               maxZoom={2.5}
               onNodeClick={(_, node) => setFocus(node.id)}
               nodesDraggable={false}
+              nodesFocusable={false}
+              edgesFocusable={false}
               nodesConnectable={false}
               elementsSelectable={false}
               deleteKeyCode={null}

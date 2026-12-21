@@ -9,10 +9,14 @@
   "Workflows": [
     "workflows",
     "workflows/pipeline",
-    "workflows/inspection/datasets",
-    "workflows/inspection/runs"
+    {
+      "Inspection": [
+        "workflows/inspection/runs",
+        "workflows/inspection/datasets"
+      ]
+    }
   ],
-  "Market Data": [
+  "Market data": [
     "workflows/acquisition",
     "workflows/acquisition/historical-data",
     "workflows/acquisition/external-data",
@@ -27,7 +31,7 @@
     "workflows/markets/market-statistics",
     "workflows/markets/rankings"
   ],
-  "Data Processing": [
+  "Data processing": [
     "workflows/normalization",
     "workflows/normalization/author-profile",
     "workflows/normalization/profile-troubleshooting",
@@ -48,6 +52,14 @@
     "concepts/evidence",
     "concepts/execution",
     "concepts/glossary"
+  ],
+  "Examples": [
+    "examples",
+    "examples/bybit/manual-normalization",
+    "examples/catalogue",
+    "examples/catalogue/merge",
+    "examples/bring-your-own-data",
+    "examples/bring-your-own-data/databento"
   ],
   "Research": [
     "research",
@@ -117,14 +129,6 @@
         "reference/data-formats/prepared-forge"
       ]
     }
-  ],
-  "Examples": [
-    "examples",
-    "examples/bybit/manual-normalization",
-    "examples/catalogue",
-    "examples/catalogue/merge",
-    "examples/bring-your-own-data",
-    "examples/bring-your-own-data/databento"
   ],
   "Maintenance": [
     "maintenance",

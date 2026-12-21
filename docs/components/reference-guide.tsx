@@ -18,14 +18,18 @@ function collectFields(root: HTMLElement) {
       continue;
     }
     if (element instanceof HTMLTableRowElement) {
-      const cell = element.cells[0];
-      const id = cell.querySelector("a[id]")?.id;
       const headers = element.closest("table")?.tHead?.rows[0].cells;
-      if (!id && !headers?.[0].textContent.startsWith("Field")) continue;
+      const column = Array.from(headers ?? []).findIndex((header) =>
+        /^(Field\b|TOML path$|Path$)/.test(header.textContent.trim()),
+      );
+      const cell = element.cells[Math.max(0, column)];
+      const id = cell?.querySelector("a[id]")?.id;
+      if (!cell || (!id && column < 0)) continue;
+      const group = column > 0 ? element.cells[0].textContent : "";
       const description = Array.from(element.cells)
-        .slice(1)
+        .slice(Math.max(0, column) + 1)
         .map((value, index) => {
-          const title = headers?.[index + 1].textContent;
+          const title = headers?.[Math.max(0, column) + index + 1].textContent;
           return title && ["Type", "Required", "Default"].includes(title)
             ? title + " " + value.textContent
             : value.textContent;
@@ -33,10 +37,10 @@ function collectFields(root: HTMLElement) {
         .join(" · ");
       for (const code of cell.querySelectorAll("code")) {
         const name = code.textContent;
-        fields.set((id || sectionId) + name, {
+        fields.set([id || sectionId, group, name].join("/"), {
           id: id || sectionId,
           name,
-          section,
+          section: group ? section + " · " + group : section,
           description,
         });
       }
@@ -118,7 +122,7 @@ export function FieldFinder() {
       {query.trim() && matches.length > 0 && (
         <ul>
           {matches.map((field) => (
-            <li key={field.id + field.name}>
+            <li key={field.section + field.id + field.name}>
               <a href={"#" + field.id}>
                 <code>{field.name}</code>
               </a>

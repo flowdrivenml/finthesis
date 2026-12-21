@@ -1,6 +1,6 @@
 "use client";
 import Script from "next/script";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTheme } from "fumadocs-ui/provider/base";
 
 declare global {
@@ -8,10 +8,22 @@ declare global {
     mermaid: typeof import("mermaid").default;
   }
 }
-export function Specialized({ definition }: { definition: string }) {
+export function Specialized({
+  definition,
+  caption,
+}: {
+  definition: string;
+  caption?: string;
+}) {
+  const title =
+    caption ??
+    (definition.startsWith("sequenceDiagram")
+      ? "Messages in time order"
+      : "State transitions");
   const { resolvedTheme } = useTheme();
   const [ready, setReady] = useState(false);
   const [svg, setSvg] = useState("");
+  const figure = useRef<HTMLElement>(null);
   const id = useId().replace(/\W/g, "");
   useEffect(() => {
     if (!ready) return;
@@ -27,6 +39,7 @@ export function Specialized({ definition }: { definition: string }) {
       template.innerHTML = result.svg;
       const svg = template.content.querySelector("svg");
       if (!svg) throw Error("Missing rendered diagram");
+      svg.setAttribute("aria-label", title);
       // Keep sequence labels legible, allowing horizontal scroll on narrow screens.
       const width = svg.getAttribute("viewBox")?.split(" ")[2];
       if (width) svg.setAttribute("width", width);
@@ -35,20 +48,21 @@ export function Specialized({ definition }: { definition: string }) {
     return () => {
       active = false;
     };
-  }, [id, definition, ready, resolvedTheme]);
+  }, [id, definition, ready, resolvedTheme, title]);
   return (
-    <figure
-      className="specialized not-prose"
-      aria-label={
-        definition.startsWith("sequenceDiagram")
-          ? "Sequence diagram"
-          : "State transitions"
-      }
-    >
+    <figure ref={figure} className="specialized not-prose" aria-label={title}>
       <figcaption>
-        {definition.startsWith("sequenceDiagram")
-          ? "Messages in time order"
-          : "State transitions"}
+        <strong>{title}</strong>
+        <button
+          type="button"
+          onClick={() =>
+            document.fullscreenElement
+              ? document.exitFullscreen()
+              : figure.current?.requestFullscreen?.()
+          }
+        >
+          Full screen
+        </button>
       </figcaption>
       <div tabIndex={0} role="region" aria-label="Scrollable diagram">
         <Script
@@ -58,13 +72,13 @@ export function Specialized({ definition }: { definition: string }) {
         {svg ? (
           <div dangerouslySetInnerHTML={{ __html: svg }} />
         ) : (
-          <pre>{definition}</pre>
+          <pre tabIndex={0}>{definition}</pre>
         )}
       </div>
       {svg && (
         <details>
           <summary>Read diagram source</summary>
-          <pre>{definition}</pre>
+          <pre tabIndex={0}>{definition}</pre>
         </details>
       )}
     </figure>

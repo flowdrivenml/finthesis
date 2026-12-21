@@ -7,7 +7,7 @@ export function Brand() {
         alt=""
         width="42"
         height="42"
-        src="/finthesis/assets/branding/FinThesis-avatar.png"
+        src="/finthesis/assets/branding/mark.svg"
       />
       FinThesis
     </span>

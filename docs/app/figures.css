@@ -21,10 +21,10 @@
   color: var(--heading);
   font-weight: 600;
 }
-.graph figcaption strong {
+:is(.graph, .specialized) figcaption strong {
   margin-right: auto;
 }
-.graph figcaption button,
+:is(.graph, .specialized) figcaption button,
 .graph summary,
 .graph a,
 .specialized summary {
@@ -219,7 +219,7 @@
   background: var(--paper);
   border-bottom: 2px solid currentColor;
 }
-.graph:fullscreen {
+:is(.graph, .specialized):fullscreen {
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -292,6 +292,12 @@
   background: var(--surface);
   border-color: var(--strong);
   color: var(--gold);
+}
+.specialized:fullscreen > div {
+  flex: 1;
+}
+.specialized figcaption strong {
+  flex: 1 1 16rem;
 }
 .specialized > div,
 .specialized pre {

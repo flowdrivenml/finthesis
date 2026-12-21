@@ -5,18 +5,8 @@ import "@xyflow/react/dist/style.css";
 import "./global.css";
 
 export const metadata = {
-  title: {
-    default: "FinThesis · Every thesis begins with data.",
-    template: "%s · FinThesis",
-  },
-  description:
-    "Build reproducible research datasets from historical trades and order book updates.",
-  icons: { icon: "/finthesis/assets/branding/FinThesis-avatar.png" },
-  openGraph: {
-    images: [
-      "https://flowdrivenml.github.io/finthesis/assets/branding/FinThesis-transparent.png",
-    ],
-  },
+  title: { default: "FinThesis", template: "%s · FinThesis" },
+  icons: { icon: "/finthesis/assets/branding/mark.svg" },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

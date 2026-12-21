@@ -13,7 +13,7 @@ for (const [from, to] of Object.entries(redirects)) {
   writeFileSync(
     "out/" + from + "/index.html",
     `<!doctype html><html lang="en"><meta charset="utf-8"><title>FinThesis · Moved</title>
-<link rel="canonical" href="${url}"><script>location.replace("${url}"+location.search+location.hash)</script>
+<meta name="robots" content="noindex"><link rel="canonical" href="${url}"><script>location.replace("${url}"+location.search+location.hash)</script>
 <noscript><meta http-equiv="refresh" content="0;url=${url}"></noscript><a href="${url}">Continue to FinThesis</a></html>`,
   );
 }

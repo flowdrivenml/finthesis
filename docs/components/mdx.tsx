@@ -1,3 +1,7 @@
+import { Screenshot } from "./screenshot";
+import { RunOutcomes } from "./run-outcomes";
+import { FieldFinder } from "@/components/reference-guide";
+import { headingId } from "@/lib/heading-id";
 import { readFileSync } from "node:fs";
 import { Children, isValidElement, type ReactNode } from "react";
 import * as runtime from "react/jsx-runtime";
@@ -21,6 +25,7 @@ import { CodeTabs, RegistryScope } from "./code-controls";
 import { Specialized } from "./diagrams/specialized";
 
 function Diagram({ name }: { name: string }) {
+  if (name === "run-outcomes") return <RunOutcomes />;
   if (!Object.hasOwn(diagrams, name)) throw Error("Unknown diagram " + name);
   return <Graph diagram={diagrams[name as keyof typeof diagrams]} />;
 }
@@ -37,7 +42,9 @@ function Pre({ children }: { children?: ReactNode }) {
     const { className, children: text } = child.props;
     if (className === "language-flow") return <Diagram name={text.trim()} />;
     if (className === "language-mermaid")
-      return <Specialized definition={text} />;
+      return (
+        <Specialized definition={text} caption={child.props["data-meta"]} />
+      );
     if (typeof text === "string")
       return (
         <Example
@@ -80,19 +87,27 @@ export async function renderPage(file: string) {
         return index + ids.length;
       });
       visit(tree, "element", (node) => {
+        // GitHub alert syntax keeps essential notes readable in plain Markdown.
+        if (node.tagName === "blockquote") {
+          const paragraph = node.children.find(
+            (child) => child.type === "element" && child.tagName === "p",
+          );
+          const lead = paragraph?.type === "element" && paragraph.children[0];
+          if (lead && lead.type === "text") {
+            const marker = lead.value.match(
+              /^\[!(NOTE|WARNING|TIP|IMPORTANT|CAUTION)\]\s*/,
+            );
+            if (marker) {
+              node.properties["data-note"] = marker[1];
+              lead.value = lead.value.slice(marker[0].length);
+            }
+          }
+        }
         if (node.tagName === "code" && node.data?.meta)
           node.properties["data-meta"] = String(node.data.meta);
         if (!/^h[1-6]$/.test(node.tagName) || node.properties.id) return;
         const title = toString(node);
-        const stem = title
-          .normalize("NFKD")
-          .toLowerCase()
-          .replace(/[^a-z0-9_\s-]/g, "")
-          .trim()
-          .replace(/[\s-]+/g, "-");
-        let id = stem;
-        for (let n = 1; used.has(id); n++) id = stem + "_" + n;
-        used.add(id);
+        const id = headingId(title, used);
         node.properties.id = id;
         const depth = Number(node.tagName[1]);
         if (depth === 2 || depth === 3)
@@ -111,13 +126,42 @@ export async function renderPage(file: string) {
   );
   const components: MDXComponents = {
     ...defaults,
+    h1: (props) => (
+      <>
+        <defaults.h1 {...props} />
+        {file.startsWith("reference/configuration/") && (
+          <FieldFinder key={file} />
+        )}
+      </>
+    ),
+    blockquote: (props) => {
+      const types = {
+        NOTE: "info",
+        WARNING: "warning",
+        TIP: "tip",
+        IMPORTANT: "important",
+        CAUTION: "error",
+      } as const;
+      const key = (props as { "data-note"?: keyof typeof types })["data-note"];
+      return key ? (
+        <Callout type={types[key]}>{props.children}</Callout>
+      ) : (
+        <blockquote {...props} />
+      );
+    },
     Diagram,
     CodeTabs,
     Callout,
     pre: Pre,
-    img: ({ src, ...props }) => (
-      <img {...props} src={resolveLink(file, String(src))} />
-    ),
+    img: ({ src, ...props }) =>
+      String(src).includes("assets/screens/") ? (
+        <Screenshot
+          src={resolveLink(file, String(src))}
+          alt={props.alt ?? ""}
+        />
+      ) : (
+        <img {...props} src={resolveLink(file, String(src))} />
+      ),
     a: ({ href, ...props }) => {
       const url = resolveLink(file, href ?? "");
       if (url.startsWith("/finthesis/"))
