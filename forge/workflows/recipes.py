@@ -23,6 +23,7 @@ from forge.workflows.models import (
     check_timestamp,
     family_of,
     parse_model,
+    workflow_errors,
 )
 from forge.workflows.results import Observer, Result
 from forge.workflows.session import Session
@@ -55,6 +56,7 @@ def _requests(
         raise WorkflowError("Provide nonempty sequences of instruments and streams.")
     kind = instrument_type or ("perpetual" if market in ("linear", "inverse") else market)
     requests: list[ArchiveRequest] = []
+    seen: set[ArchiveRequest] = set()
     try:
         for symbol in instruments:
             for stream in streams:
@@ -68,8 +70,9 @@ def _requests(
                     }
                 )
                 validate_request(request)
-                if request in requests:
+                if request in seen:
                     raise WorkflowError("Archive requests must be unique.")
+                seen.add(request)
                 requests.append(request)
     except (ValueError, FinThesisError) as exc:
         raise WorkflowError(str(exc)) from exc
@@ -104,20 +107,20 @@ class Recipe:
     _loaded: bool = field(default=False, repr=False)
 
     def __post_init__(self) -> None:
-        config_filename(self.name)
-        _ = self.model
+        with workflow_errors("parse"):
+            config_filename(self.name)
+            _ = self.model
 
     @property
     def model(self) -> RecipeModel:
         """Read a fresh domain model. Editing a returned list cannot change this recipe."""
-        try:
+        with workflow_errors("parse"):
             return parse_model(self.family, self._text)
-        except (ValueError, FinThesisError) as exc:
-            raise WorkflowError(str(exc)) from exc
 
     @classmethod
     def build(cls, session: Session, model: RecipeModel, name: str = "python") -> Self:
-        return cls(session, family_of(model), dumps(model.model_dump(exclude_none=True)), name)
+        with workflow_errors("serialize"):
+            return cls(session, family_of(model), dumps(model.model_dump(exclude_none=True)), name)
 
     def to_toml(self) -> str:
         """Return the exact UTF-8 source submitted to the workflow service."""
@@ -125,7 +128,8 @@ class Recipe:
 
     def export(self, path: Path) -> Path:
         """Publish a new recipe file atomically. Never overwrites an existing file."""
-        return publish_new(path, self._text)
+        with workflow_errors("export"):
+            return publish_new(path, self._text)
 
     async def validate(self) -> Result:
         """Run service validation, including upstream checks where supported."""
@@ -241,7 +245,8 @@ class Recipe:
             "max_staleness_ns": max_staleness_ns,
             **references(reference_stream_ids, reference_publication_id),
         }
-        return self.build(self._session, PipelineRecipe.model_validate(payload), self.name)
+        with workflow_errors("convert"):
+            return self.build(self._session, PipelineRecipe.model_validate(payload), self.name)
 
 
 @dataclass(frozen=True, slots=True)
@@ -292,7 +297,7 @@ class Inputs:
     ) -> Self:
         """Add instruments or a second exchange on the same interval."""
         more = _requests(exchange, market, instruments, streams, instrument_type)
-        if any(request in self.requests for request in more):
+        if not set(self.requests).isdisjoint(more):
             raise WorkflowError("Archive requests must be unique.")
         return type(self)(self._session, self.interval, (*self.requests, *more))
 
@@ -303,7 +308,10 @@ class Inputs:
         )
 
     def normalize(self, *, ranking_policy: str = "turnover") -> "Normalization":
-        return Normalization(self._session, self, NormalizeOptions(ranking_policy=ranking_policy))
+        with workflow_errors("normalize"):
+            return Normalization(
+                self._session, self, NormalizeOptions(ranking_policy=ranking_policy)
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -316,13 +324,14 @@ class Normalization:
 
     def merge(self, *, timeline_ordering: TimelineOrdering | None = None) -> Recipe:
         """Compile to the standard pipeline. No jobs are launched."""
-        return Recipe.build(
-            self._session,
-            PipelineRecipe(
-                version=2,
-                interval=self.inputs.interval,
-                requests=list(self.inputs.requests),
-                normalize=self.options,
-                merge=MergeOptions(timeline_ordering=timeline_ordering),
-            ),
-        )
+        with workflow_errors("merge"):
+            return Recipe.build(
+                self._session,
+                PipelineRecipe(
+                    version=2,
+                    interval=self.inputs.interval,
+                    requests=list(self.inputs.requests),
+                    normalize=self.options,
+                    merge=MergeOptions(timeline_ordering=timeline_ordering),
+                ),
+            )

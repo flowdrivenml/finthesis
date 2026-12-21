@@ -29,6 +29,7 @@ from forge.workflows.models import (
     Family,
     RecipeModel,
     WorkflowError,
+    workflow_errors,
 )
 from forge.workflows.recipes import Boundary, Kind, Market, Pipeline, Recipe, StreamKind, references
 from forge.workflows.results import Observer, Result
@@ -180,12 +181,18 @@ class Workflows:
 
     def recipes(self, family: Family) -> tuple[str, ...]:
         """List managed TOML names in a workflow family."""
-        return list_config_names(self._session.paths.workflow_dir(FAMILIES[family][0]))
+        with workflow_errors("list"):
+            return list_config_names(self._library(family))
+
+    def _library(self, family: Family) -> Path:
+        if family not in FAMILIES:
+            raise WorkflowError("Choose a supported recipe family.")
+        return self._session.paths.workflow_dir(FAMILIES[family][0])
 
     def load(self, family: Family, name: str) -> Recipe:
         """Capture a managed recipe and reject changes between review and execution."""
         try:
-            path = resolve_config_file(self._session.paths.workflow_dir(FAMILIES[family][0]), name)
+            path = resolve_config_file(self._library(family), name)
             return Recipe(
                 self._session, family, path.read_bytes().decode(), config_filename(name)[:-5], True
             )
@@ -194,7 +201,8 @@ class Workflows:
 
     def parse(self, family: Family, text: str, *, name: str = "python") -> Recipe:
         """Validate a TOML snapshot without saving a persistent editable recipe."""
-        return Recipe(self._session, family, text, config_filename(name)[:-5])
+        with workflow_errors("parse"):
+            return Recipe(self._session, family, text, config_filename(name)[:-5])
 
     def recipe(self, model: RecipeModel, *, name: str = "python") -> Recipe:
         """Use a typed domain recipe, including import and registration models."""
@@ -415,11 +423,24 @@ class Workflows:
             async with self._session.scope():
                 self._session.check_result(prepared)
                 path = prepared.prepared_path
-                if prepared.family != family or prepared.action != "prepare" or path is None:
+                if prepared.family != family or prepared.action != "prepare":
                     raise WorkflowError("Choose a prepared result of the same family.")
+                if path is None:
+                    detail = (
+                        "Preparation reused an existing publication."
+                        if prepared.report.get("disposition") == "reused"
+                        else "No executable artifact was prepared."
+                    )
+                    raise WorkflowError(
+                        detail
+                        + " Inspect the prepared result or call recipe.run() to recheck reuse.",
+                        action="execute",
+                        run_id=prepared.run_id,
+                    )
         else:
             path = prepared
-        source = await disk(path.resolve, strict=True)
+        with workflow_errors("execute"):
+            source = await disk(path.resolve, strict=True)
         if source.suffix != ".json":
             raise WorkflowError("Select a prepared JSON batch or job.")
         return await self._session.invoke(
@@ -432,9 +453,9 @@ class Workflows:
         """Recover registration from retained normalization or merge evidence."""
         if family not in {"normalize", "merge"}:
             raise WorkflowError("Registration recovery requires normalize or merge.")
-        return await self._session.invoke(
-            family, "register", str(await disk(evidence.resolve, strict=True)), progress=progress
-        )
+        with workflow_errors("register"):
+            source = await disk(evidence.resolve, strict=True)
+        return await self._session.invoke(family, "register", str(source), progress=progress)
 
     async def resume(self, run_id: str, *, progress: Observer = None) -> Result:
         """Continue a retained pipeline in its original registry."""

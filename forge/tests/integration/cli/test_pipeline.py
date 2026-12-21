@@ -32,7 +32,7 @@ from forge.shared.database.testing import testing_dsn as registry_dsn
 from forge.shared.http.client import open_http_client
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import build_context
-from forge.workflows import Progress, Workflows
+from forge.workflows import Progress, WorkflowError, Workflows
 
 from .test_acquisition_execution import ImmediateLimiter, install_http
 
@@ -713,6 +713,11 @@ async def interact_publications(
     assert set(normalized.publication_ids) == {
         await publication_for(identity) for identity in normalized.file_ids
     }
+    reused = (await exact.prepare()).require_success()
+    assert reused.prepared_path is None and reused.report["disposition"] == "reused"
+    assert set(reused.publication_ids) == set(normalized.publication_ids)
+    with pytest.raises(WorkflowError, match=r"recipe.run"):
+        await ft.execute("normalize", reused)
     reviewed = await ft.merging(normalized)
     validated = (await reviewed.validate()).report
     assert set(validated["recipe"]["publication_ids"]) == set(normalized.publication_ids)
@@ -753,6 +758,12 @@ async def interact_publications(
         assert job["registration"] == "not_available"
         assert converted.output_refs == (job["work_key"],)
         assert (await ft.open_dataset(converted)).streams_by_key
+        reuse = (await request.prepare()).require_success()
+        assert reuse.prepared_path is None and reuse.output_refs == converted.output_refs
+        with pytest.raises(WorkflowError, match=r"recipe.run"):
+            await ft.execute("convert", reuse)
+        checked = (await request.run()).require_success()
+        assert checked.output_refs == reuse.output_refs
         return job
 
     identity = await convert_publication("USDT")
