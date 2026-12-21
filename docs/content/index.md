@@ -6,6 +6,8 @@ FinThesis turns historical market-data archives into research-ready trade and or
 
 Forge manages the recipes and tracks runs in SQLite. The Rust Engine writes the historical records to Parquet. Open a publication in Python to read Arrow batches or query a selection with Polars.
 
+Use [FinThesis Studio](workflows/studio.md) to review a dataset in your browser, select an interval and open a project notebook in marimo or JupyterLab.
+
 ## Get your first dataset
 
 [Install FinThesis](getting-started/installation.md) and follow the [Quick Start](getting-started/quickstart.md). The included recipe prepares three UTC days of Bybit BTCUSDT trades and L2 depth. Use the [interactive Forge workspace](workflows/forge-tui.md) to run the recipe and inspect the merged publication.

@@ -10,6 +10,7 @@ Keep the database backup and filesystem artifacts together for recovery. Validat
 
 | Symptom | First check | Where to go next |
 | --- | --- | --- |
+| Studio or an editor fails to start | Run `ft studio doctor` in the selected environment | [Studio and editor recovery](../workflows/studio.md#diagnose-and-repair) |
 | Installer reports partial initialization | Check which catalogue, enrichment, or ranking stage failed, then retry the selected initialization command | [Installer results](../getting-started/installation.md#installer-options-and-results) |
 | Registry unavailable or identity rejected | Run `ft database status` with the intended environment | [Connection setup](../getting-started/installation.md#inspect-a-database) |
 | Recipe validates but no raw input is selected | Compare requested scope and interval with local status, origin, and feed | [Raw storage](../workflows/acquisition/managing-acquisitions.md) |

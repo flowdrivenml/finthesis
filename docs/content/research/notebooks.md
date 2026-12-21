@@ -1,6 +1,6 @@
 # Jupyter notebooks
 
-Launch JupyterLab from the [research environment](getting-started.md). Download a notebook, save it inside your FinThesis checkout, and open it with that environment's kernel. The three notebooks in this table use existing data and ask you to select the exact publication or file to read.
+Use JupyterLab for `.ipynb` notebooks. For a new interactive Studio project, see [marimo](marimo.md). Launch JupyterLab from the [research environment](getting-started.md). Download a notebook, save it inside your FinThesis checkout, and open it with that environment's kernel. The three notebooks in this table use existing data and ask you to select the exact publication or file to read.
 
 | Notebook | Existing input | What it demonstrates |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Launch JupyterLab from the [research environment](getting-started.md). Download 
 
 Explore a merged file without a registry, Engine build or exchange download. The example creates temporary Parquet files with synthetic Binance ETHUSDT trades and OKX BTC depth. These records are independent of the Bybit Quick Start.
 
-1. From the checkout, [install the locked Lab dependencies and start JupyterLab](getting-started.md).
+1. From the checkout, [start a checkout-wide JupyterLab](getting-started.md#open-a-checkout-notebook).
 2. Open `docs/content/examples/notebooks/dataset_inspection.ipynb` in the Lab kernel. If downloading separately, save the [dataset inspection notebook](../examples/notebooks/dataset_inspection.ipynb) and [fixture builder](../examples/notebooks/dataset_fixtures.py) together in one directory inside the checkout.
 3. Run the cells in order. The first builds the temporary files. The next cells filter the catalogue and select the Binance trade stream from the combined file.
 
@@ -38,26 +38,50 @@ For integer nanosecond bounds, Decimal256, and projected scans, see [Arrow and P
 ## Open a project
 
 After [creating a project](getting-started.md#start-a-local-research-project),
-run the interactive command with the locked Lab group from the checkout.
+open it in [Studio](../workflows/studio.md) for managed project settings. To run a separate server from the terminal with the standard installation, use
 
 ```bash
-uv run --project forge --locked --no-default-groups --group lab ft research open liquidity
+ft research open liquidity
 ```
 
 This launches JupyterLab on loopback with the selected directory as its
 server root. Use the normal Jupyter authentication flow and keep access
-URLs private. Open `notebooks/exploration.ipynb` and choose the Python 3
-kernel. The generated notebook starts with a Markdown prompt and an
+URLs private. Open `notebooks/exploration.ipynb` and choose **FinThesis Research**. The generated notebook starts with a Markdown prompt and an
 empty code cell. Creation runs no code. If launch fails, the notebook
 remains available to retry in an environment with JupyterLab installed.
 
-The interactive command uses the terminal for the server session.
+The interactive command uses the terminal for the server session. Use `ft research open liquidity --notebook exploration.ipynb` to open that file in the managed environment, or [convert a copy](marimo.md#convert-a-copy) for marimo.
 Use `--json` for non-interactive commands, including [study history and registered results](studies.md).
+
+## Work in FinThesis Research
+
+In Studio, open a project with **Open Lab** or [create a notebook from a selected dataset](../workflows/studio.md#create-and-open-a-notebook). The server starts at the project directory. Verify **FinThesis Research** in the kernel selector. The managed environment includes PyArrow, Polars and Optuna. Notebook trust and explicit cell execution still apply.
+
+Try the editor in a scratch code cell.
+
+```python
+from pathlib import Path
+import math
+
+def scale(value: float, factor: float = 2.0) -> float:
+    """Multiply a measurement by a scale factor."""
+    return value * factor
+
+print(scale(math.pi))
+```
+
+- **Completion and help** — Type `math.` and request completion with Ctrl+Space. Undo the partial expression. Hover over `scale`, request signature help inside the call or use **Go to Definition** on the call to locate its definition. The language server can inspect source before a cell runs. Runtime objects require a live kernel.
+- **Diagnostics and formatting** — The unused `Path` import is deliberate. Inspect the Ruff diagnostic, remove that import and invoke the Ruff formatter from the command palette. Use Ruff import sorting when grouping imports. Check the edited cell before saving. A project can supply its own Ruff configuration.
+- **Debugging** — Enable the debugger, set a breakpoint on the return line and explicitly run the cell. Inspect `value` and `factor`, then continue execution. Restarting a kernel clears its variables. Rerun the reviewed setup cell before reading data again.
+
+Studio keeps Lab settings and workspaces under `~/.local/share/finthesis/lab/`, scoped to the checkout, project identity, registry and storage configuration. Choose a theme in Lab settings and return to the same project to reuse it. A different registry can open with fresh preferences. Keep the private profile directory restricted to your account.
+
+If the kernel, diagnostics or formatter is missing, [check the installation and run a disposable smoke test](../workflows/studio.md#diagnose-and-repair). An import check cannot confirm that browser extensions loaded. Check the language server status in the editing session before relying on its suggestions.
 
 ## Reuse a notebook template
 
 Use the locked [Lab environment](getting-started.md) for import, validation
-and generation. The original `ft research notebook PROJECT NAME` command
+and generation. Without an explicit editor, `ft research notebook PROJECT NAME`
 still creates an empty notebook without Lab dependencies. From the checkout
 with the Forge environment active, preview a built-in notebook for the
 `liquidity` project.
@@ -148,7 +172,7 @@ Discovery accepts up to 256 entries per root and 32 MiB in total.
 
 ## Read a selection from Data
 
-In Forge, select normalized, merged or converted data and choose
+In the terminal workspace, select normalized, merged or converted data and choose
 **Use in Research**. Review the project, Python template, members, file
 coverage and interval before confirming. The displayed observed range
 does not impose a time filter. The requested start is inclusive and

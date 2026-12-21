@@ -81,6 +81,10 @@ for (const theme of ["dark", "light"]) {
       "reference/configuration/normalization-runtime/",
       "concepts/data-model/",
       "workflows/forge-tui/",
+      "workflows/studio/",
+      "research/marimo/",
+      "research/notebooks/",
+      "development/studio/",
     ]) {
       await page.goto(path);
       await expect(page.locator("html")).toHaveClass(new RegExp(theme));

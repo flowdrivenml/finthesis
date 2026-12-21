@@ -2,6 +2,7 @@
 
 - [Installation](installation.md) sets up FinThesis and initializes its market catalogue.
 - [Quick Start](quickstart.md) runs a historical Bybit pipeline and inspects the resulting dataset.
+- [FinThesis Studio](../workflows/studio.md) takes you from a registered publication to a notebook in your browser.
 - [Interactive Workspace](../workflows/forge-tui.md) explains how to run recipes and browse datasets in Forge's terminal interface.
 - [Research in Python](../research/getting-started.md) opens a published dataset and previews its records.
 

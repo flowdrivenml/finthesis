@@ -98,6 +98,8 @@ navigation, refresh, a newer inspection, or a change of project or registry.
 
 ## Supported actions
 
+For the browser controls, verification cases and remaining terminal-only actions, see [Studio parity](studio.md#workspace-parity).
+
 These rows are grouped by shared boundary. Forms expose the supported input
 routes explicitly. The terminal-adapter options of direct CLI commands
 such as per-command `--tui`, `--silent`, and JSON presentation remain CLI
