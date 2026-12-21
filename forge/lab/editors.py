@@ -15,10 +15,14 @@ def _marimo(path: Path) -> bool:
     from forge.lab.projects.templates import read_source
 
     try:
-        tree = ast.parse(read_source(path))
+        return marimo_source(read_source(path))
     except (FinThesisError, OSError, SyntaxError, RecursionError, ValueError):
         return False
 
+
+def marimo_source(source: bytes) -> bool:
+    """Identify a native marimo app without importing Python code."""
+    tree = ast.parse(source)
     imported = False
     app = False
     for node in tree.body:
