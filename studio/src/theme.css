@@ -536,3 +536,11 @@ main > div {
     animation: none !important;
   }
 }
+.notebook-form label {
+  display: grid;
+  gap: 4px;
+}
+.notebook-form input,
+.notebook-form select {
+  width: 100%;
+}

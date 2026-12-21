@@ -1,26 +1,14 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { BookOpen, Check, FlaskConical, X } from "lucide-react";
-import { api, post, type Workspace } from "./api";
+import { post, type Workspace } from "./api";
 import { useLab, LabStatus, NewProject } from "./Projects";
 import type { Selection, Stream } from "./model";
 import { utc } from "./time";
 
-type Parameter = {
-  type: string;
-  required: boolean;
-  default: string | number | boolean | null;
-  allowed: string[];
-  description: string;
-  minimum: number | null;
-  maximum: number | null;
-};
-type Template = {
-  reference: string;
-  parameters: Record<string, Parameter>;
-  dependencies: string[];
-};
+import { type Editor, label, parameters } from "./notebooks";
+import { NotebookFields, useDraft } from "./NotebookFields";
 type Review = Pick<Selection, "start" | "end" | "time_field"> & {
   digest: string;
   project: string;
@@ -34,49 +22,32 @@ type Review = Pick<Selection, "start" | "end" | "time_field"> & {
   environment: string;
   registry: string;
 };
-type Props = { workspace: Workspace; selection: Selection; stream: Stream };
+type Props = {
+  workspace: Workspace;
+  selection: Selection;
+  stream: Stream;
+  streams: Stream[];
+};
 
-function Wizard({ workspace, selection, stream }: Props) {
+function Wizard({ workspace, selection, stream, streams }: Props) {
   const { project, select, projects } = workspace;
   const client = useQueryClient();
-  const [reference, setReference] = useState("");
-  const [name, setName] = useState("");
-  const [params, change] = useState<Record<string, string>>({});
-  const templates = useQuery({
-    queryKey: ["templates", project],
-    enabled: !!project,
-    queryFn: ({ signal }) =>
-      api<Template[]>("/projects/" + project + "/templates", signal),
-  });
-  const list = templates.data ?? [];
-  const template =
-    list.find((t) => t.reference === reference) ??
-    list.find((t) => t.reference.includes("exploration")) ??
-    list[0];
-  const lab = useLab(project);
+  const [additional, include] = useState<string[]>([]);
+  const [editor, setEditor] = useState<Editor>("marimo");
+  const draft = useDraft(project, editor);
+  const { name, params, template, templates } = draft;
+  const lab = useLab(project, editor);
   const preview = useMutation({
     mutationFn: async () => {
       if (!template) throw new Error("Choose a valid template.");
-      const parameters: Record<string, number | string | boolean> = {};
-      for (const [key, value] of Object.entries(params)) {
-        const kind = template.parameters[key].type;
-        if (!value) continue;
-        if (kind === "integer" || kind === "float") {
-          const parsed = Number(value);
-          if (
-            !Number.isFinite(parsed) ||
-            (kind === "integer" && !Number.isSafeInteger(parsed))
-          )
-            throw new Error("Check numeric parameter " + key);
-          parameters[key] = parsed;
-        } else parameters[key] = kind === "boolean" ? value === "true" : value;
-      }
       const body = {
         ...selection,
+        ...(additional.length ? { additional_streams: additional } : {}),
         project,
         name,
         template: template.reference,
-        parameters,
+        editor,
+        parameters: parameters(template, params),
       };
       return {
         body,
@@ -100,8 +71,7 @@ function Wizard({ workspace, selection, stream }: Props) {
   const reviewed = plan?.review;
   function choose(id: string) {
     select(id);
-    setReference("");
-    change({});
+    draft.reset();
   }
   return (
     <>
@@ -137,7 +107,7 @@ function Wizard({ workspace, selection, stream }: Props) {
           <code>{confirm.data.destination}</code>
           <LabStatus lab={lab} />
           <p>
-            Run the setup cell in JupyterLab to reopen the reviewed data.
+            Run the setup in {label[editor]} to reopen the reviewed data.
             Opening a notebook does not execute its cells.
           </p>
           <button
@@ -158,7 +128,8 @@ function Wizard({ workspace, selection, stream }: Props) {
               Environment: reviewed.environment,
               Registry: reviewed.registry,
               Destination: reviewed.destination,
-              Kernel: reviewed.kernel,
+              Editor: label[editor],
+              Runtime: reviewed.kernel,
               Template: reviewed.template,
               Dependencies: reviewed.dependencies.join(", ") || "None declared",
               Parameters: JSON.stringify(reviewed.parameters),
@@ -179,7 +150,7 @@ function Wizard({ workspace, selection, stream }: Props) {
             className="primary"
             onClick={() => confirm.mutate(true)}
           >
-            Create &amp; open in JupyterLab
+            Create &amp; open in {label[editor]}
           </button>
           <div className="between">
             <button
@@ -201,6 +172,34 @@ function Wizard({ workspace, selection, stream }: Props) {
         </>
       ) : (
         <>
+          {streams.length > 1 && (
+            <details>
+              <summary>
+                Include additional streams · {additional.length} selected
+              </summary>
+              <p className="muted">
+                The same applied bounds and clock will be used for each stream.
+              </p>
+              {streams
+                .filter((s) => s.key !== stream.key)
+                .map((s) => (
+                  <label key={s.key} className="row">
+                    <input
+                      type="checkbox"
+                      checked={additional.includes(s.key)}
+                      onChange={(e) =>
+                        include(
+                          e.target.checked
+                            ? [...additional, s.key]
+                            : additional.filter((k) => k !== s.key),
+                        )
+                      }
+                    />
+                    {s.stream_id} · {s.kind}
+                  </label>
+                ))}
+            </details>
+          )}
           <label>
             Research project
             <select value={project} onChange={(e) => choose(e.target.value)}>
@@ -224,70 +223,7 @@ function Wizard({ workspace, selection, stream }: Props) {
               preview.mutate();
             }}
           >
-            <label>
-              Python template
-              <select
-                disabled={!project}
-                value={template?.reference ?? ""}
-                onChange={(e) => {
-                  setReference(e.target.value);
-                  change({});
-                }}
-              >
-                {list.map((t) => (
-                  <option key={t.reference}>{t.reference}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Notebook name
-              <input
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,95}"
-                placeholder="liquidity"
-              />
-            </label>
-            {Object.entries(template?.parameters ?? {}).map(([key, p]) => {
-              const props = {
-                value: params[key] ?? "",
-                required: p.required && p.default === null,
-                onChange: (
-                  e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-                ) => change({ ...params, [key]: e.target.value }),
-              };
-              return (
-                <label key={key}>
-                  {key} · {p.type}
-                  {p.type === "boolean" || p.allowed.length ? (
-                    <select {...props}>
-                      <option value="">{String(p.default ?? "Select")}</option>
-                      {(p.type === "boolean"
-                        ? ["true", "false"]
-                        : p.allowed
-                      ).map((v) => (
-                        <option key={v}>{v}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      {...props}
-                      type={
-                        ["integer", "float"].includes(p.type)
-                          ? "number"
-                          : "text"
-                      }
-                      step={p.type === "integer" ? 1 : "any"}
-                      min={p.minimum ?? undefined}
-                      max={p.maximum ?? undefined}
-                      placeholder={String(p.default ?? "")}
-                    />
-                  )}
-                  {p.description && <small>{p.description}</small>}
-                </label>
-              );
-            })}
+            <NotebookFields editor={editor} choose={setEditor} draft={draft} />
             {preview.error && <p role="alert">{preview.error.message}</p>}
             <button
               disabled={!template || !name || preview.isPending}

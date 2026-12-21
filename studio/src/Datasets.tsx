@@ -45,7 +45,7 @@ function description(r: Row) {
     .filter(Boolean)
     .join(" · ");
 }
-function saved<T>(key: string, initial: T): [T, (v: T) => void] {
+function useSaved<T>(key: string, initial: T): [T, (v: T) => void] {
   const [value, set] = useState<T>(
     () => JSON.parse(sessionStorage.getItem(key) ?? "null") ?? initial,
   );
@@ -72,12 +72,12 @@ function Explorer({
   scope: string;
 }) {
   const { row, streams } = detail;
-  const [stream, choose] = saved(scope + "stream", "");
+  const [stream, choose] = useSaved(scope + "stream", "");
   const selected =
     streams.find((s) => s.key === stream) ??
     (streams.length === 1 ? streams[0] : undefined);
-  const [applied, apply] = saved(scope + "bounds", empty);
-  const [tab, view] = saved(scope + "tab", "Preview");
+  const [applied, apply] = useSaved(scope + "bounds", empty);
+  const [tab, view] = useSaved(scope + "tab", "Preview");
   const request = { key: row.key, stream: selected?.key ?? "", ...applied };
   const preview = useQuery({
     queryKey: ["datasets", scope, "preview", request],
@@ -114,6 +114,7 @@ function Explorer({
             workspace={workspace}
             selection={request}
             stream={selected}
+            streams={streams}
           />
         ) : (
           <button className="primary" disabled>
@@ -233,6 +234,14 @@ function Explorer({
   );
 }
 export default function Datasets(workspace: Workspace) {
+  return (
+    <Inventory
+      key={location.pathname.split("/")[2] ?? "Merged"}
+      workspace={workspace}
+    />
+  );
+}
+function Inventory({ workspace }: { workspace: Workspace }) {
   const { navigate, context } = workspace;
   const [, , section, key] = location.pathname.split("/");
   const stage = stages.find((s) => s === section) ?? "Merged";
@@ -244,12 +253,12 @@ export default function Datasets(workspace: Workspace) {
     ":" +
     stage +
     ":";
-  const [filters, setFilters] = saved<Record<string, string>>(
+  const [filters, setFilters] = useSaved<Record<string, string>>(
     scope + "filters",
     {},
   );
-  const [offset, setOffset] = saved(scope + "offset", 0);
-  const [width, resize] = saved("explorer-width", 254);
+  const [offset, setOffset] = useSaved(scope + "offset", 0);
+  const [width, resize] = useSaved("explorer-width", 254);
   const [error, warn] = useState("");
   const [expanded, expand] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);

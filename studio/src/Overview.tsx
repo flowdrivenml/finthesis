@@ -75,7 +75,11 @@ export default function Overview({
     refetchInterval: 5000,
   });
   const active = tasks.data?.operations.filter((t) => t.active);
-  const empty = summary.data?.with_history === "0";
+  const empty =
+    summary.data?.with_history === "0" &&
+    Object.values(summary.data.storage).every(
+      ([size, unknown]) => size === "0" && unknown === "0",
+    );
   return (
     <div className="stack">
       <div className="between">
@@ -115,7 +119,9 @@ export default function Overview({
               >
                 {empty
                   ? "Every thesis begins with data."
-                  : summary.data.with_history + " instruments with history"}
+                  : summary.data.with_history === "0"
+                    ? "Explore registered datasets"
+                    : summary.data.with_history + " instruments with history"}
               </h2>
             </div>
             {empty ? (

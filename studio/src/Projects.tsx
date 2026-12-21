@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, ExternalLink, FolderPlus, Square } from "lucide-react";
 import { api, post, type Project, type Workspace } from "./api";
 
+import { editorFor, label, type Editor, parameters } from "./notebooks";
+import { NotebookFields, useDraft } from "./NotebookFields";
 type Lab = {
   state: "stopped" | "starting" | "ready" | "failed" | "stopping";
   project_id: string;
@@ -10,28 +12,56 @@ type Lab = {
   url: string | null;
   instance: string | null;
 };
-export function useLab(project: string) {
+export function useLab(
+  project: string,
+  editor: Editor = "jupyter",
+  notebook?: string,
+) {
   const client = useQueryClient();
-  const prefix = "/projects/" + encodeURIComponent(project) + "/lab/";
-  const key = ["lab", project];
+  const prefix =
+    "/projects/" +
+    encodeURIComponent(project) +
+    (editor === "marimo" ? "/marimo/" : "/lab/");
+  const key = ["lab", project, editor, notebook];
   const status = useQuery({
     queryKey: key,
     enabled: !!project,
-    queryFn: ({ signal }) => api<Lab>(prefix + "status", signal),
+    queryFn: ({ signal }) =>
+      api<Lab>(
+        prefix +
+          "status" +
+          (notebook ? "?notebook=" + encodeURIComponent(notebook) : ""),
+        signal,
+      ),
     refetchInterval: 5000,
   });
   const launch = useMutation({
     mutationFn: (notebook?: string) => post<Lab>(prefix + "open", { notebook }),
-    onSuccess: (value) => client.setQueryData(key, value),
+    onSuccess: (value, path) => {
+      client.setQueryData(key, value);
+      void client.invalidateQueries({ queryKey: ["sessions", project] });
+      if (path && value.state === "ready") {
+        const k = "recent:" + project;
+        const recent: string[] = JSON.parse(sessionStorage.getItem(k) ?? "[]");
+        sessionStorage.setItem(
+          k,
+          JSON.stringify(
+            [path, ...recent.filter((item) => item !== path)].slice(0, 8),
+          ),
+        );
+      }
+    },
   });
   const stop = useMutation({
-    mutationFn: () => post<Lab>(prefix + "stop", { confirm: true }),
+    mutationFn: () => post<Lab>(prefix + "stop", { confirm: true, notebook }),
     onSuccess: (value) => {
       launch.reset();
       client.setQueryData(key, value);
+      void client.invalidateQueries({ queryKey: ["sessions", project] });
     },
   });
   return {
+    editor,
     state: launch.isPending
       ? "starting"
       : stop.isPending
@@ -49,7 +79,7 @@ export function LabStatus({ lab }: { lab: ReturnType<typeof useLab> }) {
   return (
     <div className="grid gap-2">
       <div className="row">
-        <strong>JupyterLab</strong>
+        <strong>{label[lab.editor]}</strong>
         <span
           className="capitalize"
           style={{
@@ -74,7 +104,7 @@ export function LabStatus({ lab }: { lab: ReturnType<typeof useLab> }) {
           target="_blank"
           rel="noreferrer"
         >
-          Go to authenticated Lab ↗
+          Return to {label[lab.editor]} ↗
         </a>
       )}
     </div>
@@ -123,18 +153,185 @@ function ProjectDetail({
   navigate: Workspace["navigate"];
 }) {
   const lab = useLab(project.id);
+  const marimo = useLab(project.id, "marimo");
+  const sessions = useQuery({
+    queryKey: ["sessions", project.id],
+    queryFn: ({ signal }) =>
+      api<(Lab & { notebook: string })[]>(
+        "/projects/" + project.id + "/marimo/sessions",
+        signal,
+      ),
+    refetchInterval: 5000,
+  });
+  const terminate = useMutation({
+    mutationFn: (notebook: string) =>
+      post<Lab>("/projects/" + project.id + "/marimo/stop", {
+        notebook,
+        confirm: true,
+      }),
+    onSuccess: () => sessions.refetch(),
+  });
+
+  const [search, filter] = useState("");
+  const [editor, setEditor] = useState<Editor>("marimo");
+  const [creating, show] = useState(false);
+  const draft = useDraft(project.id, editor, true);
+  const client = useQueryClient();
+  const recent: string[] = JSON.parse(
+    sessionStorage.getItem("recent:" + project.id) ?? "[]",
+  );
+  const create = useMutation({
+    mutationFn: async () => {
+      if (!draft.template) throw new Error("Choose a notebook template.");
+      return post<{ notebook: string }>(
+        "/projects/" + project.id + "/notebooks",
+        {
+          editor,
+          name: draft.name,
+          template: draft.template.reference,
+          parameters: parameters(draft.template, draft.params),
+        },
+      );
+    },
+    async onSuccess() {
+      await client.invalidateQueries({ queryKey: ["projects"] });
+      draft.setName("");
+      draft.reset();
+      show(false);
+      filter("");
+    },
+  });
+  function opened(file: string) {
+    if (editorFor(file) === "marimo") {
+      marimo.launch.mutate(file);
+    } else lab.launch.mutate(file);
+  }
+  function start(next: Editor) {
+    setEditor(next);
+    draft.reset();
+    create.reset();
+    show(true);
+  }
+  const files = project.notebooks.filter((name) =>
+    name.toLowerCase().includes(search.toLowerCase()),
+  );
+
   return (
     <section className="panel pad stack">
       <div>
         <h2>{project.name}</h2>
         <code className="muted">{project.id}</code>
       </div>
+      <div className="row">
+        <button className="primary" onClick={() => start("marimo")}>
+          New marimo notebook
+        </button>
+        <button onClick={() => start("jupyter")}>New Jupyter notebook</button>
+        <button onClick={() => navigate("/datasets")}>
+          Choose data for research
+        </button>
+      </div>
+      {creating && (
+        <form
+          className="panel pad stack notebook-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            create.mutate();
+          }}
+        >
+          <h3>New notebook · {label[editor]}</h3>
+          <p className="muted">
+            Standalone notebooks have no reviewed data attached. For exact data
+            inputs, choose Use in Research in Datasets.
+          </p>
+          <NotebookFields editor={editor} choose={setEditor} draft={draft} />
+          {(create.error || draft.templates.error) && (
+            <p role="alert">
+              {create.error?.message ?? draft.templates.error?.message}
+            </p>
+          )}
+          <div className="row">
+            <button
+              className="primary"
+              disabled={!draft.name || !draft.template || create.isPending}
+            >
+              Create notebook
+            </button>
+            <button type="button" onClick={() => show(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {create.data && (
+        <div className="between">
+          <strong>Created {create.data.notebook}</strong>
+          <button onClick={() => opened(create.data.notebook)}>
+            Open existing notebook
+          </button>
+        </div>
+      )}
       <div className="between">
+        <h2>Notebook sessions</h2>
+        <button onClick={() => navigate("/diagnostics")}>
+          Environment diagnostics
+        </button>
+      </div>
+      {(sessions.error || terminate.error) && (
+        <p role="alert">
+          {sessions.error?.message ?? terminate.error?.message}
+        </p>
+      )}
+      {marimo.error && <p role="alert">{marimo.error.message}</p>}
+      {!sessions.data?.length && (
+        <p className="muted">
+          {marimo.busy
+            ? "Starting marimo…"
+            : sessions.isLoading
+              ? "Checking sessions…"
+              : sessions.error
+                ? "marimo session state unavailable"
+                : "No active marimo sessions."}
+        </p>
+      )}
+      {sessions.data?.map((s) => (
+        <div key={s.notebook} className="panel pad between">
+          <div>
+            <strong>marimo · {s.state}</strong>
+            <p className="mono">
+              {s.notebook} · {s.instance}
+            </p>
+            <p className="muted">{s.message}</p>
+          </div>
+          <div className="row">
+            <button onClick={() => opened(s.notebook)} disabled={marimo.busy}>
+              Reopen
+            </button>
+            <button
+              className="danger"
+              disabled={terminate.isPending}
+              onClick={() => {
+                if (
+                  confirm(
+                    "Stop marimo for " +
+                      s.notebook +
+                      "? Save work first. In-memory state will be lost.",
+                  )
+                )
+                  terminate.mutate(s.notebook);
+              }}
+            >
+              Stop marimo
+            </button>
+          </div>
+        </div>
+      ))}
+      <div className="between panel pad">
         <LabStatus lab={lab} />
         <div className="row">
           <button
-            onClick={() => lab.launch.mutate(undefined)}
             disabled={lab.busy}
+            onClick={() => lab.launch.mutate(undefined)}
           >
             <ExternalLink />
             {lab.state === "failed" ? "Retry Lab" : "Open Lab"}
@@ -146,7 +343,7 @@ function ProjectDetail({
               onClick={() => {
                 if (
                   confirm(
-                    "Stop this project’s managed Lab and its kernels? Save all edits first. In-memory variables will be lost.",
+                    "Stop this project's JupyterLab server? Save edits first. In-memory variables and kernel state will be lost.",
                   )
                 )
                   lab.stop.mutate();
@@ -158,24 +355,48 @@ function ProjectDetail({
           )}
         </div>
       </div>
+      {!!recent.length && (
+        <div className="row">
+          <strong>Recent notebooks</strong>
+          {recent
+            .filter((n) => project.notebooks.includes(n))
+            .map((n) => (
+              <button
+                key={n}
+                disabled={lab.busy || marimo.busy}
+                onClick={() => opened(n)}
+              >
+                {n.split("/").pop()}
+              </button>
+            ))}
+        </div>
+      )}
       <div className="between">
-        <h2>Notebooks</h2>
-        <button className="primary" onClick={() => navigate("/datasets")}>
-          Choose data for research
-        </button>
+        <h2>Open existing notebook</h2>
+        <input
+          placeholder="Search notebooks"
+          type="search"
+          aria-label="Search notebooks"
+          value={search}
+          onChange={(e) => filter(e.target.value)}
+        />
       </div>
-      {!project.notebooks.length && (
+      {!files.length && (
         <p className="muted">
-          Select an exact dataset stream and choose Use in Research to create a
-          notebook here.
+          {search
+            ? "No matching notebooks."
+            : "Create a notebook or bind a reviewed stream from Datasets."}
         </p>
       )}
-      {project.notebooks.map((path) => (
-        <div key={path} className="between">
-          <span className="mono">{path}</span>
-          <button disabled={lab.busy} onClick={() => lab.launch.mutate(path)}>
+      {files.map((file) => (
+        <div className="between" key={file}>
+          <span className="mono">{file}</span>
+          <button
+            disabled={lab.busy || marimo.busy}
+            onClick={() => opened(file)}
+          >
             <BookOpen />
-            Open in JupyterLab
+            Open in {label[editorFor(file)]}
           </button>
         </div>
       ))}
@@ -224,7 +445,7 @@ export default function Projects({
           <p className="panel pad">
             {route
               ? "The selected project is unavailable."
-              : "Create or select a project to inspect notebooks and manage its JupyterLab server."}
+              : "Create or select a project to inspect notebooks and manage editor sessions."}
           </p>
         )}
       </div>

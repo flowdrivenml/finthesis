@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "./api";
+import { type Template, type Editor } from "./notebooks";
+export function useDraft(project: string, editor: Editor, blank = false) {
+  const [reference, setReference] = useState("");
+  const [name, setName] = useState("");
+  const [params, change] = useState<Record<string, string>>({});
+  const templates = useQuery({
+    queryKey: ["templates", project, editor],
+    enabled: !!project,
+    queryFn: ({ signal }) =>
+      api<Template[]>(
+        "/projects/" + project + "/templates?editor=" + editor,
+        signal,
+      ),
+  });
+  const list = templates.data ?? [];
+  const template =
+    list.find((t) => t.reference === reference) ??
+    list.find((t) => t.reference.includes(blank ? "blank" : "exploration")) ??
+    list[0];
+
+  function reset() {
+    setReference("");
+    change({});
+  }
+  return {
+    template,
+    templates,
+    list,
+    name,
+    setName,
+    params,
+    change,
+    setReference,
+    reset,
+  };
+}
+export function NotebookFields({
+  draft,
+  editor,
+  choose,
+}: {
+  draft: ReturnType<typeof useDraft>;
+  editor: Editor;
+  choose: (value: Editor) => void;
+}) {
+  const { template, list, name, setName, params, change, setReference } = draft;
+  const project = draft.templates.isEnabled;
+  return (
+    <>
+      <label>
+        Notebook environment
+        <select
+          value={editor}
+          onChange={(e) => {
+            draft.reset();
+            choose(e.target.value as Editor);
+          }}
+        >
+          <option value="marimo">marimo · recommended (.py)</option>
+          <option value="jupyter">JupyterLab (.ipynb)</option>
+        </select>
+      </label>
+      <label>
+        Python template
+        <select
+          disabled={!project}
+          value={template?.reference ?? ""}
+          onChange={(e) => {
+            setReference(e.target.value);
+            change({});
+          }}
+        >
+          {list.map((t) => (
+            <option key={t.reference}>{t.reference}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Notebook name
+        <input
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,95}"
+          placeholder="liquidity"
+        />
+      </label>
+      {Object.entries(template?.parameters ?? {}).map(([key, p]) => {
+        const props = {
+          value: params[key] ?? "",
+          required: p.required && p.default === null,
+          onChange: (
+            e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+          ) => change({ ...params, [key]: e.target.value }),
+        };
+        return (
+          <label key={key}>
+            {key} · {p.type}
+            {p.type === "boolean" || p.allowed.length ? (
+              <select {...props}>
+                <option value="">{String(p.default ?? "Select")}</option>
+                {(p.type === "boolean" ? ["true", "false"] : p.allowed).map(
+                  (v) => (
+                    <option key={v}>{v}</option>
+                  ),
+                )}
+              </select>
+            ) : (
+              <input
+                {...props}
+                type={["integer", "float"].includes(p.type) ? "number" : "text"}
+                step={p.type === "integer" ? 1 : "any"}
+                min={p.minimum ?? undefined}
+                max={p.maximum ?? undefined}
+                placeholder={String(p.default ?? "")}
+              />
+            )}
+            {p.description && <small>{p.description}</small>}
+          </label>
+        );
+      })}
+
+      {template?.dependencies.length ? (
+        <p className="muted text-sm">
+          Requires {template.dependencies.join(", ")}
+        </p>
+      ) : null}
+    </>
+  );
+}
