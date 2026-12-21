@@ -25,6 +25,7 @@ from forge.lab.research import (
     open_source,
     select_rows,
 )
+from forge.shared.compatibility import INSTRUMENT_NAMESPACE
 from forge.shared.paths import ProjectPaths
 
 
@@ -53,9 +54,13 @@ class Group(Request):
         )
         if m.source.file_id:
             location += " files " + ", ".join(str(x.source.file_id) for x in self.members)
-        instrument = (
-            f" {r.instrument_namespace} #{r.instrument_id}" if r.instrument_id is not None else ""
+        # Keep the original storage namespace in the reviewed payload and fingerprints.
+        namespace = (
+            "FinThesis instrument"
+            if r.instrument_namespace == INSTRUMENT_NAMESPACE
+            else r.instrument_namespace
         )
+        instrument = f" {namespace} #{r.instrument_id}" if r.instrument_id is not None else ""
         fingerprint = f" {r.fingerprint}" if r.fingerprint else ""
         return f"{location} · {m.exchange}{instrument} · {r.stream_id} ({r.kind}){fingerprint}"
 

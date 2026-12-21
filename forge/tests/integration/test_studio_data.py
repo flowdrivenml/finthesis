@@ -98,6 +98,7 @@ async def test_review_and_confirm_once(
         }
         endpoint = "/research/selections/"
         preview = (await client.post(endpoint + "preview", json=request)).raise_for_status().json()
+        assert "FinThesis instrument #9007199254741002" in preview["inputs"][0]
         notebook = root / preview["destination"]
         assert not notebook.exists()
         assert (
