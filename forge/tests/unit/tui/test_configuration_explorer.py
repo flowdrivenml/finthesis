@@ -76,13 +76,34 @@ def workspace(tmp_path: Path) -> ApplicationContext:
 @pytest.fixture
 def managed(workspace: ApplicationContext) -> ApplicationContext:
     paths = workspace.paths
-    for source, destination in (
-        (ROOT / ".bin", paths.bin_dir),
-        (ROOT / "data" / ".config" / "engine", paths.engine_config_dir),
-    ):
-        if not source.is_dir():
-            pytest.skip(f"Managed Engine fixtures unavailable: {source}")
-        shutil.copytree(source, destination, ignore=shutil.ignore_patterns("normalize"))
+    binaries = ROOT / ".bin"
+    if not binaries.is_dir():
+        pytest.skip(f"Managed Engine fixtures unavailable: {binaries}")
+    shutil.copytree(binaries, paths.bin_dir, ignore=shutil.ignore_patterns("normalize"))
+    # Use versioned fixtures only. A user's runtime files may contain private
+    # paths, different limits or no threshold for the degrade policy.
+    paths.engine_config_dir.mkdir(parents=True)
+    templates = ROOT / "scripts/install/runtime"
+    shutil.copyfile(
+        ROOT / "engine/src/shared/historical/config/fixtures/runtime.toml",
+        paths.runtime_config("normalize"),
+    )
+    shutil.copyfile(templates / "pipeline.toml", paths.runtime_config("pipeline"))
+    shutil.copyfile(templates / "publication.toml", paths.runtime_config("convert"))
+    # The first edit must violate the row-group bound before the second fixes it.
+    paths.runtime_config("merge").write_text(
+        """schema_version = 1
+
+[resources]
+workers = 2
+memory_limit_mb = 2048
+
+[parquet]
+row_group_target_mb = 256
+file_target_mb = 512
+compression_level = 3 # ZSTD
+"""
+    )
     return workspace
 
 
