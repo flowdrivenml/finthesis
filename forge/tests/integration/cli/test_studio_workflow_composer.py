@@ -1,7 +1,10 @@
 """Studio-to-workflow bindings use real, disposable registry and project identities."""
 
 import ast
+import asyncio
 import json
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -15,9 +18,11 @@ from fastapi import FastAPI
 
 from forge.lab import editors, projects
 from forge.orchestration.registry import begin
+from forge.shared.database import connection
+from forge.shared.database.migrations import migrate_database
 from forge.shared.identity import RunOperation
 from forge.startup.context import ApplicationContext, build_context
-from forge.studio import imports, operations
+from forge.studio import imports, lab_profile, marimo_profile, operations
 from forge.studio.operation_recipes import TEMPLATES
 
 pytestmark = [pytest.mark.integration, pytest.mark.database, pytest.mark.asyncio]
@@ -121,7 +126,7 @@ async def test_cross_market_selection(client: httpx.AsyncClient) -> None:
 async def test_reproduction(
     client: httpx.AsyncClient, context: ApplicationContext, editor: str
 ) -> None:
-    saved = await save(client)
+    saved = {**await save(client), "options": {"action": "run"}}
     preview = (await client.post("/recipe-library/python", json=saved)).raise_for_status().json()
     code = preview["code"]
     assert "recipe.run(" not in code and preview["registry"] in code
@@ -204,3 +209,96 @@ async def test_prepared_run_pins_evidence(
     assert (
         await client.post("/workflows/confirm", json={"review": review["review"]})
     ).status_code == 409
+
+
+@pytest.mark.parametrize("editor", ["marimo", "jupyter"])
+async def test_generated_validation_is_executable(
+    client: httpx.AsyncClient,
+    context: ApplicationContext,
+    editor: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pytest.importorskip("marimo" if editor == "marimo" else "nbclient")
+    saved = await save(client)
+
+    # The kernel is a separate process, so place the disposable SQLite file
+    # at its usual location inside the temporary checkout for both callers.
+    def test_directory(root: Path | None) -> Path:
+        return context.paths.root / "data/database"
+
+    monkeypatch.setattr(connection, "registry_directory", test_directory)
+    await asyncio.to_thread(migrate_database, project_root=context.paths.root, testing=True)
+    project = projects.initialize(context.paths, "review")
+    data = {**saved, "options": {"action": "validate"}}
+    preview = (await client.post("/recipe-library/python", json=data)).raise_for_status().json()
+    assert preview["plan"] == "recipe.validate()" and preview["run"] == ""
+    identity = preview["registry"]
+    body = {
+        **data,
+        "editor": editor,
+        "notebook": "review",
+        "project": project.id,
+        "registry": identity,
+    }
+    created = (await client.post("/recipe-library/notebook", json=body)).raise_for_status().json()
+    path = project.directory / created["notebook"]
+    text = path.read_text()
+    assert "recipe.run(" not in text and "recipe.plan(" not in text
+    directory = context.paths.root / "private" / "runtime"
+    directory.mkdir(parents=True)
+    if editor == "marimo":
+        env = marimo_profile.configure(context, project, identity, directory)
+        program = """
+import sys, runpy
+from types import SimpleNamespace
+app=runpy.run_path(sys.argv[1])["app"]
+_, initial=app.run()
+assert "result" not in initial
+_, reviewed=app.run(defs={"review":SimpleNamespace(value=True)})
+assert reviewed["result"].status=="valid"
+"""
+    else:
+        env = lab_profile.environment(context, project, identity, directory)
+        program = """
+import sys, nbformat
+from nbclient.client import execute
+book = nbformat.read(sys.argv[1], as_version=4)
+nbformat.validate(book)
+book.cells.append(nbformat.v4.new_code_cell("assert result.status == 'valid'"))
+execute(book,kernel_name="finthesis-research",timeout=30)
+"""
+    env["HOME"] = str(context.paths.root)
+    await asyncio.to_thread(
+        subprocess.run,
+        [sys.executable, "-c", program, str(path)],
+        cwd=project.directory,
+        env=env,
+        check=True,
+        timeout=60,
+    )
+    assert (await client.get("/runs")).json()["runs"] == []
+
+
+async def test_requested_actions_are_preserved(client: httpx.AsyncClient) -> None:
+    saved = await save(client)
+    for options, plan, run in (
+        ({"action": "validate"}, "recipe.validate()", ""),
+        ({"action": "plan"}, "recipe.plan()", ""),
+        (
+            {"action": "run", "stop_after_prepare": True},
+            "recipe.plan()",
+            'recipe.run(stop_after="normalize.prepare")',
+        ),
+    ):
+        result = (
+            (await client.post("/recipe-library/python", json={**saved, "options": options}))
+            .raise_for_status()
+            .json()
+        )
+        assert (result["plan"], result["run"]) == (plan, run)
+    assert (
+        await client.post(
+            "/recipe-library/python",
+            json={**saved, "options": {"action": "validate", "stop_after_prepare": True}},
+        )
+    ).status_code == 422

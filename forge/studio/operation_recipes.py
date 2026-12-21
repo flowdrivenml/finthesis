@@ -184,6 +184,7 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                         "path_policy",
                         "timeline_ordering",
                         "reference_publication_id",
+                        "registry_publication_id",
                         "ranking_snapshot",
                         "temporal_policy",
                         "feed",

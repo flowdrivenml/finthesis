@@ -4,10 +4,12 @@ import json
 import os
 from contextlib import ExitStack
 from textwrap import indent
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from forge.application.actions import WORKFLOW_CONTROLS
 from forge.historical.archives.storage.files import disk
 from forge.lab import projects
 from forge.lab.editors import Editor
@@ -18,7 +20,85 @@ from forge.studio import operation_recipes as recipes
 from forge.studio.workflow_library import Name, Saved, checked
 
 
-class Notebook(Saved):
+class Options(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    action: Literal[
+        "validate",
+        "plan",
+        "map",
+        "download",
+        "prepare",
+        "run",
+        "resume",
+        "register",
+        "execute",
+        "inspect",
+    ]
+    stop_after_prepare: bool = False
+    verify_local: bool = False
+    refresh: bool = False
+    allow_partial: bool = False
+    dry_run: bool = False
+    limit: int | None = Field(default=None, ge=1, le=10000)
+    rate: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+
+    def validate_for(self, family: recipes.Family) -> None:
+        action = self.action
+        if self.stop_after_prepare and (family, action) != ("pipeline", "run"):
+            raise HTTPException(422, "Stop after preparation applies only to a pipeline run.")
+        if self.verify_local and (family, action) != ("acquisition", "plan"):
+            raise HTTPException(422, "Local verification requires an acquisition plan.")
+        if self.refresh and (family != "acquisition" or action not in ("map", "download")):
+            raise HTTPException(422, "Refresh requires acquisition mapping or download.")
+        if self.limit is not None and (family, action) != ("acquisition", "plan"):
+            raise HTTPException(422, "Set a result limit when planning acquisition.")
+        if self.rate is not None and (family != "acquisition" or action not in ("map", "download")):
+            raise HTTPException(422, "Set requests per second when mapping or downloading.")
+        if self.allow_partial and (family != "normalize" or action not in ("run", "execute")):
+            raise HTTPException(
+                422, "Partial registration applies only to normalization execution."
+            )
+        if self.dry_run and (
+            family not in {"normalize", "merge", "convert"} or action != "prepare"
+        ):
+            raise HTTPException(422, "Preview applies only to preparation.")
+
+    def calls(self, family: recipes.Family) -> dict[str, str]:
+        self.validate_for(family)
+        if self.action not in WORKFLOW_CONTROLS[recipes.FAMILIES[family][1]]:
+            raise HTTPException(422, "Choose an action on a saved recipe.")
+        plan: list[str] = []
+        execution: list[str] = []
+        if self.verify_local:
+            plan.append("verify_local=True")
+        if self.limit is not None:
+            plan.append(f"limit={self.limit}")
+        if self.stop_after_prepare:
+            execution.append('stop_after="normalize.prepare"')
+        if self.allow_partial:
+            execution.append("allow_partial=True")
+        if self.refresh:
+            execution.append("refresh=True")
+        if self.rate is not None:
+            execution.append(f"requests_per_second={self.rate!r}")
+        planning = "recipe.plan(" + ", ".join(plan) + ")"
+        if self.action in {"run", "download"}:
+            return {"plan": planning, "run": "recipe.run(" + ", ".join(execution) + ")"}
+        method = {
+            "validate": "recipe.validate()",
+            "inspect": "recipe.inspect()",
+            "map": "recipe.map(" + ", ".join(execution) + ")",
+            "prepare": planning if self.dry_run else "recipe.prepare()",
+            "plan": planning,
+        }
+        return {"plan": method[self.action], "run": ""}
+
+
+class Export(Saved):
+    options: Options
+
+
+class WorkflowNotebook(Export):
     project: str = Field(pattern=r"^[a-f0-9-]{36}$")
     editor: Editor
     notebook: Name
@@ -26,7 +106,7 @@ class Notebook(Saved):
 
 
 def setup(context: ApplicationContext, body: Saved, registry: str) -> str:
-    from forge.workflows.models import recipe_python
+    from forge.workflows import recipe_python
 
     text = checked(context, body).submitted.decode()
     recipes.validate_edit(body.family, text)
@@ -35,7 +115,30 @@ def setup(context: ApplicationContext, body: Saved, registry: str) -> str:
     ).rstrip()
 
 
-def marimo(code: str) -> str:
+def marimo(code: str, plan: str, run: str) -> str:
+    action = plan.split("(")[0].split(".")[-1].capitalize()
+    output = "plan" if run else "result"
+    execution = (
+        f"""
+@app.cell
+def _(mo, plan):
+    mo.stop(plan is None)
+    execute = mo.ui.run_button(label="Run reviewed workflow")
+    execute
+    return (execute,)
+
+
+@app.cell
+async def _(execute, mo, recipe):
+    mo.stop(not execute.value)
+    result = await {run}
+    result
+    return (result,)
+
+"""
+        if run
+        else ""
+    )
     return f'''import marimo
 
 __generated_with = "0.26.1"
@@ -68,7 +171,7 @@ def _():
 
 @app.cell
 def _(mo, recipe):
-    review = mo.ui.run_button(label="Plan workflow")
+    review = mo.ui.run_button(label="{action} " + recipe.name)
     review
     return (review,)
 
@@ -76,48 +179,34 @@ def _(mo, recipe):
 @app.cell
 async def _(mo, recipe, review):
     mo.stop(not review.value)
-    plan = await recipe.plan()
-    plan
-    return (plan,)
+    {output} = await {plan}
+    {output}
+    return ({output},)
 
-
-@app.cell
-def _(mo, plan):
-    execute = mo.ui.run_button(label="Run reviewed workflow")
-    execute
-    return (execute,)
-
-
-@app.cell
-async def _(execute, mo, recipe):
-    mo.stop(not execute.value)
-    result = await recipe.run()
-    result
-    return (result,)
-
-
+{execution}
 if __name__ == "__main__":
     app.run()
 '''
 
 
-def jupyter(code: str) -> str:
+def jupyter(code: str, plan: str, run: str) -> str:
     cells: list[dict[str, object]] = [
         {
             "id": "review",
             "cell_type": "markdown",
             "metadata": {},
-            "source": "# Reproduce a historical workflow\n\nPlanning can contact providers. Inspect the plan before enabling the final cell. Execution may download archives and write files and registry records.",
+            "source": "# Reproduce a historical workflow\n\nReview the recipe and selected action before running cells. Planning can contact providers and retain evidence. Execution may download archives and write files and registry records.",
         }
     ]
-    for key, source in (
-        ("recipe", code),
-        ("plan", "plan = await recipe.plan()\nplan"),
-        (
-            "execute",
-            "# Uncomment after reviewing the plan.\n# result = await recipe.run()\n# result",
-        ),
-    ):
+    controls = [("recipe", code)]
+    if run:
+        controls.append(("plan", f"plan = await {plan}\nplan"))
+        controls.append(
+            ("execute", f"# Uncomment after reviewing the plan.\n# result = await {run}\n# result")
+        )
+    else:
+        controls.append(("action", f"result = await {plan}\nresult"))
+    for key, source in controls:
         cells.append(
             {
                 "id": key,
@@ -142,14 +231,15 @@ def jupyter(code: str) -> str:
     )
 
 
-def publish(context: ApplicationContext, body: Notebook) -> dict[str, str]:
+def publish(context: ApplicationContext, body: WorkflowNotebook) -> dict[str, str]:
     with WorkspaceOwnership(context.paths), ExitStack() as stack:
         project = projects.resolve(context.paths, body.project)
         if project.id != body.project:
             raise HTTPException(409, "Choose the current project again.")
         projects.validate_name(body.notebook)
         code = setup(context, body, body.registry)
-        content = marimo(code) if body.editor == "marimo" else jupyter(code)
+        renderer = marimo if body.editor == "marimo" else jupyter
+        content = renderer(code, **body.options.calls(body.family))
         filename = body.notebook + (".py" if body.editor == "marimo" else ".ipynb")
         fd = projects.checked_directory(stack, project)
         try:
@@ -169,12 +259,16 @@ def router(context: ApplicationContext) -> APIRouter:
     routes = APIRouter(prefix="/recipe-library")
 
     @routes.post("/python")
-    async def python(body: Saved) -> dict[str, str]:
+    async def python(body: Export) -> dict[str, str]:
         registry = await selected_registry_id(context.paths.root)
-        return {"code": await disk(setup, context, body, registry), "registry": registry}
+        return {
+            "code": await disk(setup, context, body, registry),
+            "registry": registry,
+            **body.options.calls(body.family),
+        }
 
     @routes.post("/notebook")
-    async def notebook(body: Notebook) -> dict[str, str]:
+    async def notebook(body: WorkflowNotebook) -> dict[str, str]:
         if body.registry != await selected_registry_id(context.paths.root):
             raise HTTPException(409, "Registry changed. Review the workflow again.")
         return await disk(publish, context, body)

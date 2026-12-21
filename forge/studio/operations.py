@@ -57,30 +57,10 @@ async def shutdown(context: ApplicationContext | None = None) -> None:
     )
 
 
-class Request(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class Request(workflow_export.Options):
     family: recipes.Family
-    reference: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$")
-    action: Literal[
-        "validate",
-        "plan",
-        "map",
-        "download",
-        "prepare",
-        "run",
-        "resume",
-        "register",
-        "execute",
-        "inspect",
-    ]
+    reference: workflow_library.Name
     version: str = Field(default="", pattern=r"^([a-f0-9]{64})?$")
-    stop_after_prepare: bool = False
-    verify_local: bool = False
-    refresh: bool = False
-    allow_partial: bool = False
-    dry_run: bool = False
-    limit: int | None = Field(default=None, ge=1, le=10000)
-    rate: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
 
 class ConversionDraft(BaseModel):
@@ -219,20 +199,7 @@ async def resolve(context: ApplicationContext, request: Request) -> tuple[str, r
     paths = context.paths
     action = request.action
     name = request.reference
-    if request.stop_after_prepare and (family, action) != ("pipeline", "run"):
-        raise HTTPException(422, "Stop after preparation applies only to a pipeline run.")
-    if request.verify_local and (family, action) != ("acquisition", "plan"):
-        raise HTTPException(422, "Local verification requires an acquisition plan.")
-    if request.refresh and (family != "acquisition" or action not in ("map", "download")):
-        raise HTTPException(422, "Refresh requires acquisition mapping or download.")
-    if request.limit is not None and (family, action) != ("acquisition", "plan"):
-        raise HTTPException(422, "Set a result limit when planning acquisition.")
-    if request.rate is not None and (family != "acquisition" or action not in ("map", "download")):
-        raise HTTPException(422, "Set requests per second when mapping or downloading.")
-    if request.allow_partial and (family != "normalize" or action not in ("run", "execute")):
-        raise HTTPException(422, "Partial registration applies only to normalization execution.")
-    if request.dry_run and (family not in {"normalize", "merge", "convert"} or action != "prepare"):
-        raise HTTPException(422, "Preview applies only to preparation.")
+    request.validate_for(family)
     if action in ("resume", "register", "execute"):
         record = await operation_runs.indexed(paths, name)
         if record["operation"] != family or record["status"] == "running":
