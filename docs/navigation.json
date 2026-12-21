@@ -9,6 +9,7 @@
   ],
   "Workflows": [
     "workflows",
+    "workflows/explorer",
     "workflows/pipeline",
     {
       "Inspection": [

@@ -9,7 +9,8 @@ import {
   type ReactFlowInstance,
   type Node,
 } from "@xyflow/react";
-import { Mark, Overview } from "./views";
+import { Mark } from "./mark";
+import { Overview } from "./views";
 import type { Diagram } from "./definitions";
 import { arrange, type RoutedEdge } from "./layout";
 

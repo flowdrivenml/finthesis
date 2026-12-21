@@ -71,6 +71,11 @@ html:root,
   --success: var(--mint);
   --failure: var(--coral);
   --optional: var(--orange);
+  --acquire: var(--cyan);
+  --normalize: var(--lavender);
+  --merge: var(--gold);
+  --convert: var(--coral);
+  --research: var(--mint);
   --color-fd-background: var(--paper);
   --color-fd-foreground: var(--ink);
   --color-fd-muted: var(--surface);
