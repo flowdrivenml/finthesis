@@ -24,7 +24,9 @@ import {
   Globe2,
   HardDrive,
   History,
-  LayoutDashboard,
+  House,
+  LayoutTemplate,
+  Boxes,
   Moon,
   PanelLeft,
   Search,
@@ -37,13 +39,24 @@ import mark from "../../docs/content/assets/branding/mark.svg";
 import { api, type Context, type Project, type Workspace } from "./api";
 import "./theme.css";
 import Overview from "./Overview";
+import ActivityPanel from "./ActivityPanel";
+import "./Research.css";
 
 const groups = {
-  Workspace: { Overview: LayoutDashboard, Datasets: Database, Runs: History },
-  Prepare: { Markets: Globe2, Catalogue: BookText, Workflows: Workflow },
   Research: {
-    Projects: FolderOpen,
+    Home: House,
     Notebooks: BookOpen,
+    Projects: FolderOpen,
+    Templates: LayoutTemplate,
+    Environments: Boxes,
+  },
+  Data: {
+    Datasets: Database,
+    Markets: Globe2,
+    Catalogue: BookText,
+    Workflows: Workflow,
+  },
+  Experiments: {
     Studies: ChartNoAxesCombined,
     Results: FileChartColumn,
   },
@@ -51,6 +64,7 @@ const groups = {
     Storage: HardDrive,
     Configuration: Settings2,
     Diagnostics: Stethoscope,
+    "Run history": History,
   },
 };
 const navigation = Object.entries(groups).map(([group, items]) => ({
@@ -58,13 +72,15 @@ const navigation = Object.entries(groups).map(([group, items]) => ({
   items: Object.entries(items).map(([label, Icon]) => ({
     label,
     Icon,
-    path: "/" + label.toLowerCase(),
+    path: label === "Run history" ? "/runs" : "/" + label.toLowerCase(),
   })),
 }));
 const links = navigation.flatMap((g) => g.items);
 const routes: Record<string, string> = {
   datasets: "Datasets",
   projects: "Projects",
+  templates: "Templates",
+  environments: "Environments",
   notebooks: "Projects",
   runs: "Operations",
   workflows: "Operations",
@@ -75,7 +91,7 @@ const routes: Record<string, string> = {
   diagnostics: "System",
 };
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{Datasets,Projects,Inventory,Operations,System,History}.tsx",
+  "./{Datasets,Projects,Inventory,Operations,System,History,Templates,Environments}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
@@ -100,10 +116,11 @@ function Studio({ context }: { context: Context }) {
   const [light, setLight] = useState(() => localStorage.theme === "light");
   const [compact, collapse] = useState(() => localStorage.compact === "true");
   const [drawer, openDrawer] = useState(false);
-  const page = location.pathname.split("/")[1] || "overview";
+  const route = location.pathname.split("/")[1];
+  const page = !route || route === "overview" ? "home" : route;
   const active = links.find((item) => item.path === "/" + page);
   const View =
-    page === "overview"
+    page === "home"
       ? Overview
       : views["./" + (routes[page] ?? "Inventory") + ".tsx"];
   function navigate(next: string) {
@@ -207,9 +224,10 @@ function Studio({ context }: { context: Context }) {
           onClick={() => setPalette(true)}
         >
           <Search />
-          <span>Find a workspace</span>
+          <span>Search Studio</span>
           <kbd>Ctrl K</kbd>
         </button>
+        <ActivityPanel navigate={navigate} />
         <div
           className="registry"
           title={

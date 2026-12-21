@@ -1,3 +1,4 @@
+import { NotebookActions } from "./NotebookActions";
 import { ResearchTools } from "./ResearchTools";
 import type { components } from "./schema";
 import { useEffect, useState } from "react";
@@ -8,18 +9,10 @@ import { api, post, type Project, type Workspace } from "./api";
 import { editorFor, label, type Editor, parameters } from "./notebooks";
 import { NotebookFields, useDraft } from "./NotebookFields";
 type Lab = components["schemas"]["Status"];
-export function editorTab() {
-  const tab = window.open("about:blank", "_blank");
-  if (tab) {
-    tab.opener = null;
-    tab.document.title = "FinThesis Research";
-    tab.document.body.style.cssText =
-      "background:#181714;color:#ffce70;font:18px system-ui;padding:3rem";
-    tab.document.body.textContent = "Opening FinThesis Research…";
-  }
-  return tab;
-}
-
+import { editorTab, notebookList } from "./notebooks";
+export { editorTab } from "./notebooks";
+import { EnvironmentSelect, useEnvironments } from "./Environments";
+import { ProjectCreator, ProjectSettings } from "./ProjectCreator";
 export function useLab(
   project: string,
   editor: Editor = "jupyter",
@@ -144,8 +137,9 @@ export function LabStatus({ lab }: { lab: ReturnType<typeof useLab> }) {
 export function NewProject({ created }: { created: (id: string) => void }) {
   const client = useQueryClient();
   const [name, setName] = useState("");
+  const [environment, setEnvironment] = useState("standard");
   const task = useMutation({
-    mutationFn: () => post<Project>("/projects", { name }),
+    mutationFn: () => post<Project>("/projects", { name, environment }),
     async onSuccess(p) {
       await client.invalidateQueries({ queryKey: ["projects"] });
       setName("");
@@ -168,6 +162,11 @@ export function NewProject({ created }: { created: (id: string) => void }) {
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
+      <EnvironmentSelect
+        value={environment}
+        label="Project Python"
+        onChange={setEnvironment}
+      />
       <button disabled={task.isPending || !name}>
         <FolderPlus />
         Create project
@@ -178,11 +177,21 @@ export function NewProject({ created }: { created: (id: string) => void }) {
 }
 function ProjectDetail({
   project,
-  navigate,
+  workspace,
 }: {
   project: Project;
-  navigate: Workspace["navigate"];
+  workspace: Workspace;
 }) {
+  const { navigate } = workspace;
+  const envs = useEnvironments();
+  const environmentName = (id?: string | null) =>
+    envs.data?.find((e) => e.id === id)?.name ?? id;
+  const params = new URLSearchParams(location.search);
+  const preference = "editor:" + project.id;
+  const [environment, setEnvironment] = useState(
+    params.get("environment") ?? "",
+  );
+
   const lab = useLab(project.id);
   const marimo = useLab(project.id, "marimo");
   const sessions = useQuery({
@@ -204,29 +213,48 @@ function ProjectDetail({
   });
 
   const [search, filter] = useState(
-    () => new URLSearchParams(location.search).get("file") ?? "",
+    () => params.get("file")?.split("/").pop() ?? "",
   );
-  const [editor, setEditor] = useState<Editor>("marimo");
-  const [creating, show] = useState(false);
-  const draft = useDraft(project.id, editor, true);
+  const [editor, setEditor] = useState<Editor>(
+    (params.get("editor") ?? localStorage.getItem(preference)) === "jupyter"
+      ? "jupyter"
+      : "marimo",
+  );
+  const [creating, show] = useState(params.has("new"));
+  const draft = useDraft(
+    project.id,
+    editor,
+    true,
+    params.get("template") ?? "",
+  );
   const client = useQueryClient();
   const recent: string[] = JSON.parse(
     sessionStorage.getItem("recent:" + project.id) ?? "[]",
   );
   const create = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (_tab: Window | null | undefined) => {
+      if (_tab?.closed) throw new Error("Editor tab closed. Retry creation.");
       if (!draft.template) throw new Error("Choose a notebook template.");
       return post<{ notebook: string }>(
         "/projects/" + project.id + "/notebooks",
         {
           editor,
+          python_environment: environment,
           name: draft.name,
           template: draft.template.reference,
           parameters: parameters(draft.template, draft.params),
         },
       );
     },
-    async onSuccess() {
+    onError: (_, tab) => tab?.close(),
+    async onSuccess(result, tab) {
+      localStorage.setItem(preference, editor);
+      if (tab !== undefined)
+        (editor === "marimo" ? marimo : lab).launch.mutate(
+          result.notebook,
+          tab,
+        );
+      void client.invalidateQueries({ queryKey: ["environments"] });
       await client.invalidateQueries({ queryKey: ["projects"] });
       draft.setName("");
       draft.reset();
@@ -240,6 +268,7 @@ function ProjectDetail({
     } else lab.launch.mutate(file);
   }
   function start(next: Editor) {
+    setEnvironment("");
     setEditor(next);
     draft.reset();
     create.reset();
@@ -253,6 +282,8 @@ function ProjectDetail({
     <section className="panel pad stack">
       <div>
         <h2>{project.name}</h2>
+        <p>{project.description}</p>
+        <ProjectSettings project={project} />
         <code className="muted">{project.id}</code>
       </div>
       <div className="row">
@@ -269,7 +300,13 @@ function ProjectDetail({
           className="panel pad stack notebook-form"
           onSubmit={(e) => {
             e.preventDefault();
-            create.mutate();
+            create.mutate(
+              (e.nativeEvent as SubmitEvent).submitter?.hasAttribute(
+                "data-open",
+              )
+                ? editorTab()
+                : undefined,
+            );
           }}
         >
           <h3>New notebook · {label[editor]}</h3>
@@ -277,6 +314,11 @@ function ProjectDetail({
             Standalone notebooks have no reviewed data attached. For exact data
             inputs, choose Use in Research in Datasets.
           </p>
+          <EnvironmentSelect
+            inherit
+            value={environment}
+            onChange={setEnvironment}
+          />
           <NotebookFields editor={editor} choose={setEditor} draft={draft} />
           {(create.error || draft.templates.error) && (
             <p role="alert">
@@ -289,6 +331,12 @@ function ProjectDetail({
               disabled={!draft.name || !draft.template || create.isPending}
             >
               Create notebook
+            </button>
+            <button
+              data-open
+              disabled={!draft.name || !draft.template || create.isPending}
+            >
+              Create &amp; open
             </button>
             <button type="button" onClick={() => show(false)}>
               Cancel
@@ -330,7 +378,9 @@ function ProjectDetail({
       {sessions.data?.map((s) => (
         <div key={s.notebook} className="panel pad between">
           <div>
-            <strong>marimo · {s.state}</strong>
+            <strong>
+              marimo · {s.state} · {environmentName(s.environment)}
+            </strong>
             <p className="mono">
               {s.notebook} · {s.instance}
             </p>
@@ -437,15 +487,27 @@ function ProjectDetail({
         </p>
       )}
       {files.map((file) => (
-        <div className="between" key={file}>
-          <span className="mono">{file}</span>
-          <button
-            disabled={lab.busy || marimo.busy}
-            onClick={() => opened(file)}
-          >
-            <BookOpen />
-            Open in {label[editorFor(file)]}
-          </button>
+        <div className="stack" key={file}>
+          <div className="between">
+            <span className="mono">{file}</span>
+            <button
+              disabled={lab.busy || marimo.busy}
+              onClick={() => opened(file)}
+            >
+              <BookOpen />
+              Open in {label[editorFor(file)]}
+            </button>
+          </div>
+          <NotebookActions
+            status={
+              editorFor(file) === "marimo"
+                ? sessions.data?.find((s) => s.notebook === file)
+                : lab.status
+            }
+            workspace={workspace}
+            project={project}
+            file={file}
+          />
         </div>
       ))}
     </section>
@@ -461,23 +523,20 @@ function NotebookDirectory({
   const [query, search] = useState("");
   const [limit, show] = useState(24);
   const filter = query.trim().toLowerCase();
-  const matches = [];
-  for (const project of projects) {
-    for (const file of project.notebooks) {
-      const name = file.slice("notebooks/".length);
-      const editor = editorFor(file);
-      if (
-        !filter ||
-        [project.name, name, label[editor]].some((s) =>
+  const [editorFilter, setEditor] = useState("");
+  const [environment, setEnvironment] = useState("");
+  const [id, setId] = useState("");
+  const envs = useEnvironments();
+  const matches = notebookList(projects).filter(
+    (item) =>
+      (!id || item.project.id === id) &&
+      (!editorFilter || editorFilter === item.editor) &&
+      (!environment || environment === item.environment) &&
+      (!filter ||
+        [item.project.name, item.name, label[item.editor]].some((s) =>
           s.toLowerCase().includes(filter),
-        )
-      ) {
-        matches.push({ project, file, name, editor });
-        if (matches.length > limit) break;
-      }
-    }
-    if (matches.length > limit) break;
-  }
+        )),
+  );
   return (
     <section className="panel pad stack">
       <div className="between">
@@ -493,37 +552,84 @@ function NotebookDirectory({
           }}
         />
       </div>
+      <div className="row">
+        <label>
+          Project filter
+          <select value={id} onChange={(e) => setId(e.target.value)}>
+            <option value="">All projects</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Editor filter
+          <select
+            value={editorFilter}
+            onChange={(e) => setEditor(e.target.value)}
+          >
+            <option value="">Both editors</option>
+            <option value="marimo">marimo</option>
+            <option value="jupyter">JupyterLab</option>
+          </select>
+        </label>
+        <label>
+          Environment filter
+          <select
+            value={environment}
+            onChange={(e) => setEnvironment(e.target.value)}
+          >
+            <option value="">All environments</option>
+            {envs.data?.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {!matches.length ? (
         <p className="muted">
-          {filter
+          {filter || editorFilter || id || environment
             ? "No matching notebooks."
             : "Create or select a project to start a notebook, or choose Use in Research in Datasets."}
         </p>
       ) : (
         <div className="grid gap-2">
-          {matches.slice(0, limit).map(({ project, file, name, editor }) => (
-            <button
-              key={project.id + ":" + file}
-              style={{ justifyContent: "space-between", flexWrap: "wrap" }}
-              onClick={() => choose(project.id, name)}
-            >
-              <span className="row">
-                <BookOpen />
-                <span className="mono">{name}</span>
-              </span>
-              <span className="row">
-                <span className="muted">{project.name}</span>
-                <span
-                  style={{
-                    color:
-                      editor === "marimo" ? "var(--cyan)" : "var(--violet)",
-                  }}
-                >
-                  {label[editor]}
+          {matches
+            .slice(0, limit)
+            .map(({ project, file, name, editor, environment, modified }) => (
+              <button
+                key={project.id + ":" + file}
+                style={{ justifyContent: "space-between", flexWrap: "wrap" }}
+                onClick={() => choose(project.id, name)}
+              >
+                <span className="row">
+                  <BookOpen />
+                  <span className="mono">{name}</span>
                 </span>
-              </span>
-            </button>
-          ))}
+                <span className="row">
+                  <span className="muted">{project.name}</span>
+                  <span>
+                    {envs.data?.find((e) => e.id === environment)?.name ??
+                      "Unavailable"}
+                  </span>
+                  <small>
+                    {new Date(modified * 1000).toLocaleDateString()}
+                  </small>
+                  <span
+                    style={{
+                      color:
+                        editor === "marimo" ? "var(--cyan)" : "var(--violet)",
+                    }}
+                  >
+                    {label[editor]}
+                  </span>
+                </span>
+              </button>
+            ))}
           {matches.length > limit && (
             <button onClick={() => show(limit + 24)}>
               Show more notebooks
@@ -535,15 +641,13 @@ function NotebookDirectory({
   );
 }
 
-export default function Projects({
-  project,
-  projects,
-  navigate,
-  select,
-  page,
-}: Workspace) {
+export default function Projects(workspace: Workspace) {
+  const { project, projects, navigate, select, page } = workspace;
+  const params = new URLSearchParams(location.search);
   const route = location.pathname.split("/")[2];
-  const active = projects.find((p) => p.id === (route || project));
+  const active = params.has("all")
+    ? undefined
+    : projects.find((p) => p.id === (route || project));
   useEffect(() => {
     if (active && route) select(active.id);
   }, [active, route, select]);
@@ -560,43 +664,80 @@ export default function Projects({
     <div className="stack">
       <div className="between">
         <h1>{page === "projects" ? "Projects" : "Notebooks"}</h1>
-        <NewProject created={choose} />
-      </div>
-      {page === "projects" && (
-        <ResearchTools project={active} choose={choose} navigate={navigate} />
-      )}
-      <div className="grid gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
-        <aside className="stack">
-          <div className="eyebrow">Local research</div>
+        <div className="row">
           {page === "notebooks" && (
-            <button aria-pressed={!route && !active} onClick={() => choose("")}>
-              All projects
-              <BookOpen className="ml-auto" />
+            <button
+              className="primary"
+              onClick={() =>
+                navigate(
+                  active
+                    ? "/notebooks/" + active.id + "?new=1"
+                    : "/projects?new=notebook",
+                )
+              }
+            >
+              <BookOpen />
+              New notebook
             </button>
           )}
-          {projects.map((p) => (
-            <button
-              key={p.id}
-              aria-pressed={p.id === active?.id}
-              onClick={() => choose(p.id)}
-            >
-              {p.name}
-              <span className="ml-auto">{p.notebooks.length}</span>
-            </button>
-          ))}
-        </aside>
-        {active ? (
-          <ProjectDetail key={active.id} project={active} navigate={navigate} />
-        ) : page === "notebooks" && !route ? (
-          <NotebookDirectory projects={projects} choose={choose} />
-        ) : (
-          <p className="panel pad">
-            {route
-              ? "The selected project is unavailable."
-              : "Create or select a project to inspect notebooks and manage editor sessions."}
-          </p>
-        )}
+          <button onClick={() => navigate("/projects?new=1")}>
+            <FolderPlus />
+            New project
+          </button>
+        </div>
       </div>
+      {page === "projects" && params.has("new") ? (
+        <ProjectCreator key={location.search} workspace={workspace} />
+      ) : (
+        <>
+          {page === "projects" && (
+            <ResearchTools
+              project={active}
+              choose={choose}
+              navigate={navigate}
+            />
+          )}
+          <div className="grid gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
+            <aside className="stack">
+              <div className="eyebrow">Local research</div>
+              {page === "notebooks" && (
+                <button
+                  aria-pressed={!route && !active}
+                  onClick={() => choose("")}
+                >
+                  All projects
+                  <BookOpen className="ml-auto" />
+                </button>
+              )}
+              {projects.map((p) => (
+                <button
+                  key={p.id}
+                  aria-pressed={p.id === active?.id}
+                  onClick={() => choose(p.id)}
+                >
+                  {p.name}
+                  <span className="ml-auto">{p.notebooks.length}</span>
+                </button>
+              ))}
+            </aside>
+            {active ? (
+              <ProjectDetail
+                key={active.id + location.search}
+                project={active}
+                workspace={workspace}
+              />
+            ) : page === "notebooks" && !route ? (
+              <NotebookDirectory projects={projects} choose={choose} />
+            ) : (
+              <p className="panel pad">
+                {route
+                  ? "The selected project is unavailable."
+                  : "Create or select a project to inspect notebooks and manage editor sessions."}
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

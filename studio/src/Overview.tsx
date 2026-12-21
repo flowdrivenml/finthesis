@@ -1,272 +1,360 @@
-import type { components } from "./schema";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowUpRight,
   ArrowRight,
+  BookOpen,
+  Boxes,
+  ChevronRight,
+  Database,
   Download,
-  FolderInput,
-  FlaskConical,
-  RefreshCw,
+  FolderPlus,
+  FolderOpen,
+  LayoutTemplate,
+  Plus,
+  FileInput,
+  Workflow,
+  ChartNoAxesCombined,
 } from "lucide-react";
-import { api, post, type Workspace } from "./api";
+import { api, type Workspace } from "./api";
+import type { components } from "./schema";
+import { label } from "./notebooks";
+import { useEnvironments } from "./Environments";
+import { editorTab, notebookList } from "./notebooks";
+import { useMutation } from "@tanstack/react-query";
+import { post } from "./api";
 import portrait from "../../docs/content/assets/branding/portrait-small.webp";
 
-type Summary = components["schemas"]["Summary"];
-type Run = {
-  run_id: string;
-  operation: string;
-  recipe: string | null;
-  status: string;
-  started_at: string;
-};
-type Operation = {
-  id: string;
-  action: string;
-  reference: string;
-  state: string;
-  active: boolean;
-};
-export function Synthetic({ navigate }: { navigate: Workspace["navigate"] }) {
-  const client = useQueryClient();
-  const task = useMutation({
-    mutationFn: () => post<{ key: string }>("/datasets/synthetic"),
-    onSuccess(row) {
-      void client.invalidateQueries({ queryKey: ["datasets"] });
-      navigate("/datasets/Merged/" + encodeURIComponent(row.key));
-    },
-  });
-  return (
-    <>
-      <button
-        className="primary"
-        disabled={task.isPending}
-        onClick={() => task.mutate()}
-      >
-        <FlaskConical />
-        {task.isPending ? "Preparing sample…" : "Try synthetic data"}
-      </button>
-      {task.error && <p role="alert">{task.error.message}</p>}
-    </>
-  );
-}
+type Schema = components["schemas"];
 export default function Overview({
   context,
-  navigate,
+  project,
   projects,
   select,
+  navigate,
 }: Workspace) {
-  const id = context.registry;
-  const summary = useQuery({
-    queryKey: ["datasets", id, "summary"],
-    queryFn: ({ signal }) => api<Summary>("/datasets/summary", signal),
-  });
-  const runs = useQuery({
-    queryKey: ["overview", id, "runs"],
-    queryFn: ({ signal }) => api<{ runs: Run[] }>("/runs?limit=5", signal),
-    refetchInterval: 30000,
-  });
-  const tasks = useQuery({
-    queryKey: ["overview", id, "tasks"],
+  const envs = useEnvironments();
+  const scope = context.environment + ":" + context.registry;
+  const sessions = useQuery({
+    queryKey: ["sessions", scope],
     queryFn: ({ signal }) =>
-      api<{ operations: Operation[] }>("/operations", signal),
+      api<Schema["SessionInfo"][]>("/editor/sessions", signal),
     refetchInterval: 5000,
   });
-  const active = tasks.data?.operations.filter((t) => t.active);
-  const empty =
-    summary.data?.with_history === "0" &&
-    Object.values(summary.data.storage).every(
-      ([size, unknown]) => size === "0" && unknown === "0",
+  const datasets = useQuery({
+    queryKey: ["datasets", scope, "home"],
+    queryFn: ({ signal }) =>
+      api<Schema["Page"]>("/datasets?stage=Merged", signal),
+  });
+  const files = notebookList(projects);
+  const latest = projects.toSorted(
+    (a, b) =>
+      Number(b.id === project) - Number(a.id === project) ||
+      Math.max(0, ...Object.values(b.modified)) -
+        Math.max(0, ...Object.values(a.modified)),
+  );
+  const current = latest[0];
+  const create = () =>
+    navigate(
+      current
+        ? "/notebooks/" + current.id + "?new=1"
+        : "/projects?new=notebook",
     );
+  const launch = useMutation({
+    mutationFn: async ({
+      item,
+      tab,
+    }: {
+      item: (typeof files)[number];
+      tab: Window | null;
+    }) => {
+      const status = await post<Schema["Status"]>(
+        "/projects/" +
+          item.project.id +
+          (item.editor === "marimo" ? "/marimo/" : "/lab/") +
+          "open",
+        { notebook: item.file },
+      );
+      if (!status.url) throw new Error(status.message);
+      if (tab) tab.location.replace(status.url);
+      return status;
+    },
+    onError: (_, args) => args.tab?.close(),
+    onSuccess: (_, args) => {
+      select(args.item.project.id);
+      void sessions.refetch();
+    },
+  });
+  const targets = [
+    [
+      "Acquire",
+      "Exchange archives",
+      Download,
+      "/workflows?family=acquisition",
+      "cyan",
+    ],
+    [
+      "Register",
+      "Local recordings",
+      FileInput,
+      "/workflows?family=registration",
+      "violet",
+    ],
+    ["Prepare", "Historical workflows", Workflow, "/workflows", "gold"],
+    [
+      "Investigate",
+      "Research studies",
+      ChartNoAxesCombined,
+      "/studies",
+      "green",
+    ],
+  ] as const;
   return (
-    <div className="stack">
-      <div className="between">
-        <div>
-          <h1>Overview</h1>
-          <p className="muted mt-2">
-            Local registry · {context.environment}{" "}
-            <span className="mono">{id ?? "unavailable"}</span>
-          </p>
+    <div className="research-home stack">
+      <section className="home-lead">
+        <img src={portrait} alt="" />
+        <div className="eyebrow">FinThesis Research</div>
+        <h1>
+          {files.length
+            ? "Continue researching"
+            : "Every thesis begins with data."}
+        </h1>
+        <p>
+          {files.length
+            ? "Open a notebook or start a new investigation."
+            : "Create a project to keep your notebooks, data selections and Python environment together."}
+        </p>
+        <div className="row">
+          <button className="primary" onClick={create}>
+            <Plus />
+            New notebook
+          </button>
+          <button onClick={() => navigate("/projects?new=1")}>
+            <FolderPlus />
+            New project
+          </button>
+          <button onClick={() => navigate("/templates")}>
+            <LayoutTemplate />
+            Browse templates
+          </button>
         </div>
-        <button
-          onClick={() =>
-            [summary, runs, tasks].forEach((q) => void q.refetch())
-          }
-        >
-          <RefreshCw />
-          Refresh
-        </button>
-      </div>
-      {[summary, runs, tasks].map(
-        (q, i) =>
-          q.error && (
-            <p key={i} role="alert">
-              {q.data ? "Last known data. " : ""}
-              {q.error.message}
-            </p>
-          ),
-      )}
-      {summary.data && (
-        <section className="panel pad relative overflow-hidden">
-          <div className="stack relative z-1 max-w-3xl">
-            <div>
-              <span className="eyebrow">Historical data</span>
-              <h2
-                className="mt-2"
-                style={{ fontFamily: "var(--serif)", fontSize: "28px" }}
-              >
-                {empty
-                  ? "Every thesis begins with data."
-                  : summary.data.with_history === "0"
-                    ? "Explore registered datasets"
-                    : summary.data.with_history + " instruments with history"}
-              </h2>
-            </div>
-            {empty ? (
-              <p className="max-w-lg">
-                Start with three synthetic events saved to this registry,
-                register your own recordings or review a Bybit pipeline. Running
-                it downloads exchange archives and writes raw files and Parquet
-                datasets to disk.
-              </p>
-            ) : (
-              <p>
-                {summary.data.registered} registered instruments ·{" "}
-                {summary.data.exchanges} exchanges
-              </p>
-            )}
-            <div className="row">
-              {empty ? (
-                <Synthetic navigate={navigate} />
-              ) : (
-                <button
-                  className="primary"
-                  onClick={() => navigate("/datasets")}
-                >
-                  Explore datasets <ArrowRight />
-                </button>
-              )}
-              <button
-                onClick={() =>
-                  navigate("/workflows?family=pipeline&recipe=bybit_quickstart")
-                }
-              >
-                <Download />
-                Run the Bybit example
-              </button>
-              <button
-                onClick={() => navigate("/workflows?family=registration")}
-              >
-                <FolderInput />
-                Register my data
-              </button>
-            </div>
-          </div>
-          {empty && (
-            <img
-              alt=""
-              src={portrait}
-              className="absolute right-0 bottom-0 h-full hidden xl:block opacity-55"
-            />
-          )}
-        </section>
-      )}
-      {active && active.length > 0 && (
-        <section className="panel pad stack">
-          <h2>Active operations</h2>
-          {active.map((t) => (
-            <div className="between" key={t.id}>
-              <b>
-                {t.action} · {t.reference}
-              </b>
-              <button onClick={() => navigate("/workflows")}>
-                {t.state}
-                <ArrowRight />
-              </button>
-            </div>
-          ))}
-        </section>
-      )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
-        <section className="panel">
-          <div className="pad between">
-            <h2>Recent runs</h2>
-            <button onClick={() => navigate("/runs")}>
-              All runs <ArrowRight />
-            </button>
-          </div>
-          {runs.data?.runs.length ? (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Activity</th>
-                    <th>Started</th>
-                    <th>Recorded status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {runs.data.runs.map((r) => (
-                    <tr key={r.run_id}>
-                      <td>
-                        <button
-                          onClick={() =>
-                            navigate("/runs/" + encodeURIComponent(r.run_id))
-                          }
-                        >
-                          {r.recipe || r.operation}
-                        </button>
-                      </td>
-                      <td>{r.started_at}</td>
-                      <td>{r.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="pad muted">
-              {runs.isLoading
-                ? "Loading…"
-                : runs.error
-                  ? "History unavailable"
-                  : "No recorded runs in this registry."}
-            </p>
-          )}
-        </section>
-        <section className="panel pad stack">
-          <div className="between">
-            <h2>Research projects</h2>
+      </section>
+      {!!sessions.data?.length && (
+        <div className="panel pad row">
+          <span className="active-dot" />
+          Active sessions
+          {sessions.data.map((s) => (
             <button
-              aria-label="All projects"
-              onClick={() => navigate("/projects")}
+              key={s.instance ?? s.project_id + s.notebook}
+              onClick={() => navigate("/notebooks/" + s.project_id)}
             >
-              <ArrowRight />
+              {label[s.editor]} ·{" "}
+              {s.notebook?.split("/").pop() ??
+                projects.find((p) => p.id === s.project_id)?.name}{" "}
+              · {s.state}
+              <ArrowUpRight />
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="home-sheets">
+        <section className="panel">
+          <div className="between pad">
+            <h2>
+              <BookOpen /> Recent notebooks
+            </h2>
+            <button
+              className="quiet"
+              onClick={() => navigate("/notebooks?all=1")}
+            >
+              View all <ArrowRight />
             </button>
           </div>
-          {projects.slice(0, 6).map((p) => (
+          {launch.error && (
+            <p role="alert" className="pad">
+              {launch.error.message}
+            </p>
+          )}
+          {launch.data?.url && (
+            <a
+              className="quiet pad"
+              target="_blank"
+              rel="noreferrer"
+              href={launch.data.url}
+            >
+              Return to editor ↗
+            </a>
+          )}
+          {files.slice(0, 5).map((item) => (
             <button
+              className="home-item"
+              key={item.project.id + item.file}
+              disabled={launch.isPending}
+              onClick={() => launch.mutate({ item, tab: editorTab() })}
+            >
+              <span className="file-format" data-editor={item.editor}>
+                {item.editor === "marimo" ? "PY" : "NB"}
+              </span>
+              <span>
+                <strong>{item.name}</strong>
+                <small>
+                  {item.project.name} · {label[item.editor]} ·{" "}
+                  {envs.data?.find((x) => x.id === item.environment)?.name ??
+                    "Check Python environment"}
+                </small>
+              </span>
+              <time dateTime={new Date(item.modified * 1000).toISOString()}>
+                {new Date(item.modified * 1000).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })}
+              </time>
+              <ArrowUpRight />
+            </button>
+          ))}
+          {!files.length && (
+            <div className="home-empty">
+              <h3>Start with a notebook</h3>
+              <p>
+                Choose a blank page, a guided template or a stream from a
+                registered publication.
+              </p>
+              <button className="quiet" onClick={create}>
+                Create a notebook <ArrowRight />
+              </button>
+            </div>
+          )}
+        </section>
+        <section className="panel">
+          <div className="between pad">
+            <h2>
+              <FolderOpen /> Projects
+            </h2>
+            <button className="quiet" onClick={() => navigate("/projects")}>
+              Browse <ArrowRight />
+            </button>
+          </div>
+          {latest.slice(0, 4).map((p) => (
+            <button
+              className="home-item"
               key={p.id}
               onClick={() => {
                 select(p.id);
                 navigate("/projects/" + p.id);
               }}
             >
-              {p.name}
-              <span className="muted ml-auto">
-                {p.notebooks.length} notebooks
+              <span>
+                <strong>{p.name}</strong>
+                <small>
+                  {p.notebooks.length} notebook
+                  {p.notebooks.length === 1 ? "" : "s"} ·{" "}
+                  {envs.data?.find((e) => e.id === p.environment)?.name ??
+                    "Check Python environment"}
+                </small>
               </span>
+              <ChevronRight />
             </button>
           ))}
-          {!projects.length && (
-            <button onClick={() => navigate("/projects")}>
-              Create a project
-            </button>
+          {!current && (
+            <div className="home-empty">
+              <h3>Your project library</h3>
+              <p>Projects in this checkout appear here.</p>
+              <button
+                className="quiet"
+                onClick={() => navigate("/projects?new=1")}
+              >
+                Create a project <ArrowRight />
+              </button>
+            </div>
           )}
         </section>
+        <section className="panel">
+          <div className="between pad">
+            <h2>
+              <Database /> Research datasets
+            </h2>
+            <button className="quiet" onClick={() => navigate("/datasets")}>
+              All stages <ArrowRight />
+            </button>
+          </div>
+          {datasets.error && <p role="alert">{datasets.error.message}</p>}
+          {datasets.data?.rows.slice(0, 3).map((row) => (
+            <button
+              key={row.key}
+              className="home-item"
+              onClick={() =>
+                navigate("/datasets/Merged/" + encodeURIComponent(row.key))
+              }
+            >
+              <span>
+                <strong>
+                  {row.synthetic ? "Legacy sample · " : ""}Merged publication{" "}
+                  {row.publication}
+                </strong>
+                <small>
+                  {row.start ?? "Check coverage"} · {row.file_count} file
+                  {row.file_count === "1" ? "" : "s"}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
+          ))}
+          {datasets.data && !datasets.data.rows.length && (
+            <div className="home-empty">
+              <h3>No merged publications yet</h3>
+              <p>
+                Use your own recordings or prepare a Bybit BTCUSDT timeline from
+                trades and order book updates.
+              </p>
+              <button
+                className="quiet"
+                onClick={() =>
+                  navigate("/workflows?family=pipeline&recipe=bybit_quickstart")
+                }
+              >
+                Review the Bybit recipe <ArrowRight />
+              </button>
+            </div>
+          )}
+        </section>
+        <section className="panel">
+          <div className="between pad">
+            <h2>
+              <Boxes /> Python environments
+            </h2>
+            <button className="quiet" onClick={() => navigate("/environments")}>
+              Manage <ArrowRight />
+            </button>
+          </div>
+          {envs.error && <p role="alert">{envs.error.message}</p>}
+          {envs.data?.slice(0, 3).map((env) => (
+            <button
+              key={env.id}
+              className="home-item"
+              onClick={() => navigate("/environments")}
+            >
+              <span>
+                <strong>{env.name}</strong>
+                <small>
+                  Python {env.python} ·{" "}
+                  {env.available ? env.count + " packages" : "Unavailable"}
+                </small>
+              </span>
+              <ChevronRight />
+            </button>
+          ))}
+        </section>
       </div>
-      <p className="muted">
-        Production and Testing have independent registry identities. Launch a
-        separate Studio instance to change environment.
-      </p>
+      <div className="home-start">
+        {targets.map(([title, text, Icon, path, color]) => (
+          <button key={path} onClick={() => navigate(path)}>
+            <Icon style={{ color: "var(--" + color + ")" }} />
+            <span>
+              <strong>{title}</strong>
+              <small>{text}</small>
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

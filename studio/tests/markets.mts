@@ -83,5 +83,5 @@ export async function verifyMarkets(page: Page) {
   await click("Instruments");
   await click("EXAMPLE");
   await workspace.getByText(/historical_declaration ·/).waitFor();
-  await visit("Overview");
+  await visit("Home");
 }

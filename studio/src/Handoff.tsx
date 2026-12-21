@@ -1,3 +1,4 @@
+import { EnvironmentSelect } from "./Environments";
 import type { components, paths } from "./schema";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -23,6 +24,7 @@ type Props = {
 function Wizard({ workspace, selection, stream, streams, row }: Props) {
   const { project, select, projects } = workspace;
   const client = useQueryClient();
+  const [environment, setEnvironment] = useState("");
   const [additional, include] = useState<string[]>([]);
   const [editor, setEditor] = useState<Editor>("marimo");
   const draft = useDraft(project, editor);
@@ -32,6 +34,7 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
       if (!template) throw new Error("Choose a valid template.");
       const body: components["schemas"]["Proposal"] = {
         ...selection,
+        python_environment: environment,
         ...(additional.length ? { additional_streams: additional } : {}),
         project,
         name,
@@ -131,8 +134,9 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
               Project:
                 projects.find((p) => p.id === reviewed.project)?.name ??
                 reviewed.project,
-              Environment: reviewed.environment,
-              Registry: reviewed.registry,
+              Registry: reviewed.environment + " · " + reviewed.registry,
+              "Python environment": reviewed.python_environment,
+
               Destination: reviewed.destination,
               Editor: label[destinationEditor],
               Runtime: reviewed.kernel,
@@ -232,6 +236,11 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
               preview.mutate();
             }}
           >
+            <EnvironmentSelect
+              inherit
+              value={environment}
+              onChange={setEnvironment}
+            />
             <NotebookFields editor={editor} choose={setEditor} draft={draft} />
             {preview.error && <p role="alert">{preview.error.message}</p>}
             <button

@@ -2,8 +2,13 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { type Template, type Editor } from "./notebooks";
-export function useDraft(project: string, editor: Editor, blank = false) {
-  const [reference, setReference] = useState("");
+export function useDraft(
+  project: string,
+  editor: Editor,
+  blank = false,
+  initial = "",
+) {
+  const [reference, setReference] = useState(initial);
   const [name, setName] = useState("");
   const [params, change] = useState<Record<string, string>>({});
   const templates = useQuery({
@@ -11,15 +16,18 @@ export function useDraft(project: string, editor: Editor, blank = false) {
     enabled: !!project,
     queryFn: ({ signal }) =>
       api<Template[]>(
-        "/projects/" + project + "/templates?editor=" + editor,
+        project === "new"
+          ? "/templates?editor=" + editor
+          : "/projects/" + project + "/templates?editor=" + editor,
         signal,
       ),
   });
   const list = templates.data ?? [];
-  const template =
-    list.find((t) => t.reference === reference) ??
-    list.find((t) => t.reference.includes(blank ? "blank" : "exploration")) ??
-    list[0];
+  const template = reference
+    ? list.find((t) => t.reference === reference)
+    : (list.find((t) =>
+        t.reference.includes(blank ? "blank" : "exploration"),
+      ) ?? list[0]);
 
   function reset() {
     setReference("");
@@ -41,28 +49,32 @@ export function NotebookFields({
   draft,
   editor,
   choose,
+  showEditor = true,
 }: {
   draft: ReturnType<typeof useDraft>;
   editor: Editor;
   choose: (value: Editor) => void;
+  showEditor?: boolean;
 }) {
   const { template, list, name, setName, params, change, setReference } = draft;
   const project = draft.templates.isEnabled;
   return (
     <>
-      <label>
-        Notebook environment
-        <select
-          value={editor}
-          onChange={(e) => {
-            draft.reset();
-            choose(e.target.value as Editor);
-          }}
-        >
-          <option value="marimo">marimo · recommended (.py)</option>
-          <option value="jupyter">JupyterLab (.ipynb)</option>
-        </select>
-      </label>
+      {showEditor && (
+        <label>
+          Notebook environment
+          <select
+            value={editor}
+            onChange={(e) => {
+              draft.reset();
+              choose(e.target.value as Editor);
+            }}
+          >
+            <option value="marimo">marimo · recommended (.py)</option>
+            <option value="jupyter">JupyterLab (.ipynb)</option>
+          </select>
+        </label>
+      )}
       <label>
         Python template
         <select
@@ -79,7 +91,9 @@ export function NotebookFields({
                 ? "Choose a project first"
                 : draft.templates.isLoading
                   ? "Loading templates…"
-                  : "No available templates"}
+                  : list.length
+                    ? "Choose an available template"
+                    : "No available templates"}
             </option>
           )}
           {list.map((t) => (

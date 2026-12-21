@@ -3,7 +3,7 @@
 The [Studio server](../forge/studio/server.py) serves the Vite bundle and the
 local API on one loopback port. Run `ft studio` to open an installed workspace.
 See the [Studio development guide](../docs/content/development/studio.md) for
-the workflow boundaries and terminal parity checklist.
+the research workflows and application boundaries.
 
 ## Check a client change
 
@@ -42,12 +42,18 @@ path of another full FinThesis interpreter if necessary. Both managed editors
 and the FinThesis Research kernel must be installed.
 
 The test starts a private Studio server in a temporary home, initializes a
-Testing registry and registers synthetic data. Chromium selects one nanosecond
+Testing registry and seeds a deterministic test publication. Chromium selects one nanosecond
 of trades, creates a project and opens both notebook formats through their
-local sign-in files. It checks editor reuse, retained filters, selection,
+authenticated loopback handoffs. It checks editor reuse, retained filters, selection,
 project and preview scroll position. It stops both sessions and removes the
 temporary workspace. It does not submit cells for execution. Never retain
-sign-in files, cookies or authenticated redirect URLs as test artifacts.
+sign-in URLs, cookies or authenticated redirect URLs as test artifacts.
+
+Use `node tests/projects.mts` for the create-and-open flow. Repeat with
+`FINTHESIS_TEST_EMPTY=1` for a fresh research library. The standalone
+`tests/environments.mts`, `tests/notebook-actions.mts` and
+`tests/editor-environments.mts` checks use temporary homes and require
+their specified Python packages in the local uv cache.
 
 ## Verify editor lifecycle changes
 

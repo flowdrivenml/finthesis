@@ -22,3 +22,34 @@ export function parameters(template: Template, values: Record<string, string>) {
   }
   return result;
 }
+
+import type { Workspace } from "./api";
+export function notebookList(projects: Workspace["projects"]) {
+  return projects
+    .flatMap((p) =>
+      p.notebooks.map((file) => {
+        const name = file.slice("notebooks/".length);
+        return {
+          project: p,
+          file,
+          name,
+          editor: editorFor(file),
+          modified: p.modified[name],
+          environment: p.overrides[name] ?? p.environment,
+        };
+      }),
+    )
+    .sort((a, b) => b.modified - a.modified);
+}
+
+export function editorTab() {
+  const tab = window.open("about:blank", "_blank");
+  if (tab) {
+    tab.opener = null;
+    tab.document.title = "FinThesis Research";
+    tab.document.body.style.cssText =
+      "background:#181714;color:#ffce70;font:18px system-ui;padding:3rem";
+    tab.document.body.textContent = "Opening FinThesis Research…";
+  }
+  return tab;
+}

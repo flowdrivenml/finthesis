@@ -1,6 +1,7 @@
 """Start the real Studio server in the browser test's empty temporary home."""
 
 import asyncio
+import os
 from contextlib import suppress
 from pathlib import Path
 
@@ -24,8 +25,9 @@ def run() -> None:
         (inbox / name).write_text("price,size\n100.01,2\n")
     context = build_context(project_root=root, testing=True)
     migrate_database(project_root=root, testing=True)
-    with database_environment(testing=True):
-        asyncio.run(starter(context.paths))
+    if os.environ.get("FINTHESIS_TEST_EMPTY") != "1":
+        with database_environment(testing=True):
+            asyncio.run(starter(context.paths))
     with suppress(KeyboardInterrupt):
         asyncio.run(serve(context, port=None, browser=False))
 

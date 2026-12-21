@@ -10,7 +10,7 @@ function ImportTemplate({ project }: { project: Project }) {
   const [scope, setScope] = useState("project");
   const [name, setName] = useState("");
   const [files, setFiles] = useState("");
-  const notebooks = project.notebooks.filter((n) => n.endsWith(".ipynb"));
+  const notebooks = project.notebooks;
   const bundle = scope === "bundle";
   const save = useMutation({
     mutationFn: () =>
@@ -72,8 +72,8 @@ function ImportTemplate({ project }: { project: Project }) {
           >
             <option value="">
               {notebooks.length
-                ? "Select an IPYNB file"
-                : "No Jupyter notebooks in this project"}
+                ? "Select a notebook"
+                : "No notebooks in this project"}
             </option>
             {notebooks.map((n) => (
               <option key={n}>{n}</option>
