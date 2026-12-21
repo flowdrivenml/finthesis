@@ -21,6 +21,7 @@ from forge.lab.projects import (
     Project,
     checked_directory,
     open_directory,
+    portable,
     publish_exclusive,
     resolve,
     validate_name,
@@ -99,7 +100,7 @@ def plain_descriptor(name: str) -> Descriptor:
         ) from exc
 
 
-def _workspace(paths: ProjectPaths) -> Path:
+def workspace(paths: ProjectPaths) -> Path:
     return paths.root / "research/templates/notebooks"
 
 
@@ -111,7 +112,7 @@ def inventory(
     editor: Editor = "jupyter",
 ) -> list[Notebook]:
     if editor == "marimo":
-        return [
+        result = [
             Notebook(
                 scope="builtin",
                 descriptor=descriptor,
@@ -121,17 +122,19 @@ def inventory(
             )
             for descriptor, body in reactive.inventory()
         ]
-    source = _encode(_BUILTIN).encode()
-    result = [
-        Notebook(
-            scope="builtin",
-            descriptor=plain_descriptor("exploration"),
-            source=source,
-            fingerprint=_digest(source),
-            location="builtin",
-        )
-    ]
-    roots: list[tuple[Literal["workspace", "project"], Path]] = [("workspace", _workspace(paths))]
+    else:
+        source = _encode(_BUILTIN).encode()
+        result = [
+            Notebook(
+                scope="builtin",
+                descriptor=plain_descriptor("exploration"),
+                source=source,
+                fingerprint=_digest(source),
+                location="builtin",
+            )
+        ]
+    extension = ".py" if editor == "marimo" else ".ipynb"
+    roots: list[tuple[Literal["workspace", "project"], Path]] = [("workspace", workspace(paths))]
     if project:
         roots.append(("project", project.directory / "templates"))
     remaining = 32 * 1024 * 1024 - max(0, incoming_bytes)
@@ -169,12 +172,14 @@ def inventory(
                         folder = open_directory(folder_stack, path / "files")
                         with os.scandir(folder) as entries:
                             files = [entry.name for entry in islice(entries, 2)]
-                    if len(files) != 1 or not files[0].endswith(".ipynb"):
+                    if len(files) != 1 or not files[0].endswith((".ipynb", ".py")):
                         raise FinThesisError("Expected one notebook in files/.")
                     path = path / "files" / files[0]
-                elif path.suffix == ".ipynb":
+                elif path.suffix == extension:
                     descriptor = plain_descriptor(path.stem)
                 else:
+                    continue
+                if path.suffix != extension:
                     continue
                 source = read_source(path)
                 remaining -= len(source) + len(raw)
@@ -192,7 +197,7 @@ def inventory(
     return result
 
 
-def _unique(items: list[tuple[str, object]]) -> dict[str, object]:
+def unique(items: list[tuple[str, object]]) -> dict[str, object]:
     data = dict(items)
     if len(data) != len(items):
         raise ValueError("Duplicate notebook field")
@@ -212,7 +217,7 @@ def _validate_document(document: object) -> None:
 
 def clean_notebook(source: bytes) -> dict[str, object]:
     try:
-        data: object = json.loads(source.decode(), object_pairs_hook=_unique)
+        data: object = json.loads(source.decode(), object_pairs_hook=unique)
         if not isinstance(data, dict):
             raise ValueError("Invalid notebook")
         doc = cast(dict[str, object], data)
@@ -242,6 +247,8 @@ def clean_notebook(source: bytes) -> dict[str, object]:
         doc["nbformat_minor"] = 5
         _encode(doc)
         _validate_document(doc)
+        for cell in cells:
+            portable.check_text("".join(cast(str | list[str], cell["source"])))
         return doc
     except (ValueError, TypeError, KeyError, AttributeError, RecursionError) as exc:
         raise FinThesisError("Invalid notebook template.") from exc
@@ -249,7 +256,7 @@ def clean_notebook(source: bytes) -> dict[str, object]:
 
 def _prepared(item: Notebook) -> dict[str, object]:
     doc = clean_notebook(item.source)
-    if item.descriptor.parameters:
+    if any(not p.bind_literal for p in item.descriptor.parameters.values()):
         meta = cast(dict[str, object], doc["metadata"])
         kernel = cast(dict[str, object], meta.get("kernelspec", {}))
         cells = cast(list[dict[str, object]], doc["cells"])
@@ -259,31 +266,46 @@ def _prepared(item: Notebook) -> dict[str, object]:
 
 
 def validate(item: Notebook) -> None:
-    _prepared(item)
+    if item.location == "builtin/marimo":
+        return
+    if item.location.endswith(".py"):
+        portable.native(item.source)
+    else:
+        _prepared(item)
 
 
 def create(paths: ProjectPaths, project: Project | None, name: str, source: Path) -> Path:
     descriptor = plain_descriptor(name)
-    if source.suffix != ".ipynb":
-        raise FinThesisError("Import a notebook with extension .ipynb.")
-    content = _encode(clean_notebook(read_source(source.absolute())))
+    if source.suffix not in (".ipynb", ".py"):
+        raise FinThesisError("Import a native .py or .ipynb notebook.")
+    raw = read_source(source.absolute())
+    if source.suffix == ".py":
+        content = portable.native(raw)
+    else:
+        content = _encode(clean_notebook(raw))
+    portable.check_text(content)
     rendered = content.encode()
     check_size(rendered)
-    root = project.directory / "templates" if project else _workspace(paths)
+    root = project.directory / "templates" if project else workspace(paths)
     scope = "project" if project else "workspace"
     if any(
         item.scope == scope
         and item.descriptor.template.name == descriptor.template.name
         and item.descriptor.template.version == "1.0.0"
-        for item in inventory(paths, project, incoming_bytes=len(rendered))
+        for item in inventory(
+            paths,
+            project,
+            incoming_bytes=len(rendered),
+            editor="marimo" if source.suffix == ".py" else "jupyter",
+        )
     ):
         raise FinThesisError("Template already exists.")
     with ExitStack() as stack:
         if project:
             checked_directory(stack, project)
         fd = open_directory(stack, root, create=True)
-        publish_exclusive(fd, name + ".ipynb", content)
-    return root / (name + ".ipynb")
+        publish_exclusive(fd, name + source.suffix, content)
+    return root / (name + source.suffix)
 
 
 @dataclass(frozen=True)
@@ -308,14 +330,17 @@ def _jupyter(
         "fingerprint": item.fingerprint,
         "parameters": params,
     }
-    if params:
+    assignments = {
+        k: v for k, v in params.items() if not item.descriptor.parameters[k].bind_literal
+    }
+    if assignments:
         cells.insert(
             0,
             {
                 "cell_type": "code",
                 "metadata": {},
                 "id": "forge-inputs",
-                "source": "".join(f"{key} = {value!r}\n" for key, value in params.items()),
+                "source": "".join(f"{key} = {value!r}\n" for key, value in assignments.items()),
                 "outputs": [],
                 "execution_count": None,
             },
@@ -389,9 +414,17 @@ def generate(
     project = resolve(paths, selector)
     item = templates.resolve(inventory(paths, project, editor=editor), reference)
     params = item.descriptor.resolve(inputs)
+    reviewed_item = item
+    bound = {k: v for k, v in params.items() if item.descriptor.parameters[k].bind_literal}
+    if bound:
+        body = portable.apply(item.source.decode(), bound, native=editor == "marimo")
+        item = item.model_copy(update={"source": body.encode()})
     if editor == "marimo":
-        content = reactive.render(
-            item.source, project.id, item.reference, item.fingerprint, params, selection
+        args = (item.source, project.id, item.reference, item.fingerprint, params, selection)
+        content = (
+            reactive.render(*args)
+            if item.scope == "builtin"
+            else portable.render(*args, bound=bound.keys())
         )
         count = content.count("\n@app.cell")
         extension = ".py"
@@ -407,7 +440,8 @@ def generate(
             if (
                 confirm != token
                 or resolve(paths, selector) != project
-                or templates.resolve(inventory(paths, project, editor=editor), reference) != item
+                or templates.resolve(inventory(paths, project, editor=editor), reference)
+                != reviewed_item
             ):
                 raise FinThesisError("Stale template preview. Preview again.")
             try:

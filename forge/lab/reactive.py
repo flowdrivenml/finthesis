@@ -7,25 +7,37 @@ from string import Template
 from forge.shared.templates import Dependencies, Descriptor, Identity, Parameter, Scalar
 
 _OBJECTIVES = {
+    "dataset-inspection": (
+        "Dataset inspection",
+        "Read a publication, its streams, partitions and lineage.",
+    ),
+    "pipeline": (
+        "Historical data pipeline",
+        "Review a local recipe and plan before downloading data.",
+    ),
+    "cross-exchange": (
+        "Cross-exchange research",
+        "Compare aligned trade prices by venue, base and quote.",
+    ),
     "exploration": (
-        "Historical exploration",
+        "Market data exploration",
         "Which instruments and event types occur in this sample?",
     ),
     "trades": (
-        "Trade flow",
-        "Compare trade counts by reported side. Counts do not measure traded volume.",
+        "Trade analysis",
+        "Compare side, price, base size and frequency within each stream.",
     ),
     "depth": (
-        "Order book depth",
-        "Inspect changed levels by side. Updates do not reconstruct a full book.",
+        "Order book inspection",
+        "Inspect levels and replay compatible snapshots and absolute updates.",
     ),
     "quality": (
-        "Coverage and quality",
+        "Data quality and integrity",
         "Compare observed clock availability. Bounds do not prove continuous coverage.",
     ),
     "distribution": ("Event distribution", "How are events distributed across UTC seconds?"),
     "multi-instrument": (
-        "Instrument comparison",
+        "Multi-instrument research",
         "Compare sampled counts by instrument. Select multiple streams for comparison.",
     ),
     "parameterized": (
@@ -37,7 +49,7 @@ _OBJECTIVES = {
         "Compare completed trials within one inactive study and a single objective.",
     ),
     "blank": (
-        "Research notebook",
+        "Blank research notebook",
         "Describe the question, input assumptions and decision criteria.",
     ),
 }
@@ -78,7 +90,7 @@ def _(mo, provenance):
     return
 '''
 
-_BOUND = """@app.cell
+BOUND = """@app.cell
 async def _():
     from forge.lab.handoff import reopen as _reopen
 
@@ -88,7 +100,7 @@ $selection
     return research_inputs, research_project
 """
 
-_UNBOUND = """@app.cell
+UNBOUND = """@app.cell
 def _():
     from forge.lab.research import Research
 
@@ -128,6 +140,10 @@ def _(mo, pl, research_inputs):
             _records.append({
                 "instrument": str(_row["instrument_id"]),
                 "stream": _rows.request.stream_id,
+                "venue": _row.get("exchange"),
+                "quote": getattr(_rows, "membership", {}).get("quote_currency") if _kind == "trades" else None,
+                "base": getattr(_rows, "membership", {}).get("base_currency") if _kind == "trades" else None,
+                "quantity_base": str(_trade.get("quantity_base")) if _kind == "trades" else None,
                 "kind": _kind,
                 "clock": _clock,
                 "timestamp": _timestamp,
@@ -215,6 +231,11 @@ def _(alt, counts, mo):
 """
 
 _GROUPS = {
+    "dataset-inspection": ("Stream", 'filtered.select(pl.col("stream").alias("group"))'),
+    "cross-exchange": (
+        "Venue",
+        'filtered.select(pl.col("venue").fill_null("Unknown").alias("group"))',
+    ),
     "exploration": ("Event type", 'filtered.select(pl.col("kind").alias("group"))'),
     "trades": ("Reported side", 'filtered.select(pl.col("side").alias("group"))'),
     "depth": (
@@ -287,6 +308,237 @@ def _(mo, objective, studies, study, trials):
     return
 """
 
+_INSPECTION = """
+@app.cell
+def _(mo):
+    discover = mo.ui.button(value=0, on_click=lambda n: n + 1,
+                            label="List local merged publications")
+    mo.hstack([discover])
+    return (discover,)
+
+
+@app.cell
+async def _(discover, mo, research_project):
+    mo.stop(not discover.value)
+    _page = await research_project.market.find_registered(operation="merge", limit=20)
+    _choices = [str(_p["publication_id"]) for _p in _page["publications"]]
+    mo.stop(not _choices, mo.md("No merges yet. Start in Studio → Workflows → Pipeline."))
+    publication = mo.ui.dropdown(_choices, label="Inspect a registered merge separately")
+    mo.hstack([publication])
+    return (publication,)
+
+
+@app.cell
+async def _(mo, publication, research_project):
+    mo.stop(not publication.value)
+    _dataset = await research_project.market.open_registered(publication_id=int(publication.value))
+    mo.vstack([
+        mo.md("### Streams and observed coverage"),
+        _dataset.streams().head(24),
+        mo.plain_text(str(_dataset.schema())[:2048]),
+        mo.plain_text(str(_dataset.partitions()[:5])[:2048]),
+        mo.plain_text(f"Integrity: {_dataset.integrity} · {_dataset.integrity_scope}"),
+        mo.plain_text(str(_dataset.lineage())[:2048]),
+        _dataset.head(8, input_rows=4096),
+    ])
+    return
+"""
+
+_PIPELINE = """
+@app.cell
+def _(mo):
+    from forge.workflows import Workflows
+
+    ft = Workflows.open()
+    _names = list(ft.recipes("pipeline"))
+    mo.stop(not _names, mo.md("Create a pipeline in Studio → Workflows."))
+    recipe = mo.ui.dropdown(_names, label="Acquire, normalize, merge and optionally convert")
+    mo.hstack([recipe])
+    return ft, recipe
+
+
+@app.cell
+async def _(ft, mo, recipe):
+    mo.stop(not recipe.value)
+    pipeline = ft.load("pipeline", recipe.value)
+    (await pipeline.validate()).require_success()
+    plan = await pipeline.plan()
+    mo.vstack([mo.plain_text(pipeline.to_toml()), mo.json(plan.report.get("stages", {})),
+               mo.plain_text(str(plan.blockers))])
+    return pipeline, plan
+
+
+@app.cell
+def _(mo, plan):
+    mo.stop(plan.status != "planned", mo.md("Resolve blockers before running."))
+    run = mo.ui.button(value=0, on_click=lambda n: n + 1, kind="warn",
+                       label="Download archives, run Engine and register results")
+    consumed = [0]
+    mo.hstack([run])
+    return consumed, run
+
+
+@app.cell
+async def _(consumed, ft, mo, pipeline, run):
+    mo.stop(run.value <= consumed[0])
+    consumed[0] = run.value
+    result = await pipeline.run()
+    mo.stop(result.status != "completed", mo.md(f"Inspect run {result.run_id} in Studio."))
+    mo.stop(len(result.output_refs or result.publication_ids) != 1,
+            mo.md("Choose the result in Studio → Datasets to review individual outputs."))
+    dataset = await ft.open_dataset(result)
+    dataset.streams().head(12)
+    return dataset, result
+"""
+
+_TRADES = """
+@app.cell
+def _(filtered, mo, pl):
+    _trades = filtered.filter(pl.col("kind") == "trades")
+    mo.stop(_trades.is_empty(), mo.md("Choose a trade stream."))
+    _sizes = _trades.group_by("stream", "instrument", "side", "price", "quantity_base").len()
+    _frequency = _trades.group_by("stream", "instrument", pl.col("timestamp") // 10**9).len()
+    mo.vstack([mo.md("### Price and base size frequencies"), _sizes.head(32),
+               mo.md("### Count by Unix second"), _frequency.sort("timestamp").head(32)])
+    return
+"""
+
+_DEPTH = """
+@app.cell
+def _(mo, research_inputs):
+    from decimal import Decimal, localcontext
+
+    _rows = next((_r for _g in research_inputs for _r in _g if _r.request.kind == "depth"), None)
+    mo.stop(_rows is None, mo.md("Choose depth in a merged timeline."))
+    _book = {"bid": {}, "ask": {}}
+    _previous = None
+    _snapshots = []
+    _valid = False
+    # Rebuild only from initialization events, never from an arbitrary interval start.
+    with localcontext() as _ctx:
+        _ctx.prec = 100
+        for _row in _rows.head(64, input_rows=4096).iter_rows(named=True):
+            _event = _row.get("depth") or _row
+            _op = _event.get("source_operation")
+            _first = _event.get("sequence_start")
+            _last = _event.get("sequence_end")
+            _initial = _event.get("event_boundary") == 1 and _op == 0
+            if _initial:
+                _book = {"bid": {}, "ask": {}}
+                _valid = True
+            elif _op != 1 or _previous is None or _first != _previous + 1:
+                _valid = False
+            _previous = _last
+            if not _valid:
+                continue
+            for _level in _event.get("changes", []):
+                _side, _price, _size = _level["side"], _level["price"], _level.get("quantity_base")
+                if _side not in _book or _size is None or _size < 0:
+                    _valid = False
+                    break
+                if _size:
+                    _book[_side][_price] = _size
+                else:
+                    _book[_side].pop(_price, None)
+            if _valid and _book["ask"] and _book["bid"]:
+                _snapshots.append({
+                    "event": "snapshot" if _initial else "absolute update",
+                    "sequence": str(_last),
+                    "spread": str(min(_book["ask"]) - max(_book["bid"])),
+                    "bid base": str(sum(_book["bid"].values(), Decimal(0))),
+                    "ask base": str(sum(_book["ask"].values(), Decimal(0))),
+                })
+    mo.stop(not _snapshots, mo.md(
+        "No two-sided snapshot with base quantities in this prefix. Inspect the event index."
+    ))
+    mo.vstack([mo.md("First selected depth stream · snapshots and consecutive absolute updates "
+                     "only. Relative and bounded updates require the Engine reconstruction rules."),
+               mo.ui.table(_snapshots)])
+    return
+"""
+
+_QUALITY = """
+@app.cell
+def _(mo, research_inputs):
+    _checks = []
+    for _group in research_inputs[:8]:
+        for _rows in _group[:1]:
+            _clock = _rows.request.time_field
+            _slice = _rows.head(128, input_rows=4096)
+            _times = _slice[_clock].drop_nulls()
+            _checks.append({
+                "stream": _rows.request.stream_id,
+                "missing clock": _slice[_clock].null_count(),
+                "backward times": int((_times.diff() < 0).sum()),
+                "repeated timestamps": len(_times) - _times.n_unique(),
+                "membership evidence": str(_rows.membership.get("membership_evidence")),
+            })
+    mo.stop(not _checks)
+    mo.vstack([mo.ui.table(_checks), mo.md(
+        "A repeated timestamp does not prove a duplicate. Consult the normalization manifest "
+        "for reconciliation counts and integrity outcomes. Check specification provenance in "
+        "Datasets before treating inferred units as historical evidence."
+    )])
+    return
+
+
+@app.cell
+def _(mo, research_inputs):
+    mo.stop(not research_inputs)
+    evidence = mo.ui.button(value=0, on_click=lambda n: n + 1,
+                            label="Inspect integrity and specifications for the first input")
+    mo.hstack([evidence])
+    return (evidence,)
+
+
+@app.cell
+async def _(evidence, mo, research_inputs, research_project):
+    from forge.lab.research import RegisteredSource, open_source
+
+    mo.stop(not evidence.value)
+    _ref = research_inputs[0][0].source
+    mo.stop(not isinstance(_ref, RegisteredSource), mo.md("Select registered data in Studio."))
+    _dataset = await open_source(research_project.market, _ref)
+    _specs = _dataset.lineage().get("registry_specifications", [])
+    mo.vstack([
+        mo.plain_text(f"Recorded integrity: {_dataset.integrity} · {_dataset.integrity_scope}"),
+        mo.plain_text(f"Manifest SHA-256: {_dataset.manifest_sha256}"),
+        mo.ui.table(_specs[:20]) if _specs else mo.md(
+            "No specifications returned. Trace the upstream normalization in Datasets."
+        ),
+    ])
+    return
+"""
+
+_COMPARE = """
+@app.cell
+def _(filtered, mo, pl):
+    _trades = filtered.filter((pl.col("kind") == "trades") & pl.col("quote").is_not_null())
+    mo.stop(_trades.is_empty(), mo.md("Choose trade streams with recorded quote identities."))
+    _by_second = _trades.group_by(
+        "clock", "base", "quote", pl.col("timestamp") // 10**9, "venue", "instrument", "stream"
+    ).agg(pl.col("price").last(), pl.len())
+    mo.vstack([mo.md("### Last sampled price per UTC second\\n"
+                     "Compare only like clocks, contract terms, bases and quotes. "
+                     "No forward fill or implicit currency conversion."),
+               _by_second.sort("timestamp", "quote", "venue").head(48)])
+    return
+"""
+
+_STUDY_LINKS = """
+@app.cell
+def _(mo, research_project, seconds):
+    from forge.lab.optimization import baselines
+
+    _page = baselines.discover(research_project, limit=10)
+    mo.accordion({"Record with your experiment": mo.json({
+        "bucket_seconds": seconds.value, "project": research_project.project.id,
+        "study_digests": [_s["digest"] for _s in _page["studies"]],
+    })})
+    return
+"""
+
+
 _FOOTER = '''
 @app.cell
 def _(mo):
@@ -313,7 +565,9 @@ def inventory() -> Iterator[tuple[Descriptor, bytes]]:
             dependencies=Dependencies(python=["marimo", "polars", "altair"]),
         )
         cells = Template(_HEADER).safe_substitute(title=title, objective=objective)
-        if name == "studies":
+        if name == "pipeline":
+            cells += _PIPELINE
+        elif name == "studies":
             cells += _STUDIES
         elif name != "blank":
             cells += Template(_PREVIEW).substitute(
@@ -332,8 +586,17 @@ def inventory() -> Iterator[tuple[Descriptor, bytes]]:
             cells += Template(_AGGREGATE).substitute(
                 axis=axis, values=values, extra=", seconds" if name == "parameterized" else ""
             )
+            cells += {
+                "dataset-inspection": _INSPECTION,
+                "cross-exchange": _COMPARE,
+                "multi-instrument": _COMPARE,
+                "trades": _TRADES,
+                "quality": _QUALITY,
+                "depth": _DEPTH,
+                "parameterized": _STUDY_LINKS,
+            }.get(name, "")
         # Both setup paths are part of the template fingerprint.
-        yield descriptor, "\0".join((cells + _FOOTER, _BOUND, _UNBOUND)).encode()
+        yield descriptor, "\0".join((cells + _FOOTER, BOUND, UNBOUND)).encode()
 
 
 def selection_literal(selection: str, *, indent: int) -> str:

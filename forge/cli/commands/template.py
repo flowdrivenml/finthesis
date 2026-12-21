@@ -25,6 +25,11 @@ def configure(parser: argparse.ArgumentParser) -> None:
         sub.add_argument(
             "--project", help="Include the selected project's templates or import there."
         )
+        sub.add_argument(
+            "--editor",
+            choices=("marimo", "jupyter"),
+            help="Notebook editor. Defaults to JupyterLab for lookups and infers the import format.",
+        )
         if action != "list":
             sub.add_argument("reference", help="Template name or qualified reference.")
         if action == "create":
@@ -39,7 +44,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
                 dest="source",
                 required=True,
                 type=Path,
-                help="Existing .ipynb file or project directory with --include.",
+                help="Existing .py or .ipynb file or project directory with --include.",
             )
     parser.set_defaults(service_handler=run)
 
@@ -55,11 +60,18 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
                 raise FinThesisError("Project bundles are workspace templates.")
             path = bundles.create(paths, arguments.reference, arguments.source, arguments.include)
         else:
+            if arguments.editor and arguments.source.suffix != (
+                ".py" if arguments.editor == "marimo" else ".ipynb"
+            ):
+                raise FinThesisError("The editor must match the notebook extension.")
             path = templates.create(paths, project, arguments.reference, arguments.source)
         output["path"] = str(path)
         message = str(path)
     else:
-        items: list[Template] = [*templates.inventory(paths, project), *bundles.inventory(paths)]
+        items: list[Template] = [
+            *templates.inventory(paths, project, editor=arguments.editor or "jupyter"),
+            *bundles.inventory(paths),
+        ]
         if action == "list":
             refs = sorted(i.reference for i in items)
             output["templates"] = refs

@@ -18,6 +18,7 @@ class Schema(BaseModel):
 
 
 class Parameter(Schema):
+    bind_literal: bool = Field(default=False, exclude_if=lambda value: not value)
     type: Literal["string", "integer", "float", "boolean", "enum"]
     required: bool = False
     default: Scalar | None = None
@@ -72,6 +73,10 @@ class Identity(Schema):
     name: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$")
     version: str = Field(pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$", max_length=48)
     category: str = Field(pattern=r"^[a-z]+/[a-z]+$")
+    tags: str = Field(default="", max_length=128, exclude_if=lambda value: not value)
+    preferred_environment: str = Field(
+        default="", max_length=96, exclude_if=lambda value: not value
+    )
     description: str = Field(default="", max_length=256)
 
 
