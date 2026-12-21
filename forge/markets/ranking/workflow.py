@@ -1,6 +1,7 @@
 """Refresh once and publish independent preset snapshots without acquiring ownership."""
 
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -9,7 +10,7 @@ from forge.historical.archives.operation import failure_message
 from forge.markets.models import array, obj
 from forge.markets.progress import ProgressCallback
 from forge.markets.ranking.policy import DEFAULT_TURNOVER_POLICY, load_policy
-from forge.markets.ranking.service import build, show
+from forge.markets.ranking.service import build, snapshot_header
 from forge.markets.service import collect
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.connection import database_connection
@@ -40,6 +41,7 @@ async def refresh_and_publish(
     names: tuple[str, ...] = STANDARD_POLICIES,
     *,
     progress: ProgressCallback | None = None,
+    stage: Callable[[str], None] | None = None,
 ) -> dict[str, object]:
     try:
         refresh = await collect(dsn, settings, metadata=False, progress=progress)
@@ -48,6 +50,8 @@ async def refresh_and_publish(
     outcomes: list[dict[str, object]] = []
     refresh_id = refresh.get("refresh_id")
     for name in names:
+        if stage is not None:
+            stage(f"Publishing {name} ranking")
         try:
             policy = load_policy(directory / f"{name}.toml")
             if type(refresh_id) is not int or refresh.get("status") not in {"complete", "partial"}:
@@ -56,7 +60,7 @@ async def refresh_and_publish(
                 )
             async with database_connection(dsn) as connection:
                 snapshot = await build(connection, name, policy, refresh_id=refresh_id)
-                header = obj((await show(connection, snapshot))["snapshot"])
+                header = await snapshot_header(connection, snapshot)
             outcomes.append(
                 {
                     "policy": name,

@@ -398,6 +398,18 @@ async def build(
         )
         catalogue = {i.id: i for i in universe}
         conversions: dict[str, int] = {}
+        pending: list[TupleRow] = []
+
+        async def flush() -> None:
+            async with c.cursor() as cursor:
+                await cursor.executemany(
+                    """INSERT INTO ranking_entries(snapshot_id,instrument_id,instrument_reference,observation_id,position,score,exclusion_reason,fallback_reason,conversion_id,native_turnover,native_unit,
+                base_asset,group_rank,volume_unit,volume_estimated,volume_evidence,instrument_metadata)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    pending,
+                )
+            pending.clear()
+
         for e in entries:
             conversion_id = None
             if e.conversion is not None:
@@ -436,10 +448,7 @@ async def build(
                             "INSERT INTO ranking_conversion_inputs(conversion_id,observation_id,leg_index) VALUES(?,?,?)",
                             (conversion_id, leg.source.observation_id, index),
                         )
-            await c.execute(
-                """INSERT INTO ranking_entries(snapshot_id,instrument_id,instrument_reference,observation_id,position,score,exclusion_reason,fallback_reason,conversion_id,native_turnover,native_unit,
-                base_asset,group_rank,volume_unit,volume_estimated,volume_evidence,instrument_metadata)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            pending.append(
                 (
                     snapshot,
                     e.instrument_id,
@@ -467,8 +476,12 @@ async def build(
                             "instrument_type": catalogue[e.instrument_id].instrument_type,
                         }
                     ),
-                ),
+                )
             )
+            if len(pending) >= 256:
+                await flush()
+        if pending:
+            await flush()
         await c.execute("UPDATE ranking_snapshots SET status='published' WHERE id=?", (snapshot,))
         return snapshot
 
@@ -528,6 +541,18 @@ async def latest_snapshot(c: AsyncConnection[TupleRow], name: str) -> UUID:
     return snapshot
 
 
+async def snapshot_header(c: AsyncConnection[TupleRow], snapshot: UUID) -> dict[str, object]:
+    """Read retained publication metadata without loading all entries and FX evidence."""
+    async with c.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT * FROM ranking_snapshots WHERE id=? AND status='published'", (snapshot,)
+        )
+        header = await cur.fetchone()
+        if header is None:
+            raise MarketDataError("Published ranking not found.")
+        return header
+
+
 async def show(
     c: AsyncConnection[TupleRow],
     snapshot: UUID,
@@ -542,13 +567,8 @@ async def show(
     if instrument_type not in {None, "spot", "perpetual", "future"}:
         raise MarketDataError("Unknown catalogue instrument type.")
     ordering = ENTRIES.resolve(sort, order)
+    header = await snapshot_header(c, snapshot)
     async with c.cursor(row_factory=dict_row) as cur:
-        await cur.execute(
-            "SELECT * FROM ranking_snapshots WHERE id=? AND status='published'", (snapshot,)
-        )
-        header = await cur.fetchone()
-        if header is None:
-            raise MarketDataError("Published ranking not found.")
         await cur.execute(
             """SELECT r.*,COALESCE(coalesce(r.instrument_metadata->>'exchange',r.volume_evidence->>'$.instrument_specification.exchange',o.raw_json->>'$.instrument_specification.exchange'),e.code) AS exchange,
             COALESCE(coalesce(r.instrument_metadata->>'instrument_type',r.volume_evidence->>'$.instrument_specification.instrument_type',o.raw_json->>'$.instrument_specification.instrument_type'),i.instrument_type) AS instrument_type,
