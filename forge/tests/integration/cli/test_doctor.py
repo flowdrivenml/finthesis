@@ -68,7 +68,7 @@ def sqlite_fixture(
         if scenario == "pending":
             migrations = (
                 *status.load_migrations(),
-                Migration(2, "0002_pending.sql", "a" * 64, "CREATE TABLE future(id INTEGER);"),
+                Migration(3, "0003_pending.sql", "a" * 64, "CREATE TABLE future(id INTEGER);"),
             )
             monkeypatch.setattr(status, "load_migrations", lambda: migrations)
         if scenario == "schema":
@@ -119,7 +119,7 @@ def test_healthy_environment_and_legacy_json(
     assert report["summary"]["passed"] == len(report["checks"])
     assert report["python_ready"]
     assert report["storage_writable"]
-    assert report["applied_migrations"] == [1] and report["pending_migrations"] == []
+    assert report["applied_migrations"] == [1, 2] and report["pending_migrations"] == []
     assert report["engine_readiness"]["targets"]
     assert before == set(ready_workspace.rglob("*"))
     assert_read_only(connect)

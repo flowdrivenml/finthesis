@@ -105,4 +105,39 @@ print(len(migrate_testing_database(dsn=sys.argv[1]).applied))"""
     ]
     results = [child.communicate(timeout=20)[0].strip() for child in children]
     assert all(child.returncode == 0 for child in children)
-    assert sorted(results) == ["0", "0", "0", "1"]
+    assert sorted(results) == ["0", "0", "0", "2"]
+
+
+def test_metadata_index_upgrade_preserves_registry_and_evidence(tmp_path: Path) -> None:
+    from contextlib import closing
+
+    from forge.historical.metadata.policy import NAMESPACE
+    from forge.shared.database.migrations import load_migrations
+    from forge.shared.database.sqlite import open_database
+
+    baseline = load_migrations()[0]
+    prior = tmp_path / "prior"
+    prior.mkdir()
+    (prior / baseline.name).write_text(baseline.sql)
+    path = tmp_path / "finthesis_test.sqlite3"
+    assert migrate_testing_database(prior, dsn=str(path)).applied == (1,)
+    with closing(open_database(path)) as db:
+        db.execute("""INSERT INTO catalog_instruments(exchange_id,instrument_type,market_category,symbol)
+            VALUES((SELECT id FROM catalog_exchanges WHERE code='bybit'),'perpetual','linear','BTCUSDT')""")
+        db.execute(
+            """INSERT INTO historical_specification_evidence(namespace,instrument_id,fingerprint,definition)
+            SELECT namespace,instrument_id,repeat('c',64),'{"tick_size":"0.100000000000000001"}'
+            FROM historical_instrument_authority WHERE namespace=?""",
+            (NAMESPACE,),
+        )
+        registry = db.execute("SELECT database_id FROM forge_meta_database_identity").fetchone()
+        evidence = db.execute("SELECT * FROM historical_specification_evidence").fetchall()
+        assert len(evidence) == 1
+    assert migrate_testing_database(dsn=str(path)).applied == (2,)
+    assert migrate_testing_database(dsn=str(path)).already_applied == (1, 2)
+    with closing(open_database(path, mode="ro")) as db:
+        assert (
+            db.execute("SELECT database_id FROM forge_meta_database_identity").fetchone()
+            == registry
+        )
+        assert db.execute("SELECT * FROM historical_specification_evidence").fetchall() == evidence
