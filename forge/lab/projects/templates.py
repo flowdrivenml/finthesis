@@ -325,14 +325,19 @@ def _jupyter(
         if kernel.get("language") != "python":
             raise FinThesisError("Expected a Python notebook with a free forge-data cell ID.")
         meta["kernelspec"] = RESEARCH_KERNEL
+        display_import = ""
         if item.scope == "builtin":
+            display_import = "from IPython.display import display\n\n"
             cells[0]["source"] = (
                 "# Exploration\n\nWhich instruments and intervals are present? Run the setup above to reopen the reviewed inputs."
             )
             cells[1]["source"] = (
-                "for rows in research_inputs[0]:\n"
+                "# Sample the first member of up to eight reviewed groups.\n"
+                "# No match in this prefix does not establish a gap.\n"
+                "for group in research_inputs[:8]:\n"
+                "    rows = group[0]\n"
                 "    display(rows.request)\n"
-                '    display(rows.head(5, columns=["instrument_id"]))'
+                '    display(rows.head(5, columns=["instrument_id"], input_rows=4096))'
             )
             cells.append(
                 {
@@ -351,8 +356,11 @@ def _jupyter(
                 "metadata": {},
                 "id": "forge-data",
                 "source": (
-                    "from forge.lab.handoff import reopen as _forge_reopen\n"
-                    f"research_project, research_inputs = await _forge_reopen({selection!r})\n"
+                    f"{display_import}from forge.lab.handoff import reopen as _forge_reopen\n\n"
+                    # pylsp checks a virtual Python module. IPython supports top-level await.
+                    "research_project, research_inputs = await _forge_reopen(  # noqa: F704\n"
+                    f"{reactive.selection_literal(selection, indent=4)}\n"
+                    ")\n"
                 ),
                 "outputs": [],
                 "execution_count": None,

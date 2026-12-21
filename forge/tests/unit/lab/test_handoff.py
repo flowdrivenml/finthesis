@@ -71,7 +71,8 @@ async def test_files_and_fail_closed(lab: Research) -> None:
             for c in opened.await_args_list
         )
         assert [m.source.file_id for m in group.members] == [15, 17]
-        assert str(ID_BASE) in group.label and NAMESPACE in group.label
+        assert f"FinThesis instrument #{ID_BASE}" in group.label
+        assert group.members[0].request.instrument_namespace == NAMESPACE
         assert group.members[0].request.end is None
     with patch.object(MarketData, "open_registered", side_effect=[ds, FileNotFoundError()]):
         with pytest.raises(FileNotFoundError):
@@ -162,6 +163,10 @@ async def test_notebook(lab: Research, monkeypatch: pytest.MonkeyPatch) -> None:
         await eval(code, ns)
         assert ns["research_project"].project.id == lab.project.id
         (book,), (first,), (empty,), (system,) = ns["research_inputs"]
+        shown: list[Any] = []
+        ns["display"] = shown.append
+        exec(json.loads(text)["cells"][2]["source"], ns)
+        assert [x.height for x in shown[1::2]] == [1, 1, 0, 2]
         assert book.head(columns=["instrument_id"]).to_dicts() == [{"instrument_id": ID_BASE + 1}]
         assert [
             r["trade"]["price"]
@@ -244,7 +249,10 @@ async def test_literal_labels(lab: Research) -> None:
         handoff.publish(*args, checked, plan.preview)
         setup = json.loads(plan.notebook.read_bytes())["cells"][0]["source"]
         tree = ast.parse(setup)
-        assert len(tree.body) == 2
-        call = next(n for n in ast.walk(tree) if isinstance(n, ast.Call))
+        display, reopen, assignment = tree.body
+        assert isinstance(display, ast.ImportFrom) and display.module == "IPython.display"
+        assert isinstance(reopen, ast.ImportFrom) and reopen.module == "forge.lab.handoff"
+        assert isinstance(assignment, ast.Assign) and isinstance(assignment.value, ast.Await)
+        (call,) = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
         payload = json.loads(ast.literal_eval(call.args[0]))
         assert payload["selection"]["groups"][0]["members"][0]["exchange"] == label

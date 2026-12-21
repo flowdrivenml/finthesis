@@ -1,6 +1,7 @@
 """Curated marimo source. The gallery and the generated file share the same cell definitions."""
 
 from collections.abc import Iterator
+from pprint import pformat
 from string import Template
 
 from forge.shared.templates import Dependencies, Descriptor, Identity, Parameter, Scalar
@@ -81,7 +82,9 @@ _BOUND = """@app.cell
 async def _():
     from forge.lab.handoff import reopen as _reopen
 
-    research_project, research_inputs = await _reopen($selection)
+    research_project, research_inputs = await _reopen(
+$selection
+    )
     return research_inputs, research_project
 """
 
@@ -121,7 +124,7 @@ def _(mo, pl, research_inputs):
                 continue
             _trade = _row.get("trade") or _row
             _depth = _row.get("depth") or _row
-            _levels = _depth.get("changes") or [_depth]
+            _levels = _depth.get("changes", [_depth])
             _records.append({
                 "instrument": str(_row["instrument_id"]),
                 "stream": _rows.request.stream_id,
@@ -131,7 +134,10 @@ def _(mo, pl, research_inputs):
                 "system_clock": "Missing" if _row.get("system_timestamp_ns") is None else "Present",
                 "side": _trade.get("side") if _kind == "trades" else None,
                 "price": str(_trade.get("price")) if _kind == "trades" else None,
-                "levels": [str(_level.get("side")) for _level in _levels] if _kind == "depth" else [],
+                "levels": (
+                    [_level["side"] for _level in _levels if _level.get("side") is not None]
+                    if _kind == "depth" else []
+                ),
             })
     mo.stop(
         not _records,
@@ -139,7 +145,8 @@ def _(mo, pl, research_inputs):
     )
     sample = pl.DataFrame(_records, infer_schema_length=None)
     mo.md(
-        f"**{sample.height} sampled rows** · {min(len(_members), 8)} of {len(_members)} members. "
+        f"**Sampled rows · {sample.height}** · "
+        f"Members sampled · {min(len(_members), 8)} of {len(_members)}. "
         "Up to 128 matches from the first 4,096 input rows per sampled member. "
         "All filters below apply to this sample only."
     )
@@ -181,7 +188,7 @@ _BUCKET = """
 @app.cell
 def _(mo, provenance):
     seconds = mo.ui.slider(1, 60, value=provenance["parameters"]["seconds"], label="Bucket (s)")
-    seconds
+    mo.hstack([seconds])
     return (seconds,)
 """
 
@@ -191,18 +198,19 @@ def _(filtered, mo, pl$extra):
     _values = $values
     counts = _values.drop_nulls().group_by("group").len().sort("group")
     mo.stop(counts.is_empty(), mo.md("Select compatible events for this analysis."))
-    mo.md(f"**{counts['len'].sum()} observations** · {counts.height} groups")
+    mo.md(f"**Observations · {counts['len'].sum()}** · Groups · {counts.height}")
     return (counts,)
 
 
 @app.cell
 def _(alt, counts, mo):
+    _labels = alt.Axis(labelAngle=0 if counts.height <= 4 else -45, labelOverlap=True)
     _chart = alt.Chart(counts).mark_bar(color="#16899c").encode(
-        x=alt.X("group:N", title="$axis", sort=None),
-        y=alt.Y("len:Q", title="Sample count"),
+        x=alt.X("group:N", title="$axis", sort=None, axis=_labels),
+        y=alt.Y("len:Q", title="Sample count", axis=alt.Axis(tickMinStep=1)),
         tooltip=["group:N", "len:Q"],
     )
-    mo.ui.altair_chart(_chart.properties(height=220))
+    mo.ui.altair_chart(_chart.properties(width="container", height=240), chart_selection="point")
     return
 """
 
@@ -221,7 +229,10 @@ _GROUPS = {
     ),
     "parameterized": (
         "Unix bucket start (s)",
-        'filtered.select((pl.col("timestamp") // (seconds.value * 10**9) * seconds.value).cast(pl.String).alias("group"))',
+        "filtered.select(\n"
+        '        (pl.col("timestamp") // (seconds.value * 10**9) * seconds.value)\n'
+        '        .cast(pl.String).alias("group")\n'
+        "    )",
     ),
 }
 
@@ -231,21 +242,27 @@ def _(mo, research_project):
     from forge.lab.optimization import baselines
 
     _page = baselines.discover(research_project, limit=25)
-    studies = {_s["study_id"]: _s for _s in _page["studies"] if _s["backend"] and _s["trial_ceiling"] is not None}
+    studies = {
+        _s["study_id"]: _s for _s in _page["studies"]
+        if _s["backend"] and _s["trial_ceiling"] is not None
+    }
     mo.stop(not studies, mo.md("No readable inactive study storage in the first 25 declarations."))
     study = mo.ui.dropdown(list(studies), label="Study UUID")
-    study
+    mo.hstack([study])
     return studies, study
 
 
 @app.cell
 def _(mo, research_project, studies, study):
     from uuid import UUID
+
     from forge.lab.optimization.sessions import history
 
     mo.stop(not study.value, mo.md("Select a study to read the first 100 trials."))
     _declaration = studies[study.value]
-    trials = history(research_project, UUID(study.value), digest=_declaration["digest"], limit=100)["trials"]
+    trials = history(
+        research_project, UUID(study.value), digest=_declaration["digest"], limit=100
+    )["trials"]
     objective = mo.ui.dropdown(_declaration["objectives"], label="Objective")
     mo.vstack([mo.md(f"Definition digest: {_declaration['digest']}"), objective])
     return objective, trials
@@ -266,7 +283,7 @@ def _(mo, objective, studies, study, trials):
     _chart = alt.Chart(pl.DataFrame(_values)).mark_point().encode(
         x="trial:Q", y="value:Q", tooltip=["trial:Q", "value:Q"]
     )
-    mo.vstack([mo.ui.altair_chart(_chart), mo.ui.table(_values)])
+    mo.vstack([mo.ui.altair_chart(_chart.properties(width="container")), mo.ui.table(_values)])
     return
 """
 
@@ -319,6 +336,13 @@ def inventory() -> Iterator[tuple[Descriptor, bytes]]:
         yield descriptor, "\0".join((cells + _FOOTER, _BOUND, _UNBOUND)).encode()
 
 
+def selection_literal(selection: str, *, indent: int) -> str:
+    """Preserve the exact reviewed JSON in adjacent Python string literals."""
+    return "\n".join(
+        " " * indent + repr(selection[i : i + 64]) for i in range(0, len(selection), 64)
+    )
+
+
 def render(
     source: bytes,
     project: str,
@@ -329,11 +353,12 @@ def render(
 ) -> str:
     cells, bound, unbound = source.decode().split("\0")
     setup = (
-        Template(bound).substitute(selection=repr(selection))
+        Template(bound).substitute(selection=selection_literal(selection, indent=8))
         if selection
         else Template(unbound).substitute(project=repr(project))
     )
     provenance = dict(
         project=project, template=reference, fingerprint=fingerprint, parameters=parameters
     )
-    return Template(cells).substitute(provenance=repr(provenance), inputs=setup)
+    metadata = pformat(provenance, width=84, sort_dicts=False).replace("\n", "\n    ")
+    return Template(cells).substitute(provenance=metadata, inputs=setup)

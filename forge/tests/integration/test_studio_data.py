@@ -126,7 +126,10 @@ async def test_review_and_confirm_once(
 
         cell = doc["cells"][0]
         assert cell["id"] == "forge-data"
-        payload = ast.literal_eval(cell["source"].split("_forge_reopen(")[1].splitlines()[0][:-1])
+        (call,) = [
+            node for node in ast.walk(ast.parse(cell["source"])) if isinstance(node, ast.Call)
+        ]
+        payload = ast.literal_eval(call.args[0])
         reopened, groups = await handoff.reopen(payload)
         assert reopened.project.id == project["id"]
         selected = groups[0][0]
@@ -260,6 +263,38 @@ async def test_marimo_gallery(
             assert definitions["counts"]["len"].sum() == (
                 1 if path.stem in {"depth", "trades"} else 2
             )
+
+            if path.stem == "depth":
+                from unittest.mock import Mock
+
+                import polars as pl
+
+                # Empty depth events have no levels. Normalized rows have a flat side.
+                stream = Mock()
+                stream.request.kind = "depth"
+                stream.request.stream_id = "book"
+                stream.request.time_field = "event_timestamp_ns"
+                empty: list[dict[str, str]] = []
+                for changes in ([{"side": "bid"}], empty):
+                    stream.head.return_value = pl.DataFrame(
+                        {
+                            "event_timestamp_ns": [1, 2],
+                            "instrument_id": [17, 17],
+                            "depth": [{"changes": empty}, {"changes": changes}],
+                        }
+                    )
+                    _, sample = await asyncio.to_thread(
+                        app.run,
+                        defs={
+                            "research_project": definitions["research_project"],
+                            "research_inputs": ((stream,),),
+                        },
+                    )
+                    assert sample["sample"]["levels"].to_list() == [[], ["bid"] if changes else []]
+                    if changes:
+                        assert sample["counts"].to_dicts() == [{"group": "bid", "len": 1}]
+                    else:
+                        assert sample["counts"].is_empty()
 
 
 @pytest.mark.asyncio
