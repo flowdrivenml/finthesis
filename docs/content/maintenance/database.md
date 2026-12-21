@@ -5,6 +5,19 @@ Create a consistent SQLite copy and check that you can restore it to a new, disp
 > [!IMPORTANT]
 > Backup and restore support the testing registry only. The backup includes registry metadata and a configuration snapshot. Preserve the referenced market data separately.
 
+## Identify the registry before upgrading
+
+Run `ft database status` and record the path, purpose and UUID. Use `ft database status --testing` for the separate testing registry. The managed names under `data/database/` are relative to the checkout, even with a custom storage root.
+
+| Purpose | New file | Original file recognized in place |
+| --- | --- | --- |
+| Production | `finthesis.sqlite3` | `marketforge.sqlite3` |
+| Testing | `finthesis_test.sqlite3` | `marketforge_test.sqlite3` |
+
+The same rule applies to `finthesis.toml` and its predecessor `marketforge.toml` under `data/.config/forge/`. An upgrade reuses a single existing regular file. It rejects a legacy symlink or two competing names. Creating a second registry would split your history, and matching numeric publication IDs would no longer identify the same data.
+
+If both exist, stop Studio, Lab, the terminal workspace and any other writers. Preserve both complete sets, including SQLite sidecar files. Establish which belongs to the intended checkout from your backups and recorded identity before separating them. Never combine tables by ID, rename a live database or delete an unknown file. Check status and the original UUID again before running a new operation.
+
 ## Back up and restore the registry
 
 ### Create a Database Backup
