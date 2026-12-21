@@ -17,36 +17,34 @@ Creation takes a stem. Opening takes the existing filename. Use `ft research ope
 
 ## Run a bounded analysis
 
-Open the `exploration` notebook created from the synthetic Binance stream in Studio. Review the project, registry and interval, then explicitly run the setup cell. The asynchronous call reopens the reviewed inputs. Wait for it to finish before reading the preview.
+In **Datasets**, select a merged publication, such as a completed [Bybit Quick Start](../getting-started/quickstart.md). Select a trade stream and an interval inside the publication. Choose **Use in Research**, select a project, choose **marimo** and select the `exploration` template. Check the registry, stream identity, time field and exclusive end before creating the notebook.
 
-1. Run the sampling cell and check the number of members and rows. The sample reads up to eight file members. For each member it takes at most 128 matches from the first 4,096 input rows.
+1. Run the setup cell to reopen the reviewed inputs. Run the sampling cell and check the number of members and rows. The sample reads up to eight file members. For each member it takes at most 128 matches from the first 4,096 input rows.
 2. Run the controls and table. Choose **trades** under **Event**. The instrument and nanosecond filters apply to this in-memory sample. Changing a filter cannot expand the reviewed interval.
-3. Run the summary and chart. For the one-trade window in the walkthrough, only that trade contributes. Select **depth** instead and run the stale filter cell. No depth events qualify in the selected trade stream.
-4. To compare two streams, return to Studio and extend the exclusive end to `1793059200000000004` so the interval includes all three events. Apply the change. Open **Use in Research**, expand **Include additional streams** and select the OKX depth stream. Check both identities and their shared bounds before creating the comparison notebook.
-
-![Managed marimo editor with the instrument and event controls, applied nanosecond interval and one synthetic Binance trade](../assets/screens/marimo-preview.webp)
-
-*The table retains the full instrument identifier and the exact event time. The controls filter the sample that the notebook already loaded.*
+3. Run the summary and chart. An empty preview can mean the interval starts after the sampled prefix. Check observed coverage before concluding that a stream has no data.
 
 Running a changed cell marks dependent cells stale under the managed lazy setting. Run a summary when you need the updated value. Its stale prerequisites can run too. Check the [marimo runtime settings](https://docs.marimo.io/guides/configuration/runtime_configuration/) before enabling automatic reactivity. Keep downloads, processing, expensive scans and registry writes outside reactive cells.
 
 ## Compare event counts
 
-In the two-stream `exploration` notebook, run the sampling and analysis cells with both instruments and event kinds included. The synthetic window contains one depth update and two trades. Compare the counts with the table before narrowing the filter.
+To compare trades and depth, return to **Use in Research** and include a depth stream alongside the trades. Check both identities and their shared bounds. In the new notebook, run the sampling and analysis cells with both event kinds included. Compare the chart with the table before narrowing the filter.
 
-![A marimo event count chart with one depth update and two trades in the synthetic sample](../assets/screens/marimo-events.webp)
-
-*The bars count rows. They tell us how often each event type appears in this sample. A volume comparison would also need quantities and their units.*
+The bars count sampled rows. A volume comparison also needs quantities and their units. Counts from bounded samples do not establish full-interval activity or coverage.
 
 ## Choose a template
+
+Browse the [template gallery](templates.md) in Studio. These are the marimo names for `ft template list --editor marimo`.
 
 | Template | What to inspect |
 | --- | --- |
 | `blank` | Start with the question and record observations in your project. |
+| `dataset-inspection` | Browse up to 20 local merges. Select one to inspect schema, partitions, streams, lineage and a short preview independently of the reviewed sample. |
 | `exploration` | Compare sampled trade and depth event counts. |
-| `trades` | Count trades by reported side. Volume requires a separate quantity calculation. |
-| `depth` | Count level updates by side. Reconstructing the full book requires additional state. |
-| `quality` | Compare system timestamp availability. Missing timestamps and gaps in coverage are different conditions. |
+| `trades` | Count trades by reported side. Inspect price and base size frequencies by stream and activity by second. |
+| `depth` | Count level updates by side. Inspect spread and base liquidity from two-sided initialization snapshots and consecutive absolute updates in the sampled prefix. |
+| `quality` | Compare missing clocks, backwards steps and repeated timestamps. Inspect recorded integrity and available specification evidence for the first input. |
+| `pipeline` | Review a local workflow recipe and its plan. Use the explicit run control only when ready to download and process the selected data. |
+| `cross-exchange` | Inspect the last sampled trade price per second by clock, venue, base and quote. Check contract compatibility before comparing prices. |
 | `distribution` | Count events by Unix second on the selected clock. |
 | `multi-instrument` | Compare sampled counts by instrument ID across reviewed streams. |
 | `parameterized` | Adjust the bucket width from 1 to 60 seconds and recompute the grouped sample. |
