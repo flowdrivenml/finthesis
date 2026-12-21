@@ -112,9 +112,75 @@ function Messages({ items }: { items: string[] }) {
     </>
   );
 }
+type StageInfo = {
+  state: string;
+  phase?: string;
+  summary?: string;
+  started_at?: string;
+  finished_at?: string;
+};
+function PipelineStatus({ identity }: { identity: string }) {
+  const [visible, toggle] = useState(false);
+  const status = useQuery({
+    queryKey: ["pipeline-status", identity],
+    queryFn: ({ signal }) =>
+      api<{ stages: Record<string, StageInfo>; state: string; index: string }>(
+        "/operations/pipelines/" + encodeURIComponent(identity) + "/status",
+        signal,
+      ),
+    enabled: visible,
+    refetchInterval: (query) =>
+      query.state.data?.state === "running" ? 1500 : false,
+  });
+  return (
+    <section className="stack">
+      <div>
+        <button aria-expanded={visible} onClick={() => toggle(!visible)}>
+          Pipeline status
+        </button>
+      </div>
+      {visible && (
+        <>
+          <ErrorNotice error={status.error} />
+          {status.data && (
+            <>
+              <p>
+                {status.data.index} · {status.data.state}
+              </p>
+              <div className="op-flow panel">
+                {Object.entries(status.data.stages).map(([name, stage]) => (
+                  <div key={name}>
+                    <h3>{title(name)}</h3>
+                    <Status state={stage.state} />
+                    <p>
+                      {stage.phase} · {stage.summary}
+                    </p>
+                    <small className="muted">
+                      {[stage.started_at, stage.finished_at]
+                        .filter(Boolean)
+                        .join(" → ")}
+                    </small>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 function DetailView({ detail, navigate }: { detail: Detail } & Nav) {
   const run = detail.run;
   const family = run.operation.toLowerCase();
+  const [partial, allow] = useState(false);
+  const prepared =
+    run.action.toLowerCase() === "prepare" &&
+    ["normalize", "merge", "convert"].includes(family) &&
+    ["complete", "completed", "prepared", "generated", "success"].includes(
+      run.status,
+    );
   const recovery =
     family === "pipeline"
       ? "resume"
@@ -142,7 +208,38 @@ function DetailView({ detail, navigate }: { detail: Detail } & Nav) {
       )}
       <Facts heading="Processing and publication" items={detail.lifecycle} />
       <Messages items={detail.messages} />
-      {recovery &&
+      {family === "pipeline" && <PipelineStatus identity={run.identity} />}
+      {prepared && (
+        <section className="stack">
+          <h3>Execute retained preparation</h3>
+          <p>
+            Review and run this exact batch or job. The source must still be
+            available in the original registry.
+          </p>
+          {family === "normalize" && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={partial}
+                onChange={(event) => allow(event.target.checked)}
+              />
+              Allow partial registration
+            </label>
+          )}
+          <Submit
+            key={run.identity + partial}
+            request={{
+              family,
+              reference: run.identity,
+              action: "execute",
+              allow_partial: partial,
+            }}
+            navigate={navigate}
+          />
+        </section>
+      )}
+      {!prepared &&
+        recovery &&
         !["running", "complete", "completed", "success", "registered"].includes(
           run.status,
         ) && (

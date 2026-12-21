@@ -1,3 +1,4 @@
+import { workflows } from "./workflows.mts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -275,6 +276,7 @@ test(
     await page
       .getByRole("button", { name: "Open in marimo", exact: true })
       .waitFor();
+    await workflows(page);
     assert.deepEqual(errors, []);
     // Test CLI foreground launch without relying on cookies from Studio.
     for (const ext of ["py", "ipynb"]) {

@@ -1,4 +1,7 @@
 import Profiles from "./Profiles";
+import { Composer, type Form } from "./WorkflowComposer";
+import { Picker } from "./WorkflowPicker";
+import { Library, Archived } from "./WorkflowLibrary";
 import Imports from "./Imports";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -29,7 +32,7 @@ type Family = {
   template: string | null;
 };
 type Source = { text: string; version: string };
-type Form = { text: string; fields: { key: string; value: string }[] };
+
 const guides: Record<string, string> = {
   acquisition: "acquisition",
   registration: "acquisition/external-data",
@@ -40,22 +43,16 @@ const guides: Record<string, string> = {
   pipeline: "pipeline",
 };
 function Stages({ configured }: { configured: boolean }) {
-  const [explore, setExplore] = useState(false);
   const stages = [
     [Download, "Acquire", "Verified raw archives", "cyan"],
     [Layers, "Normalize", "Primary Parquet files", "violet"],
     [GitMerge, "Merge", "Merged publication", "green"],
-    [
-      RefreshCw,
-      "Convert",
-      configured ? "Indexed conversion" : "Optional · preview only",
-      "orange",
-    ],
+    [RefreshCw, "Convert", "Indexed conversion", "orange"],
   ] as const;
   return (
     <div className="op-flow panel">
       {stages
-        .slice(0, configured || explore ? 4 : 3)
+        .slice(0, configured ? 4 : 3)
         .map(([Icon, name, result, color], index) => (
           <div className="op-stage" key={name}>
             {index > 0 && <ChevronRight className="muted" />}
@@ -66,11 +63,6 @@ function Stages({ configured }: { configured: boolean }) {
             </div>
           </div>
         ))}
-      {!configured && (
-        <button aria-pressed={explore} onClick={() => setExplore(!explore)}>
-          {explore ? "Hide preview" : "+ Optional conversion"}
-        </button>
-      )}
     </div>
   );
 }
@@ -79,11 +71,20 @@ function Stages({ configured }: { configured: boolean }) {
 const drafts = new Map<string, Source>();
 function Editor({
   workflow,
+  workspace,
+  inventory,
   scope,
   recipe,
   source,
   navigate,
-}: { workflow: Family; scope: string; recipe: string; source: Source } & Nav) {
+}: {
+  workspace: Workspace;
+  inventory: Family[];
+  workflow: Family;
+  scope: string;
+  recipe: string;
+  source: Source;
+} & Nav) {
   const family = workflow.family;
   const key = scope + "/" + family + "/" + recipe;
   const query = useQueryClient();
@@ -91,6 +92,8 @@ function Editor({
   const [name, setName] = useState(recipe);
   const [action, setAction] = useState(workflow.actions[0]);
   const [flag, setFlag] = useState(false);
+  const [rate, setRate] = useState("");
+  const [limit, setLimit] = useState("100");
   const [editing, setEditing] = useState(false);
   const dirty = draft.text !== source.text;
   const stale = draft.version !== source.version;
@@ -111,6 +114,7 @@ function Editor({
     queryFn: () =>
       post<Form>("/workflows/form", { text: draft.text, changes: {} }),
     enabled: !editing,
+    placeholderData: (previous) => previous,
     retry: false,
     gcTime: 0,
   });
@@ -151,16 +155,40 @@ function Editor({
   if (family === "acquisition" && action === "plan") {
     option = "Verify local archives";
     request.verify_local = flag;
+    request.limit = Number(limit);
   }
   if (family === "acquisition" && ["map", "download"].includes(action)) {
     option = "Refresh provider metadata";
     request.refresh = flag;
+    if (rate) request.rate = Number(rate);
   }
-  const busy = save.isPending || update.isPending;
+  if (family === "normalize" && action === "run") {
+    option = "Allow partial registration";
+    request.allow_partial = flag;
+  }
+  if (action === "prepare") {
+    option = "Preview without writing";
+    request.dry_run = flag;
+  }
+  const [composing, setComposing] = useState(false);
+  const busy =
+    save.isPending || update.isPending || composing || form.isPlaceholderData;
   return (
     <>
       {family === "pipeline" && (
         <Stages configured={/^\s*\[convert[.\]]/m.test(draft.text)} />
+      )}
+      {form.data && !editing && (
+        <Composer
+          scope={key}
+          family={family}
+          inventory={inventory}
+          testing={workspace.context.environment === "testing"}
+          form={form.data}
+          change={change}
+          busy={busy}
+          pending={setComposing}
+        />
       )}
       <div className="op-editor panel">
         <section className="pad stack">
@@ -297,6 +325,15 @@ function Editor({
           <ErrorNotice error={save.error} />
         </section>
       </div>
+      {!dirty && !stale && !editing && recipe && (
+        <Library
+          key={JSON.stringify(request)}
+          request={request}
+          workspace={workspace}
+          saved={{ family, name: recipe, version: source.version }}
+          text={source.text}
+        />
+      )}
       <section className="stack panel pad">
         <div className="between">
           <h2>Action</h2>
@@ -315,6 +352,30 @@ function Editor({
             ))}
           </div>
         </div>
+        {family === "acquisition" && action === "plan" && (
+          <label>
+            Result limit
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              value={limit}
+              onChange={(event) => setLimit(event.target.value)}
+            />
+          </label>
+        )}
+        {family === "acquisition" && ["map", "download"].includes(action) && (
+          <label>
+            Requests per second
+            <input
+              type="number"
+              step="any"
+              placeholder="Provider default"
+              value={rate}
+              onChange={(event) => setRate(event.target.value)}
+            />
+          </label>
+        )}
         {option && (
           <label className="row">
             <input
@@ -341,7 +402,11 @@ function Editor({
   );
 }
 
-function Conversion({ inventory, navigate }: { inventory: Family[] } & Nav) {
+function Conversion({
+  inventory,
+  navigate,
+  scope,
+}: { inventory: Family[]; scope: string } & Nav) {
   const [kind, setKind] = useState("publication");
   const [ref, setRef] = useState("");
   const [target, setTarget] = useState("USD");
@@ -439,6 +504,17 @@ function Conversion({ inventory, navigate }: { inventory: Family[] } & Nav) {
           />
         </label>
       </div>
+      {publication && (
+        <details className="wf-tools">
+          <summary>Browse merged publications</summary>
+          <Picker
+            view="Merged"
+            scope={scope + "/conversion"}
+            single
+            onApply={([selected]) => setRef(selected)}
+          />
+        </details>
+      )}
       {!publication && file.data && (
         <details>
           <summary>
@@ -590,6 +666,7 @@ export function Workflows(props: Workspace) {
                 )}
               </select>
             </label>
+            <Archived key={family} family={family} workspace={props} />
             <button
               onClick={() => {
                 inventory.refetch();
@@ -600,6 +677,7 @@ export function Workflows(props: Workspace) {
               Refresh
             </button>
           </div>
+
           {instrument && (
             <p className="op-warning">
               Draft from Markets · {instrument}. Review the dates and data type
@@ -608,9 +686,11 @@ export function Workflows(props: Workspace) {
           )}
           {source ? (
             <Editor
+              workspace={props}
+              inventory={inventory.data ?? []}
               workflow={workflow}
               scope={identity}
-              key={identity + recipe}
+              key={identity + family + "/" + recipe}
               recipe={recipe}
               source={source}
               navigate={navigate}
@@ -619,7 +699,11 @@ export function Workflows(props: Workspace) {
             family === "convert" &&
             !recipe &&
             inventory.data && (
-              <Conversion inventory={inventory.data} navigate={navigate} />
+              <Conversion
+                scope={scope}
+                inventory={inventory.data}
+                navigate={navigate}
+              />
             )
           )}
         </>

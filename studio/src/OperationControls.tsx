@@ -10,6 +10,10 @@ export type Request = {
   stop_after_prepare?: boolean;
   verify_local?: boolean;
   refresh?: boolean;
+  dry_run?: boolean;
+  allow_partial?: boolean;
+  limit?: number;
+  rate?: number;
 };
 type Review = {
   action: string;
@@ -93,6 +97,11 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
     request.stop_after_prepare && "Stop after normalization preparation",
     request.verify_local && "Verify local archives",
     request.refresh && "Refresh provider metadata",
+    request.dry_run && "Preview without writing",
+    request.allow_partial && "Allow partial registration",
+    request.limit && "Limit " + request.limit,
+    request.rate && request.rate + " requests/s",
+    request.action === "execute" && "Execute retained preparation",
   ].filter(Boolean);
   return (
     <div className="stack">
@@ -116,7 +125,7 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
             <span className="op-env">{title(item.environment)}</span>
           </div>
           <div>
-            {item.effect === "read"
+            {request.dry_run || item.effect === "read"
               ? "Inspects the selected inputs."
               : item.effect === "network" ||
                   item.action === "pipeline run" ||
