@@ -13,6 +13,9 @@
 @import "./guides.css";
 @import "./capture.css";
 
+/* Downloadable Python fixtures can resolve outside the documentation root. */
+@source not "../content/examples/notebooks";
+
 @theme {
   --font-sans: "Source Sans 3 Variable", sans-serif;
   --font-serif: "Source Serif 4 Variable", serif;
