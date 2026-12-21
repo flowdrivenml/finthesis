@@ -132,19 +132,12 @@ handoff.md
 /data/*
 !/data/.config/
 /data/.config/**
-!/data/.config/live/
-!/data/.config/live/general.example.toml
-!/engine/src/live_legacy/tests/support/data/
-/engine/src/live_legacy/tests/support/data/*
-!/engine/src/live_legacy/tests/support/data/config/
-/engine/src/live_legacy/tests/support/data/config/*
-!/engine/src/live_legacy/tests/support/data/config/general.toml
 
 # Maintained workload and persistent normalization test outputs.
 !engine/tests/historical/fixtures/normalize.json
 !engine/tests/historical/fixtures/merge.json
+!engine/src/research/execution/examples/paper.json
 /data/tests/historical/normalize/
-/data/tests/live/
 
 # Persistent historical benchmark metadata and generated datasets.
 /data/benchmarks/

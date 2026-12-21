@@ -5,7 +5,6 @@ edition = "2024"
 
 [features]
 default = []
-postgres = ["dep:sqlx", "dep:libc", "dep:tracing", "dep:url"]
 # Synchronization hooks for deterministic production-path regression tests only.
 normalization-test-hooks = ["historical"]
 historical-real-tests = ["historical"]
@@ -39,10 +38,6 @@ arrow-select = [
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 csv-core = { version = "0.1.13", optional = true }
-tracing = { 
-  version = "0.1",
-  optional = true
-}
 libc = {
   version = "0.2",
   optional = true
@@ -119,22 +114,6 @@ crossterm = {
 toml = {
   version = "1.1.8",
   optional = true
-}
-url = {
-  version = "2.5.8",
-  optional = true
-}
-sqlx = {
-  version = "0.9.0",
-  default-features = false,
-  features = [
-        "runtime-tokio",
-        "postgres",
-        "migrate",
-        "macros",
-        "rust_decimal"
-   ],
-   optional = true
 }
 
 [dev-dependencies]

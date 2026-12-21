@@ -11,7 +11,7 @@ from forge.lab.optimization import StudyDefinition
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.tests.unit.lab.test_studies import study as study
-from forge.tests.unit.tui.test_build_views import settled, snapshot, workspace
+from forge.tests.unit.tui.workspace import settled, snapshot, workspace
 from forge.tui import lab
 from forge.tui.screens import Detail
 

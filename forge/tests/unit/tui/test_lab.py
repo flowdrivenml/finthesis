@@ -12,7 +12,7 @@ from textual.widgets import Input
 from forge.lab import projects
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.terminal.window import GhosttyWindow, WindowUnavailable
-from forge.tests.unit.tui.test_build_views import settled, workspace
+from forge.tests.unit.tui.workspace import settled, workspace
 from forge.tui.inspection import ActionMenu
 from forge.tui.screens import Confirm, Detail, Form
 
@@ -130,7 +130,7 @@ async def test_terminal_retry(tmp_path: Path) -> None:
                     title="JupyterLab",
                     detached_lifetime=True,
                 )
-            await app.switch("Instances")
+            await app.switch("Runs", "Owned")
             await pilot.press("ctrl+shift+x")
             assert isinstance(app.screen, Confirm)
             await pilot.click("#confirm")
@@ -187,7 +187,7 @@ async def test_stale_selection_and_registry(tmp_path: Path) -> None:
             with patch.object(projects, "notebooks", pending):
                 task = app.open_row(row)
                 assert await asyncio.to_thread(started.wait, 3)
-                await app.switch("Instances")
+                await app.switch("Lab", "Projects")
                 release.set()
                 await task.wait()
                 assert app.screen == app.root_screen

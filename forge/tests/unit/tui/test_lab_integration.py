@@ -9,13 +9,13 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, build
 from textual.widgets import Input
 
-from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, build
 from forge.cli.main import main
 from forge.lab import Research
 from forge.shared.terminal.window import GhosttyWindow
-from forge.tests.unit.tui.test_build_views import settled, snapshot, workspace
+from forge.tests.unit.tui.workspace import settled, snapshot, workspace
 
 EXAMPLE = (
     Path(__file__).resolve().parents[4] / "docs/content/examples/notebooks/research_project.ipynb"

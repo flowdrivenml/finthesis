@@ -10,8 +10,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
 from docs.content.examples.notebooks import dataset_fixtures
+
 from forge.cli.main import main
 from forge.features import workloads
 from forge.features.trades import individual_trades
@@ -46,7 +46,7 @@ def install(paths: ProjectPaths, name: str, *, program: str | None = None) -> Pa
 def test_backtest_replay_cli(workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
     paths = ProjectPaths.resolve(root=workspace)
     binary = install(paths, "paper")
-    workload = ROOT / "workshop/components/execution/examples/paper.json"
+    workload = ROOT / "engine/src/research/execution/examples/paper.json"
     args = ["--project-root", str(workspace), "--json", "research", "replay", "paper"]
     assert main([*args, str(workload)]) == 0
     receipt = json.loads(capsys.readouterr().out)
@@ -145,14 +145,14 @@ async def test_failed_or_wrong_engine(workspace: Path) -> None:
 @pytest.mark.asyncio
 @pytest.mark.engine
 async def test_workspace_replay_and_cancellation(workspace: Path) -> None:
-    from forge.tests.unit.tui.test_build_views import workspace as shell
+    from forge.tests.unit.tui.workspace import workspace as shell
     from forge.tui.actions import BY_KEY, Values
     from forge.tui.controller import document
 
     app = shell(workspace)
     paths = app.context.paths
     action = BY_KEY["research replay"]
-    sample = ROOT / "workshop/components/execution/examples/paper.json"
+    sample = ROOT / "engine/src/research/execution/examples/paper.json"
     values: Values = {"target": "paper", "reference": str(sample)}
     assert action.arguments(values) == ["research", "replay", "paper", str(sample)]
     install(paths, "paper", program="exec sleep 60")
@@ -183,7 +183,7 @@ def test_unrequested_termination_is_a_cli_failure(
     workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     paths = ProjectPaths.resolve(root=workspace)
-    workload = ROOT / "workshop/components/execution/examples/paper.json"
+    workload = ROOT / "engine/src/research/execution/examples/paper.json"
     for program, code in [("exit 130", 130), ("kill -TERM $$", -15)]:
         install(paths, "paper", program=program)
         assert (
@@ -261,7 +261,7 @@ async def test_conserve_source_observations_and_execution_ledger(workspace: Path
         install(paths, "spectra", program=f"echo '{body}'")
         with pytest.raises(MarketForgeError, match="v1 contract"):
             await workloads.run(paths, "spectra", trades)
-    offer = workloads.read("paper", ROOT / "workshop/components/execution/examples/paper.json")
+    offer = workloads.read("paper", ROOT / "engine/src/research/execution/examples/paper.json")
     install(paths, "paper")
     order = (await workloads.run(paths, "paper", offer))["report"]
     install(paths, "paper", program=f"echo '{json.dumps(order)}'")
@@ -343,7 +343,7 @@ async def test_first_crossing_cannot_be_hidden_by_a_balanced_tail(
 @pytest.mark.engine
 async def test_paper_cancellation_and_terminal_evidence(workspace: Path) -> None:
     paths = ProjectPaths.resolve(root=workspace)
-    offer = workloads.read("paper", ROOT / "workshop/components/execution/examples/paper.json")
+    offer = workloads.read("paper", ROOT / "engine/src/research/execution/examples/paper.json")
     events = offer["events"]
     stop = {**offer, "events": [events[0], {**events[1], "signal": "stop"}]}
     lost = {**offer, "events": [{**events[0], "signal": "lose_placement"}, *events[1:]]}
@@ -382,7 +382,7 @@ async def test_paper_cancellation_and_terminal_evidence(workspace: Path) -> None
 @pytest.mark.engine
 async def test_successful_process_does_not_override_native_admission(workspace: Path) -> None:
     paths = ProjectPaths.resolve(root=workspace)
-    offer = workloads.read("paper", ROOT / "workshop/components/execution/examples/paper.json")
+    offer = workloads.read("paper", ROOT / "engine/src/research/execution/examples/paper.json")
     first = offer["events"][1]
     offer["events"] = [first]
     install(paths, "paper")

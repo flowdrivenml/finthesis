@@ -8,7 +8,7 @@ GROUPS = (
     ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
     ("DATA & MARKETS", ("datasets", "storage", "markets", "catalog")),
     ("RESEARCH", ("research", "template")),
-    ("OPERATIONS & SYSTEM", ("runs", "engine", "workshop", "deploy", "database", "config")),
+    ("OPERATIONS & SYSTEM", ("runs", "engine", "database", "config")),
 )
 
 COMMAND_GROUPS = {
@@ -49,7 +49,7 @@ SUMMARIES = {
     "catalog": "Manage canonical exchanges, instruments and specifications.",
     "runs": "Inspect retained executions, reports and logs.",
     "engine": "Build managed Rust engines and inspect their runtime settings.",
-    "database": "Inspect and administer Forge PostgreSQL registries.",
+    "database": "Inspect and administer Forge SQLite registries.",
     "config": "Inspect effective Forge application settings.",
     "engine status": "Show managed binaries and their installation status.",
     "engine build": "Compile and install managed Engine binaries.",
@@ -110,7 +110,6 @@ SUMMARIES = {
     "markets rank new": "Create a turnover policy with automatic spot conversion.",
     "runs delete": "Preview or apply exact run deletion while protecting operational evidence.",
     "runs list": "Browse indexed execution history.",
-    "runs observe": "Read one local Live, bootstrap or collector observation without connecting.",
     "runs show": "Inspect run status, attempts, child runs and retained resources.",
     "runs logs": "Read retained event prefixes and bounded Engine log tails.",
     "runs report": "Inspect recorded outcomes and operation-specific evidence.",
@@ -279,7 +278,6 @@ EXAMPLES = {
         "mf runs list --testing --status failed",
         "mf runs show RUN_ID --testing",
         "mf runs logs RUN_ID --testing",
-        "mf runs observe reports/health.json",
         "mf runs report RUN_ID --testing",
         "mf runs index-legacy --testing",
         "mf runs reconcile --testing",

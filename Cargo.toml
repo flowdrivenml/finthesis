@@ -1,79 +1,31 @@
 [workspace]
 members = [
-    "workshop/components/connectivity/auth",
-    "workshop/components/book-analytics",
-    "workshop/components/execution",
-    "workshop/components/observability",
-    "workshop/components/spectra",
+    "engine/src/research/execution",
+    "engine/src/research/spectra",
     "engine/src/shared/merge",
-    "workshop/components/ordering",
-    "workshop/components/recovery",
-    "workshop/components/trade-recovery",
-    "workshop/components/admission",
-    "workshop/components/parsing/observations",
-    "workshop/components/integrity",
-    "workshop/components/conversion",
-    "workshop/components/parsing/depth",
-    "workshop/components/parsing/trades",
-    "workshop/components/books",
-    "workshop/components/depth",
-    "workshop/fixtures",
-    "workshop/components/connectivity/subscription",
-    "workshop/benchmarking",
-    "engine/src/shared/measurement",
-    "workshop/sdk/development",
-    "workshop/components/declarations",
-    "workshop/components/connectivity/heartbeat",
-    "workshop/conformance",
+    "engine/src/research/conversion",
+    "engine/src/research/parsing/trades",
+    "engine/src/research/books",
+    "engine/src/research/depth",
+    "engine/src/research/connectivity/subscription",
     "engine",
-    "engine/src/live",
-    "engine/src/collector",
-    "workshop/sdk",
-    "workshop/components/connectivity/websocket",
-    "workshop/components/connectivity/http",
-    "workshop/components/connectivity/exchanges",
-    "workshop/components/numerical",
+    "engine/src/research/sdk",
+    "engine/src/research/connectivity/exchanges",
+    "engine/src/research/numerical",
 ]
 resolver = "3"
 
 [workspace.dependencies]
-marketforge-auth = { path = "workshop/components/connectivity/auth" }
-marketforge-book-analytics = { path = "workshop/components/book-analytics" }
-marketforge-execution = { path = "workshop/components/execution" }
-marketforge-observability = { path = "workshop/components/observability" }
-marketforge-merge-core = { path = "engine/src/shared/merge" }
-marketforge-ordering = { path = "workshop/components/ordering" }
-marketforge-trade-recovery = { path = "workshop/components/trade-recovery" }
-marketforge-recovery = { path = "workshop/components/recovery" }
-marketforge-admission = { path = "workshop/components/admission" }
-marketforge-observations = { path = "workshop/components/parsing/observations" }
-crc32fast = "1.5.2"
-marketforge-integrity = { path = "workshop/components/integrity" }
-marketforge-conversion = { path = "workshop/components/conversion" }
-marketforge-depth-decoding = { path = "workshop/components/parsing/depth" }
-marketforge-trades = { path = "workshop/components/parsing/trades" }
-marketforge-books = { path = "workshop/components/books" }
-marketforge-depth = { path = "workshop/components/depth" }
-marketforge-subscription = { path = "workshop/components/connectivity/subscription" }
-marketforge-measurement = { path = "engine/src/shared/measurement" }
-marketforge-sdk-development = { path = "workshop/sdk/development" }
-marketforge-declarations = { path = "workshop/components/declarations" }
-marketforge-heartbeat = { path = "workshop/components/connectivity/heartbeat" }
-marketforge-conformance = { path = "workshop/conformance" }
+marketforge-conversion = { path = "engine/src/research/conversion" }
+marketforge-trades = { path = "engine/src/research/parsing/trades" }
+marketforge-books = { path = "engine/src/research/books" }
+marketforge-depth = { path = "engine/src/research/depth" }
+marketforge-subscription = { path = "engine/src/research/connectivity/subscription" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-marketforge-sdk = { path = "workshop/sdk" }
-marketforge-websocket = { path = "workshop/components/connectivity/websocket" }
-marketforge-http = { path = "workshop/components/connectivity/http" }
-marketforge-exchanges = { path = "workshop/components/connectivity/exchanges" }
-marketforge-numerical = { path = "workshop/components/numerical" }
+marketforge-sdk = { path = "engine/src/research/sdk" }
+marketforge-exchanges = { path = "engine/src/research/connectivity/exchanges" }
+marketforge-numerical = { path = "engine/src/research/numerical" }
 
-futures-util = { version = "0.3.34", features = ["sink"] }
-rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"] }
 rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
-rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", default-features = false }
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12"] }
-tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
-webpki-roots = "1.0.11"

@@ -7,15 +7,15 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from docs.content.examples.notebooks.dataset_fixtures import PRICE, START
 from textual.widgets import Input
 
-from docs.content.examples.notebooks.dataset_fixtures import PRICE, START
 from forge.lab import Research, projects
 from forge.lab.projects import templates
 from forge.lab.tracking import Metric, inspect, prepare, publish
-from forge.tests.unit.tui.test_build_views import settled
 from forge.tests.unit.tui.test_lab_integration import EXAMPLE
 from forge.tests.unit.tui.test_research import wait, workspace
+from forge.tests.unit.tui.workspace import settled
 from forge.tui.screens import Confirm, EntityPicker, Form
 
 

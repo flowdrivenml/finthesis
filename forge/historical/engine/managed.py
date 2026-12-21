@@ -434,7 +434,6 @@ def build(
                 "--",
                 "forge",
                 "engine",
-                "workshop",
                 "Cargo.toml",
                 "Cargo.lock",
             ],

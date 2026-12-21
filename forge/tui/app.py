@@ -74,20 +74,15 @@ from forge.shared.terminal.editor_window import (
 )
 from forge.shared.terminal.palette import BLUE, CYAN, FG, GREEN, MUTED, RED, YELLOW
 from forge.startup.context import ApplicationContext
+from forge.tui import catalogue as catalogue_ui
 from forge.tui import (
-    build_inventory,
-    build_plans,
-    build_views,
     data_actions,
     data_recipes,
     lab,
     market_recipes,
     overview,
-    releases,
     run_sources,
-    workshop,
 )
-from forge.tui import catalogue as catalogue_ui
 from forge.tui import workspace_dashboard as dashboard
 from forge.tui.actions import (
     ACTIONS,
@@ -255,8 +250,6 @@ class ForgeApp(App[str]):
         self.version = 0
         self.local_detail_version = 0
         self.local_page_version = 0
-        self.build_root = context.paths.root
-        self.build_baseline: build_inventory.Key | None = None
         self.lab_project: str | None = None
         self.lab_baseline: tuple[str, str, str] | None = None
         self.lab_paths = context.paths
@@ -390,7 +383,7 @@ class ForgeApp(App[str]):
 
     @work(group="workspace-registry", exit_on_error=False)
     async def check_registry(self) -> None:
-        if self.area in {"Instances", "Lab"}:
+        if self.area == "Lab":
             return
         if (
             sum(
@@ -410,7 +403,7 @@ class ForgeApp(App[str]):
             self.context is not context
             or self.database_id != expected
             or self.registry_checked != checked
-            or self.area in {"Instances", "Lab"}
+            or self.area == "Lab"
         ):
             return
         if identity is None:
@@ -444,9 +437,7 @@ class ForgeApp(App[str]):
             return
         now = datetime.now(UTC)
         state = (
-            "local"
-            if self.area in {"Instances", "Lab"} and self.view != "Results"
-            else self.database_indicator
+            "local" if self.area == "Lab" and self.view != "Results" else self.database_indicator
         )
         if (
             state == "connected"
@@ -620,7 +611,7 @@ class ForgeApp(App[str]):
             self.inventory_pending = False
         # Invalidate the previous visit before the first asynchronous widget change.
         self.version += 1
-        leaving_local = self.area in {"Instances", "Lab"} and area not in {"Instances", "Lab"}
+        leaving_local = self.area == "Lab" and area != "Lab"
         self.area, self.view, self.raw_complete = destination.state_key
         if leaving_local:
             self.check_registry()
@@ -648,10 +639,6 @@ class ForgeApp(App[str]):
         new = self.query_one("#recipe-new", Button)
         new.display = area in {"Workflows", "Catalogue"} or self.view == "Policies"
         new.label = f"New {catalogue_ui.LABELS[self.view]}" if area == "Catalogue" else "New recipe"
-        if area == "Instances" and self.view == "Releases":
-            field.placeholder = "Find target or instance"
-        if area == "Instances" and self.view == "Plans":
-            field.placeholder = "Find a plan in target/workshop/plans"
         if area == "Lab":
             new.display = self.view in {"Projects", "Notebooks"}
             if self.view in {"Studies", "Results"}:
@@ -754,7 +741,6 @@ class ForgeApp(App[str]):
         if version != self.version:
             return
         paths = self.context.paths
-        root = paths.root
         selected = self.lab_project
         issues: tuple[str, ...] = ()
         state = (self.root_screen or self.screen).query_one("#query-state", Static)
@@ -783,30 +769,6 @@ class ForgeApp(App[str]):
                 if local.project is None:
                     self.select_lab(None)
                 rows, more, issues = local.rows, local.more, local.issues
-            elif area == "Workshop":
-                rows, more, issues = await workshop.page(
-                    self, view, search, offset, self.page_size()
-                )
-                if paths != self.context.paths:
-                    return
-            elif area == "Instances":
-                if self.build_root != root:
-                    self.build_baseline = None
-                    self.build_root = root
-                size = self.page_size()
-                if view == "Plans":
-                    rows, more, issues = await build_plans.page(self, search, offset, size)
-                elif view == "Releases":
-                    rows, more, issues = await releases.page(self, search, offset, size)
-                else:
-                    records = await disk(
-                        build_inventory.scan, root, query=search, page=offset // size, size=size
-                    )
-                    rows = [build_views.row(record) for record in records.rows]
-                    more = offset + len(rows) < records.total
-                    issues = records.issues
-                if paths != self.context.paths:
-                    return
             else:
                 rows, more = await self.load_rows(area, view, search, offset)
         except asyncio.CancelledError:
@@ -838,7 +800,7 @@ class ForgeApp(App[str]):
         page = self.state
         page.rows = {row.id: row for row in rows}
         page.more = more
-        if area in {"Instances", "Lab", "Workshop"}:
+        if area == "Lab":
             self.local_page_version = version
             if page.selection not in page.rows:
                 page.selection = None
@@ -1229,10 +1191,6 @@ class ForgeApp(App[str]):
                 if self.view == "Notebooks" and self.lab_project
                 else self.view
             )
-        if self.area == "Instances":
-            if self.view == "Plans":
-                return "Local plans · target/workshop/plans"
-            return "Local release fixtures" if self.view == "Releases" else "Historical assessments"
         if self.area == "Data" and self.view == "Raw":
             return "Recorded complete local archives"
         if self.area == "Runs" and self.view == "Retained":
@@ -1272,16 +1230,8 @@ class ForgeApp(App[str]):
             return
 
         def row_columns(row: Row) -> tuple[Cell, ...]:
-            if self.area == "Workshop":
-                return workshop.columns(row)
             if self.area == "Lab":
                 return lab.columns(row)
-            if self.area == "Instances" and self.view == "Plans":
-                return build_plans.columns(row)
-            if isinstance(row.value, releases.Instance):
-                return releases.columns(row)
-            if isinstance(row.value, build_inventory.Build):
-                return build_views.columns(row.value)
             if self.area == "Catalogue":
                 validated = value_at(document(row.value), "sha256") in self.validated_profiles
                 return catalogue_ui.columns(self.view, row, validated=validated)
@@ -1424,8 +1374,7 @@ class ForgeApp(App[str]):
         screen.query_one("#context-menu", Button).disabled = self.area != "Overview" and not (
             row
             or self.related(row)
-            or self.area in {"Data", "Runs", "Catalogue", "Workflows", "Lab", "Workshop"}
-            or (self.area == "Instances" and self.build_baseline is not None)
+            or self.area in {"Data", "Runs", "Catalogue", "Workflows", "Lab"}
         )
 
     @on(DataTable.RowHighlighted, "#results, #overview-results")
@@ -1434,7 +1383,7 @@ class ForgeApp(App[str]):
             return
         if event.row_key.value in self.state.rows:
             old = self.state.selection
-            if self.area in {"Lab", "Instances", "Workshop"} and old != event.row_key.value:
+            if self.area == "Lab" and old != event.row_key.value:
                 self.local_detail_version += 1
             self.state.selection = event.row_key.value
             if self.area != "Overview":
@@ -1450,86 +1399,9 @@ class ForgeApp(App[str]):
             else:
                 self.open_row(row)
 
-    def current_build(self, row: Row) -> bool:
-        return (
-            self.area == "Instances"
-            and self.local_page_version == self.version
-            and self.build_root == self.context.paths.root
-            and self.state.rows.get(row.id) is row
-            and self.state.selection == row.id
-        )
-
-    def pin_build(self, row: Row | None) -> None:
-        if row is not None:
-            if (
-                not self.current_build(row)
-                or not isinstance(row.value, build_inventory.Build)
-                or row.value.error
-            ):
-                self.notify("Refresh and choose a valid assessment.")
-                return
-            self.build_baseline = row.value.key
-            self.notify(f"Pinned {row.value.key.kind} {row.value.key.digest[:12]}")
-        else:
-            self.build_baseline = None
-            self.notify("Baseline cleared")
-        self.local_detail_version += 1
-
-    @work(exit_on_error=False)
-    async def compare_build(self, row: Row) -> None:
-        if self.build_baseline and isinstance(row.value, build_inventory.Build):
-            await self.inspect_build(row, row.value, self.build_baseline)
-
-    async def inspect_build(
-        self, row: Row, record: build_inventory.Build, baseline: build_inventory.Key | None = None
-    ) -> None:
-        if not self.current_build(row):
-            return
-        self.local_detail_version += 1
-        request = self.local_detail_version
-        root, version = self.context.paths.root, self.version
-        if baseline:
-            title = "Compare recorded builds"
-            try:
-                pair = await disk(build_inventory.compare, root, baseline, record.key)
-            except ValueError as exc:
-                message = (
-                    f"Comparison unavailable · {exc}\nRefresh with Ctrl+R or pin a new baseline."
-                )
-                failed = True
-            else:
-                message = build_views.comparison(*pair)
-                failed = False
-        else:
-            title = "Recorded build"
-            fresh = await disk(build_inventory.detail, root, record.key)
-            message = build_views.describe(fresh)
-            failed = bool(fresh.error)
-        if (
-            request != self.local_detail_version
-            or version != self.version
-            or root != self.context.paths.root
-            or self.screen != self.root_screen
-            or not self.current_build(row)
-        ):
-            return
-        self.push_screen(Detail(title, message, raw=True, error=failed))
-
     async def inspect_row(self, row: Row) -> None:
-        if self.area == "Workshop":
-            await workshop.inspect(self, row)
-            return
         if self.area == "Lab":
             await lab.inspect(self, row)
-            return
-        if self.area == "Instances" and self.view == "Plans":
-            await build_plans.inspect(self, row)
-            return
-        if isinstance(row.value, releases.Instance):
-            await releases.inspect(self, row)
-            return
-        if isinstance(row.value, build_inventory.Build):
-            await self.inspect_build(row, row.value)
             return
         if self.area == "Catalogue":
             await self.inspect_catalogue(row)
@@ -3609,19 +3481,16 @@ class ForgeApp(App[str]):
         )
 
     def configuration_environment(self) -> dict[str, object]:
-        from os import environ
-
-        from forge.shared.database.credentials import PRODUCTION_DATABASE_KEY, TEST_DATABASE_KEY
+        from forge.shared.database.connection import database_dsn
 
         return {
             "Environment": self.database_environment,
             "Registry identity": self.database_id,
             "Session registry check": self.database_indicator,
             "Workspace": str(self.context.paths.root),
-            "Environment variable presence": {
-                key: key in environ for key in (TEST_DATABASE_KEY, PRODUCTION_DATABASE_KEY)
-            },
-            "Credential resolution": "Environment or workspace .secrets/postgres.env",
+            "SQLite file": database_dsn(
+                self.context.paths.root, testing=self.database_environment == "testing"
+            ),
         }
 
     def reload_application_settings(self, settings: AppSettings, path: Path) -> None:
@@ -4090,41 +3959,6 @@ class ForgeApp(App[str]):
         *,
         anchor: tuple[int, int] | None = None,
     ) -> None:
-        if self.area == "Workshop":
-            if choices := workshop.actions(self, row):
-                self.show_data_actions(self.view, choices, anchor=anchor)
-            return
-        if self.area == "Instances" and self.view == "Plans":
-            if row:
-                self.show_data_actions(
-                    "Plan", {"Inspect compatibility": partial(self.open_row, row)}, anchor=anchor
-                )
-            return
-        if self.area == "Instances" and self.view == "Releases":
-            if choices := releases.actions(self, row):
-                self.show_data_actions("Local release", choices, anchor=anchor)
-            return
-        if self.area == "Instances":
-            builds: dict[str, Callable[[], object]] = {}
-            baseline = self.build_baseline
-            if row and isinstance(row.value, build_inventory.Build):
-                builds["Inspect"] = partial(self.open_row, row)
-                if not row.value.error:
-                    builds["Pin baseline"] = partial(self.pin_build, row)
-                    if (
-                        baseline
-                        and baseline.kind == row.value.key.kind
-                        and baseline != row.value.key
-                    ):
-                        builds["Compare with baseline"] = partial(self.compare_build, row)
-            if baseline:
-                builds["Clear baseline"] = partial(self.pin_build, None)
-            if builds:
-                title = (
-                    f"Baseline · {baseline.kind} {baseline.digest[:12]}" if baseline else "Builds"
-                )
-                self.show_data_actions(title, builds, anchor=anchor)
-            return
         if self.area == "Lab":
             if self.view in {"Studies", "Results"}:
                 if options := lab.history_actions(self, row):
@@ -6623,7 +6457,6 @@ class ForgeApp(App[str]):
     ) -> dict[str, Callable[[], object]]:
         result = document(op.result)
         links: dict[str, Callable[[], object]] = {}
-        links.update(releases.operation_links(self, op))
         if (
             result.get("run_id")
             and result.get("kind") == "historical_pipeline"
