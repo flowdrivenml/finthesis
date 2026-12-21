@@ -8,17 +8,17 @@ use std::{
     path::PathBuf,
 };
 
-use marketforge_engine::historical::normalize::boundary::{BoundaryBookState, fingerprint_book};
+use finthesis_engine::historical::normalize::boundary::{BoundaryBookState, fingerprint_book};
 use {
     crate::support::migration::configuration as load_processing_config,
     crate::support::migration::template as load_processing_job,
-    marketforge_engine::historical::normalize::boundary::BoundaryContinuity,
-    marketforge_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
-    marketforge_engine::historical::normalize::metrics::TaskMetrics,
-    marketforge_engine::historical::normalize::worker::process_depth_task_with_metrics,
-    marketforge_engine::shared::domain::book::SequencePolicy,
-    marketforge_engine::shared::io::container::SourceContainer,
-    marketforge_engine::shared::persistence::parquet::ParquetDepthWriter,
+    finthesis_engine::historical::normalize::boundary::BoundaryContinuity,
+    finthesis_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
+    finthesis_engine::historical::normalize::metrics::TaskMetrics,
+    finthesis_engine::historical::normalize::worker::process_depth_task_with_metrics,
+    finthesis_engine::shared::domain::book::SequencePolicy,
+    finthesis_engine::shared::io::container::SourceContainer,
+    finthesis_engine::shared::persistence::parquet::ParquetDepthWriter,
 };
 
 // -----------------------------------------------------------------------------
@@ -119,7 +119,7 @@ fn processes_gateio_spot_csv_pipeline() {
 
     let boundary_path = output_path.join("boundary.json");
 
-    let boundary: marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest =
+    let boundary: finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest =
         serde_json::from_slice(&fs::read(boundary_path).unwrap()).unwrap();
 
     assert_eq!(boundary.continuity, BoundaryContinuity::Verified,);
@@ -283,7 +283,7 @@ fn recovers_after_malformed_gateio_snapshot() {
     // Recovered boundary
     // ---------------------------------------------------------
 
-    let boundary: marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest =
+    let boundary: finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest =
         serde_json::from_slice(&fs::read(output_path.join("boundary.json")).unwrap()).unwrap();
 
     assert_eq!(
@@ -390,7 +390,7 @@ fn recovers_after_gateio_sequence_gap() {
     // Boundary continuity
     // ---------------------------------------------------------
 
-    let boundary: marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest =
+    let boundary: finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest =
         serde_json::from_slice(&fs::read(output_path.join("boundary.json")).unwrap()).unwrap();
 
     assert_eq!(
@@ -476,7 +476,7 @@ fn flushes_gateio_snapshot_at_eof() {
     assert_eq!(metrics.counters.records_rejected, 0);
     assert_eq!(metrics.counters.events_written, 2);
 
-    let boundary: marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest =
+    let boundary: finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest =
         serde_json::from_slice(&fs::read(output_path.join("boundary.json")).unwrap()).unwrap();
 
     assert_eq!(boundary.continuity, BoundaryContinuity::Verified,);
@@ -547,7 +547,7 @@ fn rejects_incomplete_initial_snapshot_at_eof() {
     assert_eq!(metrics.counters.records_rejected_unmatched, 0);
     assert_eq!(metrics.counters.events_written, 0);
 
-    let boundary: marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest =
+    let boundary: finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest =
         serde_json::from_slice(&fs::read(output_path.join("boundary.json")).unwrap()).unwrap();
 
     assert_eq!(boundary.continuity, BoundaryContinuity::GapDetected,);
@@ -620,7 +620,7 @@ fn rejects_incomplete_replacement_snapshot_at_eof() {
     assert_eq!(metrics.counters.records_rejected, 2);
     assert_eq!(metrics.counters.events_written, 3);
 
-    let boundary: marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest =
+    let boundary: finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest =
         serde_json::from_slice(&fs::read(output_path.join("boundary.json")).unwrap()).unwrap();
 
     // The previous book must not be advertised as a valid final state.

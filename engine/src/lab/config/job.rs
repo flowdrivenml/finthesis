@@ -2,6 +2,7 @@ use super::{
     FormatCatalog,
     catalog::{default_catalog, fingerprint, invalid},
 };
+use crate::historical::config::wire;
 use crate::shared::historical::{
     ProcessingConfig, project_root, resolve_path, validate_integrity_policy,
     validate_processing_config, validate_resources,
@@ -166,11 +167,11 @@ fn load_document_inner(
                     let provenance = task
                         .raw_schema
                         .as_object_mut()
-                        .and_then(|object| object.remove("marketforge_profile"));
+                        .and_then(|object| object.remove(wire::PROFILE));
                     let source_provenance = task
                         .raw_schema
                         .as_object_mut()
-                        .and_then(|object| object.remove("marketforge_source"));
+                        .and_then(|object| object.remove(wire::SOURCE));
                     if let Some(profile) = catalog.for_task(task)? {
                         let feed = source_provenance
                             .as_ref()
@@ -193,7 +194,7 @@ fn load_document_inner(
                         // A provenance tag is descriptive, never executable configuration.
                         let mut raw = task.raw_schema.clone();
                         if let Some(object) = raw.as_object_mut() {
-                            object.remove("marketforge_profile");
+                            object.remove(wire::PROFILE);
                         }
                         if schema_without_null_metadata(raw.clone()) != profile.physical.raw_schema
                             || task.normalizations != profile.normalizations
@@ -211,7 +212,7 @@ fn load_document_inner(
                         }
                         task.raw_schema = profile.physical.raw_schema.clone();
                         if let Some(source) = source_provenance {
-                            task.raw_schema["marketforge_source"] = source;
+                            task.raw_schema[wire::SOURCE] = source;
                         }
                         task.normalizations = profile.normalizations.clone();
                         tag(task, &profile.definition.id, &profile.fingerprint)?;
@@ -327,13 +328,13 @@ fn load_document_inner(
         // authoritative in the executable, but malformed legacy documents still fail.
         for (priority, task) in job.tasks.iter_mut().enumerate() {
             // Saved descriptive coverage metadata never controls current execution.
-            if task.raw_schema.get("marketforge_source").is_none() {
-                task.raw_schema["marketforge_source"] = serde_json::json!({});
+            if task.raw_schema.get(wire::SOURCE).is_none() {
+                task.raw_schema[wire::SOURCE] = serde_json::json!({});
             }
-            if let Some(source) = task.raw_schema["marketforge_source"].as_object_mut() {
+            if let Some(source) = task.raw_schema[wire::SOURCE].as_object_mut() {
                 source.remove("prepared_schema_version");
             }
-            task.raw_schema["marketforge_source"]["source_priority"] = serde_json::json!(priority);
+            task.raw_schema[wire::SOURCE]["source_priority"] = serde_json::json!(priority);
         }
         validate_resources(&job.resources)?;
         validate_integrity_policy(&job.integrity_policy)?;
@@ -453,7 +454,7 @@ fn tag(task: &mut WorkTask, id: &str, hash: &str) -> Result<()> {
         .as_object_mut()
         .ok_or_else(|| invalid("raw schema must be an object"))?
         .insert(
-            "marketforge_profile".into(),
+            wire::PROFILE.into(),
             serde_json::json!({"id":id,"sha256":hash}),
         );
     Ok(())

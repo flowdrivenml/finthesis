@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 pub fn discover_conversion_files(directory: &Path) -> Result<Vec<PathBuf>> {
     if !directory.is_dir() {
@@ -60,8 +60,8 @@ fn discover_recursive(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> 
     Ok(())
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

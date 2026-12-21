@@ -1,4 +1,4 @@
-use marketforge_exchanges::{Access::*, Catalog, Encoding::*, Error, Exchange::*, Market::*};
+use finthesis_exchanges::{Access::*, Catalog, Encoding::*, Error, Exchange::*, Market::*};
 
 #[test]
 fn every_target_family_has_a_definition_or_gap() {

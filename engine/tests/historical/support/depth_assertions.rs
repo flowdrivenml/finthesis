@@ -4,12 +4,12 @@ use std::{
 };
 use std::{path::Path, time::Instant};
 use {
-    marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest,
-    marketforge_engine::historical::normalize::boundary::fingerprint_book,
-    marketforge_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
-    marketforge_engine::historical::normalize::metrics::TaskMetrics,
-    marketforge_engine::historical::normalize::worker::process_depth_task_with_metrics,
-    marketforge_engine::shared::persistence::parquet::ParquetDepthWriter,
+    finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest,
+    finthesis_engine::historical::normalize::boundary::fingerprint_book,
+    finthesis_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
+    finthesis_engine::historical::normalize::metrics::TaskMetrics,
+    finthesis_engine::historical::normalize::worker::process_depth_task_with_metrics,
+    finthesis_engine::shared::persistence::parquet::ParquetDepthWriter,
 };
 
 use arrow_array::{Array, Decimal256Array, Int64Array, StringArray, UInt64Array};
@@ -17,12 +17,12 @@ use arrow_array::{Array, Decimal256Array, Int64Array, StringArray, UInt64Array};
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 use {
-    marketforge_engine::historical::normalize::boundary::BoundaryBookState,
-    marketforge_engine::shared::domain::book::BookLevel,
-    marketforge_engine::shared::domain::book::BookStore,
-    marketforge_engine::shared::domain::canonical::BookSide,
-    marketforge_engine::shared::persistence::parquet::i256_to_decimal,
-    marketforge_engine::shared::persistence::parquet::read_depth_segments,
+    finthesis_engine::historical::normalize::boundary::BoundaryBookState,
+    finthesis_engine::shared::domain::book::BookLevel,
+    finthesis_engine::shared::domain::book::BookStore,
+    finthesis_engine::shared::domain::canonical::BookSide,
+    finthesis_engine::shared::persistence::parquet::i256_to_decimal,
+    finthesis_engine::shared::persistence::parquet::read_depth_segments,
 };
 
 use rust_decimal::Decimal;
@@ -266,7 +266,7 @@ fn verify_parquet_replay(directory: &Path, boundary: &DepthBoundaryManifest, exp
     );
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — PARQUET REPLAY EQUIVALENCE");
+    println!("FINTHESIS — PARQUET REPLAY EQUIVALENCE");
     println!("{}", "=".repeat(90));
 
     println!("Rows replayed     : {replayed_rows}");
@@ -290,7 +290,7 @@ fn verify_parquet_replay(directory: &Path, boundary: &DepthBoundaryManifest, exp
 // Real-depth tests select only current prepared sources.
 // Keep the existing independent Parquet replay and boundary assertions.
 pub fn run_prepared_real_depth_test(
-    exchange: marketforge_engine::shared::domain::canonical::Exchange,
+    exchange: finthesis_engine::shared::domain::canonical::Exchange,
     instrument_type: &str,
     category: &str,
     source_index: usize,
@@ -299,7 +299,7 @@ pub fn run_prepared_real_depth_test(
 }
 
 pub fn run_prepared_real_depth_family_test(
-    exchange: marketforge_engine::shared::domain::canonical::Exchange,
+    exchange: finthesis_engine::shared::domain::canonical::Exchange,
     instrument_type: &str,
     category: &str,
     source_index: usize,
@@ -315,16 +315,16 @@ pub fn run_prepared_real_depth_family_test(
 }
 
 fn run_prepared_depth_impl(
-    exchange: marketforge_engine::shared::domain::canonical::Exchange,
+    exchange: finthesis_engine::shared::domain::canonical::Exchange,
     instrument_type: &str,
     category: &str,
     source_index: usize,
     family_member_index: Option<usize>,
 ) -> DepthFormatResult {
     use crate::support::{fixtures::workload, runtime::TestRun};
-    use marketforge_engine::historical::job::ContentType;
-    use marketforge_engine::shared::domain::book::SequencePolicy;
-    use marketforge_engine::shared::historical::limits::LimitScope;
+    use finthesis_engine::historical::job::ContentType;
+    use finthesis_engine::shared::domain::book::SequencePolicy;
+    use finthesis_engine::shared::historical::limits::LimitScope;
 
     let mut batch = workload().expect("load authoritative normalization batch");
     batch.jobs.retain_mut(|job| {
@@ -515,7 +515,7 @@ fn run_prepared_depth_impl(
         "missing archive: {}",
         task.input_path.display()
     );
-    let policy = marketforge_engine::historical::normalize::resolve_sequence_policy(task)
+    let policy = finthesis_engine::historical::normalize::resolve_sequence_policy(task)
         .expect("resolve source sequence policy");
 
     let _limits = LimitScope::enter(
@@ -574,11 +574,11 @@ fn run_prepared_depth_impl(
     match policy {
         SequencePolicy::Unsequenced => assert_eq!(
             boundary.continuity,
-            marketforge_engine::historical::normalize::boundary::BoundaryContinuity::Unverifiable
+            finthesis_engine::historical::normalize::boundary::BoundaryContinuity::Unverifiable
         ),
         SequencePolicy::Consecutive | SequencePolicy::Ranged => assert_eq!(
             boundary.continuity,
-            marketforge_engine::historical::normalize::boundary::BoundaryContinuity::Verified
+            finthesis_engine::historical::normalize::boundary::BoundaryContinuity::Verified
         ),
     }
     assert!(metrics.counters.records_read > 0);
@@ -697,14 +697,14 @@ fn run_prepared_depth_impl(
 /// through the production stream-routing pipeline.
 fn run_resolved_family_depth(
     run: &crate::support::runtime::TestRun,
-    jobs: &[marketforge_engine::historical::job::ProcessingJob],
-    config: &marketforge_engine::historical::normalize::config::ProcessingConfig,
+    jobs: &[finthesis_engine::historical::job::ProcessingJob],
+    config: &finthesis_engine::historical::normalize::config::ProcessingConfig,
 ) -> DepthFormatResult {
-    use marketforge_engine::historical::normalize::{
+    use finthesis_engine::historical::normalize::{
         boundary::BoundaryContinuity, session::execute_session_tasks,
     };
-    use marketforge_engine::shared::domain::book::SequencePolicy;
-    use marketforge_engine::shared::persistence::parquet::read_depth_segments;
+    use finthesis_engine::shared::domain::book::SequencePolicy;
+    use finthesis_engine::shared::persistence::parquet::read_depth_segments;
     use rust_decimal::Decimal;
 
     let job = &jobs[0];
@@ -796,7 +796,7 @@ fn run_resolved_family_depth(
     // Production session output uses a V2 stream boundary
     // containing independently validated V1 source boundaries.
     let stream_boundaries =
-        marketforge_engine::shared::persistence::parquet::read_depth_stream_boundaries(output)
+        finthesis_engine::shared::persistence::parquet::read_depth_stream_boundaries(output)
             .expect("read production V2 stream boundaries");
 
     assert_eq!(stream_boundaries.version, 2);
@@ -858,7 +858,7 @@ fn run_resolved_family_depth(
         fingerprint_book(&final_state.state)
     );
 
-    let policy = marketforge_engine::historical::normalize::resolve_sequence_policy(task)
+    let policy = finthesis_engine::historical::normalize::resolve_sequence_policy(task)
         .expect("resolve family sequence policy");
 
     match policy {

@@ -3,7 +3,7 @@ use std::{fs, path::Path};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::historical::{IntegrityPolicy, ResourceConfig},
 };
 
@@ -238,7 +238,7 @@ fn load_io_document(
     migrated_runtime_path(&root, &path)?;
     let result = (|| {
         let contents = fs::read_to_string(&path)
-            .map_err(|e| MarketForgeError::InvalidConfiguration(e.to_string()))?;
+            .map_err(|e| FinThesisError::InvalidConfiguration(e.to_string()))?;
         let document: toml::Value =
             toml::from_str(&contents).map_err(|e| toml_error(&contents, &e))?;
         // Retained v1 operations used a shared normalization-shaped document.
@@ -278,7 +278,7 @@ fn load_io_document(
         Ok((resources, parquet, document.partitioning))
     })();
     let (resources, parquet, partitioning) = result.map_err(|e| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "runtime configuration {}: {e}",
             path.display()
         ))
@@ -328,7 +328,7 @@ fn runtime_io_settings(
             memory_limit_mb: mb(resources.memory_budget_bytes, "memory_budget_bytes")?,
             max_open_files: usize::try_from(resources.normalization_limits.open_files).map_err(
                 |_| {
-                    MarketForgeError::InvalidConfiguration(
+                    FinThesisError::InvalidConfiguration(
                         "historical runtime open-file limit overflow".into(),
                     )
                 },
@@ -349,7 +349,7 @@ fn runtime_io_settings(
 pub fn project_root(root: impl AsRef<Path>) -> Result<std::path::PathBuf> {
     let root = root.as_ref();
     let resolved = root.canonicalize().map_err(|e| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "invalid project root {}: {e}",
             root.display()
         ))
@@ -384,7 +384,7 @@ fn load_runtime(path: &Path, root: &Path) -> Result<(ProcessingConfig, MergeRunt
     migrated_runtime_path(&root, &path)?;
     let result = (|| -> Result<(ProcessingConfig, MergeRuntime)> {
         let contents = fs::read_to_string(&path)
-            .map_err(|e| MarketForgeError::InvalidConfiguration(e.to_string()))?;
+            .map_err(|e| FinThesisError::InvalidConfiguration(e.to_string()))?;
         let document: RuntimeDocument =
             toml::from_str(&contents).map_err(|e| toml_error(&contents, &e))?;
         if document.schema_version != RUNTIME_SCHEMA_VERSION {
@@ -414,7 +414,7 @@ fn load_runtime(path: &Path, root: &Path) -> Result<(ProcessingConfig, MergeRunt
         Ok((config, document.merge.unwrap_or_default()))
     })();
     result.map_err(|e| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "historical configuration {}: {e}",
             path.display()
         ))
@@ -446,7 +446,7 @@ pub fn validate_processing_config(config: &ProcessingConfig) -> Result<()> {
 
 pub use super::{validate_integrity_policy, validate_resources};
 
-fn toml_error(contents: &str, error: &toml::de::Error) -> MarketForgeError {
+fn toml_error(contents: &str, error: &toml::de::Error) -> FinThesisError {
     let location = error.span().and_then(|span| {
         let (before, after) = contents.split_at_checked(span.start)?;
         let line = before.bytes().filter(|&byte| byte == b'\n').count() + 1;
@@ -475,11 +475,11 @@ fn toml_error(contents: &str, error: &toml::de::Error) -> MarketForgeError {
     } else {
         message.to_owned()
     };
-    MarketForgeError::InvalidConfiguration(format!("{}{message}", location.unwrap_or_default()))
+    FinThesisError::InvalidConfiguration(format!("{}{message}", location.unwrap_or_default()))
 }
 
 fn invalid<T>(message: &str) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.to_owned()))
+    Err(FinThesisError::InvalidConfiguration(message.to_owned()))
 }
 
 #[cfg(test)]

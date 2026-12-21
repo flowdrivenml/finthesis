@@ -246,7 +246,7 @@ fn required<T>(v: Option<T>) -> Result<T> {
 
 pub(crate) fn inspect<
     'a,
-    V: marketforge_subscription::Venue,
+    V: finthesis_subscription::Venue,
     P: Field,
     Q: Quantity,
     const N: usize,

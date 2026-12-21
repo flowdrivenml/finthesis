@@ -8,7 +8,7 @@ use std::{
 
 use arrow_array::{Array, Decimal256Array, Int64Array, RecordBatch, StringArray};
 
-use marketforge_engine::{
+use finthesis_engine::{
     shared::domain::book::boundary::DepthBoundaryManifest,
     shared::domain::canonical::{BookSide, EventEnvelope, Exchange, L2LevelUpdate},
     shared::formats::depth::DepthProcessingOutcome,
@@ -35,7 +35,7 @@ impl TestDirectory {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
 
         let path =
-            std::env::temp_dir().join(format!("marketforge-{name}-{}-{id}", std::process::id()));
+            std::env::temp_dir().join(format!("finthesis-{name}-{}-{id}", std::process::id()));
 
         fs::create_dir_all(&path).unwrap();
 

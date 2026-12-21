@@ -8,7 +8,7 @@ use {
     crate::historical::convert::output::CONVERSION_STATUS_CONVERTED,
     crate::historical::convert::output::CONVERSION_STATUS_IDENTITY,
     crate::historical::convert::output::CONVERSION_STATUS_UNAVAILABLE,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -169,8 +169,8 @@ fn struct_column<'a, T: Array + 'static>(array: &'a StructArray, name: &str) -> 
         .ok_or_else(|| invalid_error(format!("missing depth struct field: {name}")))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

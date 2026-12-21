@@ -392,7 +392,7 @@ fn verify_stream_depth(
         .map_err(|e| e.to_string())?;
         visit_depth_stream_boundaries(&directory, bounds, |source| {
             let task = tasks.get(&source.task_id).ok_or_else(|| {
-                crate::shared::error::MarketForgeError::InvalidConfiguration(
+                crate::shared::error::FinThesisError::InvalidConfiguration(
                     "missing source boundary task".into(),
                 )
             })?;
@@ -400,18 +400,18 @@ fn verify_stream_depth(
             // Preserve the existing canonical JSON digest exactly, one source at a time.
             hasher.update(
                 serde_json::to_vec(&serde_json::to_value(&task.segments).map_err(|e| {
-                    crate::shared::error::MarketForgeError::InvalidConfiguration(e.to_string())
+                    crate::shared::error::FinThesisError::InvalidConfiguration(e.to_string())
                 })?)
                 .map_err(|e| {
-                    crate::shared::error::MarketForgeError::InvalidConfiguration(e.to_string())
+                    crate::shared::error::FinThesisError::InvalidConfiguration(e.to_string())
                 })?,
             );
             hasher.update(
                 serde_json::to_vec(&serde_json::to_value(&source.boundary).map_err(|e| {
-                    crate::shared::error::MarketForgeError::InvalidConfiguration(e.to_string())
+                    crate::shared::error::FinThesisError::InvalidConfiguration(e.to_string())
                 })?)
                 .map_err(|e| {
-                    crate::shared::error::MarketForgeError::InvalidConfiguration(e.to_string())
+                    crate::shared::error::FinThesisError::InvalidConfiguration(e.to_string())
                 })?,
             );
             reconstruction.insert(

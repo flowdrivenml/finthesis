@@ -1,5 +1,6 @@
 //! Pure wire/configuration tests. Never call an executor or inspect source archives.
 use super::*;
+use crate::historical::config::wire;
 use crate::historical::normalize::config::load_processing_config;
 use std::{fs, path::PathBuf};
 use tempfile::TempDir;
@@ -83,7 +84,7 @@ fn v3_example_deserializes_resolves_and_uses_global_runtime() {
     let profile = fixture.catalog.get("bybit.spot.spot.trades").unwrap();
     assert_eq!(job.tasks[0].normalizations, profile.normalizations);
     assert_eq!(
-        job.tasks[0].raw_schema["marketforge_profile"]["sha256"],
+        job.tasks[0].raw_schema[wire::PROFILE]["sha256"],
         profile.fingerprint
     );
     assert!(!job.tasks[0].input_path.exists());
@@ -298,7 +299,7 @@ fn legacy_v1_v2_validate_embedded_fields_but_global_settings_win() {
         );
         legacy = valid;
         if legacy["protocol_version"] == 1 {
-            legacy["tasks"][0]["raw_schema"]["marketforge_profile"]["sha256"] = "stale".into();
+            legacy["tasks"][0]["raw_schema"][wire::PROFILE]["sha256"] = "stale".into();
         } else {
             legacy["tasks"][0]["profile_fingerprint"] = "stale".into();
         }

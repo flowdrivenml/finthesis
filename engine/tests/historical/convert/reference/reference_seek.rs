@@ -1,8 +1,8 @@
 use parquet::file::reader::{FileReader, SerializedFileReader};
 use std::fs;
 use {
-    marketforge_engine::historical::convert::reference::PhysicalReferenceReader,
-    marketforge_engine::historical::merge::{PhysicalMergeManifest, UnifiedMergeMode},
+    finthesis_engine::historical::convert::reference::PhysicalReferenceReader,
+    finthesis_engine::historical::merge::{PhysicalMergeManifest, UnifiedMergeMode},
 };
 
 fn fixture() -> (tempfile::TempDir, PhysicalMergeManifest) {
@@ -84,8 +84,8 @@ fn rejects_seek_beyond_dataset_end() {
 }
 
 fn assert_observations_equal(
-    expected: Option<marketforge_engine::historical::convert::reference::ReferenceObservation>,
-    actual: Option<marketforge_engine::historical::convert::reference::ReferenceObservation>,
+    expected: Option<finthesis_engine::historical::convert::reference::ReferenceObservation>,
+    actual: Option<finthesis_engine::historical::convert::reference::ReferenceObservation>,
 ) {
     assert_eq!(
         expected.map(|value| (value.dataset_id, value.stream_id, value.key, value.price,)),

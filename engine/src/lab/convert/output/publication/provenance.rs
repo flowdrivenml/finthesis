@@ -8,7 +8,7 @@ use arrow_buffer::{NullBuffer, OffsetBuffer};
 use arrow_schema::{DataType, Field, Fields};
 
 use {
-    crate::historical::convert::ConversionDirection, crate::shared::error::MarketForgeError,
+    crate::historical::convert::ConversionDirection, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -133,6 +133,6 @@ pub fn build_conversion_references(rows: &[TradeConversionRow]) -> Result<ArrayR
     Ok(Arc::new(array))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }

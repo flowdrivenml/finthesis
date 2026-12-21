@@ -17,7 +17,7 @@ use crate::historical::convert::output::schema::{
 use crate::historical::convert::progress::ConversionProgressReporter;
 use {
     crate::historical::convert::ConversionDecimal,
-    crate::historical::convert::reference::ReferenceKey, crate::shared::error::MarketForgeError,
+    crate::historical::convert::reference::ReferenceKey, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -342,8 +342,8 @@ fn column_struct<'a, T: Array + 'static>(
         .ok_or_else(|| invalid_error(format!("invalid reference field: {name}")))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

@@ -2,7 +2,7 @@ use crate::{merge_test_job::bounded_runtime, publication::make_job};
 use arrow_array::{Decimal256Array, Int64Array, ListArray, StructArray, UInt8Array, UInt64Array};
 use arrow_buffer::i256;
 use arrow_select::concat::concat_batches;
-use marketforge_engine::historical::merge::{
+use finthesis_engine::historical::merge::{
     PhysicalMergeManifest, PhysicalReconstructionAvailability, UnifiedMergeMode,
     execute_unified_merge_job, physical_combined_schema, validate_committed_merge,
 };

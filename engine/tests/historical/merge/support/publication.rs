@@ -2,7 +2,7 @@
 use crate::materialize_partition::{
     canonical_depth, canonical_trades, write_depth_events, write_parquet,
 };
-use marketforge_engine::{
+use finthesis_engine::{
     book::BookSegment,
     historical::{
         job::{
@@ -248,7 +248,7 @@ fn publication_with_rows(
             boundary.first_timestamp_ns = Some(start);
             boundary.last_timestamp_ns = Some(end);
             if overlapping_snapshot {
-                use marketforge_engine::shared::domain::book::boundary::{
+                use finthesis_engine::shared::domain::book::boundary::{
                     BoundaryBookLevel, BoundaryBookState, BoundarySnapshot,
                 };
                 let snapshot = |sequence, timestamp, quantity: i64| {
@@ -398,8 +398,8 @@ fn finish_publication(directory: &Path, manifest: &DatasetManifest) -> Vec<Merge
 pub fn resolve_fixture(
     root: &Path,
     document: MergeJobDocument,
-) -> Vec<marketforge_engine::historical::merge::ResolvedMergeInput> {
-    marketforge_engine::historical::merge::resolve_merge_inputs(
+) -> Vec<finthesis_engine::historical::merge::ResolvedMergeInput> {
+    finthesis_engine::historical::merge::resolve_merge_inputs(
         &crate::merge_test_job::bounded_runtime(document),
         root,
     )
@@ -409,32 +409,32 @@ pub fn resolve_fixture(
 pub fn trade_publication(
     root: &Path,
     id: u64,
-) -> marketforge_engine::historical::merge::ResolvedMergeInput {
+) -> finthesis_engine::historical::merge::ResolvedMergeInput {
     resolve_fixture(root, make_job(root, &[id], &[])).remove(0)
 }
 
 pub fn depth_publication(
     root: &Path,
     id: u64,
-) -> marketforge_engine::historical::merge::ResolvedMergeInput {
+) -> finthesis_engine::historical::merge::ResolvedMergeInput {
     resolve_fixture(root, make_job(root, &[], &[id])).remove(0)
 }
 
-pub fn depth_job(root: &Path) -> marketforge_engine::historical::job::MergeJob {
+pub fn depth_job(root: &Path) -> finthesis_engine::historical::job::MergeJob {
     crate::merge_test_job::bounded_runtime(make_job(root, &[], &[105, 108]))
 }
 
 pub fn trade_with_empty_task(
     root: &Path,
     id: u64,
-) -> marketforge_engine::historical::merge::ResolvedMergeInput {
+) -> finthesis_engine::historical::merge::ResolvedMergeInput {
     let mut document = make_job(root, &[id], &[]);
     let path = document.inputs[0].publication.manifest_path.clone();
     let directory = path.parent().unwrap();
     let mut manifest: DatasetManifest = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     manifest.source_tasks.push(2);
     let mut job =
-        marketforge_engine::historical::job::load_committed_processing_job(directory).unwrap();
+        finthesis_engine::historical::job::load_committed_processing_job(directory).unwrap();
     let mut empty = job.tasks[0].clone();
     empty.task_id.0 = 2;
     job.tasks.push(empty);
@@ -476,7 +476,7 @@ pub fn shared_part_trade_publication(
     offset: i64,
     namespace: Option<&str>,
 ) -> MergeJobDocument {
-    use marketforge_engine::historical::normalize::streams::{SourceSpan, StreamOutput};
+    use finthesis_engine::historical::normalize::streams::{SourceSpan, StreamOutput};
 
     let mut job = make_job(root, &[id], &[]);
     let path = job.inputs[0].publication.manifest_path.clone();
@@ -497,7 +497,7 @@ pub fn shared_part_trade_publication(
     }
     if let Some(namespace) = namespace {
         let mut processing =
-            marketforge_engine::historical::job::load_committed_processing_job(directory).unwrap();
+            finthesis_engine::historical::job::load_committed_processing_job(directory).unwrap();
         for task in &mut processing.tasks {
             task.raw_schema["marketforge_source"] = json!({"instrument_namespace": namespace});
         }
@@ -559,14 +559,14 @@ pub fn shared_part_trade_publication(
 pub fn depth_with_overlapping_snapshot(
     root: &Path,
     id: u64,
-) -> marketforge_engine::historical::merge::ResolvedMergeInput {
+) -> finthesis_engine::historical::merge::ResolvedMergeInput {
     let inputs = publication_with_rows(root, id, ContentType::Depth, 2, true);
     resolve_fixture(root, fixture_document(root, inputs)).remove(0)
 }
 
 /// Small v5 publication with independent streams and native event indexes.
 pub fn native_depth_job(root: &Path) -> MergeJobDocument {
-    use marketforge_engine::{
+    use finthesis_engine::{
         historical::{
             job::{MergeTimelineOrdering, load_committed_processing_job},
             normalize::streams::{SourceSpan, StreamOutput},

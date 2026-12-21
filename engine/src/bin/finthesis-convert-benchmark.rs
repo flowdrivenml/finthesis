@@ -7,8 +7,8 @@ use std::{
 };
 
 use {
-    marketforge_engine::historical::job::load_convert_job,
-    marketforge_engine::historical::merge::PhysicalMergeManifest,
+    finthesis_engine::historical::job::load_convert_job,
+    finthesis_engine::historical::merge::PhysicalMergeManifest,
 };
 
 use serde::Serialize;
@@ -295,7 +295,7 @@ fn run_benchmark(config: BenchmarkConfig) -> Result<(), String> {
 
     fs::create_dir_all(&scratch).map_err(|error| error.to_string())?;
 
-    let binary = root.join("target/release/marketforge-convert");
+    let binary = root.join("target/release/finthesis-convert");
 
     if !binary.is_file() {
         return Err(format!(
@@ -307,7 +307,7 @@ fn run_benchmark(config: BenchmarkConfig) -> Result<(), String> {
     let mut results = Vec::new();
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — CONVERSION BENCHMARK");
+    println!("FINTHESIS — CONVERSION BENCHMARK");
     println!("{}", "=".repeat(90));
 
     println!("Source      : {}", input_merge.display());
@@ -571,7 +571,7 @@ fn run_benchmark(config: BenchmarkConfig) -> Result<(), String> {
     .map_err(|error| error.to_string())?;
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — CONVERSION BENCHMARK COMPLETE");
+    println!("FINTHESIS — CONVERSION BENCHMARK COMPLETE");
     println!("{}", "=".repeat(90));
 
     println!("Report: {}", output_root.join("benchmark.json").display());

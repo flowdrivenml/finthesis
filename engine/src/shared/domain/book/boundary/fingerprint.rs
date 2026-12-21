@@ -4,9 +4,8 @@ use rust_decimal::Decimal;
 
 use super::state::{BoundaryBookLevel, BoundaryBookState};
 
-/// Fingerprint version.
-///
-/// Changing the canonical encoding requires a new version.
+/// Persistent domain separator. Changing these bytes invalidates existing depth evidence.
+/// A different encoding requires a new fingerprint version.
 const FINGERPRINT_VERSION: &[u8] = b"marketforge-depth-book-v1";
 
 fn write_decimal(hasher: &mut Sha256, value: Decimal) {

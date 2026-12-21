@@ -3,7 +3,7 @@ use rust_decimal::Decimal;
 use crate::{
     shared::domain::canonical::Quantity,
     shared::domain::instrument::{ContractKind, InstrumentSpec},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::QuantityEncoding,
     shared::validation::IntegrityCategory,
 };
@@ -74,15 +74,11 @@ fn normalize_contracts(
     instrument: &InstrumentSpec,
 ) -> Result<NormalizedQuantity> {
     let contract_kind = instrument.contract_kind.ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(
-            "contract quantity requires contract_kind".to_owned(),
-        )
+        FinThesisError::InvalidConfiguration("contract quantity requires contract_kind".to_owned())
     })?;
 
     let contract_value = instrument.contract_value.ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(
-            "contract quantity requires contract_value".to_owned(),
-        )
+        FinThesisError::InvalidConfiguration("contract quantity requires contract_value".to_owned())
     })?;
 
     if contract_value <= Decimal::ZERO {
@@ -124,7 +120,7 @@ fn normalize_contracts(
 
 fn checked_mul(left: Decimal, right: Decimal) -> Result<Decimal> {
     left.checked_mul(right)
-        .ok_or_else(|| MarketForgeError::RecordIntegrity {
+        .ok_or_else(|| FinThesisError::RecordIntegrity {
             category: IntegrityCategory::TransformationFailure,
             message: "decimal multiplication overflow during quantity normalization".to_owned(),
         })
@@ -132,21 +128,21 @@ fn checked_mul(left: Decimal, right: Decimal) -> Result<Decimal> {
 
 fn checked_div(left: Decimal, right: Decimal) -> Result<Decimal> {
     left.checked_div(right)
-        .ok_or_else(|| MarketForgeError::RecordIntegrity {
+        .ok_or_else(|| FinThesisError::RecordIntegrity {
             category: IntegrityCategory::TransformationFailure,
             message: "decimal division failed during quantity normalization".to_owned(),
         })
 }
 
 fn invalid_record<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::RecordIntegrity {
+    Err(FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     })
 }
 
 fn invalid_configuration<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 
 #[cfg(test)]

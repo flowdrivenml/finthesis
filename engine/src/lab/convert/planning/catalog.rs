@@ -1,3 +1,4 @@
+use crate::historical::config::wire;
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -18,7 +19,7 @@ use crate::{
     },
     shared::{
         domain::instrument::{InstrumentCatalog, InstrumentIdentity, InstrumentMetadata},
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
     },
 };
 
@@ -154,8 +155,7 @@ impl Provenance {
 }
 
 fn task_namespace(task: &WorkTask) -> Option<&serde_json::Value> {
-    task.raw_schema
-        .pointer("/marketforge_source/instrument_namespace")
+    task.raw_schema.pointer(wire::INSTRUMENT_NAMESPACE)
 }
 
 fn verify_catalog_authority(
@@ -385,8 +385,8 @@ fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
         .map_err(|error| invalid_error(format!("invalid {}: {error}", path.display())))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

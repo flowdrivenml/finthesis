@@ -1,6 +1,6 @@
 //! Bounded selections from canonical descriptors and verified publication metadata.
 use super::merge_test_job::{recorded_job, select_content_type};
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     job::{ContentType, MergeFileInput, MergeJobDocument},
     normalize::manifest::{DatasetFile, DatasetManifest, file_sha256},
 };
@@ -67,7 +67,7 @@ pub fn recorded_members(
 
 pub fn recorded_stream(
     input: &MergeFileInput,
-) -> &'static marketforge_engine::historical::normalize::streams::StreamOutput {
+) -> &'static finthesis_engine::historical::normalize::streams::StreamOutput {
     let directory = input.publication.manifest_path.parent().unwrap();
     let mut owners = recorded_manifest(input)
         .streams

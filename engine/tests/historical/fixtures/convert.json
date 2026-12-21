@@ -2,7 +2,7 @@
   "schema_version": 1,
   "job_id": 265083950276773788,
   "operation": "convert",
-  "input_merge": "/home/pasha/projects/marketforge/data/datasets/merged/2079541492669036539",
+  "input_merge": "/home/pasha/projects/finthesis/data/datasets/merged/2079541492669036539",
   "conversion": {
     "target_quote": "USDT",
     "price_source": "last_trade",
@@ -32,7 +32,7 @@
     "max_open_files": 64
   },
   "output": {
-    "dataset_path": "/home/pasha/projects/marketforge/data/datasets/converted/265083950276773788"
+    "dataset_path": "/home/pasha/projects/finthesis/data/datasets/converted/265083950276773788"
   },
   "source": {
     "merge_job_id": 2079541492669036539,

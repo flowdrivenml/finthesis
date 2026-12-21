@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     historical::job::{IntegrityAction, IntegrityPolicy, IntegrityRule, IntegrityWindowRule},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use super::windows::{
@@ -149,9 +149,7 @@ impl IntegrityEvaluation {
     pub fn record_violation(&mut self, violation: IntegrityPolicyViolation) -> Result<()> {
         self.total_policy_violations =
             self.total_policy_violations.checked_add(1).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
-                    "policy violation counter overflow".to_owned(),
-                )
+                FinThesisError::InvalidConfiguration("policy violation counter overflow".to_owned())
             })?;
 
         self.status = IntegrityStatus::Failed;
@@ -414,13 +412,13 @@ fn rate_exceeded(
     }
 
     if !max_rate.is_finite() || !(0.0..=1.0).contains(&max_rate) {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "invalid integrity rate threshold: {max_rate}"
         )));
     }
 
     let threshold = Decimal::from_str_exact(&max_rate.to_string()).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "invalid integrity threshold {max_rate}: {error}"
         ))
     })?;
@@ -429,7 +427,7 @@ fn rate_exceeded(
     let eligible = Decimal::from(observation.eligible);
 
     let limit = eligible.checked_mul(threshold).ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration("integrity rate comparison overflow".to_owned())
+        FinThesisError::InvalidConfiguration("integrity rate comparison overflow".to_owned())
     })?;
 
     Ok(violations > limit)

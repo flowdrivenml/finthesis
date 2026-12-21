@@ -9,7 +9,7 @@ use {
     crate::historical::convert::output::ConvertedParquetWriter,
     crate::historical::convert::output::ConvertedTradeBatchBuilder,
     crate::historical::job::ConvertJob, crate::historical::job::MergeParquetConfig,
-    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::MarketForgeError,
+    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -203,8 +203,8 @@ pub fn materialize_trade_conversion_with_progress(
     result
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

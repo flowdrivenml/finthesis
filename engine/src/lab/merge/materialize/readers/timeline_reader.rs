@@ -6,7 +6,7 @@ use std::{
 use arrow_array::{Array, Int64Array, RecordBatch, UInt8Array, UInt32Array, UInt64Array};
 use parquet::arrow::arrow_reader::{ParquetRecordBatchReader, ParquetRecordBatchReaderBuilder};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use {
     crate::historical::merge::output::writers::unified_timeline::UnifiedTimelineRecord,
@@ -352,8 +352,8 @@ fn validate_reference(record: &UnifiedTimelineRecord) -> Result<()> {
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

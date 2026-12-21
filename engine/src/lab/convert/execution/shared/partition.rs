@@ -3,7 +3,7 @@ use std::{fs::File, path::Path};
 use parquet::file::reader::{FileReader, SerializedFileReader};
 
 use {
-    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::MarketForgeError,
+    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -225,8 +225,8 @@ pub fn build_conversion_partition_plan_with_count(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

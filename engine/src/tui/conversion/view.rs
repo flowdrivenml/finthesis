@@ -90,7 +90,7 @@ pub(super) fn render(frame: &mut Frame, d: &mut Dashboard, now: Instant) {
     .areas(inner);
     let elapsed = d.ended.unwrap_or(now).saturating_duration_since(d.started);
     let title = Line::from(vec![
-        Span::styled("MarketForge / Conversion", emphasis(BLUE)),
+        Span::styled("FinThesis / Conversion", emphasis(BLUE)),
         Span::raw("   "),
         Span::styled(d.status(), emphasis(status_color)),
     ]);

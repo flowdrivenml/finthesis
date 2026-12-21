@@ -1,5 +1,5 @@
 //! Limits apply only inside a normalization scope; unrelated shared callers retain behavior.
-use crate::shared::error::{MarketForgeError, ResourceLimitError, Result};
+use crate::shared::error::{FinThesisError, ResourceLimitError, Result};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 
@@ -42,7 +42,7 @@ impl NormalizationLimits {
             ("reconciliation_bytes", self.reconciliation_bytes),
         ] {
             if value == 0 || value > (usize::MAX as u64) / 128 {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "normalization_limits.{name}: must be positive and safely addressable"
                 )));
             }
@@ -111,14 +111,14 @@ pub fn depth(requested: usize, stage: &'static str) -> Result<()> {
     Ok(())
 }
 /// Recover a typed limit carried by an I/O-based decoder API.
-pub fn source_error(path: std::path::PathBuf, source: std::io::Error) -> MarketForgeError {
+pub fn source_error(path: std::path::PathBuf, source: std::io::Error) -> FinThesisError {
     if let Some(limit) = source
         .get_ref()
         .and_then(|e| e.downcast_ref::<ResourceLimitError>())
     {
-        MarketForgeError::ResourceLimit(limit.clone())
+        FinThesisError::ResourceLimit(limit.clone())
     } else {
-        MarketForgeError::SourceRead { path, source }
+        FinThesisError::SourceRead { path, source }
     }
 }
 

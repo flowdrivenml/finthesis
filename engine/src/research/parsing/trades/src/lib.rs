@@ -4,9 +4,9 @@ mod json;
 #[cfg(feature = "normalize")]
 pub mod normalize;
 mod sbe;
+pub use finthesis_exchanges::{Catalog, Market};
+use finthesis_subscription::{Exponents, Timestamps};
 pub use json::{Feed, Route, json};
-pub use marketforge_exchanges::{Catalog, Market};
-use marketforge_subscription::{Exponents, Timestamps};
 pub use sbe::{binary, bitget, gate};
 
 #[derive(Debug, thiserror::Error)]
@@ -14,7 +14,7 @@ pub enum Error {
     #[error("invalid trade JSON: {0}")]
     Json(#[from] serde_json::Error),
     #[error("invalid subscription or binary frame: {0}")]
-    Framing(#[from] marketforge_subscription::Error),
+    Framing(#[from] finthesis_subscription::Error),
     #[error("unexpected trade identity or envelope")]
     Identity,
     #[error("trade response error")]

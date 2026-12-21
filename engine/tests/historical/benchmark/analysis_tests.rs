@@ -37,7 +37,7 @@ fn synthetic(name: &str, workers: &[(usize, &[f64])]) -> tempfile::TempDir {
             }
         }
     }
-    let mut prepared: marketforge_engine::historical::config::PreparedBatch =
+    let mut prepared: finthesis_engine::historical::config::PreparedBatch =
         serde_json::from_slice(&fs::read(&input).unwrap()).unwrap();
     for j in &mut prepared.jobs {
         for t in &mut j.tasks {
@@ -592,7 +592,7 @@ fn deterministic_summary_reports_and_actual_nonexecuting_cli() {
     ] {
         assert!(md.contains(word), "missing {word}");
     }
-    let out = Command::new(env!("CARGO_BIN_EXE_marketforge-normalize-benchmark"))
+    let out = Command::new(env!("CARGO_BIN_EXE_finthesis-normalize-benchmark"))
         .args(["summarize", "--run"])
         .arg(&root)
         .output()
@@ -604,7 +604,7 @@ fn deterministic_summary_reports_and_actual_nonexecuting_cli() {
     );
     let c = synthetic("candidate", &[(1, &[8., 16.])]);
     let output = t.path().join("comparison");
-    let out = Command::new(env!("CARGO_BIN_EXE_marketforge-normalize-benchmark"))
+    let out = Command::new(env!("CARGO_BIN_EXE_finthesis-normalize-benchmark"))
         .args(["compare", "--baseline"])
         .arg(&root)
         .arg("--candidate")

@@ -1,7 +1,5 @@
-use marketforge_numerical::{
-    Decimal, DecimalDecoder, Domain, FixedPointDecoder, IntegerTickDecoder,
-};
-use marketforge_trades::{
+use finthesis_numerical::{Decimal, DecimalDecoder, Domain, FixedPointDecoder, IntegerTickDecoder};
+use finthesis_trades::{
     normalize::{
         Denomination::{Base, Contracts, Quote},
         *,
@@ -503,7 +501,7 @@ fn conflicting_binance_aggregate_symbol_rejects_all_projections() {
                 }
             }
             if feed == Feed::BinanceAggregate
-                && text::<marketforge_subscription::Binance, _, _, 1>(&[settings], bytes, 1).is_ok()
+                && text::<finthesis_subscription::Binance, _, _, 1>(&[settings], bytes, 1).is_ok()
                     != valid
             {
                 accepted.push((feed, "socket", hint));

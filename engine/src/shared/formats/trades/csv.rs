@@ -2,7 +2,7 @@ use csv::ByteRecord;
 
 use crate::{
     shared::domain::canonical::{EventEnvelope, Exchange, Trade},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::{NormalizationConfig, QuantityEncoding},
     shared::normalization::{parse_buy_sell, parse_decimal, parse_timestamp_ns},
 };
@@ -78,7 +78,7 @@ impl GenericCsvTradeProcessor {
         let quantity = required_field(record, self.spec.quantity_idx, "quantity")?;
 
         let side_idx = self.spec.side_idx.ok_or_else(|| {
-            MarketForgeError::InvalidCanonical(
+            FinThesisError::InvalidCanonical(
                 "trade format does not define a side column".to_owned(),
             )
         })?;
@@ -141,7 +141,7 @@ impl GenericCsvTradeProcessor {
 
 fn resolve_required(headers: &ByteRecord, name: &str) -> Result<usize> {
     find_header(headers, name).ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(format!("required CSV column not found: {name}",))
+        FinThesisError::InvalidConfiguration(format!("required CSV column not found: {name}",))
     })
 }
 
@@ -149,7 +149,7 @@ fn resolve_optional(headers: &ByteRecord, name: Option<&str>) -> Result<Option<u
     match name {
         Some(name) => {
             let index = find_header(headers, name).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "configured CSV column not found: {name}",
                 ))
             })?;
@@ -170,7 +170,7 @@ fn required_field<'a>(record: &'a ByteRecord, index: usize, field: &str) -> Resu
         .get(index)
         .filter(|value| !value.is_empty())
         .ok_or_else(|| {
-            MarketForgeError::InvalidCanonical(format!("missing required CSV field: {field}",))
+            FinThesisError::InvalidCanonical(format!("missing required CSV field: {field}",))
         })
 }
 
@@ -192,7 +192,7 @@ fn optional_string_field(
     }
 
     let value = std::str::from_utf8(value).map_err(|error| {
-        MarketForgeError::InvalidCanonical(format!("invalid UTF-8 in {field}: {error}",))
+        FinThesisError::InvalidCanonical(format!("invalid UTF-8 in {field}: {error}",))
     })?;
 
     Ok(Some(value.to_owned()))
@@ -216,11 +216,11 @@ fn optional_u64_field(
     }
 
     let value = std::str::from_utf8(value).map_err(|error| {
-        MarketForgeError::InvalidCanonical(format!("invalid UTF-8 in {field}: {error}",))
+        FinThesisError::InvalidCanonical(format!("invalid UTF-8 in {field}: {error}",))
     })?;
 
     let value = value.parse::<u64>().map_err(|error| {
-        MarketForgeError::InvalidCanonical(format!("invalid integer in {field}: {value}: {error}",))
+        FinThesisError::InvalidCanonical(format!("invalid integer in {field}: {value}: {error}",))
     })?;
 
     Ok(Some(value))

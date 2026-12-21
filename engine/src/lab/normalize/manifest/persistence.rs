@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use super::models::{DATASET_MANIFEST_FILENAME, DatasetManifest};
 
@@ -26,7 +26,7 @@ impl<M: serde::Serialize> DatasetManifest<M> {
         // ---------------------------------------------------------------------
 
         if path.exists() {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "dataset manifest already exists: {}",
                 path.display(),
             )));
@@ -41,20 +41,20 @@ impl<M: serde::Serialize> DatasetManifest<M> {
             .create_new(true)
             .open(&path)
             .map_err(|error| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "failed to create report {}: {error}",
                     path.display()
                 ))
             })?;
         let mut writer = std::io::BufWriter::new(file);
         serde_json::to_writer_pretty(&mut writer, self).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to persist report {}: {error}",
                 path.display()
             ))
         })?;
         std::io::Write::flush(&mut writer).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to flush report {}: {error}",
                 path.display()
             ))

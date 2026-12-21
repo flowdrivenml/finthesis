@@ -7,24 +7,24 @@ use std::{
 };
 
 use arrow_array::{Array, Decimal256Array, Int64Array, StringArray, UInt64Array};
-use marketforge_engine::historical::normalize::boundary::{
+use finthesis_engine::historical::normalize::boundary::{
     BoundaryBookState, DepthBoundaryManifest, fingerprint_book,
 };
 use {
-    marketforge_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
-    marketforge_engine::historical::normalize::metrics::TaskMetrics,
-    marketforge_engine::historical::normalize::worker::DepthSink,
-    marketforge_engine::historical::normalize::worker::process_depth_task_with_metrics,
-    marketforge_engine::shared::domain::book::BookLevel,
-    marketforge_engine::shared::domain::book::BookStore,
-    marketforge_engine::shared::domain::canonical::BookSide,
-    marketforge_engine::shared::domain::canonical::L2LevelUpdate,
-    marketforge_engine::shared::error::Result,
-    marketforge_engine::shared::formats::depth::DepthEventBoundary,
-    marketforge_engine::shared::formats::depth::DepthProcessingOutcome,
-    marketforge_engine::shared::persistence::parquet::ParquetDepthWriter,
-    marketforge_engine::shared::persistence::parquet::i256_to_decimal,
-    marketforge_engine::shared::persistence::parquet::read_depth_segments,
+    finthesis_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
+    finthesis_engine::historical::normalize::metrics::TaskMetrics,
+    finthesis_engine::historical::normalize::worker::DepthSink,
+    finthesis_engine::historical::normalize::worker::process_depth_task_with_metrics,
+    finthesis_engine::shared::domain::book::BookLevel,
+    finthesis_engine::shared::domain::book::BookStore,
+    finthesis_engine::shared::domain::canonical::BookSide,
+    finthesis_engine::shared::domain::canonical::L2LevelUpdate,
+    finthesis_engine::shared::error::Result,
+    finthesis_engine::shared::formats::depth::DepthEventBoundary,
+    finthesis_engine::shared::formats::depth::DepthProcessingOutcome,
+    finthesis_engine::shared::persistence::parquet::ParquetDepthWriter,
+    finthesis_engine::shared::persistence::parquet::i256_to_decimal,
+    finthesis_engine::shared::persistence::parquet::read_depth_segments,
 };
 
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
@@ -400,7 +400,7 @@ fn verify_boundary_replay(directory: &Path, replayed_book: &BookStore, reference
     // -------------------------------------------------------------------------
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — BOUNDARY REPLAY EQUIVALENCE");
+    println!("FINTHESIS — BOUNDARY REPLAY EQUIVALENCE");
     println!("{}", "=".repeat(90));
 
     println!("\nBOOK STATES");
@@ -430,7 +430,7 @@ fn verify_boundary_replay(directory: &Path, replayed_book: &BookStore, reference
 #[test]
 fn parquet_replay_matches_reference_book() {
     use crate::support::{fixtures::workload, runtime::TestRun};
-    use marketforge_engine::{
+    use finthesis_engine::{
         historical::{
             job::{ContentType, InstrumentKind},
             normalize::resolve_sequence_policy,
@@ -518,7 +518,7 @@ fn parquet_replay_matches_reference_book() {
     let previous = ScopedIntegrityMetrics::default();
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — DEPTH PARQUET REPLAY EQUIVALENCE");
+    println!("FINTHESIS — DEPTH PARQUET REPLAY EQUIVALENCE");
     println!("{}", "=".repeat(90));
 
     println!("Archive : {}", task.input_path.display());

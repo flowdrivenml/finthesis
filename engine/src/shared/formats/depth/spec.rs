@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::{
         NormalizationConfig, QuantityEncoding, TargetSchema, TimestampEncoding,
     },
@@ -291,7 +291,7 @@ impl DepthSpec {
 
         let rules: DepthRules =
             serde_json::from_value(normalization.rules.clone()).map_err(|error| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "invalid depth normalization rules: {error}"
                 ))
             })?;
@@ -413,12 +413,12 @@ impl DepthSpec {
 
 fn required(value: Option<String>, name: &str) -> Result<String> {
     value.ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(format!("relative depth update requires {name}"))
+        FinThesisError::InvalidConfiguration(format!("relative depth update requires {name}"))
     })
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 
 fn validate_rules(r: &DepthRules) -> Result<()> {
@@ -486,7 +486,7 @@ fn validate_rules(r: &DepthRules) -> Result<()> {
                     .and_then(Value::as_object)
                     .filter(|v| !v.is_empty())
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration("missing book-side mapping".into())
+                        FinThesisError::InvalidConfiguration("missing book-side mapping".into())
                     })?;
                 if values
                     .values()

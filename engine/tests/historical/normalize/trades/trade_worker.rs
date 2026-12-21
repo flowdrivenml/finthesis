@@ -3,11 +3,10 @@
 use std::collections::BTreeMap;
 
 use {
-    marketforge_engine::historical::job::WorkTask,
-    marketforge_engine::historical::normalize::worker::TradeSink,
-    marketforge_engine::historical::normalize::worker::process_trade_task,
-    marketforge_engine::shared::domain::canonical::Trade,
-    marketforge_engine::shared::error::Result,
+    finthesis_engine::historical::job::WorkTask,
+    finthesis_engine::historical::normalize::worker::TradeSink,
+    finthesis_engine::historical::normalize::worker::process_trade_task,
+    finthesis_engine::shared::domain::canonical::Trade, finthesis_engine::shared::error::Result,
 };
 
 // -----------------------------------------------------------------------------
@@ -59,7 +58,7 @@ fn processes_complete_trade_archives() {
     let expected_configurations = tasks.len();
 
     println!("\n{}", "=".repeat(110));
-    println!("MARKETFORGE — COMPLETE TRADE ARCHIVE PROCESSING");
+    println!("FINTHESIS — COMPLETE TRADE ARCHIVE PROCESSING");
     println!("{}", "=".repeat(110));
 
     println!("Configurations discovered : {}", tasks.len());

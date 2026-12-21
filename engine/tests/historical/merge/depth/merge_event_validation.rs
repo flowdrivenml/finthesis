@@ -1,5 +1,5 @@
 use crate::publication::depth_publication;
-use marketforge_engine::historical::merge::{build_depth_inventory, validate_depth_events};
+use finthesis_engine::historical::merge::{build_depth_inventory, validate_depth_events};
 
 #[test]
 fn validates_generated_depth_event_indexes() {

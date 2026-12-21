@@ -6,7 +6,7 @@ use crate::historical::merge::depth::checkpoint::InitialMergeCheckpoint;
 use crate::historical::merge::depth::checkpoint::MergeCheckpoint;
 use crate::{
     historical::job::MergeTimeRange,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use {
     crate::historical::merge::depth::boundary::DepthBoundaryLink,
@@ -264,7 +264,7 @@ pub fn build_merge_streams(
             .iter()
             .find(|task| task.dataset_id == dataset_id)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "dataset {dataset_id}: missing depth inventory"
                 ))
             })?;
@@ -273,7 +273,7 @@ pub fn build_merge_streams(
 
         streams.push(MergeStream {
             stream_rank: u32::try_from(rank).map_err(|_| {
-                MarketForgeError::InvalidConfiguration("merge stream rank overflow".to_owned())
+                FinThesisError::InvalidConfiguration("merge stream rank overflow".to_owned())
             })?,
             dataset_id,
 
@@ -301,16 +301,14 @@ pub fn write_merge_manifest(directory: &Path, manifest: &MergeManifest) -> Resul
     }
 
     let file = File::create(&path).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to create merge manifest {}: {error}",
             path.display()
         ))
     })?;
 
     serde_json::to_writer_pretty(BufWriter::new(file), manifest).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
-            "failed to serialize merge manifest: {error}"
-        ))
+        FinThesisError::InvalidConfiguration(format!("failed to serialize merge manifest: {error}"))
     })?;
 
     Ok(())
@@ -321,5 +319,5 @@ pub fn write_merge_manifest(directory: &Path, manifest: &MergeManifest) -> Resul
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

@@ -37,7 +37,7 @@ error[E0308]: mismatched types
    |     arguments to this function are incorrect
    |
    = note: expected struct `Fill<'_, i64, u32, i128>`
-              found struct `marketforge_sdk::execution::Report<'_, u32>`
+              found struct `finthesis_sdk::execution::Report<'_, u32>`
 note: function defined here
   --> tests/ui/outcomes.rs:5:4
    |

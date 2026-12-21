@@ -1,13 +1,11 @@
 //! Stateless trade normalization. The private projection stage retains message
 //! atomicity and binds even unlabelled REST rows to their exact request.
 use super::*;
-pub use marketforge_conversion::{Contract, Denomination};
-pub use marketforge_exchanges::Exchange;
-use marketforge_numerical::{
-    Decimal, DecimalDecoder, Domain, FixedPointDecoder, IntegerTickDecoder,
-};
-use marketforge_sdk::numerical::{DecodeExponent, DecodeNumber};
-use marketforge_subscription::{Plan, Venue};
+pub use finthesis_conversion::{Contract, Denomination};
+pub use finthesis_exchanges::Exchange;
+use finthesis_numerical::{Decimal, DecimalDecoder, Domain, FixedPointDecoder, IntegerTickDecoder};
+use finthesis_sdk::numerical::{DecodeExponent, DecodeNumber};
+use finthesis_subscription::{Plan, Venue};
 use std::marker::PhantomData;
 
 mod quantity;

@@ -1,18 +1,18 @@
 #![cfg(feature = "historical")]
 
 use {
-    marketforge_engine::historical::normalize::worker::DepthSink,
-    marketforge_engine::shared::domain::book::SegmentTracker,
-    marketforge_engine::shared::domain::canonical::BookSide,
-    marketforge_engine::shared::domain::canonical::EventEnvelope,
-    marketforge_engine::shared::domain::canonical::Exchange,
-    marketforge_engine::shared::domain::canonical::L2LevelUpdate,
-    marketforge_engine::shared::error::MarketForgeError, marketforge_engine::shared::error::Result,
-    marketforge_engine::shared::formats::depth::DepthEventBoundary,
-    marketforge_engine::shared::formats::depth::DepthProcessingOutcome,
+    finthesis_engine::historical::normalize::worker::DepthSink,
+    finthesis_engine::shared::domain::book::SegmentTracker,
+    finthesis_engine::shared::domain::canonical::BookSide,
+    finthesis_engine::shared::domain::canonical::EventEnvelope,
+    finthesis_engine::shared::domain::canonical::Exchange,
+    finthesis_engine::shared::domain::canonical::L2LevelUpdate,
+    finthesis_engine::shared::error::FinThesisError, finthesis_engine::shared::error::Result,
+    finthesis_engine::shared::formats::depth::DepthEventBoundary,
+    finthesis_engine::shared::formats::depth::DepthProcessingOutcome,
 };
 
-use marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest;
+use finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest;
 use rust_decimal::Decimal;
 // -----------------------------------------------------------------------------
 // In-memory depth sink
@@ -29,7 +29,7 @@ struct TestDepthSink {
 impl DepthSink for TestDepthSink {
     fn write_outcome(&mut self, outcome: DepthProcessingOutcome) -> Result<()> {
         if self.finished || self.failed {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "cannot write to finished or failed depth sink".to_owned(),
             ));
         }
@@ -43,7 +43,7 @@ impl DepthSink for TestDepthSink {
         match outcome.boundary {
             DepthEventBoundary::Initialization => {
                 if count == 0 {
-                    return Err(MarketForgeError::InvalidConfiguration(
+                    return Err(FinThesisError::InvalidConfiguration(
                         "empty depth initialization".to_owned(),
                     ));
                 }
@@ -51,7 +51,7 @@ impl DepthSink for TestDepthSink {
 
             DepthEventBoundary::Changes => {
                 if self.segments.segments().is_empty() {
-                    return Err(MarketForgeError::InvalidConfiguration(
+                    return Err(FinThesisError::InvalidConfiguration(
                         "depth changes before initialization".to_owned(),
                     ));
                 }
@@ -65,7 +65,7 @@ impl DepthSink for TestDepthSink {
                 .iter()
                 .any(|event| event.envelope.event_timestamp_ns != first.envelope.event_timestamp_ns)
         {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "depth outcome contains multiple event timestamps".to_owned(),
             ));
         }
@@ -107,7 +107,7 @@ impl DepthSink for TestDepthSink {
     }
     fn finish(&mut self) -> Result<()> {
         if self.failed {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "cannot finish failed depth sink".to_owned(),
             ));
         }

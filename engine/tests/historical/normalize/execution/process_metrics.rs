@@ -1,6 +1,6 @@
 #![cfg(feature = "historical")]
 
-use marketforge_engine::historical::normalize::metrics::{
+use finthesis_engine::historical::normalize::metrics::{
     IntegrityCategory, IntegrityDiagnostic, IntegrityMetrics, ProcessingCounters,
 };
 

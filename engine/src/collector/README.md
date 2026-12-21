@@ -1,10 +1,12 @@
 # Offline trade collector
 
-Run `cargo run --frozen --release -p marketforge-collector` without arguments
+> **Historical archive.** These examples describe retired targets from before the split. The target variables stand for the package names in a historical checkout. Current FinThesis builds omit them. See [Latensia](https://github.com/flowdrivenml/latensia) for live infrastructure.
+
+Run `cargo run --frozen --release -p ${COLLECTOR_TARGET}` without arguments
 for the deterministic Binance BTCUSDT individual spot JSON trace. Each
 invocation owns a temporary spool and removes it on exit. This target has
 no catalogue, exchange session, database or production binding. Run
-`cargo test --frozen -p marketforge-collector` to include independent Lab
+`cargo test --frozen -p ${COLLECTOR_TARGET}` to include independent Lab
 verification. Only verification targets request Engine's historical feature.
 
 ## Run the offline handover
@@ -15,11 +17,11 @@ database, endpoint configuration or credentials are needed. From the
 repository root, use a cached Rust toolchain and dependencies.
 
 ~~~sh
-cargo build --frozen -j 1 -p marketforge-collector -p marketforge-live --features marketforge-live/bootstrap-fixture --bins
+cargo build --frozen -j 1 -p ${COLLECTOR_TARGET} -p ${LIVE_TARGET} --features ${LIVE_TARGET}/bootstrap-fixture --bins
 work=$(mktemp -d)
-target/debug/marketforge-collector record-fixture "$work/example"
-target/debug/marketforge-live bootstrap-fixture "$work/example"
-target/debug/marketforge-live bootstrap-fixture "$work/example"
+target/debug/${COLLECTOR_TARGET} record-fixture "$work/example"
+target/debug/${LIVE_TARGET} bootstrap-fixture "$work/example"
+target/debug/${LIVE_TARGET} bootstrap-fixture "$work/example"
 ~~~
 
 The [collector command](src/loopback/walkthrough.rs) requires an absent
@@ -150,7 +152,7 @@ financial continuity or live activation is established.
 Run the offline acquisition tests with cached dependencies.
 
 ~~~sh
-cargo test --frozen -p marketforge-collector --features loopback --lib loopback:: -- --nocapture --test-threads=1
+cargo test --frozen -p ${COLLECTOR_TARGET} --features loopback --lib loopback:: -- --nocapture --test-threads=1
 ~~~
 
 The optional [loopback composition](src/loopback.rs) exposes `run` for a
@@ -426,9 +428,9 @@ existing [pinned B04 files](../../../.agents/tasks/04-fixtures-registry-and-dept
 Run from the workspace root with a local dependency cache.
 
 ~~~sh
-export MARKETFORGE_B04_FIXTURES="$HOME/.local/share/marketforge/fixtures"
-cargo test --frozen -p marketforge-collector --features loopback --lib b04_spot_archive_round_trip -- --ignored --nocapture
-cargo test --frozen --release -p marketforge-collector --features loopback --lib b04_spot_archive_round_trip -- --ignored --nocapture
+export FINTHESIS_B04_FIXTURES="$HOME/.local/share/finthesis/fixtures"
+cargo test --frozen -p ${COLLECTOR_TARGET} --features loopback --lib b04_spot_archive_round_trip -- --ignored --nocapture
+cargo test --frozen --release -p ${COLLECTOR_TARGET} --features loopback --lib b04_spot_archive_round_trip -- --ignored --nocapture
 ~~~
 
 The explicit test fails on absent or inconsistent evidence. Only the
@@ -520,6 +522,6 @@ depth retention, power-loss durability or deployment is claimed.
 Run both contracts from the repository root with a local dependency cache.
 
 ~~~sh
-cargo test --frozen -p marketforge-collector --features loopback --lib bootstrap:: -- --test-threads=1
-cargo test --frozen -p marketforge-collector --lib depth:: -- --test-threads=1
+cargo test --frozen -p ${COLLECTOR_TARGET} --features loopback --lib bootstrap:: -- --test-threads=1
+cargo test --frozen -p ${COLLECTOR_TARGET} --lib depth:: -- --test-threads=1
 ~~~

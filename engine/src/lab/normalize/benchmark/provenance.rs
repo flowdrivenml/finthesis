@@ -148,10 +148,10 @@ pub fn environment(root: &Path) -> Environment {
         git_commit: output("git", &["rev-parse", "HEAD"], root),
         git_branch: output("git", &["branch", "--show-current"], root),
         git_dirty: output("git", &["status", "--porcelain"], root).map(|s| !s.is_empty()),
-        rust_compiler: env!("MARKETFORGE_BUILD_RUSTC").into(),
-        build_profile: env!("MARKETFORGE_BUILD_PROFILE").into(),
-        build_target: env!("MARKETFORGE_BUILD_TARGET").into(),
-        cargo_features: env!("MARKETFORGE_BUILD_FEATURES")
+        rust_compiler: env!("FINTHESIS_BUILD_RUSTC").into(),
+        build_profile: env!("FINTHESIS_BUILD_PROFILE").into(),
+        build_target: env!("FINTHESIS_BUILD_TARGET").into(),
+        cargo_features: env!("FINTHESIS_BUILD_FEATURES")
             .split(',')
             .map(str::to_owned)
             .collect(),

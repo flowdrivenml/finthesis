@@ -3,18 +3,18 @@
 use std::fs;
 
 use {
-    marketforge_engine::historical::merge::MergeInputDataset,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::build_merge_checkpoints,
-    marketforge_engine::historical::merge::build_merge_streams,
-    marketforge_engine::historical::merge::build_parallel_merge_manifest,
-    marketforge_engine::historical::merge::execute_merge_partitions_parallel,
-    marketforge_engine::historical::merge::plan_merge_partitions,
-    marketforge_engine::historical::merge::plan_partition_inputs,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::resolve_initial_checkpoints,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
-    marketforge_engine::historical::merge::validate_merge_output,
+    finthesis_engine::historical::merge::MergeInputDataset,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::build_merge_checkpoints,
+    finthesis_engine::historical::merge::build_merge_streams,
+    finthesis_engine::historical::merge::build_parallel_merge_manifest,
+    finthesis_engine::historical::merge::execute_merge_partitions_parallel,
+    finthesis_engine::historical::merge::plan_merge_partitions,
+    finthesis_engine::historical::merge::plan_partition_inputs,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::resolve_initial_checkpoints,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::merge::validate_merge_output,
 };
 
 #[test]
@@ -140,7 +140,7 @@ fn builds_generated_parallel_merge_manifest() {
 
     manifest.validate().expect("validate manifest");
 
-    println!("\nMARKETFORGE — PARALLEL MERGE MANIFEST");
+    println!("\nFINTHESIS — PARALLEL MERGE MANIFEST");
     println!("{}", "=".repeat(80));
 
     println!("Input datasets     : {}", manifest.input_datasets.len());

@@ -1,7 +1,7 @@
 //! One bounded structured error per task, carried by the existing streamed report.
 use crate::{
     historical::job::{ProcessingJob, WorkTask},
-    shared::error::MarketForgeError,
+    shared::error::FinThesisError,
 };
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,20 +19,20 @@ pub struct TaskFailure {
     pub details: Option<serde_json::Value>,
 }
 impl TaskFailure {
-    pub fn new(job: &ProcessingJob, task: &WorkTask, error: &MarketForgeError) -> Self {
+    pub fn new(job: &ProcessingJob, task: &WorkTask, error: &FinThesisError) -> Self {
         let mut stage = "source processing";
         let mut cause = error;
         let mut reconciliation = None;
         loop {
             match cause {
-                MarketForgeError::StreamFailure {
+                FinThesisError::StreamFailure {
                     stage: s, source, ..
                 } => {
                     stage = s;
                     cause = source;
                 }
-                MarketForgeError::ReportPersistence { processing, .. } => cause = processing,
-                MarketForgeError::ReconciliationFailure { source, details } => {
+                FinThesisError::ReportPersistence { processing, .. } => cause = processing,
+                FinThesisError::ReconciliationFailure { source, details } => {
                     reconciliation = Some(details.as_ref().clone());
                     cause = source;
                 }
@@ -40,7 +40,7 @@ impl TaskFailure {
             }
         }
         let (typed, details) = match cause {
-            MarketForgeError::TradeIdentityViolation {
+            FinThesisError::TradeIdentityViolation {
                 source_index,
                 previous_source_index,
                 ..
@@ -50,24 +50,24 @@ impl TaskFailure {
                     serde_json::json!({"source_index":source_index,"previous_source_index":previous_source_index}),
                 ),
             ),
-            MarketForgeError::NotAttempted { .. } => ("not_attempted", None),
-            MarketForgeError::ResourceLimit(e) => (
+            FinThesisError::NotAttempted { .. } => ("not_attempted", None),
+            FinThesisError::ResourceLimit(e) => (
                 "resource_limit",
                 Some(
                     serde_json::json!({"resource":e.resource,"permitted":e.permitted,"requested":e.requested,"stage":e.stage,"scope":e.scope}),
                 ),
             ),
-            MarketForgeError::RecordIntegrity { category, .. } => (
+            FinThesisError::RecordIntegrity { category, .. } => (
                 "record_integrity",
                 Some(serde_json::json!({"category":category})),
             ),
-            MarketForgeError::SourceOpen { .. } => ("source_open", None),
-            MarketForgeError::SourceRead { .. } => ("source_read", None),
-            MarketForgeError::ArchiveOpen { .. } => ("archive_container", None),
-            MarketForgeError::ArchiveMemberNotFound { .. } => ("archive_member_not_found", None),
-            MarketForgeError::AmbiguousArchiveMembers { .. } => ("ambiguous_archive_members", None),
-            MarketForgeError::InvalidConfiguration(_) => ("configuration_or_reconciliation", None),
-            MarketForgeError::InvalidCanonical(_) => ("canonical_validation", None),
+            FinThesisError::SourceOpen { .. } => ("source_open", None),
+            FinThesisError::SourceRead { .. } => ("source_read", None),
+            FinThesisError::ArchiveOpen { .. } => ("archive_container", None),
+            FinThesisError::ArchiveMemberNotFound { .. } => ("archive_member_not_found", None),
+            FinThesisError::AmbiguousArchiveMembers { .. } => ("ambiguous_archive_members", None),
+            FinThesisError::InvalidConfiguration(_) => ("configuration_or_reconciliation", None),
+            FinThesisError::InvalidCanonical(_) => ("canonical_validation", None),
             _ => ("processing", None),
         };
         let typed = if reconciliation.is_some() && typed == "configuration_or_reconciliation" {
@@ -86,8 +86,8 @@ impl TaskFailure {
             (details, None) => details,
         };
         let stage = match cause {
-            MarketForgeError::ResourceLimit(e) => e.stage,
-            MarketForgeError::NotAttempted { .. } => "not_attempted",
+            FinThesisError::ResourceLimit(e) => e.stage,
+            FinThesisError::NotAttempted { .. } => "not_attempted",
             _ => stage,
         };
         Self {
@@ -100,7 +100,7 @@ impl TaskFailure {
             stage: stage.into(),
             typed_cause: typed.into(),
             message: error.to_string().chars().take(1024).collect(),
-            stopped_by_another_failure: matches!(cause, MarketForgeError::NotAttempted { .. }),
+            stopped_by_another_failure: matches!(cause, FinThesisError::NotAttempted { .. }),
             details,
         }
     }

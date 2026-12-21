@@ -3,17 +3,16 @@
 use std::path::{Path, PathBuf};
 
 use crate::support::migration::configuration as load_processing_config;
-use marketforge_engine::historical::normalize::metrics::ScopedIntegrityMetrics;
+use finthesis_engine::historical::normalize::metrics::ScopedIntegrityMetrics;
 use {
-    marketforge_engine::historical::job::ProcessingJob,
-    marketforge_engine::historical::normalize::metrics::TaskMetrics,
-    marketforge_engine::historical::normalize::worker::TradeSink,
-    marketforge_engine::historical::normalize::worker::process_trade_task_with_metrics,
-    marketforge_engine::shared::domain::canonical::Trade,
-    marketforge_engine::shared::error::Result,
+    finthesis_engine::historical::job::ProcessingJob,
+    finthesis_engine::historical::normalize::metrics::TaskMetrics,
+    finthesis_engine::historical::normalize::worker::TradeSink,
+    finthesis_engine::historical::normalize::worker::process_trade_task_with_metrics,
+    finthesis_engine::shared::domain::canonical::Trade, finthesis_engine::shared::error::Result,
 };
 
-fn load_policy() -> marketforge_engine::historical::job::IntegrityPolicy {
+fn load_policy() -> finthesis_engine::historical::job::IntegrityPolicy {
     let root = project_root();
 
     load_processing_config(
@@ -44,7 +43,7 @@ fn load_job() -> ProcessingJob {
     job.tasks.truncate(1);
     job.tasks[0].input_path = path;
     job.tasks[0].source_compression =
-        marketforge_engine::shared::io::container::SourceContainer::Plain;
+        finthesis_engine::shared::io::container::SourceContainer::Plain;
     job
 }
 
@@ -60,7 +59,7 @@ fn retains_metrics_after_sink_failure() {
 
             if self.writes == 10 {
                 return Err(
-                    marketforge_engine::shared::error::MarketForgeError::InvalidConfiguration(
+                    finthesis_engine::shared::error::FinThesisError::InvalidConfiguration(
                         "intentional sink failure".to_owned(),
                     ),
                 );

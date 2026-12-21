@@ -1,5 +1,6 @@
 //! Small production-executor checks, never real archive data.
 use super::disk_tests::{manifest, setup};
+use crate::historical::config::wire;
 use crate::{
     historical::{job::ProcessingJob, normalize::*},
     shared::{
@@ -99,10 +100,10 @@ fn three_source_local_archives_reverse_order_keep_every_complete_trade_and_owner
                 let mut third = job.tasks[0].clone();
                 third.task_id.0 = job.tasks.iter().map(|t| t.task_id.0).max().unwrap() + 1;
                 third.input_path = root.path().join("third-source");
-                third.raw_schema["marketforge_source"]["task_id"] = json!(third.task_id.0);
+                third.raw_schema[wire::SOURCE]["task_id"] = json!(third.task_id.0);
                 job.tasks.push(third);
                 for (i, task) in job.tasks.iter_mut().enumerate() {
-                    task.raw_schema["marketforge_source"]["source_priority"] = json!(i);
+                    task.raw_schema[wire::SOURCE]["source_priority"] = json!(i);
                 }
                 write(
                     &job,
@@ -201,7 +202,7 @@ fn local_equal_partial_and_complete_overlap_and_unreliable_ids_fail_with_strict_
             let root = tempfile::tempdir().unwrap();
             let (mut job, mut config) = setup(false, root.path());
             for task in &mut job.tasks {
-                task.raw_schema["marketforge_trade_identity"] = json!({"scope":scope});
+                task.raw_schema[wire::TRADE_IDENTITY] = json!({"scope":scope});
             }
             config.diagnostics.mode = DiagnosticsMode::Basic;
             write(&job, 0, a);
@@ -234,7 +235,7 @@ fn global_ids_reject_conflicting_contents_even_across_disjoint_timestamps() {
         let root = tempfile::tempdir().unwrap();
         let (mut job, mut config) = setup(false, root.path());
         for task in &mut job.tasks {
-            task.raw_schema["marketforge_trade_identity"] = contract.clone();
+            task.raw_schema[wire::TRADE_IDENTITY] = contract.clone();
         }
         config.diagnostics.mode = DiagnosticsMode::Basic;
         write(&job, 0, "1,3000,200,3,buy,0\n");
@@ -354,7 +355,7 @@ fn missing_ids_overlap_and_local_uuid_ids_are_not_promoted_by_shape() {
         let root = tempfile::tempdir().unwrap();
         let (mut job, config) = setup(false, root.path());
         for task in &mut job.tasks {
-            task.raw_schema["marketforge_trade_identity"] = json!({"scope":scope});
+            task.raw_schema[wire::TRADE_IDENTITY] = json!({"scope":scope});
         }
         write(&job, 0, &format!("{id},1000,200,3,buy,0\n"));
         write(&job, 1, &format!("{id},1000,201,3,buy,0\n"));
@@ -503,7 +504,7 @@ fn append_cursor_preserves_physical_ordinals_and_validates_completion_before_suc
 fn contradictory_source_contracts_cannot_split_a_compatible_stream_to_bypass_reconciliation() {
     let root = tempfile::tempdir().unwrap();
     let (mut job, config) = setup(false, root.path());
-    job.tasks[1].raw_schema["marketforge_trade_identity"] = json!({"scope":"global"});
+    job.tasks[1].raw_schema[wire::TRADE_IDENTITY] = json!({"scope":"global"});
     write(&job, 0, "1,1000,200,3,buy,0\n");
     write(&job, 1, "1,1000,201,3,buy,0\n");
     let result = execute_processing_job(&job, &config).unwrap();
@@ -532,7 +533,7 @@ fn performance_checked_ordered_sources_match_complete_trade_oracle_and_general_p
             let root = tempfile::tempdir().unwrap();
             let (mut job, mut config) = setup(false, root.path());
             for task in &mut job.tasks {
-                task.raw_schema["marketforge_trade_identity"] =
+                task.raw_schema[wire::TRADE_IDENTITY] =
                     json!({"scope":"ordered_run","reset_domain":"performance-checked-domain"});
             }
             if equal_start {

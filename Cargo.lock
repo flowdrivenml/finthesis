@@ -1277,33 +1277,33 @@ dependencies = [
 ]
 
 [[package]]
-name = "marketforge-books"
+name = "finthesis-books"
 version = "0.1.0"
 dependencies = [
- "marketforge-depth",
- "marketforge-sdk",
+ "finthesis-depth",
+ "finthesis-sdk",
 ]
 
 [[package]]
-name = "marketforge-conversion"
+name = "finthesis-conversion"
 version = "0.1.0"
 dependencies = [
- "marketforge-exchanges",
- "marketforge-numerical",
- "marketforge-sdk",
+ "finthesis-exchanges",
+ "finthesis-numerical",
+ "finthesis-sdk",
 ]
 
 [[package]]
-name = "marketforge-depth"
+name = "finthesis-depth"
 version = "0.1.0"
 dependencies = [
- "marketforge-engine",
- "marketforge-numerical",
- "marketforge-sdk",
+ "finthesis-engine",
+ "finthesis-numerical",
+ "finthesis-sdk",
 ]
 
 [[package]]
-name = "marketforge-engine"
+name = "finthesis-engine"
 version = "0.1.0"
 dependencies = [
  "arrow-array",
@@ -1336,77 +1336,77 @@ dependencies = [
 ]
 
 [[package]]
-name = "marketforge-exchanges"
+name = "finthesis-exchanges"
 version = "0.1.0"
 
 [[package]]
-name = "marketforge-execution"
+name = "finthesis-execution"
 version = "0.1.0"
 dependencies = [
- "marketforge-conversion",
- "marketforge-numerical",
- "marketforge-sdk",
+ "finthesis-conversion",
+ "finthesis-numerical",
+ "finthesis-sdk",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "marketforge-merge-core"
+name = "finthesis-merge-core"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "marketforge-numerical"
+name = "finthesis-numerical"
 version = "0.1.0"
 dependencies = [
- "marketforge-sdk",
+ "finthesis-sdk",
  "rust_decimal",
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "marketforge-sdk"
+name = "finthesis-sdk"
 version = "0.1.0"
 dependencies = [
  "trybuild",
 ]
 
 [[package]]
-name = "marketforge-spectra"
+name = "finthesis-spectra"
 version = "0.1.0"
 dependencies = [
- "marketforge-books",
- "marketforge-conversion",
- "marketforge-depth",
- "marketforge-numerical",
- "marketforge-sdk",
- "marketforge-trades",
+ "finthesis-books",
+ "finthesis-conversion",
+ "finthesis-depth",
+ "finthesis-numerical",
+ "finthesis-sdk",
+ "finthesis-trades",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "marketforge-subscription"
+name = "finthesis-subscription"
 version = "0.1.0"
 dependencies = [
- "marketforge-exchanges",
- "marketforge-sdk",
+ "finthesis-exchanges",
+ "finthesis-sdk",
  "serde_json",
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "marketforge-trades"
+name = "finthesis-trades"
 version = "0.1.0"
 dependencies = [
- "marketforge-conversion",
- "marketforge-exchanges",
- "marketforge-numerical",
- "marketforge-sdk",
- "marketforge-subscription",
+ "finthesis-conversion",
+ "finthesis-exchanges",
+ "finthesis-numerical",
+ "finthesis-sdk",
+ "finthesis-subscription",
  "serde",
  "serde_json",
  "sha2 0.11.1",

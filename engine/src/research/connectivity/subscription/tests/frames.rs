@@ -1,6 +1,6 @@
-use marketforge_exchanges::{Catalog, Market};
-use marketforge_sdk::subscription::Classify;
-use marketforge_subscription::*;
+use finthesis_exchanges::{Catalog, Market};
+use finthesis_sdk::subscription::Classify;
+use finthesis_subscription::*;
 use serde_json::{Value, json};
 use std::ptr;
 

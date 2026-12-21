@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::{NormalizationConfig, TargetSchema},
 };
 
@@ -87,13 +87,13 @@ pub struct TradeSpec {
 impl TradeSpec {
     pub fn from_normalization(config: &NormalizationConfig) -> Result<Self> {
         if config.target_schema != TargetSchema::Trade {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "normalization target_schema must be trade".to_owned(),
             ));
         }
 
         let spec: Self = serde_json::from_value(config.rules.clone()).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "invalid trade normalization rules: {error}",
             ))
         })?;
@@ -109,14 +109,14 @@ impl TradeSpec {
             || self.quantity.source.trim().is_empty()
             || self.side.source.trim().is_empty()
         {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "required trade source field cannot be empty".to_owned(),
             ));
         }
 
         match self.side.transform {
             SideTransform::Map if self.side.values.is_empty() => {
-                return Err(MarketForgeError::InvalidConfiguration(
+                return Err(FinThesisError::InvalidConfiguration(
                     "side map requires values".to_owned(),
                 ));
             }
@@ -124,7 +124,7 @@ impl TradeSpec {
             SideTransform::SignToSide
                 if self.side.positive.is_none() || self.side.negative.is_none() =>
             {
-                return Err(MarketForgeError::InvalidConfiguration(
+                return Err(FinThesisError::InvalidConfiguration(
                     "sign_to_side requires positive and negative mappings".to_owned(),
                 ));
             }
@@ -137,7 +137,7 @@ impl TradeSpec {
             .flatten()
         {
             if source.source.trim().is_empty() {
-                return Err(MarketForgeError::InvalidConfiguration(
+                return Err(FinThesisError::InvalidConfiguration(
                     "optional trade source must not be empty".into(),
                 ));
             }
@@ -149,14 +149,14 @@ impl TradeSpec {
                     "buy" | "sell" | "unknown"
                 )
         }) {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "invalid side mapping key or canonical target".into(),
             ));
         }
         if let Some(optional) = &self.optional {
             if let Some(rpi) = &optional.is_rpi {
                 if matches!(rpi.transform, BoolTransform::Equals) && rpi.value.is_none() {
-                    return Err(MarketForgeError::InvalidConfiguration(
+                    return Err(FinThesisError::InvalidConfiguration(
                         "equals transform requires value".to_owned(),
                     ));
                 }

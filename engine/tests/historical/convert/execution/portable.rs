@@ -2,7 +2,7 @@ use std::{fs, path::Path, sync::mpsc};
 
 use arrow_array::{Array, Decimal256Array, ListArray, StructArray, UInt8Array};
 use arrow_buffer::i256;
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     convert::{execution::*, output::*, progress::*, reference::PhysicalReferenceReader, *},
     job::{ConversionPathPolicy, ConvertJob, InstrumentKind, MergeTimelineOrdering},
     merge::{PhysicalMergeManifest, UnifiedMergeMode},
@@ -96,7 +96,7 @@ fn rejects_missing_reference_and_conflicting_committed_stream_metadata() {
         data.join("processing-job.sha256"),
         format!(
             "{}  processing-job.json\n",
-            marketforge_engine::historical::normalize::manifest::file_sha256(&path).unwrap()
+            finthesis_engine::historical::normalize::manifest::file_sha256(&path).unwrap()
         ),
     )
     .unwrap();
@@ -480,7 +480,7 @@ fn dashboard_pty_restores_terminal_and_matches_plain_cli() {
     market::remove_preparation_inputs(&source);
     let job_file = root.join("job.json");
     fs::write(&job_file, serde_json::to_vec(&job).unwrap()).unwrap();
-    let binary = env!("CARGO_BIN_EXE_marketforge-convert");
+    let binary = env!("CARGO_BIN_EXE_finthesis-convert");
     let pty = Command::new("python3")
         .current_dir(cwd.path())
         .arg(
@@ -633,7 +633,7 @@ fn cancellation_prevents_publication_of_staged_output() {
     let result = publish_combined_conversion_with_progress(&job, &source, &stage, 1, &reporter);
     assert!(matches!(
         result,
-        Err(marketforge_engine::shared::error::MarketForgeError::ConversionInterrupted)
+        Err(finthesis_engine::shared::error::FinThesisError::ConversionInterrupted)
     ));
     assert!(stage.join("execution.json").is_file());
     assert!(!stage.join("manifest.json").exists());
@@ -725,7 +725,7 @@ fn validation_cli_checks_inventory_and_planning_without_writing() {
     };
     save(&job);
     let run = |mode| {
-        Command::new(env!("CARGO_BIN_EXE_marketforge-convert"))
+        Command::new(env!("CARGO_BIN_EXE_finthesis-convert"))
             .current_dir(unrelated.path())
             .arg("--job")
             .arg(&job_path)
@@ -878,7 +878,7 @@ fn standalone_cli_uses_only_the_declared_external_trade_publication() {
     let path = root.join("job.json");
     fs::write(&path, serde_json::to_vec(&job).unwrap()).unwrap();
     for flag in ["--validate", "--run"] {
-        let result = Command::new(env!("CARGO_BIN_EXE_marketforge-convert"))
+        let result = Command::new(env!("CARGO_BIN_EXE_finthesis-convert"))
             .current_dir("/")
             .arg("--job")
             .arg(&path)
@@ -902,9 +902,9 @@ fn standalone_cli_uses_only_the_declared_external_trade_publication() {
 #[test]
 #[ignore = "explicitly exports a tiny prepared job for an interactive dashboard preview"]
 fn export_conversion_dashboard_preview() {
-    let parent = std::env::var_os("MARKETFORGE_CONVERSION_PREVIEW_DIR")
+    let parent = std::env::var_os("FINTHESIS_CONVERSION_PREVIEW_DIR")
         .map(std::path::PathBuf::from)
-        .expect("set MARKETFORGE_CONVERSION_PREVIEW_DIR to an empty temporary directory");
+        .expect("set FINTHESIS_CONVERSION_PREVIEW_DIR to an empty temporary directory");
     assert!(parent.is_absolute());
     assert!(fs::read_dir(&parent).unwrap().next().is_none());
     let root = tempfile::Builder::new()

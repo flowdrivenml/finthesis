@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -15,7 +15,7 @@ impl Currency {
                 .bytes()
                 .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
         {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "invalid currency code: {value}"
             )));
         }

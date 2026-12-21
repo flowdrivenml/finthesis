@@ -8,7 +8,7 @@ use {
     crate::historical::convert::reference::ExternalReferenceCursor,
     crate::historical::job::ConvertJob, crate::historical::job::MergeParquetConfig,
     crate::historical::merge::PhysicalMergeManifest, crate::historical::merge::UnifiedMergeMode,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 use crate::historical::convert::execution::{
@@ -250,8 +250,8 @@ pub fn materialize_combined_conversion(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

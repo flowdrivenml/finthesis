@@ -5,7 +5,7 @@ use arrow_buffer::i256;
 
 use crate::{
     shared::domain::canonical::{BookSide, Exchange, L2LevelUpdate},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use super::{
@@ -161,7 +161,7 @@ impl DepthBatchBuilder {
         ];
 
         RecordBatch::try_new(depth_schema(), columns).map_err(|error| {
-            MarketForgeError::InvalidCanonical(format!(
+            FinThesisError::InvalidCanonical(format!(
                 "failed to construct depth Arrow batch: {error}"
             ))
         })
@@ -184,7 +184,7 @@ where
     Decimal256Array::from(values)
         .with_precision_and_scale(DECIMAL_PRECISION, DECIMAL_SCALE)
         .map_err(|error| {
-            MarketForgeError::InvalidCanonical(format!(
+            FinThesisError::InvalidCanonical(format!(
                 "failed to construct depth Decimal256 array: {error}"
             ))
         })

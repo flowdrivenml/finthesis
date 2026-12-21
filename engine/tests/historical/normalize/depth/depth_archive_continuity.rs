@@ -3,14 +3,14 @@
 use std::{fs::File, path::Path};
 
 use {
-    marketforge_engine::historical::normalize::boundary::BoundaryContinuity,
-    marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest,
-    marketforge_engine::historical::normalize::boundary::fingerprint_book,
-    marketforge_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
-    marketforge_engine::historical::normalize::metrics::TaskMetrics,
-    marketforge_engine::historical::normalize::worker::process_depth_task_with_metrics,
-    marketforge_engine::shared::domain::book::SequencePolicy,
-    marketforge_engine::shared::persistence::parquet::ParquetDepthWriter,
+    finthesis_engine::historical::normalize::boundary::BoundaryContinuity,
+    finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest,
+    finthesis_engine::historical::normalize::boundary::fingerprint_book,
+    finthesis_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
+    finthesis_engine::historical::normalize::metrics::TaskMetrics,
+    finthesis_engine::historical::normalize::worker::process_depth_task_with_metrics,
+    finthesis_engine::shared::domain::book::SequencePolicy,
+    finthesis_engine::shared::persistence::parquet::ParquetDepthWriter,
 };
 
 // -----------------------------------------------------------------------------
@@ -18,21 +18,21 @@ use {
 // -----------------------------------------------------------------------------
 
 fn process_archive(
-    task: &marketforge_engine::historical::job::WorkTask,
+    task: &finthesis_engine::historical::job::WorkTask,
     output_path: &Path,
-    config: &marketforge_engine::historical::normalize::config::ProcessingConfig,
+    config: &finthesis_engine::historical::normalize::config::ProcessingConfig,
 ) -> DepthBoundaryManifest {
     let mut writer = ParquetDepthWriter::new(output_path, config.resources.parquet.clone())
         .expect("create Parquet writer");
 
     let mut metrics = TaskMetrics::default();
 
-    let _limits = marketforge_engine::shared::historical::limits::LimitScope::enter(
+    let _limits = finthesis_engine::shared::historical::limits::LimitScope::enter(
         config.resources.normalization_limits,
         format!("Gate.io continuity test: {}", task.input_path.display()),
     );
 
-    let sequence_policy = marketforge_engine::historical::normalize::resolve_sequence_policy(task)
+    let sequence_policy = finthesis_engine::historical::normalize::resolve_sequence_policy(task)
         .expect("resolve Gate.io sequence policy");
 
     println!("Sequence policy: {sequence_policy:?}");
@@ -61,7 +61,7 @@ fn process_archive(
     )
     .expect("read boundary manifest");
 
-    let sequence_policy = marketforge_engine::historical::normalize::resolve_sequence_policy(task)
+    let sequence_policy = finthesis_engine::historical::normalize::resolve_sequence_policy(task)
         .expect("resolve sequence policy for continuity classification");
 
     match sequence_policy {
@@ -140,11 +140,11 @@ fn verify_archive_boundary(previous: &DepthBoundaryManifest, next: &DepthBoundar
 }
 
 fn validate_gateio_hourly_continuity(
-    kind: marketforge_engine::historical::job::InstrumentKind,
+    kind: finthesis_engine::historical::job::InstrumentKind,
     category: &str,
 ) {
     use crate::support::{fixtures::workload, runtime::TestRun};
-    use marketforge_engine::{historical::job::ContentType, shared::domain::canonical::Exchange};
+    use finthesis_engine::{historical::job::ContentType, shared::domain::canonical::Exchange};
 
     let mut batch = workload().expect("load authoritative prepared fixture");
     batch.jobs.retain_mut(|job| {
@@ -253,7 +253,7 @@ fn validate_gateio_hourly_continuity(
             .as_ref()
             .expect("next archive missing initial book");
 
-        if kind == marketforge_engine::historical::job::InstrumentKind::Spot {
+        if kind == finthesis_engine::historical::job::InstrumentKind::Spot {
             // Verify the shared sequenced boundary, including the complete book.
             verify_archive_boundary(previous, next);
 
@@ -304,7 +304,7 @@ fn validate_gateio_hourly_continuity(
 #[test]
 fn validates_gateio_spot_hourly_continuity() {
     validate_gateio_hourly_continuity(
-        marketforge_engine::historical::job::InstrumentKind::Spot,
+        finthesis_engine::historical::job::InstrumentKind::Spot,
         "spot",
     );
 }
@@ -312,7 +312,7 @@ fn validates_gateio_spot_hourly_continuity() {
 #[test]
 fn validates_gateio_linear_hourly_continuity() {
     validate_gateio_hourly_continuity(
-        marketforge_engine::historical::job::InstrumentKind::Perpetual,
+        finthesis_engine::historical::job::InstrumentKind::Perpetual,
         "linear",
     );
 }
@@ -320,7 +320,7 @@ fn validates_gateio_linear_hourly_continuity() {
 #[test]
 fn validates_gateio_inverse_hourly_continuity() {
     validate_gateio_hourly_continuity(
-        marketforge_engine::historical::job::InstrumentKind::Perpetual,
+        finthesis_engine::historical::job::InstrumentKind::Perpetual,
         "inverse",
     );
 }

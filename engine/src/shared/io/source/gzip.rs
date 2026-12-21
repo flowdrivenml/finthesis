@@ -6,12 +6,12 @@ use std::{
 
 use flate2::read::MultiGzDecoder;
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 pub fn open_gzip(path: impl AsRef<Path>) -> Result<MultiGzDecoder<BufReader<File>>> {
     let path = path.as_ref();
 
-    let file = File::open(path).map_err(|source| MarketForgeError::SourceOpen {
+    let file = File::open(path).map_err(|source| FinThesisError::SourceOpen {
         path: path.to_path_buf(),
         source,
     })?;
@@ -41,7 +41,7 @@ mod tests {
 
     #[test]
     fn streams_gzip_source() {
-        let path = std::env::temp_dir().join("marketforge-test-source.csv.gz");
+        let path = std::env::temp_dir().join("finthesis-test-source.csv.gz");
 
         let file = File::create(&path).expect("create gzip fixture");
 

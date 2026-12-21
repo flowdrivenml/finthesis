@@ -1,7 +1,7 @@
 use crate::shared::merge::{HeadQueue, MergeError, MergePoll};
 
 use crate::historical::merge::output::manifests::manifest::MergeSkippedInitialization;
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use {
     crate::historical::merge::core::event::MergeEventRef,
@@ -110,15 +110,15 @@ impl KWayEventMerger {
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
     Err(invalid_error(message))
 }
 
-fn merge_error(error: MergeError) -> MarketForgeError {
+fn merge_error(error: MergeError) -> FinThesisError {
     let message = match error {
         MergeError::EmptySources => "K-way event merger requires at least one stream".to_owned(),
         MergeError::TooManySources => "too many merge event streams".to_owned(),
@@ -128,5 +128,5 @@ fn merge_error(error: MergeError) -> MarketForgeError {
         }
         other => other.to_string(),
     };
-    MarketForgeError::InvalidConfiguration(message)
+    FinThesisError::InvalidConfiguration(message)
 }

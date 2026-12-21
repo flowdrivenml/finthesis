@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::Path};
 
 use {
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
     crate::shared::formats::depth::DepthEventBoundary,
     crate::shared::persistence::parquet::IndexedDepthEvent,
 };
@@ -293,8 +293,8 @@ fn validate_event(reference: &UnifiedTimelineRecord, event: &IndexedDepthEvent) 
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

@@ -1,12 +1,12 @@
 use {
-    marketforge_engine::historical::convert::resolve_conversion_catalog,
-    marketforge_engine::historical::merge::{PhysicalMergeManifest, UnifiedMergeMode},
-    marketforge_engine::shared::domain::instrument::InstrumentCatalog,
+    finthesis_engine::historical::convert::resolve_conversion_catalog,
+    finthesis_engine::historical::merge::{PhysicalMergeManifest, UnifiedMergeMode},
+    finthesis_engine::shared::domain::instrument::InstrumentCatalog,
 };
 
 fn fixture() -> (
     tempfile::TempDir,
-    marketforge_engine::historical::job::ConvertJob,
+    finthesis_engine::historical::job::ConvertJob,
     PhysicalMergeManifest,
     InstrumentCatalog,
 ) {

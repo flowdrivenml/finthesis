@@ -1,5 +1,5 @@
 use crate::merge_test_job::canonical_job;
-use marketforge_engine::historical::job::MergeJobDocument;
+use finthesis_engine::historical::job::MergeJobDocument;
 
 fn wire_fixture() -> serde_json::Value {
     serde_json::json!({
@@ -36,7 +36,7 @@ fn canonical_file_inputs_parse_without_touching_data() {
 #[test]
 fn canonical_subsets_preserve_file_pins_stream_identity_and_sparse_ranks() {
     use crate::merge_test_job::{select_content_type, select_inputs};
-    use marketforge_engine::historical::job::ContentType;
+    use finthesis_engine::historical::job::ContentType;
     use std::collections::{BTreeMap, HashSet};
 
     let job = canonical_job();
@@ -197,7 +197,7 @@ fn rejects_embedded_runtime_and_noncanonical_publication_id() {
 
 #[test]
 fn selected_trade_index_preserves_original_offsets_and_excludes_gaps() {
-    use marketforge_engine::historical::merge::CanonicalRowIndex;
+    use finthesis_engine::historical::merge::CanonicalRowIndex;
     let index = CanonicalRowIndex::from_positioned(vec![
         ("first.parquet".into(), 10, 2, Some(4)),
         ("last.parquet".into(), 20, 3, Some(11)),
@@ -220,7 +220,7 @@ file_target_mb = 4
 
 #[test]
 fn validates_runtime_toml_separately() {
-    use marketforge_engine::shared::historical::config::load_merge_runtime_settings;
+    use finthesis_engine::shared::historical::config::load_merge_runtime_settings;
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("runtime.toml");
     let runtime = MERGE_RUNTIME.replace("workers = 1", "workers = 2");
@@ -238,7 +238,7 @@ fn validates_runtime_toml_separately() {
 
 #[test]
 fn merges_two_explicit_v5_streams_and_preserves_selected_part_offsets() {
-    use marketforge_engine::historical::{
+    use finthesis_engine::historical::{
         job::{ContentType, MergeFileInput, MergePublication},
         merge::{build_trade_inventory, resolve_merge_inputs},
         normalize::{
@@ -249,12 +249,12 @@ fn merges_two_explicit_v5_streams_and_preserves_selected_part_offsets() {
             streams::{SourceSpan, StreamOutput},
         },
     };
-    use marketforge_engine::shared::historical::config::MergeRuntimeSettings;
+    use finthesis_engine::shared::historical::config::MergeRuntimeSettings;
     let workspace = tempfile::tempdir().unwrap();
     let root = workspace.path();
     use crate::publication::{shared_part_trade_job, write_job};
     use arrow_array::{UInt32Array, UInt64Array};
-    use marketforge_engine::historical::{
+    use finthesis_engine::historical::{
         job::load_committed_processing_job,
         merge::{PhysicalMergeManifest, resolve_ranked_merge_streams},
     };
@@ -470,7 +470,7 @@ fn merges_two_explicit_v5_streams_and_preserves_selected_part_offsets() {
         std::fs::write(&document, serde_json::to_vec(&run).unwrap()).unwrap();
         let config = MERGE_RUNTIME.replace("workers = 1", &format!("workers = {workers}"));
         std::fs::write(root.join("runtime.toml"), config).unwrap();
-        let result = std::process::Command::new(env!("CARGO_BIN_EXE_marketforge-merge"))
+        let result = std::process::Command::new(env!("CARGO_BIN_EXE_finthesis-merge"))
             .current_dir(root.parent().unwrap())
             .arg("--project-root")
             .arg(root)
@@ -574,7 +574,7 @@ fn cli_resolves_and_persists_runtime_from_the_explicit_root() {
     fs::write(&alternate, &runtime).unwrap();
     let job = crate::publication::make_job(root, &[12], &[]);
     fs::write(root.join("job.json"), serde_json::to_vec(&job).unwrap()).unwrap();
-    let binary = env!("CARGO_BIN_EXE_marketforge-merge");
+    let binary = env!("CARGO_BIN_EXE_finthesis-merge");
     let run = |mode: &str, override_path: Option<&str>| {
         let mut command = Command::new(binary);
         command
@@ -620,7 +620,7 @@ fn cli_resolves_and_persists_runtime_from_the_explicit_root() {
         &fs::read(job.output.dataset_path.join("publication-checksums.json")).unwrap(),
     )
     .unwrap();
-    use marketforge_engine::historical::normalize::manifest::file_sha256;
+    use finthesis_engine::historical::normalize::manifest::file_sha256;
     assert_eq!(
         checksums["merge-runtime.json"],
         file_sha256(&recorded).unwrap()

@@ -16,7 +16,7 @@ use {
     crate::historical::normalize::metrics::IntegrityScope,
     crate::historical::normalize::metrics::ScopedIntegrityMetrics,
     crate::historical::normalize::metrics::TaskMetrics,
-    crate::shared::domain::book::SequencePolicy, crate::shared::error::MarketForgeError,
+    crate::shared::domain::book::SequencePolicy, crate::shared::error::FinThesisError,
     crate::shared::error::Result, crate::shared::formats::depth::DepthContext,
     crate::shared::formats::depth::DepthProcessor, crate::shared::io::source::JsonlDecoder,
     crate::shared::normalization::TargetSchema,
@@ -89,7 +89,7 @@ fn process_depth_task_with_metrics_impl<S: DepthSink>(
             .iter()
             .any(|normalization| normalization.target_schema != TargetSchema::Depth)
     {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "depth task requires depth normalization configurations".to_owned(),
         ));
     }
@@ -153,7 +153,7 @@ fn process_depth_task_with_metrics_impl<S: DepthSink>(
             let depth_per_side = match (bid_depth, ask_depth) {
                 (Some(bids), Some(asks)) if bids == asks => {
                     Some(u32::try_from(bids).map_err(|_| {
-                        MarketForgeError::InvalidConfiguration(
+                        FinThesisError::InvalidConfiguration(
                             "snapshot depth exceeds u32".to_owned(),
                         )
                     })?)
@@ -221,7 +221,7 @@ fn process_depth_task_with_metrics_impl<S: DepthSink>(
                             match records.next() {
                                 Some(Ok((ordinal, value))) => {
                                     source_record = ordinal.checked_sub(1).ok_or_else(|| {
-                                        MarketForgeError::InvalidConfiguration(
+                                        FinThesisError::InvalidConfiguration(
                                             "zero physical record ordinal".into(),
                                         )
                                     })?;
@@ -249,7 +249,7 @@ fn process_depth_task_with_metrics_impl<S: DepthSink>(
                             }
                             Err(crate::shared::io::source::JsonlError::Record(error)) => {
                                 source_record = source_record.checked_add(1).ok_or_else(|| {
-                                    MarketForgeError::InvalidConfiguration(
+                                    FinThesisError::InvalidConfiguration(
                                         "source record ordinal overflow".into(),
                                     )
                                 })?;
@@ -295,7 +295,7 @@ fn process_depth_task_with_metrics_impl<S: DepthSink>(
                         // -----------------------------------------------------
 
                         source_record = source_record.checked_add(1).ok_or_else(|| {
-                            MarketForgeError::InvalidConfiguration(
+                            FinThesisError::InvalidConfiguration(
                                 "source record ordinal overflow".into(),
                             )
                         })?;
@@ -326,7 +326,7 @@ fn process_depth_task_with_metrics_impl<S: DepthSink>(
                             // ---------------------------------------------
                             // Canonical integrity failure
                             // ---------------------------------------------
-                            Err(MarketForgeError::RecordIntegrity { category, message }) => {
+                            Err(FinThesisError::RecordIntegrity { category, message }) => {
                                 record_integrity_error(
                                     task.task_id.0,
                                     &scope,
@@ -491,7 +491,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
             ordinal
         } else {
             source_ordinal.checked_add(1).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("CSV source ordinal overflow".to_owned())
+                FinThesisError::InvalidConfiguration("CSV source ordinal overflow".to_owned())
             })?
         };
 
@@ -507,7 +507,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
             Err(error) if error.is_io_error() => {
                 return Err(super::integrity::csv_source_error(task, error));
             }
-            Err(error) => Err(MarketForgeError::RecordIntegrity {
+            Err(error) => Err(FinThesisError::RecordIntegrity {
                 category: IntegrityCategory::ParseFailure,
                 message: error.to_string(),
             }),
@@ -569,7 +569,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
                     false,
                     timestamp,
                 )?;
-                if let MarketForgeError::RecordIntegrity { category, message } = &error {
+                if let FinThesisError::RecordIntegrity { category, message } = &error {
                     record_integrity_error(
                         task.task_id.0,
                         scope,
@@ -611,7 +611,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
                     )?;
                     row
                 }
-                Err(MarketForgeError::RecordIntegrity { category, message }) => {
+                Err(FinThesisError::RecordIntegrity { category, message }) => {
                     record_integrity_error(
                         task.task_id.0,
                         scope,
@@ -625,7 +625,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
                         &mut metrics.counters.records_rejected_unmatched,
                         "records_rejected_unmatched",
                     )?;
-                    return Err(MarketForgeError::RecordIntegrity { category, message });
+                    return Err(FinThesisError::RecordIntegrity { category, message });
                 }
                 Err(error) => return Err(error),
             };
@@ -634,7 +634,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
 
             snapshot_timestamp = Some(timestamp_ns);
             snapshot_rows = snapshot_rows.checked_add(1).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("snapshot row counter overflow".into())
+                FinThesisError::InvalidConfiguration("snapshot row counter overflow".into())
             })?;
 
             continue;
@@ -653,7 +653,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
         )?;
         if assembler.has_pending() {
             let finished = assembler.finish();
-            if let Err(MarketForgeError::RecordIntegrity { category, message }) = &finished {
+            if let Err(FinThesisError::RecordIntegrity { category, message }) = &finished {
                 record_snapshot_failure(
                     task,
                     scope,
@@ -666,7 +666,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
                 )?;
             }
             let snapshot = finished?.ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "pending snapshot unexpectedly missing".to_owned(),
                 )
             })?;
@@ -681,7 +681,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
                 false,
                 timestamp,
             )?;
-            if let Err(MarketForgeError::RecordIntegrity { category, message }) = &result {
+            if let Err(FinThesisError::RecordIntegrity { category, message }) = &result {
                 record_snapshot_failure(
                     task,
                     scope,
@@ -730,7 +730,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
         let outcome = match result {
             Ok(outcome) => outcome,
 
-            Err(MarketForgeError::RecordIntegrity { category, message }) => {
+            Err(FinThesisError::RecordIntegrity { category, message }) => {
                 processor.invalidate_synchronization();
                 boundary_tracker.invalidate();
 
@@ -780,7 +780,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
             .finish()
             .and_then(|snapshot| {
                 snapshot.ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(
+                    FinThesisError::InvalidConfiguration(
                         "pending snapshot unexpectedly missing".to_owned(),
                     )
                 })
@@ -812,7 +812,7 @@ fn process_csv_depth<R: Read, S: DepthSink>(
                 )?;
             }
 
-            Err(MarketForgeError::RecordIntegrity { category, message }) => {
+            Err(FinThesisError::RecordIntegrity { category, message }) => {
                 processor.invalidate_synchronization();
                 boundary_tracker.invalidate();
 
@@ -854,7 +854,7 @@ fn accept_outcome<S: DepthSink>(
     ordering: &mut super::ordering::TimestampOrder<'_>,
 ) -> Result<()> {
     if source_rows == 0 {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "accepted depth outcome must contain at least one source row".to_owned(),
         ));
     }
@@ -878,11 +878,11 @@ fn accept_outcome<S: DepthSink>(
     // ---------------------------------------------------------
 
     let event_count = u64::try_from(outcome.events.len()).map_err(|_| {
-        MarketForgeError::InvalidConfiguration("depth event count overflow".to_owned())
+        FinThesisError::InvalidConfiguration("depth event count overflow".to_owned())
     })?;
 
     if outcome.boundary == DepthEventBoundary::Initialization && outcome.events.is_empty() {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "depth initialization produced no canonical levels".to_owned(),
         ));
     }
@@ -906,7 +906,7 @@ fn accept_outcome<S: DepthSink>(
         .records_matched
         .checked_add(source_rows)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("records_matched counter overflow".to_owned())
+            FinThesisError::InvalidConfiguration("records_matched counter overflow".to_owned())
         })?;
 
     let next_records_processed = metrics
@@ -914,7 +914,7 @@ fn accept_outcome<S: DepthSink>(
         .records_processed
         .checked_add(source_rows)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("records_processed counter overflow".to_owned())
+            FinThesisError::InvalidConfiguration("records_processed counter overflow".to_owned())
         })?;
 
     let next_events_normalized = metrics
@@ -922,7 +922,7 @@ fn accept_outcome<S: DepthSink>(
         .events_normalized
         .checked_add(event_count)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("events_normalized counter overflow".to_owned())
+            FinThesisError::InvalidConfiguration("events_normalized counter overflow".to_owned())
         })?;
 
     let next_events_written = metrics
@@ -930,7 +930,7 @@ fn accept_outcome<S: DepthSink>(
         .events_written
         .checked_add(event_count)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("events_written counter overflow".to_owned())
+            FinThesisError::InvalidConfiguration("events_written counter overflow".to_owned())
         })?;
 
     // ---------------------------------------------------------
@@ -954,7 +954,7 @@ fn accept_outcome<S: DepthSink>(
         .accepted_depth_events
         .checked_add(1)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("accepted depth events overflow".into())
+            FinThesisError::InvalidConfiguration("accepted depth events overflow".into())
         })?;
     sink.write_outcome(outcome)?;
     if let Some(source) = metrics.source.as_mut() {
@@ -1000,7 +1000,7 @@ fn reject_snapshot_rows(metrics: &mut TaskMetrics, count: u64) -> Result<()> {
         .records_rejected
         .checked_add(count)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "snapshot rejected-record counter overflow".to_owned(),
             )
         })?;
@@ -1010,7 +1010,7 @@ fn reject_snapshot_rows(metrics: &mut TaskMetrics, count: u64) -> Result<()> {
         .records_matched
         .checked_add(count)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "snapshot matched-record counter overflow".to_owned(),
             )
         })?;
@@ -1024,7 +1024,7 @@ fn reject_snapshot_rows(metrics: &mut TaskMetrics, count: u64) -> Result<()> {
 
 fn increment(counter: &mut u64, name: &str) -> Result<()> {
     *counter = counter.checked_add(1).ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(format!("processing counter overflow: {name}"))
+        FinThesisError::InvalidConfiguration(format!("processing counter overflow: {name}"))
     })?;
 
     Ok(())
@@ -1091,7 +1091,7 @@ fn process_xlsx_depth<R: Read, S: DepthSink>(
             Ok(())
         })
         .map_err(|error| match error {
-            MarketForgeError::RecordIntegrity { .. } => MarketForgeError::ArchiveOpen {
+            FinThesisError::RecordIntegrity { .. } => FinThesisError::ArchiveOpen {
                 path: task.input_path.clone(),
                 message: format!("unrecoverable XLSX workbook/row error: {error}"),
             },
@@ -1112,11 +1112,11 @@ fn process_xlsx_depth<R: Read, S: DepthSink>(
 
         let event_ordinal = u64::try_from(index)
             .map_err(|_| {
-                MarketForgeError::InvalidConfiguration("XLSX event ordinal overflow".to_owned())
+                FinThesisError::InvalidConfiguration("XLSX event ordinal overflow".to_owned())
             })?
             .checked_add(1)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("XLSX event ordinal overflow".to_owned())
+                FinThesisError::InvalidConfiguration("XLSX event ordinal overflow".to_owned())
             })?;
 
         let source_ordinal = source_record.source_ordinal;
@@ -1137,7 +1137,7 @@ fn process_xlsx_depth<R: Read, S: DepthSink>(
         let outcome = match result {
             Ok(outcome) => outcome,
 
-            Err(MarketForgeError::RecordIntegrity { category, message }) => {
+            Err(FinThesisError::RecordIntegrity { category, message }) => {
                 // -------------------------------------------------------------
                 // Reject malformed snapshot
                 // -------------------------------------------------------------
@@ -1191,7 +1191,7 @@ fn observe_depth(
     metrics: &mut TaskMetrics,
     scope: &IntegrityScope,
     processor: &DepthProcessor,
-    error: Option<&MarketForgeError>,
+    error: Option<&FinThesisError>,
     parsed: bool,
     timestamp: Option<i64>,
 ) -> Result<()> {

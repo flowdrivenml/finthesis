@@ -5,7 +5,7 @@ use std::{
 
 use crate::{
     historical::job::ContentType,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use crate::historical::merge::execution::shared::resolver::ResolvedMergeInput;
@@ -362,8 +362,8 @@ fn parse_trade_path(path: &str) -> Result<(u64, u64)> {
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

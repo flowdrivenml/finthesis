@@ -1,5 +1,5 @@
 use super::{TestResult, runtime::TestRun};
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     config::PreparedJob,
     normalize::{
         ProcessingResult, ProcessingStatus,
@@ -72,7 +72,7 @@ pub fn committed(
             return Err(format!("missing {name}"));
         }
     }
-    if m.content_type == marketforge_engine::historical::job::ContentType::Depth {
+    if m.content_type == finthesis_engine::historical::job::ContentType::Depth {
         for kind in [
             AuxiliaryFileKind::DepthEvents,
             AuxiliaryFileKind::DepthSegments,

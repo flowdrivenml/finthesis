@@ -3,13 +3,13 @@
 use std::fs;
 
 use {
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::execute_merge_partitions_parallel,
-    marketforge_engine::historical::merge::plan_merge_partitions,
-    marketforge_engine::historical::merge::plan_partition_inputs,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
-    marketforge_engine::historical::merge::validate_merge_output,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::execute_merge_partitions_parallel,
+    finthesis_engine::historical::merge::plan_merge_partitions,
+    finthesis_engine::historical::merge::plan_partition_inputs,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::merge::validate_merge_output,
 };
 
 #[test]
@@ -56,7 +56,7 @@ fn validates_generated_parallel_merge_output() {
         assert!(file.end_timestamp_ns.is_some());
     }
 
-    println!("\nMARKETFORGE — PHYSICAL MERGE VALIDATION");
+    println!("\nFINTHESIS — PHYSICAL MERGE VALIDATION");
     println!("{}", "=".repeat(80));
 
     println!("Partitions      : {}", results.len());

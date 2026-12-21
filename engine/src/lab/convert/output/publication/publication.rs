@@ -15,7 +15,7 @@ use {
 };
 use {
     crate::historical::job::ConvertJob, crate::historical::merge::PhysicalMergeManifest,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 // -----------------------------------------------------------------------------
 // Publication result
@@ -196,8 +196,8 @@ pub fn publish_conversion_with_progress(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::historical::config::wire;
 use crate::historical::normalize::{
     metrics::{ScopedIntegrityMetrics, TaskMetrics},
     resolve_sequence_policy,
@@ -54,11 +55,11 @@ fn fixture_preserves_large_ids_shared_ranks_and_authority() {
         for t in &r.tasks {
             assert!(t.instrument_id > 0);
             assert_eq!(
-                t.raw_schema["marketforge_source"]["instrument_namespace"],
+                t.raw_schema[wire::SOURCE]["instrument_namespace"],
                 b.instrument_namespace
             );
             assert!(
-                t.raw_schema["marketforge_profile"]["sha256"]
+                t.raw_schema[wire::PROFILE]["sha256"]
                     .as_str()
                     .unwrap()
                     .len()
@@ -249,7 +250,7 @@ fn family_expansion_uses_each_concrete_metadata_and_preserves_source_identity() 
     );
     for t in &r.tasks {
         assert_eq!(
-            t.raw_schema["marketforge_source"]["task_id"],
+            t.raw_schema[wire::SOURCE]["task_id"],
             json!(j.tasks[0].task_id)
         );
     }

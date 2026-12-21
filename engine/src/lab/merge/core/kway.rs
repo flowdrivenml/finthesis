@@ -1,6 +1,6 @@
 use crate::shared::merge::{HeadQueue, MergeError, MergePoll};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use crate::historical::merge::output::manifests::manifest::MergeSkippedInitialization;
 use {
@@ -53,7 +53,7 @@ impl KWayDepthMerger {
             total
                 .checked_add(stream.timestamp_regressions_dropped())
                 .ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(
+                    FinThesisError::InvalidConfiguration(
                         "timestamp regression counter overflow".to_owned(),
                     )
                 })
@@ -98,15 +98,15 @@ impl KWayDepthMerger {
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 
-fn merge_error(error: MergeError) -> MarketForgeError {
+fn merge_error(error: MergeError) -> FinThesisError {
     let message = match error {
         MergeError::EmptySources => "K-way merger requires at least one stream".to_owned(),
         MergeError::TooManySources => "too many merge streams".to_owned(),
         MergeError::MissingHead(index) => format!("missing pending merge event for stream {index}"),
         other => other.to_string(),
     };
-    MarketForgeError::InvalidConfiguration(message)
+    FinThesisError::InvalidConfiguration(message)
 }

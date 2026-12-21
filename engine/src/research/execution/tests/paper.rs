@@ -1,6 +1,6 @@
 #![cfg(feature = "paper")]
 
-use marketforge_execution::paper::*;
+use finthesis_execution::paper::*;
 use std::io::Write;
 use std::process::{Command, Stdio};
 
@@ -215,7 +215,7 @@ fn reject_invalid_clocks_and_resource_exhaustion() {
             &rows[..130]
         ),
         Err(Error::Lifecycle(
-            marketforge_execution::lifecycle::Fault::Capacity
+            finthesis_execution::lifecycle::Fault::Capacity
         ))
     );
     for p in [
@@ -255,7 +255,7 @@ fn exact_extremes() {
 }
 
 fn process(input: &str) -> std::process::Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_marketforge-paper"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_finthesis-paper"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -316,7 +316,7 @@ fn emergency_stop_does_not_schedule_a_future_timer() {
 
 #[test]
 fn retain_terminal_proof_and_bound_child_ownership() {
-    use marketforge_sdk::execution::Status;
+    use finthesis_sdk::execution::Status;
     let mut session = Paper::new(PLAN, Reprice).unwrap();
     for event in race() {
         session = session.admit(event).unwrap();

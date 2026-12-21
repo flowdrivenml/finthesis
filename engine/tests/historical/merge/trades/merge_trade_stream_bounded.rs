@@ -1,5 +1,5 @@
 use crate::publication::trade_with_empty_task;
-use marketforge_engine::historical::merge::build_trade_inventory;
+use finthesis_engine::historical::merge::build_trade_inventory;
 
 #[test]
 fn accepts_dataset_with_empty_source_task() {

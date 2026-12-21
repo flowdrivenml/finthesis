@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     shared::domain::book::BookSegment,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 // -----------------------------------------------------------------------------
@@ -59,9 +59,7 @@ impl DepthSegmentManifest {
                 .initial_event_offset
                 .checked_add(segment.initial_level_count)
                 .ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(
-                        "depth segment offset overflow".to_owned(),
-                    )
+                    FinThesisError::InvalidConfiguration("depth segment offset overflow".to_owned())
                 })?;
 
             if end > self.total_levels {
@@ -100,7 +98,7 @@ pub fn write_depth_segments(directory: &Path, manifest: &DepthSegmentManifest) -
     }
 
     let file = File::create(&path).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to create depth segment manifest {}: {error}",
             path.display()
         ))
@@ -109,7 +107,7 @@ pub fn write_depth_segments(directory: &Path, manifest: &DepthSegmentManifest) -
     let writer = BufWriter::new(file);
 
     serde_json::to_writer_pretty(writer, manifest).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to serialize depth segment manifest: {error}"
         ))
     })?;
@@ -121,14 +119,14 @@ pub fn read_depth_segments(directory: &Path) -> Result<DepthSegmentManifest> {
     let path = directory.join("segments.json");
 
     let contents = fs::read_to_string(&path).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to read depth segment manifest {}: {error}",
             path.display()
         ))
     })?;
 
     let manifest: DepthSegmentManifest = serde_json::from_str(&contents).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!("invalid depth segment manifest: {error}"))
+        FinThesisError::InvalidConfiguration(format!("invalid depth segment manifest: {error}"))
     })?;
 
     manifest.validate()?;
@@ -141,7 +139,7 @@ pub fn read_depth_segments(directory: &Path) -> Result<DepthSegmentManifest> {
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 
 /// Source ranges use half-open stream-global canonical rows and event-index rows.

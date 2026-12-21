@@ -70,9 +70,9 @@ pub(crate) fn take_csv() -> Option<(Option<ByteRecord>, CsvRows)> {
         }
     })
 }
-fn csv_error(error: crate::shared::error::MarketForgeError) -> csv::Error {
+fn csv_error(error: crate::shared::error::FinThesisError) -> csv::Error {
     let io = match error {
-        crate::shared::error::MarketForgeError::ResourceLimit(e) => std::io::Error::other(e),
+        crate::shared::error::FinThesisError::ResourceLimit(e) => std::io::Error::other(e),
         e => std::io::Error::other(e),
     };
     io.into()
@@ -101,7 +101,7 @@ pub(crate) fn ensure_routed(task: &crate::historical::job::WorkTask) -> Result<(
     if crate::historical::normalize::streams::is_family(task)
         && !INPUT.with(|v| v.borrow().is_some())
     {
-        return Err(crate::shared::error::MarketForgeError::InvalidConfiguration("family selection requires prepared-batch stream routing; isolated concrete worker calls cannot establish the complete selected population".into()));
+        return Err(crate::shared::error::FinThesisError::InvalidConfiguration("family selection requires prepared-batch stream routing; isolated concrete worker calls cannot establish the complete selected population".into()));
     }
     Ok(())
 }
@@ -114,14 +114,12 @@ mod tests {
         let job = crate::historical::config::selection_test_support::resolved(
             &crate::historical::config::selection_test_support::batch(),
         );
-        let error = csv_error(
-            crate::shared::error::MarketForgeError::InvalidConfiguration(
-                "reconciliation scratch I/O: injected failure".into(),
-            ),
-        );
+        let error = csv_error(crate::shared::error::FinThesisError::InvalidConfiguration(
+            "reconciliation scratch I/O: injected failure".into(),
+        ));
         let error = super::super::integrity::csv_source_error(&job.tasks[0], error);
         assert!(
-            matches!(error,crate::shared::error::MarketForgeError::InvalidConfiguration(ref message) if message.contains("scratch I/O"))
+            matches!(error,crate::shared::error::FinThesisError::InvalidConfiguration(ref message) if message.contains("scratch I/O"))
         );
     }
     #[test]

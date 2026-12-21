@@ -12,14 +12,14 @@ use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use serde_json::json;
 use {
     crate::support::migration::template as load_processing_job,
-    marketforge_engine::historical::normalize::boundary::BoundaryContinuity,
-    marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest,
-    marketforge_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
-    marketforge_engine::historical::normalize::metrics::TaskMetrics,
-    marketforge_engine::historical::normalize::worker::process_depth_task_with_metrics,
-    marketforge_engine::shared::domain::book::SequencePolicy,
-    marketforge_engine::shared::io::container::SourceContainer,
-    marketforge_engine::shared::persistence::parquet::ParquetDepthWriter,
+    finthesis_engine::historical::normalize::boundary::BoundaryContinuity,
+    finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest,
+    finthesis_engine::historical::normalize::metrics::ScopedIntegrityMetrics,
+    finthesis_engine::historical::normalize::metrics::TaskMetrics,
+    finthesis_engine::historical::normalize::worker::process_depth_task_with_metrics,
+    finthesis_engine::shared::domain::book::SequencePolicy,
+    finthesis_engine::shared::io::container::SourceContainer,
+    finthesis_engine::shared::persistence::parquet::ParquetDepthWriter,
 };
 
 // -----------------------------------------------------------------------------
@@ -227,7 +227,7 @@ fn depth_pipeline_recovers_after_sequence_gap() {
     // -------------------------------------------------------------------------
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — DEPTH PIPELINE RECOVERY");
+    println!("FINTHESIS — DEPTH PIPELINE RECOVERY");
     println!("{}", "=".repeat(90));
 
     println!("\nPROCESSING");
@@ -373,7 +373,7 @@ fn depth_pipeline_invalidates_final_book_after_unrecovered_gap() {
     // -------------------------------------------------------------------------
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — UNRECOVERABLE DEPTH SEQUENCE GAP");
+    println!("FINTHESIS — UNRECOVERABLE DEPTH SEQUENCE GAP");
     println!("{}", "=".repeat(90));
 
     println!("\nPROCESSING");

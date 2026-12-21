@@ -8,13 +8,13 @@ use crate::{
             TaskMetrics,
         },
     },
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 pub(super) fn supported(task: &WorkTask) -> Result<()> {
     if task.source_ordering == SourceOrdering::TimestampSortable
         && task.raw_schema.get("workbook_sheets").is_none()
     {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "task {} timestamp_sortable source has no supported sorting path; stateful depth is never reordered by timestamps",
             task.task_id.0
         )));
@@ -72,7 +72,7 @@ impl<'a> TimestampOrder<'a> {
                     .raw_timestamp_regressions
                     .checked_add(1)
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
+                        FinThesisError::InvalidConfiguration(
                             "raw timestamp anomaly count overflow".into(),
                         )
                     })?;
@@ -104,7 +104,7 @@ impl<'a> TimestampOrder<'a> {
             .filter(|p| timestamp < *p)
             .map(|p| {
                 p.checked_sub(timestamp).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(
+                    FinThesisError::InvalidConfiguration(
                         "timestamp regression subtraction overflow".into(),
                     )
                 })
@@ -126,7 +126,7 @@ impl<'a> TimestampOrder<'a> {
                 self.processing.timestamp.depth.policy == DepthTimestamp::Strict
             };
             if strict || amount > permitted {
-                return Err(MarketForgeError::RecordIntegrity {
+                return Err(FinThesisError::RecordIntegrity {
                     category: IntegrityCategory::TimestampRegression,
                     message: format!(
                         "processing timestamp regression: high-water={:?}, current={timestamp}, regression_ns={amount}, permitted_ns={permitted}, strict={strict}",

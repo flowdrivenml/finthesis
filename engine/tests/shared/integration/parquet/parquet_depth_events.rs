@@ -8,14 +8,14 @@ use std::{
 
 use arrow_array::{Array, Int64Array, UInt8Array, UInt64Array};
 
-use marketforge_engine::{
+use finthesis_engine::{
     shared::domain::canonical::{BookSide, EventEnvelope, Exchange, L2LevelUpdate},
     shared::formats::depth::{DepthProcessingOutcome, DepthSourceEventMetadata},
     shared::persistence::config::ParquetResourceConfig,
     shared::persistence::parquet::ParquetDepthWriter,
 };
 
-use marketforge_engine::shared::domain::book::boundary::DepthBoundaryManifest;
+use finthesis_engine::shared::domain::book::boundary::DepthBoundaryManifest;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use rust_decimal::Decimal;
 // -----------------------------------------------------------------------------
@@ -33,7 +33,7 @@ impl TestDirectory {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-depth-events-{}-{id}",
+            "finthesis-depth-events-{}-{id}",
             std::process::id()
         ));
 
@@ -486,7 +486,7 @@ fn rejects_decreasing_event_ordinals() {
 
 #[test]
 fn event_index_has_nine_columns() {
-    let schema = marketforge_engine::shared::persistence::parquet::depth_event_schema();
+    let schema = finthesis_engine::shared::persistence::parquet::depth_event_schema();
 
     assert_eq!(schema.fields().len(), 9);
 

@@ -12,7 +12,7 @@ use crate::{
     historical::job::{
         ContentType, ProcessingJob, ProcessingOperation, validate_processing_job_structure,
     },
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::TargetSchema,
 };
 use std::{fs, path::Path};
@@ -156,7 +156,7 @@ fn execute_process(
     }
 
     if job.output.dataset_path.exists() {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "final dataset path already exists: {}",
             job.output.dataset_path.display()
         )));
@@ -181,35 +181,35 @@ fn execute_process(
 pub(crate) fn persist_processing_failure(
     job: &ProcessingJob,
     mut context: ExecutionContext,
-    error: MarketForgeError,
+    error: FinThesisError,
 ) -> Result<ProcessingResult> {
-    fn scratch_limit(error: &MarketForgeError) -> bool {
+    fn scratch_limit(error: &FinThesisError) -> bool {
         match error {
-            MarketForgeError::ResourceLimit(e) => e.resource == "scratch bytes",
-            MarketForgeError::StreamFailure { source, .. }
-            | MarketForgeError::ReconciliationFailure { source, .. } => scratch_limit(source),
-            MarketForgeError::ReportPersistence { processing, .. } => scratch_limit(processing),
+            FinThesisError::ResourceLimit(e) => e.resource == "scratch bytes",
+            FinThesisError::StreamFailure { source, .. }
+            | FinThesisError::ReconciliationFailure { source, .. } => scratch_limit(source),
+            FinThesisError::ReportPersistence { processing, .. } => scratch_limit(processing),
             _ => false,
         }
     }
-    fn primary(error: &MarketForgeError) -> &MarketForgeError {
+    fn primary(error: &FinThesisError) -> &FinThesisError {
         match error {
-            MarketForgeError::ReportPersistence { processing, .. } => primary(processing),
+            FinThesisError::ReportPersistence { processing, .. } => primary(processing),
             other => other,
         }
     }
     let error_code = match primary(&error) {
         error if scratch_limit(error) => ProcessingErrorCode::ScratchBudgetExceeded,
-        MarketForgeError::SourceOpen { source, .. }
+        FinThesisError::SourceOpen { source, .. }
             if source.kind() == std::io::ErrorKind::NotFound =>
         {
             ProcessingErrorCode::MissingSource
         }
-        MarketForgeError::ArchiveMemberNotFound { .. } => ProcessingErrorCode::MissingSource,
-        MarketForgeError::SourceRead { .. }
-        | MarketForgeError::SourceOpen { .. }
-        | MarketForgeError::ArchiveOpen { .. }
-        | MarketForgeError::AmbiguousArchiveMembers { .. } => ProcessingErrorCode::CorruptSource,
+        FinThesisError::ArchiveMemberNotFound { .. } => ProcessingErrorCode::MissingSource,
+        FinThesisError::SourceRead { .. }
+        | FinThesisError::SourceOpen { .. }
+        | FinThesisError::ArchiveOpen { .. }
+        | FinThesisError::AmbiguousArchiveMembers { .. } => ProcessingErrorCode::CorruptSource,
         _ => ProcessingErrorCode::ProcessingFailure,
     };
     let error_message = error.to_string();
@@ -238,9 +238,7 @@ pub(crate) fn persist_processing_failure(
             .rows_unpublished
             .checked_add(task.counters.events_written)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
-                    "failed publication row count overflow".into(),
-                )
+                FinThesisError::InvalidConfiguration("failed publication row count overflow".into())
             })?;
         task.counters.events_written = 0;
     }
@@ -250,7 +248,7 @@ pub(crate) fn persist_processing_failure(
         .rows_unpublished
         .checked_add(context.report.counters.events_written)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("failed publication row count overflow".into())
+            FinThesisError::InvalidConfiguration("failed publication row count overflow".into())
         })?;
     context.report.counters.events_written = 0;
     let failure = ProcessingFailureReport::new(
@@ -362,7 +360,7 @@ pub(crate) fn finalize_processing_job_with_progress(
     // -------------------------------------------------------------------------
 
     if executions.len() != job.tasks.len() {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "job {} task execution count mismatch: expected={}, actual={}",
             job.job_id.0,
             job.tasks.len(),
@@ -383,7 +381,7 @@ pub(crate) fn finalize_processing_job_with_progress(
         if execution.task_id != task_id {
             context.failed_task_id = Some(task_id);
 
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "job {} task execution mismatch: expected={}, actual={}",
                 job.job_id.0, task_id, execution.task_id,
             )));
@@ -393,11 +391,11 @@ pub(crate) fn finalize_processing_job_with_progress(
         if execution
             .error
             .as_ref()
-            .is_some_and(|e| !matches!(e, MarketForgeError::NotAttempted { .. }))
+            .is_some_and(|e| !matches!(e, FinThesisError::NotAttempted { .. }))
             && first_error.is_none()
         {
             context.failed_task_id = match execution.error.as_ref() {
-                Some(MarketForgeError::StreamFailure { .. }) => None,
+                Some(FinThesisError::StreamFailure { .. }) => None,
                 _ => Some(task_id),
             };
         }
@@ -418,7 +416,7 @@ pub(crate) fn finalize_processing_job_with_progress(
         context.report.add_task(task_report)?;
 
         if let Some(error) = execution.error {
-            if matches!(error, MarketForgeError::NotAttempted { .. }) {
+            if matches!(error, FinThesisError::NotAttempted { .. }) {
                 if first_skipped.is_none() {
                     first_skipped = Some(error);
                 }
@@ -445,7 +443,7 @@ pub(crate) fn finalize_processing_job_with_progress(
         || context.report.counters.records_unprocessed > 0
         || context.report.counters.records_unrouted > 0
     {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "cannot publish incomplete canonical submission or unresolved source records".into(),
         ));
     }
@@ -475,7 +473,7 @@ pub(crate) fn finalize_processing_job_with_progress(
     context.integrity_evaluation = Some(integrity.clone());
 
     if integrity.is_failed() {
-        return Err(MarketForgeError::InvalidCanonical(format!(
+        return Err(FinThesisError::InvalidCanonical(format!(
             "final integrity policy failed: {} threshold violations",
             integrity.total_policy_violations,
         )));
@@ -502,7 +500,7 @@ pub(crate) fn finalize_processing_job_with_progress(
 
     for file in &manifest.files {
         if !file.path.starts_with("tasks/") && !file.path.starts_with("streams/") {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "unexpected Parquet output path in parallel dataset: {}",
                 file.path,
             )));
@@ -518,7 +516,7 @@ pub(crate) fn finalize_processing_job_with_progress(
     let staged_manifest = staging.join(DATASET_MANIFEST_FILENAME);
 
     if !staged_manifest.is_file() {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "dataset manifest was not created".to_owned(),
         ));
     }
@@ -551,7 +549,7 @@ pub(crate) fn finalize_processing_job_with_progress(
         ),
     )
     .map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!("publication checksums: {error}"))
+        FinThesisError::InvalidConfiguration(format!("publication checksums: {error}"))
     })?;
     commit_dataset(staging, &job.output.dataset_path)?;
     reporter.stream_phase(phase_id.job_id, "", "committed dataset complete");
@@ -600,27 +598,27 @@ pub(crate) fn finalize_processing_job_with_progress(
 
 pub(crate) fn commit_dataset(staging: &Path, dataset_path: &Path) -> Result<()> {
     if !staging.is_dir() {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "staging directory does not exist: {}",
             staging.display(),
         )));
     }
 
     if dataset_path.symlink_metadata().is_ok() {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "final dataset path already exists: {}",
             dataset_path.display(),
         )));
     }
 
     let parent = dataset_path.parent().ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(
+        FinThesisError::InvalidConfiguration(
             "final dataset path has no parent directory".to_owned(),
         )
     })?;
 
     fs::create_dir_all(parent).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to create dataset parent directory {}: {error}",
             parent.display(),
         ))
@@ -633,7 +631,7 @@ pub(crate) fn commit_dataset(staging: &Path, dataset_path: &Path) -> Result<()> 
 
     use rustix::fs::{CWD, RenameFlags, renameat_with};
     renameat_with(CWD, staging, CWD, dataset_path, RenameFlags::NOREPLACE).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to commit dataset {} -> {}: {error}",
             staging.display(),
             dataset_path.display(),
@@ -643,7 +641,7 @@ pub(crate) fn commit_dataset(staging: &Path, dataset_path: &Path) -> Result<()> 
     fs::File::open(parent)
         .and_then(|dir| dir.sync_all())
         .map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!("cannot sync dataset parent: {error}"))
+            FinThesisError::InvalidConfiguration(format!("cannot sync dataset parent: {error}"))
         })?;
 
     Ok(())
@@ -652,14 +650,14 @@ pub(crate) fn commit_dataset(staging: &Path, dataset_path: &Path) -> Result<()> 
 pub(crate) fn prepare_staging_path(path: &Path) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to create staging parent {}: {error}",
                 parent.display(),
             ))
         })?;
     }
     fs::create_dir(path).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to create fresh staging directory {}: {error}",
             path.display(),
         ))
@@ -681,39 +679,39 @@ pub(crate) fn prepare_staging(job: &ProcessingJob, config: &ProcessingConfig) ->
         .write(true)
         .create_new(true)
         .open(&path)
-        .map_err(|e| MarketForgeError::InvalidConfiguration(format!("{}: {e}", path.display())))?;
+        .map_err(|e| FinThesisError::InvalidConfiguration(format!("{}: {e}", path.display())))?;
     // Runtime configuration is authoritative; the legacy job fields may differ.
     let mut resolved = job.clone();
     resolved.resources = config.resources.clone();
     resolved.integrity_policy = config.integrity_policy.clone();
     let bytes = serde_json::to_vec_pretty(&resolved)
-        .map_err(|e| MarketForgeError::InvalidConfiguration(e.to_string()))?;
+        .map_err(|e| FinThesisError::InvalidConfiguration(e.to_string()))?;
     use sha2::{Digest, Sha256};
     use std::io::Write;
     let hash: String = super::hex_digest(Sha256::digest(&bytes));
     let mut file = file;
     file.write_all(&bytes)
-        .map_err(|e| MarketForgeError::InvalidConfiguration(format!("{}: {e}", path.display())))?;
+        .map_err(|e| FinThesisError::InvalidConfiguration(format!("{}: {e}", path.display())))?;
     std::fs::write(
         job.output.staging_path.join("processing-job.sha256"),
         format!("{hash}  processing-job.json\n"),
     )
-    .map_err(|e| MarketForgeError::InvalidConfiguration(format!("provenance checksum: {e}")))?;
+    .map_err(|e| FinThesisError::InvalidConfiguration(format!("provenance checksum: {e}")))?;
     // Execution-only tuning belongs to runtime provenance, never job JSON.
     let runtime = serde_json::to_vec_pretty(config)
-        .map_err(|e| MarketForgeError::InvalidConfiguration(e.to_string()))?;
+        .map_err(|e| FinThesisError::InvalidConfiguration(e.to_string()))?;
     let runtime_hash: String = super::hex_digest(Sha256::digest(&runtime));
     fs::write(
         job.output.staging_path.join("processing-runtime.json"),
         runtime,
     )
-    .map_err(|e| MarketForgeError::InvalidConfiguration(format!("runtime provenance: {e}")))?;
+    .map_err(|e| FinThesisError::InvalidConfiguration(format!("runtime provenance: {e}")))?;
     fs::write(
         job.output.staging_path.join("processing-runtime.sha256"),
         format!("{runtime_hash}  processing-runtime.json\n"),
     )
     .map_err(|e| {
-        MarketForgeError::InvalidConfiguration(format!("runtime provenance checksum: {e}"))
+        FinThesisError::InvalidConfiguration(format!("runtime provenance checksum: {e}"))
     })?;
     Ok(())
 }
@@ -743,7 +741,7 @@ mod failure_path_tests {
         let result = persist_processing_failure(
             &job,
             ExecutionContext::default(),
-            MarketForgeError::InvalidConfiguration("original output failure".into()),
+            FinThesisError::InvalidConfiguration("original output failure".into()),
         )
         .unwrap();
         assert_eq!(result.status, ProcessingStatus::Failed);

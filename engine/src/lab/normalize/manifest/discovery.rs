@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use super::{
     inspection::inspect_parquet_file,
@@ -36,7 +36,7 @@ pub fn inspect_parquet_files(dataset_root: &Path) -> Result<Vec<DatasetFile>> {
     paths.sort();
 
     if paths.is_empty() {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "dataset contains no canonical Parquet files".to_owned(),
         ));
     }
@@ -65,12 +65,12 @@ pub fn inspect_auxiliary_files(dataset_root: &Path) -> Result<Vec<AuxiliaryFile>
             files.push(AuxiliaryFile {
                 path: provenance
                     .strip_prefix(dataset_root)
-                    .map_err(|e| MarketForgeError::InvalidConfiguration(e.to_string()))?
+                    .map_err(|e| FinThesisError::InvalidConfiguration(e.to_string()))?
                     .to_string_lossy()
                     .replace('\\', "/"),
                 kind: AuxiliaryFileKind::TradeSourcePositions,
                 size_bytes: std::fs::metadata(&provenance)
-                    .map_err(|e| MarketForgeError::InvalidConfiguration(e.to_string()))?
+                    .map_err(|e| FinThesisError::InvalidConfiguration(e.to_string()))?
                     .len(),
             });
         }
@@ -88,14 +88,14 @@ pub fn inspect_auxiliary_files(dataset_root: &Path) -> Result<Vec<AuxiliaryFile>
             let path = depth_dir.join(filename);
 
             if !path.is_file() {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "depth task missing required auxiliary file: {}",
                     path.display(),
                 )));
             }
 
             let metadata = fs::metadata(&path).map_err(|error| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "failed to inspect auxiliary file {}: {error}",
                     path.display(),
                 ))
@@ -103,7 +103,7 @@ pub fn inspect_auxiliary_files(dataset_root: &Path) -> Result<Vec<AuxiliaryFile>
 
             let relative_path = path
                 .strip_prefix(dataset_root)
-                .map_err(|error| MarketForgeError::InvalidConfiguration(error.to_string()))?
+                .map_err(|error| FinThesisError::InvalidConfiguration(error.to_string()))?
                 .to_string_lossy()
                 .replace('\\', "/");
 
@@ -126,13 +126,13 @@ fn collect_canonical_parts(directory: &Path, paths: &mut Vec<PathBuf>) -> Result
     }
 
     for entry in fs::read_dir(directory).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to read canonical directory {}: {error}",
             directory.display(),
         ))
     })? {
         let path = entry
-            .map_err(|error| MarketForgeError::InvalidConfiguration(error.to_string()))?
+            .map_err(|error| FinThesisError::InvalidConfiguration(error.to_string()))?
             .path();
 
         let is_canonical = path.is_file()
@@ -152,7 +152,7 @@ fn collect_canonical_parts(directory: &Path, paths: &mut Vec<PathBuf>) -> Result
 fn sorted_task_directories(tasks_dir: &Path) -> Result<Vec<PathBuf>> {
     let mut directories = fs::read_dir(tasks_dir)
         .map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to read task directory {}: {error}",
                 tasks_dir.display(),
             ))
@@ -160,7 +160,7 @@ fn sorted_task_directories(tasks_dir: &Path) -> Result<Vec<PathBuf>> {
         .map(|entry| {
             entry
                 .map(|entry| entry.path())
-                .map_err(|error| MarketForgeError::InvalidConfiguration(error.to_string()))
+                .map_err(|error| FinThesisError::InvalidConfiguration(error.to_string()))
         })
         .collect::<Result<Vec<_>>>()?;
 
@@ -174,21 +174,21 @@ fn sorted_task_directories(tasks_dir: &Path) -> Result<Vec<PathBuf>> {
 // that an artifact remains inside the assigned dataset.
 fn validate_artifact_tree(path: &Path) -> Result<()> {
     let metadata = fs::symlink_metadata(path).map_err(|e| {
-        MarketForgeError::InvalidConfiguration(format!("inspect artifact {}: {e}", path.display()))
+        FinThesisError::InvalidConfiguration(format!("inspect artifact {}: {e}", path.display()))
     })?;
     if metadata.file_type().is_symlink() || (!metadata.is_dir() && !metadata.is_file()) {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "artifact must be a regular file/directory, never a symlink: {}",
             path.display()
         )));
     }
     if metadata.is_dir() {
         for entry in
-            fs::read_dir(path).map_err(|e| MarketForgeError::InvalidConfiguration(e.to_string()))?
+            fs::read_dir(path).map_err(|e| FinThesisError::InvalidConfiguration(e.to_string()))?
         {
             validate_artifact_tree(
                 &entry
-                    .map_err(|e| MarketForgeError::InvalidConfiguration(e.to_string()))?
+                    .map_err(|e| FinThesisError::InvalidConfiguration(e.to_string()))?
                     .path(),
             )?;
         }

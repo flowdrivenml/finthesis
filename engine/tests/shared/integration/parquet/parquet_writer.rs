@@ -9,7 +9,7 @@ use arrow_array::{Decimal256Array, Int64Array};
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use rust_decimal::Decimal;
 
-use marketforge_engine::{
+use finthesis_engine::{
     shared::domain::canonical::{EventEnvelope, Exchange, Trade, TradeSide},
     shared::persistence::config::ParquetResourceConfig,
     shared::persistence::parquet::{ParquetTradeWriter, decimal_to_i256},
@@ -46,7 +46,7 @@ fn test_dir() -> std::path::PathBuf {
     let id = NEXT_TEST_ID.fetch_add(1, Ordering::Relaxed);
 
     let path = std::env::temp_dir().join(format!(
-        "marketforge-parquet-test-{}-{id}",
+        "finthesis-parquet-test-{}-{id}",
         std::process::id()
     ));
 
@@ -200,7 +200,7 @@ fn rejects_writes_after_failed_serialization() {
 // Compatibility is intentional only at the library boundary.
 #[test]
 fn legacy_storage_imports_remain_available() {
-    use marketforge_engine::storage::{historical_compat, parquet};
+    use finthesis_engine::storage::{historical_compat, parquet};
     let _: Option<parquet::ParquetTradeWriter> = None;
     let _: Option<parquet::ParquetDepthWriter> = None;
     assert_eq!(historical_compat::trade_schema(), parquet::trade_schema());

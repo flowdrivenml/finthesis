@@ -1,6 +1,6 @@
 use crate::publication::depth_publication;
-use marketforge_engine::historical::merge::{DepthEventCursor, build_depth_inventory};
-use marketforge_engine::shared::domain::canonical::DepthEventBoundary;
+use finthesis_engine::historical::merge::{DepthEventCursor, build_depth_inventory};
+use finthesis_engine::shared::domain::canonical::DepthEventBoundary;
 
 #[test]
 fn reads_generated_depth_event_index() {

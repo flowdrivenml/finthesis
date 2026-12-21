@@ -1,8 +1,8 @@
 //! Processing choices are independent of integrity acceptance and resource safety.
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 use serde::{Deserialize, Serialize};
-fn invalid(s: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(s.into())
+fn invalid(s: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(s.into())
 }
 pub fn milliseconds(value: u64) -> Result<i64> {
     i64::try_from(value)

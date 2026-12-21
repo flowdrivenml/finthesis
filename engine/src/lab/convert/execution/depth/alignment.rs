@@ -6,7 +6,7 @@ use {
     crate::historical::convert::output::DepthConversionBuffers,
     crate::historical::convert::output::TradeConversionRow,
     crate::historical::convert::reference::ExternalReferenceCursor,
-    crate::historical::convert::reference::ReferenceState, crate::shared::error::MarketForgeError,
+    crate::historical::convert::reference::ReferenceState, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -139,8 +139,8 @@ impl<'a> DepthConversionAlignment<'a> {
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

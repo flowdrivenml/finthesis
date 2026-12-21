@@ -1,3 +1,4 @@
+use crate::historical::config::wire;
 use std::path::Path;
 
 use {
@@ -5,7 +6,7 @@ use {
     crate::historical::normalize::metrics::IntegrityEvaluation,
     crate::historical::normalize::metrics::IntegrityStatus,
     crate::historical::normalize::metrics::ProcessingMetricsReport,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 use super::{
@@ -67,7 +68,7 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
             .map(|t| (t.task_id, t))
             .collect();
         if tasks.len() != job.tasks.len() || reports.len() != processing_metrics.tasks.len() {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "duplicate task/report identity".into(),
             ));
         }
@@ -77,29 +78,27 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
             let mut offset = 0u64;
             for source in &stream.sources {
                 let task = tasks.get(&source.task_id).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration("unknown stream source task".into())
+                    FinThesisError::InvalidConfiguration("unknown stream source task".into())
                 })?;
                 let metrics = reports.get(&source.task_id).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration("missing stream source metrics".into())
+                    FinThesisError::InvalidConfiguration("missing stream source metrics".into())
                 })?;
                 seen.insert(source.task_id);
                 let contribution = contributions.entry(source.task_id).or_default();
                 *contribution = contribution
                     .checked_add(source.row_count()?)
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
-                            "source contribution overflow".into(),
-                        )
+                        FinThesisError::InvalidConfiguration("source contribution overflow".into())
                     })?;
                 if task.stream_id.0 != stream.stream_id
                     || *contribution > metrics.counters.events_written
                 {
-                    return Err(MarketForgeError::InvalidConfiguration(
+                    return Err(FinThesisError::InvalidConfiguration(
                         "invalid stream source contribution".into(),
                     ));
                 }
                 offset = offset.checked_add(source.row_count()?).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration("source inventory overflow".into())
+                    FinThesisError::InvalidConfiguration("source inventory overflow".into())
                 })?;
             }
             let rows = files
@@ -107,18 +106,18 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
                 .filter(|f| f.path.starts_with(&format!("{}/", stream.directory)))
                 .try_fold(0u64, |n, f| {
                     n.checked_add(f.rows).ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration("stream row overflow".into())
+                        FinThesisError::InvalidConfiguration("stream row overflow".into())
                     })
                 })?;
             if rows != offset {
-                return Err(MarketForgeError::InvalidConfiguration(
+                return Err(FinThesisError::InvalidConfiguration(
                     "persisted stream/source row mismatch".into(),
                 ));
             }
         }
         for (id, rows) in &contributions {
             if *rows != reports[id].counters.events_written {
-                return Err(MarketForgeError::InvalidConfiguration(
+                return Err(FinThesisError::InvalidConfiguration(
                     "source contribution/metrics mismatch".into(),
                 ));
             }
@@ -137,7 +136,7 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
         if dataset_root.join("streams").exists()
             && seen.len() + absent_candidates != job.tasks.len()
         {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "missing source contributions".into(),
             ));
         }
@@ -175,16 +174,14 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
                         )?,
                         |source| {
                             let task = tasks.get(&source.task_id).ok_or_else(|| {
-                                MarketForgeError::InvalidConfiguration(
-                                    "unknown depth source".into(),
-                                )
+                                FinThesisError::InvalidConfiguration("unknown depth source".into())
                             })?;
                             if source.boundary.exchange != task.exchange
                                 || source.boundary.instrument_id != task.instrument_id
                                 || source.boundary.symbol != task.symbol
                                 || source.boundary.stream_id != task.stream_id.0
                             {
-                                return Err(MarketForgeError::InvalidConfiguration(
+                                return Err(FinThesisError::InvalidConfiguration(
                                     "depth source identity/event accounting mismatch".into(),
                                 ));
                             }
@@ -192,7 +189,7 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
                             *count = count
                                 .checked_add(source.end_event - source.start_event)
                                 .ok_or_else(|| {
-                                    MarketForgeError::InvalidConfiguration(
+                                    FinThesisError::InvalidConfiguration(
                                         "depth indexed event overflow".into(),
                                     )
                                 })?;
@@ -214,7 +211,7 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
                                 })
                             });
                         if Some(count) != expected {
-                            return Err(MarketForgeError::InvalidConfiguration(format!(
+                            return Err(FinThesisError::InvalidConfiguration(format!(
                                 "depth logical source event accounting mismatch: task={id}, indexed={count}, expected={expected:?}"
                             )));
                         }
@@ -228,7 +225,7 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
                             .iter()
                             .any(|file| file.path == format!("{prefix}{name}"))
                         {
-                            return Err(MarketForgeError::InvalidConfiguration(format!(
+                            return Err(FinThesisError::InvalidConfiguration(format!(
                                 "missing required depth artifact {prefix}{name}"
                             )));
                         }
@@ -240,11 +237,11 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
                         .filter(|f| f.path.starts_with(&prefix))
                         .try_fold(0u64, |sum, f| {
                             sum.checked_add(f.rows).ok_or_else(|| {
-                                MarketForgeError::InvalidConfiguration("depth row overflow".into())
+                                FinThesisError::InvalidConfiguration("depth row overflow".into())
                             })
                         })?;
                     if segments.total_levels != rows {
-                        return Err(MarketForgeError::InvalidConfiguration(format!(
+                        return Err(FinThesisError::InvalidConfiguration(format!(
                             "depth reconstruction row mismatch for task {}",
                             task.task_id.0
                         )));
@@ -255,7 +252,7 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
 
         let events_written = files.iter().try_fold(0u64, |total, file| {
             total.checked_add(file.rows).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("dataset row count overflow".to_owned())
+                FinThesisError::InvalidConfiguration("dataset row count overflow".to_owned())
             })
         })?;
 
@@ -269,13 +266,13 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
         let end_timestamp_ns = files.iter().filter_map(|file| file.end_timestamp_ns).max();
 
         if integrity_evaluation.status == IntegrityStatus::Failed {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "cannot construct committed dataset manifest with failed integrity".to_owned(),
             ));
         }
 
         if processing_metrics.counters.events_written != events_written {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "processing metrics/Parquet row mismatch: metrics={}, parquet={}",
                 processing_metrics.counters.events_written, events_written,
             )));
@@ -285,10 +282,10 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
         let mut namespace = None;
         let mut catalog_bytes = 0u64;
         for task in &job.tasks {
-            let source = &task.raw_schema["marketforge_source"];
+            let source = &task.raw_schema[wire::SOURCE];
             if let Some(value) = source["instrument_namespace"].as_str() {
                 if namespace.as_deref().is_some_and(|old| old != value) {
-                    return Err(MarketForgeError::InvalidConfiguration(
+                    return Err(FinThesisError::InvalidConfiguration(
                         "conflicting instrument namespaces in dataset".into(),
                     ));
                 }
@@ -300,7 +297,7 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
             let entry = serde_json::json!({"instrument":source["instrument"],"metadata_origin":source["metadata_origin"],"family":source["inherited_family"],"family_specification_sha256":source["family_specification_sha256"],"identity_strategy":source["identity_strategy"]});
             if let Some(old) = concrete.get(&task.instrument_id) {
                 if old["instrument"] != entry["instrument"] {
-                    return Err(MarketForgeError::InvalidConfiguration(
+                    return Err(FinThesisError::InvalidConfiguration(
                         "conflicting resolved concrete catalog entries".into(),
                     ));
                 }
@@ -315,13 +312,13 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
                         )?
                         .checked_add(1024)
                         .ok_or_else(|| {
-                            MarketForgeError::InvalidConfiguration(
+                            FinThesisError::InvalidConfiguration(
                                 "resolved catalog accounting overflow".into(),
                             )
                         })?,
                     )
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
+                        FinThesisError::InvalidConfiguration(
                             "resolved catalog accounting overflow".into(),
                         )
                     })?;
@@ -361,22 +358,20 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
                 logical = logical
                     .checked_add(o.logical_source_events)
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
-                            "logical event count overflow".into(),
-                        )
+                        FinThesisError::InvalidConfiguration("logical event count overflow".into())
                     })?;
                 duplicates = duplicates.checked_add(source.duplicates).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration("duplicate count overflow".into())
+                    FinThesisError::InvalidConfiguration("duplicate count overflow".into())
                 })?;
                 known = known
                     .checked_add(o.known_unique_event_exclusions)
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration("unique exclusions overflow".into())
+                        FinThesisError::InvalidConfiguration("unique exclusions overflow".into())
                     })?;
                 unverified = unverified
                     .checked_add(o.unverified_observation_exclusions)
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
+                        FinThesisError::InvalidConfiguration(
                             "unverified exclusions overflow".into(),
                         )
                     })?;
@@ -404,15 +399,13 @@ impl<M: std::borrow::Borrow<ProcessingMetricsReport>> DatasetManifest<M> {
             inherited_metadata_is_batch_assertion: job
                 .tasks
                 .iter()
-                .any(|t| !t.raw_schema["marketforge_source"]["inherited_family"].is_null()),
+                .any(|t| !t.raw_schema[wire::SOURCE]["inherited_family"].is_null()),
             logical_source_events: logical,
             verified_duplicate_observations: duplicates,
             known_unique_event_exclusions: known,
             unverified_observation_exclusions: unverified,
             loss_rate_denominator: logical.checked_sub(duplicates).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
-                    "duplicate count exceeds observations".into(),
-                )
+                FinThesisError::InvalidConfiguration("duplicate count exceeds observations".into())
             })?,
             integrity_rejected_physical_rows: processing_metrics.counters.records_rejected,
         };

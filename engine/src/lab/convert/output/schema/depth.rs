@@ -8,7 +8,7 @@ use arrow_schema::{DataType, SchemaRef};
 use std::sync::Arc;
 use {
     crate::historical::convert::ConversionDecimal, crate::historical::convert::ConvertedDepthLevel,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 use {
     crate::historical::convert::output::publication::provenance::build_conversion_paths,
@@ -485,8 +485,8 @@ where
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

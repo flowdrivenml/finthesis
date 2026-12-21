@@ -1,5 +1,5 @@
 [package]
-name = "marketforge-engine"
+name = "finthesis-engine"
 version = "0.1.0"
 edition = "2024"
 
@@ -121,33 +121,33 @@ toml = "1.1.8"
 tempfile = "3.27.0"
 
 [[bin]]
-name = "marketforge-normalize"
-path = "src/bin/marketforge-normalize.rs"
+name = "finthesis-normalize"
+path = "src/bin/finthesis-normalize.rs"
 required-features = ["historical"]
 
 [[bin]]
-name = "marketforge-normalize-benchmark"
-path = "src/bin/marketforge-normalize-benchmark.rs"
+name = "finthesis-normalize-benchmark"
+path = "src/bin/finthesis-normalize-benchmark.rs"
 required-features = ["historical"]
 
 [[bin]]
-name = "marketforge-merge"
-path = "src/bin/marketforge-merge.rs"
+name = "finthesis-merge"
+path = "src/bin/finthesis-merge.rs"
 required-features = ["historical"]
 
 [[bin]]
-name = "marketforge-merge-benchmark"
-path = "src/bin/marketforge-merge-benchmark.rs"
+name = "finthesis-merge-benchmark"
+path = "src/bin/finthesis-merge-benchmark.rs"
 required-features = ["historical"]
 
 [[bin]]
-name = "marketforge-convert"
-path = "src/bin/marketforge-convert.rs"
+name = "finthesis-convert"
+path = "src/bin/finthesis-convert.rs"
 required-features = ["historical"]
 
 [[bin]]
-name = "marketforge-convert-benchmark"
-path = "src/bin/marketforge-convert-benchmark.rs"
+name = "finthesis-convert-benchmark"
+path = "src/bin/finthesis-convert-benchmark.rs"
 required-features = ["historical"]
 
 # Organized integration tests

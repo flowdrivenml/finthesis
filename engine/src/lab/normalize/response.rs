@@ -97,11 +97,11 @@ impl NormalizationResponse {
 
 impl NormalizationError {
     pub fn from_error(error: &(dyn std::error::Error + 'static)) -> Self {
-        use crate::shared::error::MarketForgeError;
-        let context=error.downcast_ref::<MarketForgeError>().and_then(|e| {
-            if let MarketForgeError::PreparationFailure {job_id,task_id,stream,path,member,source}=e {
-                let cause=match source.as_ref() {MarketForgeError::ResourceLimit(_)=>"resource_limit",MarketForgeError::ArchiveOpen {..}=>"archive_container",MarketForgeError::SourceOpen {..}=>"source_open",MarketForgeError::InvalidConfiguration(_)=>"metadata_or_identity",_=>"source_preparation"};
-                let limits=if let MarketForgeError::ResourceLimit(r)=source.as_ref() {Some(serde_json::json!({"resource":r.resource,"permitted":r.permitted,"requested":r.requested,"stage":r.stage}))} else {None};
+        use crate::shared::error::FinThesisError;
+        let context=error.downcast_ref::<FinThesisError>().and_then(|e| {
+            if let FinThesisError::PreparationFailure {job_id,task_id,stream,path,member,source}=e {
+                let cause=match source.as_ref() {FinThesisError::ResourceLimit(_)=>"resource_limit",FinThesisError::ArchiveOpen {..}=>"archive_container",FinThesisError::SourceOpen {..}=>"source_open",FinThesisError::InvalidConfiguration(_)=>"metadata_or_identity",_=>"source_preparation"};
+                let limits=if let FinThesisError::ResourceLimit(r)=source.as_ref() {Some(serde_json::json!({"resource":r.resource,"permitted":r.permitted,"requested":r.requested,"stage":r.stage}))} else {None};
                 Some(serde_json::json!({"job_id":job_id,"task_id":task_id,"stream_id":stream,"physical_source":path,"archive_member":member,"stage":"family/profile preparation","typed_cause":cause,"limits":limits}))
             } else {None}
         });
@@ -116,16 +116,16 @@ impl NormalizationError {
 #[cfg(test)]
 mod preparation_error_tests {
     use super::*;
-    use crate::shared::error::{MarketForgeError, ResourceLimitError};
+    use crate::shared::error::{FinThesisError, ResourceLimitError};
     #[test]
     fn preparation_failure_preserves_structured_identity_and_primary_resource_cause() {
-        let error = MarketForgeError::PreparationFailure {
+        let error = FinThesisError::PreparationFailure {
             job_id: 5,
             task_id: 9,
             stream: "family.depth".into(),
             path: "archive.tar.gz".into(),
             member: None,
-            source: Box::new(MarketForgeError::ResourceLimit(ResourceLimitError {
+            source: Box::new(FinThesisError::ResourceLimit(ResourceLimitError {
                 resource: "archive members",
                 permitted: 4,
                 requested: 5,

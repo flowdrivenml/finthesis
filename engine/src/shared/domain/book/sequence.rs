@@ -1,5 +1,5 @@
 use crate::{
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::validation::IntegrityCategory,
 };
 
@@ -167,8 +167,8 @@ impl SequenceTracker {
 // Errors
 // -----------------------------------------------------------------------------
 
-fn integrity_error(category: IntegrityCategory, message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::RecordIntegrity {
+fn integrity_error(category: IntegrityCategory, message: impl Into<String>) -> FinThesisError {
+    FinThesisError::RecordIntegrity {
         category,
         message: message.into(),
     }

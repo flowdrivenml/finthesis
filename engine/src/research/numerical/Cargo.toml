@@ -1,11 +1,11 @@
 [package]
-name = "marketforge-numerical"
+name = "finthesis-numerical"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-marketforge-sdk.workspace = true
+finthesis-sdk.workspace = true
 rust_decimal.workspace = true
 thiserror.workspace = true
 

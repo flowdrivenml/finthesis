@@ -252,7 +252,7 @@ fn dashboard_header_table_footer_and_details_have_distinct_rows() {
     t.draw(|f| render(f, &mut d)).unwrap();
     let buffer = t.backend().buffer();
     let row = |y: u16| (0..80).map(|x| buffer[(x, y)].symbol()).collect::<String>();
-    assert!(row(0).contains("MARKETFORGE"));
+    assert!(row(0).contains("FINTHESIS"));
     assert!(row(0).contains("NORMALIZATION"));
     assert!(row(5).contains("Source lifecycle"));
     assert!(row(7).contains("Instrument"));
@@ -512,7 +512,7 @@ fn pty_production_loop_harness() {
         sync::atomic::{AtomicBool, Ordering},
     };
     let path = std::path::PathBuf::from(
-        std::env::var_os("MARKETFORGE_TUI_PTY_DIR").expect("PTY driver directory"),
+        std::env::var_os("FINTHESIS_TUI_PTY_DIR").expect("PTY driver directory"),
     );
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()

@@ -6,12 +6,12 @@ use crate::support::{
     normalization_fixture::{canonical_normalization_batch, select_normalization_sample},
     runtime::TestRun,
 };
-use marketforge_engine::{
+use finthesis_engine::{
     historical::job::{ContentType, InstrumentKind},
     shared::domain::canonical::Exchange,
 };
 
-use marketforge_engine::historical::normalize::{
+use finthesis_engine::historical::normalize::{
     ProcessingStatus, execute_processing_job,
     failure::{PROCESSING_FAILURE_FILENAME, ProcessingFailureReport},
 };

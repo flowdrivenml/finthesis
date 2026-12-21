@@ -1,7 +1,7 @@
 use std::{collections::VecDeque, sync::Mutex, thread};
 
 use super::resources::{ResourceBudget, ResourceRequirements};
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 /// Executes independent tasks using a bounded number of threads.
 ///
 /// Results are returned in the same order as the input tasks,
@@ -17,7 +17,7 @@ where
     F: Fn(T) -> Result<O> + Sync,
 {
     if workers == 0 {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "parallel scheduler requires at least one worker".to_owned(),
         ));
     }
@@ -70,9 +70,7 @@ where
     });
 
     let results = results.into_inner().map_err(|_| {
-        MarketForgeError::InvalidConfiguration(
-            "parallel scheduler result mutex poisoned".to_owned(),
-        )
+        FinThesisError::InvalidConfiguration("parallel scheduler result mutex poisoned".to_owned())
     })?;
 
     results
@@ -80,7 +78,7 @@ where
         .enumerate()
         .map(|(index, result)| {
             result.ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "parallel scheduler lost result for task index {index}"
                 ))
             })
@@ -131,7 +129,7 @@ where
     P: Fn(&T, bool, std::time::Duration, usize) + Sync,
 {
     if workers == 0 {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "parallel scheduler requires at least one worker".to_owned(),
         ));
     }

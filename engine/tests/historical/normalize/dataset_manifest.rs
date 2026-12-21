@@ -4,18 +4,18 @@ use std::fs;
 
 use {
     crate::support::migration::template as load_processing_job,
-    marketforge_engine::historical::normalize::manifest::DATASET_MANIFEST_FILENAME,
-    marketforge_engine::historical::normalize::manifest::DATASET_MANIFEST_VERSION,
-    marketforge_engine::historical::normalize::manifest::DatasetManifest,
-    marketforge_engine::historical::normalize::metrics::IntegrityEvaluation,
-    marketforge_engine::historical::normalize::metrics::IntegrityStatus,
-    marketforge_engine::historical::normalize::metrics::ProcessingMetricsReport,
-    marketforge_engine::shared::domain::canonical::EventEnvelope,
-    marketforge_engine::shared::domain::canonical::Exchange,
-    marketforge_engine::shared::domain::canonical::Trade,
-    marketforge_engine::shared::domain::canonical::TradeSide,
-    marketforge_engine::shared::persistence::config::ParquetResourceConfig,
-    marketforge_engine::shared::persistence::parquet::ParquetTradeWriter,
+    finthesis_engine::historical::normalize::manifest::DATASET_MANIFEST_FILENAME,
+    finthesis_engine::historical::normalize::manifest::DATASET_MANIFEST_VERSION,
+    finthesis_engine::historical::normalize::manifest::DatasetManifest,
+    finthesis_engine::historical::normalize::metrics::IntegrityEvaluation,
+    finthesis_engine::historical::normalize::metrics::IntegrityStatus,
+    finthesis_engine::historical::normalize::metrics::ProcessingMetricsReport,
+    finthesis_engine::shared::domain::canonical::EventEnvelope,
+    finthesis_engine::shared::domain::canonical::Exchange,
+    finthesis_engine::shared::domain::canonical::Trade,
+    finthesis_engine::shared::domain::canonical::TradeSide,
+    finthesis_engine::shared::persistence::config::ParquetResourceConfig,
+    finthesis_engine::shared::persistence::parquet::ParquetTradeWriter,
 };
 
 const JOB_FILE: &str = "okx.future.linear.trades:BTC-USD_UM-261225";
@@ -138,7 +138,7 @@ fn creates_valid_dataset_manifest() {
     assert_eq!(restored, manifest);
 
     println!("\n{}", "=".repeat(80));
-    println!("MARKETFORGE — DATASET MANIFEST TEST");
+    println!("FINTHESIS — DATASET MANIFEST TEST");
     println!("{}", "=".repeat(80));
 
     println!("Dataset ID       : {}", manifest.dataset_id);

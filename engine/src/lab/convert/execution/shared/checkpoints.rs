@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use {
     crate::historical::convert::reference::ReferenceObservation,
-    crate::historical::convert::reference::ReferenceState, crate::shared::error::MarketForgeError,
+    crate::historical::convert::reference::ReferenceState, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -66,6 +66,6 @@ impl ConversionCheckpointBuilder {
     }
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }

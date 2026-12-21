@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     historical::job::MergeJob,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use crate::historical::merge::{
@@ -187,7 +187,7 @@ fn execute_parallel_into_staging(
         total
             .checked_add(partition.timestamp_regressions_dropped)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "timestamp regression counter overflow".to_owned(),
                 )
             })
@@ -233,6 +233,6 @@ fn execute_parallel_into_staging(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }

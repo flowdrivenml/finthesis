@@ -1,4 +1,4 @@
-use marketforge_exchanges::Catalog;
+use finthesis_exchanges::Catalog;
 use std::{hint::black_box, time::Instant};
 
 fn main() {

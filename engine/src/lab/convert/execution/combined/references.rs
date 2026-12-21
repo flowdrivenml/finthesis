@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use {
     crate::historical::convert::ConversionPlan, crate::historical::merge::PhysicalMergeManifest,
-    crate::historical::merge::UnifiedMergeStreamKind, crate::shared::error::MarketForgeError,
+    crate::historical::merge::UnifiedMergeStreamKind, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -48,7 +48,7 @@ impl CombinedReferenceSelection {
             } else if external_available.contains(stream_id) {
                 external_streams.insert(stream_id.clone());
             } else {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "required reference stream unavailable: {stream_id}"
                 )));
             }

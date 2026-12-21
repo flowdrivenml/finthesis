@@ -1,7 +1,7 @@
 #[path = "../../../historical/support/mod.rs"]
 mod support;
 
-use marketforge_engine::{
+use finthesis_engine::{
     shared::domain::canonical::Exchange,
     shared::formats::depth::{DepthContext, DepthProcessor},
 };
@@ -23,7 +23,7 @@ fn processor() -> DepthProcessor {
             symbol: task.symbol.clone(),
             stream_id: task.stream_id.0.clone(),
         },
-        marketforge_engine::historical::normalize::resolve_sequence_policy(task).unwrap(),
+        finthesis_engine::historical::normalize::resolve_sequence_policy(task).unwrap(),
     )
     .expect("construct depth processor")
 }
@@ -214,7 +214,7 @@ fn invalidation_requires_new_snapshot() {
 
 #[test]
 fn bounded_observations_preserve_repeated_and_sparse_sequences() {
-    use marketforge_engine::shared::{
+    use finthesis_engine::shared::{
         domain::{
             book::SequencePolicy,
             canonical::DepthSourceOperation,

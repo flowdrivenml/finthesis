@@ -1,6 +1,6 @@
 use arrow_array::{Array, BooleanArray, RecordBatch, UInt8Array, UInt64Array};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 #[derive(Debug, Clone, Default)]
 pub struct CausalPositions {
@@ -66,6 +66,6 @@ impl CausalPositions {
     }
 }
 
-fn invalid(message: &str) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid(message: &str) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }

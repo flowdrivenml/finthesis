@@ -2,7 +2,7 @@ use super::{
     integrity_accounting::{allow, input, subset},
     support::runtime::*,
 };
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         config::*,
         job::*,
@@ -10,7 +10,7 @@ use marketforge_engine::{
     },
     shared::{
         domain::canonical::{L2LevelUpdate, Trade},
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
         formats::depth::DepthProcessingOutcome,
         io::source::with_validated_source_reader,
     },
@@ -121,7 +121,7 @@ fn trade_regression_fails_or_degrades_without_silent_drop_or_sort() {
         }
         let resolved = run.prepare(&b, &c).unwrap();
         if degrade {
-            use marketforge_engine::shared::historical::policies::{
+            use finthesis_engine::shared::historical::policies::{
                 TradeTimestamp, TradeTimestampConfig,
             };
             c.timestamp_regression.trades = TradeTimestampConfig {
@@ -216,10 +216,10 @@ fn depth_regression_obeys_policy_and_preserves_sequence_order() {
         let t = &r.jobs[0].tasks[0];
         if degrade {
             use arrow_array::{Decimal256Array, StringArray};
-            use marketforge_engine::shared::historical::policies::{
+            use finthesis_engine::shared::historical::policies::{
                 DepthTimestamp, DepthTimestampConfig,
             };
-            use marketforge_engine::shared::persistence::parquet::i256_to_decimal;
+            use finthesis_engine::shared::persistence::parquet::i256_to_decimal;
             c.timestamp_regression.depth = DepthTimestampConfig {
                 policy: DepthTimestamp::Preserve,
                 max_regression_ms: 1,
@@ -361,7 +361,7 @@ fn corrupt_jsonl_gzip_terminates_instead_of_becoming_repeated_parse_errors() {
     let source = super::support::fixtures::workload().unwrap();
     let mut b = super::support::fixtures::profile_source(
         &source,
-        marketforge_engine::shared::domain::canonical::Exchange::GateIo,
+        finthesis_engine::shared::domain::canonical::Exchange::GateIo,
         InstrumentKind::Perpetual,
         "linear",
         ContentType::Depth,
@@ -393,7 +393,7 @@ fn corrupt_jsonl_gzip_terminates_instead_of_becoming_repeated_parse_errors() {
         &Default::default(),
         normalize::resolve_sequence_policy(t).unwrap(),
     );
-    assert!(matches!(result, Err(MarketForgeError::SourceRead { .. })));
+    assert!(matches!(result, Err(FinThesisError::SourceRead { .. })));
     assert_eq!(m.scoped_integrity.global.parse_failure.violations, 0);
     assert!(m.counters.records_read <= 1);
     run.finish(&Ok(())).unwrap();
@@ -416,7 +416,7 @@ fn tar_gzip_footer_and_missing_members_are_fatal() {
     tar.into_inner().unwrap().finish().unwrap();
     assert!(matches!(
         with_validated_source_reader(&path, SourceContainer::TarGzip, Some("absent"), |_| Ok(())),
-        Err(MarketForgeError::ArchiveMemberNotFound { .. })
+        Err(FinThesisError::ArchiveMemberNotFound { .. })
     ));
     let mut bytes = fs::read(&path).unwrap();
     bytes.truncate(bytes.len() - 5);
@@ -429,14 +429,14 @@ fn tar_gzip_footer_and_missing_members_are_fatal() {
             let mut text = String::new();
             reader
                 .read_to_string(&mut text)
-                .map_err(|source| MarketForgeError::SourceRead {
+                .map_err(|source| FinThesisError::SourceRead {
                     path: path.clone(),
                     source,
                 })?;
             Ok(text)
         },
     );
-    assert!(matches!(result, Err(MarketForgeError::SourceRead { .. })));
+    assert!(matches!(result, Err(FinThesisError::SourceRead { .. })));
     run.finish(&Ok(())).unwrap();
 }
 #[test]
@@ -470,7 +470,7 @@ fn unrelated_jobs_keep_independent_failure_boundaries() {
 #[test]
 fn independent_family_streams_do_not_share_timestamp_watermarks() {
     use super::support::fixtures::*;
-    use marketforge_engine::shared::domain::canonical::Exchange;
+    use finthesis_engine::shared::domain::canonical::Exchange;
     let original = workload().unwrap();
     let mut b = super::support::fixtures::profile_source(
         &original,
@@ -622,7 +622,7 @@ fn independent_family_streams_do_not_share_timestamp_watermarks() {
 #[test]
 fn unsupported_stateful_sorting_is_rejected_explicitly() {
     use super::support::fixtures::*;
-    use marketforge_engine::shared::domain::canonical::Exchange;
+    use finthesis_engine::shared::domain::canonical::Exchange;
     let original = workload().unwrap();
     let mut b = super::support::fixtures::profile_source(
         &original,
@@ -651,7 +651,7 @@ fn unsupported_stateful_sorting_is_rejected_explicitly() {
         normalize::resolve_sequence_policy(t).unwrap(),
     )
     .unwrap_err();
-    assert!(matches!(error, MarketForgeError::InvalidConfiguration(_)));
+    assert!(matches!(error, FinThesisError::InvalidConfiguration(_)));
     assert!(error.to_string().contains("no supported sorting path"));
     run.finish(&Ok(())).unwrap();
 }
@@ -680,16 +680,16 @@ fn zip_member_crc_failure_and_damaged_workbook_are_terminal() {
         let mut bytes = vec![];
         reader
             .read_to_end(&mut bytes)
-            .map_err(|source| MarketForgeError::SourceRead {
+            .map_err(|source| FinThesisError::SourceRead {
                 path: path.clone(),
                 source,
             })?;
         Ok(())
     });
-    assert!(matches!(result, Err(MarketForgeError::SourceRead { .. })));
+    assert!(matches!(result, Err(FinThesisError::SourceRead { .. })));
     run.finish(&Ok(())).unwrap();
     use super::support::fixtures::*;
-    use marketforge_engine::shared::domain::canonical::Exchange;
+    use finthesis_engine::shared::domain::canonical::Exchange;
     let original = workload().unwrap();
     let mut b = super::support::fixtures::profile_source(
         &original,

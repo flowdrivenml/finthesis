@@ -2,7 +2,7 @@
 
 use rust_decimal::Decimal;
 
-use marketforge_engine::shared::persistence::parquet::{decimal_to_i256, i256_to_decimal};
+use finthesis_engine::shared::persistence::parquet::{decimal_to_i256, i256_to_decimal};
 
 fn assert_round_trip(value: &str) {
     let original: Decimal = value.parse().expect("parse decimal");

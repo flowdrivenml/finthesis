@@ -1,5 +1,6 @@
 //! Tiny production-executor regressions. No archive fixture is read: only its
 //! configuration metadata selects existing profiles; source bytes are synthetic.
+use crate::historical::config::wire;
 use crate::historical::{
     config::{
         FormatCatalog,
@@ -63,7 +64,7 @@ fn trades_verified_duplicates_publish_exact_rows_and_suppression() {
     let (mut job, config) = setup(false, root.path());
     // Synthetic global identities exercise strict precedence, not BYBIT-T1 local IDs.
     for task in &mut job.tasks {
-        task.raw_schema["marketforge_trade_identity"] = json!({"scope":"global"});
+        task.raw_schema[wire::TRADE_IDENTITY] = json!({"scope":"global"});
     }
     let same = "00000000-0000-0000-0000-000000000001";
     let tail = "00000000-0000-0000-0000-000000000002";
@@ -293,7 +294,7 @@ fn writer_failure_keeps_definitive_suppression_and_unpublished_survivors() {
     let (mut job, config) = setup(false, root.path());
     // Synthetic global identities exercise strict precedence, not BYBIT-T1 local IDs.
     for task in &mut job.tasks {
-        task.raw_schema["marketforge_trade_identity"] = json!({"scope":"global"});
+        task.raw_schema[wire::TRADE_IDENTITY] = json!({"scope":"global"});
     }
     for task in &job.tasks {
         std::fs::write(&task.input_path,"id,timestamp,price,volume,side,rpi\n00000000-0000-0000-0000-000000000001,1000,200,3,buy,0\n").unwrap();
@@ -317,7 +318,7 @@ fn writer_failure_keeps_definitive_suppression_and_unpublished_survivors() {
     .unwrap_err();
     assert!(matches!(
         error,
-        crate::shared::error::MarketForgeError::StreamFailure { .. }
+        crate::shared::error::FinThesisError::StreamFailure { .. }
     ));
     assert_eq!(context.failed_task_id, None);
     assert_eq!(context.report.tasks.len(), 2);
@@ -429,7 +430,7 @@ fn bybit_profile_source_local_ids_survive_disjoint_sources() {
     let (job, config) = setup(false, root.path());
     for (i, task) in job.tasks.iter().enumerate() {
         assert_eq!(
-            task.raw_schema["marketforge_trade_identity"]["scope"],
+            task.raw_schema[wire::TRADE_IDENTITY]["scope"],
             "source_local"
         );
         std::fs::write(

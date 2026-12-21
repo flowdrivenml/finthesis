@@ -2,7 +2,7 @@
 use super::SourceObservation;
 use crate::{
     historical::normalize::{config::ProcessingConfig, streams::StreamUnit},
-    shared::error::MarketForgeError,
+    shared::error::FinThesisError,
 };
 use std::collections::BTreeMap;
 fn text(value: &str) -> String {
@@ -12,9 +12,9 @@ pub(crate) fn failure(
     unit: &StreamUnit<'_>,
     config: &ProcessingConfig,
     observations: &BTreeMap<usize, SourceObservation>,
-    source: MarketForgeError,
-) -> MarketForgeError {
-    let (hint, previous_hint) = if let MarketForgeError::TradeIdentityViolation {
+    source: FinThesisError,
+) -> FinThesisError {
+    let (hint, previous_hint) = if let FinThesisError::TradeIdentityViolation {
         source_index,
         previous_source_index,
         ..
@@ -85,7 +85,7 @@ pub(crate) fn failure(
         .and_then(|i| unit.tasks.iter().find(|(index, _)| *index == i))
         .map(|(_, t)| t.task_id.0);
     let details = serde_json::json!({"failure_scope":"stream","current_source_task_id":current_task,"previous_source_task_id":previous_task,"stream_hash":unit.key,"canonical_stream_id":text(&task.stream_id.0),"exchange":task.exchange,"instrument_id":task.instrument_id,"symbol":text(&task.symbol),"policy":settings,"reason":text(&source.to_string()),"source_count":observations.len(),"source_samples_truncated":observations.len()>4,"diagnostic_string_max_chars":512,"sampled_sources":sources,"verified_duplicate_count":totals.0.to_string(),"known_unique_excluded_count":totals.1.to_string(),"unverified_excluded_count":totals.2.to_string(),"applied_exclusion_limit":settings.prefer_source.max_excluded_events});
-    MarketForgeError::ReconciliationFailure {
+    FinThesisError::ReconciliationFailure {
         source: Box::new(source),
         details: Box::new(details),
     }

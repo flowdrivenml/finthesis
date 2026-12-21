@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 // -----------------------------------------------------------------------------
 // Merge job
 // -----------------------------------------------------------------------------
@@ -137,7 +137,7 @@ impl MergeJobDocument {
             let publication = &input.publication;
             let id = publication.engine_dataset_id;
             let root = publication.manifest_path.parent().ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "registered file {}: manifest has no parent",
                     input.dataset_id
                 ))
@@ -156,7 +156,7 @@ impl MergeJobDocument {
                 .ok()
                 .and_then(|p| p.to_str())
                 .ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(format!(
+                    FinThesisError::InvalidConfiguration(format!(
                         "registered file {} at {} is outside publication {} ({})",
                         input.dataset_id,
                         input.path.display(),
@@ -380,7 +380,7 @@ impl MergeJob {
             .workers
             .checked_mul(self.partitioning.partitions_per_worker)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("merge partition count overflow".to_owned())
+                FinThesisError::InvalidConfiguration("merge partition count overflow".to_owned())
             })?;
 
         if self.parquet.row_group_target_mb == 0 {
@@ -404,5 +404,5 @@ impl MergeJob {
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

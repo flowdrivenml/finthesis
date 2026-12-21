@@ -1,16 +1,16 @@
 [package]
-name = "marketforge-conversion"
+name = "finthesis-conversion"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-marketforge-sdk.workspace = true
-marketforge-numerical.workspace = true
-marketforge-exchanges = { workspace = true, optional = true }
+finthesis-sdk.workspace = true
+finthesis-numerical.workspace = true
+finthesis-exchanges = { workspace = true, optional = true }
 
 [features]
-causal = ["dep:marketforge-exchanges"]
+causal = ["dep:finthesis-exchanges"]
 
 [[test]]
 name = "causal"

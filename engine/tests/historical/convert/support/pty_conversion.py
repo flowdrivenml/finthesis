@@ -19,7 +19,7 @@ def run(args, expected, *, on_screen=None, release=None):
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
     before = termios.tcgetattr(slave)
     env = {**os.environ, "TERM": "xterm-256color"}
-    env.pop("MARKETFORGE_TUI_HOLD", None)
+    env.pop("FINTHESIS_TUI_HOLD", None)
     process = subprocess.Popen(
         args,
         stdin=slave,

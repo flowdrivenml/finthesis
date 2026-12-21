@@ -1,6 +1,6 @@
 use arrow_buffer::i256;
 
-use marketforge_engine::shared::conversion::ConversionDecimal;
+use finthesis_engine::shared::conversion::ConversionDecimal;
 
 fn decimal(value: &str) -> ConversionDecimal {
     let negative = value.starts_with('-');

@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use arrow_buffer::i256;
 
-use marketforge_engine::historical::convert::{
+use finthesis_engine::historical::convert::{
     ConversionDecimal,
     execution::{
         CombinedCheckpointAccumulator, CombinedReferenceAlignment, CombinedReferenceSelection,
@@ -87,7 +87,7 @@ fn checkpoint_preserves_equal_timestamp_internal_references() {
 
     println!();
     println!("{}", "=".repeat(90));
-    println!("MARKETFORGE — EQUAL-TIMESTAMP CHECKPOINT");
+    println!("FINTHESIS — EQUAL-TIMESTAMP CHECKPOINT");
     println!("{}", "=".repeat(90));
 
     println!("Checkpoint row    : {}", checkpoint.start_row);

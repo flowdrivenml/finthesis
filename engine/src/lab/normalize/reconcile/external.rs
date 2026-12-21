@@ -3,13 +3,13 @@
 use super::spool::{Leased, Spool, SpoolReader, Workspace};
 use super::{SourceObservation, TradeEntry, reliable_source_identity};
 use crate::historical::normalize::progress::{ProgressReporter, ProgressTaskId};
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 use std::{
     cmp::Ordering,
     collections::{BTreeMap, BinaryHeap},
 };
-fn invalid(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 fn ordered_run(observation: &SourceObservation) -> bool {
     observation
@@ -26,7 +26,7 @@ fn validate_run_order(previous: &TradeEntry, current: &TradeEntry, stage: &str) 
         .and_then(|(a, b)| crate::historical::normalize::policies::numeric_id_cmp(a, b))
         == Some(Ordering::Less);
     if !increasing {
-        return Err(MarketForgeError::TradeIdentityViolation {
+        return Err(FinThesisError::TradeIdentityViolation {
             source_index: current.source,
             previous_source_index: Some(previous.source),
             reason: format!(
@@ -747,7 +747,7 @@ pub(crate) fn trades_with_progress(
                     .and_then(|id| crate::historical::normalize::policies::numeric_id_cmp(id, id))
                     .is_none()
             {
-                return Err(MarketForgeError::TradeIdentityViolation {
+                return Err(FinThesisError::TradeIdentityViolation {
                     source_index: e.source,
                     previous_source_index: None,
                     reason: format!(

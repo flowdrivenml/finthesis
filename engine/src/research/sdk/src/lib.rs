@@ -1,4 +1,4 @@
-//! Capability contracts for statically composed MarketForge components.
+//! Capability contracts for statically composed FinThesis components.
 //!
 //! Concrete implementations choose their own representations and runtimes.
 pub mod causal;

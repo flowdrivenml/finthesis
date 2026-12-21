@@ -1,8 +1,9 @@
+use crate::historical::config::wire;
 use crate::{
     historical::job::{SourceContainer, SourceOrdering, WorkTask},
     shared::{
         domain::instrument::{ContractKind, InstrumentKind},
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
         formats::{depth::DepthSpec, trades::TradeSpec},
         normalization::{NormalizationConfig, QuantityEncoding, TargetSchema, TimestampEncoding},
     },
@@ -115,9 +116,7 @@ impl CompiledProfile {
             return Err(invalid("source_options.feed requires Gate.io depth"));
         }
         let token = serde_json::to_value(feed).map_err(|e| invalid(e.to_string()))?;
-        if let Some(variant) =
-            self.physical.raw_schema["marketforge_feeds"].get(token.as_str().unwrap())
-        {
+        if let Some(variant) = self.physical.raw_schema[wire::FEEDS].get(token.as_str().unwrap()) {
             result.physical = Arc::new(
                 serde_json::from_value(variant["physical"].clone())
                     .map_err(|e| invalid(e.to_string()))?,
@@ -423,8 +422,8 @@ pub fn default_catalog() -> Result<&'static FormatCatalog> {
     CATALOG
         .get_or_init(|| {
             let root = catalog_root(
-                std::env::var_os("MARKETFORGE_HISTORICAL_CONFIG").map(PathBuf::from),
-                std::env::var_os("MARKETFORGE_HISTORICAL_FORMATS").map(PathBuf::from),
+                std::env::var_os("FINTHESIS_HISTORICAL_CONFIG").map(PathBuf::from),
+                std::env::var_os("FINTHESIS_HISTORICAL_FORMATS").map(PathBuf::from),
             )
             .map_err(|e| e.to_string())?;
             FormatCatalog::load(root).map_err(|e| e.to_string())
@@ -447,7 +446,7 @@ fn catalog_root(explicit: Option<PathBuf>, legacy: Option<PathBuf>) -> Result<Pa
         && a != b
     {
         return Err(invalid(
-            "conflicting MARKETFORGE_HISTORICAL_CONFIG and MARKETFORGE_HISTORICAL_FORMATS roots",
+            "conflicting FINTHESIS_HISTORICAL_CONFIG and FINTHESIS_HISTORICAL_FORMATS roots",
         ));
     }
     let root = explicit.or(legacy).unwrap_or_else(|| {
@@ -693,11 +692,11 @@ fn name(value: &impl Serialize) -> Result<String> {
         .map(str::to_owned)
         .ok_or_else(|| invalid("invalid identity"))
 }
-fn context(path: &Path, id: &str, e: MarketForgeError) -> MarketForgeError {
+fn context(path: &Path, id: &str, e: FinThesisError) -> FinThesisError {
     invalid(format!("profile {id} ({}): {e}", path.display()))
 }
-pub(crate) fn invalid(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+pub(crate) fn invalid(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn validate_sources(rules: &Value, schema: &Value) -> Result<()> {

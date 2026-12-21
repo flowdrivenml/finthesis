@@ -6,27 +6,27 @@ use parquet::{
 use std::sync::Arc;
 use std::{fs, path::PathBuf};
 use {
-    marketforge_engine::historical::convert::output::ConversionExecutionReceipt,
-    marketforge_engine::historical::convert::output::ConversionManifest,
-    marketforge_engine::historical::convert::output::SourcePreservationMode,
-    marketforge_engine::historical::convert::output::publish_combined_conversion,
-    marketforge_engine::historical::convert::output::validate_source_preservation_with_mode,
-    marketforge_engine::historical::convert::plan_conversion,
-    marketforge_engine::historical::convert::resolve_conversion_catalog,
-    marketforge_engine::historical::merge::PhysicalMergeManifest,
+    finthesis_engine::historical::convert::output::ConversionExecutionReceipt,
+    finthesis_engine::historical::convert::output::ConversionManifest,
+    finthesis_engine::historical::convert::output::SourcePreservationMode,
+    finthesis_engine::historical::convert::output::publish_combined_conversion,
+    finthesis_engine::historical::convert::output::validate_source_preservation_with_mode,
+    finthesis_engine::historical::convert::plan_conversion,
+    finthesis_engine::historical::convert::resolve_conversion_catalog,
+    finthesis_engine::historical::merge::PhysicalMergeManifest,
 };
 
 const EVENTS: u64 = 12;
 
 struct Fixture {
     _temporary: tempfile::TempDir,
-    job: marketforge_engine::historical::job::ConvertJob,
+    job: finthesis_engine::historical::job::ConvertJob,
     source: PhysicalMergeManifest,
     staging: PathBuf,
 }
 
 fn materialized_fixture() -> Fixture {
-    use marketforge_engine::historical::{
+    use finthesis_engine::historical::{
         convert::execution::materialize_combined_conversion, merge::UnifiedMergeMode,
     };
 
@@ -106,7 +106,7 @@ fn publishes_valid_combined_conversion() {
 
     println!();
     println!("{}", "=".repeat(90));
-    println!("MARKETFORGE — ATOMIC COMBINED PUBLICATION");
+    println!("FINTHESIS — ATOMIC COMBINED PUBLICATION");
     println!("{}", "=".repeat(90));
 
     println!("Events           : {}", publication.events_written);
@@ -171,10 +171,9 @@ fn rejects_existing_combined_destination() {
 fn rejects_corrupted_original_source_column() {
     let fixture = materialized_fixture();
 
-    let files = marketforge_engine::historical::convert::output::discover_conversion_files(
-        &fixture.staging,
-    )
-    .unwrap();
+    let files =
+        finthesis_engine::historical::convert::output::discover_conversion_files(&fixture.staging)
+            .unwrap();
     let path = &files[0];
 
     // Read the original converted batches.

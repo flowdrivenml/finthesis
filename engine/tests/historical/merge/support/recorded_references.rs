@@ -3,7 +3,7 @@ use crate::{
     recorded_datasets::{recorded_manifest, recorded_members, recorded_stream, stream_parts},
 };
 use arrow_array::{Int64Array, UInt64Array};
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     job::{ContentType, MergeFileInput, MergeJobDocument},
     merge::{
         DepthStream, DepthTaskInventory, KWayEventMerger, MergeEventRef, MergeEventSource,
@@ -12,7 +12,7 @@ use marketforge_engine::historical::{
     },
     normalize::manifest::{AuxiliaryFileKind, DatasetFile},
 };
-use marketforge_engine::shared::{
+use finthesis_engine::shared::{
     domain::canonical::{DepthEventBoundary, DepthSourceOperation},
     persistence::parquet::{
         BoundaryReadLimits, DepthSegmentManifest, collect_depth_stream_boundaries,

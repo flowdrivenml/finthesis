@@ -5,7 +5,7 @@ use std::{
 
 use arrow_array::RecordBatch;
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 // -----------------------------------------------------------------------------
 // Cache identity
@@ -62,7 +62,7 @@ pub struct CanonicalRowGroupCache {
 impl CanonicalRowGroupCache {
     pub fn new(max_bytes: u64) -> Result<Self> {
         if max_bytes == 0 {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "canonical cache budget must be greater than zero".to_owned(),
             ));
         }
@@ -233,6 +233,6 @@ impl CanonicalRowGroupCache {
     }
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }

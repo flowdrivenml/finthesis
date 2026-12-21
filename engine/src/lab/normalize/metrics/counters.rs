@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct ProcessingCounters {
@@ -109,7 +109,7 @@ impl ProcessingCounters {
         macro_rules! add {
             ($field:ident) => {
                 merged.$field = merged.$field.checked_add(other.$field).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(format!(
+                    FinThesisError::InvalidConfiguration(format!(
                         "processing counter overflow: {}",
                         stringify!($field)
                     ))
@@ -141,7 +141,7 @@ impl ProcessingCounters {
 
     pub fn validate(&self) -> Result<()> {
         if self.records_rejected_unmatched > self.records_rejected {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "unmatched rejected records exceed total rejected records".to_owned(),
             ));
         }
@@ -150,7 +150,7 @@ impl ProcessingCounters {
             .records_rejected
             .checked_sub(self.records_rejected_unmatched)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "invalid rejected-record accounting".to_owned(),
                 )
             })?;
@@ -161,13 +161,11 @@ impl ProcessingCounters {
             .and_then(|value| value.checked_add(self.records_rejected_unmatched))
             .and_then(|value| value.checked_add(self.records_unrouted))
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
-                    "source-record accounting overflow".to_owned(),
-                )
+                FinThesisError::InvalidConfiguration("source-record accounting overflow".to_owned())
             })?;
 
         if self.records_read != classified {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "source-record accounting mismatch: read={}, classified={}",
                 self.records_read, classified
             )));
@@ -177,13 +175,13 @@ impl ProcessingCounters {
             .checked_add(self.records_processed)
             .and_then(|value| value.checked_add(self.records_unprocessed))
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "matched-record accounting overflow".to_owned(),
                 )
             })?;
 
         if self.records_matched != matched_accounted {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "matched-record accounting mismatch: matched={}, accounted={}",
                 self.records_matched, matched_accounted
             )));
@@ -194,10 +192,10 @@ impl ProcessingCounters {
             .checked_add(self.rows_suppressed)
             .and_then(|n| n.checked_add(self.rows_unpublished))
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("canonical row accounting overflow".into())
+                FinThesisError::InvalidConfiguration("canonical row accounting overflow".into())
             })?;
         if self.events_normalized != accounted {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "normalized/written event mismatch: normalized={}, written={}",
                 self.events_normalized, self.events_written
             )));

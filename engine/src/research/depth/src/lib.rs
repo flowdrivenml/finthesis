@@ -1,11 +1,11 @@
 //! Compact representations of a single depth message. No book storage,
 //! integrity policy or financial conversion is imposed on the consumer.
 
-use marketforge_sdk::depth::{Side, Visit};
+use finthesis_sdk::depth::{Side, Visit};
 use std::cmp::Ordering;
 use std::ops::Deref;
 
-pub use marketforge_sdk::numerical::Denomination;
+pub use finthesis_sdk::numerical::Denomination;
 
 /// Keep field settings once per batch. I identifies the venue, market,
 /// instrument and specification revision. P and Q identify the exact price

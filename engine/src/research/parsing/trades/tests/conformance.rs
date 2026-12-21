@@ -1,7 +1,5 @@
-use marketforge_numerical::{
-    Decimal, DecimalDecoder, Domain, FixedPointDecoder, IntegerTickDecoder,
-};
-use marketforge_trades::*;
+use finthesis_numerical::{Decimal, DecimalDecoder, Domain, FixedPointDecoder, IntegerTickDecoder};
+use finthesis_trades::*;
 
 const COINS: Route<'static> = Route {
     feed: Feed::BinanceAggregate,

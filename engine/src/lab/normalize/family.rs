@@ -7,13 +7,14 @@ use super::{
     streams::StreamUnit,
     worker::decoded::DecodedSource,
 };
+use crate::historical::config::wire;
 use crate::{
     historical::{
         config::{InstrumentSelection, family_of},
         job::WorkTask,
     },
     shared::{
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
         io::{
             decode::CsvDecoder,
             source::{JsonlDecoder, JsonlError, with_validated_source_reader},
@@ -22,8 +23,8 @@ use crate::{
     },
 };
 use std::collections::BTreeMap;
-fn invalid(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 #[derive(Default)]
 pub(crate) struct RoutingStats {
@@ -42,10 +43,10 @@ pub(crate) struct RoutingStats {
 pub(crate) struct Routed {
     pub inputs: BTreeMap<usize, DecodedSource>,
     pub stats: BTreeMap<usize, RoutingStats>,
-    pub failure: Option<(usize, MarketForgeError)>,
+    pub failure: Option<(usize, FinThesisError)>,
 }
 fn selection(task: &WorkTask) -> Result<InstrumentSelection> {
-    serde_json::from_value(task.raw_schema["marketforge_source"]["instrument_selection"].clone())
+    serde_json::from_value(task.raw_schema[wire::SOURCE]["instrument_selection"].clone())
         .map_err(|e| invalid(format!("family selection missing/invalid: {e}")))
 }
 fn identify(
@@ -55,7 +56,7 @@ fn identify(
     selection: &InstrumentSelection,
 ) -> Result<Option<usize>> {
     let (owner, first) = tasks[0];
-    let scope = first.raw_schema["marketforge_source"]["scope"]["identifier"]
+    let scope = first.raw_schema[wire::SOURCE]["scope"]["identifier"]
         .as_str()
         .ok_or_else(|| invalid("family identifier missing"))?;
     if symbol.trim().is_empty() {
@@ -63,13 +64,13 @@ fn identify(
             "family record has an empty native symbol; cannot route corrupted identity",
         ));
     }
-    if first.raw_schema["marketforge_source"]["source_symbol_hint"]
+    if first.raw_schema[wire::SOURCE]["source_symbol_hint"]
         .as_str()
         .is_some_and(|hint| hint != symbol)
     {
         return Err(invalid(format!(
             "filename/record identity conflict: expected {}, observed {symbol}",
-            first.raw_schema["marketforge_source"]["source_symbol_hint"]
+            first.raw_schema[wire::SOURCE]["source_symbol_hint"]
         )));
     }
     let actual =
@@ -88,10 +89,9 @@ fn identify(
         stats.get_mut(&owner).unwrap().filtered += 1;
         return Ok(None);
     }
-    let (index,task)=tasks.get(tasks.partition_point(|(_,t)|t.symbol.as_str()<symbol)).filter(|(_,t)|t.symbol==symbol).ok_or_else(||{stats.get_mut(&owner).unwrap().missing_metadata+=1;invalid(format!("task {} source {}: encountered selected symbol {symbol} within {scope}, but authoritative offline instrument metadata is missing",first.raw_schema["marketforge_source"]["task_id"],first.input_path.display()))})?;
+    let (index,task)=tasks.get(tasks.partition_point(|(_,t)|t.symbol.as_str()<symbol)).filter(|(_,t)|t.symbol==symbol).ok_or_else(||{stats.get_mut(&owner).unwrap().missing_metadata+=1;invalid(format!("task {} source {}: encountered selected symbol {symbol} within {scope}, but authoritative offline instrument metadata is missing",first.raw_schema[wire::SOURCE]["task_id"],first.input_path.display()))})?;
     stats.get_mut(index).unwrap().selected += 1;
-    if let Some(error) = task.raw_schema["marketforge_source"]["deferred_instrument_error"].as_str()
-    {
+    if let Some(error) = task.raw_schema[wire::SOURCE]["deferred_instrument_error"].as_str() {
         stats.get_mut(index).unwrap().unsupported += 1;
         return Err(invalid(format!(
             "encountered selected symbol {symbol} has missing metadata or unsupported normalization: {error}"
@@ -105,7 +105,7 @@ fn with_family_readers(
     quota: &Quota,
     mut callback: impl FnMut(Option<&str>, &[(usize, &WorkTask)], &mut dyn std::io::Read) -> Result<()>,
 ) -> Result<()> {
-    if !first.raw_schema["marketforge_source"]["scope"]["family_id"].is_i64() {
+    if !first.raw_schema[wire::SOURCE]["scope"]["family_id"].is_i64() {
         return with_validated_source_reader(
             &first.input_path,
             first.source_compression,
@@ -138,7 +138,7 @@ fn filtered_member(
     reader: &mut dyn std::io::Read,
     stats: &mut RoutingStats,
 ) -> Result<()> {
-    let source = &first.raw_schema["marketforge_source"];
+    let source = &first.raw_schema[wire::SOURCE];
     let family = source["scope"]["identifier"]
         .as_str()
         .ok_or_else(|| invalid("missing family scope"))?;
@@ -331,7 +331,7 @@ pub(crate) fn route_with_progress(
         sources
             .entry((
                 super::streams::priority(index, task),
-                if task.raw_schema["marketforge_source"]["scope"]["family_id"].is_i64() {
+                if task.raw_schema[wire::SOURCE]["scope"]["family_id"].is_i64() {
                     None
                 } else {
                     task.archive_member.clone()
@@ -396,7 +396,7 @@ pub(crate) fn route_with_progress(
             )?;
             seen.insert(
                 key,
-                first.raw_schema["marketforge_source"]["task_id"]
+                first.raw_schema[wire::SOURCE]["task_id"]
                     .as_u64()
                     .unwrap_or(first.task_id.0),
             );
@@ -527,7 +527,7 @@ pub(crate) fn route_with_progress(
                                     invalid(format!("invalid native symbol encoding: {e}"))
                                 })?
                             } else if tasks.len() == 1 {
-                                first.raw_schema["marketforge_source"]["source_symbol_hint"]
+                                first.raw_schema[wire::SOURCE]["source_symbol_hint"]
                                     .as_str()
                                     .ok_or_else(|| {
                                         invalid("family CSV lacks a validated source identity")
@@ -619,7 +619,7 @@ pub(crate) fn route_with_progress(
                                             message: e.to_string(),
                                         },
                                     )?;
-                                    return Err(MarketForgeError::RecordIntegrity{category:crate::shared::validation::IntegrityCategory::ParseFailure,message:format!("malformed family JSONL record cannot be attributed to an instrument for safe depth recovery: {e}")});
+                                    return Err(FinThesisError::RecordIntegrity{category:crate::shared::validation::IntegrityCategory::ParseFailure,message:format!("malformed family JSONL record cannot be attributed to an instrument for safe depth recovery: {e}")});
                                 }
                             };
                             ordinal = ordinal
@@ -712,7 +712,7 @@ pub(crate) fn validate_selection(
     report: &super::metrics::ProcessingMetricsReport,
 ) -> Result<()> {
     for task in &job.tasks {
-        let source = &task.raw_schema["marketforge_source"];
+        let source = &task.raw_schema[wire::SOURCE];
         if source["prepared_schema_version"].as_u64() != Some(4) {
             continue;
         }
@@ -730,11 +730,10 @@ pub(crate) fn validate_selection(
                         other.symbol == symbol
                             && other.exchange == task.exchange
                             && other.instrument.instrument_kind == task.instrument.instrument_kind
-                            && other.raw_schema["marketforge_source"]["scope"]["identifier"]
+                            && other.raw_schema[wire::SOURCE]["scope"]["identifier"]
                                 == source["scope"]["identifier"]
-                            && other.raw_schema["marketforge_source"]["stream_id"]
-                                == source["stream_id"]
-                            && other.raw_schema["marketforge_source"]["source_options"]
+                            && other.raw_schema[wire::SOURCE]["stream_id"] == source["stream_id"]
+                            && other.raw_schema[wire::SOURCE]["source_options"]
                                 == source["source_options"]
                     })
                     .any(|other| {

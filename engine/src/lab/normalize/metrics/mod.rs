@@ -14,7 +14,7 @@ pub(crate) fn report_buffer_bytes(identity: u64) -> crate::shared::error::Result
         .and_then(|n| n.checked_mul(128))
         .map(|n| n.max(REPORT_BUFFER_BYTES))
         .ok_or_else(|| {
-            crate::shared::error::MarketForgeError::InvalidConfiguration(
+            crate::shared::error::FinThesisError::InvalidConfiguration(
                 "report buffer estimate overflow".into(),
             )
         })
