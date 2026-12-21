@@ -119,8 +119,17 @@ install_forge() {
     install_env="$root/.install/$mode"
     ft_path="$install_env/bin/ft"
     install_python="$install_env/bin/python"
+    if [[ -L "$install_env" || ( -e "$install_env" && ! -f "$install_env/pyvenv.cfg" ) ]]; then
+        fail "The selected installer environment is not a virtual environment owned by this layout."
+    fi
     local python
-    if ! python=$(uv python find '>=3.12') || ! "$python" -c 'import sqlite3,sys; sys.exit(sqlite3.sqlite_version_info < (3,45))'; then
+    if [[ -f "$install_env/pyvenv.cfg" ]]; then
+        # Switching the Python minor release can recreate a venv, including
+        # user-installed kernels. Keep the existing interpreter on upgrades.
+        python="$install_python"
+        "$python" -I -c 'import sqlite3,sys; sys.exit(sys.version_info < (3,12) or sqlite3.sqlite_version_info < (3,45))' ||
+            fail "Preserve or move the incompatible environment at $install_env before reinstalling."
+    elif ! python=$(uv python find '>=3.12') || ! "$python" -c 'import sqlite3,sys; sys.exit(sqlite3.sqlite_version_info < (3,45))'; then
         uv python install 3.13
         python=$(uv python find --managed-python 3.13)
     fi
@@ -132,9 +141,6 @@ install_forge() {
     fi
     if [[ $mode != minimal ]]; then
         groups+=(--group studio)
-    fi
-    if [[ -L "$install_env" || ( -e "$install_env" && ! -f "$install_env/pyvenv.cfg" ) ]]; then
-        fail "The selected installer environment is not a virtual environment owned by this layout."
     fi
     UV_PROJECT_ENVIRONMENT="$install_env" uv sync --project "$root/forge" --locked --python "$python" "${groups[@]}"
     ft --version

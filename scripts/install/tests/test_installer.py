@@ -451,3 +451,26 @@ def test_studio_build_installs_only_completed_assets(workspace: Path) -> None:
     assert result.stdout.count("ci --include=dev") == 2
     assert f"studio/lab-theme run build {workspace}/.install/runtime" in result.stdout
     assert "-I -m forge.studio.lab_install" in result.stdout
+
+
+def test_upgrade_keeps_existing_python(workspace: Path) -> None:
+    env = workspace / ".install/minimal"
+    (env / "bin").mkdir(parents=True)
+    (env / "pyvenv.cfg").touch()
+    executable(env / "bin/python", "exit 0")
+    executable(env / "bin/ft", "exit 0")
+    result = bash(
+        """
+        source "$1/common.sh"
+        root=$2; mode=minimal
+        uv() {
+            [[ $1 == sync ]] || exit 11
+            printf '%s\\n' "$*"
+        }
+        install_forge
+        """,
+        str(SCRIPTS),
+        str(workspace),
+    )
+    assert result.returncode == 0
+    assert f"--python {env}/bin/python" in result.stdout
