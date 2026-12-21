@@ -521,3 +521,28 @@ async def test_monitor_reopens_only_owned_job(
         finally:
             release.set()
             await operations.shutdown(context)
+
+
+def test_registration_progress_and_receipt_projection(context: ApplicationContext) -> None:
+    from forge.application.controller import Operation
+    from forge.orchestration.registry import bounded_summary
+
+    receipt = {
+        "registration": "interrupted",
+        "transaction": "uncertain",
+        "registration_phase": "transaction_commit",
+        "registration_timings_ms": {"sqlite_writer_wait": 4.125, "other": 1},
+        "evidence": ["private inventory"],
+    }
+    result = {"stages": {"normalize": {"result": receipt}}}
+    op = Operation("test", "pipeline", result=result)
+    op.record("register.sqlite_writer_wait")
+    detail = operations.details(op, context)
+    assert detail["events"][-1][1] == "register.sqlite_writer_wait"
+    projected = detail["registrations"]["normalize"]
+    assert projected["registration_timings_ms"] == {"sqlite_writer_wait": "4.125"}
+    assert projected["transaction"] == "uncertain" and "evidence" not in projected
+    details: Any = bounded_summary(result)["registration_details"]
+    stage = details["normalize"]
+    assert stage["registration_timings_ms"] == {"sqlite_writer_wait": 4.125}
+    assert stage["registration_phase"] == "transaction_commit"

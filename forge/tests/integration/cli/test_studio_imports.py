@@ -252,6 +252,11 @@ async def test_exact_input_chain(client: httpx.AsyncClient, workspace: Path) -> 
         assert prepared["state"] == "prepared", str(prepared)
         merged = await submit("execute", prepared["run_id"], family="merge")
         assert merged["state"] == "complete", str(merged)
+        for operation in (execution, merged):
+            outcome = operation["registrations"]["publication"]
+            assert outcome["registration"] == "registered"
+            assert outcome["transaction"] == "committed" and outcome["receipt_persisted"]
+            assert float(outcome["registration_timings_ms"]["total"]) > 0
         outputs = (await client.get("/datasets?stage=Merged")).raise_for_status().json()["rows"]
         assert outputs
         (

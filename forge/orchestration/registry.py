@@ -97,8 +97,18 @@ def valid_resource(kind: str, reference: str) -> bool:
     return True
 
 
-SUMMARY_FIELDS = (
+REGISTRATION_FIELDS = (
     "registration",
+    "registration_phase",
+    "registration_timings_ms",
+    "transaction",
+    "receipt_persisted",
+    "engine_elapsed_ms",
+    "evidence_received_ms",
+)
+
+SUMMARY_FIELDS = (
+    *REGISTRATION_FIELDS,
     "verification",
     "execution",
     "counts",
@@ -150,6 +160,14 @@ def status_of(result: Mapping[str, object], action: str) -> str:
         )
     ):
         return "partial"
+    if (
+        action == "register"
+        and state not in TERMINAL
+        and result.get("registration") in {"failed", "pending", "interrupted"}
+    ):
+        return {"pending": "blocked", "failed": "failed", "interrupted": "interrupted"}[
+            str(result["registration"])
+        ]
     if result.get("registration") in {"failed", "pending"} and state in {
         "complete",
         "completed",
@@ -297,7 +315,51 @@ def bounded_summary(result: Mapping[str, object]) -> dict[str, object]:
             for name, stage in stages.items()
             if name in PIPELINE_STAGES
         }
+    registration = registration_summary(result)
+    if stages and registration:
+        result_summary["registration_details"] = registration
     return result_summary
+
+
+def registration_summary(result: Mapping[str, object]) -> dict[str, dict[str, object]]:
+    """Project bounded checkpoint details without copying manifests or file inventories."""
+    summary: dict[str, dict[str, object]] = {}
+    stages = mapping(result.get("stages"))
+    reports = (
+        {name: mapping(mapping(stages.get(name)).get("result")) for name in ("normalize", "merge")}
+        if stages
+        else {"publication": result}
+    )
+    for name, report in reports.items():
+        if not isinstance(report.get("registration_phase"), str) or not isinstance(
+            report.get("registration"), str
+        ):
+            continue
+        details: dict[str, object] = {
+            k: value[:64] if isinstance(value, str) else value
+            for k in REGISTRATION_FIELDS
+            if isinstance(value := report.get(k), (bool, int, str, float))
+        }
+        details["registration_timings_ms"] = {
+            k: v
+            for k, v in mapping(report.get("registration_timings_ms")).items()
+            if isinstance(v, (float, int))
+            and k
+            in {
+                "total",
+                "intent_persistence",
+                "registry_identity",
+                "metadata_preparation",
+                "sqlite_writer_wait",
+                "publication_persistence",
+                "file_metadata_persistence",
+                "relationship_persistence",
+                "transaction_commit",
+                "receipt_persistence",
+            }
+        }
+        summary[name] = details
+    return summary
 
 
 @dataclass(frozen=True, slots=True)

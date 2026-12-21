@@ -43,6 +43,16 @@ export type Operation = {
   result?: unknown;
   progress?: unknown;
   events?: string[][];
+  registrations?: Record<
+    string,
+    {
+      registration: string;
+      registration_phase: string;
+      transaction?: string;
+      receipt_persisted?: boolean;
+      registration_timings_ms: Record<string, string>;
+    }
+  >;
 };
 export type Run = {
   operation: string;

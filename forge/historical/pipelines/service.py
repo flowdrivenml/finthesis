@@ -162,6 +162,7 @@ class PipelineRun:
         report: dict[str, Any],
         recipe: PipelineRecipe,
     ) -> None:
+        self.on_phase: Callable[[str], None] | None = None
         self.context = context
         self.paths = context.paths
         self.artifacts = artifacts
@@ -186,7 +187,7 @@ class PipelineRun:
                 StageSnapshot(
                     name,
                     stage["state"],
-                    stage.get("phase", "pending"),
+                    stage.get("registration_phase") or stage.get("phase", "pending"),
                     stage.get("started_at"),
                     stage.get("finished_at"),
                     stage.get("summary", ""),
@@ -446,7 +447,15 @@ class PipelineRun:
                 intent = Path(stage["execution_intent"])
                 stage["execution_intent_sha256"] = checksum(intent)
                 stage["attempts"][-1]["execution_intent_sha256"] = stage["execution_intent_sha256"]
-            self.transition(name, value, "running")
+            # Durable registration intent, transaction and result have their own receipts.
+            # Poll the current subphase without rewriting the pipeline for each short step.
+            if value.startswith("register."):
+                stage["registration_phase"] = value
+            else:
+                stage.pop("registration_phase", None)
+                self.transition(name, value, "running")
+            if self.on_phase:
+                self.on_phase(value)
 
         return phase
 
@@ -472,6 +481,7 @@ class PipelineRun:
         self, name: str, result: dict[str, Any], *, recovered: bool = False
     ) -> RegisteredFiles:
         stage = self.stage(name)
+        stage.pop("registration_phase", None)
         stage["result"] = result
         if stage.get("attempts"):
             attempt = stage["attempts"][-1]
@@ -785,7 +795,9 @@ class PipelineRun:
         if "prepared" in stage:
             source = self.inspect_preparation(stage)
         else:
-            binding = await inspect_publication_source(self.paths, publication_id)
+            binding = await inspect_publication_source(
+                self.paths, publication_id, engine_admission=True
+            )
             selection = options.selection_policy(self.recipe.version)
             recipe = conversion_recipes.Recipe(
                 version=2 if self.recipe.version == 2 else 1,
@@ -850,6 +862,7 @@ class PipelineRun:
 
     def finish_conversion(self, result: dict[str, Any]) -> None:
         stage = self.stage("convert")
+        stage.pop("registration_phase", None)
         stage["result"] = result
         if stage.get("attempts"):
             stage["attempts"][-1]["execution_report"] = result.get("report_path")

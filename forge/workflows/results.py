@@ -130,7 +130,12 @@ class Result:
         imported: tuple[int, ...] = (),
     ) -> "Result":
         status = status_of(report, action)
-        if status == "unknown":
+        if status == "unknown" or (
+            action == "register"
+            and report.get("registration") == "pending"
+            and not report.get("status")
+            and not report.get("state")
+        ):
             state = report.get("state") or report.get("status")
             if action == "register" and not state:
                 state = report.get("registration")

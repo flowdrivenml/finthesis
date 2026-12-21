@@ -9,6 +9,7 @@ from typing import Any
 
 from forge.cli.environment import add_database_options
 from forge.cli.monitor import add_monitor, run_inline
+from forge.cli.registration import registration_options
 from forge.cli.sorting import add_sorting
 from forge.historical.authoring import create_pipeline
 from forge.historical.pipelines import service
@@ -131,6 +132,7 @@ def command(args: argparse.Namespace, context: ApplicationContext) -> int:
     if action == "resume":
         with WorkspaceOwnership(context.paths):
             run = service.resume(context, args.reference)
+            run.on_phase = registration_options(args, context).get("lifecycle")
             result = execute(run, context, stop=False, tui=args.tui)
     else:
         source = resolve_config_file(context.paths.pipeline_config_dir, args.reference)
@@ -149,6 +151,7 @@ def command(args: argparse.Namespace, context: ApplicationContext) -> int:
         else:
             with WorkspaceOwnership(context.paths):
                 run = service.new(context, source.stem, submitted, source=source)
+                run.on_phase = registration_options(args, context).get("lifecycle")
                 result = execute(run, context, stop=bool(args.stop_after), tui=args.tui)
     display(context, result, as_json=args.as_json, action=action)
     return {"failed": 1, "blocked": 2, "interrupted": 130}.get(str(result["state"]), 0)

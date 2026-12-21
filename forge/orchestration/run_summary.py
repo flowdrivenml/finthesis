@@ -54,9 +54,19 @@ def summarize(report: Mapping[str, object], directory: Path | None = None) -> Ru
     )
     outputs = (*mapping(report.get("stages")).values(), report)
     state = str(report.get("state") or report.get("status") or "")
-    registration = report.get("registration")
+    active = mapping(mapping(report.get("stages")).get(str(report.get("active_stage"))))
+    details = mapping(active.get("result")) if active else report
+    registration = details.get("registration")
     registered = any(mapping(value).get("primary_file_ids") for value in outputs)
-    if registration == "registered" or registered:
+    if details.get("transaction") == "committed" and details.get("receipt_persisted") is False:
+        result = "Committed, receipt pending"
+    elif registration in {"pending", "interrupted"} or (
+        state == "interrupted"
+        and str(active.get("phase", "")).startswith("register")
+        and registration != "registered"
+    ):
+        result = "Check registration recovery"
+    elif registration == "registered" or registered:
         result = "Registered files"
     elif registration == "failed":
         result = "Registration failed"

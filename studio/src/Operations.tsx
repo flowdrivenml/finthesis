@@ -17,6 +17,45 @@ import {
   Facts,
 } from "./OperationControls";
 import "./Operations.css";
+function phaseLabel(phase: string) {
+  if (phase === "register.sqlite_writer_wait")
+    return "Waiting for the SQLite writer";
+  if (phase === "register.receipt_persistence")
+    return "Saving registration receipt";
+  return phase.replace(/^register[.]/, "Registration · ").replaceAll("_", " ");
+}
+
+function Registration({ item }: { item: Operation }) {
+  return Object.entries(item.registrations ?? {}).map(([name, receipt]) => (
+    <details key={name} open={receipt.registration !== "registered"}>
+      <summary>
+        {title(name)} · {phaseLabel(receipt.registration)}
+      </summary>
+      <p>
+        SQLite transaction · {phaseLabel(receipt.transaction ?? "unknown")} ·{" "}
+        {receipt.receipt_persisted ? "Receipt saved" : "Receipt unconfirmed"}
+      </p>
+      {receipt.registration !== "registered" && (
+        <p className="op-warning">
+          Review the run evidence before recovery. A committed transaction can
+          survive an interrupted receipt write.
+        </p>
+      )}
+      <Facts
+        heading="Registration timings"
+        items={Object.entries(receipt.registration_timings_ms).map(
+          ([field, value]) => [
+            title(field),
+            Number(value).toLocaleString(undefined, {
+              maximumFractionDigits: 2,
+            }) + " ms",
+          ],
+        )}
+      />
+    </details>
+  ));
+}
+
 function Activity({ value }: { value: unknown }) {
   if (!value || typeof value !== "object") return null;
   const data = value as { stages?: unknown; acquisition?: unknown };
@@ -49,7 +88,8 @@ function Activity({ value }: { value: unknown }) {
               <h3>{title(stage.name)}</h3>
               <Status state={stage.state} />
               <p className="muted">
-                {stage.phase} · {stage.summary}
+                {phaseLabel(stage.phase)}
+                {stage.summary && " · " + stage.summary}
               </p>
             </div>
           ))}
@@ -160,7 +200,7 @@ function Monitor({ id, navigate }: { id: string } & Nav) {
             <div className="row">
               {item.events.map(([when, phase], index) => (
                 <span className="mono muted" key={index}>
-                  {stamp(when).slice(11)} · {phase}
+                  {stamp(when).slice(11)} · {phaseLabel(phase)}
                 </span>
               ))}
             </div>
@@ -184,6 +224,7 @@ function Monitor({ id, navigate }: { id: string } & Nav) {
               </details>
             </>
           )}
+          <Registration item={item} />
           {item.result != null && (
             <details open>
               <summary>Result preview</summary>

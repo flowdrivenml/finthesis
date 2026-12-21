@@ -30,7 +30,13 @@ from forge.historical.pipelines import service as pipeline
 from forge.historical.pipelines.progress import PipelineSnapshot
 from forge.markets.progress import CollectionProgress
 from forge.orchestration.inspection import MANAGED_RUN
-from forge.orchestration.registry import Execution, execution_started, rows, status_of
+from forge.orchestration.registry import (
+    Execution,
+    execution_started,
+    registration_summary,
+    rows,
+    status_of,
+)
 from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
@@ -167,6 +173,8 @@ def details(op: Operation, context: ApplicationContext, *, summary: bool = False
         progress = op.snapshot()
         if isinstance(progress, (PipelineSnapshot, ProgressSnapshot, CollectionProgress)):
             progress = asdict(progress)
+        if receipts := registration_summary(document(op.result)):
+            info["registrations"] = compact(receipts, context)
         info.update(
             error=compact(op.error, context),
             progress=compact(progress, context),

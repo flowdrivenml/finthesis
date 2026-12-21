@@ -13,6 +13,7 @@ from forge.cli.commands.normalization_runtime import configure as configure_runt
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.environment import add_database_options
 from forge.cli.monitor import add_monitor, run_inline
+from forge.cli.registration import registration_options
 from forge.cli.sorting import add_sorting
 from forge.historical.engine.runtime_config import directory_fd
 from forge.historical.merge import service
@@ -106,7 +107,7 @@ def execute_job(
 ) -> dict[str, Any]:
     if args.tui:
         return run_inline(context, "merge", lambda: service.execute_async(context.paths, source))
-    return service.execute(context.paths, source)
+    return service.execute(context.paths, source, **registration_options(args, context))
 
 
 def run_operation(
@@ -119,7 +120,9 @@ def run_operation(
     result: dict[str, Any]
     if action == "register":
         with nullcontext() if owns_workspace else WorkspaceOwnership(paths):
-            result = asyncio.run(service.register(paths, supplied))
+            result = asyncio.run(
+                service.register(paths, supplied, **registration_options(args, context))
+            )
     else:
         library = paths.workflow_dir("merge")
         explicit = supplied.is_absolute() or "/" in reference

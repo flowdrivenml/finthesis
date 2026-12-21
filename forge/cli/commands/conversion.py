@@ -16,6 +16,7 @@ from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.commands.recipe_deletion import run as delete_recipe
 from forge.cli.environment import add_database_options
 from forge.cli.monitor import add_monitor, run_inline
+from forge.cli.registration import registration_options
 from forge.cli.sorting import add_sorting
 from forge.historical.conversion import recipes, service
 from forge.historical.conversion.contract import Currency
@@ -170,7 +171,7 @@ def execute_collection(
 ) -> dict[str, Any]:
     if args.tui:
         return run_inline(context, "convert", lambda: execute(context.paths, source, embedded=True))
-    return asyncio.run(execute(context.paths, source))
+    return asyncio.run(execute(context.paths, source, **registration_options(args, context)))
 
 
 def run_operation(

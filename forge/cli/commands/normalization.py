@@ -12,6 +12,7 @@ from forge.cli.commands.profiles import configure as configure_profiles
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.environment import add_database_options
 from forge.cli.monitor import add_monitor, run_inline
+from forge.cli.registration import registration_options
 from forge.cli.sorting import add_sorting
 from forge.historical.normalization.batch import blocked_execution, prepare_batch
 from forge.historical.normalization.config import ExactRecipe, NormalizationRecipe
@@ -278,7 +279,13 @@ def execute_batch(
                 context.paths, source, allow_partial=args.allow_partial, recipe=recipe
             ),
         )
-    return execute(context.paths, source, allow_partial=args.allow_partial, recipe=recipe)
+    return execute(
+        context.paths,
+        source,
+        allow_partial=args.allow_partial,
+        recipe=recipe,
+        **registration_options(args, context),
+    )
 
 
 def run_operation(
@@ -304,7 +311,11 @@ def run_operation(
                         recover
                         if Path(arguments.reference).name == "execution-intent.json"
                         else register
-                    )(context.paths, Path(arguments.reference))
+                    )(
+                        context.paths,
+                        Path(arguments.reference),
+                        **registration_options(arguments, context),
+                    )
                 )
             )
         result = finish_cli(result)
