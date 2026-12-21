@@ -69,6 +69,8 @@ only-include = [
   "__init__.py",
   "startup",
   "application",
+  "workflows",
+  "py.typed",
   "shared",
   "markets",
   "catalog",
