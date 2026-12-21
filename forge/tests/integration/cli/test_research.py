@@ -46,6 +46,9 @@ def test_interactive_launch(workspace: Path, monkeypatch: pytest.MonkeyPatch) ->
     item = project / "notebooks/exploration.ipynb"
     before = item.read_bytes()
     args = ["research", "open", "liquidity"]
+    from forge.studio import lab_install
+
+    monkeypatch.setattr(lab_install, "SHARE", workspace / "share")
     with patch("forge.lab.projects.find_spec") as installed, patch("subprocess.run") as launch:
         assert main(["--json", *args]) == 2
         installed.assert_not_called()
@@ -69,6 +72,15 @@ def test_interactive_launch(workspace: Path, monkeypatch: pytest.MonkeyPatch) ->
             cwd=project,
             check=False,
         )
+    lab_install.install(workspace / "share")
+    with patch("forge.studio.lab.open_cli", return_value=0) as managed:
+        assert main(args) == 0
+        assert managed.call_args.args[0].paths.root == workspace
+        assert managed.call_args.args[2] is None
+        assert managed.call_args.kwargs["browser"]
+        assert main([*args, "--notebook", "exploration.ipynb", "--no-browser"]) == 0
+        assert managed.call_args.args[2] == "notebooks/exploration.ipynb"
+        assert not managed.call_args.kwargs["browser"]
     assert item.read_bytes() == before
 
 

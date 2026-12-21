@@ -239,7 +239,12 @@ def _snapshots(
 def _open(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     if arguments.as_json:
         raise FinThesisError("Interactive notebook editors are incompatible with --json.")
-    if not (arguments.editor or arguments.notebook or arguments.no_browser or context.testing):
+    from forge.studio.lab_install import KERNEL, SHARE
+
+    managed = (SHARE / "kernels" / KERNEL / ".finthesis-managed").is_file()
+    if not (
+        managed or arguments.editor or arguments.notebook or arguments.no_browser or context.testing
+    ):
         projects.open_lab(context.paths, arguments.project)
         return 0
     project = projects.resolve(context.paths, arguments.project)

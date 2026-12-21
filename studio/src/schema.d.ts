@@ -719,6 +719,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sources */
+        get: operations["sources_api_v1_imports_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review */
+        post: operations["review_api_v1_imports_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_api_v1_imports_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -785,6 +836,35 @@ export interface components {
             /** Target */
             target: string;
         };
+        /** Declaration */
+        Declaration: {
+            /**
+             * Family
+             * @enum {string}
+             */
+            family: "import" | "registration";
+            /** Name */
+            name: string;
+            /** Files */
+            files: components["schemas"]["Digest"][];
+            instrument: components["schemas"]["Label"];
+            /**
+             * Content
+             * @enum {string}
+             */
+            content: "trades" | "depth";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "recording" | "purchased" | "other";
+            specifications?: components["schemas"]["HistoricalSpecs"] | null;
+            provider?: components["schemas"]["Label"] | null;
+            product?: components["schemas"]["Label"] | null;
+            provenance?: components["schemas"]["Label"] | null;
+            start?: components["schemas"]["Label"] | null;
+            end?: components["schemas"]["Label"] | null;
+        };
         /** Detail */
         Detail: {
             row: components["schemas"]["Row"];
@@ -801,6 +881,7 @@ export interface components {
             /** Reason */
             reason?: string | null;
         };
+        Digest: string;
         /** Edit */
         Edit: {
             /** Version */
@@ -856,6 +937,50 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HistoricalSpecs */
+        HistoricalSpecs: {
+            /** As Of */
+            as_of?: string | null;
+            /** Fetched At */
+            fetched_at?: string | null;
+            /** Base Asset */
+            base_asset?: string | null;
+            /** Quote Asset */
+            quote_asset?: string | null;
+            /** Settlement Asset */
+            settlement_asset?: string | null;
+            /**
+             * Quantity Type
+             * @enum {string}
+             */
+            quantity_type: "base" | "quote" | "contracts";
+            /** Contract Value */
+            contract_value?: string | null;
+            /** Contract Value Asset */
+            contract_value_asset?: string | null;
+            /** Tick Size */
+            tick_size?: number | string | null;
+            /** Qty Step */
+            qty_step?: number | string | null;
+            /** Min Qty */
+            min_qty?: number | string | null;
+            /** Max Qty */
+            max_qty?: number | string | null;
+            /** Min Notional */
+            min_notional?: number | string | null;
+            /** Min Notional Asset */
+            min_notional_asset?: string | null;
+            /** Max Notional */
+            max_notional?: number | string | null;
+            /** Max Notional Asset */
+            max_notional_asset?: string | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid To */
+            valid_to?: string | null;
+            /** Provenance */
+            provenance?: string | null;
+        };
         /** HistoryPage */
         HistoryPage: {
             /** Rows */
@@ -875,6 +1000,7 @@ export interface components {
              */
             truncated: boolean;
         };
+        Label: string;
         Name: string;
         /** NewProject */
         NewProject: {
@@ -940,6 +1066,21 @@ export interface components {
              */
             description: string;
         };
+        /** Plan */
+        Plan: {
+            /** Digest */
+            digest: string;
+            /** Text */
+            text: string;
+            /** Total Bytes */
+            total_bytes: string;
+            /** Registry */
+            registry: string;
+            /** Profile Fingerprint */
+            profile_fingerprint: string | null;
+            /** Specification Fingerprint */
+            specification_fingerprint: string | null;
+        };
         /** Preview */
         Preview: {
             /** Schema */
@@ -996,6 +1137,15 @@ export interface components {
             project: string;
             /** Additional Streams */
             additional_streams?: string[];
+        };
+        /** Recording */
+        Recording: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Size */
+            size: string;
         };
         /** Results */
         Results: {
@@ -1115,6 +1265,13 @@ export interface components {
             /** Source */
             source: string;
         };
+        /** Sources */
+        Sources: {
+            /** Recordings */
+            recordings: components["schemas"]["Recording"][];
+            /** Instruments */
+            instruments: string[];
+        };
         /** @enum {string} */
         Stage: "Raw" | "Normalized" | "Merged" | "Converted";
         /** Status */
@@ -1219,6 +1376,36 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Confirmation */
+        forge__studio__imports__Confirmation: {
+            /**
+             * Family
+             * @enum {string}
+             */
+            family: "import" | "registration";
+            /** Name */
+            name: string;
+            /** Files */
+            files: components["schemas"]["Digest"][];
+            instrument: components["schemas"]["Label"];
+            /**
+             * Content
+             * @enum {string}
+             */
+            content: "trades" | "depth";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "recording" | "purchased" | "other";
+            specifications?: components["schemas"]["HistoricalSpecs"] | null;
+            provider?: components["schemas"]["Label"] | null;
+            product?: components["schemas"]["Label"] | null;
+            provenance?: components["schemas"]["Label"] | null;
+            start?: components["schemas"]["Label"] | null;
+            end?: components["schemas"]["Label"] | null;
+            digest: components["schemas"]["Digest"];
         };
         /** Confirmation */
         forge__studio__operations__Confirmation: {
@@ -2669,6 +2856,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Results"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sources_api_v1_imports_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sources"];
+                };
+            };
+        };
+    };
+    review_api_v1_imports_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Declaration"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_v1_imports_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__imports__Confirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */
