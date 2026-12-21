@@ -1,16 +1,14 @@
-"""Verify physical merge inventories and historical instrument evidence."""
+"""Bind registered Engine inventories and historical instrument evidence."""
 
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import json
 from pathlib import Path
 from typing import Any, Literal, cast
 
 from pydantic import TypeAdapter
 
-from forge.datasets.discovery import inventory, is_staging, read_object
+from forge.datasets.discovery import is_staging
 from forge.historical.conversion.contract import Currency, Identity
 from forge.historical.conversion.recipes import PublicationSource
 from forge.historical.conversion.registry import (
@@ -19,9 +17,10 @@ from forge.historical.conversion.registry import (
     rows,
     selectable_publication,
 )
-from forge.historical.engine.managed import checksum
+from forge.historical.engine import fingerprints
+from forge.historical.engine.managed import resolve
+from forge.historical.merge import evidence as merge_evidence
 from forge.historical.merge.service import select_inputs
-from forge.historical.normalization.datasets import verify_inventory
 from forge.shared.database.connection import (
     database_connection,
     database_dsn,
@@ -123,30 +122,51 @@ def check_merge_metadata(pub: Publication) -> None:
         raise FinThesisError("Unsupported committed physical merge manifest contract.")
 
 
-def bind_publication(pub: Publication, registry: str) -> PublicationSource:
-    """Check the commit metadata without scanning or hashing primary files."""
+def publication_evidence(paths: ProjectPaths, pub: Publication) -> dict[str, Any]:
+    """Reuse Engine metadata. Older records lack an inventory pin and exact context ranks."""
+    check_merge_metadata(pub)
+    evidence = pub.evidence
+    if "registration_version" in evidence:
+        return merge_evidence.registration_evidence(evidence, pub.root)
+    recovered = merge_evidence.validate(paths, pub.root, resolve(paths, "merge"))
+    if any(
+        recovered[key] != evidence[key]
+        for key in (
+            "inventory_sha256",
+            "manifest_sha256",
+            "processing_job_sha256",
+            "resolved_job",
+            "manifest",
+        )
+    ):
+        raise FinThesisError(
+            "Recovered merge inventory differs from the original registry selection."
+        )
+    return recovered
+
+
+def bind_publication(
+    pub: Publication, registry: str, paths: ProjectPaths, *, engine_admission: bool = False
+) -> PublicationSource:
+    """Check only the original metadata pins when binding a publication by ID."""
     try:
-        check_merge_metadata(pub)
-        evidence = pub.evidence
-        metadata = {
-            "manifest.json": (evidence["manifest_sha256"], pub.manifest),
-            "merge-job.json": (evidence["processing_job_sha256"], evidence["resolved_job"]),
-        }
-        index = pub.root / "publication-checksums.json"
-        files = {entry["path"] for entry in pub.manifest["files"]}
-        if not files or index.resolve() != index or not index.is_file():
-            raise FinThesisError("Missing or unsafe committed publication metadata.")
-        index_data = index.read_bytes()
-        inventory_pins = evidence["inventory_sha256"]
-        if json.loads(index_data) != inventory_pins or not files <= inventory_pins.keys():
-            raise FinThesisError("Committed checksum index differs from registry evidence.")
-        for name, (digest, declared) in metadata.items():
-            path = pub.root / name
-            if path.resolve() != path or not path.is_file() or inventory_pins.get(name) != digest:
-                raise FinThesisError(f"Missing or unsafe committed metadata: {name}.")
-            data = path.read_bytes()
-            if hashlib.sha256(data).hexdigest() != digest or json.loads(data) != declared:
-                raise FinThesisError(f"Committed metadata differs from registry evidence: {name}.")
+        evidence = publication_evidence(paths, pub)
+        if not engine_admission:
+            try:
+                fingerprints.verify(
+                    paths,
+                    {
+                        pub.manifest_path: evidence["manifest_sha256"],
+                        pub.root / "merge-job.json": evidence["processing_job_sha256"],
+                        pub.root / "publication-checksums.json": evidence[
+                            "publication_checksums_sha256"
+                        ],
+                    },
+                )
+            except FinThesisError as error:
+                raise FinThesisError(
+                    f"Committed metadata differs from registry evidence: {error}"
+                ) from error
         job = evidence["resolved_job"]
         if (
             str(job["job_id"]) != pub.engine_id
@@ -165,7 +185,7 @@ def bind_publication(pub: Publication, registry: str) -> PublicationSource:
                 "engine_publication_id": pub.engine_id,
                 "manifest_sha256": evidence["manifest_sha256"],
                 "processing_job_sha256": evidence["processing_job_sha256"],
-                "publication_checksums_sha256": hashlib.sha256(index_data).hexdigest(),
+                "publication_checksums_sha256": evidence["publication_checksums_sha256"],
                 "interval": pub.manifest["time_range"],
             }
         )
@@ -185,7 +205,10 @@ async def resolve_binding(
     source: PublicationSource,
     *,
     check_files: bool = False,
+    paths: ProjectPaths | None = None,
+    engine_admission: bool = False,
 ) -> Publication:
+    paths = paths or ProjectPaths.resolve()
     check_source_environment(source)
     registry = await registry_id(connection)
     if str(source.registry_id) != registry:
@@ -195,9 +218,11 @@ async def resolve_binding(
         )
     pub = await selectable_publication(connection, source.registry_publication_id)
     current = (
-        await checked_binding(connection, pub, registry)
+        await checked_binding(connection, pub, registry, paths, engine_admission=engine_admission)
         if check_files
-        else await asyncio.to_thread(bind_publication, pub, registry)
+        else await asyncio.to_thread(
+            bind_publication, pub, registry, paths, engine_admission=engine_admission
+        )
     )
     if current != source:
         raise FinThesisError(
@@ -207,51 +232,37 @@ async def resolve_binding(
     return pub
 
 
-async def inspect_publication_source(paths: ProjectPaths, publication_id: int) -> PublicationSource:
+async def inspect_publication_source(
+    paths: ProjectPaths, publication_id: int, *, engine_admission: bool = False
+) -> PublicationSource:
     async with (
         database_connection(database_dsn(paths.root)) as connection,
         connection.transaction(readonly=True),
     ):
         registry = await registry_id(connection)
         pub = await selectable_publication(connection, publication_id)
-        return await checked_binding(connection, pub, registry)
+        return await checked_binding(
+            connection, pub, registry, paths, engine_admission=engine_admission
+        )
 
 
 async def checked_binding(
-    connection: Connection, pub: Publication, registry: str
+    connection: Connection,
+    pub: Publication,
+    registry: str,
+    paths: ProjectPaths | None = None,
+    *,
+    engine_admission: bool = False,
 ) -> PublicationSource:
-    source = await asyncio.to_thread(bind_publication, pub, registry)
+    paths = paths or ProjectPaths.resolve()
+    source = await asyncio.to_thread(
+        bind_publication, pub, registry, paths, engine_admission=engine_admission
+    )
     try:
         await registered_files(connection, pub)
     except (FinThesisError, KeyError, TypeError, ValueError) as error:
         raise FinThesisError(f"Cannot bind registry merge publication {pub.id}: {error}") from error
     return source
-
-
-def verify_merge_inventory(pub: Publication) -> dict[str, str]:
-    check_merge_metadata(pub)
-    root, manifest, evidence = pub.root, pub.manifest, pub.evidence
-    artifacts = (
-        "manifest.json",
-        "merge-job.json",
-        "merge-input-checksums.json",
-        "merge-partitions.json",
-        *(("merge-runtime.json",) if "merge-runtime.json" in evidence["inventory_sha256"] else ()),
-    )
-    fingerprints = verify_inventory(
-        root, manifest["files"], artifacts, require_commit_checksums=True
-    )
-    if (
-        fingerprints != evidence["inventory_sha256"]
-        or fingerprints["manifest.json"] != evidence["manifest_sha256"]
-        or fingerprints["merge-job.json"] != evidence["processing_job_sha256"]
-        or read_object(pub.manifest_path) != manifest
-        or read_object(root / "merge-job.json") != evidence["resolved_job"]
-    ):
-        raise FinThesisError(
-            "Committed merge manifest, job, or file fingerprints differ from the registry."
-        )
-    return fingerprints
 
 
 async def registered_files(
@@ -273,11 +284,6 @@ async def registered_files(
         not files
         or len(files) != len(entries)
         or {f["primary_file"] for f in files} != entries.keys()
-        or len(entries) != manifest["files_written"]
-        or sum(f["rows"] for f in entries.values()) != manifest["events_written"]
-        or manifest["trade_events"] + manifest["depth_events"] != manifest["events_written"]
-        or min(f["start_timestamp_ns"] for f in entries.values()) != manifest["start_timestamp_ns"]
-        or max(f["end_timestamp_ns"] for f in entries.values()) != manifest["end_timestamp_ns"]
     ):
         raise FinThesisError("Registry files do not cover the complete merged manifest inventory.")
     observed_members: set[tuple[str, int]] = set()
@@ -320,8 +326,8 @@ async def verify_publication(
     ):
         raise FinThesisError("Merge job disagrees with committed publication scope.")
     files, observed_members = await registered_files(connection, pub)
-    fingerprints = await asyncio.to_thread(verify_merge_inventory, pub)
-    selected = await select_inputs(paths, job=job, recovery=True)
+    committed = await asyncio.to_thread(publication_evidence, paths, pub)
+    selected = await select_inputs(paths, job=job, recovery=True, engine_admission=True)
     if [item["database_id"] for item in selected] != pub.parent_ids or [
         item["database_id"] for item in evidence["merge_inputs"]
     ] != pub.parent_ids:
@@ -359,7 +365,7 @@ async def verify_publication(
         raise FinThesisError(
             "Manifest input publications disagree with registered normalized parents."
         )
-    checksums = json.loads((pub.root / "merge-input-checksums.json").read_bytes())
+    checksums = committed["input_manifest_sha256"]
     expected_checksums: list[str] = []
     for item in inputs:
         engine = str(item["dataset_id"])
@@ -369,9 +375,7 @@ async def verify_publication(
         if (
             item["dataset_path"] != str(root)
             or item["manifest_version"] != ev["manifest"]["protocol_version"]
-            or read_object(root / "manifest.json") != ev["manifest"]
-            or checksum(root / "processing-job.json") != ev["processing_job_sha256"]
-            or read_object(root / "processing-job.json") != ev["resolved_job"]
+            or item["dataset_id"] != int(ev["engine_dataset_id"])
         ):
             raise FinThesisError(
                 f"Committed normalized parent {engine} disagrees with registry evidence."
@@ -452,39 +456,12 @@ async def verify_publication(
             old_lo, old_hi = observed_bounds.get(key, (lo, hi))
             observed_bounds[key] = min(lo, old_lo), max(hi, old_hi)
 
-    registry = {
-        pub.root / file["primary_file"]: {
-            "primary_file": file["primary_file"],
-            "engine_dataset_id": pub.engine_id,
-            "summary": file["summary"],
-            "status": file["status"],
-        }
-        for file in files
-    }
-    datasets, issues = await asyncio.to_thread(inventory, pub.root, registry=registry)
-    if len(datasets) != len(files) or issues:
-        raise FinThesisError(
-            "Physical merge inventory disagrees with registered evidence. "
-            + "; ".join(issue.message for issue in issues)
-        )
-    if manifest["physical_schema_version"] == 2:
-        by_path = {pub.root / file["primary_file"]: file for file in files}
-        for dataset in datasets:
-            if by_path[dataset.path]["summary"]["membership_scope"] != "file" and any(
-                stream.exact_rows != stream.reconstruction_rows for stream in dataset.streams_by_key
-            ):
-                raise FinThesisError("Registry omits market membership for a physical merge file.")
-    if manifest.get("reconstruction_events", 0) != sum(
-        stream.reconstruction_rows or 0 for dataset in datasets for stream in dataset.streams_by_key
-    ):
-        raise FinThesisError(
-            "Physical reconstruction count disagrees with committed merge manifest."
-        )
+    # Reconstruction-only streams are absent from ordinary membership summaries.
+    # Preserve the Engine's exact context ranks without rereading the timeline.
     ranks = {
-        stream.identity["stream_rank"]
-        for dataset in datasets
-        for stream in dataset.streams_by_key
-        if stream.identity
+        rank
+        for summary in committed["file_summaries"]
+        for rank in summary["reconstruction_stream_ranks"]
     } | {rank for _, rank in observed_members}
     return {
         "registry_publication_id": pub.id,
@@ -492,7 +469,8 @@ async def verify_publication(
         "registered_file_dataset_ids": [file["id"] for file in files],
         "root": str(pub.root),
         "manifest_path": str(pub.manifest_path),
-        "fingerprints": fingerprints,
+        "fingerprints": committed["inventory_sha256"],
+        "publication_checksums_sha256": committed["publication_checksums_sha256"],
         "instrument_namespace": pub.namespace,
         "source_instrument_namespace": parent_rows[0]["instrument_namespace"],
         "requested_interval": manifest["time_range"],

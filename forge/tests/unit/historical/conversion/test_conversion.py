@@ -31,7 +31,7 @@ from forge.historical.conversion.contract import (
     Resources,
     build_job,
 )
-from forge.historical.conversion.evidence import stream_metadata, verify_merge_inventory
+from forge.historical.conversion.evidence import stream_metadata
 from forge.historical.conversion.planning import references
 from forge.historical.engine.managed import checksum, plan, select
 from forge.historical.normalization.config import NormalizationRecipe
@@ -349,6 +349,7 @@ def write_trade_publication(publication: dict[str, Any]) -> None:
         for name in ("manifest.json", "merge-input-checksums.json", relative)
     }
     (root / "publication-checksums.json").write_text(json.dumps(publication["fingerprints"]))
+    publication["publication_checksums_sha256"] = checksum(root / "publication-checksums.json")
 
 
 def test_explicit_trade_reference_selection(paths: ProjectPaths) -> None:
@@ -536,65 +537,6 @@ def test_whole_scope_and_competing_publications(paths: ProjectPaths) -> None:
     assert not discovery.competing(pub, separate)
 
 
-def test_complete_merge_manifest_and_fingerprints(paths: ProjectPaths) -> None:
-    root = paths.datasets_dir / "merged" / ENGINE_ID
-    root.mkdir(parents=True)
-    pa, pq = arrow_modules()
-    files: list[dict[str, Any]] = []
-    for index in range(2):
-        relative = f"timeline/partition-{index:06}/part-000000.parquet"
-        path = root / relative
-        path.parent.mkdir(parents=True)
-        pq.write_table(
-            pa.table({"event_timestamp_ns": pa.array([START + index], type=pa.int64())}), path
-        )
-        files.append({"path": relative, "size_bytes": path.stat().st_size})
-    document = {
-        "job_id": int(ENGINE_ID),
-        "protocol_version": 1,
-        "physical_schema_version": 2,
-        "mode": "combined",
-        "timeline_ordering": "causal",
-        "files": files,
-    }
-    job = {"job_id": int(ENGINE_ID), "operation": "merge"}
-    artifacts: tuple[tuple[str, object], ...] = (
-        ("manifest.json", document),
-        ("merge-job.json", job),
-        ("merge-input-checksums.json", []),
-        ("merge-partitions.json", []),
-    )
-    for name, content in artifacts:
-        (root / name).write_text(json.dumps(content))
-    hashes = {
-        str(path.relative_to(root)): checksum(path) for path in root.rglob("*") if path.is_file()
-    }
-    (root / "publication-checksums.json").write_text(json.dumps(hashes))
-    entry = registry.Publication(
-        60,
-        ENGINE_ID,
-        "n",
-        root,
-        root / "manifest.json",
-        {
-            "manifest": document,
-            "path": str(root),
-            "instrument_namespace": "n",
-            "content_type": "combined",
-            "engine_dataset_id": ENGINE_ID,
-            "manifest_path": str(root / "manifest.json"),
-            "resolved_job": job,
-            "inventory_sha256": hashes,
-            "manifest_sha256": hashes["manifest.json"],
-            "processing_job_sha256": hashes["merge-job.json"],
-        },
-    )
-    assert verify_merge_inventory(entry) == hashes
-    (root / files[1]["path"]).write_bytes(b"changed")
-    with pytest.raises(FinThesisError, match="inventory"):
-        verify_merge_inventory(entry)
-
-
 def test_managed_convert_target_is_explicit(paths: ProjectPaths) -> None:
     assert "convert" not in {target.name for target in select(None)}
     target = select("convert")[0]
@@ -741,13 +683,19 @@ async def test_collection_submits_original_single_job_bytes(
     observed: list[bytes] = []
 
     def supervise(argv: list[str], *_args: object) -> tuple[int, bool]:
-        assert argv[1:] == ["--job", argv[2], "--run"]
+        assert argv[1:] == [
+            "--job",
+            argv[2],
+            "--run",
+            "--registration-result",
+            str(Path(argv[2]).with_name("engine-index.json")),
+        ]
         document = Path(argv[argv.index("--job") + 1]).read_bytes()
         Job.model_validate_json(document)
         observed.append(document)
         return 0, False
 
-    def output(job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
+    def output(_path: Path, job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
         assert job.input_merge == pinned["root"]
         return {
             "manifest": str(Path(job.output.dataset_path) / "manifest.json"),
@@ -756,7 +704,15 @@ async def test_collection_submits_original_single_job_bytes(
         }
 
     monkeypatch.setattr(execution, "run_process", supervise)
-    monkeypatch.setattr(execution, "verify_output", output)
+
+    async def verify(
+        _binary: Path, path: Path, job: Job, pinned: dict[str, Any], *, legacy: bool
+    ) -> dict[str, Any]:
+        assert not legacy
+        return output(path, job, pinned)
+
+    monkeypatch.setattr(execution, "read_evidence", output)
+    monkeypatch.setattr(execution, "verify_retained", verify)
     result = await execution.execute(paths, Path(report["job_path"]))
     assert result["status"] == "complete" and observed == submitted
     repeated = await execution.execute(paths, Path(report["job_path"]))
@@ -780,6 +736,32 @@ async def test_collection_submits_original_single_job_bytes(
     assert partial["status"] == "blocked" and observed == submitted
     assert [job["status"] for job in partial["jobs"]] == ["complete", "blocked"]
     assert partial["jobs"][0]["disposition"] == "reused"
+
+    ready.clear()
+    with monkeypatch.context() as cancelled:
+        cancelled.setattr(
+            execution.WorkIndex, "complete", AsyncMock(side_effect=asyncio.CancelledError)
+        )
+        interrupted = await execution.execute(paths, Path(report["job_path"]))
+        assert interrupted["status"] == "interrupted"
+        item = interrupted["jobs"][0]
+        assert item["execution"] == "complete" and item["verification"] == "verified"
+        assert item["indexing"] == "uncertain" and item["registration"] == "not_available"
+
+    original_write = execution.write_job
+
+    def fail_final(path: Path, obj: dict[str, Any], *, replace_existing: bool = False) -> None:
+        if replace_existing:
+            raise OSError("Unwritable receipt")
+        original_write(path, obj)
+
+    with monkeypatch.context() as failed:
+        failed.setattr(execution, "write_job", fail_final)
+        result = await execution.execute(paths, Path(report["job_path"]))
+        assert result["status"] == "failed"
+        item = result["jobs"][0]
+        assert item["receipt_persistence"] == "failed"
+        assert item["indexing"] == "complete" and item["work_key"] in ready
 
     job_path = Path(report["jobs"][0]["path"])
     await asyncio.to_thread(job_path.write_bytes, submitted[0] + b" ")
@@ -960,7 +942,12 @@ def test_forge_prepared_job_runs_in_real_engine(
     result = asyncio.run(execution.execute(paths, first_path))
     assert result["status"] == "complete", result
     assert output.is_dir()
-    assert result["jobs"][0]["argv"][1::2] == ["--job", "--run"]
+    assert result["jobs"][0]["argv"][1:5] == [
+        "--job",
+        result["jobs"][0]["submission"]["path"],
+        "--run",
+        "--registration-result",
+    ]
     assert result["jobs"][0]["publication"]["events"] == 1
     from io import StringIO
 
@@ -987,14 +974,81 @@ def test_forge_prepared_job_runs_in_real_engine(
     original = execution.run_process
     launch = AsyncMock(side_effect=AssertionError("The materializing process must be skipped."))
     monkeypatch.setattr(execution, "run_process", launch)
-    repeated = asyncio.run(execution.execute(paths, Path(second["jobs"][0]["path"])))
+    from forge.datasets.converted import manifest_evidence
+
+    original_open = Path.open
+
+    def guard(path: Path, *args: Any, **kwargs: Any) -> Any:
+        assert not path.is_relative_to(output) and path.suffix != ".parquet"
+        return cast(Any, original_open)(path, *args, **kwargs)
+
+    with monkeypatch.context() as watched:
+        watched.setattr(Path, "open", guard)
+        repeated = asyncio.run(execution.execute(paths, Path(second["jobs"][0]["path"])))
+        assert manifest_evidence(result["jobs"][0])[1]["job_id"] == first_job.job_id
     assert repeated["disposition"] == "reused"
     assert repeated["jobs"][0]["publication"] == result["jobs"][0]["publication"]
     assert not Path(second_job.output.dataset_path).exists()
     launch.assert_not_called()
+
+    if kind == "merge":
+        indexed = result["jobs"][0]
+        proof = json.loads(Path(indexed["engine_index_path"]).read_text())
+        response = workspace / "proof.json"
+        with pytest.raises(FinThesisError, match="Missing"):
+            execution.read_evidence(response, first_job, indexed["input"])
+        for change in (
+            {"verified": False},
+            {"job_id": -1},
+            {"schema_version": 2},
+            {"registration_version": True},
+        ):
+            response.write_text(json.dumps({**proof, **change}))
+            with pytest.raises(FinThesisError):
+                execution.read_evidence(response, first_job, indexed["input"])
+        sidecar = output / "publication-checksums.json"
+        original_pins = sidecar.read_bytes()
+        sidecar.unlink()
+        with pytest.raises(FinThesisError, match="verification failed"):
+            asyncio.run(execution.verify_reused_conversion(binary, indexed["input"], indexed))
+        legacy = dict(indexed)
+        legacy.pop("engine_index_version")
+        with pytest.raises(FinThesisError, match="index version"):
+            asyncio.run(execution.verify_reused_conversion(binary, indexed["input"], legacy))
+        legacy["argv"] = legacy["argv"][:4]
+        saved = json.loads(json.dumps(indexed["publication"]))
+        saved["fingerprints"].pop("publication-checksums.json")
+        legacy["publication"] = saved
+        assert (
+            asyncio.run(execution.verify_reused_conversion(binary, indexed["input"], legacy))
+            == saved
+        )
+        sidecar.write_bytes(original_pins)
+        parquet = next(output.rglob("*.parquet"))
+        data = parquet.read_bytes()
+        parquet.write_bytes(data[:4] + bytes([data[4] ^ 1]) + data[5:])
+        with pytest.raises(FinThesisError, match="verification failed"):
+            asyncio.run(execution.verify_reused_conversion(binary, indexed["input"], indexed))
+
     monkeypatch.setattr(execution, "run_process", original)
     ready.clear()
     monkeypatch.setattr(execution.WorkIndex, "release", AsyncMock())
+
+    if kind == "merge" and (old := os.environ.get("FINTHESIS_TEST_LEGACY_CONVERT_BINARY")):
+        executable = Path(old).resolve(strict=True)
+        assert not execution.supports_evidence(executable)
+        frozen = asyncio.run(
+            service.prepare(paths, recipe, executable=executable, for_execution=True)
+        )
+        old_result = asyncio.run(
+            execution.execute(paths, Path(frozen["jobs"][0]["path"]), executable=executable)
+        )
+        assert old_result["status"] == "complete", old_result
+        old_job = old_result["jobs"][0]
+        assert "--registration-result" not in old_job["argv"]
+        assert old_job["verification"] == "verified"
+        assert old_job["publication"]["manifest_document"]["job_id"] == old_job["job_id"]
+        ready.clear()
 
     manifest = Path(source["root"]) / "manifest.json"
     manifest.write_text(manifest.read_text() + " ")
@@ -1351,7 +1405,9 @@ def test_publication_preparation_keeps_standalone_job_and_work_key(
     )
     with database_environment(testing=True):
         executed = asyncio.run(execution.execute(paths, Path(via_publication["job_path"])))
-    recheck.assert_awaited_once_with(connection, binding, check_files=True)
+    recheck.assert_awaited_once_with(
+        connection, binding, check_files=True, paths=paths, engine_admission=True
+    )
     assert executed["disposition"] == "reused"
     assert executed["jobs"][0]["engine_execution_skipped"]
     assert not (paths.datasets_dir / "converted").exists()
@@ -1402,7 +1458,7 @@ async def test_publication_discovery_requires_normalized_parent_verification(
     verify = AsyncMock(return_value=source)
     monkeypatch.setattr(discovery, "verify_publication", verify)
     result = await discovery.discover(paths, recipe, declaration)
-    resolve.assert_awaited_once_with(connection, binding)
+    resolve.assert_awaited_once_with(connection, binding, paths=paths, engine_admission=True)
     select_parents.assert_awaited_once_with(connection, record)
     verify.assert_awaited_once_with(connection, paths, record, parent_rows)
     assert result["sources"][0]["lineage"] == {"selection": "bound_registry_publication"}

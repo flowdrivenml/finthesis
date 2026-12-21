@@ -7,30 +7,28 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
 from pydantic import ValidationError
 
-from forge.datasets.discovery import read_object
-from forge.datasets.parquet import footer
-from forge.historical.conversion.contract import Conversion, Job
+from forge.historical.conversion.contract import Job
 from forge.historical.conversion.evidence import (
     check_source_environment,
     resolve_binding,
 )
+from forge.historical.conversion.index import read_evidence, verify_retained
 from forge.historical.conversion.planning import output_available
 from forge.historical.conversion.service import (
     collection_publication_source,
     file_pin,
     retained_collection,
-    validate_prepared_job,
 )
 from forge.historical.engine.managed import checksum, resolve
 from forge.historical.engine.process import (
     EngineOutcomeUnknown,
     Lifecycle,
-    check,
     joined_io,
     supervise,
 )
@@ -66,105 +64,21 @@ def read_pin(
     return path, data
 
 
-def verify_output(job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
-    output = Path(job.output.dataset_path)
-    if output.resolve() != output or output.with_suffix(".staging").exists():
-        raise FinThesisError("Converter did not commit an unaliased output directory.")
-    manifest_path = output / "manifest.json"
-    manifest = read_object(manifest_path)
-    receipt = read_object(output / "execution.json")
-    effective = read_object(output / "conversion-runtime.json")
-    if Job.model_validate(effective["job"]) != job or effective["runtime"] != {
-        "workers": job.resources.workers,
-        "parquet": job.parquet.model_dump(),
-    }:
-        raise FinThesisError("Effective conversion job or runtime differs from the submission.")
-    stats, out, integrity = (manifest[key] for key in ("statistics", "output", "integrity"))
-    if (
-        (manifest["protocol_version"], manifest["conversion_schema_version"], receipt["version"])
-        != (1, 1, 1)
-        or manifest["job_id"] != job.job_id
-        or receipt["job_id"] != job.job_id
-        or manifest["input"]
-        != {
-            "dataset_path": job.input_merge,
-            "merge_job_id": int(pinned["engine_publication_id"]),
-            "events": pinned["events"],
-        }
-        or Conversion.model_validate(manifest["conversion"]) != job.conversion
-        or integrity["status"] != "pass"
-        or not integrity["conversion_validation"]
-        or not integrity["source_preservation"]
-        or integrity["source_events_compared"] != pinned["events"]
-        or out["content_type"] != pinned["mode"]
-        or receipt["events_read"] != pinned["events"]
-        or stats["events_written"] != pinned["events"]
-        or receipt["events_written"] != stats["events_written"]
-        or receipt["files_written"] != out["files_written"]
-        or receipt["row_groups_written"] != out["row_groups"]
-        or receipt["reference_updates"] != stats["reference_updates"]
-        or any(
-            receipt[f"{name}_events"] != stats[name]
-            for name in ("identity", "converted", "unavailable")
-        )
-        or receipt.get("skipped_events", 0) != stats.get("skipped", 0)
-    ):
-        raise FinThesisError(
-            "Converted manifest and execution receipt disagree with the submitted job."
-        )
-    fingerprints = {
-        "manifest.json": checksum(manifest_path),
-        "execution.json": checksum(output / "execution.json"),
-        "conversion-runtime.json": checksum(output / "conversion-runtime.json"),
-    }
-    total_rows = total_groups = 0
-    partitions: set[str] = set()
-    for entry in out["files"]:
-        relative = Path(entry["path"])
-        path = output / relative
-        if (
-            relative.is_absolute()
-            or ".." in relative.parts
-            or path.resolve() != path
-            or str(relative) in fingerprints
-            or path.suffix != ".parquet"
-        ):
-            raise FinThesisError("Invalid primary path in converted manifest.")
-        partitions.add(relative.parts[0])
-        physical = footer(path)
-        if (physical.size, physical.metadata.num_rows, physical.metadata.num_row_groups) != (
-            entry["size_bytes"],
-            entry["rows"],
-            entry["row_groups"],
-        ):
-            raise FinThesisError("Converted primary file disagrees with its manifest.")
-        fingerprints[str(relative)] = checksum(path)
-        total_rows += entry["rows"]
-        total_groups += entry["row_groups"]
-    if (len(out["files"]), total_rows, total_groups) != (
-        out["files_written"],
-        stats["events_written"],
-        out["row_groups"],
-    ):
-        raise FinThesisError("Converted output file totals disagree.")
-    return {
-        "manifest": str(manifest_path),
-        "fingerprints": fingerprints,
-        "events": total_rows,
-        "statistics": stats,
-        "output": {key: value for key, value in out.items() if key != "files"},
-        "size_bytes": sum(entry["size_bytes"] for entry in out["files"]),
-        "events_read": receipt["events_read"],
-        **(
-            {"materialized_partitions": len(partitions)}
-            if partitions
-            and all(
-                folder.startswith("partition-") and folder.removeprefix("partition-").isdigit()
-                for folder in partitions
-            )
-            else {}
-        ),
-    }
+def supports_evidence(executable: Path) -> bool:
+    """Pre-upgrade pipeline attempts retain the original converter executable."""
+    command = subprocess.run(
+        [str(executable), "--help"], check=True, capture_output=True, timeout=15
+    )
+    return b"--registration-result" in command.stdout
+
+
+def legacy_index(receipt: dict[str, Any]) -> bool:
+    version = receipt.get("engine_index_version")
+    if version is None and "--registration-result" not in receipt.get("argv", []):
+        return True
+    if type(version) is not int or version != 1:
+        raise FinThesisError("Missing or unsupported Engine conversion index version.")
+    return False
 
 
 async def verify_reused_conversion(
@@ -172,14 +86,15 @@ async def verify_reused_conversion(
     pinned: dict[str, Any],
     previous: dict[str, Any],
 ) -> dict[str, Any]:
-    _, previous_submission = read_pin(
+    submission, previous_submission = read_pin(
         previous["submission"],
         Path(previous["result_path"]).parent,
         expected="submitted-job.json",
     )
-    await joined_io(validate_prepared_job, binary, Path(previous["submission"]["path"]))
     canonical = Job.model_validate_json(previous_submission)
-    publication = await joined_io(verify_output, canonical, pinned)
+    publication = await verify_retained(
+        binary, submission, canonical, pinned, legacy=legacy_index(previous)
+    )
     saved = previous["publication"]
     if any(saved[key] != publication[key] for key in ("manifest", "fingerprints", "events")) or any(
         publication.get(key) != value for key, value in saved.items()
@@ -218,7 +133,9 @@ async def execute(
     direct = collection_publication_source(document)
     if direct is not None:
         check_source_environment(direct)
+    resolving = perf_counter()
     require_registry(document, await selected_registry_id(paths.root))
+    registry_seconds = perf_counter() - resolving
     result = {
         "status": "blocked",
         "environment": document["environment"],
@@ -296,7 +213,9 @@ async def execute(
                 database_connection(database_dsn(paths.root)) as connection,
                 connection.transaction(readonly=True),
             ):
-                publication = await resolve_binding(connection, direct, check_files=True)
+                publication = await resolve_binding(
+                    connection, direct, check_files=True, paths=paths, engine_admission=True
+                )
         if len(prepared) != 1 or any(
             pinned["registry_publication_id"] != publication.id
             or job.input_merge != str(publication.root)
@@ -311,9 +230,13 @@ async def execute(
     binary = executable or resolve(paths, "convert")
     if pins["executable"] != {"path": str(binary), "sha256": checksum(binary)}:
         raise FinThesisError("Managed converter changed since preparation. Prepare again.")
+    legacy = bool(executable and not await joined_io(supports_evidence, executable))
+    current = resolve(paths, "convert") if legacy else binary
     completed: list[dict[str, Any]] = []
     resolutions = {entry["job_id"]: entry.get("reference_resolution") for entry in entries}
+    recovered: dict[str, dict[str, Any]] = {}
     for job, submitted, pinned in prepared:
+        recovered.clear()
         resolution = resolutions[job.job_id]
         resolution_fields = {"reference_resolution": resolution} if resolution else {}
         directory = paths.runs_dir / f"convert-execute-{uuid4().hex}"
@@ -342,26 +265,38 @@ async def execute(
             if (
                 convert_key(
                     document["registry_id"],
-                    checksum(recovered_binary),
+                    retained["executable_sha256"],
                     canonical.model_dump(mode="json"),
                 )
                 != work_key
             ):
                 raise FinThesisError("Retained conversion job disagrees with work key.")
-            await joined_io(validate_prepared_job, recovered_binary, submission)
-            publication = await joined_io(verify_output, canonical, retained["input"])
+            if legacy_index(retained) != legacy:
+                raise FinThesisError("Retained conversion protocol differs from its executable.")
+            lifecycle("verify")
+            publication = await verify_retained(
+                current,
+                submission,
+                canonical,
+                retained["input"],
+                legacy=legacy,
+            )
             retained.update(
                 status="complete",
                 execution="complete",
                 compatibility="validated",
                 disposition="recovered",
                 publication=publication,
+                verification="verified",
+                indexing="complete",
             )
             recovery_path = intent.with_name("publication-recovery.json")
             retained["result_path"] = str(recovery_path)
-            write_job(recovery_path, retained)
+            lifecycle("index")
             original = WorkIndex(paths.root, document["registry_id"], "convert", owner)
             await original.complete(work_key, retained, recovery=True)
+            write_job(recovery_path, retained, replace_existing=True)
+            recovered[owner] = retained
 
         try:
             await index.recover_committed([key], recover_candidate)
@@ -374,9 +309,14 @@ async def execute(
                 }
             )
             if key in existing:
-                _, _, previous = existing[key]
+                owner, _, previous = existing[key]
                 assert previous is not None
-                publication = await verify_reused_conversion(binary, pinned, previous)
+                if recovered.get(owner) == previous and previous["input"] == pinned:
+                    publication = previous["publication"]
+                else:
+                    publication = await verify_reused_conversion(current, pinned, previous)
+                if resolution and resolution.get("validation") == "deferred":
+                    resolution["validation"] = "verified_reused_output"
                 receipt = {
                     **previous,
                     **resolution_fields,
@@ -417,8 +357,19 @@ async def execute(
         submission.write_bytes(submitted)
         sync_submission(submission)
         argv = [str(executable), "--job", str(submission), "--run"]
+        evidence_path = directory / "engine-index.json"
+        if not legacy:
+            argv.extend(["--registration-result", str(evidence_path)])
+        timings = {"registry_resolution": registry_seconds}
         receipt: dict[str, Any] = {
             **resolution_fields,
+            **(
+                {"engine_index_version": 1, "engine_index_path": str(evidence_path)}
+                if not legacy
+                else {}
+            ),
+            "durations_seconds": timings,
+            "indexing": "not_started",
             "status": "blocked",
             "work_key": key,
             "registry_id": document["registry_id"],
@@ -440,28 +391,14 @@ async def execute(
             output_available(Path(job.output.dataset_path))
             if checksum(submission) != receipt["submission"]["sha256"]:
                 raise FinThesisError("Local submitted job changed before execution.")
-            lifecycle("validate")
-            if embedded:
-                validation = await check(
-                    [str(executable), "--job", str(submission), "--validate"],
-                    paths.root,
-                    directory,
-                    "validation",
-                )
-                if validation.returncode:
-                    raise FinThesisError(validation.stdout)
-                receipt["validation_output"] = validation.stdout
-            else:
-                receipt["validation_output"] = await joined_io(
-                    validate_prepared_job, executable, submission
-                )
-            receipt["compatibility"] = "validated"
             receipt.update(status="failed", execution="running")
             lifecycle("execute")
+            started = perf_counter()
             if embedded:
                 code, interrupted = await supervise(argv, paths.root, directory)
             else:
                 code, interrupted = run_process(argv, paths.root, directory)
+            timings["engine_execution"] = perf_counter() - started
             receipt.update(
                 exit_code=code,
                 execution="interrupted" if interrupted else "failed" if code else "complete",
@@ -469,9 +406,25 @@ async def execute(
             if interrupted:
                 receipt.update(status="interrupted")
             elif not code:
-                lifecycle("verify")
-                publication = await joined_io(verify_output, job, pinned)
+                lifecycle("engine_evidence")
+                started = perf_counter()
+                receipt.update(
+                    compatibility="validated", publication_committed=True, indexing="preparing"
+                )
+                publication = (
+                    await verify_retained(current, submission, job, pinned, legacy=True)
+                    if legacy
+                    else await joined_io(read_evidence, evidence_path, job, pinned)
+                )
+                timings["engine_evidence"] = perf_counter() - started
+                if resolution:
+                    resolution["validation"] = "passed"
                 receipt.update(status="complete", verification="verified", publication=publication)
+            elif code == 3 and not legacy:
+                reason = (directory / "engine-stderr.log").read_text(errors="replace")[-2000:]
+                if resolution:
+                    resolution["validation"] = "failed"
+                receipt.update(status="blocked", execution="not_started", error=reason)
             else:
                 receipt["error"] = (
                     "Converter returned a nonzero exit code. Inspect retained engine logs."
@@ -479,7 +432,9 @@ async def execute(
         except EngineOutcomeUnknown:
             raise
         except (KeyboardInterrupt, asyncio.CancelledError):
-            receipt.update(status="interrupted", execution="interrupted")
+            receipt.update(status="interrupted")
+            if receipt["execution"] != "complete":
+                receipt["execution"] = "interrupted"
         except (
             FinThesisError,
             OSError,
@@ -489,18 +444,42 @@ async def execute(
             subprocess.TimeoutExpired,
         ) as error:
             receipt["error"] = str(error)
-        write_job(directory / "execution-result.json", receipt)
         if receipt["status"] == "complete":
+            lifecycle("index")
+            receipt["indexing"] = "registering"
+            started = perf_counter()
             try:
+                write_job(result_path, {**receipt, "status": "indexing"})
+                timings["pre_index_receipt"] = perf_counter() - started
+                started = perf_counter()
                 await index.complete(key, {**receipt, "indexing": "complete"})
-            except (FinThesisError, OSError) as error:
-                receipt.update(status="failed", indexing="failed", error=str(error))
-                write_job(directory / "execution-result.json", receipt, replace_existing=True)
-            else:
                 receipt["indexing"] = "complete"
-                write_job(directory / "execution-result.json", receipt, replace_existing=True)
+            except (FinThesisError, OSError, KeyboardInterrupt, asyncio.CancelledError) as error:
+                interrupted = isinstance(error, (KeyboardInterrupt, asyncio.CancelledError))
+                receipt.update(
+                    status="interrupted" if interrupted else "failed",
+                    indexing="uncertain",
+                    error=str(error) or "Conversion indexing interrupted.",
+                )
+                try:
+                    record = (await index.peek([key])).get(key)
+                    if record and record[0] == directory.name:
+                        receipt["indexing"] = "complete" if record[2] else "pending_recovery"
+                except (OSError, FinThesisError):
+                    pass
+            timings["sqlite_index"] = perf_counter() - started
         elif not await joined_io(output_present, Path(job.output.dataset_path)):
             await index.release([key])
+        else:
+            receipt.update(indexing="pending_recovery")
+        try:
+            lifecycle("persist_receipt")
+            started = perf_counter()
+            write_job(result_path, receipt, replace_existing=True)
+            timings["receipt_persistence"] = perf_counter() - started
+            receipt["receipt_persistence"] = "complete"
+        except OSError as error:
+            receipt.update(status="failed", receipt_persistence="failed", error=str(error))
         completed.append(receipt)
         if receipt["status"] != "complete":
             break

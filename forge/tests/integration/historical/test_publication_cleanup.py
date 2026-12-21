@@ -561,6 +561,7 @@ async def test_explicit_deletion_keeps_non_equivalent_survivor_and_resumes(
         assert repeated["physical_files_removed"] == 0
 
 
+@pytest.mark.usefixtures("engine_fingerprints")
 async def test_explicit_indexed_conversion_has_no_registry_publication_id(tmp_path: Path) -> None:
     from forge.shared.database.migrations import migrate_database
 

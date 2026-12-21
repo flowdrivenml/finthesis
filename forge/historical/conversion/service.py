@@ -152,10 +152,6 @@ def load_runtime(source: Path, data: bytes) -> ConversionRuntime:
 
 
 def prepared_binding(publication: dict[str, Any]) -> PublicationBinding:
-    root = Path(publication["root"])
-    index = (root / "publication-checksums.json").read_bytes()
-    if json.loads(index) != publication["fingerprints"]:
-        raise FinThesisError(f"Publication checksum inventory changed at {root}.")
     fields = (
         "stream_id",
         "stream_rank",
@@ -170,7 +166,7 @@ def prepared_binding(publication: dict[str, Any]) -> PublicationBinding:
         {
             "merge_job_id": int(publication["engine_publication_id"]),
             "manifest_sha256": publication["fingerprints"]["manifest.json"],
-            "publication_checksums_sha256": hashlib.sha256(index).hexdigest(),
+            "publication_checksums_sha256": publication["publication_checksums_sha256"],
             "normalized_inputs": [
                 {
                     "dataset_id": int(item["engine_publication_id"]),
@@ -380,7 +376,8 @@ async def prepare(
                                 attempt=owner,
                             )
                         else:
-                            await verify_reused_conversion(binary, publication, previous)
+                            verifier = resolve(paths, "convert") if executable else binary
+                            await verify_reused_conversion(verifier, publication, previous)
                             states[str(job.job_id)].update(
                                 status="would_reuse", path=previous["publication"]["manifest"]
                             )

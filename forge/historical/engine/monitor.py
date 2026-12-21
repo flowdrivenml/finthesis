@@ -342,7 +342,15 @@ def environment(argv: list[str], root: Path, directory: Path, *, execute: bool) 
         stage = "normalize"
     elif name == "finthesis-merge" and argv[1] == "--job" and "--result-file" in argv:
         stage = "merge"
-    elif name == "finthesis-convert" and argv[1] == "--job" and argv[3:] == ["--run"]:
+    elif (
+        name == "finthesis-convert"
+        and argv[1] == "--job"
+        and (
+            argv[3:] == ["--run"]
+            or len(argv) == 6
+            and argv[3:5] == ["--run", "--registration-result"]
+        )
+    ):
         stage = "convert"
     else:
         return env

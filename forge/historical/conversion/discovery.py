@@ -373,7 +373,7 @@ async def discover(
         connection.transaction(readonly=True),
     ):
         found = (
-            [await resolve_binding(connection, direct)]
+            [await resolve_binding(connection, direct, paths=paths, engine_admission=True)]
             if direct
             else await publications(
                 connection,

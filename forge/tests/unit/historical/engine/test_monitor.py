@@ -99,6 +99,7 @@ async def test_runtime_channel_only(paths: ProjectPaths, terminal: str) -> None:
             ("normalize", ["--batch", "job", "--result-file", "result"]),
             ("merge", ["--job", "job", "--result-file", "result"]),
             ("convert", ["--job", "job", "--run"]),
+            ("convert", ["--job", "job", "--run", "--registration-result", "result"]),
         ]:
             binary = operation / f"finthesis-{stage}"
             script(binary, 'import os\nprint(os.environ.get("FINTHESIS_MONITOR_DIR","none"))')

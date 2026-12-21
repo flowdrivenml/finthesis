@@ -10,6 +10,7 @@ import pytest
 from forge.historical.conversion import recipes, registry
 from forge.historical.conversion.evidence import checked_binding, resolve_binding
 from forge.historical.engine.managed import checksum
+from forge.shared.compatibility import MERGE_IDENTITY
 from forge.shared.database.connection import database_environment, registry_id
 from forge.shared.database.sqlite import json_text
 from forge.shared.errors import FinThesisError
@@ -18,6 +19,7 @@ from forge.shared.paths import ProjectPaths
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
 
+@pytest.mark.usefixtures("engine_fingerprints")
 @pytest.mark.asyncio
 async def test_exact_publication_binding_and_eligibility(
     database: registry.Connection, tmp_path: Path
@@ -60,8 +62,14 @@ async def test_exact_publication_binding_and_eligibility(
     job_path.write_text(json.dumps(job))
     inventory = {file.name: checksum(file) for file in (manifest_path, job_path, primary)}
     (root / "publication-checksums.json").write_text(json.dumps(inventory))
-    namespace = uuid4().hex
+    namespace = MERGE_IDENTITY
     evidence: dict[str, Any] = {
+        "registration_version": 1,
+        "schema_version": 1,
+        "verified": True,
+        "operation": "merge",
+        "publication_checksums_sha256": checksum(root / "publication-checksums.json"),
+        "file_summaries": [entry],
         "file_memberships": {primary.name: []},
         "manifest": manifest,
         "path": str(root),
@@ -172,3 +180,72 @@ async def test_exact_publication_binding_and_eligibility(
     )
     with pytest.raises(FinThesisError, match="superseded, retired"):
         await resolve_binding(database, binding)
+
+
+@pytest.mark.usefixtures("engine_fingerprints")
+def test_complete_merge_manifest_and_fingerprints(tmp_path: Path) -> None:
+    from forge.datasets.parquet import arrow_modules
+    from forge.historical.conversion.evidence import check_merge_metadata
+    from forge.historical.engine.fingerprints import verify
+
+    paths = ProjectPaths(tmp_path, tmp_path / "data")
+    engine_id = "2079541492669036549"
+    start = 1_793_059_200_000_000_000
+    root = paths.datasets_dir / "merged" / engine_id
+    root.mkdir(parents=True)
+    pa, pq = arrow_modules()
+    files: list[dict[str, Any]] = []
+    for index in range(2):
+        relative = f"timeline/partition-{index:06}/part-000000.parquet"
+        path = root / relative
+        path.parent.mkdir(parents=True)
+        pq.write_table(
+            pa.table({"event_timestamp_ns": pa.array([start + index], type=pa.int64())}), path
+        )
+        files.append({"path": relative, "size_bytes": path.stat().st_size})
+    document = {
+        "job_id": int(engine_id),
+        "protocol_version": 1,
+        "physical_schema_version": 2,
+        "mode": "combined",
+        "timeline_ordering": "causal",
+        "files": files,
+    }
+    job = {"job_id": int(engine_id), "operation": "merge"}
+    artifacts: tuple[tuple[str, object], ...] = (
+        ("manifest.json", document),
+        ("merge-job.json", job),
+        ("merge-input-checksums.json", []),
+        ("merge-partitions.json", []),
+    )
+    for name, content in artifacts:
+        (root / name).write_text(json.dumps(content))
+    hashes = {
+        str(path.relative_to(root)): checksum(path) for path in root.rglob("*") if path.is_file()
+    }
+    (root / "publication-checksums.json").write_text(json.dumps(hashes))
+    entry = registry.Publication(
+        60,
+        engine_id,
+        "n",
+        root,
+        root / "manifest.json",
+        {
+            "manifest": document,
+            "path": str(root),
+            "instrument_namespace": "n",
+            "content_type": "combined",
+            "engine_dataset_id": engine_id,
+            "manifest_path": str(root / "manifest.json"),
+            "resolved_job": job,
+            "inventory_sha256": hashes,
+            "manifest_sha256": hashes["manifest.json"],
+            "processing_job_sha256": hashes["merge-job.json"],
+        },
+    )
+    check_merge_metadata(entry)
+    pins = {root / name: value for name, value in hashes.items()}
+    verify(paths, pins)
+    (root / files[1]["path"]).write_bytes(b"changed")
+    with pytest.raises(FinThesisError, match="verification failed"):
+        verify(paths, pins)

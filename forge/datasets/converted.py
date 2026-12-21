@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any, cast
@@ -28,15 +27,34 @@ def manifest_evidence(
         or not path.is_file()
     ):
         raise ValueError("Converted manifest path is missing or unsafe.")
+    indexed = publication.get("manifest_document")
+    if indexed is not None:
+        if not isinstance(indexed, dict):
+            raise ValueError("Invalid Engine manifest metadata.")
+        metadata = cast(dict[str, Any], indexed)
+        if "job_id" in result and metadata.get("job_id") != result["job_id"]:
+            raise ValueError("Converted manifest disagrees with the indexed job identity.")
+        return path, metadata
+    # Older index entries predate embedded Engine metadata. Check the original
+    # manifest pin through the Engine before displaying its retained claims.
+    if verify_fingerprint:
+        from forge.historical.engine.fingerprints import verify
+
+        pins = publication["fingerprints"]
+        try:
+            verify(
+                ProjectPaths.resolve(),
+                {
+                    path: pins["manifest.json"],
+                    path.parent / "execution.json": pins["execution.json"],
+                },
+            )
+        except FinThesisError as error:
+            raise ValueError("Converted manifest differs from its indexed fingerprint.") from error
     with path.open("rb") as stream:
         raw = stream.read(MAX_MANIFEST_BYTES + 1)
     if len(raw) > MAX_MANIFEST_BYTES:
         raise ValueError("Converted manifest exceeds the metadata read limit.")
-    if (
-        verify_fingerprint
-        and hashlib.sha256(raw).hexdigest() != publication["fingerprints"]["manifest.json"]
-    ):
-        raise ValueError("Converted manifest differs from its indexed fingerprint.")
     document = json.loads(raw)
     if not isinstance(document, dict):
         raise ValueError("Converted manifest must be an object.")
@@ -52,8 +70,6 @@ def output_row(
     output = manifest["output"]
     conversion = manifest["conversion"]
     files = output["files"]
-    if len(files) != output["files_written"]:
-        raise ValueError("Converted manifest file count disagrees with its inventory.")
     pinned_files: list[dict[str, Any]] = result["input"].get("files") or []
     if pinned_files:
         members = [
@@ -188,6 +204,8 @@ def verify_output(paths: ProjectPaths, row: dict[str, Any], part: int | None) ->
     files = row["files"]
     names = [files[part - 1]["path"], "manifest.json"] if part is not None else list(pins)
     required = {"manifest.json", "execution.json", "conversion-runtime.json"}
+    if row["indexed_result"].get("engine_index_version") == 1:
+        required.add("publication-checksums.json")
     if part is None and set(pins) != required | {file["path"] for file in files}:
         raise FinThesisError("Indexed conversion fingerprint inventory is incomplete.")
     from forge.historical.engine.fingerprints import verify
