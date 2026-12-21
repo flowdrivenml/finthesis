@@ -8,24 +8,12 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
+import type { components } from "./schema";
 import "./System.css";
 
-type Setting = { field: string; value: string; source: string };
-type ArchivePage = {
-  rows: Record<string, string>[];
-  total: string;
-  recorded_bytes: string;
-  unknown_sizes: string;
-  free_bytes: string;
-  more: boolean;
-};
-type Review = {
-  id: string;
-  registry: string;
-  action: string;
-  target: string;
-  effect: string;
-};
+type Setting = components["schemas"]["Setting"];
+type ArchivePage = components["schemas"]["ArchivePage"];
+type Review = components["schemas"]["StorageReview"];
 function size(value?: string) {
   if (!value) return "Unknown";
   const bytes = BigInt(value);
@@ -204,7 +192,7 @@ function Storage({ context }: Workspace) {
   const records = query.data;
   const row = records?.rows.find((r) => r.id === active);
   const proposal = useMutation({
-    mutationFn: (action: string) =>
+    mutationFn: (action: Review["action"]) =>
       post<Review>("/storage/preview", {
         action,
         registry: context.registry,
@@ -232,7 +220,7 @@ function Storage({ context }: Workspace) {
     select("");
     move(0);
   }
-  function propose(action: string) {
+  function propose(action: Review["action"]) {
     confirm.reset();
     type("");
     proposal.mutate(action);
