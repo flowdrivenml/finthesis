@@ -213,3 +213,19 @@ async def test_new_recipe_and_optimistic_edits(client: httpx.AsyncClient) -> Non
             "text": modified["text"],
         }
         assert (await client.post(path + "/save", json=modified)).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_form_comments_and_exact_values(client: httpx.AsyncClient) -> None:
+    text = TEMPLATES["pipeline"].replace('exchange = "bybit"', 'exchange = "bybit" # Exchange')
+    response = await client.post(
+        "/workflows/form", json={"text": text, "changes": {"requests.1.exchange": "example"}}
+    )
+    assert response.raise_for_status().json()["text"] == text.replace(
+        'exchange = "bybit"', 'exchange = "example"'
+    )
+    merge = await client.post(
+        "/workflows/form",
+        json={"text": TEMPLATES["merge"], "changes": {"start_ns": "1727683200000000001"}},
+    )
+    assert "start_ns = 1727683200000000001" in merge.raise_for_status().json()["text"]
