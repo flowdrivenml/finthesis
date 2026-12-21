@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import {
   scenarios,
@@ -10,6 +10,12 @@ import { recipes } from "../components/explorer/recipes";
 
 const route = "workflows/explorer/";
 const url = "https://flowdrivenml.github.io/finthesis/" + route;
+
+async function openExplorer(page: Page) {
+  await page.goto(route);
+  // Wires attach after React mounts the controls on the exported page.
+  await expect(page.locator(".we-wires g")).toHaveCount(5);
+}
 
 test("stage combinations retain only reachable outputs and generate real recipe types", () => {
   const cases = [
@@ -76,7 +82,7 @@ test("README, homepage, sidebar and handbook link directly to the exported explo
 test("all scenarios update the graph, membership and retained outputs", async ({
   page,
 }) => {
-  await page.goto(route);
+  await openExplorer(page);
   const cases = [
     ["Multi-instrument", 3, 5, "Raw archives|Normalized|Merged"],
     ["Acquire only", 2, 0, "Raw archives"],
@@ -120,7 +126,7 @@ test("all scenarios update the graph, membership and retained outputs", async ({
 test("instrument changes preserve stream eligibility and prevent duplicates", async ({
   page,
 }) => {
-  await page.goto(route);
+  await openExplorer(page);
   const add = page.locator(".we-add");
   await add.focus();
   await page.keyboard.press("Enter");
@@ -164,7 +170,7 @@ test("missing dependencies suppress invalid paths, with a bypass to earlier data
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto(route);
+  await openExplorer(page);
   const normalize = page.getByRole("switch", { name: "Normalize" });
   await normalize.focus();
   await page.keyboard.press("Space");
@@ -213,7 +219,7 @@ test("responsive wiring stays attached through theme and orientation changes", a
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto(route);
+  await openExplorer(page);
   await page.evaluate(() => document.fonts.ready);
   for (const theme of ["dark", "light"]) {
     await expect(page.locator("html")).toHaveClass(new RegExp(theme));

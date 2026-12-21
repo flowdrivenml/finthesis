@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { devices, test, expect } from "@playwright/test";
 import { rank, type Section } from "../lib/search";
 import { readFileSync } from "node:fs";
 
@@ -34,6 +34,7 @@ test("search resolves every public section to an exported anchor", async ({
       "reconciliation.depth.overlap_policy",
       /normalization-runtime\/#setting-reconciliation\.depth\.overlap_policy$/,
     ],
+    ["Workflow Explorer", /^\/workflows\/explorer\/$/],
     ["DatasetCatalog", /research\/python-api\/#datasetcatalog$/],
   ] as const;
   for (const [query, target] of cases) {
@@ -41,19 +42,28 @@ test("search resolves every public section to an exported anchor", async ({
   }
 });
 
-test("keyboard search opens the matching guide section", async ({ page }) => {
-  await page.goto("introduction/");
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  await page.keyboard.press("Control+k");
-  await page.getByRole("dialog").locator("input").fill("blocked merge");
-  await expect(page.getByRole("option").first()).toContainText(
-    "Investigate a blocked merge",
-  );
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(
-    /\/finthesis\/workflows\/inspection\/runs\/#investigate-a-blocked-merge$/,
-  );
-  await expect(page.locator("#investigate-a-blocked-merge")).toBeInViewport();
+test.describe("Desktop search shortcut", () => {
+  // Fumadocs renders ⌘ in the static export. Its client switches to Ctrl
+  // on Windows and Linux when the keyboard provider mounts.
+  test.use({ userAgent: devices["Desktop Chrome"].userAgent });
+
+  test("keyboard search opens the matching guide section", async ({ page }) => {
+    await page.goto("introduction/");
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(page.locator("[data-search-full] kbd").first()).toHaveText(
+      "Ctrl",
+    );
+    await page.keyboard.press("Control+k");
+    await page.getByRole("dialog").locator("input").fill("blocked merge");
+    await expect(page.getByRole("option").first()).toContainText(
+      "Investigate a blocked merge",
+    );
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(
+      /\/finthesis\/workflows\/inspection\/runs\/#investigate-a-blocked-merge$/,
+    );
+    await expect(page.locator("#investigate-a-blocked-merge")).toBeInViewport();
+  });
 });
 
 test("field finder links to permanent settings and copies only the exact key", async ({
