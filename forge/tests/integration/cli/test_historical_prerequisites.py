@@ -2,6 +2,7 @@
 
 import asyncio
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -256,6 +257,10 @@ def test_quickstart_prerequisites(
     assert normalize["phases"]["historical_specifications"]["state"] == "complete"
     if recover:
         assert len(normalize["blocked_preparations"]) == 2
+        assert "child_report" not in normalize and "child_report_sha256" not in normalize
+        for failure in normalize["blocked_preparations"]:
+            digest = hashlib.sha256(Path(failure["report"]).read_bytes()).hexdigest()
+            assert digest == failure["report_sha256"]
     assert normalize["specifications"][0]["kind"] == "catalogue_inferred"
     assert (
         normalize["specifications"][0]["namespace"]

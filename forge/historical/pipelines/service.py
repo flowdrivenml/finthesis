@@ -592,10 +592,11 @@ class PipelineRun:
                     stage[key] = result[key]
             if result["status"] != "prepared" or not result["engine_ready"]:
                 stage["child_report"] = result["report_path"]
+                stage["child_report_sha256"] = checksum(Path(str(result["report_path"])))
                 stage.setdefault("blocked_preparations", []).append(
                     {
-                        "report": result["report_path"],
-                        "report_sha256": checksum(Path(str(result["report_path"]))),
+                        "report": stage["child_report"],
+                        "report_sha256": stage["child_report_sha256"],
                     }
                 )
                 reason = next(
@@ -610,6 +611,10 @@ class PipelineRun:
                 raise Blocked(
                     f"Normalization preparation is incomplete. {reason} Inspect {result['report_path']}."
                 )
+            # A resumed stage keeps the failed receipts as history, never as its current report.
+            if stage.get("blocked_preparations"):
+                stage.pop("child_report", None)
+                stage.pop("child_report_sha256", None)
             self.save_preparation(stage, result, "batch_path")
             self.transition(
                 name,
