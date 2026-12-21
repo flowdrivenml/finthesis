@@ -319,8 +319,8 @@ function DiagnosticView({ page }: { page: Diagnostics }) {
       ))}
       {page.more && (
         <p className="op-warning">
-          Additional evidence remains. Continue in the terminal workspace for a
-          deeper scan.
+          Additional evidence remains. Raise the record limit or open ft tui for
+          a deeper scan.
         </p>
       )}
     </>
@@ -370,7 +370,7 @@ export function RunPage({ run, navigate }: { run: string } & Nav) {
             {item === "show" ? "Overview" : title(item)}
           </button>
         ))}
-        {view === "logs" && (
+        {(view === "logs" || view === "diagnostics") && (
           <label>
             Record limit{" "}
             <select
