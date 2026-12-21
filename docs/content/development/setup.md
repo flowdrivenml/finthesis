@@ -12,20 +12,20 @@ On Linux or macOS, install the contributor environment and select it for the
 export UV_PROJECT_ENVIRONMENT="$PWD/.install/dev"
 ```
 
-The development installer selects testing for registry setup, migrations, and market initialization. It verifies Rustfmt and Clippy. The development and standard installations can coexist. Forge commands still default to production. Pass `--testing` for testing registry commands, including `mf tui --testing`.
+The development installer selects testing for registry setup, migrations, and market initialization. It verifies Rustfmt and Clippy. The development and standard installations can coexist. Forge commands still default to production. Pass `--testing` for testing registry commands, including `ft tui --testing`.
 
 For manual setup, use Python 3.12 or newer linked against SQLite 3.45 or newer, uv, Neovim, and Rust/Cargo 1.89 or newer. The repository has no checked-in Rust toolchain pin or declared Cargo minimum Rust version. The repository root contains the Cargo workspace manifest and shared `Cargo.lock`. Engine remains a package with its own `engine/Cargo.toml`. Managed Engine builds target the host and reject a configured foreign target. Conversion's atomic no-replace publication implementation is Linux-only.
 
 ```bash
 uv sync --project forge --locked --group dev --group lab
-uv run --project forge --locked mf --version
+uv run --project forge --locked ft --version
 rustc --version
 cargo --version
 ```
 
 Check the SQLite library that the project actually loads with `uv run --project forge --no-sync python -c "import sqlite3; print(sqlite3.sqlite_version)"`. The version reported by a standalone SQLite shell can differ.
 
-uv uses the Forge project environment, normally `forge/.venv`. The `dev` group includes pytest, Ruff and Pyright. The `lab` group includes PyArrow, Polars, JupyterLab, and ipykernel. Keep `--group lab` on commands that exercise dataset inspection or its tests. Forge installs the `mf` and `marketforge` entry points from the same package. Use `uv run --project forge …` from the checkout to select that environment explicitly. Configuration and paths derive from the checkout or the global `--project-root` argument. [Python project configuration](https://github.com/flowdrivenml/finthesis/blob/main/forge/pyproject.toml) · [Cargo features and targets](https://github.com/flowdrivenml/finthesis/blob/main/engine/Cargo.toml)
+uv uses the Forge project environment, normally `forge/.venv`. The `dev` group includes pytest, Ruff and Pyright. The `lab` group includes PyArrow, Polars, JupyterLab, and ipykernel. Keep `--group lab` on commands that exercise dataset inspection or its tests. Forge installs the `ft` and `finthesis` entry points from the same package. Use `uv run --project forge …` from the checkout to select that environment explicitly. Configuration and paths derive from the checkout or the global `--project-root` argument. [Python project configuration](https://github.com/flowdrivenml/finthesis/blob/main/forge/pyproject.toml) · [Cargo features and targets](https://github.com/flowdrivenml/finthesis/blob/main/engine/Cargo.toml)
 
 ## Check a small baseline
 
@@ -41,9 +41,9 @@ The Python selection exercises three saved Bybit listing variants through an HTT
 ## Build the executable Forge will use
 
 ```bash
-uv run --project forge --locked mf engine build normalize --dry-run
-uv run --project forge --locked mf engine build normalize
-uv run --project forge --locked mf engine status
+uv run --project forge --locked ft engine build normalize --dry-run
+uv run --project forge --locked ft engine build normalize
+uv run --project forge --locked ft engine status
 ```
 
 Use `merge` or `convert` as the explicit target when that stage changes. The default managed build selects normalization. Forge builds approved release targets with the historical and monitor features and installs independent copies under `.bin/`. Cargo's own build output is separate. A direct Cargo test or build leaves Forge's installed executable as it was. `engine status` reports the installed checksum and recorded revision. Compare that revision to the code you intend to exercise, and rebuild after relevant edits. A verified checksum establishes installation integrity. Recorded revision and dirty state are limited source provenance. [Managed Engine implementation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py) · [Engine CLI](../reference/cli/engine.md)
@@ -63,9 +63,9 @@ files in the original `research/` directory. Migrate local data separately.
 Use the dedicated [testing registry](../getting-started/installation.md#select-a-sqlite-registry). Run these commands from a disposable checkout when testing changes to registry initialization.
 
 ```bash
-uv run --project forge --locked mf database migrate --testing
-uv run --project forge --locked mf database status --testing
-uv run --project forge --locked mf doctor --testing
+uv run --project forge --locked ft database migrate --testing
+uv run --project forge --locked ft database status --testing
+uv run --project forge --locked ft doctor --testing
 ```
 
 Migration writes to the selected database. Verify purpose `testing` and review pending migrations in the status output. Testing workflows check both the database name and the purpose marker. See [Testing database](testing.md#testing-database-and-artifacts) for fixture behavior. Schema setup needs no provider metadata download. Use the separate [advanced Bybit tutorial](../examples/bybit/manual-normalization.md) when you intend to populate market metadata and acquire archives.

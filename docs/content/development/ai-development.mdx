@@ -1,16 +1,16 @@
 # AI-assisted development
 
-Use `./mf-dev` to preview a task, assign work and have an independent reviewer check the exact commit before it reaches local `main`. This Python coordinator lives in [`.agents/orchestrator/`](https://github.com/flowdrivenml/finthesis/tree/main/.agents/orchestrator). It runs separately from the [Forge data pipeline](orchestration.md). It never pushes.
+Use `./ft-dev` to preview a task, assign work and have an independent reviewer check the exact commit before it reaches local `main`. This Python coordinator lives in [`.agents/orchestrator/`](https://github.com/flowdrivenml/finthesis/tree/main/.agents/orchestrator). It runs separately from the [Forge data pipeline](orchestration.md). It never pushes.
 
 ## Preview Batch 14 without inference
 
-Start at the repository root on a POSIX system with Git, Python 3.12 or newer and Pydantic 2. The [launcher](https://github.com/flowdrivenml/finthesis/blob/main/mf-dev) uses `forge/.venv/bin/python` if executable, otherwise `python3` on `PATH`. If needed, use the [Forge development environment](setup.md#install-the-toolchains) to supply those dependencies. No model, account or provider CLI is needed for either command.
+Start at the repository root on a POSIX system with Git, Python 3.12 or newer and Pydantic 2. The [launcher](https://github.com/flowdrivenml/finthesis/blob/main/ft-dev) uses `forge/.venv/bin/python` if executable, otherwise `python3` on `PATH`. If needed, use the [Forge development environment](setup.md#install-the-toolchains) to supply those dependencies. No model, account or provider CLI is needed for either command.
 
 <CodeTabs labels={["Preview", "JSON excerpt"]}>
 
 ```bash
-./mf-dev --help
-./mf-dev run --batch 14 --dry-run --config .agents/orchestrator/example.toml
+./ft-dev --help
+./ft-dev run --batch 14 --dry-run --config .agents/orchestrator/example.toml
 ```
 
 ```json
@@ -43,7 +43,7 @@ The [roadmap](https://github.com/flowdrivenml/finthesis/blob/main/.agents/tasks/
 
 ### Choose one selector
 
-Use one selector per `./mf-dev run`. Add `--dry-run` while inspecting scope. Dependencies outside the selection are never scheduled automatically.
+Use one selector per `./ft-dev run`. Add `--dry-run` while inspecting scope. Dependencies outside the selection are never scheduled automatically.
 
 | Selector | What enters the run |
 | --- | --- |
@@ -144,15 +144,15 @@ To attest Z98.1, first inspect the actual prerequisite commit, tests, `RESULT.md
 Preview the policy against the matching inventory before dispatch. The following example assumes the synthetic files exist and the policy is saved outside the checkout.
 
 ```bash
-policy="$HOME/.config/mf-dev.toml"
-./mf-dev run --task Z99.1 --dry-run --config "$policy"
+policy="$HOME/.config/ft-dev.toml"
+./ft-dev run --task Z99.1 --dry-run --config "$policy"
 ```
 
 Once the full change is authorized, remove `--dry-run` to start real inference and local writes from `main`.
 
 ## Follow a run through integration
 
-1. **Select.** The [coordinator](https://github.com/flowdrivenml/finthesis/blob/main/.agents/orchestrator/coordinator.py) freezes the baseline, assignments, input hashes and policy fingerprint. It creates branch `mf-dev/<run>` in `~/.local/state/mf-dev/<run>/tree` and selects the first ready assignment.
+1. **Select.** The [coordinator](https://github.com/flowdrivenml/finthesis/blob/main/.agents/orchestrator/coordinator.py) freezes the baseline, assignments, input hashes and policy fingerprint. It creates branch `ft-dev/<run>` in `~/.local/state/ft-dev/<run>/tree` and selects the first ready assignment.
 2. **Implement and check.** The worker commits locally or hands off owned edits for a coordinator commit. The coordinator checks the candidate paths and runs the required commands in the isolated worktree. The last selected assignment in a batch also runs the combined checks.
 3. **Review and revise.** A fresh read-only reviewer inspects the assignment, source, checks and baseline-to-candidate diff. The returned commit must match the candidate exactly. `ACCEPTABLE` requires passing evidence and no confirmed defects or amendments. `CORRECTIONS REQUIRED` sends confirmed in-scope defects to correction, then repeats checks and review on a new candidate. Advice grants no extra scope.
 4. **Integrate and verify.** The coordinator appends evidence to `RESULT.md` and `REVIEW.md` in a report commit for each verdict. Only those reports may differ after acceptance. With `origin` configured it fetches `main` and checks ancestry. It fast-forwards clean, unchanged local `main` and repeats the checks there. **A failed post-integration check leaves the commit on main.** Scheduling stops without automatic rollback.
@@ -168,8 +168,8 @@ Require meaningful exit codes and inspect selected test counts. A nonzero exit f
 **This example calls a real reviewer and consumes inference.** It illustrates a standalone historical audit of E04.5. Use it only with explicit authorization and a configured reviewer. The baseline must be an ancestor of the candidate.
 
 ```bash
-./mf-dev audit --task E04.5 --base b4701350 --candidate 3d8a14ad \
-  --config "$HOME/.config/mf-dev.toml"
+./ft-dev audit --task E04.5 --base b4701350 --candidate 3d8a14ad \
+  --config "$HOME/.config/ft-dev.toml"
 ```
 
 The audit reads the assignment in an isolated candidate checkout, regenerates the comparison and records a private verdict for that exact SHA. It skips implementation and the normal check phase. It leaves local `main` and tracked task reports unchanged. An audit **preview** requires `HEAD` to equal the candidate. Adding `--dry-run` to this historical example on a newer checkout fails with `preview from the candidate checkout`. The historical candidate itself predates the launcher. To preview the current checkout, use a task present at `HEAD` and omit `--candidate`.
@@ -179,7 +179,7 @@ The audit reads the assignment in an isolated candidate checkout, regenerates th
 Save the 16-character run ID from stderr. The [CLI](https://github.com/flowdrivenml/finthesis/blob/main/.agents/orchestrator/cli.py) prints a JSON summary on stdout. Set `RUN_ID` to the saved value and inspect the phase, `next_action`, candidate, checks, events and `remaining` before deciding how to proceed.
 
 ```bash
-./mf-dev status "$RUN_ID"
+./ft-dev status "$RUN_ID"
 ```
 
 | Status | What to do |
@@ -201,12 +201,12 @@ During development, `INCONCLUSIVE` or an amendment can pause the run at `reviewe
 Wait for outstanding children. Inspect the worktree branch, saved revision, index, unstaged changes and untracked files. Preserve partial work and any ignored file blocking the fast-forward before reconciling. Never delete locks or reset another checkout. If the candidate or `main` diverged, review the differences separately. For a recoverable pause, resume with the original policy. A different configuration fingerprint is rejected. New assignments cannot enter the frozen scope. This can dispatch providers and continue integration.
 
 ```bash
-./mf-dev resume "$RUN_ID" --config "$HOME/.config/mf-dev.toml"
+./ft-dev resume "$RUN_ID" --config "$HOME/.config/ft-dev.toml"
 ```
 
 ### Find the evidence
 
-Checkpoints live below the Git common directory (`git rev-parse --git-common-dir`) in `mf-dev/<run>.json`. The [repository layer](https://github.com/flowdrivenml/finthesis/blob/main/.agents/orchestrator/repository.py) archives candidate diffs under `mf-dev/<run>/<task>/<candidate>/` and displaced local attachments under `mf-dev/<run>/previous/`. Inspect retained worktrees for incomplete work or caches. Clean, preserved worktrees may be removed automatically.
+Checkpoints live below the Git common directory (`git rev-parse --git-common-dir`) in `ft-dev/<run>.json`. The [repository layer](https://github.com/flowdrivenml/finthesis/blob/main/.agents/orchestrator/repository.py) archives candidate diffs under `ft-dev/<run>/<task>/<candidate>/` and displaced local attachments under `ft-dev/<run>/previous/`. Inspect retained worktrees for incomplete work or caches. Clean, preserved worktrees may be removed automatically.
 
 The batch directory receives a cumulative `CHANGES.diff` and, after correction, a `REVISION.diff` from the previous candidate. Interleaved assignments can use individual comparisons. If a batch cancels its own changes, the final attachment shows the last reviewed assignment. Use the archive for earlier comparisons.
 

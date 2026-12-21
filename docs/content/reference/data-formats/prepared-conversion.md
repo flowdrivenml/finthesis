@@ -70,8 +70,8 @@ Read the CLI report’s `status` and `compatibility` together. A dry run compute
 `convert.json` is a Forge collection. Run one retained individual job via its collection context, or use the standalone Engine with the individual JSON. The Engine does not open the Forge collection as a job. Execution evidence records the submitted job and conversion output separately. See [prepare result fields](../cli/convert.md#preparation-result) and [Forge orchestration evidence](prepared-forge.md).
 
 ```bash
-marketforge-convert --job /absolute/path/to/job-123.json --validate
-marketforge-convert --job /absolute/path/to/job-123.json --run
+finthesis-convert --job /absolute/path/to/job-123.json --validate
+finthesis-convert --job /absolute/path/to/job-123.json --run
 ```
 
 With the standalone binary on PATH, validation checks the prepared schema, physical merge checksums, stream inventory and route plan without materializing output. Standalone execution commits the physical files. Forge performs the durable indexing for managed submissions. For a self-contained physical regression fixture, see [Conversion verification](../../development/testing.md#conversion-verification).

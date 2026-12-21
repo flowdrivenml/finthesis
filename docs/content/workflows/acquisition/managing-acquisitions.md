@@ -7,8 +7,8 @@ Use the [acquisition guide](historical-data.md) for the first run. This page cov
 A completed scan is fresh for six hours when its source scope, covering interval, and adapter version match. A successful empty scan is cacheable. Unsupported requests and partial or failed scans do not provide reusable completed coverage.
 
 ```bash
-mf acquisition map september --testing --refresh
-mf acquisition plan september --testing --cache-only --verify-local --limit 20
+ft acquisition map september --testing --refresh
+ft acquisition plan september --testing --cache-only --verify-local --limit 20
 ```
 
 A successful refresh supersedes overlapping completed discovery for that selection. A failed refresh leaves previous completed discovery intact. Refresh updates discovery evidence. Download can still reuse matching verified bytes.
@@ -26,10 +26,10 @@ Use [Browse raw data](../storage.md) to inspect managed copies and nominal cover
 ## Inspect runs and reports
 
 ```bash
-mf runs list --testing --operation acquisition --limit 10
-mf runs show RUN_ID --testing
-mf runs report RUN_ID --testing
-mf runs logs RUN_ID --testing --limit 50
+ft runs list --testing --operation acquisition --limit 10
+ft runs show RUN_ID --testing
+ft runs report RUN_ID --testing
+ft runs logs RUN_ID --testing --limit 50
 ```
 
 Use the run ID from the acquisition result. The execution index provides searchable status. The report and recorded events contain detailed request and file outcomes. The download byte total covers measured completed transfers. Failed or interrupted transfers can consume additional bandwidth. The report path points into the configured data root's `runs/` directory. The event log is a bounded read of retained events. See [execution history and retained evidence](../../reference/cli/runs.md).
@@ -39,11 +39,11 @@ Use the run ID from the acquisition result. The execution index provides searcha
 1. Read the report and events. Identify unsupported requests, successful empty searches, discovery failures and file failures separately. A partial run can leave completed copies available for reuse. A hard termination can leave a reservation without a final report.
 2. Correct unsupported scopes in the recipe. For rate or network errors, let the provider cooldown expire before retrying. Forge uses bounded retries and honors cooldowns. Add `--requests-per-second 0.5` to lower pacing when appropriate. Provider budgets still apply.
 3. Verify a suspect local copy, or reconcile an interrupted publication when a local archive ID is available.
-4. Rerun `mf acquisition download september --testing` to reuse verified files and retrieve outstanding archives. An incomplete HTTP transfer starts again from the beginning.
+4. Rerun `ft acquisition download september --testing` to reuse verified files and retrieve outstanding archives. An incomplete HTTP transfer starts again from the beginning.
 
 ```bash
-mf storage verify --testing --archive LOCAL_ID
-mf storage reconcile --testing --archive LOCAL_ID
+ft storage verify --testing --archive LOCAL_ID
+ft storage reconcile --testing --archive LOCAL_ID
 ```
 
 Verification reads local bytes and can update registry state. Reconciliation uses durable size and hash evidence to recover an eligible reservation, publish a verified temporary file, or finalize registration. Both are local maintenance operations. Partials without sufficient evidence remain unverified.

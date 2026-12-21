@@ -21,10 +21,10 @@ provenance = "Synthetic example parameters for the example files only"
 ```
 
 ```bash
-mf catalog specs validate --file docs/content/examples/catalogue/specs.toml
-mf catalog specs add --from docs/content/examples/catalogue/specs.toml --testing
-mf catalog specs list --testing
-mf --json catalog specs show example_exchange.equity.equity.AAPL --testing
+ft catalog specs validate --file docs/content/examples/catalogue/specs.toml
+ft catalog specs add --from docs/content/examples/catalogue/specs.toml --testing
+ft catalog specs list --testing
+ft --json catalog specs show example_exchange.equity.equity.AAPL --testing
 ```
 
 Historical declarations are immutable and retain their evidence IDs and fingerprints. Conflicting overlapping revisions are rejected. An adjacent or disjoint interval can carry a different specification. Exact repeat submissions reuse the existing evidence. Archive registration requires a single applicable declaration that covers the whole interval.

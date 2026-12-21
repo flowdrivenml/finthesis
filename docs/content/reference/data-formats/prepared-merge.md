@@ -1,6 +1,6 @@
 # Prepared merge job
 
-Forge writes one pinned job consumed by `marketforge-merge`. Its identity, input file references and half-open event-time interval are independent of editable recipe selectors. [Workflow](../../workflows/merge.md)
+Forge writes one pinned job consumed by `finthesis-merge`. Its identity, input file references and half-open event-time interval are independent of editable recipe selectors. [Workflow](../../workflows/merge.md)
 
 ## Preparation evidence
 
@@ -8,7 +8,7 @@ Forge dry-run preparation resolves selection, local provenance and ordering. It 
 
 The preparation report is Forge evidence. It binds the registry, selection and runtime to the job. The Rust input is the job JSON itself, which has no top-level schema version field. An available equivalent result can instead produce a reuse receipt with the existing physical path and registry identities. See [completed-work reuse](../cli/merge.md#completed-work-reuse).
 
-A retained job and its report must agree at submission. Execution verifies registered inputs again and checks the job, binary and runtime fingerprints when pinned. Review the [CLI reference](../cli/merge.md#mf-merge-run) for recipe and prepared-job submission.
+A retained job and its report must agree at submission. Execution verifies registered inputs again and checks the job, binary and runtime fingerprints when pinned. Review the [CLI reference](../cli/merge.md#ft-merge-run) for recipe and prepared-job submission.
 
 ## Prepared Merge Jobs
 

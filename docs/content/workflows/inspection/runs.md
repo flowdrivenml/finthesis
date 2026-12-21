@@ -11,7 +11,7 @@ Find the [Bybit Quick Start](../../getting-started/quickstart.md) in Forge histo
 Use **Default** for the Quick Start. The selector resets to **Default** on each page. For a testing run, select **Testing** again on each page to add `--testing` to its inspection commands. The two [SQLite registries](../../getting-started/installation.md#select-a-sqlite-registry) have separate histories. The same numeric publication or file ID can identify different objects in each.
 
 ```bash registry
-mf runs list --operation pipeline --recipe bybit_quickstart --limit 5
+ft runs list --operation pipeline --recipe bybit_quickstart --limit 5
 ```
 
 Match the start time and recipe to your invocation. Copy the full **Run ID**, including the `pipeline-` prefix, into each `RUN_ID` placeholder. Duration appears when both timestamps are recorded.
@@ -19,14 +19,14 @@ Match the start time and recipe to your invocation. Copy the full **Run ID**, in
 If you see `No runs match these filters.`, check the checkout and registry first. Broaden the search to recent operations, or look for a standalone normalization run.
 
 ```bash registry
-mf runs list --limit 20
-mf runs list --operation normalize --limit 10
+ft runs list --limit 20
+ft runs list --operation normalize --limit 10
 ```
 
 ## Understand the outcome
 
 ```bash registry
-mf runs show RUN_ID
+ft runs show RUN_ID
 ```
 
 Read **Recorded status** alongside the action and attempts. A successful preparation can leave a job ready to execute. A successful acquisition can leave verified raw archives ready for normalization. A record marked `running` cannot tell you whether the process is still alive. [Run lifecycle](../../reference/cli/runs.md#run-lifecycle)
@@ -40,7 +40,7 @@ run-outcomes
 ## Identify the stage that stopped
 
 ```bash registry
-mf runs report RUN_ID
+ft runs report RUN_ID
 ```
 
 In **Stages**, compare **State**, **Recorded phase** and **Outcome**. Start with the first unresolved stage. A pending Merge after blocked normalization tells you to investigate normalization. For the Bybit example the last expected stage is Merge. Conversion runs only when configured.
@@ -54,8 +54,8 @@ Stay with the **parent pipeline ID**. Acquisition has its own child run. Process
 ## Read logs and reports
 
 ```bash registry
-mf runs logs RUN_ID --limit 25
-mf runs report RUN_ID --section diagnostics
+ft runs logs RUN_ID --limit 25
+ft runs report RUN_ID --section diagnostics
 ```
 
 Logs show events from the start of the event file or bounded tails of named Engine and validation streams. Timestamps, levels and stage information depend on the producer. Reports can identify inputs, blockers, committed outputs, verification and registration. Either source may be absent for historical or interrupted runs.
@@ -124,15 +124,15 @@ cause, the card says so.
 For a pipeline, keep the parent ID and inspect the Merge stage and retained preparation report. For a **standalone** merge, find its blocked run first.
 
 ```bash registry
-mf runs list --operation merge --status blocked
+ft runs list --operation merge --status blocked
 ```
 
 Use that standalone run ID to examine the diagnostics and inputs. Copy a candidate registry publication ID into `PUBLICATION_ID`.
 
 ```bash registry
-mf runs report RUN_ID --section diagnostics
-mf runs report RUN_ID --section inputs
-mf datasets show --publication-id PUBLICATION_ID
+ft runs report RUN_ID --section diagnostics
+ft runs report RUN_ID --section inputs
+ft datasets show --publication-id PUBLICATION_ID
 ```
 
 When a preparation report says “Multiple verified submissions match,” compare candidate scope and evidence with the selected count. Follow the [merge selection and pinning walkthrough](../merge.md#when-multiple-verified-submissions-match) before editing the recipe. For an Engine failure, inspect Engine diagnostics and execution artifacts. For verified output with failed registration, use [registration recovery](#recover-incomplete-operations).
@@ -142,15 +142,15 @@ When a preparation report says “Multiple verified submissions match,” compar
 Return to the pipeline ID. Use the **Merge registry publication** from the pipeline summary. If you closed the terminal, read the full retained report and look for `publication_id` in the entries under `stages.merge.result.publications`.
 
 ```bash registry
-mf --json runs report RUN_ID
+ft --json runs report RUN_ID
 ```
 
 Use this registry ID for `PUBLICATION_ID` below. Choose a primary file from the publication for `FILE_ID`. Install [Arrow in the CLI environment](../../getting-started/installation.md#inspection-and-notebook-tools) before reading the schema.
 
 ```bash registry
-mf datasets show --publication-id PUBLICATION_ID
-mf datasets streams --publication-id PUBLICATION_ID
-mf datasets schema FILE_ID
+ft datasets show --publication-id PUBLICATION_ID
+ft datasets streams --publication-id PUBLICATION_ID
+ft datasets schema FILE_ID
 ```
 
 Check for Bybit BTCUSDT linear perpetual trades and L2 depth. A historical report can still refer to a retired publication. Check the [current catalogue and file fingerprints](datasets.md#verifying-datasets) before relying on its files.
@@ -158,7 +158,7 @@ Check for Bybit BTCUSDT linear perpetual trades and L2 depth. A historical repor
 ### From a normalization run to its datasets
 
 ```bash registry
-mf runs report RUN_ID --section outputs
+ft runs report RUN_ID --section outputs
 ```
 
 For a standalone normalization run, use the registry publication ID from job results or indexed output resources. Get primary-file IDs from the report or publication inspection and use the same dataset commands above.
@@ -166,16 +166,16 @@ For a standalone normalization run, use the registry publication ID from job res
 ### From a merged publication to its source
 
 ```bash registry
-mf datasets list --view publications --operation merge
-mf datasets list --view files --publication-id PUBLICATION_ID
-mf datasets lineage FILE_ID --publication
+ft datasets list --view publications --operation merge
+ft datasets list --view files --publication-id PUBLICATION_ID
+ft datasets lineage FILE_ID --publication
 ```
 
 Lineage gives normalized parent file IDs and publication-level selections. Open a parent file to identify its normalization publication. To identify a standalone merge run, narrow the list by recipe, timing or retained execution paths and compare exact output IDs with the catalogue.
 
 ```bash registry
-mf runs list --operation merge --limit 20
-mf runs report RUN_ID --section outputs
+ft runs list --operation merge --limit 20
+ft runs report RUN_ID --section outputs
 ```
 
 For a pipeline, compare against the parent report instead. The CLI has no direct publication-to-run lookup, and old evidence may be incomplete.
@@ -185,9 +185,9 @@ For a pipeline, compare against the parent report instead. The CLI has no direct
 For standalone conversion, take the run ID from the list and the indexed output reference from the report. An indexed conversion uses its own work key in place of a registry publication ID.
 
 ```bash registry
-mf runs list --operation convert
-mf runs report RUN_ID
-mf datasets show --output-ref OUTPUT_REF
+ft runs list --operation convert
+ft runs report RUN_ID
+ft datasets show --output-ref OUTPUT_REF
 ```
 
 Inspect per-job compatibility, verification and reuse evidence. See [Conversion inspection](../conversion.md#6-inspect-the-result).

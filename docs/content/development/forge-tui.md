@@ -281,7 +281,7 @@ the default width for selectors, and `.dialog-large` for long forms that benefit
 
 Check dialogs with Textual Pilot at 80×24, 100×30, 120×32 and 160×48.
 Exercise the scroll body, keyboard focus, dropdowns and validation with
-populated and empty fixtures. Set `MARKETFORGE_FORM_SNAPSHOTS` to an
+populated and empty fixtures. Set `FINTHESIS_FORM_SNAPSHOTS` to an
 existing directory to export the workflow form tests as SVGs.
 
 ## Recipe field coverage

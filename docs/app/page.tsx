@@ -237,8 +237,8 @@ export default function Home() {
         <a href={repository}>GitHub ↗</a>
         <Tools />
       </nav>
-      <section className="hero" id="using-marketforge">
-        <div className="hero-copy">
+      <section className="hero" id="using-finthesis">
+        <div className="hero-copy" id="using-marketforge">
           <p className="kicker">Quantitative research</p>
           <h1>
             Every thesis <br />
@@ -276,8 +276,8 @@ export default function Home() {
           />
         </div>
       </section>
-      <section className="workflow" id="explore-marketforge">
-        <h2>From archive to analysis</h2>
+      <section className="workflow" id="explore-finthesis">
+        <h2 id="explore-marketforge">From archive to analysis</h2>
         <ol>
           {stages.map(([title, text, path], index) => (
             <li key={path}>

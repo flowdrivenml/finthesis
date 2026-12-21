@@ -4,7 +4,7 @@ Open **Configs** in the Forge TUI. Each tab opens its workspace configuration di
 
 | Tab | Configuration | Reference |
 | --- | --- | --- |
-| General | Selected Forge application file. Default `data/.config/forge/marketforge.toml` | [Application settings](application.md) |
+| General | Selected Forge application file. Default `data/.config/forge/finthesis.toml` | [Application settings](application.md) |
 | Normalize | `data/.config/engine/normalize.toml` | [Normalization runtime](normalization-runtime.md) |
 | Merge | `data/.config/engine/merge.toml` | [Merge runtime](merge-runtime.md) |
 | Convert | `data/.config/engine/convert.toml` | [Conversion runtime](conversion-runtime.md) |
@@ -26,6 +26,6 @@ The table shows configured, effective, and default values separately. Yellow row
 - **Pinned run** inspects fingerprinted runtime TOML and recorded effective values for a retained pipeline run in the selected environment. The inspector uses retained evidence and never saves changes.
 - **More → Validate all and show coverage** checks the application settings and four runtime files, including pipeline composition, while keeping the selected tab. Missing or incompatible managed binaries are reported with their build command. Validation here concerns configuration.
 
-Select a field and press **F1** or choose **Help** to see its purpose, constraints, value sources, and risk. Field help has **Full documentation** and **Copy field path** actions. **Documentation** on the toolbar opens the active tab’s reference. **More → Copy documentation link** works without a graphical browser. Leaving Configs with pending drafts prompts for confirmation. For local documentation development, set `MARKETFORGE_DOCS_URL` to `http://localhost:3000/finthesis/` when running `npm run dev` in `docs/`.
+Select a field and press **F1** or choose **Help** to see its purpose, constraints, value sources, and risk. Field help has **Full documentation** and **Copy field path** actions. **Documentation** on the toolbar opens the active tab’s reference. **More → Copy documentation link** works without a graphical browser. Leaving Configs with pending drafts prompts for confirmation. For local documentation development, set `FINTHESIS_DOCS_URL` to `http://localhost:3000/finthesis/` when running `npm run dev` in `docs/`.
 
 [Application](application.md) · [Normalization](normalization-runtime.md) · [Merge](merge-runtime.md) · [Conversion](conversion-runtime.md) · [Pipeline Runtime](pipeline-runtime.md)

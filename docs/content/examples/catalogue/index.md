@@ -9,23 +9,23 @@ Use a fresh [testing workspace and registry setup](../../getting-started/install
 ```bash
 example=docs/content/examples/catalogue
 for entity in exchange instrument specs; do
-    mf catalog "$entity" add --from "$example/$entity.toml" --testing
+    ft catalog "$entity" add --from "$example/$entity.toml" --testing
 done
 for kind in trades depth; do
     id="example_exchange.equity.equity.$kind"
     profile="$example/$id.toml"
     if [ "$kind" = depth ]; then profile="$example/incremental/$id.toml"; fi
-    mf normalize profiles add "$id" --from "$profile" --testing
+    ft normalize profiles add "$id" --from "$profile" --testing
 done
-mf acquisition register plan "$example/incremental/registration.toml" --testing
-mf acquisition register run "$example/incremental/registration.toml" --testing
-mf --json normalize run "$example/normalization.toml" --testing
+ft acquisition register plan "$example/incremental/registration.toml" --testing
+ft acquisition register run "$example/incremental/registration.toml" --testing
+ft --json normalize run "$example/normalization.toml" --testing
 ```
 
 The JSON result gives the registered primary file IDs. Substitute each ID for `FILE_ID` to preview the records.
 
 ```bash
-mf datasets head FILE_ID --limit 10 --wide --precise --testing
+ft datasets head FILE_ID --limit 10 --wide --precise --testing
 ```
 
 The trade preview should show a buy of 10 shares at 233.62 and event time `1730125800000000000` ns. The depth snapshot at that timestamp has a bid of 10 at 233.61 and an ask of 12 at 233.63. Apply the next event’s absolute changes to get bid 233.61 × 4 and ask 233.64 × 8, with the old ask removed. Check the [dataset inspection guide](../../workflows/inspection/datasets.md) for other ways to examine the publication.

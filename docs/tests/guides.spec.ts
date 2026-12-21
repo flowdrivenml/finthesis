@@ -6,7 +6,7 @@ test("follow the Bybit publication across separate inspection registries", async
   await page.goto("getting-started/quickstart/");
   const commands = page.locator("pre");
   await expect(
-    commands.filter({ hasText: "mf pipeline run bybit_quickstart" }),
+    commands.filter({ hasText: "ft pipeline run bybit_quickstart" }),
   ).toHaveCount(1);
   await expect(commands.filter({ hasText: "--testing" })).toHaveCount(0);
   await page
@@ -14,7 +14,7 @@ test("follow the Bybit publication across separate inspection registries", async
     .click();
   await expect(page.locator("h1 a")).toHaveText("Inspect a run");
   await expect(commands.first()).toHaveText(
-    "mf runs list --operation pipeline --recipe bybit_quickstart --limit 5",
+    "ft runs list --operation pipeline --recipe bybit_quickstart --limit 5",
   );
   await expect(
     page.locator("#find-the-run-and-read-its-lifecycle"),
@@ -25,10 +25,10 @@ test("follow the Bybit publication across separate inspection registries", async
   const testing = page.getByRole("radio", { name: "Testing" }).first();
   await testing.check();
   await expect(
-    commands.filter({ hasText: "mf --json runs report RUN_ID --testing" }),
+    commands.filter({ hasText: "ft --json runs report RUN_ID --testing" }),
   ).toHaveCount(1);
   await expect(
-    commands.filter({ hasText: "mf datasets schema FILE_ID --testing" }),
+    commands.filter({ hasText: "ft datasets schema FILE_ID --testing" }),
   ).toHaveCount(1);
   await page
     .getByRole("link", { name: "current catalogue and file fingerprints" })
@@ -36,11 +36,11 @@ test("follow the Bybit publication across separate inspection registries", async
   await expect(page).toHaveURL(/datasets\/#verifying-datasets$/);
   await expect(commands.filter({ hasText: "--testing" })).toHaveCount(0);
   await expect(commands.first()).toHaveText(
-    "mf datasets show --publication-id PUBLICATION_ID\nmf datasets streams --publication-id PUBLICATION_ID",
+    "ft datasets show --publication-id PUBLICATION_ID\nft datasets streams --publication-id PUBLICATION_ID",
   );
   await testing.check();
   await expect(commands.last()).toHaveText(
-    "mf datasets verify FILE_ID --testing",
+    "ft datasets verify FILE_ID --testing",
   );
 });
 

@@ -5,10 +5,10 @@ Manage raw import and registration declarations and normalization profiles. [Wor
 
 ## Synopsis and arguments
 
-### `mf acquisition register new`
+### `ft acquisition register new`
 
 ```text
-mf acquisition register new [-h] --from SOURCE name
+ft acquisition register new [-h] --from SOURCE name
 ```
 
 | Argument or option | Parser contract |
@@ -16,41 +16,30 @@ mf acquisition register new [-h] --from SOURCE name
 | `name` | Required. |
 | `--from` | Required. |
 
-### `mf acquisition register edit`
+### `ft acquisition register edit`
 
 ```text
-mf acquisition register edit [-h] name
+ft acquisition register edit [-h] name
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `name` | Required. |
 
-### `mf acquisition register inspect`
+### `ft acquisition register inspect`
 
 ```text
-mf acquisition register inspect [-h] name
+ft acquisition register inspect [-h] name
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `name` | Required. |
 
-### `mf acquisition register validate`
+### `ft acquisition register validate`
 
 ```text
-mf acquisition register validate [-h] [--testing | --production] name
-```
-
-| Argument or option | Parser contract |
-| --- | --- |
-| `name` | Required. |
-| `--testing`, `--production` | Mutually exclusive. Defaults to production. |
-
-### `mf acquisition register plan`
-
-```text
-mf acquisition register plan [-h] [--testing | --production] name
+ft acquisition register validate [-h] [--testing | --production] name
 ```
 
 | Argument or option | Parser contract |
@@ -58,10 +47,10 @@ mf acquisition register plan [-h] [--testing | --production] name
 | `name` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf acquisition register run`
+### `ft acquisition register plan`
 
 ```text
-mf acquisition register run [-h] [--testing | --production] name
+ft acquisition register plan [-h] [--testing | --production] name
 ```
 
 | Argument or option | Parser contract |
@@ -69,10 +58,21 @@ mf acquisition register run [-h] [--testing | --production] name
 | `name` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf normalize profiles list`
+### `ft acquisition register run`
 
 ```text
-mf normalize profiles list [-h] [--type TYPE]
+ft acquisition register run [-h] [--testing | --production] name
+```
+
+| Argument or option | Parser contract |
+| --- | --- |
+| `name` | Required. |
+| `--testing`, `--production` | Mutually exclusive. Defaults to production. |
+
+### `ft normalize profiles list`
+
+```text
+ft normalize profiles list [-h] [--type TYPE]
                                              [--exchange EXCHANGE]
                                              [--instrument-type INSTRUMENT_TYPE]
                                              [--market-category MARKET_CATEGORY]
@@ -85,10 +85,10 @@ mf normalize profiles list [-h] [--type TYPE]
 | `--instrument-type` | Optional. |
 | `--market-category` | Optional. |
 
-### `mf normalize profiles sample`
+### `ft normalize profiles sample`
 
 ```text
-mf normalize profiles sample [-h] --file FILE
+ft normalize profiles sample [-h] --file FILE
                                                [--member MEMBER]
                                                [--header | --no-header]
 ```
@@ -99,22 +99,22 @@ mf normalize profiles sample [-h] --file FILE
 | `--member` | Optional. |
 | `--header / --no-header` | Optional. |
 
-### `mf normalize profiles inspect`
+### `ft normalize profiles inspect`
 
 Opens the original in read-only Neovim on a terminal. Use `profiles show` for text output or global `--json` for the inspection record. See [profile commands](normalize.md#profile-commands) for the complete inventory, schema and draft workflow.
 
 ```text
-mf normalize profiles inspect [-h] profile_id
+ft normalize profiles inspect [-h] profile_id
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `profile_id` | Required. |
 
-### `mf normalize profiles validate`
+### `ft normalize profiles validate`
 
 ```text
-mf normalize profiles validate [-h] [--file FILE]
+ft normalize profiles validate [-h] [--file FILE]
                                                  [profile_id]
 ```
 
@@ -123,10 +123,10 @@ mf normalize profiles validate [-h] [--file FILE]
 | `profile_id` | Optional. |
 | `--file` | Optional. |
 
-### `mf normalize profiles add`
+### `ft normalize profiles add`
 
 ```text
-mf normalize profiles add [-h] --from SOURCE [--testing | --production]
+ft normalize profiles add [-h] --from SOURCE [--testing | --production]
                                             profile_id
 ```
 
@@ -136,10 +136,10 @@ mf normalize profiles add [-h] --from SOURCE [--testing | --production]
 | `--from` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf normalize profiles register`
+### `ft normalize profiles register`
 
 ```text
-mf normalize profiles register [-h] --from SOURCE
+ft normalize profiles register [-h] --from SOURCE
                                                  [--testing | --production]
                                                  profile_id
 ```
@@ -150,10 +150,10 @@ mf normalize profiles register [-h] --from SOURCE
 | `--from` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf acquisition import new`
+### `ft acquisition import new`
 
 ```text
-mf acquisition import new [-h] [--silent] --from FROM_PATH
+ft acquisition import new [-h] [--silent] --from FROM_PATH
                                           import_name
 ```
 
@@ -163,10 +163,10 @@ mf acquisition import new [-h] [--silent] --from FROM_PATH
 | `import_name` | Required. |
 | `--from` | Required. |
 
-### `mf acquisition import inspect`
+### `ft acquisition import inspect`
 
 ```text
-mf acquisition import inspect [-h] [--silent] import_name
+ft acquisition import inspect [-h] [--silent] import_name
 ```
 
 | Argument or option | Parser contract |
@@ -174,10 +174,10 @@ mf acquisition import inspect [-h] [--silent] import_name
 | `--silent` | Default `false`. Final result only; per-file outcomes remain in the run report/events. |
 | `import_name` | Required. |
 
-### `mf acquisition import validate`
+### `ft acquisition import validate`
 
 ```text
-mf acquisition import validate [-h] [--silent] import_name
+ft acquisition import validate [-h] [--silent] import_name
 ```
 
 | Argument or option | Parser contract |
@@ -185,10 +185,10 @@ mf acquisition import validate [-h] [--silent] import_name
 | `--silent` | Default `false`. Final result only; per-file outcomes remain in the run report/events. |
 | `import_name` | Required. |
 
-### `mf acquisition import plan`
+### `ft acquisition import plan`
 
 ```text
-mf acquisition import plan [-h] [--silent] import_name
+ft acquisition import plan [-h] [--silent] import_name
 ```
 
 | Argument or option | Parser contract |
@@ -196,10 +196,10 @@ mf acquisition import plan [-h] [--silent] import_name
 | `--silent` | Default `false`. Final result only; per-file outcomes remain in the run report/events. |
 | `import_name` | Required. |
 
-### `mf acquisition import run`
+### `ft acquisition import run`
 
 ```text
-mf acquisition import run [-h] [--silent] [--testing | --production]
+ft acquisition import run [-h] [--silent] [--testing | --production]
                                           import_name
 ```
 
@@ -209,10 +209,10 @@ mf acquisition import run [-h] [--silent] [--testing | --production]
 | `import_name` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf acquisition import format new`
+### `ft acquisition import format new`
 
 ```text
-mf acquisition import format new [-h] --profile PROFILE
+ft acquisition import format new [-h] --profile PROFILE
                                                  --input INPUT_REFERENCE
                                                  [--member MEMBER]
                                                  [--header | --no-header]
@@ -336,7 +336,7 @@ Once the recipe is complete, validate it.
 Use:
 
 ```bash
-mf acquisition register validate synthetic-equity --testing
+ft acquisition register validate synthetic-equity --testing
 ```
 
 This performs registration preflight checks against the relevant testing catalogue and source information.
@@ -395,7 +395,7 @@ Before copying files into managed storage, you can ask FinThesis to prepare a re
 Use:
 
 ```bash
-mf acquisition register plan synthetic-equity --testing
+ft acquisition register plan synthetic-equity --testing
 ```
 
 ### Why use a registration plan?
@@ -434,7 +434,7 @@ This is different from the acquisition cache-only planning command.
 For example:
 
 ```text
-mf acquisition plan NAME --testing --cache-only
+ft acquisition plan NAME --testing --cache-only
 ```
 
 is a read-only inspection of cached acquisition information.
@@ -442,7 +442,7 @@ is a read-only inspection of cached acquisition information.
 Meanwhile:
 
 ```text
-mf acquisition register plan NAME --testing
+ft acquisition register plan NAME --testing
 ```
 
 performs registration preflight and retains an operation plan.
@@ -487,7 +487,7 @@ You can inspect the registered raw-file collection through the storage commands.
 For example:
 
 ```bash
-mf storage list \
+ft storage list \
     --testing \
     --exchange example_exchange \
     --instrument AAPL \
@@ -503,7 +503,7 @@ The storage records provide the local IDs needed for more detailed inspection.
 Use the returned ID:
 
 ```bash
-mf storage show LOCAL_ID --testing
+ft storage show LOCAL_ID --testing
 ```
 
 Replace `LOCAL_ID` with the actual local archive ID.
@@ -760,13 +760,13 @@ Check the exact filename and location.
 For an installed definition:
 
 ```bash
-mf normalize profiles list
+ft normalize profiles list
 ```
 
 For a manually authored file, validate the actual path:
 
 ```bash
-mf normalize profiles validate --file PATH
+ft normalize profiles validate --file PATH
 ```
 
 ### Profile ID does not match the filename
@@ -798,7 +798,7 @@ Do not remove important interpretation rules simply to make validation pass.
 Inspect the existing profile:
 
 ```bash
-mf normalize profiles inspect PROFILE_ID
+ft normalize profiles inspect PROFILE_ID
 ```
 
 Compare it with the new declaration.
@@ -828,7 +828,7 @@ Use provider documentation to establish the correct meaning.
 Inspect the recipe:
 
 ```bash
-mf acquisition register inspect NAME
+ft acquisition register inspect NAME
 ```
 
 Check that the files exist beneath the declared source root.
@@ -839,7 +839,7 @@ Remember that relative source roots are resolved against the project root.
 
 **Possible cause:** The declared instrument belongs to a venue that is not registered.
 
-Inspect the exchange through `mf catalog`.
+Inspect the exchange through `ft catalog`.
 
 Register the correct venue before continuing.
 
@@ -850,7 +850,7 @@ Register the correct venue before continuing.
 Inspect the instrument reference:
 
 ```bash
-mf catalog instrument show REFERENCE --testing
+ft catalog instrument show REFERENCE --testing
 ```
 
 Register the required instrument with correct identity information.

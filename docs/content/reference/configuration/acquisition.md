@@ -282,7 +282,7 @@ is resolved relative to the **current command working directory**.
 For example, if you run FinThesis from the repository root:
 
 ```text
-/home/user/projects/marketforge/
+/home/user/projects/finthesis/
 ```
 
 then:
@@ -294,7 +294,7 @@ root = "./recordings"
 resolves to:
 
 ```text
-/home/user/projects/marketforge/recordings/
+/home/user/projects/finthesis/recordings/
 ```
 
 <a id="what-if-i-invoke-marketforge-elsewhere"></a>

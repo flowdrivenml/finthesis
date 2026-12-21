@@ -1,6 +1,6 @@
 # Conversion recipes
 
-The editable Forge recipe selects whole committed merge publications and historical reference trades. Use `mf convert new` to generate a source binding. [Workflow](../../workflows/conversion.md) · [Standalone Engine job](../data-formats/prepared-conversion.md)
+The editable Forge recipe selects whole committed merge publications and historical reference trades. Use `ft convert new` to generate a source binding. [Workflow](../../workflows/conversion.md) · [Standalone Engine job](../data-formats/prepared-conversion.md)
 
 A managed recipe takes its name from its filename. The name starts with an ASCII letter or digit and can also contain hyphens and underscores. The CLI accepts an optional `.toml` suffix. The recipe file has no separate name field. Omit optional fields to use the defaults below.
 
@@ -69,7 +69,7 @@ Explicit selectors narrow the candidate set while preserving lineage requirement
 
 ## Direct publication binding
 
-Use `mf convert new NAME --from-publication MERGED_PUBLICATION_ID --target-quote USDT --testing` to generate this declaration. The selected merge is available independently of the editable TOML that produced it. Each field below is required and has no user-facing default.
+Use `ft convert new NAME --from-publication MERGED_PUBLICATION_ID --target-quote USDT --testing` to generate this declaration. The selected merge is available independently of the editable TOML that produced it. Each field below is required and has no user-facing default.
 
 | Field | Type | Meaning and constraints |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ Absence of an optional field means omission in TOML. The Engine gets the resolve
 
 ## Complete examples
 
-These declarations use synthetic pins to illustrate valid structures. Generate the source binding with `mf convert new` in your workspace. It writes the real source paths, fingerprints and IDs. Local validation of a direct declaration checks its structure. Registry-backed preparation must resolve the actual publication, streams and committed evidence.
+These declarations use synthetic pins to illustrate valid structures. Generate the source binding with `ft convert new` in your workspace. It writes the real source paths, fingerprints and IDs. Local validation of a direct declaration checks its structure. Registry-backed preparation must resolve the actual publication, streams and committed evidence.
 
 ### Minimal recipe from a merge recipe
 

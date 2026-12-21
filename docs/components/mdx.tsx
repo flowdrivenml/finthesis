@@ -109,6 +109,14 @@ export async function renderPage(file: string) {
         const title = toString(node);
         const id = headingId(title, used);
         node.properties.id = id;
+        // Preserve pre-rename CLI bookmarks without indexing old commands.
+        if (file.startsWith("reference/cli/") && /(^|-)ft-/.test(id))
+          node.children.unshift({
+            type: "element",
+            tagName: "span",
+            properties: { id: id.replace(/(^|-)ft-/, "$1mf-") },
+            children: [],
+          });
         const depth = Number(node.tagName[1]);
         if (depth === 2 || depth === 3)
           toc.push({ title, url: "#" + id, depth });

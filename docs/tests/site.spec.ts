@@ -90,7 +90,7 @@ for (const width of [390, 1366]) {
         /reference\/configuration\/application\/\?from=tui#setting-presentation.color$/,
       );
       await expect(page.locator("td:has(:target)")).toBeInViewport();
-      await expect(page.locator("pre").first()).toContainText("mf config show");
+      await expect(page.locator("pre").first()).toContainText("ft config show");
       await page.goto("research/notebooks/");
       const download = page.waitForEvent("download");
       await page

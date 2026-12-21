@@ -25,7 +25,7 @@ cd finthesis
 ./install.sh
 ```
 
-Continue once market initialization succeeds. If the shell cannot find `mf`, add `~/.local/bin` to your path. See the [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) for dependencies and recovery.
+Continue once market initialization succeeds. If the shell cannot find `ft`, add `~/.local/bin` to your path. See the [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) for dependencies and recovery.
 
 <a name="run-your-first-pipeline"></a>
 
@@ -34,15 +34,15 @@ Continue once market initialization succeeds. If the shell cannot find `mf`, add
 From the checkout, run the [historical pipeline](https://flowdrivenml.github.io/finthesis/workflows/pipeline/) and find its run ID in the default registry.
 
 ```bash
-mf pipeline run bybit_quickstart
-mf runs list --operation pipeline --recipe bybit_quickstart --limit 5
+ft pipeline run bybit_quickstart
+ft runs list --operation pipeline --recipe bybit_quickstart --limit 5
 ```
 
 The pipeline downloads available archives, verifies managed copies and normalizes both streams. A successful merge produces a registered publication with a manifest and ordered Parquet data. The recipe ends at Merge. Check observed coverage before treating the requested three days as complete.
 
 <a name="launch-the-interactive-workspace"></a>
 
-Run `mf tui` and open **Data → Merged** to inspect the publication and its streams. If the dataset is missing, use `mf runs report RUN_ID` with the pipeline ID from the list. [Inspect the run](https://flowdrivenml.github.io/finthesis/workflows/inspection/runs/) to distinguish Engine execution, physical verification and registration. Keep the same registry throughout. The testing registry has independent IDs.
+Run `ft tui` and open **Data → Merged** to inspect the publication and its streams. If the dataset is missing, use `ft runs report RUN_ID` with the pipeline ID from the list. [Inspect the run](https://flowdrivenml.github.io/finthesis/workflows/inspection/runs/) to distinguish Engine execution, physical verification and registration. Keep the same registry throughout. The testing registry has independent IDs.
 
 <a name="research-in-python"></a>
 
@@ -121,21 +121,21 @@ flowchart LR
     P --> Q[Python research]
 ```
 
-- **Forge** resolves recipes, prepares jobs, checks outputs and records results. Use the `mf` CLI or the [terminal workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) to discover markets, configure processing and inspect history.
+- **Forge** resolves recipes, prepares jobs, checks outputs and records results. Use the `ft` CLI or the [terminal workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) to discover markets, configure processing and inspect history.
 - **The Rust Engine** applies format-specific normalization profiles and merges events under explicit [ordering rules](https://flowdrivenml.github.io/finthesis/concepts/ordering/). Optional [quote conversion](https://flowdrivenml.github.io/finthesis/workflows/conversion/) requires reference inputs and Linux for atomic publication. Verified conversion outputs have their own index.
-- **Parquet and SQLite** serve different parts of the [data model](https://flowdrivenml.github.io/finthesis/concepts/data-model/). Parquet files hold market events. A manifest describes a committed publication. SQLite tracks local metadata, including registered publications and primary files, in `data/database/marketforge.sqlite3` by default.
+- **Parquet and SQLite** serve different parts of the [data model](https://flowdrivenml.github.io/finthesis/concepts/data-model/). Parquet files hold market events. A manifest describes a committed publication. SQLite tracks local metadata, including registered publications and primary files, in `data/database/finthesis.sqlite3` by default.
 
 <a name="interactive-workspace"></a>
 
 [![Forge workspace overview with catalogue, storage and recent activity in an isolated testing registry](docs/content/assets/screens/overview.png)](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/)
 
-*The [terminal workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) after a separate synthetic Binance test that included conversion. Its title retains the original MarketForge name. Open Runs to follow an operation from its inputs to the recorded outcome.*
+*The [terminal workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) after a separate synthetic Binance test that included conversion. Open Runs to follow an operation from its inputs to the recorded outcome.*
 
 <a name="historical-market-data"></a>
 
 ## Supported historical data
 
-These are the archive routes listed by `mf acquisition sources`. Check [provider scopes](https://flowdrivenml.github.io/finthesis/reference/acquisition-sources/) and availability for the exact instrument and date.
+These are the archive routes listed by `ft acquisition sources`. Check [provider scopes](https://flowdrivenml.github.io/finthesis/reference/acquisition-sources/) and availability for the exact instrument and date.
 
 | Archive | Markets | Trades | L2 depth |
 | --- | --- | --- | --- |
@@ -154,7 +154,7 @@ For recordings or purchased files, [register external data](https://flowdrivenml
 
 On `main`, you can create notebook projects, reuse templates and save explicit selections. On Linux, [local Optuna studies and registered results](https://flowdrivenml.github.io/finthesis/research/studies/) let you compare experiments. The [offline replay examples](https://flowdrivenml.github.io/finthesis/research/replay/) are experimental. Broader feature generation, machine learning and general strategy backtesting remain on the [roadmap](ROADMAP.md).
 
-The [v0.1.0 release](https://github.com/flowdrivenml/finthesis/releases/tag/v0.1.0) predates the rename from MarketForge. The `marketforge` launcher, `forge` Python package and `MARKETFORGE_PROJECT_ROOT` setting remain in use. Live connectivity and execution infrastructure belong to [Latensia](https://github.com/flowdrivenml/latensia).
+The [v0.1.0 release](https://github.com/flowdrivenml/finthesis/releases/tag/v0.1.0) predates the current CLI. Install the `finthesis` distribution to use `ft` or `finthesis`. Python imports continue to use `forge`. Set `FINTHESIS_PROJECT_ROOT` to select a checkout explicitly. Live connectivity and execution infrastructure belong to [Latensia](https://github.com/flowdrivenml/latensia).
 
 <a name="documentation"></a>
 

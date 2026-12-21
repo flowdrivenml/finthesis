@@ -14,10 +14,10 @@ name = "Example Exchange"
 ```
 
 ```bash
-mf catalog exchange validate --file docs/content/examples/catalogue/exchange.toml
-mf catalog exchange add --from docs/content/examples/catalogue/exchange.toml --testing
-mf catalog exchange list --testing
-mf catalog exchange show example_exchange --testing
+ft catalog exchange validate --file docs/content/examples/catalogue/exchange.toml
+ft catalog exchange add --from docs/content/examples/catalogue/exchange.toml --testing
+ft catalog exchange list --testing
+ft catalog exchange show example_exchange --testing
 ```
 
 The [instrument declaration](../../examples/catalogue/instrument.toml) uses an exchange code, a market category, an instrument type, and the native symbol. For an equity, both category fields are `equity`. The optional settlement asset belongs to the execution instrument if applicable. SQLite returns the catalogue ID and the historical authority ID. Conflicting properties under the same instrument identity are rejected.
@@ -33,8 +33,8 @@ status = "active"
 ```
 
 ```bash
-mf catalog instrument validate --file docs/content/examples/catalogue/instrument.toml
-mf catalog instrument add --from docs/content/examples/catalogue/instrument.toml --testing
-mf catalog instrument list --testing
-mf --json catalog instrument show example_exchange.equity.equity.AAPL --testing
+ft catalog instrument validate --file docs/content/examples/catalogue/instrument.toml
+ft catalog instrument add --from docs/content/examples/catalogue/instrument.toml --testing
+ft catalog instrument list --testing
+ft --json catalog instrument show example_exchange.equity.equity.AAPL --testing
 ```

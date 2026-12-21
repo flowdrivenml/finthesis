@@ -10,12 +10,12 @@ When comparing an apparent regression, establish whether the difference came fro
 
 ## Use the normalization benchmark harness
 
-The repository contains `marketforge-normalize-benchmark`. Its CLI accepts an explicit prepared batch, configuration root, worker counts, scheduler, repetitions, warmups, and retention policy. Build the benchmark target in release mode. The example below plans the maintained workload. It requires the referenced inputs, installed profiles and the historical runtime configuration. Planning does not run the trials.
+The repository contains `finthesis-normalize-benchmark`. Its CLI accepts an explicit prepared batch, configuration root, worker counts, scheduler, repetitions, warmups, and retention policy. Build the benchmark target in release mode. The example below plans the maintained workload. It requires the referenced inputs, installed profiles and the historical runtime configuration. Planning does not run the trials.
 
 ```bash
 cargo build --locked --manifest-path engine/Cargo.toml \
-  --release --features historical --bin marketforge-normalize-benchmark
-target/release/marketforge-normalize-benchmark \
+  --release --features historical --bin finthesis-normalize-benchmark
+target/release/finthesis-normalize-benchmark \
   --input engine/tests/historical/fixtures/normalize.json --project-root . --dry-run
 ```
 

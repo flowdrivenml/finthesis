@@ -32,13 +32,13 @@ compatible profile for each archive. Automatic resolution is available.
 **Prepare** checks the retained inputs, profile and engine requirements.
 
 ```bash
-mf normalize new my_dataset
+ft normalize new my_dataset
 ```
 
 This creates a managed TOML draft, opens your editor, and checks the saved recipe when the editor exits successfully. Choose an unused recipe name. For an independent copy of an existing acquisition recipe, use the following command in place of plain `new`. The copy can be edited without affecting the acquisition recipe, and later changes to the original do not propagate.
 
 ```bash
-mf normalize new my_dataset --from-acquisition getting_started
+ft normalize new my_dataset --from-acquisition getting_started
 ```
 
 For this walkthrough, save one UTC day of Bybit BTCUSDT linear perpetual trades:
@@ -63,7 +63,7 @@ The interval includes its start and excludes its end. It selects whole overlappi
 ## 3. Validate the recipe
 
 ```bash
-mf normalize validate my_dataset
+ft normalize validate my_dataset
 ```
 
 Validation checks TOML syntax, required fields, and local recipe constraints. Use preparation to resolve registered archives and instrument metadata, and persisted preparation to check the batch with Rust.
@@ -73,7 +73,7 @@ Validation checks TOML syntax, required fields, and local recipe constraints. Us
 ## 4. Preview preparation
 
 ```bash
-mf normalize prepare my_dataset --testing --dry-run
+ft normalize prepare my_dataset --testing --dry-run
 ```
 
 Check the selected archives, job, task and stream counts, ranking resolution, and any input, specification, profile, or coverage diagnostics. A dry run showing `prepared` means Forge resolved the plan. The displayed artifact paths are prospective, and compiled batch validation happens during persisted preparation. Resolve blockers before continuing. If an archive appears among the matches but is missing from the selected inputs, look for its local archive ID in the blockers. Nominal archive intervals describe file boundaries and leave event-level completeness unknown.
@@ -83,21 +83,21 @@ Check the selected archives, job, task and stream counts, ranking resolution, an
 ## 5. Execute normalization
 
 ```bash
-mf normalize execute my_dataset --testing
+ft normalize execute my_dataset --testing
 ```
 
 This resolves inputs, writes and validates the prepared batch, runs the Rust Engine, verifies committed output, and registers eligible primary files. Check the final execution, verification, and registration statuses. A run can commit Parquet and still need registration recovery before those files appear in the dataset list. For the same workflow with an interactive progress monitor, run:
 
 ```bash
-mf normalize execute my_dataset --testing --tui
+ft normalize execute my_dataset --testing --tui
 ```
 
 ## 6. Inspect normalized datasets
 
 ```bash
-mf datasets list --testing
-mf datasets show DATASET_ID --testing
-mf datasets verify DATASET_ID --testing
+ft datasets list --testing
+ft datasets show DATASET_ID --testing
+ft datasets verify DATASET_ID --testing
 ```
 
 Use a registry primary-file ID from the list or the normalization result. Engine dataset IDs identify Engine output, publication IDs identify registered groups of files, and execution IDs identify retained attempts. See the [dataset guide](../inspection/datasets.md) for schema, row previews, and lineage.
@@ -117,7 +117,7 @@ Use [manual batch submission](../../reference/data-formats/prepared-normalizatio
 | Rust validation or execution failed | Preparation diagnostics or retained execution report. |
 | Output committed but registration failed | Retained execution intent and [registration recovery](../../reference/cli/normalize.md#registration-and-recovery). |
 
-A recipe can validate and match complete raw archives while preparation is blocked. Acquiring newer dates does not extend the applicability of previously retained instrument specifications. For testing archives that fall outside the retained evidence window, use the existing initialization workflow (`mf init --testing`, or **Workspace tools → init** in the TUI) to refresh catalogue enrichment from retained observations, or register applicable historical evidence through [catalogue specifications](../catalogue/specifications.md). Prepare again and check the resulting evidence before running.
+A recipe can validate and match complete raw archives while preparation is blocked. Acquiring newer dates does not extend the applicability of previously retained instrument specifications. For testing archives that fall outside the retained evidence window, use the existing initialization workflow (`ft init --testing`, or **Workspace tools → init** in the TUI) to refresh catalogue enrichment from retained observations, or register applicable historical evidence through [catalogue specifications](../catalogue/specifications.md). Prepare again and check the resulting evidence before running.
 
 If **Run** is blocked at preparation, open the retained report in **Runs**. It shows the matched and selected inputs, prepared job counts, and the archive-specific diagnostic. An Engine batch validation failure has its own stage.
 

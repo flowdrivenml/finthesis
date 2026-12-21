@@ -191,7 +191,7 @@ The current initialization workflow includes historical metadata enrichment.
 Run:
 
 ```bash
-mf init --testing
+ft init --testing
 ```
 
 The full initialization workflow performs several stages.
@@ -837,7 +837,7 @@ The existing Rust offline catalogue and installed normalization profiles do not 
 
 ### Important distinction: acquisition vs. current-market collection
 
-The current `mf markets sync` collection adapters omit options.
+The current `ft markets sync` collection adapters omit options.
 
 However, certain historical acquisition adapters support options archive discovery.
 

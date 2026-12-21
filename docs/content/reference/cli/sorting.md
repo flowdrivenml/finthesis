@@ -34,8 +34,8 @@ Forge filters and groups records before ordering and paging. Missing primary sor
 - Run attempts, logs, workflow stages, recipe requests, schema fields, causal or physical row previews, and maintenance plans retain their authoritative sequence. Browsing does not reorder the evidence or change processing.
 
 ```bash
-mf datasets list --testing --operation merge --view publications --sort time --order desc
-mf datasets list --testing --operation merge --view publications --sort start --order asc
-mf runs list --testing --order asc
-mf markets rank show volume --testing --sort rank --order desc
+ft datasets list --testing --operation merge --view publications --sort time --order desc
+ft datasets list --testing --operation merge --view publications --sort start --order asc
+ft runs list --testing --order asc
+ft markets rank show volume --testing --sort rank --order desc
 ```

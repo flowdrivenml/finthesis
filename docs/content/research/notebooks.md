@@ -41,7 +41,7 @@ After [creating a project](getting-started.md#start-a-local-research-project),
 run the interactive command with the locked Lab group from the checkout.
 
 ```bash
-uv run --project forge --locked --no-default-groups --group lab mf research open liquidity
+uv run --project forge --locked --no-default-groups --group lab ft research open liquidity
 ```
 
 This launches JupyterLab on loopback with the selected directory as its
@@ -57,16 +57,16 @@ Use `--json` for non-interactive commands, including [study history and register
 ## Reuse a notebook template
 
 Use the locked [Lab environment](getting-started.md) for import, validation
-and generation. The original `mf research notebook PROJECT NAME` command
+and generation. The original `ft research notebook PROJECT NAME` command
 still creates an empty notebook without Lab dependencies. From the checkout
 with the Forge environment active, preview a built-in notebook for the
 `liquidity` project.
 
 ```bash
-mf template list --project liquidity
-mf template show builtin:exploration
-mf template validate builtin:exploration
-mf --json research notebook liquidity study --template builtin:exploration --preview
+ft template list --project liquidity
+ft template show builtin:exploration
+ft template validate builtin:exploration
+ft --json research notebook liquidity study --template builtin:exploration --preview
 ```
 
 Check the destination, template reference, fingerprint and cell count.
@@ -74,21 +74,21 @@ Copy the `preview` digest from the JSON response into the confirmation
 command in place of `DIGEST`.
 
 ```bash
-mf research notebook liquidity study --template builtin:exploration --confirm DIGEST
+ft research notebook liquidity study --template builtin:exploration --confirm DIGEST
 ```
 
 Preview writes nothing. Confirmation renders again and checks the same
 project, path, source and inputs. Preview again after a change. Choose a
 new name if the destination exists. The new notebook records the template
-reference, fingerprint and resolved parameters under `metadata.marketforge`.
+reference, fingerprint and resolved parameters under `metadata.finthesis`.
 It remains editable even if the original template disappears.
 
 ### Import and select
 
 ```bash
-mf template create flow --from ./analysis.ipynb
-mf template create flow --from ./analysis.ipynb --project liquidity
-mf template show project:research/notebooks/flow@1.0.0 --project liquidity
+ft template create flow --from ./analysis.ipynb
+ft template create flow --from ./analysis.ipynb --project liquidity
+ft template show project:research/notebooks/flow@1.0.0 --project liquidity
 ```
 
 The first import copies a notebook into `workspace/templates/research/notebooks/`.
@@ -129,7 +129,7 @@ default = 10
 ```
 
 ```bash
-mf research notebook liquidity study2 --template workspace:flow@2.0.0 --param 'symbol="BTCUSDT"' --preview
+ft research notebook liquidity study2 --template workspace:flow@2.0.0 --param 'symbol="BTCUSDT"' --preview
 ```
 
 Supply the same arguments on confirmation. Each `--param NAME=JSON`

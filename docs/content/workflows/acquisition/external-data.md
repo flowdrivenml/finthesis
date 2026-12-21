@@ -12,11 +12,11 @@ The complete [synthetic archive example](../../examples/catalogue/registration.t
 
 ```bash
 recipe="$PWD/docs/content/examples/catalogue/registration.toml"
-mf acquisition register inspect "$recipe"
-mf acquisition register validate "$recipe" --testing
-mf acquisition register plan "$recipe" --testing
-mf acquisition register run "$recipe" --testing
-mf storage list --testing --origin external --exchange example_exchange --instrument-type equity
+ft acquisition register inspect "$recipe"
+ft acquisition register validate "$recipe" --testing
+ft acquisition register plan "$recipe" --testing
+ft acquisition register run "$recipe" --testing
+ft storage list --testing --origin external --exchange example_exchange --instrument-type equity
 ```
 
 Validation requires the previously registered catalogue identity, one applicable historical declaration covering the interval, and an installed profile whose Rust fingerprint can be verified. Registration rejects mismatched profiles, conflicting source identities, and inconsistent sampled layouts before publishing managed copies. It retains the declaration and profile fingerprints beside the input checksum. The sample is bounded. Complete event validity belongs to normalization.
@@ -32,12 +32,12 @@ input, then review the declaration before planning or running it.
 
 ## Raw-only preservation
 
-Use `mf acquisition import` to preserve local bytes whose interpretation is still incomplete. For example, create a draft with `mf acquisition import new recorder --from ./recordings/trades.csv`, edit its explicit venue and source identity, and run `mf acquisition import run recorder --testing`. The [legacy import configuration](../../reference/configuration/acquisition.md#external-import-configuration) describes its fields. Raw-only import can retain declarations and reuse managed copies. Use `acquisition register` to bind a source to a verified catalogue and profile interpretation.
+Use `ft acquisition import` to preserve local bytes whose interpretation is still incomplete. For example, create a draft with `ft acquisition import new recorder --from ./recordings/trades.csv`, edit its explicit venue and source identity, and run `ft acquisition import run recorder --testing`. The [legacy import configuration](../../reference/configuration/acquisition.md#external-import-configuration) describes its fields. Raw-only import can retain declarations and reuse managed copies. Use `acquisition register` to bind a source to a verified catalogue and profile interpretation.
 
 
 ## Creating Historical Normalization Profiles
 
-Use `mf normalize profiles list` to find an installed interpretation for the raw layout. To author a missing interpretation, run `mf normalize profiles guide trades` or `mf normalize profiles guide depth`. Follow the [profile workflow](../normalization/author-profile.md) and use the [schema reference](../normalization/author-profile.md) when choosing field types and transformations. After registration, [prepare normalization](../normalization/index.md).
+Use `ft normalize profiles list` to find an installed interpretation for the raw layout. To author a missing interpretation, run `ft normalize profiles guide trades` or `ft normalize profiles guide depth`. Follow the [profile workflow](../normalization/author-profile.md) and use the [schema reference](../normalization/author-profile.md) when choosing field types and transformations. After registration, [prepare normalization](../normalization/index.md).
 
 For types, defaults and native identity fields, see the [registration recipe reference](../../reference/registration.md).
 
@@ -82,7 +82,7 @@ calendar date, an explicit offset and at most nine fractional digits.
 
 Duplicate JSON object keys and nonfinite numbers invalidate a sampled
 record. Raw import previews preserve fractional JSON numbers as text.
-For the original numeric tokens, use `mf --json normalize profiles sample --file PATH`.
+For the original numeric tokens, use `ft --json normalize profiles sample --file PATH`.
 
 It does not independently verify every record in an arbitrarily large recording.
 

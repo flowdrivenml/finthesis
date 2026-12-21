@@ -57,7 +57,7 @@ Pinned downstream references can need the original path, identity, or digest. A 
 Pipeline stage verification and publication registration or conversion
 indexing precede finalization of the parent execution-history attempt.
 When the final index update fails, inspect the retained report and reconcile
-the exact attempt using `mf runs reconcile --run-id RUN_ID --testing`.
+the exact attempt using `ft runs reconcile --run-id RUN_ID --testing`.
 Apply that same selector with `--apply` after reviewing the result. Forge
 checks the original registry and attempt IDs and the retained report
 fingerprint. Processing artifacts remain unchanged. [Pipeline recovery](../workflows/pipeline.md#processing-and-execution-history)

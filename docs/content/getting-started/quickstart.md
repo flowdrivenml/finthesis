@@ -21,7 +21,7 @@ Stay in the checkout and use the **default registry** throughout. The testing re
 Check the included [recipe](../examples/bybit/pipeline.toml) locally before downloading anything.
 
 ```bash
-mf pipeline validate bybit_quickstart
+ft pipeline validate bybit_quickstart
 ```
 
 The validation command reports the following stages for the bundled recipe.
@@ -36,7 +36,7 @@ Merge         ENABLED —        Timeline selected from inputs
 Validation checks the recipe structure. The run contacts the provider and writes managed files.
 
 ```bash
-mf pipeline run bybit_quickstart
+ft pipeline run bybit_quickstart
 ```
 
 Forge requests October 27–29, 2026 UTC. The end boundary, midnight UTC on October 30, is exclusive. Runtime and storage depend on archive sizes, network availability and local hardware.
@@ -48,14 +48,14 @@ On success, save the **Run ID** and **Merge registry publication** from the summ
 Replace `PUBLICATION_ID` with the numeric Merge registry publication ID. Confirm that the publication covers the requested market and contains trades and depth.
 
 ```bash
-mf datasets show --publication-id PUBLICATION_ID
-mf datasets streams --publication-id PUBLICATION_ID
+ft datasets show --publication-id PUBLICATION_ID
+ft datasets streams --publication-id PUBLICATION_ID
 ```
 
 Continue to [Datasets](../workflows/inspection/datasets.md) for a file preview, or open the terminal workspace.
 
 ```bash
-mf tui
+ft tui
 ```
 
 Open **Data → Merged** and choose the publication identified in the run summary. See the [interactive workspace guide](../workflows/forge-tui.md) or continue with [Python](../research/getting-started.md) and [Jupyter notebooks](../research/notebooks.md).

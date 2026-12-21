@@ -1,12 +1,12 @@
 # Markets and ranking commands
 
-Use the [command-selection guide](../../workflows/markets/index.md) for a workflow and the [policy reference](../configuration/markets.md) for TOML. Put global options before `markets`, as in `mf --json --project-root . markets list --testing`. Global `--config` selects application settings. Ranking TOMLs live separately under `data/.config/markets/rankings/`.
+Use the [command-selection guide](../../workflows/markets/index.md) for a workflow and the [policy reference](../configuration/markets.md) for TOML. Put global options before `markets`, as in `ft --json --project-root . markets list --testing`. Global `--config` selects application settings. Ranking TOMLs live separately under `data/.config/markets/rankings/`.
 
 ## Command reference
 
-The syntax below follows `mf markets`. Every command supports `--help`. Database commands accept mutually exclusive `--testing` and `--production`, with production as the default. The examples explicitly select testing.
+The syntax below follows `ft markets`. Every command supports `--help`. Database commands accept mutually exclusive `--testing` and `--production`, with production as the default. The examples explicitly select testing.
 
-| Syntax | Effect and result | Example after `mf markets` |
+| Syntax | Effect and result | Example after `ft markets` |
 | --- | --- | --- |
 | `sync [COLLECTION_FILTERS] [--silent] [ENV]` | Fetch public instrument metadata. Store catalogue revisions, scope membership and source outcomes. Existing absent instruments remain stored. | `sync --exchange bybit --market spot --instrument BTCUSDT --testing` |
 | `refresh [COLLECTION_FILTERS] [--silent] [ENV]` | Fetch ticker statistics for compatible synchronized membership. Append observations and publish the latest view for successful scopes. | `refresh --exchange bybit --market spot --instrument BTCUSDT --testing` |
@@ -48,9 +48,9 @@ Market `show` accepts `exchange.market.symbol` or `exchange.market.instrument_ty
 `--conversion ENTRY` accepts the stored full instrument reference or unique storage `position` in the matching view. A grouped-volume `group_rank` can repeat across assets and is unsuitable as a numeric selector. An excluded entry can be selected by reference. The option validates the selection even in JSON. It adds human evidence detail without slicing JSON to the chosen entry.
 
 ```bash
-mf markets rank show SNAPSHOT_UUID --testing --base-asset ETH --match 'ETH*' --excluded
-mf markets rank show SNAPSHOT_UUID --testing --conversion 1
-mf --json markets rank show SNAPSHOT_UUID --testing
+ft markets rank show SNAPSHOT_UUID --testing --base-asset ETH --match 'ETH*' --excluded
+ft markets rank show SNAPSHOT_UUID --testing --conversion 1
+ft --json markets rank show SNAPSHOT_UUID --testing
 ```
 
 ## Snapshot deletion
@@ -64,8 +64,8 @@ mf --json markets rank show SNAPSHOT_UUID --testing
 Preview is default. Review exact UUIDs, blockers, and eligible counts. Apply re-resolves the selector and dependencies under a maintenance lock and deletes eligible snapshots transactionally. The CLI has no saved plan or additional prompt. Use an exact UUID to keep a later apply scoped to the reviewed snapshot. Both database environments are supported.
 
 ```bash
-mf markets rank delete SNAPSHOT_UUID --testing
-mf markets rank delete SNAPSHOT_UUID --testing --apply
+ft markets rank delete SNAPSHOT_UUID --testing
+ft markets rank delete SNAPSHOT_UUID --testing --apply
 ```
 
 Deletion removes the snapshots and their owned entries and conversion evidence. Policy TOMLs, catalogue instruments, observations, and historical data remain. Concrete references in managed jobs, run evidence, registered datasets or historical jobs can block individual snapshots. The service inspects known JSON references and skips unreadable local evidence. A mixed apply can remove eligible rows and return 1 because others were blocked. An absent exact UUID reports `already_absent`; an unmatched name gives zero matches.

@@ -33,8 +33,7 @@ export default async function Page(props: Props) {
     >
       {page.archived && (
         <Callout type="warn" title="Historical archive">
-          These instructions describe the former MarketForge workspace at
-          revision{" "}
+          These instructions describe the former workspace at revision{" "}
           <a href="https://github.com/flowdrivenml/finthesis/tree/ddceaea9">
             ddceaea9
           </a>

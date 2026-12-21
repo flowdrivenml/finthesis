@@ -12,13 +12,13 @@ Create a consistent SQLite copy and check that you can restore it to a new, disp
 Choose a new directory outside the managed configuration, raw data and dataset roots. Replace `BACKUP_DIR` with that path.
 
 ```text
-mf database backup BACKUP_DIR --testing
+ft database backup BACKUP_DIR --testing
 ```
 
 For example, from a writable directory outside those roots, run
 
 ```bash
-mf database backup ./metadata-backup --testing
+ft database backup ./metadata-backup --testing
 ```
 
 The command writes to `./metadata-backup/`. Keep any existing backups intact and choose another name if this path already exists.
@@ -56,7 +56,7 @@ Before restoring, FinThesis checks the completed backup and relevant configurati
 
 ### Before you start
 
-Run `mf database status --testing` and check the workspace with [Doctor](../reference/cli/maintenance.md#mf-doctor). Backup and restore operate on testing only. Allow enough space for a complete database copy and the managed configuration snapshot. The snapshot accepts up to 10,000 TOML files and 64 MiB total.
+Run `ft database status --testing` and check the workspace with [Doctor](../reference/cli/maintenance.md#ft-doctor). Backup and restore operate on testing only. Allow enough space for a complete database copy and the managed configuration snapshot. The snapshot accepts up to 10,000 TOML files and 64 MiB total.
 
 ### Does backup modify the source database?
 
@@ -106,7 +106,7 @@ For example, the restored registry should not refer to dataset files that were c
 
 Similarly, copied dataset files should retain their associated manifests and verification information.
 
-The current `mf database backup` command audits representative artifact references, but it is not a complete snapshot of the entire FinThesis filesystem.
+The current `ft database backup` command audits representative artifact references, but it is not a complete snapshot of the entire FinThesis filesystem.
 
 A full workspace recovery procedure must account for the external files separately.
 
@@ -119,7 +119,7 @@ A full workspace recovery procedure must account for the external files separate
 The restore command has this form:
 
 ```text
-mf database restore BACKUP_DIR \
+ft database restore BACKUP_DIR \
     --testing \
     --destination NAME \
     --disposable-testing
@@ -128,9 +128,9 @@ mf database restore BACKUP_DIR \
 For example, after creating and verifying a backup at `./metadata-backup`, a restore invocation could be:
 
 ```bash
-mf database restore ./metadata-backup \
+ft database restore ./metadata-backup \
     --testing \
-    --destination marketforge_restore_a1b2c3d4 \
+    --destination finthesis_restore_a1b2c3d4 \
     --disposable-testing
 ```
 
@@ -154,7 +154,7 @@ Restore validates the archive and configuration checksums, then copies the archi
 Restore destinations must follow this pattern:
 
 ```text
-marketforge_restore_<hex>
+finthesis_restore_<hex>
 ```
 
 The suffix must contain between 8 and 32 lowercase hexadecimal characters.
@@ -162,7 +162,7 @@ The suffix must contain between 8 and 32 lowercase hexadecimal characters.
 For example:
 
 ```text
-marketforge_restore_a1b2c3d4
+finthesis_restore_a1b2c3d4
 ```
 
 is structurally valid.
