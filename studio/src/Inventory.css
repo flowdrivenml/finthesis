@@ -1,0 +1,52 @@
+.inventory :is(input, textarea, select, form, label, code) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inventory label {
+  display: grid;
+  gap: 4px;
+}
+.inventory textarea {
+  padding: 12px;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.inventory :is(th, td) {
+  white-space: nowrap;
+}
+.inventory .table-wrap {
+  max-height: 52vh;
+}
+.inventory .picked {
+  background: var(--accent);
+}
+.inventory td button {
+  color: var(--cyan);
+}
+.inventory-facts {
+  display: grid;
+  gap: 1px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.inventory-facts div {
+  background: var(--field);
+  padding: 10px 14px;
+  min-width: 0;
+}
+.inventory-facts dt {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 4px;
+  text-transform: capitalize;
+}
+.inventory-facts dd {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

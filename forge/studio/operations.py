@@ -27,11 +27,13 @@ from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.redaction import sensitive_field
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
+from forge.studio import inventory, operation_runs
 from forge.studio import operation_recipes as recipes
-from forge.studio import operation_runs
 from forge.tui.actions import BY_KEY, WORKFLOW_CONTROLS, Values
 from forge.tui.controller import Controller, Operation
-from forge.tui.workflows import workflow
+from forge.tui.services import execute
+from forge.tui.workflows import Edit as EditorCallback
+from forge.tui.workflows import Progress, workflow
 
 _controllers: WeakSet[Controller] = WeakSet()
 
@@ -223,7 +225,15 @@ async def resolve(context: ApplicationContext, request: Request) -> tuple[str, r
 def router(context: ApplicationContext) -> APIRouter:
     routes = APIRouter()
     routes.include_router(operation_runs.router(context))
-    owner = Controller(context, no_editor, invoke=workflow)
+
+    async def dispatch(
+        key: str, values: Values, ctx: ApplicationContext, progress: Progress, edit: EditorCallback
+    ) -> object:
+        action = execute if key.startswith("markets ") else workflow
+        return await action(key, values, ctx, progress, edit)
+
+    owner = Controller(context, no_editor, invoke=dispatch)
+    routes.include_router(inventory.router(context, owner))
     _controllers.add(owner)
     reviews: dict[str, Review] = {}
 
@@ -237,7 +247,7 @@ def router(context: ApplicationContext) -> APIRouter:
         raise HTTPException(404, "Operation expired. Open the retained run from Runs.")
 
     @routes.get("/workflows")
-    async def inventory() -> list[dict[str, object]]:
+    async def recipe_inventory() -> list[dict[str, object]]:
         return await disk(recipes.inventory, context.paths)
 
     @routes.get("/workflows/{family}/{name}")
