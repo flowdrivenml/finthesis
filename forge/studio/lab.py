@@ -327,7 +327,11 @@ def run_cli(
     try:
         server.open(context, registry, notebook, browser)
         assert server.process
+        print(f"Save your work before pressing Ctrl+C to stop {server.label}.", flush=True)
         return server.process.child.wait()
+    except KeyboardInterrupt:
+        # A foreground editor owns no processing run or recovery receipt.
+        return 0
     finally:
         server.stop()
 

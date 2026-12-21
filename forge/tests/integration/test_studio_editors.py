@@ -212,3 +212,19 @@ def test_ruff_adopts_project_settings_without_overwriting_preferences(
     (project.directory / ".ruff.toml").write_text("line-length = 72\n")
     environment(context, project, "registry", base / "fourth")
     assert config.read_text() == "line-length = 80\n"
+
+
+def test_foreground_editor_interrupt_stops_its_own_session(
+    workspace: tuple[ApplicationContext, projects.Project],
+) -> None:
+    from forge.studio import lab
+
+    context, project = workspace
+    server = lab.Server(project.id)
+    with (
+        patch.object(server, "open", side_effect=KeyboardInterrupt),
+        patch.object(server, "stop", wraps=server.stop) as stop,
+    ):
+        assert lab.run_cli(server, context, None, False) == 0
+    stop.assert_called_once_with()
+    assert server.inspect().state == "stopped"
