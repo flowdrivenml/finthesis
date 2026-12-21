@@ -1,6 +1,6 @@
 # FinThesis documentation
 
-The [public handbook](https://flowdrivenml.github.io/finthesis/) is a Next.js App Router application with Fumadocs UI, React, TypeScript, Tailwind and MDX. Every route is exported under the project prefix. GitHub Pages serves HTML, JavaScript, local fonts, downloads and a static search index.
+The [public handbook](https://flowdrivenml.github.io/finthesis/) is a Next.js App Router application with Fumadocs UI, React, TypeScript, Tailwind and MDX. Every route is exported under the project prefix. GitHub Pages serves HTML, JavaScript, local fonts, downloads and a static search index. The build copies the license notices for Source Serif 4, Source Sans 3, JetBrains Mono, KaTeX and Mermaid into `assets/licenses/`.
 
 ## Local development
 

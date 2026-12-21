@@ -5,7 +5,9 @@ export default {
   trailingSlash: true,
   images: { unoptimized: true },
   devIndicators: false,
-  experimental: { cpus: 4 },
+  // Keep the repository authoring instructions under version control.
+  agentRules: false,
+  experimental: { cpus: 4, agentUpgrade: false },
   serverExternalPackages: [
     "@mdx-js/mdx",
     "remark-gfm",
