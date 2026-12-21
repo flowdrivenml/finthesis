@@ -45,14 +45,14 @@ TARGETS = {
         "finthesis-engine",
         "finthesis-normalize",
         "finthesis-normalize",
-        ("historical",),
+        ("historical", "monitor-tui"),
     ),
     "merge": Target(
         "merge",
         "finthesis-engine",
         "finthesis-merge",
         "finthesis-merge",
-        ("historical",),
+        ("historical", "monitor-tui"),
         default=False,
         smoke_expected="--validate-job",
     ),
@@ -61,7 +61,7 @@ TARGETS = {
         "finthesis-engine",
         "finthesis-convert",
         "finthesis-convert",
-        ("historical",),
+        ("historical", "monitor-tui"),
         default=False,
         smoke_expected="--job",
     ),
@@ -227,7 +227,9 @@ def _read_manifest(path: Path) -> dict[str, Any]:
     return cast(dict[str, Any], value)
 
 
-def inventory(paths: ProjectPaths, *, research: bool = False) -> dict[str, Any]:
+def inventory(
+    paths: ProjectPaths, *, research: bool = False, target_name: str | None = None
+) -> dict[str, Any]:
     manifest = paths.bin_dir / "manifest.json"
     document: dict[str, Any]
     try:
@@ -250,6 +252,8 @@ def inventory(paths: ProjectPaths, *, research: bool = False) -> dict[str, Any]:
     results: list[dict[str, Any]] = []
     targets = TARGETS | RESEARCH_TARGETS if research else TARGETS
     for target in targets.values():
+        if target_name is not None and target_name != target.name:
+            continue
         path = paths.bin_dir / target.installed_filename
         entry = document["targets"].get(target.name)
         state = "missing"
@@ -283,7 +287,9 @@ def verified(paths: ProjectPaths, target: str) -> tuple[Path, str]:
     select(target)
     result = next(
         item
-        for item in inventory(paths, research=target in RESEARCH_TARGETS)["targets"]
+        for item in inventory(paths, research=target in RESEARCH_TARGETS, target_name=target)[
+            "targets"
+        ]
         if item["target"] == target
     )
     if result["status"] != "verified":

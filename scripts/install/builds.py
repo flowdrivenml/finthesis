@@ -117,6 +117,7 @@ def install_engines(root: Path) -> None:
             smoke.returncode == 0
             and target.smoke_expected in smoke.stdout
             and "--runtime-settings" in smoke.stdout
+            and "--tui" in smoke.stdout
         )
 
     paths = ProjectPaths.resolve(root=root)

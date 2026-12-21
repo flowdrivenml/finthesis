@@ -66,10 +66,13 @@ def test_plan_is_read_only_and_exact(fake: Any) -> None:
     argv = proposed["command"]
     assert "--locked" in argv and "--offline" in argv
     assert argv[argv.index("--target") + 1] == "<rustc-host>"
-    assert argv[argv.index("--features") + 1] == "historical"
+    assert argv[argv.index("--features") + 1] == "historical,monitor-tui"
     assert argv[argv.index("--jobs") + 1] == "4"
     assert not {"--bins", "--all-targets", "--workspace", "--all-features"} & set(argv)
     assert not paths.bin_dir.exists()
+    for name in ("normalize", "merge", "convert"):
+        assert TARGETS[name].features == ("historical", "monitor-tui")
+        assert [row["target"] for row in inventory(paths, target_name=name)["targets"]] == [name]
     assert select(None) == select("normalize")
     assert not paths.bin_dir.exists()
 
