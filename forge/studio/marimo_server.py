@@ -157,9 +157,9 @@ class End(Stop):
 _servers: dict[tuple[int, str, str], MarimoServer] = {}
 
 
-async def shutdown() -> None:
-    await asyncio.gather(*(asyncio.to_thread(server.stop) for server in _servers.values()))
-    _servers.clear()
+async def shutdown(context: ApplicationContext) -> None:
+    owned = [_servers.pop(key) for key in list(_servers) if key[0] == id(context)]
+    await asyncio.gather(*(asyncio.to_thread(server.stop) for server in owned))
 
 
 def router(context: ApplicationContext, *, browser: bool) -> APIRouter:

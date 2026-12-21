@@ -42,8 +42,14 @@ def active() -> bool:
     return any(item.active() for item in _controllers)
 
 
-async def shutdown() -> None:
-    await asyncio.gather(*(owner.cancel() for owner in list(_controllers) if owner.active()))
+async def shutdown(context: ApplicationContext | None = None) -> None:
+    await asyncio.gather(
+        *(
+            owner.cancel()
+            for owner in list(_controllers)
+            if (context is None or owner.context is context) and owner.active()
+        )
+    )
 
 
 class Request(BaseModel):

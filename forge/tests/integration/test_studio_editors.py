@@ -1,8 +1,12 @@
 """Authenticated editor launches use disposable projects and the test registry."""
 
 import asyncio
+import json
 import stat
+import subprocess
+import sys
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -39,7 +43,9 @@ async def test_project_editors(
     from fastapi import FastAPI
 
     from forge.studio import lab, marimo_server
+    from forge.studio.app import create_app
     from forge.studio.lab_profile import profile
+    from forge.studio.session import Session
 
     context, project = workspace
     registry = await selected_registry_id(context.paths.root)
@@ -67,6 +73,10 @@ async def test_project_editors(
                 assert state["url"].startswith("http://127.0.0.1:")
                 assert "?" not in state["url"]
                 assert state["instance"] == second.raise_for_status().json()["instance"]
+                # Even an equivalent checkout configuration is a different Studio owner.
+                other = create_app(replace(context), Session(context.paths.root, 0), browser=False)
+                async with other.router.lifespan_context(other):
+                    pass
                 response = await client.get(route + "/status")
                 assert response.json()["state"] == "ready"
                 async with httpx.AsyncClient(trust_env=False) as guest:
@@ -87,8 +97,8 @@ async def test_project_editors(
                 assert not list(base.rglob("runtime-*"))
                 assert path.read_bytes() == original
     finally:
-        await marimo_server.shutdown()
-        await lab.shutdown()
+        await marimo_server.shutdown(context)
+        await lab.shutdown(context)
 
 
 def test_editor_config(
@@ -135,7 +145,15 @@ def test_retry_and_ownership(
     owner = MarimoServer(project.id, path)
     contender = MarimoServer(project.id, path)
     try:
+        with patch("forge.studio.marimo_server.find_spec", return_value=None):
+            with pytest.raises(FinThesisError, match="install"):
+                owner.open(context, "registry", path, False)
+            assert owner.inspect().state == "failed"
         initial = owner.open(context, "registry", path, False)
+        with patch("forge.studio.marimo_server.find_spec", return_value=None):
+            with pytest.raises(FinThesisError, match="install"):
+                owner.open(context, "registry", path, False)
+            assert owner.inspect() == initial
         with pytest.raises(OwnershipConflictError):
             contender.open(context, "registry", path, False)
         with pytest.raises(FinThesisError, match="ownership"):
@@ -152,3 +170,45 @@ def test_retry_and_ownership(
     finally:
         owner.stop()
         contender.stop()
+
+
+def test_ruff_adopts_project_settings_without_overwriting_preferences(
+    workspace: tuple[ApplicationContext, projects.Project],
+) -> None:
+    pytest.importorskip("ruff")
+    from forge.studio.lab_profile import environment
+
+    context, project = workspace
+    base = Path.home() / "managed settings"
+    env = environment(context, project, "registry", base / "first")
+    settings = Path(env["JUPYTERLAB_SETTINGS_DIR"])
+    formatter = settings / "jupyterlab_code_formatter/settings.jupyterlab-settings"
+    plugin = settings / "@jupyter-lsp/jupyterlab-lsp/plugin.jupyterlab-settings"
+    prefs = json.loads(plugin.read_text())
+    prefs["language_servers"]["pylsp"]["priority"] = 83
+    plugin.write_text(json.dumps(prefs))
+    config = base / "ruff.toml"
+    original = config.read_bytes()
+    args = json.loads(formatter.read_text())["ruffformat"]["args"]
+    assert args == [f"--config={config}"]
+    source = project.directory / "pyproject.toml"
+    source.write_text("[tool.ruff.format]\nquote-style = 'single'\n")
+    environment(context, project, "registry", base / "second")
+    result = subprocess.run(
+        [sys.executable, "-m", "ruff", "format", *args, "-"],
+        input='message = "Hello"\n',
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=10,
+        cwd=project.directory,
+    )
+    assert result.stdout == "message = 'Hello'\n"
+    assert json.loads(plugin.read_text()) == prefs
+    source.write_text("[project]\nname = 'bounded'\n")
+    environment(context, project, "registry", base / "third")
+    assert config.read_bytes() == original
+    config.write_text("line-length = 80\n")
+    (project.directory / ".ruff.toml").write_text("line-length = 72\n")
+    environment(context, project, "registry", base / "fourth")
+    assert config.read_text() == "line-length = 80\n"

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -149,6 +150,8 @@ async def test_cancel_holds_lock_through_cleanup(
         identifier = (await session.post("/workflows/confirm", json=confirmation)).json()["id"]
         await asyncio.wait_for(entered.wait(), 3)
         assert operations.active()
+        await operations.shutdown(replace(context))
+        assert operations.active() and not cleaned.is_set()
         another = await review(session, "run")
         assert (await session.post("/workflows/confirm", json=another)).status_code == 409
         cancelled = await session.post(f"/operations/{identifier}/cancel")

@@ -48,3 +48,18 @@ local sign-in files. It checks editor reuse, retained filters, selection,
 project and preview scroll position. It stops both sessions and removes the
 temporary workspace. It does not submit cells for execution. Never retain
 sign-in files, cookies or authenticated redirect URLs as test artifacts.
+
+## Verify editor lifecycle changes
+
+Closing an editor tab leaves its server running. In **Notebooks**, use
+**Return to marimo** in the matching session or **Return to JupyterLab** to
+return to a running editor in the same authenticated browser. Save work
+before stopping the session. A Studio shutdown cancels only its own active
+workflows and stops its managed editors.
+
+The JupyterLab profile keeps the formatter and language server settings
+between launches. On a new server launch, the generated Ruff profile picks
+up a project-level `.ruff.toml`, `ruff.toml` or `[tool.ruff]` section in
+`pyproject.toml`. A hand-edited profile is preserved. The editor tests in
+[Forge](../forge/tests/integration/test_studio_editors.py) check these
+preferences, startup failures, session reuse and shutdown isolation.
