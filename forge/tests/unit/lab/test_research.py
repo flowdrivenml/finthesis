@@ -60,7 +60,7 @@ def test_local_project(
         assert current.notebook == moved / "notebooks/draft.ipynb"
         assert (
             current.notebook_metadata
-            and current.notebook_metadata["kernelspec"]["name"] == "python3"
+            and current.notebook_metadata["kernelspec"]["name"] == "finthesis-research"
         )
         assert current.experiments == p.experiments
     for name in ("../project.toml", "link.ipynb", "absent.ipynb"):
