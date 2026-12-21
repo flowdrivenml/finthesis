@@ -13,6 +13,9 @@ export type Form = {
   archives: string[];
   files: string[];
   conversion: boolean;
+  sourcePublication: string | null;
+  registeredGroups: string[];
+  pinned: boolean;
 };
 type Draft = { text: string };
 type Family = { family: string; recipes: string[] };
@@ -108,9 +111,7 @@ function References({
     detail.data?.streams?.filter((stream) =>
       ["trade", "trades"].includes(stream.kind),
     ) ?? [];
-  const source = form.fields.find(
-    ({ key }) => key === "source.registry_publication_id",
-  )?.value;
+  const source = form.sourcePublication;
   return (
     <section className="stack">
       <p className="muted">
@@ -133,34 +134,34 @@ function References({
           </select>
         </label>
       </div>
+      <details>
+        <summary>Choose a merged reference publication</summary>
+        <Picker
+          single
+          view="Merged"
+          scope={scope + "/references"}
+          onApply={([publication, key]) => {
+            setReference({ key, publication });
+            select([]);
+          }}
+        />
+      </details>
+      <ErrorNotice error={detail.error} />
+      {reference.key && (
+        <div className="between">
+          <h3>Publication {reference.publication}</h3>
+          <button
+            onClick={() => {
+              setReference({ key: "", publication: "" });
+              select([]);
+            }}
+          >
+            Clear publication
+          </button>
+        </div>
+      )}
       {mode === "manual" && (
         <>
-          <details>
-            <summary>Select a merged publication</summary>
-            <Picker
-              single
-              view="Merged"
-              scope={scope + "/references"}
-              onApply={([publication, key]) => {
-                setReference({ key, publication });
-                select([]);
-              }}
-            />
-          </details>
-          <ErrorNotice error={detail.error} />
-          {reference.key && (
-            <div className="between">
-              <h3>Publication {reference.publication}</h3>
-              <button
-                onClick={() => {
-                  setReference({ key: "", publication: "" });
-                  select([]);
-                }}
-              >
-                Clear publication
-              </button>
-            </div>
-          )}
           {detail.data && (
             <div className="wf-items">
               {!candidates.length && (
@@ -209,10 +210,9 @@ function References({
                 mode === "manual"
                   ? streams.map((item) => item.trim()).filter(Boolean)
                   : [],
+              key: reference.key || null,
               publication:
-                mode === "manual" &&
-                reference.publication &&
-                source !== reference.publication
+                reference.publication && source !== reference.publication
                   ? reference.publication
                   : null,
             })
@@ -274,7 +274,11 @@ export function Composer({
       item.family === (family === "normalize" ? "acquisition" : "normalize"),
   );
   const derive = ["normalize", "merge"].includes(family) && source;
-  const exact = family === "normalize" ? form.archives : form.files;
+  const exact = !form.pinned
+    ? []
+    : family === "normalize"
+      ? form.archives
+      : form.files;
   const showExact = family === "merge" || (family === "normalize" && testing);
   function switchView(name: string) {
     compose.reset();

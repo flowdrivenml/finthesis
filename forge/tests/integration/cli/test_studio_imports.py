@@ -115,6 +115,7 @@ async def test_import_pinned(client: httpx.AsyncClient, workspace: Path) -> None
             await client.post("/imports/save", json=draft | {"digest": plan["digest"]})
         ).status_code == 409
         await _publish(client, await _draft(client) | {"specifications": draft["specifications"]})
+        await _rebind_recording(client, workspace, "import")
 
 
 async def _registered(client: httpx.AsyncClient, workspace: Path) -> None:
@@ -170,6 +171,7 @@ async def _registered(client: httpx.AsyncClient, workspace: Path) -> None:
 async def test_register(client: httpx.AsyncClient, workspace: Path) -> None:
     async with client:
         await _registered(client, workspace)
+        await _rebind_recording(client, workspace, "registration")
 
 
 @pytest.mark.engine
@@ -270,7 +272,112 @@ async def test_exact_input_chain(client: httpx.AsyncClient, workspace: Path) -> 
             (await client.get("/workflows/convert/bound")).raise_for_status().json()["version"]
         )
         prepared = await submit("prepare", "bound", version, "convert")
-        # This equity recording has no historical conversion specification.
-        assert prepared["state"] == "blocked"
-        assert "Missing historical instrument specification" in prepared["result"]["blockers"][0]
-        assert not (await client.get("/datasets?stage=Converted")).json()["rows"]
+        assert prepared["state"] == "generated", str(prepared)
+        conversion = await submit("execute", prepared["run_id"], family="convert")
+        assert conversion["state"] == "complete", str(conversion)
+        indexed = (await client.get("/datasets?stage=Converted")).raise_for_status().json()["rows"]
+        assert indexed and indexed[0]["output_ref"]
+        await _reference_trades(client, outputs[0])
+        install(paths, "merge")
+        later = text.replace(f"end_ns = {direct['end_ns']}", f"end_ns = {direct['end_ns'] + 1}")
+        assert later != text
+        version = (
+            (await client.post("/workflows/merge/next/save", json={"text": later, "version": ""}))
+            .raise_for_status()
+            .json()["version"]
+        )
+        prepared = await submit("prepare", "next", version, "merge")
+        assert prepared["state"] == "prepared", str(prepared)
+        merged = await submit("execute", prepared["run_id"], family="merge")
+        assert merged["state"] == "complete", str(merged)
+        await _rebind_publication(client, outputs[0])
+
+
+async def _rebind_recording(client: httpx.AsyncClient, workspace: Path, family: str) -> None:
+    url = f"/workflows/{family}/session"
+    original = (await client.get(url)).raise_for_status().json()
+    inbox = workspace / ".recordings"
+    extra = inbox / "later.csv"
+    extra.write_bytes((inbox / "trades.csv").read_bytes())
+
+    async def key() -> str:
+        items = (await client.get("/imports/sources")).raise_for_status().json()["recordings"]
+        return next(str(item["key"]) for item in items if item["name"] == "later.csv")
+
+    endpoint = "/composer/rebind"
+    body: dict[str, object] = dict(
+        family=family, name="session", version=original["version"], keys=[await key()]
+    )
+    assert (await client.post(endpoint, json=body | {"folder": "/tmp"})).status_code == 409
+    assert (await client.post(endpoint, json=body | {"keys": ["alias.csv"]})).status_code == 409
+    preview = (await client.post(endpoint, json=body)).raise_for_status().json()
+    extra.write_bytes(extra.read_bytes() + b"\n")
+    assert (
+        await client.post(endpoint, json=body | {"digest": preview["digest"]})
+    ).status_code == 409
+    assert (await client.get(url)).json() == original
+    body.update(keys=[await key()], append=True)
+    preview = (await client.post(endpoint, json=body)).raise_for_status().json()
+    assert (await client.post(endpoint, json=body | {"digest": "a" * 64})).status_code == 409
+    (await client.post(endpoint, json=body | {"digest": preview["digest"]})).raise_for_status()
+    current = (await client.get(url)).json()
+    assert current["text"] == preview["text"]
+    doc = tomllib.loads(current["text"])
+    group = doc["inputs"][0] if family == "registration" else doc
+    assert group["files"] == ["trades.csv", "later.csv"]
+    assert (await client.post(endpoint, json=body)).status_code == 409
+    body.update(version=current["version"], append=False)
+    preview = (await client.post(endpoint, json=body)).raise_for_status().json()
+    direct = {"text": preview["text"], "version": current["version"]}
+    assert (await client.post(url + "/save", json=direct)).status_code == 409
+    (await client.post(endpoint, json=body | {"digest": preview["digest"]})).raise_for_status()
+    updated = (await client.get(url)).json()
+    assert "later.csv" in updated["text"] and "trades.csv" not in updated["text"]
+
+
+async def _reference_trades(client: httpx.AsyncClient, output: dict[str, Any]) -> None:
+    original = (await client.get("/workflows/convert/bound")).raise_for_status().json()
+    streams = (await client.get("/datasets/" + output["key"])).raise_for_status().json()["streams"]
+    stream = streams[0]["stream_id"]
+    body = dict(
+        family="convert",
+        text=original["text"],
+        key=output["key"],
+        target="USD",
+        mode="manual",
+        streams=[stream],
+    )
+    endpoint = "/composer/references"
+    selected = (await client.post(endpoint, json=body)).raise_for_status().json()["text"]
+    assert tomllib.loads(selected)["reference_stream_ids"] == [stream]
+    wrong = body | {"streams": ["missing"]}
+    assert (await client.post(endpoint, json=wrong)).status_code == 409
+    duplicate = body | {"publication": output["publication"]}
+    assert (await client.post(endpoint, json=duplicate)).status_code == 409
+    automatic = body | {
+        "family": "pipeline",
+        "text": TEMPLATES["pipeline"],
+        "publication": output["publication"],
+        "mode": "automatic",
+        "streams": [],
+    }
+    text = (await client.post(endpoint, json=automatic)).raise_for_status().json()["text"]
+    assert tomllib.loads(text)["convert"]["reference_publication_id"] == int(output["publication"])
+
+
+async def _rebind_publication(client: httpx.AsyncClient, initial: dict[str, Any]) -> None:
+    original = (await client.get("/workflows/convert/bound")).raise_for_status().json()
+    outputs = (await client.get("/datasets?stage=Merged")).raise_for_status().json()["rows"]
+    second = next(item for item in outputs if item["key"] != initial["key"])
+    body = dict(family="convert", name="bound", version=original["version"], keys=[second["key"]])
+    endpoint = "/composer/rebind"
+    assert (await client.post(endpoint, json=body | {"keys": [initial["key"]]})).status_code == 409
+    preview = (await client.post(endpoint, json=body)).raise_for_status().json()
+    assert (await client.get("/workflows/convert/bound")).json() == original
+    doc = tomllib.loads(preview["text"])
+    assert doc["source"]["registry_publication_id"] == int(second["publication"])
+    assert doc["source"]["interval"] == doc["interval"]
+    assert doc["interval"]["end_ns"] == tomllib.loads(original["text"])["interval"]["end_ns"] + 1
+    assert (await client.post(endpoint, json=body | {"digest": "0" * 64})).status_code == 409
+    (await client.post(endpoint, json=body | {"digest": preview["digest"]})).raise_for_status()
+    assert (await client.get("/workflows/convert/bound")).json()["text"] == preview["text"]

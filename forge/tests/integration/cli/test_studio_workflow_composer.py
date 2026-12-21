@@ -347,3 +347,38 @@ for clicks, expected in ((1,1),(1,1),(3,2),(3,2)):
         check=True,
         timeout=60,
     )
+
+
+async def test_manual_preparation_managed_outputs(client: httpx.AsyncClient) -> None:
+    text = """
+version=1
+job_id=9007199254740993
+dataset_id=12
+content_type="trades"
+[[inputs]]
+archive_id=4
+instrument_id=7
+task_id=5
+"""
+    form = (
+        (
+            await client.post(
+                "/workflows/form", json={"text": text, "changes": {"inputs.1.task_id": "9"}}
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    document = tomllib.loads(form["text"])
+    assert document["job_id"] == 9007199254740993
+    assert document["inputs"][0]["task_id"] == 9
+    url = "/workflows/normalize/manual/save"
+    version = (
+        (await client.post(url, json={"text": form["text"], "version": ""}))
+        .raise_for_status()
+        .json()["version"]
+    )
+    paths = '\n[output]\nstaging_path="/tmp/staging"\ndataset_path="/tmp/final"\n'
+    assert (
+        await client.post(url, json={"text": text + paths, "version": version})
+    ).status_code == 422

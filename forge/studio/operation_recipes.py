@@ -107,8 +107,11 @@ def validate_edit(family: Family, text: str) -> None:
     ):
         raise HTTPException(422, "Use a bounded TOML recipe without credentials.")
     try:
-        if isinstance(models.parse_model(family, text), PreparationRequest):
-            raise HTTPException(422, "Choose an archive selection recipe.")
+        model = models.parse_model(family, text)
+        if isinstance(model, PreparationRequest) and model.output is not None:
+            raise HTTPException(
+                422, "Keep managed output locations when editing explicit preparations."
+            )
     except models.WorkflowError as error:
         raise HTTPException(422, str(error)) from error
     except ValidationError as error:
@@ -123,15 +126,24 @@ def save(paths: ProjectPaths, family: Family, name: str, version: str, text: str
     source = read_source(paths, family, name, create=not version)
     validate_edit(family, text)
     if family in {"import", "registration", "convert"}:
-        # External sources and checked conversion bindings can only originate locally.
-        # Never turn the web form into an arbitrary source path selector.
+        # Source selection requires the dedicated, reviewed binding actions.
         if not version:
-            raise HTTPException(409, "Create the source binding locally first.")
+            raise HTTPException(409, "Create the source binding first.")
         before = tomllib.loads(source.submitted.decode())
         after = tomllib.loads(text)
-        for key in ("source", "root", "files", "patterns", "inputs", "binding"):
-            if before.get(key) != after.get(key):
-                raise HTTPException(409, "Change external file bindings in the local editor.")
+        if family == "registration":
+            original = models.RegistrationRecipe.model_validate(before)
+            updated = models.RegistrationRecipe.model_validate(after)
+            changed = original.source.root != updated.source.root or [
+                (group.files, group.patterns) for group in original.inputs
+            ] != [(group.files, group.patterns) for group in updated.inputs]
+        else:
+            changed = any(
+                before.get(key) != after.get(key)
+                for key in ("source", "root", "files", "patterns", "binding")
+            )
+        if changed:
+            raise HTTPException(409, "Review file or publication changes in the source selector.")
     if version:
         if version != source.digest:
             raise HTTPException(409, "Recipe changed. Reload before saving.")
@@ -184,7 +196,21 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                         "path_policy",
                         "timeline_ordering",
                         "reference_publication_id",
-                        "registry_publication_id",
+                        "archive_id",
+                        "instrument_id",
+                        "task_id",
+                        "job_id",
+                        "dataset_id",
+                        "content_type",
+                        "product",
+                        "provider",
+                        "provenance",
+                        "content",
+                        "profile",
+                        "instrument",
+                        "workers",
+                        "memory_limit_mb",
+                        "max_open_files",
                         "ranking_snapshot",
                         "temporal_policy",
                         "feed",
@@ -235,8 +261,17 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                 else []
             )
 
+        source = contents.get("source")
+        publication = (
+            cast(dict[str, Any], source).get("registry_publication_id")
+            if isinstance(source, dict)
+            else None
+        )
         return {
             "text": tomlkit.dumps(document) if changes else text,
+            "sourcePublication": str(publication) if publication else None,
+            "registeredGroups": [str(group.get("instrument", "")) for group in entries("inputs")],
+            "pinned": "selection_sha256" in contents or "archive_pins" in contents,
             "fields": fields,
             "requests": [
                 str(item.get("exchange", ""))
