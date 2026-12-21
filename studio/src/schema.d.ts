@@ -72,6 +72,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recipe-library/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revise */
+        post: operations["revise_api_v1_recipe_library_revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipe-library/archives/{family}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Archives */
+        get: operations["archives_api_v1_recipe_library_archives__family__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipe-library/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore */
+        post: operations["restore_api_v1_recipe_library_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/composer/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capabilities */
+        get: operations["capabilities_api_v1_composer_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/composer/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Requests */
+        post: operations["requests_api_v1_composer_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/composer/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Conversion */
+        post: operations["conversion_api_v1_composer_references_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/composer/derive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upstream */
+        post: operations["upstream_api_v1_composer_derive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/composer/inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inputs */
+        post: operations["inputs_api_v1_composer_inputs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipe-library/python": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Python */
+        post: operations["python_api_v1_recipe_library_python_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recipe-library/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notebook */
+        post: operations["notebook_api_v1_recipe_library_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/status": {
         parameters: {
             query?: never;
@@ -559,6 +729,23 @@ export interface paths {
         put?: never;
         /** Confirm */
         post: operations["confirm_api_v1_admin_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/pipelines/{run_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pipeline Status */
+        get: operations["pipeline_status_api_v1_operations_pipelines__run_id__status_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1452,6 +1639,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inspect */
+        post: operations["inspect_api_v1_imports_sample_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/review": {
         parameters: {
             query?: never;
@@ -1669,6 +1873,44 @@ export interface components {
             /** More */
             more: boolean;
         };
+        /**
+         * ArchiveRequest
+         * @description One archive collection requested from a native acquisition adapter.
+         */
+        ArchiveRequest: {
+            /** Exchange */
+            exchange: string;
+            /**
+             * Data Type
+             * @enum {string}
+             */
+            data_type: "trades" | "order_book_l2";
+            scope: components["schemas"]["ArchiveScope"];
+            source_options?: components["schemas"]["ArchiveSourceOptions"] | null;
+            /**
+             * Instrument Type
+             * @enum {string}
+             */
+            instrument_type: "spot" | "perpetual" | "future" | "option";
+            /**
+             * Market Category
+             * @enum {string}
+             */
+            market_category: "spot" | "linear" | "inverse" | "option";
+        };
+        /**
+         * ArchiveScope
+         * @description A source-native archive selection scope.
+         */
+        ArchiveScope: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "instrument" | "base_coin" | "family";
+            /** Identifier */
+            identifier: string;
+        };
         /** ArchiveSelection */
         ArchiveSelection: {
             /** Exchange */
@@ -1719,6 +1961,18 @@ export interface components {
              * @default 0
              */
             offset: number;
+        };
+        /**
+         * ArchiveSourceOptions
+         * @description Gate.io depth archive selection.
+         */
+        ArchiveSourceOptions: {
+            /**
+             * Feed
+             * @default incremental
+             * @enum {string}
+             */
+            feed: "incremental" | "snapshot";
         };
         Bound: string;
         /** Build */
@@ -1836,6 +2090,11 @@ export interface components {
             family: "import" | "registration";
             /** Name */
             name: string;
+            /**
+             * Folder
+             * @default inbox
+             */
+            folder: string;
             /** Files */
             files: components["schemas"]["Digest"][];
             instrument: components["schemas"]["Label"];
@@ -1947,6 +2206,14 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** Export */
+        Export: {
+            family: components["schemas"]["Family"];
+            name: components["schemas"]["forge__studio__workflow_library__Name"];
+            /** Version */
+            version: string;
+            options: components["schemas"]["Options"];
+        };
         /** @enum {string} */
         Family: "pipeline" | "acquisition" | "normalize" | "merge" | "convert" | "import" | "registration";
         FileId: string;
@@ -2052,6 +2319,25 @@ export interface components {
              * @constant
              */
             action: "init";
+        };
+        /** Inputs */
+        Inputs: {
+            family: components["schemas"]["Family"];
+            text: components["schemas"]["Text"];
+            /** Keys */
+            keys: components["schemas"]["RowKey"][];
+            /**
+             * Append
+             * @default false
+             */
+            append: boolean;
+            /** Remove */
+            remove?: number | null;
+            /**
+             * Whole
+             * @default false
+             */
+            whole: boolean;
         };
         /** InventoryConfirmation */
         InventoryConfirmation: {
@@ -2159,6 +2445,43 @@ export interface components {
         };
         /** @enum {string} */
         Operation: "verify" | "reconcile" | "prune" | "delete" | "backup";
+        /** Options */
+        Options: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "validate" | "plan" | "map" | "download" | "prepare" | "run" | "resume" | "register" | "execute" | "inspect";
+            /**
+             * Stop After Prepare
+             * @default false
+             */
+            stop_after_prepare: boolean;
+            /**
+             * Verify Local
+             * @default false
+             */
+            verify_local: boolean;
+            /**
+             * Refresh
+             * @default false
+             */
+            refresh: boolean;
+            /**
+             * Allow Partial
+             * @default false
+             */
+            allow_partial: boolean;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Limit */
+            limit?: number | null;
+            /** Rate */
+            rate?: number | null;
+        };
         /** Page */
         Page: {
             /** Rows */
@@ -2411,6 +2734,27 @@ export interface components {
             /** Size */
             size: string;
         };
+        /** References */
+        References: {
+            family: components["schemas"]["Family"];
+            text: components["schemas"]["Text"];
+            /** Target */
+            target: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "automatic" | "manual";
+            /** Streams */
+            streams: string[];
+            /** Publication */
+            publication?: string | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+        };
         /** Refresh */
         Refresh: {
             /** Key */
@@ -2433,10 +2777,19 @@ export interface components {
             /** Run */
             run?: string | null;
         };
-        /** Restore */
-        Restore: {
-            /** Backup Id */
-            backup_id: string;
+        /** Requests */
+        Requests: {
+            family: components["schemas"]["Family"];
+            text: components["schemas"]["Text"];
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "add" | "replace" | "remove";
+            /** Requests */
+            requests?: components["schemas"]["ArchiveRequest"][];
+            /** Index */
+            index?: number | null;
         };
         /** Results */
         Results: {
@@ -2495,6 +2848,19 @@ export interface components {
             end: string | null;
             time_field: components["schemas"]["Clock"];
         };
+        /** Revision */
+        Revision: {
+            family: components["schemas"]["Family"];
+            name: components["schemas"]["forge__studio__workflow_library__Name"];
+            /** Version */
+            version: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "duplicate" | "review" | "archive";
+            destination?: components["schemas"]["forge__studio__workflow_library__Name"] | null;
+        };
         /** Row */
         Row: {
             /** Key */
@@ -2533,6 +2899,27 @@ export interface components {
              * @default false
              */
             synthetic: boolean;
+        };
+        RowKey: string;
+        /** Sample */
+        Sample: {
+            /**
+             * Folder
+             * @default inbox
+             */
+            folder: string;
+            file: components["schemas"]["Digest"];
+            /** Member */
+            member?: string | null;
+            /** Header */
+            header?: boolean | null;
+        };
+        /** Saved */
+        Saved: {
+            family: components["schemas"]["Family"];
+            name: components["schemas"]["forge__studio__workflow_library__Name"];
+            /** Version */
+            version: string;
         };
         Scalar: string | number | boolean;
         /** @enum {string} */
@@ -2637,6 +3024,10 @@ export interface components {
         };
         /** Sources */
         Sources: {
+            /** Folders */
+            folders: {
+                [key: string]: string;
+            };
             /** Recordings */
             recordings: components["schemas"]["Recording"][];
             /** Instruments */
@@ -2756,6 +3147,7 @@ export interface components {
             /** Dependencies */
             dependencies: string[];
         };
+        Text: string;
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2780,6 +3172,25 @@ export interface components {
             /** Artifacts Checked */
             artifacts_checked?: string | null;
         };
+        /** WorkflowNotebook */
+        WorkflowNotebook: {
+            family: components["schemas"]["Family"];
+            name: components["schemas"]["forge__studio__workflow_library__Name"];
+            /** Version */
+            version: string;
+            options: components["schemas"]["Options"];
+            /** Project */
+            project: string;
+            editor: components["schemas"]["Editor"];
+            notebook: components["schemas"]["forge__studio__workflow_library__Name"];
+            /** Registry */
+            registry: string;
+        };
+        /** Restore */
+        forge__studio__administration__Restore: {
+            /** Backup Id */
+            backup_id: string;
+        };
         /** Confirmation */
         forge__studio__imports__Confirmation: {
             /**
@@ -2789,6 +3200,11 @@ export interface components {
             family: "import" | "registration";
             /** Name */
             name: string;
+            /**
+             * Folder
+             * @default inbox
+             */
+            folder: string;
             /** Files */
             files: components["schemas"]["Digest"][];
             instrument: components["schemas"]["Label"];
@@ -2818,19 +3234,11 @@ export interface components {
         };
         /** Request */
         forge__studio__operations__Request: {
-            family: components["schemas"]["Family"];
-            /** Reference */
-            reference: string;
             /**
              * Action
              * @enum {string}
              */
-            action: "validate" | "plan" | "map" | "download" | "prepare" | "run" | "resume" | "register";
-            /**
-             * Version
-             * @default
-             */
-            version: string;
+            action: "validate" | "plan" | "map" | "download" | "prepare" | "run" | "resume" | "register" | "execute" | "inspect";
             /**
              * Stop After Prepare
              * @default false
@@ -2846,6 +3254,27 @@ export interface components {
              * @default false
              */
             refresh: boolean;
+            /**
+             * Allow Partial
+             * @default false
+             */
+            allow_partial: boolean;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Limit */
+            limit?: number | null;
+            /** Rate */
+            rate?: number | null;
+            family: components["schemas"]["Family"];
+            reference: components["schemas"]["forge__studio__workflow_library__Name"];
+            /**
+             * Version
+             * @default
+             */
+            version: string;
         };
         /** Confirmation */
         forge__studio__research__Confirmation: {
@@ -2891,6 +3320,14 @@ export interface components {
             registry: string;
             /** Archive */
             archive?: string | null;
+        };
+        forge__studio__workflow_library__Name: string;
+        /** Restore */
+        forge__studio__workflow_library__Restore: {
+            family: components["schemas"]["Family"];
+            /** Slot */
+            slot: string;
+            name: components["schemas"]["forge__studio__workflow_library__Name"];
         };
     };
     responses: never;
@@ -3011,6 +3448,341 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_api_v1_recipe_library_revise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Revision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archives_api_v1_recipe_library_archives__family__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                family: "pipeline" | "acquisition" | "normalize" | "merge" | "convert" | "import" | "registration";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_api_v1_recipe_library_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__workflow_library__Restore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capabilities_api_v1_composer_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    }[];
+                };
+            };
+        };
+    };
+    requests_api_v1_composer_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Requests"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    conversion_api_v1_composer_references_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["References"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upstream_api_v1_composer_derive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Saved"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inputs_api_v1_composer_inputs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Inputs"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    python_api_v1_recipe_library_python_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Export"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notebook_api_v1_recipe_library_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowNotebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
                     };
                 };
             };
@@ -3882,7 +4654,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Restore"];
+                "application/json": components["schemas"]["forge__studio__administration__Restore"];
             };
         };
         responses: {
@@ -3959,6 +4731,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pipeline_status_api_v1_operations_pipelines__run_id__status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -5702,7 +6507,9 @@ export interface operations {
     };
     sources_api_v1_imports_sources_get: {
         parameters: {
-            query?: never;
+            query?: {
+                folder?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5716,6 +6523,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Sources"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inspect_api_v1_imports_sample_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Sample"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
