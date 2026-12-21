@@ -2,6 +2,7 @@
 
 import base64
 import json
+import sys
 from contextlib import suppress
 from pathlib import Path
 
@@ -44,8 +45,10 @@ def configure(
     project: Project,
     registry: str,
     folder: Path,
+    executable: str = sys.executable,
+    environment_id: str = "standard",
 ) -> dict[str, str]:
-    env = process_environment(context, project, registry)
+    env = process_environment(context, project, registry, executable, environment_id)
     env.update(
         XDG_CONFIG_HOME=str(folder / "config"),
         XDG_CACHE_HOME=str(folder / "cache"),

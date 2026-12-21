@@ -12,7 +12,7 @@ from rich.text import Text
 from forge.cli.commands.template import parameters
 from forge.cli.environment import add_database_options
 from forge.features import workloads
-from forge.lab import Research, editors, projects, tracking
+from forge.lab import Research, editors, environments, projects, tracking
 from forge.lab.optimization import baselines
 from forge.lab.projects import bundles, templates
 from forge.lab.tracking import registry
@@ -82,6 +82,10 @@ def configure(parser: argparse.ArgumentParser) -> None:
         if action == "open":
             add_database_options(command)
             command.add_argument(
+                "--environment",
+                help="Use this Python environment for one launch (name, UUID or standard).",
+            )
+            command.add_argument(
                 "--notebook", help="Infer the editor from a project notebook filename."
             )
             command.add_argument(
@@ -94,6 +98,9 @@ def configure(parser: argparse.ArgumentParser) -> None:
 
 
 def _template_options(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--environment", help="Assign a Python environment by name, UUID or standard."
+    )
     command.add_argument("--template", help="Template name or qualified reference.")
     command.add_argument(
         "--param",
@@ -258,7 +265,15 @@ def _open(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             from forge.studio.lab import open_cli
     except ImportError as exc:
         raise FinThesisError("Run ./install.sh without --minimal to use managed editors.") from exc
-    return open_cli(context, project.id, notebook, browser=not arguments.no_browser)
+    return open_cli(
+        context,
+        project.id,
+        notebook,
+        browser=not arguments.no_browser,
+        override=environments.resolve(context.paths, arguments.environment)
+        if arguments.environment is not None
+        else None,
+    )
 
 
 def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
@@ -267,6 +282,10 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     payload: dict[str, object] = {"schema_version": 1}
     if action == "open":
         return _open(arguments, context)
+    if action in {"init", "notebook"} and arguments.environment is not None:
+        arguments.environment = environments.resolve(paths, arguments.environment)
+        environments.interpreter(paths, arguments.environment)
+        payload["environment"] = arguments.environment
     if action in {"init", "notebook"} and arguments.template is None:
         if arguments.param or arguments.preview or arguments.confirm is not None:
             raise FinThesisError("Specify --template for template options.")
@@ -298,6 +317,8 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             result = bundles.generate(
                 paths, arguments.name, arguments.template, inputs, arguments.confirm
             )
+            if arguments.environment is not None and result.project is not None:
+                environments.assign(paths, result.project, arguments.environment)
             message = f"{result.reference}  {result.directory}\n" + "\n".join(result.files)
         else:
             result = templates.generate(
@@ -309,6 +330,13 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
                 arguments.confirm,
                 editor=arguments.editor or "jupyter",
             )
+            if arguments.environment is not None and arguments.confirm is not None:
+                environments.assign(
+                    paths,
+                    projects.resolve(paths, arguments.project),
+                    arguments.environment,
+                    result.notebook.name,
+                )
             message = f"{result.reference}  {result.cells} cells\n{result.notebook}"
         payload.update(asdict(result), published=not arguments.preview)
         payload["parameters"] = redact_fields(result.parameters)
@@ -319,6 +347,10 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
         path = editors.notebook(
             paths, arguments.project, arguments.name, arguments.editor or "jupyter"
         )
+        if arguments.environment is not None:
+            environments.assign(
+                paths, projects.resolve(paths, arguments.project), arguments.environment, path.name
+            )
         payload["notebook"] = path
         message = str(path)
     else:
@@ -327,7 +359,10 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             if action == "init"
             else projects.resolve(paths, arguments.project)
         )
+        if action == "init" and arguments.environment is not None:
+            environments.assign(paths, project, arguments.environment)
         payload["project"] = asdict(project)
+        payload["environment"] = environments.selected(project)
         message = _line(project)
     if arguments.as_json:
         print(json.dumps(payload, default=str))

@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -20,7 +20,7 @@ from uuid import UUID, uuid4
 import httpx
 from pydantic import BaseModel, ConfigDict
 
-from forge.lab import projects
+from forge.lab import editors, environments, projects
 from forge.shared.database.connection import database_environment, selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
@@ -44,12 +44,30 @@ class Stop(BaseModel):
     confirm: Literal[True]
 
 
+class Restart(Stop):
+    instance: str
+    notebook: str | None = None
+
+
 class Status(BaseModel):
     state: Literal["stopped", "starting", "ready", "failed", "stopping"]
     project_id: str
     message: str
     url: str | None = None
     instance: str | None = None
+    environment: str | None = None
+
+
+class SessionInfo(Status):
+    editor: Literal["marimo", "jupyter"]
+    notebook: str | None
+
+
+@dataclass(frozen=True)
+class Runtime:
+    environment: str
+    executable: str
+    descriptors: tuple[int, ...]
 
 
 @dataclass
@@ -59,6 +77,8 @@ class Process:
     instance: str
     project: projects.Project
     registry: str
+    selected: Runtime
+    guard: ExitStack | None = None
     base: str = ""
 
     def login(self, client: httpx.Client) -> httpx.Response:
@@ -75,6 +95,8 @@ class Process:
             except subprocess.TimeoutExpired:
                 self.child.kill()
                 self.child.wait(timeout=5)
+        if self.guard:
+            self.guard.close()
         shutil.rmtree(self.runtime, ignore_errors=True)
 
 
@@ -118,6 +140,12 @@ def destination(project: projects.Project, notebook: str | None) -> str:
 
 class Server:
     label = "JupyterLab"
+    editor: Literal["marimo", "jupyter"] = "jupyter"
+
+    @property
+    def notebook(self) -> str | None:
+        """JupyterLab is project-wide. Other editors may bind a single file."""
+        return None
 
     def __init__(self, project_id: str) -> None:
         self.lock = threading.Lock()
@@ -157,7 +185,7 @@ class Server:
         route: str,
         instance: str,
         runtime: Path,
-        lock: int,
+        selected: Runtime,
     ) -> Process:
         argv.extend(
             [
@@ -174,67 +202,76 @@ class Server:
         child = subprocess.Popen(
             argv,
             cwd=project.directory,
-            env=environment(context, project, registry, runtime),
-            pass_fds=(lock,),
+            env=environment(
+                context, project, registry, runtime, selected.executable, selected.environment
+            ),
+            pass_fds=selected.descriptors,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
-        return LabProcess(child, runtime, instance, project, registry)
+        return LabProcess(child, runtime, instance, project, registry, selected)
 
     def directory(
         self, context: ApplicationContext, project: projects.Project, registry: str
     ) -> Path:
         return profile(context, project, registry)
 
-    def open(self, context: ApplicationContext, registry: str, notebook: str | None) -> Status:
-        with self.lock:
+    def open(
+        self,
+        context: ApplicationContext,
+        registry: str,
+        notebook: str | None,
+        *,
+        override: str | None = None,
+        restart: str | None = None,
+    ) -> Status:
+        with self.lock, ExitStack() as session:
             identity = self.status.project_id
             if self.process and self.process.child.poll() is not None:
                 self.process.stop()
                 self.process = None
-            if self.process:
-                project, _, route = self.prepare(context, notebook)
-                active = self.process
-                if active.registry != registry or active.project != project or not active.ready():
-                    raise FinThesisError(
-                        f"{self.label} ownership or readiness changed. Stop {self.label} before retrying."
-                    )
-                return self.link(active, route)
-            self.status = Status(
-                state="starting", project_id=identity, message=f"Starting {self.label}."
-            )
+            if restart is not None and (not self.process or self.process.instance != restart):
+                raise FinThesisError("Editor session changed. Review the current session first.")
+            if not self.process:
+                self.status = Status(
+                    state="starting", project_id=identity, message=f"Starting {self.label}."
+                )
+            original = active = self.process
             try:
+                owner = projects.resolve(context.paths, identity)
+                file = self.notebook.removeprefix("notebooks/") if self.notebook else None
+                editor_fd = session.enter_context(editors.session_lease(owner, file))
                 project, argv, route = self.prepare(context, notebook)
-                base = self.directory(context, project, registry)
-                ensure_private(base)
-                with acquire_file_lock(base / "server.lock") as lock:
-                    runtime = Path(tempfile.mkdtemp(prefix="runtime-", dir=base))
-                    instance = uuid4().hex
-                    try:
-                        active = self.launch(
-                            context,
-                            project,
-                            registry,
-                            argv,
-                            route,
-                            instance,
-                            runtime,
-                            lock.fileno(),
+                if project != owner:
+                    raise FinThesisError("Research project moved during editor startup.")
+                chosen = (
+                    environments.selected(
+                        project, notebook.removeprefix("notebooks/") if notebook else None
+                    )
+                    if override is None
+                    else override
+                )
+                if active:
+                    if (
+                        active.registry != registry
+                        or active.project != project
+                        or not active.ready()
+                    ):
+                        raise FinThesisError(
+                            f"{self.label} ownership or readiness changed. Stop {self.label} before retrying."
                         )
-                    except BaseException:
-                        shutil.rmtree(runtime, ignore_errors=True)
-                        raise
-                    self.process = active
-                    deadline = time.monotonic() + 35
-                    while not active.ready():
-                        if active.child.poll() is not None or time.monotonic() > deadline:
+                    if restart is None:
+                        if active.selected.environment != chosen:
                             raise FinThesisError(
-                                f"{self.label} did not start. Check ft studio doctor and retry."
+                                f"Save your work in {self.label} and restart the session to use the selected Python environment."
                             )
-                        time.sleep(0.15)
-            except Exception:
+                        return self.link(active, route)
+                active = self._start(context, project, registry, argv, route, chosen, editor_fd)
+            except BaseException:
+                if original and self.process is original:
+                    raise
                 if self.process:
                     self.process.stop()
                     self.process = None
@@ -247,6 +284,57 @@ class Server:
             self._routes.clear()
             return self.link(active, route)
 
+    def _start(
+        self,
+        context: ApplicationContext,
+        project: projects.Project,
+        registry: str,
+        argv: list[str],
+        route: str,
+        chosen: str,
+        editor_fd: int,
+    ) -> Process:
+        """Reserve the interpreter before stopping an explicitly replaced session."""
+        base = self.directory(context, project, registry)
+        ensure_private(base)
+        with ExitStack() as guard:
+            executable, fd = guard.enter_context(environments.lease(context.paths, chosen))
+            if self.process:
+                self.process.stop()
+                self.process = None
+                self.status = Status(
+                    state="starting", project_id=project.id, message=f"Restarting {self.label}."
+                )
+            argv[0] = str(executable)
+            with acquire_file_lock(base / "server.lock") as lock:
+                # The child retains the session, file and package locks even if Studio exits.
+                descriptors = (lock.fileno(), editor_fd) + (() if fd is None else (fd,))
+                runtime = Path(tempfile.mkdtemp(prefix="runtime-", dir=base))
+                try:
+                    active = self.launch(
+                        context,
+                        project,
+                        registry,
+                        argv,
+                        route,
+                        uuid4().hex,
+                        runtime,
+                        Runtime(chosen, str(executable), descriptors),
+                    )
+                except BaseException:
+                    shutil.rmtree(runtime, ignore_errors=True)
+                    raise
+                active.guard = guard.pop_all()
+            self.process = active
+        deadline = time.monotonic() + 35
+        while not active.ready():
+            if active.child.poll() is not None or time.monotonic() > deadline:
+                raise FinThesisError(
+                    f"{self.label} did not start. Check the selected environment and retry."
+                )
+            time.sleep(0.15)
+        return active
+
     def link(self, active: Process, route: str) -> Status:
         # Keep browser-supplied paths out of editor redirects. Each link resolves
         # only to an exact route checked by prepare() on this running process.
@@ -258,6 +346,7 @@ class Server:
             state="ready",
             project_id=self.status.project_id,
             instance=active.instance,
+            environment=active.selected.environment,
             url=f"/api/v1/editor/{active.instance}/{key}",
             message=f"{self.label} is ready. If your browser blocked the tab, use the link below.",
         )
@@ -337,7 +426,30 @@ async def shutdown(context: ApplicationContext) -> None:
 def router(context: ApplicationContext) -> APIRouter:
     from fastapi import APIRouter
 
+    routes = APIRouter()
     api = APIRouter(prefix="/projects/{project_id}/lab")
+
+    @routes.get("/editor/sessions")
+    async def sessions() -> list[SessionInfo]:
+        return [
+            SessionInfo(
+                **status.model_dump(),
+                editor=server.editor,
+                notebook=server.notebook,
+            )
+            for server in owned(context)
+            if (status := server.inspect()).state != "stopped"
+        ]
+
+    @api.post("/restart")
+    async def restart(project_id: UUID, body: Restart) -> Status:
+        registry = await selected_registry_id(context.paths.root)
+        server = _servers.get((id(context), str(project_id)))
+        if not server:
+            raise FinThesisError("JupyterLab is no longer running.")
+        return await asyncio.to_thread(
+            server.open, context, registry, body.notebook, restart=body.instance
+        )
 
     @api.post("/open")
     async def launch(project_id: UUID, body: Open) -> Status:
@@ -354,7 +466,8 @@ def router(context: ApplicationContext) -> APIRouter:
     def stop(project_id: UUID, body: Stop) -> Status:
         return _servers.get((id(context), str(project_id)), Server(str(project_id))).stop()
 
-    return api
+    routes.include_router(api)
+    return routes
 
 
 async def foreground(server: Server, registry: str, browser: bool) -> int:
@@ -410,12 +523,16 @@ async def foreground(server: Server, registry: str, browser: bool) -> int:
 
 
 def run_cli(
-    server: Server, context: ApplicationContext, notebook: str | None, browser: bool
+    server: Server,
+    context: ApplicationContext,
+    notebook: str | None,
+    browser: bool,
+    override: str | None = None,
 ) -> int:
     with database_environment(testing=context.testing):
         registry = asyncio.run(selected_registry_id(context.paths.root))
     try:
-        server.open(context, registry, notebook)
+        server.open(context, registry, notebook, override=override)
         return asyncio.run(foreground(server, registry, browser))
     except KeyboardInterrupt:
         # A foreground editor owns no processing run or recovery receipt.
@@ -430,8 +547,9 @@ def open_cli(
     notebook: str | None,
     *,
     browser: bool = True,
+    override: str | None = None,
 ) -> int:
     project = projects.resolve(context.paths, project_id)
     if notebook is not None and not notebook.startswith("notebooks/"):
         notebook = "notebooks/" + notebook
-    return run_cli(Server(project.id), context, notebook, browser)
+    return run_cli(Server(project.id), context, notebook, browser, override)

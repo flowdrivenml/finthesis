@@ -78,6 +78,27 @@ async def test_project_editors(
                     pass
                 response = await client.get(route + "/status")
                 assert response.json()["state"] == "ready"
+                sessions = (await client.get("/editor/sessions")).raise_for_status().json()
+                assert len(sessions) == 1
+                assert sessions[0]["environment"] == "standard"
+                assert sessions[0]["editor"] == editor
+                with (
+                    pytest.raises(FinThesisError, match="Notebook in use"),
+                    editors.edit_guard(project, path.name),
+                ):
+                    pytest.fail("The editor child released its file lease too early")
+                if editor == "marimo":
+                    with editors.edit_guard(project, "other.py"):
+                        pass
+                else:
+                    with (
+                        pytest.raises(FinThesisError, match="Notebook in use"),
+                        editors.edit_guard(project, "other.py"),
+                    ):
+                        pytest.fail("Lab access covers every project notebook")
+                assert sessions[0]["notebook"] == (
+                    payload["notebook"] if editor == "marimo" else None
+                )
                 owner = next(
                     s for s in lab.owned(context) if s.status.instance == state["instance"]
                 )
@@ -107,9 +128,34 @@ async def test_project_editors(
                 assert (
                     await client.post(route + "/stop", json={"confirm": False})
                 ).status_code == 422
+                restart = {**payload, "confirm": True, "instance": state["instance"]}
+                assert (
+                    await client.post(route + "/restart", json={**restart, "confirm": False})
+                ).status_code == 422
+                with patch("forge.lab.environments.selected", return_value="missing"):
+                    with pytest.raises(FinThesisError, match="restart"):
+                        owner.open(context, registry, payload["notebook"])
+                    with pytest.raises(FinThesisError, match="managed research environment"):
+                        owner.open(
+                            context, registry, payload["notebook"], restart=state["instance"]
+                        )
+                assert (
+                    owner.status.instance == state["instance"]
+                    and owner.process
+                    and owner.process.ready()
+                )
+                restarted = (
+                    (await client.post(route + "/restart", json=restart)).raise_for_status().json()
+                )
+                assert restarted["instance"] and restarted["instance"] != state["instance"]
+                with pytest.raises(FinThesisError, match="changed"):
+                    owner.open(context, registry, payload["notebook"], restart=state["instance"])
+                with pytest.raises(FinThesisError, match="changed"):
+                    owner.handoff(state["instance"], key, registry)
                 stopped = await client.post(route + "/stop", json={"confirm": True})
                 assert stopped.raise_for_status().json()["state"] == "stopped"
-                assert not list(base.rglob("runtime-*"))
+                with editors.edit_guard(project, path.name):
+                    assert not list(base.rglob("runtime-*"))
                 assert path.read_bytes() == original
     finally:
         await marimo_server.shutdown(context)
@@ -243,3 +289,29 @@ def test_foreground_editor_interrupt_stops_its_own_session(
         assert lab.run_cli(server, context, None, False) == 0
     stop.assert_called_once_with()
     assert server.inspect().state == "stopped"
+
+
+def test_cli_assignment_persists_but_launch_override_does_not(
+    workspace: tuple[ApplicationContext, projects.Project],
+) -> None:
+    from forge.cli.main import main
+    from forge.lab import environments
+
+    context, _ = workspace
+    args = ["--project-root", str(context.paths.root), "research"]
+    assert main([*args, "init", "alpha", "--environment", "missing"]) == 2
+    assert not (context.paths.root / "research/alpha").exists()
+    assert main([*args, "init", "alpha", "--environment", "standard"]) == 0
+    assert main([*args, "notebook", "alpha", "review", "--environment", "standard"]) == 0
+    project = projects.resolve(context.paths, "alpha")
+    assert environments.override(project, "review.ipynb") == "standard"
+    with patch("forge.studio.lab.open_cli", return_value=0) as launch:
+        assert (
+            main(
+                [*args, "open", "alpha", "--notebook", "review.ipynb", "--environment", "standard"]
+            )
+            == 0
+        )
+        assert launch.call_args.kwargs["override"] == "standard"
+        assert main([*args, "open", "alpha", "--notebook", "review.ipynb"]) == 0
+        assert launch.call_args.kwargs["override"] is None

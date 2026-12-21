@@ -15,9 +15,9 @@ SHARE = Path(sys.prefix) / "share/jupyter"
 BUNDLE = Path(__file__).with_name("labextension")
 
 
-def kernel_spec() -> dict[str, object]:
+def kernel_spec(executable: str = sys.executable) -> dict[str, object]:
     return {
-        "argv": [sys.executable, "-I", "-m", "ipykernel_launcher", "-f", "{connection_file}"],
+        "argv": [executable, "-I", "-m", "ipykernel_launcher", "-f", "{connection_file}"],
         "display_name": RESEARCH_KERNEL["display_name"],
         "language": "python",
         "metadata": {"debugger": True},

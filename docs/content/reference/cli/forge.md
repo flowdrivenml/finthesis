@@ -19,3 +19,24 @@ The same command reopens a running server for the selected checkout, registry an
 | `ft studio --testing` | Select testing instead of production. |
 | `ft --json studio doctor` | Report the installation and registry checks as JSON. |
 | `ft studio doctor --testing --smoke-test` | Check testing and run disposable marimo and Jupyter probes. |
+
+## Python environment selection
+
+Run `ft env list` to see the available [Python environments](../../research/environments.md). Use a name, its stable UUID or `standard` for the installed FinThesis Research tools. The selected SQLite registry remains independent of the Python environment.
+
+With an existing environment named `analysis`, create a project, add a marimo notebook and open it.
+
+```bash
+ft research init liquidity --environment analysis
+ft research notebook liquidity trade_flow --editor marimo
+ft research open liquidity --notebook trade_flow.py
+```
+
+A notebook inherits the project default unless you assign its own environment at creation. JupyterLab remains the default for CLI notebook creation when you omit `--editor`.
+
+```bash
+ft research notebook liquidity review --editor jupyter --environment standard
+ft research open liquidity --notebook review.ipynb --environment analysis
+```
+
+The override on `open` affects only this launch. The next open uses the saved `standard` selection. An unavailable environment stops launch. Save your changes before restarting an editor to switch environments. JupyterLab uses one interpreter for its project session, including notebooks opened from its own file browser. Open a file through Studio or the CLI to apply its saved assignment. Each [marimo](../../research/marimo.md) notebook has its own managed session.

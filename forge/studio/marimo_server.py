@@ -20,7 +20,7 @@ from forge.lab import editors, projects
 from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
-from forge.studio.lab import Open, Process, Server, Status, Stop, run_cli
+from forge.studio.lab import Open, Process, Restart, Runtime, Server, Status, Stop, run_cli
 from forge.studio.lab_profile import ensure_private, profile
 from forge.studio.marimo_profile import configure
 
@@ -57,10 +57,15 @@ def choose(project: projects.Project, notebook: str | None) -> str:
 
 class MarimoServer(Server):
     label = "marimo"
+    editor = "marimo"
 
     def __init__(self, project_id: str, notebook: str) -> None:
         super().__init__(project_id)
-        self.notebook = notebook
+        self._notebook = notebook
+
+    @property
+    def notebook(self) -> str:
+        return self._notebook
 
     def prepare(
         self, context: ApplicationContext, notebook: str | None
@@ -90,14 +95,16 @@ class MarimoServer(Server):
         route: str,
         instance: str,
         runtime: Path,
-        lock: int,
+        selected: Runtime,
     ) -> Process:
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
         base = f"http://127.0.0.1:{port}/ft-{instance}/"
         folder = runtime.parent.parent / "settings"
-        env = configure(context, project, registry, folder)
+        env = configure(
+            context, project, registry, folder, selected.executable, selected.environment
+        )
         secret = secrets.token_urlsafe(40)
         token_file = runtime / "password"
         token_file.write_text(secret)
@@ -129,13 +136,13 @@ class MarimoServer(Server):
             argv,
             cwd=folder,
             env=env,
-            pass_fds=(lock,),
+            pass_fds=selected.descriptors,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
-        return MarimoProcess(child, runtime, instance, project, registry, base)
+        return MarimoProcess(child, runtime, instance, project, registry, selected, base=base)
 
 
 class Session(Status):
@@ -185,6 +192,15 @@ def router(context: ApplicationContext) -> APIRouter:
         _servers[key] = server
         return await asyncio.to_thread(server.open, context, registry, path)
 
+    @api.post("/restart")
+    async def restart(project_id: UUID, body: Restart) -> Status:
+        registry = await selected_registry_id(context.paths.root)
+        if not body.notebook or not (server := current(project_id, body.notebook)):
+            raise FinThesisError("Select an active marimo notebook.")
+        return await asyncio.to_thread(
+            server.open, context, registry, body.notebook, restart=body.instance
+        )
+
     @api.get("/sessions")
     async def sessions(project_id: UUID) -> list[Session]:
         return [
@@ -218,7 +234,8 @@ def open_cli(
     notebook: str | None,
     *,
     browser: bool = True,
+    override: str | None = None,
 ) -> int:
     project = projects.resolve(context.paths, project_id)
     path = choose(project, notebook)
-    return run_cli(MarimoServer(project.id, path), context, path, browser)
+    return run_cli(MarimoServer(project.id, path), context, path, browser, override)

@@ -1,6 +1,12 @@
 """Shared notebook discovery and creation. Never import project source to inspect it."""
 
 import ast
+import fcntl
+import hashlib
+import os
+import stat
+from collections.abc import Generator
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -76,3 +82,40 @@ def notebook(
     args = (paths, selector, name, reference, parameters or {})
     plan = templates.generate(*args, editor=editor, managed=True)
     return templates.generate(*args, confirm=plan.preview, editor=editor, managed=True).notebook
+
+
+@contextmanager
+def _lock(project: projects.Project, file: str | None, mode: int) -> Generator[int]:
+    key = hashlib.sha256(os.fsencode(file)).hexdigest() if file else "lab"
+    with ExitStack() as stack:
+        folder = projects.checked_directory(stack, project)
+        descriptor = os.open(
+            f".editor-{key}.lock",
+            os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK,
+            0o600,
+            dir_fd=folder,
+        )
+        stack.callback(os.close, descriptor)
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise FinThesisError("Expected a regular editor lock.")
+        try:
+            fcntl.flock(descriptor, mode | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise FinThesisError(
+                "Notebook in use. Save work and stop its editors before changing files."
+            ) from exc
+        yield descriptor
+
+
+@contextmanager
+def session_lease(project: projects.Project, notebook: str | None) -> Generator[int]:
+    """Reserve one marimo file or the entire project file browser for JupyterLab."""
+    with _lock(project, notebook, fcntl.LOCK_SH) as descriptor:
+        yield descriptor
+
+
+@contextmanager
+def edit_guard(project: projects.Project, file: str) -> Generator[None]:
+    """Exclude project-wide Lab sessions and marimo sessions editing the source."""
+    with _lock(project, None, fcntl.LOCK_EX), _lock(project, file, fcntl.LOCK_EX):
+        yield
