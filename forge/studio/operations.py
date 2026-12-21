@@ -16,19 +16,21 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.application.actions import BY_KEY, WORKFLOW_CONTROLS, Values
-from forge.application.controller import Controller, Operation
+from forge.application.controller import Controller, Operation, document
 from forge.application.services import execute
+from forge.application.workflows import Progress
 from forge.features import workloads
 from forge.historical.archives.progress import ProgressSnapshot
 from forge.historical.archives.storage.files import disk
 from forge.historical.conversion import recipes as conversion
 from forge.historical.conversion.evidence import inspect_publication_source
+from forge.historical.engine import monitor
 from forge.historical.engine.process import Shutdown
 from forge.historical.pipelines import service as pipeline
 from forge.historical.pipelines.progress import PipelineSnapshot
 from forge.markets.progress import CollectionProgress
 from forge.orchestration.inspection import MANAGED_RUN
-from forge.orchestration.registry import Execution, execution_started, rows
+from forge.orchestration.registry import Execution, execution_started, rows, status_of
 from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
@@ -38,6 +40,7 @@ from forge.startup.context import ApplicationContext
 from forge.studio import (
     administration,
     inventory,
+    monitor_preferences,
     operation_runs,
     workflow_composer,
     workflow_export,
@@ -53,19 +56,25 @@ def active() -> bool:
 
 
 async def shutdown(context: ApplicationContext | None = None) -> None:
-    await asyncio.gather(
-        *(
-            owner.cancel()
-            for owner in list(_controllers)
-            if (context is None or owner.context is context) and owner.active()
-        )
-    )
+    owners = [item for item in list(_controllers) if context is None or item.context is context]
+    await asyncio.gather(*(owner.cancel() for owner in owners if owner.active()))
+    keys = {item.id for owner in owners for item in owner.history}
+    keys.update(owner.current.id for owner in owners if owner.current)
+    monitor.shutdown(keys)
 
 
 class Request(workflow_export.Options):
     family: recipes.Family
     reference: workflow_library.Name
     version: str = Field(default="", pattern=r"^([a-f0-9]{64})?$")
+
+    @property
+    def monitorable(self) -> bool:
+        return (
+            self.family in {"normalize", "merge", "convert", "pipeline"}
+            and self.action in {"run", "execute", "resume"}
+            and not self.stop_after_prepare
+        )
 
 
 class ConversionDraft(BaseModel):
@@ -77,8 +86,7 @@ class ConversionDraft(BaseModel):
     target: str = Field(pattern=r"^[A-Z0-9]{1,32}$")
 
 
-class Confirmation(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
+class Confirmation(monitor_preferences.MonitorPreferences):
     review: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
@@ -143,9 +151,7 @@ def compact(value: object, context: ApplicationContext, depth: int = 0) -> objec
     )
 
 
-def snapshot(
-    op: Operation, context: ApplicationContext, *, summary: bool = False
-) -> dict[str, Any]:
+def details(op: Operation, context: ApplicationContext, *, summary: bool = False) -> dict[str, Any]:
     info: dict[str, Any] = {
         "id": op.id,
         "state": op.state,
@@ -264,7 +270,39 @@ def router(context: ApplicationContext) -> APIRouter:
     routes.include_router(workflow_composer.router(context))
     routes.include_router(workflow_export.router(context))
 
-    owner = Controller(context, invoke=execute)
+    routes.include_router(monitor_preferences.router(context))
+    viewers: dict[str, monitor_preferences.MonitorPreferences | monitor.Session] = {}
+
+    def snapshot(
+        op: Operation, ctx: ApplicationContext, *, summary: bool = False
+    ) -> dict[str, Any]:
+        viewer = viewers.get(op.id)
+        return {
+            **details(op, ctx, summary=summary),
+            "monitored": viewer is not None,
+            "monitor_warning": viewer.warning if isinstance(viewer, monitor.Session) else "",
+        }
+
+    async def invoke(
+        key: str, values: Values, ctx: ApplicationContext, progress: Progress
+    ) -> object:
+        op = owner.current
+        settings = viewers.get(op.id) if op else None
+        if not op or not isinstance(settings, monitor_preferences.MonitorPreferences):
+            return await execute(key, values, ctx, progress)
+        label = f"{op.environment} · {key} · {op.reference} · {op.id[:8]}"
+        async with monitor.observe(
+            ctx.paths, label, "terminal", terminal=settings.terminal, hold=settings.hold, key=op.id
+        ) as session:
+            if session:
+                viewers[op.id] = session
+            result = await execute(key, values, ctx, progress)
+            if session:
+                state = status_of(document(result), key.split()[-1])
+                session.finish(state == "completed", state)
+            return result
+
+    owner = Controller(context, invoke=invoke)
     routes.include_router(inventory.router(context, owner))
     routes.include_router(administration.router(context, owner))
     _controllers.add(owner)
@@ -341,7 +379,7 @@ def router(context: ApplicationContext) -> APIRouter:
         return await disk(apply)
 
     @routes.post("/workflows/review")
-    async def review(request: Request) -> dict[str, str]:
+    async def review(request: Request) -> dict[str, str | bool]:
         registry = await selected_registry_id(context.paths.root)
         key, source = await resolve(context, request)
         for token, item in list(reviews.items()):
@@ -355,6 +393,7 @@ def router(context: ApplicationContext) -> APIRouter:
         )
         return {
             "review": token,
+            "monitorable": request.monitorable,
             "action": key,
             "registry": registry,
             "version": source.digest,
@@ -373,6 +412,8 @@ def router(context: ApplicationContext) -> APIRouter:
         if entry.registry != await selected_registry_id(context.paths.root):
             raise HTTPException(409, "The reviewed registry changed.")
         request = entry.request
+        if body.monitor and not request.monitorable:
+            raise HTTPException(422, "Monitoring requires a computational workflow execution.")
         key, current = await resolve(context, request)
         if current.path != entry.path or current.digest != entry.digest or key != entry.key:
             raise HTTPException(409, "Input changed. Review it again.")
@@ -408,6 +449,15 @@ def router(context: ApplicationContext) -> APIRouter:
         assert operation is not None
         operation.reference = request.reference
         entry.operation_id = operation.id
+        # The controller schedules execution on the next event loop turn. Keep
+        # display preferences outside reviewed inputs, fingerprints and reports.
+        if body.monitor:
+            retained = {item.id for item in history()}
+            expired_ids = viewers.keys() - retained
+            monitor.shutdown(expired_ids)
+            for expired in expired_ids:
+                del viewers[expired]
+            viewers[operation.id] = body
         return snapshot(operation, context)
 
     @routes.get("/operations")
@@ -417,6 +467,13 @@ def router(context: ApplicationContext) -> APIRouter:
     @routes.get("/operations/{operation_id}")
     async def operation(operation_id: str) -> dict[str, Any]:
         return snapshot(find(operation_id), context)
+
+    @routes.post("/operations/{operation_id}/monitor")
+    async def reopen_monitor(operation_id: str) -> dict[str, bool]:
+        item = find(operation_id)
+        if item.id not in viewers:
+            raise HTTPException(409, "This operation started without native monitoring.")
+        return {"opened": await disk(monitor.reopen, item.id)}
 
     @routes.post("/research/replay")
     async def replay(

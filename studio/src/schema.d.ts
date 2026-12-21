@@ -259,6 +259,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/monitor-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_monitor_preferences_get"];
+        put?: never;
+        /** Save */
+        post: operations["save_api_v1_monitor_preferences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/status": {
         parameters: {
             query?: never;
@@ -916,6 +934,23 @@ export interface paths {
         get: operations["operation_api_v1_operations__operation_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/{operation_id}/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen Monitor */
+        post: operations["reopen_monitor_api_v1_operations__operation_id__monitor_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3069,6 +3104,25 @@ export interface components {
             /** Applied */
             applied: boolean;
         };
+        /** MonitorPreferences */
+        MonitorPreferences: {
+            /**
+             * Monitor
+             * @default false
+             */
+            monitor: boolean;
+            /**
+             * Terminal
+             * @default default
+             * @enum {string}
+             */
+            terminal: "default" | "ghostty" | "konsole";
+            /**
+             * Hold
+             * @default false
+             */
+            hold: boolean;
+        };
         /** Notebook */
         Notebook: {
             name: components["schemas"]["forge__studio__research__Name"];
@@ -4042,6 +4096,22 @@ export interface components {
         forge__studio__market_policies__Name: string;
         /** Confirmation */
         forge__studio__operations__Confirmation: {
+            /**
+             * Monitor
+             * @default false
+             */
+            monitor: boolean;
+            /**
+             * Terminal
+             * @default default
+             * @enum {string}
+             */
+            terminal: "default" | "ghostty" | "konsole";
+            /**
+             * Hold
+             * @default false
+             */
+            hold: boolean;
             /** Review */
             review: string;
         };
@@ -4637,6 +4707,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_v1_monitor_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorPreferences"];
+                };
+            };
+        };
+    };
+    save_api_v1_monitor_preferences_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorPreferences"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorPreferences"];
                 };
             };
             /** @description Validation Error */
@@ -5814,7 +5937,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: string;
+                        [key: string]: string | boolean;
                     };
                 };
             };
@@ -5905,6 +6028,39 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_monitor_api_v1_operations__operation_id__monitor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
                     };
                 };
             };

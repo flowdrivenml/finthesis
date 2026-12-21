@@ -455,3 +455,69 @@ async def test_template_import(context: ApplicationContext) -> None:
             .json()
         )
         assert projects.resolve(paths, made["project_id"]).name == "fork"
+
+
+@pytest.mark.asyncio
+async def test_monitor_requires_reviewed_execution(client: httpx.AsyncClient) -> None:
+    token = await review(client, "plan")
+    for invalid in ({"monitor": True}, {"terminal": "sh -c"}, {"monitor": "yes"}):
+        assert (await client.post("/workflows/confirm", json=token | invalid)).status_code == 422
+    assert (await client.get("/operations")).json()["operations"] == []
+    result = (await client.post("/workflows/confirm", json=token)).raise_for_status().json()
+    assert not result["monitored"]
+    assert (await client.post(f"/operations/{result['id']}/monitor")).status_code == 409
+    await settled(client, result["id"])
+
+
+@pytest.mark.asyncio
+async def test_monitor_reopens_only_owned_job(
+    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from forge.historical.engine import monitor
+
+    sessions: list[monitor.Session] = []
+    calls: list[str] = []
+    ready = asyncio.Event()
+    release = asyncio.Event()
+
+    def launch(view: monitor.Session) -> bool:
+        sessions.append(view)
+        return True
+
+    async def workflow(
+        key: str, values: Values, ctx: ApplicationContext, progress: Progress
+    ) -> object:
+        assert not {"terminal", "monitor", "hold"} & values.keys()
+        calls.append(key)
+        ready.set()
+        await release.wait()
+        return {"state": "complete", "registration": "failed"}
+
+    monkeypatch.setattr(monitor.Session, "launch", launch)
+    monkeypatch.setattr(operations, "execute", workflow)
+    app = FastAPI()
+    app.include_router(operations.router(context))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as session:
+        try:
+            token = await review(session, "run")
+            body = {**token, "monitor": True, "terminal": "konsole", "hold": True}
+            first = (await session.post("/workflows/confirm", json=body)).raise_for_status().json()
+            assert first["monitored"]
+            await asyncio.wait_for(ready.wait(), 3)
+            assert len(sessions) == 1
+            assert sessions[0].terminal == "konsole" and sessions[0].hold
+            assert first["id"] == (await session.post("/workflows/confirm", json=body)).json()["id"]
+            assert (await session.post("/operations/foreign/monitor")).status_code == 404
+            assert (await session.post(f"/operations/{first['id']}/monitor")).json() == {
+                "opened": True
+            }
+            assert sessions == [sessions[0], sessions[0]]
+            release.set()
+            await settled(session, first["id"])
+            assert calls == ["pipeline run"]
+            assert sessions[0].state == "failed" and sessions[0].message == "partial"
+        finally:
+            release.set()
+            await operations.shutdown(context)
