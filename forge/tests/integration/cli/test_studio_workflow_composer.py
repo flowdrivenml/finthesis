@@ -149,7 +149,7 @@ async def test_reproduction(
     assert Path(created).name in editors.notebooks(project)
     if editor == "marimo":
         ast.parse(content)
-        assert content.index("mo.stop(not execute.value)") < content.index("await recipe.run()")
+        assert content.index("consumed[0] = execute.value") < content.index("await recipe.run()")
     else:
         cells = json.loads(content)["cells"]
         assert cells[1]["source"] == code
@@ -254,8 +254,11 @@ from types import SimpleNamespace
 app=runpy.run_path(sys.argv[1])["app"]
 _, initial=app.run()
 assert "result" not in initial
-_, reviewed=app.run(defs={"review":SimpleNamespace(value=True)})
+controls={"review":SimpleNamespace(value=1),"reviewed":[0]}
+_, reviewed=app.run(defs=controls)
 assert reviewed["result"].status=="valid"
+_, repeated=app.run(defs=controls)
+assert "result" not in repeated
 """
     else:
         env = lab_profile.environment(context, project, identity, directory)
@@ -302,3 +305,45 @@ async def test_requested_actions_are_preserved(client: httpx.AsyncClient) -> Non
             json={**saved, "options": {"action": "validate", "stop_after_prepare": True}},
         )
     ).status_code == 422
+
+
+async def test_marimo_workflow_consumes_each_click_once(tmp_path: Path) -> None:
+    pytest.importorskip("marimo")
+    from forge.studio.workflow_export import marimo
+
+    path = tmp_path / "workflow.py"
+    path.write_text(marimo("ft = None\nrecipe = None", "recipe.plan()", "recipe.run()"))
+    script = """
+import runpy, sys
+from types import SimpleNamespace
+app = runpy.run_path(sys.argv[1])["app"]
+
+class Recipe:
+    name = "test"
+    calls = 0
+
+    async def run(self):
+        self.calls += 1
+        return self.calls
+
+recipe = Recipe()
+plan = SimpleNamespace(status="blocked", blockers=())
+config = dict(ft=None, recipe=recipe, plan=plan)
+_, blocked = app.run(defs=config)
+assert "execute" not in blocked and recipe.calls == 0
+plan.status = "planned"
+_, initial = app.run(defs=config)
+assert initial["execute"].value == 0 and recipe.calls == 0
+controls = dict(execute=SimpleNamespace(value=1), consumed=[0])
+for clicks, expected in ((1,1),(1,1),(3,2),(3,2)):
+    controls["execute"].value = clicks
+    app.run(defs={**config, **controls})
+    assert recipe.calls == expected
+"""
+    await asyncio.to_thread(
+        subprocess.run,
+        [sys.executable, "-c", script, str(path)],
+        cwd=tmp_path,
+        check=True,
+        timeout=60,
+    )
