@@ -14,6 +14,7 @@ from pathlib import Path
 
 from forge.historical.archives.storage.files import disk as joined_io
 from forge.historical.archives.storage.files import join_after_cancel
+from forge.historical.engine import monitor
 from forge.shared.errors import FinThesisError
 
 Lifecycle = Callable[[str], None]
@@ -82,6 +83,7 @@ async def supervise(
     *,
     grace: float = 10,
     log_prefix: str = "engine",
+    preflight: bool = False,
     foreground: bool = False,
     input_fd: int | None = None,
     signal_is_interruption: bool = True,
@@ -93,6 +95,7 @@ async def supervise(
         asyncio.create_subprocess_exec(
             *argv,
             cwd=root,
+            env=monitor.environment(argv, root, directory, execute=not preflight),
             stdin=input_fd if input_fd is not None else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -205,7 +208,7 @@ async def check(
 ) -> subprocess.CompletedProcess[str]:
     """Run a bounded engine preflight without blocking presentation or losing diagnostics."""
     async with asyncio.timeout(30) as duration:
-        code, interrupted = await supervise(argv, root, directory, log_prefix=label)
+        code, interrupted = await supervise(argv, root, directory, log_prefix=label, preflight=True)
     if duration.expired():
         raise FinThesisError(f"Engine {label} timed out; inspect {directory}.")
     if interrupted:

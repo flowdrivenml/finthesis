@@ -143,11 +143,15 @@ def test_foreground_passes_result_file_and_captures_output(
     process.stderr, process.stdout = io.BytesIO(), io.BytesIO()
     popen = Mock(return_value=process)
     monkeypatch.setattr(execution.subprocess, "Popen", popen)
+    monkeypatch.setattr(
+        execution.os, "environ", {"OTHER": "keep", "FINTHESIS_MONITOR_DIR": "stale"}
+    )
     argv = ["fixture", "--result-file", str(tmp_path / "result.json")]
     assert execution.run_process(argv, tmp_path, tmp_path) == (0, False)
     assert popen.call_args.args[0][-2:] == ["--result-file", str(tmp_path / "result.json")]
     assert popen.call_args.kwargs == {
         "cwd": tmp_path,
+        "env": {"OTHER": "keep"},
         "stdout": execution.subprocess.PIPE,
         "stderr": execution.subprocess.PIPE,
         "start_new_session": True,

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
+from forge.historical.engine import monitor
 from forge.historical.engine.managed import checksum, resolve, supervised
 from forge.historical.engine.process import Lifecycle, check, joined_io, supervise
 from forge.historical.engine.runtime import inspect_runtime
@@ -428,6 +429,7 @@ def run_process(argv: list[str], root: Path, operation: Path) -> tuple[int, bool
     process = subprocess.Popen(
         argv,
         cwd=root,
+        env=monitor.environment(argv, root, operation, execute=True),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,
