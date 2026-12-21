@@ -167,7 +167,9 @@ function ProjectDetail({
     onSuccess: () => sessions.refetch(),
   });
 
-  const [search, filter] = useState("");
+  const [search, filter] = useState(
+    () => new URLSearchParams(location.search).get("file") ?? "",
+  );
   const [editor, setEditor] = useState<Editor>("marimo");
   const [creating, show] = useState(false);
   const draft = useDraft(project.id, editor, true);
@@ -413,6 +415,90 @@ function ProjectDetail({
     </section>
   );
 }
+function NotebookDirectory({
+  projects,
+  choose,
+}: {
+  projects: Project[];
+  choose: (id: string, file?: string) => void;
+}) {
+  const [query, search] = useState("");
+  const [limit, show] = useState(24);
+  const filter = query.trim().toLowerCase();
+  const matches = [];
+  for (const project of projects) {
+    for (const file of project.notebooks) {
+      const name = file.slice("notebooks/".length);
+      const editor = editorFor(file);
+      if (
+        !filter ||
+        [project.name, name, label[editor]].some((s) =>
+          s.toLowerCase().includes(filter),
+        )
+      ) {
+        matches.push({ project, file, name, editor });
+        if (matches.length > limit) break;
+      }
+    }
+    if (matches.length > limit) break;
+  }
+  return (
+    <section className="panel pad stack">
+      <div className="between">
+        <h2>All project notebooks</h2>
+        <input
+          type="search"
+          aria-label="Search all projects"
+          placeholder="Project, notebook or editor"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            show(24);
+          }}
+        />
+      </div>
+      {!matches.length ? (
+        <p className="muted">
+          {filter
+            ? "No matching notebooks."
+            : "Create or select a project to start a notebook, or choose Use in Research in Datasets."}
+        </p>
+      ) : (
+        <div className="grid gap-2">
+          {matches.slice(0, limit).map(({ project, file, name, editor }) => (
+            <button
+              key={project.id + ":" + file}
+              style={{ justifyContent: "space-between", flexWrap: "wrap" }}
+              onClick={() => choose(project.id, name)}
+            >
+              <span className="row">
+                <BookOpen />
+                <span className="mono">{name}</span>
+              </span>
+              <span className="row">
+                <span className="muted">{project.name}</span>
+                <span
+                  style={{
+                    color:
+                      editor === "marimo" ? "var(--cyan)" : "var(--violet)",
+                  }}
+                >
+                  {label[editor]}
+                </span>
+              </span>
+            </button>
+          ))}
+          {matches.length > limit && (
+            <button onClick={() => show(limit + 24)}>
+              Show more notebooks
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Projects({
   project,
   projects,
@@ -425,9 +511,14 @@ export default function Projects({
   useEffect(() => {
     if (active && route) select(active.id);
   }, [active, route, select]);
-  function choose(id: string) {
+  function choose(id: string, file?: string) {
     select(id);
-    navigate("/" + page + "/" + id);
+    navigate(
+      "/" +
+        page +
+        (id ? "/" + id : "") +
+        (file ? "?file=" + encodeURIComponent(file) : ""),
+    );
   }
   return (
     <div className="stack">
@@ -438,6 +529,12 @@ export default function Projects({
       <div className="grid gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
         <aside className="stack">
           <div className="eyebrow">Local research</div>
+          {page === "notebooks" && (
+            <button aria-pressed={!route && !active} onClick={() => choose("")}>
+              All projects
+              <BookOpen className="ml-auto" />
+            </button>
+          )}
           {projects.map((p) => (
             <button
               key={p.id}
@@ -451,6 +548,8 @@ export default function Projects({
         </aside>
         {active ? (
           <ProjectDetail key={active.id} project={active} navigate={navigate} />
+        ) : page === "notebooks" && !route ? (
+          <NotebookDirectory projects={projects} choose={choose} />
         ) : (
           <p className="panel pad">
             {route

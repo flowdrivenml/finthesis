@@ -87,6 +87,8 @@ Open **Storage** to inspect raw archives and their recorded sizes. Check the sel
 
 ## Save, stop and resume
 
+Use **Notebooks → All projects** to search by notebook name, project or editor. Choose a match to inspect its project. Opening the editor is a separate action.
+
 Save your work in the editor. Closing a tab leaves the server running. In **Notebooks**, select the same project and open the existing notebook. Studio tracks individual marimo notebooks and a JupyterLab server for the project. With automatic launch disabled, open the private redirect printed in the Studio terminal.
 
 To end a session, save all notebooks and confirm **Stop marimo** for the active notebook or **Stop Lab** for the selected project. Kernel variables disappear. Files remain on disk. Wait for any processing to finish before pressing Ctrl+C in the Studio terminal. This stops Studio and its managed sessions. A separately launched `ft research open liquidity` has its own terminal and lifetime.

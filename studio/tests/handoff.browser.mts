@@ -236,6 +236,24 @@ test(
       .click();
     assert.equal(await page.locator("#stream").inputValue(), "");
     assert.equal(await page.getByLabel("Start · inclusive").inputValue(), "");
+    await page.getByRole("link", { name: "Notebooks", exact: true }).click();
+    await page.getByLabel("Search all projects").fill("marimo");
+    const directory = page.getByRole("button", {
+      name: /inspect_py.py.*Liquidity.*marimo/i,
+    });
+    await directory.waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: /inspect_ipynb.ipynb/i }).count(),
+      0,
+    );
+    await directory.click();
+    assert.equal(
+      await page.getByLabel("Search notebooks").inputValue(),
+      "inspect_py.py",
+    );
+    await page
+      .getByRole("button", { name: "Open in marimo", exact: true })
+      .waitFor();
     assert.deepEqual(errors, []);
   },
 );
