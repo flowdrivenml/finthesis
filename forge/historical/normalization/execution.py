@@ -11,7 +11,6 @@ import shlex
 import shutil
 import signal
 import subprocess
-import termios
 import threading
 import time
 from datetime import UTC, datetime
@@ -21,7 +20,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 from forge.historical.engine.managed import checksum, resolve, supervised
-from forge.historical.engine.process import EngineRunner, Lifecycle, check, joined_io, supervise
+from forge.historical.engine.process import Lifecycle, check, joined_io, supervise
 from forge.historical.engine.runtime import inspect_runtime
 from forge.historical.engine.work import READY_MESSAGE, WorkIndex, normalize_key
 from forge.historical.normalization.datasets import pin_raw_inputs, register_verified, verify
@@ -63,14 +62,11 @@ def execute(
     paths: ProjectPaths,
     source: Path,
     *,
-    tui: bool = False,
     allow_partial: bool = False,
     recipe: str | None = None,
 ) -> dict[str, Any]:
     return asyncio.run(
-        execute_async(
-            paths, source, tui=tui, allow_partial=allow_partial, recipe=recipe, standalone=True
-        )
+        execute_async(paths, source, allow_partial=allow_partial, recipe=recipe, standalone=True)
     )
 
 
@@ -78,11 +74,9 @@ async def execute_async(
     paths: ProjectPaths,
     source: Path,
     *,
-    tui: bool = False,
     allow_partial: bool = False,
     recipe: str | None = None,
     standalone: bool = False,
-    engine_runner: EngineRunner | None = None,
     directory: Path | None = None,
     historical_root: Path | None = None,
     executable: Path | None = None,
@@ -90,8 +84,6 @@ async def execute_async(
     expected_raw: dict[str, tuple[int, str]] | None = None,
 ) -> dict[str, Any]:
     binary = executable or resolve(paths)
-    if tui and engine_runner is None and not (os.isatty(0) and os.isatty(1) and os.isatty(2)):
-        raise FinThesisError("--tui requires an interactive terminal.")
     operation = directory or paths.runs_dir / f"normalize-execute-{uuid4().hex}"
     operation.mkdir(parents=True, exist_ok=False)
     expected_binary = checksum(binary)
@@ -114,10 +106,6 @@ async def execute_async(
         raise FinThesisError(
             "Run ft engine build normalize to install the managed result protocol."
         )
-    if tui and not capabilities.get("managed_output") and engine_runner is not None:
-        tui = False
-    if tui and not capabilities.get("managed_output"):
-        raise FinThesisError("Run ft engine build normalize to install managed TUI output support.")
     submission = operation / "submitted-batch.json"
     # read_bytes preserves all edits and integer/decimal lexical representations.
     await joined_io(lambda: submission.write_bytes(source.read_bytes()))
@@ -314,10 +302,8 @@ async def execute_async(
     try:
         lifecycle("execute")
         engine_started = time.monotonic_ns()
-        if engine_runner is not None:
-            code, interrupted = await engine_runner(argv, paths.root, operation, tui)
-        elif standalone:
-            code, interrupted = run_process(argv, paths.root, operation, tui=tui)
+        if standalone:
+            code, interrupted = run_process(argv, paths.root, operation)
         else:
             code, interrupted = await supervise(argv, paths.root, operation)
     except OSError as error:
@@ -331,7 +317,7 @@ async def execute_async(
     receipt["normalization"] = (
         "interrupted" if interrupted else "complete" if code == 0 else "failed"
     )
-    diagnostic = operation / ("engine-tui.log" if tui else "engine-stderr.log")
+    diagnostic = operation / "engine-stderr.log"
     if diagnostic.is_file():
         receipt["engine_diagnostics_path"] = str(diagnostic)
     write_job(operation / "engine-outcome.json", receipt)
@@ -436,56 +422,39 @@ def sync_submission(submission: Path) -> None:
         os.close(parent)
 
 
-def run_process(argv: list[str], root: Path, operation: Path, *, tui: bool) -> tuple[int, bool]:
-    if tui:
-        argv.append("--tui")
-    # Rust owns the live dashboard and restores it on normal exits.
-    terminal = termios.tcgetattr(0) if tui and os.isatty(0) else None
+def run_process(argv: list[str], root: Path, operation: Path) -> tuple[int, bool]:
     process = subprocess.Popen(
         argv,
         cwd=root,
-        stdout=None if tui else subprocess.PIPE,
-        stderr=None if tui else subprocess.PIPE,
-        start_new_session=not tui,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
     )
     readers: list[threading.Thread] = []
-    if not tui:
-        for stream, name in (
-            (process.stdout, "engine-stdout.log"),
-            (process.stderr, "engine-stderr.log"),
-        ):
-            reader = threading.Thread(target=_capture, args=(stream, operation / name), daemon=True)
-            reader.start()
-            readers.append(reader)
+    for stream, name in (
+        (process.stdout, "engine-stdout.log"),
+        (process.stderr, "engine-stderr.log"),
+    ):
+        reader = threading.Thread(target=_capture, args=(stream, operation / name), daemon=True)
+        reader.start()
+        readers.append(reader)
     interrupted = False
     try:
         code = process.wait()
     except KeyboardInterrupt:
         interrupted = True
-        if not tui:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGTERM)
-        else:
-            process.terminate()
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGTERM)
         try:
             process.wait(timeout=10)
         except subprocess.TimeoutExpired:
-            if not tui:
-                with contextlib.suppress(ProcessLookupError):
-                    os.killpg(process.pid, signal.SIGKILL)
-            else:
-                process.kill()
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
             process.wait()
         code = process.returncode
     finally:
         for reader in readers:
             reader.join(timeout=10)
-    if terminal is not None and code < 0:
-        # A signal can terminate the child before its terminal guard runs.
-        with contextlib.suppress(termios.error):
-            termios.tcsetattr(0, termios.TCSANOW, terminal)
-        with contextlib.suppress(OSError):
-            os.write(1, b"\x1b[?25h\x1b[?1049l")
     return code, interrupted or code in {
         130,
         -signal.SIGINT,

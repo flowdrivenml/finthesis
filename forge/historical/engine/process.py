@@ -7,7 +7,7 @@ import signal
 import subprocess
 import sys
 import threading
-from collections.abc import Awaitable, Callable, Generator
+from collections.abc import Callable, Generator
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,7 +17,6 @@ from forge.historical.archives.storage.files import join_after_cancel
 from forge.shared.errors import FinThesisError
 
 Lifecycle = Callable[[str], None]
-EngineRunner = Callable[[list[str], Path, Path, bool], Awaitable[tuple[int, bool]]]
 PreparationObserver = Callable[[Path, Path], None]
 
 
@@ -83,7 +82,6 @@ async def supervise(
     *,
     grace: float = 10,
     log_prefix: str = "engine",
-    tui: bool = False,
     foreground: bool = False,
     input_fd: int | None = None,
     signal_is_interruption: bool = True,
@@ -94,12 +92,11 @@ async def supervise(
     launch = asyncio.create_task(
         asyncio.create_subprocess_exec(
             *argv,
-            *(["--tui"] if tui else []),
             cwd=root,
-            stdin=input_fd if input_fd is not None else None if tui else asyncio.subprocess.DEVNULL,
-            stdout=None if tui else asyncio.subprocess.PIPE,
-            stderr=None if tui else asyncio.subprocess.PIPE,
-            start_new_session=not tui,
+            stdin=input_fd if input_fd is not None else asyncio.subprocess.DEVNULL,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            start_new_session=True,
             # Keep a target reservation until the child exits, even after owner loss.
             pass_fds=(owner_fd,) if owner_fd is not None else (),
         )
@@ -153,10 +150,7 @@ async def supervise(
         with contextlib.suppress(ProcessLookupError):
             if process.returncode is not None:
                 return
-            if tui:
-                process.send_signal(number)
-            else:
-                signal_isolated_child(process.pid, number)
+            signal_isolated_child(process.pid, number)
 
     try:
         if not interrupted:

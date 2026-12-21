@@ -133,21 +133,24 @@ def test_finish_requires_valid_verified_registrations(
     assert ("recovery" in receipt) == (count == 0)
 
 
-def test_foreground_tui_passes_result_file_and_inherits_stdio(
+def test_foreground_passes_result_file_and_captures_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     process = Mock()
     process.wait.return_value = 0
+    import io
+
+    process.stderr, process.stdout = io.BytesIO(), io.BytesIO()
     popen = Mock(return_value=process)
     monkeypatch.setattr(execution.subprocess, "Popen", popen)
     argv = ["fixture", "--result-file", str(tmp_path / "result.json")]
-    assert execution.run_process(argv, tmp_path, tmp_path, tui=True) == (0, False)
-    assert popen.call_args.args[0][-3:] == ["--result-file", str(tmp_path / "result.json"), "--tui"]
+    assert execution.run_process(argv, tmp_path, tmp_path) == (0, False)
+    assert popen.call_args.args[0][-2:] == ["--result-file", str(tmp_path / "result.json")]
     assert popen.call_args.kwargs == {
         "cwd": tmp_path,
-        "stdout": None,
-        "stderr": None,
-        "start_new_session": False,
+        "stdout": execution.subprocess.PIPE,
+        "stderr": execution.subprocess.PIPE,
+        "start_new_session": True,
     }
 
 
@@ -212,7 +215,7 @@ scope = {kind = "instrument", identifier = "BTCUSDT"}
         calls.append("execute")
         assert source == submission
         assert source.read_bytes() == b'{"integers":[1727683200000000001]}'
-        assert kwargs == {"tui": False, "allow_partial": True, "recipe": "demo"}
+        assert kwargs == {"allow_partial": True, "recipe": "demo"}
         return {"status": "partial", "execution_id": "fixture", "registrations": [{}]}
 
     monkeypatch.setattr(normalization, "cli_execution", Mock(return_value=nullcontext()))

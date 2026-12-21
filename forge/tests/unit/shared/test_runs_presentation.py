@@ -192,7 +192,7 @@ def test_bounded_readers_and_untrusted_logs(tmp_path: Path) -> None:
     assert output.count("Showing the last 12 KiB") == 2
     assert output.count("retained stream is empty") == 2
     assert output.index("first") < output.index("second�")
-    assert "Engine TUI diagnostics" in output
+    assert "Retained Engine diagnostics" in output
 
 
 def test_operation_specific_report_evidence(tmp_path: Path) -> None:

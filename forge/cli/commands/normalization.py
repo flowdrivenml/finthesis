@@ -114,9 +114,6 @@ def configure(parser: argparse.ArgumentParser) -> None:
         add_database_options(child)
         if action == "run":
             child.add_argument(
-                "--tui", action="store_true", help="Open the Engine progress monitor."
-            )
-            child.add_argument(
                 "--allow-partial",
                 action="store_true",
                 help="Accept partial execution when eligible outputs can be verified and registered.",
@@ -138,9 +135,6 @@ def configure(parser: argparse.ArgumentParser) -> None:
                 help="Create and edit a copy of an acquisition recipe before validation.",
             )
         if action == "execute":
-            child.add_argument(
-                "--tui", action="store_true", help="Open the Engine progress monitor."
-            )
             child.add_argument(
                 "--allow-partial",
                 action="store_true",
@@ -304,15 +298,12 @@ def run_operation(
             action = "execute"
             arguments.configuration_name = str(supplied)
             arguments.dry_run = False
-    if getattr(arguments, "tui", False) and arguments.as_json:
-        raise FinThesisError("--tui is incompatible with global --json.")
     if action in {"run", "register"}:
         with nullcontext() if owns_workspace else WorkspaceOwnership(context.paths):
             result = (
                 execute(
                     context.paths,
                     supplied,
-                    tui=arguments.tui,
                     allow_partial=arguments.allow_partial,
                 )
                 if supplied is not None and action == "run"
@@ -400,7 +391,6 @@ def run_operation(
             result = execute(
                 context.paths,
                 Path(str(result["batch_path"])),
-                tui=arguments.tui,
                 allow_partial=arguments.allow_partial,
                 recipe=requested_name,
             )

@@ -4,26 +4,16 @@ import argparse
 import asyncio
 import json
 import signal
-import sys
 import threading
 from typing import Any
-
-from rich.text import Text
 
 from forge.cli.environment import add_database_options
 from forge.cli.sorting import add_sorting
 from forge.historical.authoring import create_pipeline
 from forge.historical.pipelines import service
 from forge.historical.pipelines.config import load_recipe_file
-from forge.historical.pipelines.dashboard import present
 from forge.historical.pipelines.planning import plan
-from forge.historical.pipelines.terminal import (
-    Ghostty,
-    StageWindows,
-    WindowUnavailable,
-)
 from forge.shared.config.library import list_config_names, resolve_config_file
-from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation import pipeline as views
 from forge.shared.sorting import NAMES
@@ -52,16 +42,6 @@ def configure(parser: argparse.ArgumentParser) -> None:
         )
         if action in {"plan", "run", "resume"}:
             add_database_options(child)
-        if action in {"run", "resume"}:
-            child.add_argument(
-                "--tui", action="store_true", help="Show interactive pipeline progress."
-            )
-            child.add_argument(
-                "--stage-terminal",
-                choices=("auto", "window", "inline"),
-                default="auto",
-                help="Stage display: automatic desktop windows, required windows, or inline (default: auto).",
-            )
         if action == "run":
             child.add_argument(
                 "--stop-after",
@@ -86,12 +66,10 @@ def display(
 
 
 async def run_pipeline(
-    run: service.PipelineRun, context: ApplicationContext, *, tui: bool, stop: bool
+    run: service.PipelineRun, context: ApplicationContext, *, stop: bool
 ) -> dict[str, Any]:
     if threading.current_thread() is not threading.main_thread():
-        return await present(
-            run, context.error_console, tui=tui or run.windows is not None, stop=stop
-        )
+        return await run.run(stop=stop)
     task = asyncio.current_task()
     assert task is not None
     loop = asyncio.get_running_loop()
@@ -107,33 +85,10 @@ async def run_pipeline(
 
     loop.add_signal_handler(signal.SIGINT, interrupt)
     try:
-        return await present(
-            run, context.error_console, tui=tui or run.windows is not None, stop=stop
-        )
+        return await run.run(stop=stop)
     finally:
         loop.remove_signal_handler(signal.SIGINT)
         signal.signal(signal.SIGINT, previous)
-
-
-def stage_windows(
-    args: argparse.Namespace, context: ApplicationContext, owner: WorkspaceOwnership
-) -> StageWindows | None:
-    mode = args.stage_terminal
-    interactive = all(stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr))
-    if mode == "inline" or (mode == "auto" and (args.as_json or not interactive)):
-        return None
-    try:
-        launcher = Ghostty.detect()
-    except WindowUnavailable as error:
-        if mode == "window":
-            raise
-        context.error_console.print(Text(f"{error} Continuing inline.", style="ft.warning"))
-        return None
-
-    def diagnostic(message: str) -> None:
-        context.error_console.print(Text(message, style="ft.warning"))
-
-    return StageWindows(launcher, owner.descriptors(), mode == "auto", diagnostic)
 
 
 def command(args: argparse.Namespace, context: ApplicationContext) -> int:
@@ -158,20 +113,14 @@ def command(args: argparse.Namespace, context: ApplicationContext) -> int:
             header(context.console, "Pipeline · New")
             reference(context.console, "Created recipe draft", str(path))
         return 0
-    tui = getattr(args, "tui", False)
-    if args.as_json and tui:
-        raise FinThesisError("--tui is incompatible with global --json.")
-    tui = tui and sys.stdin.isatty() and sys.stderr.isatty()
     if action == "status":
         result = service.status(context.paths, args.reference)
         display(context, result, as_json=args.as_json, action=action)
         return 0
     if action == "resume":
-        with WorkspaceOwnership(context.paths) as owner:
+        with WorkspaceOwnership(context.paths):
             run = service.resume(context, args.reference)
-            if run.report.get("state") != "complete":
-                run.windows = stage_windows(args, context, owner)
-            result = asyncio.run(run_pipeline(run, context, tui=tui, stop=False))
+            result = asyncio.run(run_pipeline(run, context, stop=False))
     else:
         source = resolve_config_file(context.paths.pipeline_config_dir, args.reference)
         submitted = source.read_bytes()
@@ -187,12 +136,8 @@ def command(args: argparse.Namespace, context: ApplicationContext) -> int:
         elif action == "plan":
             result = asyncio.run(plan(context.paths, recipe, source))
         else:
-            with WorkspaceOwnership(context.paths) as owner:
-                windows = stage_windows(args, context, owner)
+            with WorkspaceOwnership(context.paths):
                 run = service.new(context, source.stem, submitted, source=source)
-                run.windows = windows
-                result = asyncio.run(
-                    run_pipeline(run, context, tui=tui, stop=bool(args.stop_after))
-                )
+                result = asyncio.run(run_pipeline(run, context, stop=bool(args.stop_after)))
     display(context, result, as_json=args.as_json, action=action)
     return {"failed": 1, "blocked": 2, "interrupted": 130}.get(str(result["state"]), 0)

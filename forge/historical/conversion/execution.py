@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -27,10 +26,9 @@ from forge.historical.conversion.service import (
     retained_collection,
     validate_prepared_job,
 )
-from forge.historical.engine.managed import checksum, inventory, resolve
+from forge.historical.engine.managed import checksum, resolve
 from forge.historical.engine.process import (
     EngineOutcomeUnknown,
-    EngineRunner,
     Lifecycle,
     check,
     joined_io,
@@ -211,10 +209,8 @@ async def execute(
     paths: ProjectPaths,
     source: Path,
     *,
-    tui: bool = False,
     embedded: bool = False,
     executable: Path | None = None,
-    engine_runner: EngineRunner | None = None,
     lifecycle: Lifecycle = lambda _: None,
 ) -> dict[str, Any]:
     collection, document, report = await joined_io(lambda: retained_collection(source))
@@ -312,29 +308,9 @@ async def execute(
             raise FinThesisError("Prepared job disagrees with the bound registry publication.")
     await require_live_prepared_inputs(paths, document["registry_id"], input_ids)
 
-    if tui and engine_runner is None and not all(os.isatty(fd) for fd in (0, 1, 2)):
-        raise FinThesisError("--tui requires an interactive terminal.")
     binary = executable or resolve(paths, "convert")
     if pins["executable"] != {"path": str(binary), "sha256": checksum(binary)}:
         raise FinThesisError("Managed converter changed since preparation. Prepare again.")
-    if tui and executable is None:
-        installation = next(
-            row for row in inventory(paths)["targets"] if row["target"] == "convert"
-        )
-        if "monitor-tui" not in installation["installation"].get("features", []):
-            raise FinThesisError(
-                "This managed converter was built without monitor-tui. Run ft engine build convert."
-            )
-    if tui:
-        help_result = await joined_io(
-            lambda: subprocess.run(
-                [str(binary), "--help"], capture_output=True, text=True, timeout=10
-            )
-        )
-        if "--managed-output" not in help_result.stdout:
-            raise FinThesisError(
-                "Managed converter cannot hand off the TUI result. Run ft engine build convert and prepare again."
-            )
     completed: list[dict[str, Any]] = []
     resolutions = {entry["job_id"]: entry.get("reference_resolution") for entry in entries}
     for job, submitted, pinned in prepared:
@@ -441,8 +417,6 @@ async def execute(
         submission.write_bytes(submitted)
         sync_submission(submission)
         argv = [str(executable), "--job", str(submission), "--run"]
-        if tui:
-            argv.append("--managed-output")
         receipt: dict[str, Any] = {
             **resolution_fields,
             "status": "blocked",
@@ -455,7 +429,7 @@ async def execute(
             "external_reference": external,
             "executable_sha256": pins["executable"]["sha256"],
             "collection_path": str(collection),
-            "argv": [*argv, *(["--tui"] if tui else [])],
+            "argv": argv,
             "registration": "not_available",
             "result_path": str(directory / "execution-result.json"),
         }
@@ -467,7 +441,7 @@ async def execute(
             if checksum(submission) != receipt["submission"]["sha256"]:
                 raise FinThesisError("Local submitted job changed before execution.")
             lifecycle("validate")
-            if embedded or engine_runner is not None:
+            if embedded:
                 validation = await check(
                     [str(executable), "--job", str(submission), "--validate"],
                     paths.root,
@@ -484,12 +458,10 @@ async def execute(
             receipt["compatibility"] = "validated"
             receipt.update(status="failed", execution="running")
             lifecycle("execute")
-            if engine_runner is not None:
-                code, interrupted = await engine_runner(argv, paths.root, directory, tui)
-            elif embedded:
+            if embedded:
                 code, interrupted = await supervise(argv, paths.root, directory)
             else:
-                code, interrupted = run_process(argv, paths.root, directory, tui=tui)
+                code, interrupted = run_process(argv, paths.root, directory)
             receipt.update(
                 exit_code=code,
                 execution="interrupted" if interrupted else "failed" if code else "complete",

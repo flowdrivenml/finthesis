@@ -470,7 +470,7 @@ def logs(inspection: RunInspection) -> LogView:
     if "engine-tui.log" in inspection.supplemental_logs:
         streams += (
             LogStream(
-                "Engine TUI diagnostics",
+                "Retained Engine diagnostics",
                 safe_text(inspection.supplemental_logs["engine-tui.log"], multiline=True),
                 "engine-tui.log" in inspection.truncated_streams,
             ),

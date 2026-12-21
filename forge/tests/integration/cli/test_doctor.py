@@ -8,7 +8,7 @@ import shlex
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -330,17 +330,3 @@ def test_help_and_conflicting_database_flags_exit_before_checks(
     with pytest.raises(SystemExit, match="2"):
         main(["doctor", "--production", "--testing"])
     assert "not allowed with argument" in capsys.readouterr().err
-
-
-@pytest.mark.asyncio
-async def test_tui_doctor_reuses_report_and_selected_environment(
-    ready_workspace: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from forge.startup.context import build_context
-    from forge.tui.services import system
-
-    sqlite_fixture(monkeypatch, "empty", testing=True)
-    context = build_context(project_root=ready_workspace, testing=True)
-    result = await system("doctor", {}, context, lambda _: None)
-    assert isinstance(result, dict)
-    assert cast(dict[str, Any], result)["environment"] == "testing"
