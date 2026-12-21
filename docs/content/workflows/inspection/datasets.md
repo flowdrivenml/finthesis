@@ -17,6 +17,8 @@ Check for the Bybit BTCUSDT linear perpetual, trades and L2 depth. Compare the o
 
 For a browser view, find this ID in [Studio’s dataset explorer](../studio.md#choose-a-publication). Use **Streams** to inspect the individual members and **Time coverage** to set a preview interval. Check **Schema**, **Partitions** and **Lineage** before using the selection for research.
 
+For direct inspection, open **Storage → Inspect Parquet partitions, rows and lineage** in Studio. Supply the primary-file ID, publication ID or converted output reference from the same registry. Check the selected partition before choosing a file or row group. Partition files count from one and row groups from zero. Limit the time interval and project the columns you need before reading rows.
+
 ## Find an instrument and period
 
 ```bash registry

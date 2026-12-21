@@ -20,7 +20,9 @@ All fields below are optional. Unknown keys and unintended type coercions are re
 
 ## Edit from Studio
 
-Open **Configuration → Application**. The default managed file supports edits to HTTP limits, terminal mode and color. [Stage linked edits](explorer.md), review the values and apply them together. Restart Studio to pick up saved application changes. Custom files, storage paths and editor commands require a local editor. The schema version stays read-only.
+Open **Configuration → Application**. The default managed file supports edits to HTTP limits, terminal mode and color. [Stage linked edits](explorer.md), review the values and apply them together. Restart Studio to pick up saved application changes. Custom settings files and editor commands require a local editor. The schema version stays read-only.
+
+To offer a limited set of existing storage directories in Studio, start it with `FINTHESIS_DATA_ROOTS` set to their absolute paths separated by colons. Use trusted directories without symlinks. Check the basename and directory identity before reviewing `storage.data_root`. Applying the change does not move files or rewrite paths in retained evidence. Restart Studio and verify `ft config show` before processing new inputs.
 
 ## Inspect effective values
 

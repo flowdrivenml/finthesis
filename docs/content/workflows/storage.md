@@ -4,6 +4,12 @@ Storage is the catalogue of locally managed raw copies. Use it after [historical
 
 In [Studio](studio.md#inspect-local-settings-and-storage), select **Storage** for verification, reconciliation and cleanup. The dataset explorer can show raw inventory separately from the normalized and merged publications. Verify the raw copy from Storage.
 
+## Review changes in Studio
+
+Open **Storage → Bulk actions, saved plans and publication maintenance**. For verification or reconciliation, select up to 200 IDs and confirm the registry and intended updates. A cleanup review can cover up to 1,000 targets. Reopen a saved plan to inspect its exact targets before confirming. Recheck availability if any recording or publication changed since review.
+
+Review duplicates and supersession separately from deletion. Deleting a publication targets its files. The browser restricts exact publication deletion to Testing. Preserve required data and evidence before confirming a destructive operation.
+
 ## Find a copy and check its coverage
 
 Choose the registry that managed the data and use a local archive ID returned by the list command.
