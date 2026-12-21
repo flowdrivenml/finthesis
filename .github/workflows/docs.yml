@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
-      - 'forge/studio/dataset_fixtures.py'
+      - 'forge/datasets/fixtures.py'
       - 'data/.config/workflows/data_engineering/pipeline/bybit_quickstart.toml'
       - 'README.md'
       - 'ROADMAP.md'

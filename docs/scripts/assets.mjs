@@ -23,7 +23,7 @@ for (const directory of ["examples", "assets"]) {
 }
 // The synthetic starter and the downloadable notebook use the same generator.
 copyFileSync(
-  "../forge/studio/dataset_fixtures.py",
+  "../forge/datasets/fixtures.py",
   "public/examples/notebooks/dataset_fixtures.py",
 );
 copyFileSync(
