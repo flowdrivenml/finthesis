@@ -817,9 +817,12 @@ class PipelineRun:
                 self.paths,
                 path,
                 executable=self.engine(name),
+                embedded=True,
                 runtime_path=self.historical / "convert.toml",
                 lifecycle=lambda phase: self.transition(name, phase, "running"),
             )
+            if result["status"] == "interrupted":
+                raise asyncio.CancelledError
             if result["status"] == "complete" and result.get("disposition") == "reused":
                 self.finish_conversion(result)
                 return
@@ -838,6 +841,7 @@ class PipelineRun:
         result = await execute_conversion(
             self.paths,
             source,
+            embedded=True,
             executable=self.engine(name),
             lifecycle=lambda phase: self.transition(name, phase, "running"),
         )
