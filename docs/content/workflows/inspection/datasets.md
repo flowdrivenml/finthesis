@@ -2,14 +2,29 @@
 
 Start here when FinThesis has already processed historical market data. A run records an operation, its attempts and its outcome. A publication is an output of that work, with a manifest and one or more primary data files. Use [execution history](runs.md) to investigate the processing and this guide to inspect the output.
 
-## Find an instrument and period
+Use **Default** for the [Bybit Quick Start](../../getting-started/quickstart.md). The selector resets to **Default** on each page. Select **Testing** again if you ran the pipeline with `--testing`. The two registries can assign the same numeric ID to different objects.
 
-```bash
-mf datasets list --testing
-mf datasets list --testing --exchange bybit --instrument BTCUSDT --sort start
+## Open the Quick Start publication
+
+Replace `PUBLICATION_ID` with the **Merge registry publication** from the pipeline summary or [parent report](runs.md#find-the-resulting-dataset).
+
+```bash registry
+mf datasets show --publication-id PUBLICATION_ID
+mf datasets streams --publication-id PUBLICATION_ID
 ```
 
-These examples use the testing registry. Select the environment that produced the data. Production is the default, and the same numeric ID can identify different objects in the two registries.
+Check for the Bybit BTCUSDT linear perpetual, trades and L2 depth. Compare the observed times with the three requested UTC days, October 27–29, 2026. Save a primary-file ID for [schema and lineage](#inspect-a-primary-file). If you see `No registry publication`, confirm the registry, ID and registration outcome before rerunning any processing.
+
+![Merge publication 3 with two instruments, three files and an Engine dataset ID](../../assets/screens/publication.png)
+
+*This separate example uses synthetic Binance spot trades in the testing registry. Use **Registry publication id** for the CLI and open **Files** to find individual file IDs.*
+
+## Find an instrument and period
+
+```bash registry
+mf datasets list
+mf datasets list --exchange bybit --instrument BTCUSDT --sort start
+```
 
 The default terminal view groups members of available outputs into historical timeline segments. Check the exchange and market alongside the symbol. Bybit spot BTCUSDT and Bybit linear perpetual BTCUSDT are different instruments. Market labels include Spot, Perpetual · Linear, Perpetual · Inverse, Future · Linear, and Equity.
 
@@ -25,29 +40,34 @@ A timeline identifies trades or depth (L2) separately. A single publication can 
 
 Compare the recorded UTC bounds with the period you need. Separate spans can reflect event silence or limitations in the retained evidence. Recorded first and last events establish observed extent. Check the [coverage reference](../../reference/cli/datasets.md#understanding-dataset-coverage) before treating a span as uninterrupted data.
 
-```bash
-mf datasets list --testing --exchange bybit --instrument BTCUSDT --limit 5 --wide
-mf datasets timeline show TIMELINE_REFERENCE --testing
-mf datasets show --publication-id PUBLICATION_ID --testing
-mf datasets streams --publication-id PUBLICATION_ID --testing
+```bash registry
+mf datasets list --exchange bybit --instrument BTCUSDT --limit 5 --wide
+mf datasets timeline show TIMELINE_REFERENCE
 ```
 
-Copy the timeline reference from the command printed by `--wide`. Pick a registry publication ID from the timeline detail. Publication inspection shows the output’s recorded scope, size and files. Streams identifies the logical streams within that scope. Multiple streams can share an instrument, and a combined file can contain several streams.
+Copy the timeline reference from the command printed by `--wide`. Pick a registry publication ID from the timeline detail and use the [publication commands](#open-the-quick-start-publication) above. Publication inspection shows the output’s recorded scope, size and files. Streams identifies the logical streams within that scope. Multiple streams can share an instrument, and a combined file can contain several streams.
 
-Use `mf datasets list --testing --view publications` to browse whole outputs or the file view to find the individual primaries. A converted output has an indexed work reference. Use `mf datasets show --output-ref OUTPUT_REF --testing` with the exact key printed for it. Its numbered parts are local to that output. [Identifier reference](../../concepts/identity.md#inspection-identifiers)
+Browse whole outputs in the publications view. For a converted output, copy its indexed work key into `OUTPUT_REF`.
+
+```bash registry
+mf datasets list --view publications
+mf datasets show --output-ref OUTPUT_REF
+```
+
+The numbered parts of a converted output are local to that output. [Identifier reference](../../concepts/identity.md#inspection-identifiers)
 
 <a id="inspect-lineage-and-verify-files"></a>
 
 ## Inspect a primary file
 
-Choose a real file ID from publication inspection or the file view. Use the same ID for each command below.
+Use the file view if the publication summary truncates its list. Replace `FILE_ID` with one primary-file ID from that publication. The schema and row preview commands require [PyArrow in the Forge environment](../../getting-started/installation.md#inspection-and-notebook-tools).
 
-```bash
-mf datasets list --testing --view files --publication-id PUBLICATION_ID
-mf datasets show FILE_ID --testing
-mf datasets schema FILE_ID --testing
-mf datasets head FILE_ID --testing --limit 5 --column event_timestamp_ns --precise
-mf datasets lineage FILE_ID --testing --publication
+```bash registry
+mf datasets list --view files --publication-id PUBLICATION_ID
+mf datasets show FILE_ID
+mf datasets schema FILE_ID
+mf datasets head FILE_ID --limit 5 --column event_timestamp_ns --precise
+mf datasets lineage FILE_ID --publication
 ```
 
 Schema reports stored Arrow types and nullable fields. Head previews stored rows from the selected Parquet file. Repeat `--column` to choose more fields after inspecting the schema. A physical file count can differ from the number of partitions. Stored rows can also include reconstruction records depending on the publication format. [Publication formats](../../reference/data-formats/publications.md)
@@ -56,7 +76,13 @@ Lineage separates sources proven to contribute to the selected file from inputs 
 
 ## Verifying datasets
 
-Use `mf datasets verify FILE_ID --testing` to check the selected primary file and shared manifest against their registered fingerprints. The recorded processing integrity and the result of this fresh check describe different evidence. To analyze the data, continue with [notebooks](../../research/notebooks.md) or [Python dataset inspection](../../research/python-api.md).
+Check the selected primary file and shared manifest against their registered fingerprints.
+
+```bash registry
+mf datasets verify FILE_ID
+```
+
+This checks one file. Repeat it for each primary you intend to use. The recorded processing integrity and the result of this fresh check describe different evidence. To analyze the data, continue with [notebooks](../../research/notebooks.md) or [Python dataset inspection](../../research/getting-started.md).
 
 <a id="migrate-existing-registrations"></a>
 <a id="recover-missing-file-registrations"></a>

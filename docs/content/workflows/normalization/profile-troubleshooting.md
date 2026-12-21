@@ -21,29 +21,13 @@ Use the [CLI reference](../../reference/cli/normalize.md#profile-commands) for t
 
 **Cause:** The ID contains an unsupported variant or version component.
 
-For example:
-
-```text
-binance.spot.spot.trades.custom
-```
-
-is invalid.
-
-Use exactly:
-
-```text
-exchange.instrument_type.market_category.trades|depth
-```
+For example, `binance.spot.spot.trades.custom` has an extra suffix. Use four components in the form `exchange.instrument_type.market_category.trades` or `exchange.instrument_type.market_category.depth`.
 
 ### Filename does not match ID
 
 **Cause:** The filename differs from the internal profile identity.
 
-Use the exact required filename:
-
-```text
-<profile-id>.toml
-```
+Use the exact filename `<profile-id>.toml`.
 
 ### Instrument type and market category disagree
 
@@ -111,15 +95,7 @@ Use the actual supported source-ordering contract.
 
 **Possible cause:** The profile uses the wrong timestamp encoding.
 
-Check whether the source uses:
-
-```text
-seconds
-milliseconds
-microseconds
-nanoseconds
-ISO 8601
-```
+Check whether the source uses seconds, milliseconds, microseconds, nanoseconds or ISO 8601.
 
 Do not infer the unit solely from the exchange name.
 

@@ -1,0 +1,89 @@
+.run-outcomes {
+  margin-block: 1.35rem;
+  padding: clamp(0.85rem, 3vw, 1.3rem);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--sidebar);
+  font-size: 1rem;
+  container-type: inline-size;
+}
+.run-outcomes figcaption {
+  font: 500 1.38rem/1.2 var(--font-serif);
+  color: var(--heading);
+}
+.run-outcomes [role="group"] {
+  margin-block: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.run-outcomes button {
+  padding: 0.3rem 0.65rem;
+  font-weight: 600;
+  color: var(--ink);
+  border: 1px solid var(--strong);
+  border-radius: 0.35rem;
+}
+.run-outcomes button:hover {
+  background: var(--surface);
+}
+.run-outcomes button[aria-pressed="true"] {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--paper);
+}
+.run-outcomes dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.run-outcomes dl > div {
+  color: var(--mint);
+  border-top: 3px solid currentColor;
+  padding-top: 0.45rem;
+}
+.run-outcomes [data-state="Failed"] {
+  color: var(--coral);
+}
+.run-outcomes [data-state="Blocked"] {
+  color: var(--orange);
+}
+.run-outcomes [data-state="Unknown"] {
+  color: var(--lavender);
+  border-top-style: dotted;
+}
+.run-outcomes [data-state="Not reached"] {
+  color: var(--quiet);
+  border-top-style: dashed;
+}
+.run-outcomes dt {
+  color: var(--quiet);
+  font-size: 0.94rem;
+}
+.run-outcomes dd {
+  font-size: 1.09rem;
+  font-weight: 650;
+}
+.run-outcomes p {
+  margin-top: 1rem;
+  line-height: 1.5;
+}
+@container (width < 30rem) {
+  .run-outcomes [role="group"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .run-outcomes button {
+    line-height: 1.15;
+    padding: 0.45rem;
+  }
+  .run-outcomes dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (width < 15rem) {
+  .run-outcomes [role="group"],
+  .run-outcomes dl {
+    grid-template-columns: 1fr;
+  }
+}

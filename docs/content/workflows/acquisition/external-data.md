@@ -119,9 +119,7 @@ Complete record processing and integrity evaluation belong to normalization.
 
 ### Register AAPL Trades and MBP-10 Recordings
 
-The repository contains a more realistic registration example using Databento XNAS.ITCH data.
-
-The source files are:
+This recipe uses Databento XNAS.ITCH exports. Supply your own files under the checkout. The recording bytes are not bundled with FinThesis.
 
 ```text
 .recordings/
@@ -129,32 +127,11 @@ The source files are:
 └── AAPL_orderbook_L2.jsonl
 ```
 
-They represent the historical interval:
-
-```text
-2024-10-28 14:30:00 UTC
-through
-2024-10-28 14:40:00 UTC
-```
-
-The end is exclusive.
+The example covers October 28, 2024 from 14:30 UTC up to, but excluding, 14:40 UTC.
 
 ### Source provenance
 
-The recording was supplied by Databento.
-
-The execution venue is Nasdaq.
-
-The instrument is AAPL.
-
-The source-native identifiers include:
-
-```text
-publisher_id = 2
-instrument_id = 38
-```
-
-These values are scoped to the relevant source recording.
+Databento supplies the recording of Nasdaq events for AAPL. The source-native identifiers `publisher_id = 2` and `instrument_id = 38` apply within this recording.
 
 ### Why is this example important?
 
@@ -172,11 +149,7 @@ All of these are represented separately.
 
 ### Complete Databento Registration Recipe
 
-Save this as:
-
-```text
-data/.config/workflows/data_engineering/import/registration/databento-aapl.toml
-```
+Save the recipe as `data/.config/workflows/data_engineering/import/registration/databento-aapl.toml`.
 
 ```toml
 [registration]
@@ -251,11 +224,7 @@ The depth profile interprets the corresponding order-book observations.
 
 No.
 
-The instrument reference remains:
-
-```text
-xnas.equity.equity.AAPL
-```
+The instrument reference remains `xnas.equity.equity.AAPL`.
 
 The provider is recorded separately:
 
