@@ -258,6 +258,7 @@ export default function Home() {
             </Link>
           </div>
           <div className="more">
+            <Link href="/workflows/studio">FinThesis Studio</Link>
             <Link href="/examples/bring-your-own-data">
               Bring your own data
             </Link>

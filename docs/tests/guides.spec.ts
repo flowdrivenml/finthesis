@@ -76,3 +76,19 @@ test("inspect four illustrative outcomes from the keyboard", async ({
     await expect(states).toHaveText([...expected]);
   }
 });
+
+test("follow Studio to both research editors without changing registries", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByRole("link", { name: "FinThesis Studio" }).click();
+  await expect(page.locator("pre").first()).toHaveText("ft studio");
+  await expect(page.locator("table").first()).toContainText(
+    "1793059200000000003",
+  );
+  await page.getByRole("link", { name: "marimo", exact: true }).click();
+  await expect(page.locator("pre").first()).toContainText("--editor marimo");
+  await page.goBack();
+  await page.getByRole("link", { name: "JupyterLab tools" }).click();
+  await expect(page.locator("#work-in-finthesis-research")).toBeInViewport();
+});

@@ -5,6 +5,8 @@ instrument and interval. A project can be opened locally. Running a
 generated Data setup cell also requires access to the registry and
 files used during review.
 
+In the browser, choose [marimo](marimo.md) for a reactive notebook. For these Jupyter examples, choose JupyterLab in [FinThesis Studio](../workflows/studio.md) and return to [Verify the scope](#verify-the-scope) after running the setup cell. The steps below use `ft tui`.
+
 ## Create the notebook
 
 1. Set up the [Lab environment](getting-started.md) and create a

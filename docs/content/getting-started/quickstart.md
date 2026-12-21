@@ -52,6 +52,12 @@ ft datasets show --publication-id PUBLICATION_ID
 ft datasets streams --publication-id PUBLICATION_ID
 ```
 
+For a browser view, start [FinThesis Studio](../workflows/studio.md) in a second terminal. Check the registry, then find this publication under **Datasets → Merged**. Select the BTCUSDT trade stream before you preview rows or create a notebook. Requesting the entire date range cannot establish that every hour has observations.
+
+```bash
+ft studio
+```
+
 Continue to [Datasets](../workflows/inspection/datasets.md) for a file preview, or open the terminal workspace.
 
 ```bash

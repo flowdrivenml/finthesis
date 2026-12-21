@@ -33,7 +33,7 @@ These local tools remain available on `main`. Experimental examples establish be
 | Area | Existing implementation |
 | --- | --- |
 | Spectra | Experimental [trade bar replay](https://flowdrivenml.github.io/finthesis/research/replay/) and Rust research components for imbalances, candle geometry, price grids, liquidity changes, cross-market prices and causal arrival estimates |
-| Research | [Jupyter projects](https://flowdrivenml.github.io/finthesis/research/getting-started/), reusable templates, dataset selections, [persistent Optuna studies and explicit registration](https://flowdrivenml.github.io/finthesis/research/studies/) |
+| Research | [Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/), [marimo](https://flowdrivenml.github.io/finthesis/research/marimo/) and [Jupyter projects](https://flowdrivenml.github.io/finthesis/research/getting-started/), reusable templates, dataset selections, [persistent Optuna studies and explicit registration](https://flowdrivenml.github.io/finthesis/research/studies/) |
 | Simulation | [Local replay and simulated execution](https://flowdrivenml.github.io/finthesis/research/replay/) for a bounded spot order fixture with supplied observations |
 | Workspace | [Interactive workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) for projects, datasets, studies, results, and execution history |
 

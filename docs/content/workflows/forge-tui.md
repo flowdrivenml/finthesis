@@ -1,6 +1,6 @@
 # Interactive Forge workspace
 
-Forge provides a Textual application alongside the direct CLI. Install Forge
+Use this terminal workspace for keyboard navigation and the full action palette. For a browser session, see [FinThesis Studio](studio.md). Install Forge
 with Python 3.12 or newer on Linux or macOS. Textual is included in the Forge
 lockfile. Use an interactive terminal. Forge defaults to production and its
 workspace header shows the selected environment and verified connectivity. The

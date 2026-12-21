@@ -4,7 +4,7 @@
 
 FinThesis turns historical trades and Level 2 order book updates into reproducible Parquet datasets. Process the events locally in Rust, then explore them with Python, Apache Arrow and Polars.
 
-[Documentation](https://flowdrivenml.github.io/finthesis/) · [Quick Start](https://flowdrivenml.github.io/finthesis/getting-started/quickstart/) · [Installation](https://flowdrivenml.github.io/finthesis/getting-started/installation/) · [Examples](https://flowdrivenml.github.io/finthesis/examples/) · [Jupyter notebooks](https://flowdrivenml.github.io/finthesis/research/notebooks/) · [Python research](https://flowdrivenml.github.io/finthesis/research/getting-started/) · [Bring your own data](https://flowdrivenml.github.io/finthesis/examples/bring-your-own-data/) · [Contributing](CONTRIBUTING.md)
+[Documentation](https://flowdrivenml.github.io/finthesis/) · [Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/) · [Quick Start](https://flowdrivenml.github.io/finthesis/getting-started/quickstart/) · [Installation](https://flowdrivenml.github.io/finthesis/getting-started/installation/) · [Examples](https://flowdrivenml.github.io/finthesis/examples/) · [Jupyter notebooks](https://flowdrivenml.github.io/finthesis/research/notebooks/) · [Python research](https://flowdrivenml.github.io/finthesis/research/getting-started/) · [Bring your own data](https://flowdrivenml.github.io/finthesis/examples/bring-your-own-data/) · [Contributing](CONTRIBUTING.md)
 
 [![Documentation workflow](https://github.com/flowdrivenml/finthesis/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/flowdrivenml/finthesis/actions/workflows/docs.yml)
 [![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-805204)](LICENSE)
@@ -23,7 +23,12 @@ Use Ubuntu, Debian or a Homebrew-supported macOS release on x86-64 or ARM64. Run
 git clone https://github.com/flowdrivenml/finthesis.git
 cd finthesis
 ./install.sh
+ft studio
 ```
+
+[FinThesis Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/) opens in your browser. Choose **Try synthetic data** to register three example events locally. Select a stream and UTC interval, then choose **Use in Research** to create a [marimo notebook](https://flowdrivenml.github.io/finthesis/research/marimo/) or open a project in [JupyterLab](https://flowdrivenml.github.io/finthesis/research/notebooks/). Review the generated cells before running them.
+
+Keep Studio running and use a second terminal for the commands below. Save notebooks before pressing Ctrl+C to stop Studio and its managed sessions. Use `ft studio doctor` to check the installation. For just the command line, terminal workspace and Engine, install with `./install.sh --minimal`.
 
 Continue once market initialization succeeds. If the shell cannot find `ft`, add `~/.local/bin` to your path. See the [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) for dependencies and recovery.
 
@@ -42,20 +47,19 @@ The pipeline downloads available archives, verifies managed copies and normalize
 
 <a name="launch-the-interactive-workspace"></a>
 
-Run `ft tui` and open **Data → Merged** to inspect the publication and its streams. If the dataset is missing, use `ft runs report RUN_ID` with the pipeline ID from the list. [Inspect the run](https://flowdrivenml.github.io/finthesis/workflows/inspection/runs/) to distinguish Engine execution, physical verification and registration. Keep the same registry throughout. The testing registry has independent IDs.
+Take the **Merge registry publication** ID from the pipeline summary and find it under **Datasets → Merged** in Studio. In a terminal, run `ft tui` and open **Data → Merged** to inspect the publication and its streams. If the dataset is missing, use `ft runs report RUN_ID` with the pipeline ID from the list. [Inspect the run](https://flowdrivenml.github.io/finthesis/workflows/inspection/runs/) to distinguish Engine execution, physical verification and registration. Keep the same registry throughout. The testing registry has independent IDs.
 
 <a name="research-in-python"></a>
 
 ## Query three synthetic events
 
-With the repository cloned and [uv installed](https://flowdrivenml.github.io/finthesis/getting-started/installation/), start the locked research environment from the checkout.
+To run this example outside a research project, launch JupyterLab at the checkout root after a standard installation.
 
 ```bash
-uv sync --project forge --locked --no-default-groups --group lab
-uv run --project forge --locked --no-default-groups --group lab jupyter lab
+.install/runtime/bin/python -m jupyterlab
 ```
 
-Create a Python notebook at the repository root. Select the Python kernel from the research environment. This example uses the [dataset inspection notebook’s fixture builder](https://flowdrivenml.github.io/finthesis/research/notebooks/) to write a tiny dataset in a temporary directory. It needs no registry or market connection.
+Create a notebook at the repository root and select **FinThesis Research**. This example uses the [dataset inspection notebook’s fixture builder](https://flowdrivenml.github.io/finthesis/research/notebooks/) to write a tiny dataset in a temporary directory. It needs no registry or market connection.
 
 ```python
 from pathlib import Path
@@ -121,6 +125,7 @@ flowchart LR
     P --> Q[Python research]
 ```
 
+- **Studio** presents local datasets, workflow evidence and notebook projects in a browser. FinThesis Research opens reviewed inputs in marimo or JupyterLab.
 - **Forge** resolves recipes, prepares jobs, checks outputs and records results. Use the `ft` CLI or the [terminal workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) to discover markets, configure processing and inspect history.
 - **The Rust Engine** applies format-specific normalization profiles and merges events under explicit [ordering rules](https://flowdrivenml.github.io/finthesis/concepts/ordering/). Optional [quote conversion](https://flowdrivenml.github.io/finthesis/workflows/conversion/) requires reference inputs and Linux for atomic publication. Verified conversion outputs have their own index.
 - **Parquet and SQLite** serve different parts of the [data model](https://flowdrivenml.github.io/finthesis/concepts/data-model/). Parquet files hold market events. A manifest describes a committed publication. SQLite tracks local metadata, including registered publications and primary files, in `data/database/finthesis.sqlite3` by default.

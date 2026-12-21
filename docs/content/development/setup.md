@@ -4,28 +4,29 @@ Set up a checkout and verify the Python and Rust toolchains before using provide
 
 ## Install the toolchains
 
-On Linux or macOS, install the contributor environment and select it for the
-`uv run` commands below:
+On a supported Linux or macOS installation, set up the contributor environment. Use the installed launchers for Studio. Keep the `uv run` commands below in their own environment so syncing a subset of dependency groups leaves Studio intact.
 
 ```bash
 ./install.sh --dev --skip-market-init
-export UV_PROJECT_ENVIRONMENT="$PWD/.install/dev"
+ft studio doctor --testing
 ```
 
-The development installer selects testing for registry setup, migrations, and market initialization. It verifies Rustfmt and Clippy. The development and standard installations can coexist. Forge commands still default to production. Pass `--testing` for testing registry commands, including `ft tui --testing`.
+The development installer selects testing for registry setup, migrations, and market initialization. It verifies Rustfmt and Clippy. The development and standard installations can coexist. Forge commands still default to production. Pass `--testing` for testing registry commands, including `ft studio --testing` and `ft tui --testing`. The installed browser bundle is built from the checkout. Rerun the same installer after changing Studio assets.
 
 For manual setup, use Python 3.12 or newer linked against SQLite 3.45 or newer, uv, Neovim, and Rust/Cargo 1.89 or newer. The repository has no checked-in Rust toolchain pin or declared Cargo minimum Rust version. The repository root contains the Cargo workspace manifest and shared `Cargo.lock`. Engine remains a package with its own `engine/Cargo.toml`. Managed Engine builds target the host and reject a configured foreign target. Conversion's atomic no-replace publication implementation is Linux-only.
 
 ```bash
-uv sync --project forge --locked --group dev --group lab
-uv run --project forge --locked ft --version
+uv sync --project forge --locked --group dev --group studio
+uv run --project forge --no-sync ft --version
 rustc --version
 cargo --version
 ```
 
 Check the SQLite library that the project actually loads with `uv run --project forge --no-sync python -c "import sqlite3; print(sqlite3.sqlite_version)"`. The version reported by a standalone SQLite shell can differ.
 
-uv uses the Forge project environment, normally `forge/.venv`. The `dev` group includes pytest, Ruff and Pyright. The `lab` group includes PyArrow, Polars, JupyterLab, and ipykernel. Keep `--group lab` on commands that exercise dataset inspection or its tests. Forge installs the `ft` and `finthesis` entry points from the same package. Use `uv run --project forge …` from the checkout to select that environment explicitly. Configuration and paths derive from the checkout or the global `--project-root` argument. [Python project configuration](https://github.com/flowdrivenml/finthesis/blob/main/forge/pyproject.toml) · [Cargo features and targets](https://github.com/flowdrivenml/finthesis/blob/main/engine/Cargo.toml)
+uv uses the Forge project environment, normally `forge/.venv`. The `dev` group includes pytest, Ruff and Pyright. The `lab` group includes PyArrow, Polars, marimo, JupyterLab and ipykernel. The `studio` group includes `lab`. Keep `--group lab` for inspection or `--group studio` for browser services on commands that sync the environment. Forge installs the `ft` and `finthesis` entry points from the same package. Use `uv run --project forge …` from the checkout to select that environment explicitly. Configuration and paths derive from the checkout or the global `--project-root` argument. [Python project configuration](https://github.com/flowdrivenml/finthesis/blob/main/forge/pyproject.toml) · [Cargo features and targets](https://github.com/flowdrivenml/finthesis/blob/main/engine/Cargo.toml)
+
+Use the [Studio verification guide](studio.md#verify-a-change) to check the frontend, local API and managed editor sessions.
 
 ## Check a small baseline
 
