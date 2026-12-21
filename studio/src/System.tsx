@@ -30,18 +30,47 @@ function size(value?: string) {
 }
 
 function Configuration({ context }: Workspace) {
+  const client = useQueryClient();
   const [section, change] = useState("application");
   const [filter, search] = useState("");
+  const [editing, edit] = useState<Setting>();
+  const [input, type] = useState("");
   const query = useQuery({
     queryKey: ["settings", context.registry, section],
     queryFn: ({ signal }) =>
       api<Setting[]>("/configuration?section=" + section, signal),
   });
   const rows = query.data?.filter((s) =>
-    [s.field, s.source, s.value].some((v) =>
+    [s.field, s.source, s.value, s.purpose].some((v) =>
       v.toLowerCase().includes(filter.toLowerCase()),
     ),
   );
+  const proposal = useMutation({
+    mutationFn: (value: string | null) =>
+      post<components["schemas"]["SettingReview"]>("/configuration/preview", {
+        section,
+        field: editing?.field,
+        version: editing?.version,
+        value,
+      }),
+  });
+  const save = useMutation({
+    mutationFn: (id: string) =>
+      post<{ message: string }>("/configuration/confirm", { id }),
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: ["settings"] });
+      proposal.reset();
+      edit(undefined);
+    },
+  });
+  const locked = proposal.isPending || save.isPending;
+  const review = proposal.data;
+  function select(field?: Setting) {
+    proposal.reset();
+    save.reset();
+    edit(field);
+    type(field && field.value !== "Unset" ? field.value : "");
+  }
   return (
     <>
       <div className="row">
@@ -49,8 +78,10 @@ function Configuration({ context }: Workspace) {
           (s) => (
             <button
               key={s}
+              disabled={locked || !!editing}
               aria-pressed={section === s}
               onClick={() => {
+                select();
                 change(s);
                 search("");
               }}
@@ -60,48 +91,151 @@ function Configuration({ context }: Workspace) {
           ),
         )}
       </div>
+      <p className="muted">
+        {section === "application"
+          ? "Values reflect the selected file on disk. Restart Studio to use changes. Custom files, paths and editor commands are read-only."
+          : "Validated by the installed Engine. Pipeline overrides inherit omitted values from Normalize and Merge. Use ft tui for linked or integrity-sensitive settings."}
+      </p>
       <div className="between">
         <input
           placeholder="Filter settings"
           aria-label="Filter settings"
           value={filter}
+          disabled={!!editing}
           onChange={(event) => search(event.target.value)}
         />
-        <button onClick={() => void query.refetch()}>
+        <button
+          disabled={query.isFetching || !!editing}
+          onClick={() => void query.refetch()}
+        >
           <RefreshCw />
           Refresh
         </button>
       </div>
       {query.isPending && <p role="status">Reading effective settings…</p>}
       {query.error && <p role="alert">{query.error.message}</p>}
-      {rows && (
-        <section className="panel table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Setting</th>
-                <th>Effective value</th>
-                <th>Source</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((s) => (
-                <tr key={s.field}>
-                  <td className="mono">{s.field}</td>
-                  <td className="mono system-value">{s.value}</td>
-                  <td>{s.source}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!rows.length && <p className="pad">No matching settings.</p>}
+      {save.error && <p role="alert">{save.error.message}</p>}
+      {save.data && <p role="status">{save.data.message}</p>}
+      {editing ? (
+        <section className="panel stack pad system-review max-w-3xl items-start">
+          <h2 className="mono">{editing.field}</h2>
+          <p>{editing.purpose}</p>
+          <p className="muted">
+            Current · <code>{editing.value}</code> · {editing.source}
+          </p>
+          <span className="muted">
+            {editing.kind} · {editing.risk}
+          </span>
+          {review ? (
+            <>
+              <p>Effective value</p>
+              <p className="mono">
+                {review.before} → <strong>{review.after}</strong> ·{" "}
+                {review.source}
+              </p>
+              <p>
+                Changes apply to this checkout across registries.{" "}
+                {section === "application"
+                  ? "Restart Studio after saving."
+                  : "Existing runs keep their original settings."}
+              </p>
+              <button
+                disabled={locked}
+                className="primary"
+                onClick={() => save.mutate(review.id)}
+              >
+                {save.isPending ? "Saving…" : "Apply change"}
+              </button>
+            </>
+          ) : (
+            <>
+              <label>
+                New value{" "}
+                {editing.choices.length ? (
+                  <select
+                    disabled={locked}
+                    value={input}
+                    onChange={(e) => type(e.target.value)}
+                  >
+                    {!input && <option value="">Select…</option>}
+                    {editing.choices.map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    disabled={locked}
+                    className="mono"
+                    value={input}
+                    maxLength={80}
+                    onChange={(e) => type(e.target.value)}
+                  />
+                )}
+              </label>
+              <div className="row">
+                <button
+                  disabled={locked || !input}
+                  onClick={() => proposal.mutate(input)}
+                >
+                  Review change
+                </button>
+                {editing.reset && (
+                  <button
+                    disabled={locked}
+                    onClick={() => proposal.mutate(null)}
+                  >
+                    Review reset
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+          {proposal.error && <p role="alert">{proposal.error.message}</p>}
+          <button disabled={locked} onClick={() => select()}>
+            Cancel
+          </button>
         </section>
+      ) : (
+        rows && (
+          <section className="panel table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Setting</th>
+                  <th>Effective value</th>
+                  <th>Source</th>
+                  <th>Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((s) => (
+                  <tr key={s.field}>
+                    <td className="mono" title={s.purpose}>
+                      {s.field}
+                    </td>
+                    <td className="mono system-value">{s.value}</td>
+                    <td>{s.source}</td>
+                    <td>
+                      {s.editable ? (
+                        <button
+                          aria-label={"Edit " + s.field}
+                          disabled={!!editing || query.isFetching || locked}
+                          onClick={() => select(s)}
+                        >
+                          Edit
+                        </button>
+                      ) : (
+                        <span className="muted">Read-only</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!rows.length && <p className="pad">No matching settings.</p>}
+          </section>
+        )
       )}
-      <p className="muted">
-        {section === "application"
-          ? "Application values are pinned at launch. Restart Studio to reload changes. Editor arguments and local paths stay private."
-          : "Read-only values from the installed Engine. Pipeline overrides inherit omitted settings from Normalize and Merge."}
-      </p>
     </>
   );
 }
