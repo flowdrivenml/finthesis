@@ -1,5 +1,5 @@
 import type { components } from "./schema";
-export type Editor = "marimo" | "jupyter";
+export type Editor = components["schemas"]["Editor"];
 export const label = { marimo: "marimo", jupyter: "JupyterLab" };
 export function editorFor(path: string): Editor {
   return path.endsWith(".py") ? "marimo" : "jupyter";

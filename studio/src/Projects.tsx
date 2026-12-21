@@ -152,7 +152,7 @@ function ProjectDetail({
   const sessions = useQuery({
     queryKey: ["sessions", project.id],
     queryFn: ({ signal }) =>
-      api<(Lab & { notebook: string })[]>(
+      api<components["schemas"]["Session"][]>(
         "/projects/" + project.id + "/marimo/sessions",
         signal,
       ),
