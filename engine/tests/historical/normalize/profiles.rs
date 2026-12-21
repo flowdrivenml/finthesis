@@ -1,5 +1,5 @@
 use crate::support::{fixtures::workload, root};
-use marketforge_engine::historical::config::FormatCatalog;
+use finthesis_engine::historical::config::FormatCatalog;
 use std::collections::BTreeSet;
 const DECLARED: &[&str] = &[
     "binance.spot.spot.trades",

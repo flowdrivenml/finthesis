@@ -1,3 +1,4 @@
+use crate::historical::config::wire;
 use std::{
     collections::{HashMap, HashSet},
     path::Path,
@@ -5,7 +6,7 @@ use std::{
 
 use crate::{
     historical::job::{ContentType, load_committed_processing_job},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use {
@@ -235,7 +236,7 @@ pub fn resolve_ranked_merge_streams(
                 if let Some(namespace) = namespace
                     && job.tasks.iter().any(|task| {
                         task.raw_schema
-                            .pointer("/marketforge_source/instrument_namespace")
+                            .pointer(wire::INSTRUMENT_NAMESPACE)
                             .and_then(serde_json::Value::as_str)
                             != Some(namespace)
                     })
@@ -349,8 +350,8 @@ pub fn resolve_ranked_merge_streams(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

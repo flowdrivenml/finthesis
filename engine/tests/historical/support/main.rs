@@ -1,6 +1,6 @@
 #[path = "mod.rs"]
 mod support;
-use marketforge_engine::{
+use finthesis_engine::{
     historical::job::{ContentType, InstrumentKind},
     shared::domain::canonical::Exchange,
 };
@@ -196,7 +196,7 @@ fn representative(kind: ContentType) -> TestResult<()> {
             .jobs
             .iter()
             .map(|j| {
-                marketforge_engine::historical::normalize::execute_processing_job(j, &config)
+                finthesis_engine::historical::normalize::execute_processing_job(j, &config)
                     .map_err(|e| e.to_string())
             })
             .collect::<TestResult<Vec<_>>>()?;
@@ -236,12 +236,12 @@ fn representative(kind: ContentType) -> TestResult<()> {
                         .unwrap();
                     for row in 0..batch.num_rows() {
                         let price =
-                            marketforge_engine::shared::persistence::parquet::i256_to_decimal(
+                            finthesis_engine::shared::persistence::parquet::i256_to_decimal(
                                 prices.value(row),
                             )
                             .map_err(|e| e.to_string())?;
                         let quantity =
-                            marketforge_engine::shared::persistence::parquet::i256_to_decimal(
+                            finthesis_engine::shared::persistence::parquet::i256_to_decimal(
                                 quantities.value(row),
                             )
                             .map_err(|e| e.to_string())?;

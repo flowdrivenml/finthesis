@@ -22,7 +22,7 @@ use crate::{
     shared::domain::book::{BookStore, emit_l2_changes},
     shared::domain::canonical::{EventEnvelope, Exchange, L2LevelUpdate},
     shared::domain::instrument::InstrumentSpec,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::NormalizationConfig,
     shared::validation::IntegrityCategory,
     shared::validation::validate_l2_level_update,
@@ -646,8 +646,8 @@ impl DepthProcessor {
     }
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::RecordIntegrity {
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     }

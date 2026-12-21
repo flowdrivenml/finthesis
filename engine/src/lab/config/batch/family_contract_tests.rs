@@ -1,5 +1,6 @@
 use super::*;
 use crate::historical::config::selection_test_support as support;
+use crate::historical::config::wire;
 use std::io::Write;
 fn root() -> PathBuf {
     support::root()
@@ -288,10 +289,9 @@ fn exact_catalog_precedence_conflicts_and_namespace_collisions() {
     );
     let mut b = okx_depth(&path);
     let derived = resolve(&b).unwrap();
-    let mut exact: OfflineInstrument = serde_json::from_value(
-        derived.tasks[0].raw_schema["marketforge_source"]["instrument"].clone(),
-    )
-    .unwrap();
+    let mut exact: OfflineInstrument =
+        serde_json::from_value(derived.tasks[0].raw_schema[wire::SOURCE]["instrument"].clone())
+            .unwrap();
     exact.instrument_id = 99;
     b.instruments.push(exact.clone());
     assert_eq!(resolve(&b).unwrap().tasks[0].instrument_id, 99);
@@ -494,7 +494,7 @@ fn filtering_members_preserves_physical_rows_and_archive_inventory_limits() {
         .unwrap_err();
     assert!(matches!(
         error.processing_cause(),
-        crate::shared::error::MarketForgeError::ResourceLimit(_)
+        crate::shared::error::FinThesisError::ResourceLimit(_)
     ));
 }
 

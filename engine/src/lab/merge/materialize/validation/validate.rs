@@ -1,5 +1,5 @@
 use crate::historical::merge::progress::MergeProgressReporter;
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 use arrow_array::{
     Array, Int64Array, ListArray, RecordBatch, StructArray, UInt8Array, UInt32Array, UInt64Array,
 };
@@ -465,8 +465,8 @@ fn column<'a, T: Array + 'static>(batch: &'a RecordBatch, name: &str) -> Result<
         .ok_or_else(|| invalid_error(format!("missing or invalid physical column: {name}")))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

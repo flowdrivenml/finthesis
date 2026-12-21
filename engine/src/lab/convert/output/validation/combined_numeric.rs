@@ -3,7 +3,7 @@ use num_bigint::BigInt;
 use num_traits::One;
 
 use {
-    crate::historical::convert::ConversionDecimal, crate::shared::error::MarketForgeError,
+    crate::historical::convert::ConversionDecimal, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 
@@ -344,8 +344,8 @@ fn struct_column<'a, T: Array + 'static>(array: &'a StructArray, name: &str) -> 
         .ok_or_else(|| invalid_error(format!("missing combined struct field: {name}")))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

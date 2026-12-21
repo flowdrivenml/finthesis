@@ -1,4 +1,4 @@
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 use arrow_buffer::i256;
 use num_bigint::{BigInt, Sign};
 use num_traits::{One, Signed, Zero};
@@ -210,7 +210,7 @@ fn round_half_even(numerator: BigInt, denominator: BigInt) -> Result<BigInt> {
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 fn i256_to_i128(value: i256) -> Option<i128> {
     let bytes = value.to_be_bytes();

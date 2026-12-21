@@ -1,5 +1,5 @@
 use crate::{merge_test_job::small_runtime, publication::bounded_trade_job};
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     job::MergeJobDocument,
     merge::{MergeCommitPaths, execute_unified_merge_job},
     normalize::manifest::file_sha256,
@@ -14,9 +14,7 @@ fn expect_failure(
     workspace: &Path,
     job: MergeJobDocument,
     diagnostic: &str,
-    update_runtime: impl FnOnce(
-        &mut marketforge_engine::shared::historical::config::MergeRuntimeSettings,
-    ),
+    update_runtime: impl FnOnce(&mut finthesis_engine::shared::historical::config::MergeRuntimeSettings),
 ) {
     let mut runtime = small_runtime();
     runtime.resources.memory_limit_mb = 2048;

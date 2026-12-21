@@ -2,13 +2,13 @@
 //! participating source has been observed and precedence can no longer change.
 use crate::shared::{
     domain::canonical::Trade,
-    error::{MarketForgeError, Result},
+    error::{FinThesisError, Result},
     historical::limits,
 };
 use serde::{Deserialize, Serialize};
 use std::{cell::Cell, collections::BTreeMap, rc::Rc};
-fn invalid(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 #[derive(Clone)]
 pub(crate) struct Quota {

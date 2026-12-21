@@ -6,7 +6,7 @@ use std::{
 
 use zip::ZipArchive;
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 pub fn open_zip_buffered(
     path: impl AsRef<Path>,
@@ -14,12 +14,12 @@ pub fn open_zip_buffered(
 ) -> Result<Cursor<Vec<u8>>> {
     let path = path.as_ref();
 
-    let file = File::open(path).map_err(|source| MarketForgeError::SourceOpen {
+    let file = File::open(path).map_err(|source| FinThesisError::SourceOpen {
         path: path.to_path_buf(),
         source,
     })?;
 
-    let mut archive = ZipArchive::new(file).map_err(|error| MarketForgeError::ArchiveOpen {
+    let mut archive = ZipArchive::new(file).map_err(|error| FinThesisError::ArchiveOpen {
         path: path.to_path_buf(),
         message: error.to_string(),
     })?;
@@ -33,7 +33,7 @@ pub fn open_zip_buffered(
     let mut member =
         archive
             .by_index(member_index)
-            .map_err(|error| MarketForgeError::ArchiveOpen {
+            .map_err(|error| FinThesisError::ArchiveOpen {
                 path: path.to_path_buf(),
                 message: error.to_string(),
             })?;
@@ -42,7 +42,7 @@ pub fn open_zip_buffered(
 
     member
         .read_to_end(&mut bytes)
-        .map_err(|source| MarketForgeError::SourceRead {
+        .map_err(|source| FinThesisError::SourceRead {
             path: path.to_path_buf(),
             source,
         })?;
@@ -58,24 +58,22 @@ fn find_member(
     for index in 0..archive.len() {
         let member = archive
             .by_index(index)
-            .map_err(|error| MarketForgeError::ArchiveOpen {
+            .map_err(|error| FinThesisError::ArchiveOpen {
                 path: path.to_path_buf(),
                 message: error.to_string(),
             })?;
 
-        let member_name = member
-            .name()
-            .map_err(|error| MarketForgeError::ArchiveOpen {
-                path: path.to_path_buf(),
-                message: error.to_string(),
-            })?;
+        let member_name = member.name().map_err(|error| FinThesisError::ArchiveOpen {
+            path: path.to_path_buf(),
+            message: error.to_string(),
+        })?;
 
         if !member.is_dir() && member_name.as_ref() == requested_member {
             return Ok(index);
         }
     }
 
-    Err(MarketForgeError::ArchiveMemberNotFound {
+    Err(FinThesisError::ArchiveMemberNotFound {
         path: path.to_path_buf(),
         member: requested_member.to_owned(),
     })
@@ -87,7 +85,7 @@ fn find_unique_data_member(archive: &mut ZipArchive<File>, path: &Path) -> Resul
     for index in 0..archive.len() {
         let member = archive
             .by_index(index)
-            .map_err(|error| MarketForgeError::ArchiveOpen {
+            .map_err(|error| FinThesisError::ArchiveOpen {
                 path: path.to_path_buf(),
                 message: error.to_string(),
             })?;
@@ -97,7 +95,7 @@ fn find_unique_data_member(archive: &mut ZipArchive<File>, path: &Path) -> Resul
         }
 
         if candidate.is_some() {
-            return Err(MarketForgeError::AmbiguousArchiveMembers {
+            return Err(FinThesisError::AmbiguousArchiveMembers {
                 path: path.to_path_buf(),
             });
         }
@@ -105,7 +103,7 @@ fn find_unique_data_member(archive: &mut ZipArchive<File>, path: &Path) -> Resul
         candidate = Some(index);
     }
 
-    candidate.ok_or_else(|| MarketForgeError::AmbiguousArchiveMembers {
+    candidate.ok_or_else(|| FinThesisError::AmbiguousArchiveMembers {
         path: path.to_path_buf(),
     })
 }
@@ -120,12 +118,12 @@ where
 {
     let path = path.as_ref();
 
-    let file = File::open(path).map_err(|source| MarketForgeError::SourceOpen {
+    let file = File::open(path).map_err(|source| FinThesisError::SourceOpen {
         path: path.to_path_buf(),
         source,
     })?;
 
-    let mut archive = ZipArchive::new(file).map_err(|error| MarketForgeError::ArchiveOpen {
+    let mut archive = ZipArchive::new(file).map_err(|error| FinThesisError::ArchiveOpen {
         path: path.to_path_buf(),
         message: error.to_string(),
     })?;
@@ -139,7 +137,7 @@ where
     let mut member =
         archive
             .by_index(member_index)
-            .map_err(|error| MarketForgeError::ArchiveOpen {
+            .map_err(|error| FinThesisError::ArchiveOpen {
                 path: path.to_path_buf(),
                 message: error.to_string(),
             })?;
@@ -160,7 +158,7 @@ mod tests {
 
     #[test]
     fn opens_single_member_zip() {
-        let path = std::env::temp_dir().join("marketforge-test-source.zip");
+        let path = std::env::temp_dir().join("finthesis-test-source.zip");
 
         let file = File::create(&path).expect("create ZIP");
 

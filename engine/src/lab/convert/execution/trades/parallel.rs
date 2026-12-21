@@ -16,7 +16,7 @@ use std::{
 use {
     crate::historical::convert::ConversionPlan, crate::historical::job::ConvertJob,
     crate::historical::job::MergeParquetConfig, crate::historical::merge::PhysicalMergeManifest,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 // -----------------------------------------------------------------------------
@@ -235,7 +235,7 @@ pub fn execute_parallel_conversion_with_progress(
 
                 Ok(Err(error)) => {
                     if first_error.as_ref().is_none_or(|current| {
-                        matches!(current, MarketForgeError::ConversionInterrupted)
+                        matches!(current, FinThesisError::ConversionInterrupted)
                     }) {
                         first_error = Some(error);
                     }
@@ -243,7 +243,7 @@ pub fn execute_parallel_conversion_with_progress(
 
                 Err(_) => {
                     if first_error.as_ref().is_none_or(|current| {
-                        matches!(current, MarketForgeError::ConversionInterrupted)
+                        matches!(current, FinThesisError::ConversionInterrupted)
                     }) {
                         first_error = Some(invalid_error("parallel conversion worker panicked"));
                     }
@@ -340,8 +340,8 @@ pub fn execute_parallel_conversion_with_progress(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

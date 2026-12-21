@@ -10,10 +10,10 @@ use arrow_array::{Int64Array, UInt8Array, UInt32Array, UInt64Array};
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 use {
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::merge::UnifiedTimelineRecord,
-    marketforge_engine::historical::merge::UnifiedTimelineWriter,
-    marketforge_engine::historical::merge::unified_timeline_schema,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::merge::UnifiedTimelineRecord,
+    finthesis_engine::historical::merge::UnifiedTimelineWriter,
+    finthesis_engine::historical::merge::unified_timeline_schema,
 };
 
 // -----------------------------------------------------------------------------
@@ -30,7 +30,7 @@ impl TestDirectory {
             .as_nanos();
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-unified-rotation-{}-{timestamp}",
+            "finthesis-unified-rotation-{}-{timestamp}",
             std::process::id()
         ));
 
@@ -220,7 +220,7 @@ fn rotates_unified_parquet_files_without_losing_events() {
 
     assert_eq!(files as u64, files_written);
 
-    println!("\nMARKETFORGE — UNIFIED PARQUET ROTATION");
+    println!("\nFINTHESIS — UNIFIED PARQUET ROTATION");
     println!("{}", "=".repeat(80));
     println!("Events       : {EVENTS}");
     println!("Parquet files: {files_written}");

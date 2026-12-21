@@ -1,5 +1,5 @@
 use crate::{merge_test_job::small_runtime, publication::bounded_trade_job};
-use marketforge_engine::historical::merge::{execute_unified_merge_job, validate_committed_merge};
+use finthesis_engine::historical::merge::{execute_unified_merge_job, validate_committed_merge};
 
 #[test]
 fn executes_generated_merge_job() {
@@ -21,7 +21,7 @@ fn executes_generated_merge_job() {
 fn merge_cli_pty_restores_terminal_and_keeps_managed_result() {
     use std::{fs, path::Path, process::Command};
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let python = std::env::var_os("MF_FORGE_TEST_PYTHON");
+    let python = std::env::var_os("FINTHESIS_FORGE_TEST_PYTHON");
     let mut modes = vec!["standalone", "managed", "cancel"];
     if python.is_some() {
         modes.extend([
@@ -46,7 +46,7 @@ fn merge_cli_pty_restores_terminal_and_keeps_managed_result() {
             .env("PYTHONPATH", project)
             .arg(project.join("engine/tests/historical/merge/execution/merge_pty.py"))
             .arg(mode)
-            .arg(env!("CARGO_BIN_EXE_marketforge-merge"))
+            .arg(env!("CARGO_BIN_EXE_finthesis-merge"))
             .arg(&source)
             .arg(&runtime)
             .output()

@@ -6,16 +6,15 @@ use std::{
 };
 
 use {
-    marketforge_engine::historical::job::ContentType,
-    marketforge_engine::historical::job::MergeJob,
-    marketforge_engine::historical::job::MergeOperation,
-    marketforge_engine::historical::job::MergeOutput,
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::job::MergePartitioning,
-    marketforge_engine::historical::job::MergeResources,
-    marketforge_engine::historical::job::MergeTimeRange,
-    marketforge_engine::historical::merge::PhysicalMergeManifest,
-    marketforge_engine::historical::merge::execute_unified_merge_job,
+    finthesis_engine::historical::job::ContentType, finthesis_engine::historical::job::MergeJob,
+    finthesis_engine::historical::job::MergeOperation,
+    finthesis_engine::historical::job::MergeOutput,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::job::MergePartitioning,
+    finthesis_engine::historical::job::MergeResources,
+    finthesis_engine::historical::job::MergeTimeRange,
+    finthesis_engine::historical::merge::PhysicalMergeManifest,
+    finthesis_engine::historical::merge::execute_unified_merge_job,
 };
 
 use serde::{Deserialize, Serialize};
@@ -484,7 +483,7 @@ fn run_benchmark(config: BenchmarkConfig) -> Result<(), String> {
     let mut results = Vec::new();
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — MERGE BENCHMARK");
+    println!("FINTHESIS — MERGE BENCHMARK");
     println!("{}", "=".repeat(90));
 
     println!("Mode        : {}", config.dataset.as_str());
@@ -626,7 +625,7 @@ fn run_benchmark(config: BenchmarkConfig) -> Result<(), String> {
     .map_err(|error| error.to_string())?;
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — BENCHMARK COMPLETE");
+    println!("FINTHESIS — BENCHMARK COMPLETE");
     println!("{}", "=".repeat(90));
     println!("Report: {}", report_path.display());
     println!("Partitions  : {:?}", config.partitions);

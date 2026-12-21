@@ -215,7 +215,7 @@ fn render(d: &mut Dashboard, size: (u16, u16), now: Instant, capture: &str) -> V
         .map(|row| row.iter().map(|cell| cell.symbol()).collect::<String>())
         .collect::<Vec<_>>();
     if let Some(dir) =
-        std::env::var_os("MARKETFORGE_CONVERSION_CAPTURE_DIR").filter(|_| !capture.is_empty())
+        std::env::var_os("FINTHESIS_CONVERSION_CAPTURE_DIR").filter(|_| !capture.is_empty())
     {
         let cells = buffer
             .content

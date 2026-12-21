@@ -1,5 +1,7 @@
 # Live depth
 
+> **Historical archive.** These examples describe retired targets from before the split. The target variables stand for the package names in a historical checkout. Current FinThesis builds omit them. See [Latensia](https://github.com/flowdrivenml/latensia) for live infrastructure.
+
 Enable `live-depth` independently of trades. Default startup stays offline.
 The [executable](depth_command.rs) accepts loopback sockets only.
 
@@ -24,7 +26,7 @@ depth WS VENUE MARKET FEED DEPTH INTERVAL ENCODING SYMBOL@REVISION PRICE_SCALE S
 For a scripted Binance peer on ports 8080 and 8081, run
 
 ```sh
-cargo run --locked -p marketforge-live --features live-depth -- \
+cargo run --locked -p ${LIVE_TARGET} --features live-depth -- \
   depth 127.0.0.1:8080 binance spot depth - 100 json X@7 2 2 50 2 127.0.0.1:8081 50 5
 ```
 
@@ -109,11 +111,11 @@ reservation or retry solely on cancellation.
 ## Offline verification
 
 ```sh
-cargo test --locked -p marketforge-live --features live-depth --test live_depth
-root="$HOME/.local/share/marketforge/fixtures"
+cargo test --locked -p ${LIVE_TARGET} --features live-depth --test live_depth
+root="$HOME/.local/share/finthesis/fixtures"
 python3 workshop/components/parsing/depth/oracle.py "$root" >/dev/null &&
-  MARKETFORGE_B04_DEPTH_RUN="$root/b04-19d8a39d" \
-  cargo test --locked -p marketforge-live --features live-depth --test live_depth -- --nocapture
+  FINTHESIS_B04_DEPTH_RUN="$root/b04-19d8a39d" \
+  cargo test --locked -p ${LIVE_TARGET} --features live-depth --test live_depth -- --nocapture
 ```
 
 The [peers](tests/live_depth.rs) script JSON on five venue families,

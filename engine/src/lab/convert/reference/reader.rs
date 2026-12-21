@@ -9,7 +9,7 @@ use std::{
 };
 use {
     crate::historical::convert::ConversionDecimal, crate::historical::merge::PhysicalMergeManifest,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 pub const REFERENCE_READ_BATCH_SIZE: usize = 65_536;
@@ -288,8 +288,8 @@ fn column<'a, T: Array + 'static>(batch: &'a RecordBatch, name: &str) -> Result<
         .ok_or_else(|| invalid_error(format!("invalid reference column type: {name}")))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

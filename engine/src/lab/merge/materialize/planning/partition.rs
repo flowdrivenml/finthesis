@@ -2,7 +2,7 @@ use crate::historical::merge::DepthTaskInventory;
 use crate::historical::merge::progress::MergeWorkerProgress;
 use crate::{
     historical::job::MergeParquetConfig,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use std::time::{Duration, Instant};
 use std::{
@@ -368,7 +368,7 @@ impl MaterializationPartitionWorker {
         if let Some(reporter) = progress.as_deref_mut() {
             reporter.finish(writer.metrics().events_written);
         }
-        if progress.is_none() && std::env::var_os("MARKETFORGE_PROFILE").is_some() {
+        if progress.is_none() && std::env::var_os("FINTHESIS_PROFILE").is_some() {
             crate::historical::normalize::progress::log::diagnostic(format_args!(
                 "[materialize-profile] partition={} windows={} \
          planning={:.3}s decoding={:.3}s \
@@ -570,8 +570,8 @@ impl MaterializationPartitionWorker {
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

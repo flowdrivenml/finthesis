@@ -12,18 +12,17 @@ use std::{
 
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
-use marketforge_engine::historical::merge::{physical_combined_schema, physical_trade_schema};
+use finthesis_engine::historical::merge::{physical_combined_schema, physical_trade_schema};
 use {
-    marketforge_engine::historical::job::MergeJob,
-    marketforge_engine::historical::job::MergeOperation,
-    marketforge_engine::historical::job::MergeOutput,
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::job::MergePartitioning,
-    marketforge_engine::historical::job::MergeResources,
-    marketforge_engine::historical::job::MergeTimeRange,
-    marketforge_engine::historical::merge::PhysicalMergeManifest,
-    marketforge_engine::historical::merge::UnifiedMergeMode,
-    marketforge_engine::historical::merge::execute_unified_merge_job,
+    finthesis_engine::historical::job::MergeJob, finthesis_engine::historical::job::MergeOperation,
+    finthesis_engine::historical::job::MergeOutput,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::job::MergePartitioning,
+    finthesis_engine::historical::job::MergeResources,
+    finthesis_engine::historical::job::MergeTimeRange,
+    finthesis_engine::historical::merge::PhysicalMergeManifest,
+    finthesis_engine::historical::merge::UnifiedMergeMode,
+    finthesis_engine::historical::merge::execute_unified_merge_job,
 };
 
 // -----------------------------------------------------------------------------
@@ -40,7 +39,7 @@ impl TestDirectory {
             .as_nanos();
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-unified-commit-{}-{timestamp}",
+            "finthesis-unified-commit-{}-{timestamp}",
             std::process::id()
         ));
 
@@ -268,7 +267,7 @@ fn assert_transactional_commit(
     // Summary
     // -------------------------------------------------------------------------
 
-    println!("\nMARKETFORGE — UNIFIED TRANSACTIONAL COMMIT");
+    println!("\nFINTHESIS — UNIFIED TRANSACTIONAL COMMIT");
     println!("{}", "=".repeat(80));
 
     println!("Mode           : {:?}", result.mode);
@@ -322,13 +321,13 @@ fn commits_depth_only_with_its_sparse_explicit_rank() {
     let manifest: PhysicalMergeManifest =
         serde_json::from_reader(File::open(result.manifest_path).unwrap()).unwrap();
     assert_eq!(manifest.streams[0].stream_rank, 7);
-    marketforge_engine::historical::merge::validate_committed_merge(&result.dataset_path).unwrap();
+    finthesis_engine::historical::merge::validate_committed_merge(&result.dataset_path).unwrap();
 }
 
 #[test]
 fn causal_v5_streams_preserve_source_order_dependencies_and_rank() {
     use arrow_array::{Array, BooleanArray, Int64Array, UInt32Array, UInt64Array};
-    use marketforge_engine::historical::{
+    use finthesis_engine::historical::{
         job::MergeTimelineOrdering, merge::validate_committed_merge,
     };
     let root = tempfile::tempdir().unwrap();

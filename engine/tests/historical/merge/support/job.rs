@@ -1,5 +1,5 @@
 //! Shared, working-directory-independent baseline for the public merge contract.
-use marketforge_engine::historical::job::{
+use finthesis_engine::historical::job::{
     ContentType, MergeFileInput, MergeJob, MergeJobDocument, load_merge_job,
 };
 use std::path::{Path, PathBuf};
@@ -36,11 +36,11 @@ pub fn select_content_type(
     })
 }
 
-pub fn small_runtime() -> marketforge_engine::shared::historical::config::MergeRuntimeSettings {
-    use marketforge_engine::historical::job::{
+pub fn small_runtime() -> finthesis_engine::shared::historical::config::MergeRuntimeSettings {
+    use finthesis_engine::historical::job::{
         MergeParquetConfig, MergePartitioning, MergeResources,
     };
-    use marketforge_engine::shared::historical::config::MergeRuntimeSettings;
+    use finthesis_engine::shared::historical::config::MergeRuntimeSettings;
     MergeRuntimeSettings {
         resources: MergeResources {
             workers: 1,
@@ -61,11 +61,10 @@ pub fn small_runtime() -> marketforge_engine::shared::historical::config::MergeR
 #[allow(dead_code)]
 pub fn recorded_job() -> MergeJobDocument {
     let mut job = canonical_job();
-    if let Some(from) = std::env::var_os("MARKETFORGE_MERGE_FIXTURE_FROM") {
+    if let Some(from) = std::env::var_os("FINTHESIS_MERGE_FIXTURE_FROM") {
         let from = PathBuf::from(from);
         let to = PathBuf::from(
-            std::env::var_os("MARKETFORGE_MERGE_FIXTURE_TO")
-                .expect("set the relocation destination"),
+            std::env::var_os("FINTHESIS_MERGE_FIXTURE_TO").expect("set the relocation destination"),
         );
         assert!(
             from.is_absolute() && to.is_absolute(),

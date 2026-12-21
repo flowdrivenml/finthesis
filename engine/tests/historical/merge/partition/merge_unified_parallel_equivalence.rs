@@ -13,30 +13,29 @@ use arrow_array::{Array, Int64Array, UInt8Array, UInt32Array, UInt64Array};
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 use {
-    marketforge_engine::historical::job::MergeJob,
-    marketforge_engine::historical::job::MergeOperation,
-    marketforge_engine::historical::job::MergeOutput,
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::job::MergePartitioning,
-    marketforge_engine::historical::job::MergeResources,
-    marketforge_engine::historical::job::MergeTimeRange,
-    marketforge_engine::historical::merge::DepthBoundaryLink,
-    marketforge_engine::historical::merge::DepthStream,
-    marketforge_engine::historical::merge::DepthTaskInventory,
-    marketforge_engine::historical::merge::KWayEventMerger,
-    marketforge_engine::historical::merge::MergeEventSource,
-    marketforge_engine::historical::merge::MergePartition,
-    marketforge_engine::historical::merge::TradeStream,
-    marketforge_engine::historical::merge::TradeTaskInventory,
-    marketforge_engine::historical::merge::UnifiedPartitionResult,
-    marketforge_engine::historical::merge::UnifiedTimelineRecord,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::build_trade_inventory,
-    marketforge_engine::historical::merge::depth_task_intervals,
-    marketforge_engine::historical::merge::execute_unified_partitions_parallel,
-    marketforge_engine::historical::merge::plan_unified_partition_inputs,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::trade_task_intervals,
+    finthesis_engine::historical::job::MergeJob, finthesis_engine::historical::job::MergeOperation,
+    finthesis_engine::historical::job::MergeOutput,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::job::MergePartitioning,
+    finthesis_engine::historical::job::MergeResources,
+    finthesis_engine::historical::job::MergeTimeRange,
+    finthesis_engine::historical::merge::DepthBoundaryLink,
+    finthesis_engine::historical::merge::DepthStream,
+    finthesis_engine::historical::merge::DepthTaskInventory,
+    finthesis_engine::historical::merge::KWayEventMerger,
+    finthesis_engine::historical::merge::MergeEventSource,
+    finthesis_engine::historical::merge::MergePartition,
+    finthesis_engine::historical::merge::TradeStream,
+    finthesis_engine::historical::merge::TradeTaskInventory,
+    finthesis_engine::historical::merge::UnifiedPartitionResult,
+    finthesis_engine::historical::merge::UnifiedTimelineRecord,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::build_trade_inventory,
+    finthesis_engine::historical::merge::depth_task_intervals,
+    finthesis_engine::historical::merge::execute_unified_partitions_parallel,
+    finthesis_engine::historical::merge::plan_unified_partition_inputs,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::trade_task_intervals,
 };
 
 // -----------------------------------------------------------------------------
@@ -57,7 +56,7 @@ impl TestDirectory {
             .as_nanos();
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-unified-parallel-{}-{timestamp}",
+            "finthesis-unified-parallel-{}-{timestamp}",
             std::process::id()
         ));
 

@@ -2,7 +2,7 @@ use csv::ByteRecord;
 use serde_json::{Map, Value};
 
 use crate::{
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::validation::IntegrityCategory,
 };
 
@@ -96,8 +96,8 @@ impl DepthCsvAdapter {
     }
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::RecordIntegrity {
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     }

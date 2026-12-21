@@ -413,7 +413,7 @@ impl ConversionOutcome {
 impl ConversionProgressReporter {
     pub fn check_interrupted(&self) -> crate::shared::error::Result<()> {
         if self.state.is_interrupted() {
-            return Err(crate::shared::error::MarketForgeError::ConversionInterrupted);
+            return Err(crate::shared::error::FinThesisError::ConversionInterrupted);
         }
         Ok(())
     }

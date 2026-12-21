@@ -1,6 +1,6 @@
 //! Admission allowances, not measured peaks or allocator guarantees.
 use crate::shared::{
-    error::{MarketForgeError, Result},
+    error::{FinThesisError, Result},
     persistence::config::ParquetResourceConfig,
 };
 /// Builders retain their Vec capacity while Arrow arrays are constructed. Encoding
@@ -13,7 +13,7 @@ pub fn normalization_writer_memory(
     identity_bytes: u64,
     metadata_entries: u64,
 ) -> Result<u64> {
-    let overflow = || MarketForgeError::InvalidConfiguration("writer footprint overflow".into());
+    let overflow = || FinThesisError::InvalidConfiguration("writer footprint overflow".into());
     // Row-group column metadata, truncated statistics and allocator overhead;
     // 16 KiB per group is a heuristic allowance for the active canonical and
     // auxiliary writer footers, whose group counts are explicitly bounded.
@@ -53,7 +53,7 @@ pub(super) fn check_row_group_growth(current: usize, batch_rows: usize) -> Resul
         let additional =
             batch_rows.div_ceil(parquet::file::properties::DEFAULT_MAX_ROW_GROUP_ROW_COUNT);
         let requested = current.checked_add(additional).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("row group accounting overflow".into())
+            FinThesisError::InvalidConfiguration("row group accounting overflow".into())
         })?;
         crate::shared::historical::limits::check(
             "Parquet row groups",
@@ -77,7 +77,7 @@ mod resource_tests {
         assert!(check_row_group_growth(1, 10).is_ok());
         assert!(matches!(
             check_row_group_growth(2, 1),
-            Err(MarketForgeError::ResourceLimit(_))
+            Err(FinThesisError::ResourceLimit(_))
         ));
         // Inject row counts rather than building a million-row Arrow batch.
         assert!(matches!(
@@ -85,7 +85,7 @@ mod resource_tests {
                 1,
                 parquet::file::properties::DEFAULT_MAX_ROW_GROUP_ROW_COUNT + 1
             ),
-            Err(MarketForgeError::ResourceLimit(_))
+            Err(FinThesisError::ResourceLimit(_))
         ));
     }
 }
@@ -95,8 +95,6 @@ mod resource_tests {
 pub fn normalization_segment_memory(config: &ParquetResourceConfig, entries: u64) -> Result<u64> {
     let bytes = entries
         .checked_mul(std::mem::size_of::<crate::shared::domain::book::BookSegment>() as u64)
-        .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("segment footprint overflow".into())
-        })?;
+        .ok_or_else(|| FinThesisError::InvalidConfiguration("segment footprint overflow".into()))?;
     Ok(config.row_group_target_bytes.max(1024 * 1024).min(bytes))
 }

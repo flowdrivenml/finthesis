@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use super::{ContentType, PROCESSING_PROTOCOL_VERSION, ProcessingJob, TargetSchema};
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 // -----------------------------------------------------------------------------
 // Public validation
@@ -183,5 +183,5 @@ fn validate_processing_job_inner(
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

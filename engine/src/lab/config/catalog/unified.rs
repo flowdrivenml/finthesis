@@ -1,5 +1,6 @@
 //! Schema-2 self-contained profiles compile into the established processor specs.
 use super::*;
+use crate::historical::config::wire;
 use serde_json::json;
 
 #[derive(Clone, Deserialize)]
@@ -183,7 +184,7 @@ fn compile_wire(wire: Unified, path: &Path, data_type: &str) -> Result<(Profile,
                 "JSONL trades use named JSON paths without CSV headers or positions",
             ));
         }
-        raw["marketforge_trade_jsonl"] = true.into();
+        raw[wire::TRADE_JSONL] = true.into();
         raw["header"] = false.into();
     } else if data_type == "trades" && !matches!(wire.source.format, PhysicalRecord::Csv) {
         return Err(invalid("trades require CSV or JSONL"));
@@ -199,13 +200,13 @@ fn compile_wire(wire: Unified, path: &Path, data_type: &str) -> Result<(Profile,
                 "trade identity contract requires a trade profile and native trade_id field",
             ));
         }
-        raw["marketforge_trade_identity"] =
+        raw[wire::TRADE_IDENTITY] =
             serde_json::to_value(contract).map_err(|e| invalid(e.to_string()))?;
     } else if wire.source.trade_id_reset_domain.is_some() {
         return Err(invalid("trade_id_reset_domain requires trade_id_scope"));
     }
     if !compiled_feeds.is_empty() {
-        raw["marketforge_feeds"] = Value::Object(compiled_feeds);
+        raw[wire::FEEDS] = Value::Object(compiled_feeds);
     }
     if let Some(header) = wire.source.header {
         raw["header"] = header.into();
@@ -255,7 +256,7 @@ fn compile_wire(wire: Unified, path: &Path, data_type: &str) -> Result<(Profile,
             {
                 return Err(invalid("invalid trade instrument field or lookup"));
             }
-            raw["marketforge_trade_instrument"] = field.into();
+            raw[wire::TRADE_INSTRUMENT] = field.into();
         }
     }
     let variants = common.remove("rules");

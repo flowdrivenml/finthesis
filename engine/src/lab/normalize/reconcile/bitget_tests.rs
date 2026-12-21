@@ -1,5 +1,6 @@
 //! Actual BITGET-T1 ZIP/CSV profile -> worker -> external reconciliation ->
 //! committed Parquet. Native IDs exceed 2^53, as in the inspected archives.
+use crate::historical::config::wire;
 use crate::{
     historical::{
         config::{
@@ -214,7 +215,7 @@ fn bitget_missing_ids_conflicts_and_resets_never_become_preference_loss() {
                 3 => source(&job, 1, &[(Some(30), 3000, 100), (Some(25), 4000, 100)]),
                 _ => {
                     source(&job, 1, &[(Some(30), 3000, 100)]);
-                    job.tasks[1].raw_schema["marketforge_trade_identity"]["reset_domain"] =
+                    job.tasks[1].raw_schema[wire::TRADE_IDENTITY]["reset_domain"] =
                         serde_json::json!("unrelated-session");
                 }
             }
@@ -291,7 +292,7 @@ fn bitget_worker_and_task_order_do_not_change_canonical_union() {
 fn bitget_original_ambiguity_loss_failure_has_bounded_actionable_context() {
     let (_dir, mut job, mut config) = case(false, 2);
     for task in &mut job.tasks {
-        task.raw_schema["marketforge_trade_identity"] = serde_json::json!({"scope":"unreliable"});
+        task.raw_schema[wire::TRADE_IDENTITY] = serde_json::json!({"scope":"unreliable"});
     }
     source(&job, 0, &[(Some(1), 1000, 100)]);
     source(&job, 1, &[(Some(2), 1000, 100), (Some(3), 1000, 100)]);

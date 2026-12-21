@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     historical::job::ProcessingJob,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use super::{
@@ -67,7 +67,7 @@ impl ProcessingFailureReport {
 
     pub fn write_to(&self, staging: &Path) -> Result<PathBuf> {
         if !staging.is_dir() {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "failure-report staging directory does not exist: {}",
                 staging.display(),
             )));
@@ -76,7 +76,7 @@ impl ProcessingFailureReport {
         let path = staging.join(PROCESSING_FAILURE_FILENAME);
 
         if path.exists() {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "failure report already exists: {}",
                 path.display(),
             )));
@@ -87,20 +87,20 @@ impl ProcessingFailureReport {
             .create_new(true)
             .open(&path)
             .map_err(|error| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "failed to create report {}: {error}",
                     path.display()
                 ))
             })?;
         let mut writer = std::io::BufWriter::new(file);
         serde_json::to_writer_pretty(&mut writer, self).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to persist report {}: {error}",
                 path.display()
             ))
         })?;
         std::io::Write::flush(&mut writer).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to flush report {}: {error}",
                 path.display()
             ))
@@ -113,20 +113,20 @@ impl ProcessingFailureReport {
 /// Preserve stream identity and the primary typed error when report persistence
 /// fails too. This is also used before failure.json itself can be assembled.
 pub(crate) fn report_persistence_error(
-    processing: MarketForgeError,
-    report: MarketForgeError,
-) -> MarketForgeError {
+    processing: FinThesisError,
+    report: FinThesisError,
+) -> FinThesisError {
     match processing {
-        MarketForgeError::StreamFailure {
+        FinThesisError::StreamFailure {
             stream,
             stage,
             source,
-        } => MarketForgeError::StreamFailure {
+        } => FinThesisError::StreamFailure {
             stream,
             stage,
             source: Box::new(report_persistence_error(*source, report)),
         },
-        processing => MarketForgeError::ReportPersistence {
+        processing => FinThesisError::ReportPersistence {
             processing: Box::new(processing),
             report: Box::new(report),
         },

@@ -1,7 +1,7 @@
 use csv::ByteRecord;
 use serde_json::Value;
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 pub fn resolve_trade_headers(
     raw_schema: &Value,
@@ -11,14 +11,14 @@ pub fn resolve_trade_headers(
         .get("header")
         .and_then(Value::as_bool)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "trade raw schema requires a boolean header field".to_owned(),
             )
         })?;
 
     if has_headers {
         return csv_headers.cloned().ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "headered trade CSV requires actual CSV headers".to_owned(),
             )
         });
@@ -28,13 +28,13 @@ pub fn resolve_trade_headers(
         .get("fields")
         .and_then(Value::as_array)
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "headerless trade CSV requires raw_schema.fields".to_owned(),
             )
         })?;
 
     if fields.is_empty() {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "headerless trade CSV has no field definitions".to_owned(),
         ));
     }
@@ -47,7 +47,7 @@ pub fn resolve_trade_headers(
             .and_then(Value::as_str)
             .filter(|name| !name.trim().is_empty())
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(
+                FinThesisError::InvalidConfiguration(
                     "raw schema contains an unnamed field".to_owned(),
                 )
             })?;

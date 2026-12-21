@@ -7,7 +7,7 @@ use std::{
 
 use crate::support::{fixtures::workload, runtime::TestRun};
 
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         config::PreparedBatch,
         job::{ContentType, ProcessingJob},

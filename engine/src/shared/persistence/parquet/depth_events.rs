@@ -4,7 +4,7 @@ use arrow_array::{ArrayRef, Int64Array, RecordBatch, UInt8Array, UInt64Array};
 
 use crate::{
     shared::domain::canonical::{DepthEventBoundary, DepthProcessingOutcome, DepthSourceOperation},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use super::schema::depth_event_schema;
@@ -32,17 +32,17 @@ pub struct IndexedDepthEvent {
 impl IndexedDepthEvent {
     pub fn from_outcome(outcome: &DepthProcessingOutcome, row_offset: u64) -> Result<Self> {
         let event_ordinal = outcome.source.source_event_ordinal.ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "depth event index requires source event ordinal".to_owned(),
             )
         })?;
 
         let canonical_row_count = u64::try_from(outcome.events.len()).map_err(|_| {
-            MarketForgeError::InvalidConfiguration("depth event row count overflow".to_owned())
+            FinThesisError::InvalidConfiguration("depth event row count overflow".to_owned())
         })?;
 
         row_offset.checked_add(canonical_row_count).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("depth event row offset overflow".to_owned())
+            FinThesisError::InvalidConfiguration("depth event row offset overflow".to_owned())
         })?;
 
         Ok(Self {
@@ -161,7 +161,7 @@ impl DepthEventBatchBuilder {
         ];
 
         RecordBatch::try_new(depth_event_schema(), columns).map_err(|error| {
-            MarketForgeError::InvalidCanonical(format!(
+            FinThesisError::InvalidCanonical(format!(
                 "failed to construct depth event-index batch: {error}"
             ))
         })

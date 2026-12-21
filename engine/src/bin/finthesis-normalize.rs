@@ -1,3 +1,4 @@
+use finthesis_engine::historical::config::wire;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -6,31 +7,31 @@ use std::{
 use clap::{ArgGroup, Parser};
 
 use {
-    marketforge_engine::historical::config::{
+    finthesis_engine::historical::config::{
         FormatCatalog, load_normalization_job, read_prepared_batch,
     },
-    marketforge_engine::historical::job::ProcessingJob,
-    marketforge_engine::historical::normalize::ProcessingConfig,
-    marketforge_engine::historical::normalize::config::{
+    finthesis_engine::historical::job::ProcessingJob,
+    finthesis_engine::historical::normalize::ProcessingConfig,
+    finthesis_engine::historical::normalize::config::{
         DEFAULT_NORMALIZE_CONFIG, DEFAULT_PROFILES_ROOT, resolve_path,
     },
-    marketforge_engine::historical::normalize::execute_processing_job,
-    marketforge_engine::historical::normalize::load_processing_config,
-    marketforge_engine::historical::normalize::session::execute_processing_session_reporting,
-    marketforge_engine::historical::normalize::{
+    finthesis_engine::historical::normalize::execute_processing_job,
+    finthesis_engine::historical::normalize::load_processing_config,
+    finthesis_engine::historical::normalize::session::execute_processing_session_reporting,
+    finthesis_engine::historical::normalize::{
         ProcessingResult, ProcessingStatus,
         response::{NormalizationError, NormalizationResponse},
     },
 };
 
 #[cfg(feature = "monitor-tui")]
-use marketforge_engine::tui::processing::{
+use finthesis_engine::tui::processing::{
     execute_prepared_session_with_tui, execute_processing_session_with_tui,
     execute_processing_with_tui,
 };
 
 #[derive(Debug, Parser)]
-#[command(name = "marketforge-normalize")]
+#[command(name = "finthesis-normalize")]
 #[command(group(
     ArgGroup::new("input")
         .required(true)
@@ -171,12 +172,12 @@ fn redirect_outputs(
 
 fn bind_submission(jobs: &mut [ProcessingJob], fingerprint: &str) {
     for task in jobs.iter_mut().flat_map(|job| &mut job.tasks) {
-        task.raw_schema["marketforge_submission_sha256"] = serde_json::json!(fingerprint);
+        task.raw_schema[wire::SUBMISSION_SHA256] = serde_json::json!(fingerprint);
     }
 }
 
 fn workspace(args: &Args) -> std::io::Result<PathBuf> {
-    marketforge_engine::shared::workspace::resolve(
+    finthesis_engine::shared::workspace::resolve(
         args.project_root.as_deref(),
         &std::env::current_dir()?,
     )
@@ -194,7 +195,7 @@ fn execute(
         .batch
         .as_deref()
         .map(|path| {
-            marketforge_engine::historical::normalize::manifest::file_sha256(&resolve_path(
+            finthesis_engine::historical::normalize::manifest::file_sha256(&resolve_path(
                 &root, path,
             ))
         })
@@ -205,7 +206,7 @@ fn execute(
         .map(|p| read_prepared_batch(p, &root))
         .transpose()?;
     if let (Some(path), Some(fingerprint)) = (&args.batch, &submission_sha256)
-        && marketforge_engine::historical::normalize::manifest::file_sha256(&resolve_path(
+        && finthesis_engine::historical::normalize::manifest::file_sha256(&resolve_path(
             &root, path,
         ))? != *fingerprint
     {
@@ -258,7 +259,7 @@ fn execute(
                 bind_submission(&mut jobs, &fingerprint);
                 if let Some(path) = output_root {
                     redirect_outputs(&mut jobs, &path).map_err(|error| {
-                        marketforge_engine::shared::error::MarketForgeError::InvalidConfiguration(
+                        finthesis_engine::shared::error::FinThesisError::InvalidConfiguration(
                             error.to_string(),
                         )
                     })?;
@@ -329,16 +330,14 @@ fn main() -> std::process::ExitCode {
                 );
             }
             if let Some(path) = &args.validate_dataset {
-                use marketforge_engine::historical::normalize::manifest::DatasetManifest;
+                use finthesis_engine::historical::normalize::manifest::DatasetManifest;
                 let manifest: DatasetManifest =
                     serde_json::from_slice(&fs::read(path.join("manifest.json"))?)?;
                 manifest.validate_streams()?;
                 let files =
-                    marketforge_engine::historical::normalize::manifest::inspect_parquet_files(
-                        path,
-                    )?;
+                    finthesis_engine::historical::normalize::manifest::inspect_parquet_files(path)?;
                 let auxiliary =
-                    marketforge_engine::historical::normalize::manifest::inspect_auxiliary_files(
+                    finthesis_engine::historical::normalize::manifest::inspect_auxiliary_files(
                         path,
                     )?;
                 if files != manifest.files
@@ -350,7 +349,7 @@ fn main() -> std::process::ExitCode {
                             .into(),
                     );
                 }
-                let job = marketforge_engine::historical::job::load_committed_processing_job(path)?;
+                let job = finthesis_engine::historical::job::load_committed_processing_job(path)?;
                 if manifest.job_id != job.job_id.0
                     || manifest.dataset_id != job.dataset_id.0
                     || job.output.dataset_path != *path
@@ -362,7 +361,7 @@ fn main() -> std::process::ExitCode {
                 );
             }
             if args.runtime_schema {
-                return Ok(marketforge_engine::shared::historical::config::runtime_schema());
+                return Ok(finthesis_engine::shared::historical::config::runtime_schema());
             }
             if let Some(path) = &args.runtime_settings {
                 let config = load_processing_config(path, workspace(&args)?)?;
@@ -395,7 +394,7 @@ fn main() -> std::process::ExitCode {
                 for task in jobs.iter().flat_map(|job| &job.tasks) {
                     instruments.insert(
                         task.instrument_id,
-                        task.raw_schema["marketforge_source"]["instrument"].clone(),
+                        task.raw_schema[wire::SOURCE]["instrument"].clone(),
                     );
                     members.push(serde_json::json!({"symbol":task.symbol,"instrument_id":task.instrument_id,"archive_member":task.archive_member}));
                 }
@@ -496,13 +495,13 @@ mod runtime_cli_tests {
 
     #[test]
     fn family_resolution_is_an_exclusive_nonprocessing_input() {
-        let args = Args::try_parse_from(["marketforge-normalize", "--resolve-batch", "batch.json"])
-            .unwrap();
+        let args =
+            Args::try_parse_from(["finthesis-normalize", "--resolve-batch", "batch.json"]).unwrap();
         assert_eq!(args.resolve_batch, Some(PathBuf::from("batch.json")));
         assert!(args.batch.is_none() && args.job.is_none());
         assert!(
             Args::try_parse_from([
-                "marketforge-normalize",
+                "finthesis-normalize",
                 "--resolve-batch",
                 "batch.json",
                 "--job",
@@ -514,17 +513,11 @@ mod runtime_cli_tests {
 
     #[test]
     fn cli_defaults_and_job_directory_loading_are_configuration_only() {
-        let args = Args::try_parse_from(["marketforge-normalize", "--job", "job.json"]).unwrap();
+        let args = Args::try_parse_from(["finthesis-normalize", "--job", "job.json"]).unwrap();
         assert_eq!(args.config, PathBuf::from(DEFAULT_NORMALIZE_CONFIG));
         assert!(
-            Args::try_parse_from([
-                "marketforge-normalize",
-                "--job",
-                "one",
-                "--jobs-dir",
-                "many"
-            ])
-            .is_err()
+            Args::try_parse_from(["finthesis-normalize", "--job", "one", "--jobs-dir", "many"])
+                .is_err()
         );
         let root = TempDir::new().unwrap();
         let directory = root.path().join("jobs");

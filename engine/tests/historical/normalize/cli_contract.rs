@@ -4,7 +4,7 @@ use crate::support::{
     fixtures::{concrete_stream, workload},
     runtime::TestRun,
 };
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         config::PreparedBatch,
         job::{ContentType, InstrumentKind},
@@ -65,7 +65,7 @@ fn fixture(multi: bool) -> (TestRun, PreparedBatch) {
     .unwrap();
     run.prepare(&b, &config).unwrap();
     // prepare redirects a copy; persist the resulting authoritative subset.
-    b = marketforge_engine::historical::config::read_prepared_batch(
+    b = finthesis_engine::historical::config::read_prepared_batch(
         run.path.join("selected-batch.json"),
         support::root(),
     )
@@ -76,7 +76,7 @@ fn invoke(run: &TestRun, args: &[&str]) -> (std::process::Output, Value) {
     invoke_at(run, &support::root(), args)
 }
 fn invoke_at(run: &TestRun, project: &Path, args: &[&str]) -> (std::process::Output, Value) {
-    let output = Command::new(env!("CARGO_BIN_EXE_marketforge-normalize"))
+    let output = Command::new(env!("CARGO_BIN_EXE_finthesis-normalize"))
         .current_dir("/")
         .arg("--project-root")
         .arg(project)
@@ -201,7 +201,7 @@ fn invalid_inputs_and_runtime_return_nonzero_without_fabricated_jobs() {
         vec!["--batch", "one", "--jobs-dir", "two"],
         vec!["--job", "one", "--jobs-dir", "two"],
     ] {
-        let o = Command::new(env!("CARGO_BIN_EXE_marketforge-normalize"))
+        let o = Command::new(env!("CARGO_BIN_EXE_finthesis-normalize"))
             .args(args)
             .output()
             .unwrap();
@@ -225,7 +225,7 @@ fn relative_batch_input_and_existing_dataset_protection() {
 }
 #[test]
 fn response_accounts_for_unreported_jobs_and_exact_failures() {
-    use marketforge_engine::historical::job::{DatasetId, JobId};
+    use finthesis_engine::historical::job::{DatasetId, JobId};
     let failed = ProcessingResult::failed(
         JobId(u64::MAX),
         DatasetId(u64::MAX),
@@ -260,7 +260,7 @@ fn manifest_discovery_rejects_symlink_artifacts() {
     )
     .unwrap();
     assert!(
-        marketforge_engine::historical::normalize::manifest::inspect_parquet_files(
+        finthesis_engine::historical::normalize::manifest::inspect_parquet_files(
             directory.parent().unwrap()
         )
         .unwrap_err()
@@ -306,8 +306,8 @@ fn batch_cli_diagnostics_keep_stdout_structured() {
     value.as_table_mut().unwrap().insert(
         "diagnostics".into(),
         toml::Value::try_from(
-            marketforge_engine::shared::historical::config::DiagnosticsConfig {
-                mode: marketforge_engine::shared::historical::config::DiagnosticsMode::Basic,
+            finthesis_engine::shared::historical::config::DiagnosticsConfig {
+                mode: finthesis_engine::shared::historical::config::DiagnosticsMode::Basic,
                 interval_ms: 100,
             },
         )
@@ -342,7 +342,7 @@ fn managed_output_is_advertised_and_writes_the_same_result_protocol() {
     let (_, protocol) = invoke(&run, &["--protocol"]);
     assert_eq!(protocol["managed_output"], true);
     let result = run.path.join("engine-result.json");
-    let output = Command::new(env!("CARGO_BIN_EXE_marketforge-normalize"))
+    let output = Command::new(env!("CARGO_BIN_EXE_finthesis-normalize"))
         .arg("--project-root")
         .arg(support::root())
         .arg("--config")
@@ -371,7 +371,7 @@ fn managed_output_is_advertised_and_writes_the_same_result_protocol() {
 #[test]
 fn real_tui_restores_the_pty_in_managed_standalone_and_cancelled_runs() {
     let mut modes = vec!["managed", "standalone", "cancel"];
-    let forge_python = std::env::var_os("MF_FORGE_TEST_PYTHON");
+    let forge_python = std::env::var_os("FINTHESIS_FORGE_TEST_PYTHON");
     if forge_python.is_some() {
         modes.extend(["forge", "forge-json", "forge-cancel", "forge-signal"]);
     }
@@ -397,7 +397,7 @@ fn real_tui_restores_the_pty_in_managed_standalone_and_cancelled_runs() {
                 Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/historical/normalize/tui_pty.py"),
             )
             .arg(mode)
-            .arg(env!("CARGO_BIN_EXE_marketforge-normalize"))
+            .arg(env!("CARGO_BIN_EXE_finthesis-normalize"))
             .arg("--project-root")
             .arg(support::root())
             .arg("--config")

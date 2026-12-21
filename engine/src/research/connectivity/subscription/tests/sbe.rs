@@ -1,7 +1,7 @@
 //! Independent byte fixtures from the public 1:5 UTA and 1:1 futures XMLs.
-use marketforge_exchanges::{Catalog, Encoding, Market};
-use marketforge_sdk::subscription::{Acknowledgments, Classify, Requests};
-use marketforge_subscription::*;
+use finthesis_exchanges::{Catalog, Encoding, Market};
+use finthesis_sdk::subscription::{Acknowledgments, Classify, Requests};
+use finthesis_subscription::*;
 use serde_json::json;
 use std::time::Duration;
 

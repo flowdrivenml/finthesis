@@ -189,7 +189,7 @@ try:
         assert final_screen.endswith(b"\r\n\r\n") and not final_screen.endswith(
             b"\r\n\r\n\r\n"
         )
-        assert after.count(b"MarketForge") == 1, after
+        assert after.count(b"FinThesis") == 1, after
         if mode == "forge":
             assert b"Published Datasets" in after and b"9007199254740995" in after
             assert b"COMPLETED" in after and b"REGISTERED" in after
@@ -197,7 +197,7 @@ try:
             assert b"INTERRUPTED" in after
             if mode == "forge-cancel":
                 assert b"normalization cancelled" in after
-            assert b"engine-tui.log" in after and b"mf normalize register" in after
+            assert b"engine-tui.log" in after and b"ft normalize register" in after
         assert b"PROCESSING SESSION COMPLETE" not in after
         assert b"Published manifest:" not in after and b'"schema_version"' not in after
         assert result.with_name("execution-result.json").is_file()

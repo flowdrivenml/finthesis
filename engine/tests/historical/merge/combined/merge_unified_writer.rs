@@ -11,16 +11,16 @@ use arrow_array::{Array, Int64Array, UInt8Array, UInt32Array, UInt64Array};
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 
 use {
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::merge::DepthStream,
-    marketforge_engine::historical::merge::MergeEventRef,
-    marketforge_engine::historical::merge::MergedEvent,
-    marketforge_engine::historical::merge::TradeEventRef,
-    marketforge_engine::historical::merge::UnifiedTimelineRecord,
-    marketforge_engine::historical::merge::UnifiedTimelineWriter,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::unified_timeline_schema,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::merge::DepthStream,
+    finthesis_engine::historical::merge::MergeEventRef,
+    finthesis_engine::historical::merge::MergedEvent,
+    finthesis_engine::historical::merge::TradeEventRef,
+    finthesis_engine::historical::merge::UnifiedTimelineRecord,
+    finthesis_engine::historical::merge::UnifiedTimelineWriter,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::unified_timeline_schema,
 };
 
 // -----------------------------------------------------------------------------
@@ -37,7 +37,7 @@ impl TestDirectory {
             .as_nanos();
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-unified-writer-{}-{timestamp}",
+            "finthesis-unified-writer-{}-{timestamp}",
             std::process::id()
         ));
 
@@ -323,7 +323,7 @@ fn writes_and_reads_unified_timeline() {
     assert_eq!(trade_rows, 3);
     assert_eq!(depth_rows, 4);
 
-    println!("\nMARKETFORGE — UNIFIED PARQUET ROUND TRIP");
+    println!("\nFINTHESIS — UNIFIED PARQUET ROUND TRIP");
     println!("{}", "=".repeat(80));
     println!("Trade events : {trade_rows}");
     println!("Depth events : {depth_rows}");

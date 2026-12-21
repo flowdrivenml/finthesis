@@ -1,6 +1,6 @@
 use crate::{
     shared::domain::canonical::BookSide,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 
 use super::transforms::ExtractedLevel;
@@ -52,7 +52,7 @@ impl DepthSnapshotAssembler {
             .map_or(0, |s| s.bids.len() + s.asks.len());
         crate::shared::historical::limits::depth(
             count.checked_add(1).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("snapshot size overflow".into())
+                FinThesisError::InvalidConfiguration("snapshot size overflow".into())
             })?,
             "snapshot assembly",
         )?;
@@ -101,7 +101,7 @@ impl DepthSnapshotAssembler {
         };
 
         if snapshot.bids.is_empty() || snapshot.asks.is_empty() {
-            return Err(MarketForgeError::RecordIntegrity {
+            return Err(FinThesisError::RecordIntegrity {
                 category: crate::shared::validation::IntegrityCategory::InvalidRecord,
                 message: "grouped snapshot must contain both bids and asks".to_owned(),
             });
@@ -116,5 +116,5 @@ impl DepthSnapshotAssembler {
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

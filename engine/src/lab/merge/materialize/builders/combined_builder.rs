@@ -6,7 +6,7 @@ use arrow_array::{
 use arrow_schema::{DataType, Fields};
 use arrow_select::{concat::concat, take::take};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use {
     crate::historical::merge::materialize::builders::depth_builder::PhysicalDepthBatchBuilder,
@@ -303,8 +303,8 @@ fn checked_index(index: usize) -> Result<u32> {
     u32::try_from(index).map_err(|_| invalid_error("combined Arrow index exceeds UInt32"))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 #[derive(Debug, Clone)]
 pub struct ScratchWorkspace {
@@ -14,7 +14,7 @@ pub struct ScratchWorkspace {
 impl ScratchWorkspace {
     pub fn new(root: impl AsRef<Path>, budget_bytes: u64) -> Result<Self> {
         if budget_bytes == 0 {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "scratch budget must be greater than zero".to_owned(),
             ));
         }
@@ -22,7 +22,7 @@ impl ScratchWorkspace {
         let root = root.as_ref().to_path_buf();
 
         fs::create_dir_all(&root).map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "failed to create scratch workspace {}: {error}",
                 root.display()
             ))
@@ -51,11 +51,11 @@ impl ScratchWorkspace {
         let used = self.used_bytes()?;
 
         let required = used.checked_add(additional_bytes).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("scratch usage overflow".to_owned())
+            FinThesisError::InvalidConfiguration("scratch usage overflow".to_owned())
         })?;
 
         if required > self.budget_bytes {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "scratch budget exceeded: used={}, requested={}, budget={}",
                 used, additional_bytes, self.budget_bytes,
             )));
@@ -69,17 +69,17 @@ fn directory_size(path: &Path) -> Result<u64> {
     let mut total = 0u64;
 
     for entry in fs::read_dir(path).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to inspect scratch directory {}: {error}",
             path.display()
         ))
     })? {
         let entry =
-            entry.map_err(|error| MarketForgeError::InvalidConfiguration(error.to_string()))?;
+            entry.map_err(|error| FinThesisError::InvalidConfiguration(error.to_string()))?;
 
         let metadata = entry
             .metadata()
-            .map_err(|error| MarketForgeError::InvalidConfiguration(error.to_string()))?;
+            .map_err(|error| FinThesisError::InvalidConfiguration(error.to_string()))?;
 
         let size = if metadata.is_dir() {
             directory_size(&entry.path())?
@@ -88,7 +88,7 @@ fn directory_size(path: &Path) -> Result<u64> {
         };
 
         total = total.checked_add(size).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("scratch directory size overflow".to_owned())
+            FinThesisError::InvalidConfiguration("scratch directory size overflow".to_owned())
         })?;
     }
 

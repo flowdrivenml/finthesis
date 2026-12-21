@@ -1,5 +1,5 @@
 use crate::{merge_test_job::small_runtime, publication::bounded_trade_job};
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     merge::{MergeCommitPaths, execute_unified_merge_job, validate_committed_merge},
     normalize::manifest::file_sha256,
 };
@@ -30,7 +30,7 @@ fn executes_and_commits_parallel_merge() {
 #[test]
 fn selected_shared_trade_part_retains_task_bounds_across_workers() {
     use arrow_array::{Decimal256Array, Int64Array, UInt64Array};
-    use marketforge_engine::historical::merge::PhysicalMergeManifest;
+    use finthesis_engine::historical::merge::PhysicalMergeManifest;
     use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
     use std::fs::File;
 
@@ -116,7 +116,7 @@ fn selected_shared_trade_part_retains_task_bounds_across_workers() {
 fn consecutive_publications_share_a_rank_and_keep_their_source_identity() {
     use crate::{merge_test_job::bounded_runtime, publication::shared_part_trade_publication};
     use arrow_array::{Int64Array, UInt32Array, UInt64Array};
-    use marketforge_engine::historical::merge::PhysicalMergeManifest;
+    use finthesis_engine::historical::merge::PhysicalMergeManifest;
     use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
     use std::fs::File;
 

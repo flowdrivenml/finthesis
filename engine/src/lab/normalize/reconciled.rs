@@ -9,19 +9,20 @@ use super::{
     task::TaskExecution,
     worker::{DepthSink, TradeSink},
 };
+use crate::historical::config::wire;
 use crate::{
     historical::job::WorkTask,
     shared::{
         domain::book::boundary::DepthBoundaryManifest,
         domain::canonical::{DepthProcessingOutcome, Trade},
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
         normalization::TargetSchema,
         persistence::parquet::{ParquetDepthWriter, ParquetTradeWriter},
     },
 };
 use std::collections::BTreeMap;
-fn invalid(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 struct Trades {
     reporter: ProgressReporter,
@@ -206,7 +207,7 @@ fn observation(index: usize, task: &WorkTask) -> Result<SourceObservation> {
     Ok(SourceObservation {
         trade_identity: task
             .raw_schema
-            .get("marketforge_trade_identity")
+            .get(wire::TRADE_IDENTITY)
             .map(|v| {
                 serde_json::from_value(v.clone())
                     .map_err(|e| invalid(format!("invalid trade identity contract: {e}")))
@@ -218,7 +219,7 @@ fn observation(index: usize, task: &WorkTask) -> Result<SourceObservation> {
             &task.archive_member,
         ))
         .map_err(|e| invalid(e.to_string()))?,
-        original_task_id: task.raw_schema["marketforge_source"]["task_id"]
+        original_task_id: task.raw_schema[wire::SOURCE]["task_id"]
             .as_u64()
             .unwrap_or(task.task_id.0),
         source_priority: super::streams::priority(index, task),
@@ -230,7 +231,7 @@ pub(super) fn equivalent_source(task: &WorkTask) -> Result<String> {
     let physical =
         std::fs::canonicalize(&task.input_path).unwrap_or_else(|_| task.input_path.clone());
     let physical_identity = physical_identity(&physical);
-    let mut scope = task.raw_schema["marketforge_source"]["scope"].clone();
+    let mut scope = task.raw_schema[wire::SOURCE]["scope"].clone();
     if let Some(members) = scope.get_mut("members").and_then(|v| v.as_array_mut()) {
         members.sort_by_key(|m| {
             (
@@ -239,13 +240,13 @@ pub(super) fn equivalent_source(task: &WorkTask) -> Result<String> {
             )
         });
     }
-    let mut selection = task.raw_schema["marketforge_source"]["instrument_selection"].clone();
+    let mut selection = task.raw_schema[wire::SOURCE]["instrument_selection"].clone();
     if let Some(symbols) = selection.get_mut("symbols").and_then(|v| v.as_array_mut()) {
         symbols.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
     }
     let mut raw = task.raw_schema.clone();
     if let Some(map) = raw.as_object_mut() {
-        map.remove("marketforge_source");
+        map.remove(wire::SOURCE);
     }
     serde_json::to_string(&serde_json::json!([
         physical_identity,
@@ -258,8 +259,8 @@ pub(super) fn equivalent_source(task: &WorkTask) -> Result<String> {
         task.normalizations,
         scope,
         selection,
-        task.raw_schema["marketforge_source"]["source_options"],
-        task.raw_schema["marketforge_source"]["instrument_namespace"]
+        task.raw_schema[wire::SOURCE]["source_options"],
+        task.raw_schema[wire::SOURCE]["instrument_namespace"]
     ]))
     .map_err(|e| invalid(e.to_string()))
 }
@@ -295,7 +296,7 @@ fn write_row(metrics: &mut TaskMetrics, count: u64) -> Result<()> {
         .ok_or_else(|| invalid("written row overflow"))?;
     Ok(())
 }
-fn fail(executions: &mut [(usize, TaskExecution)], error: MarketForgeError) {
+fn fail(executions: &mut [(usize, TaskExecution)], error: FinThesisError) {
     if let Some((_, execution)) = executions.iter_mut().find(|(_, e)| e.error.is_some()) {
         // Preserve a source failure already recorded during collection.
         let _ = execution;
@@ -314,8 +315,8 @@ fn cancel_before_sink(
     observed: &mut SourceObservation,
     config: &ProcessingConfig,
     ids: (u64, u64),
-    error: MarketForgeError,
-) -> MarketForgeError {
+    error: FinThesisError,
+) -> FinThesisError {
     // Read-ahead may already have observed input even when parent setup fails.
     // Preserve those observations and the primary setup error.
     let _ = preparation.cancel(index, metrics);
@@ -347,14 +348,14 @@ pub(crate) fn execute(
     let normalization_started = std::time::Instant::now();
     let reference_key = super::streams::stream_key(unit.tasks[0].1)?;
     for (_, task) in &unit.tasks {
-        if let Some(value) = task.raw_schema.get("marketforge_trade_identity") {
+        if let Some(value) = task.raw_schema.get(wire::TRADE_IDENTITY) {
             let contract: crate::shared::formats::trades::TradeIdentityContract =
                 serde_json::from_value(value.clone())
                     .map_err(|e| invalid(format!("invalid trade identity contract: {e}")))?;
             contract.validate().map_err(invalid)?;
         }
-        if task.raw_schema.get("marketforge_trade_identity")
-            != unit.tasks[0].1.raw_schema.get("marketforge_trade_identity")
+        if task.raw_schema.get(wire::TRADE_IDENTITY)
+            != unit.tasks[0].1.raw_schema.get(wire::TRADE_IDENTITY)
         {
             return Err(invalid(
                 "inconsistent native trade identity contracts within a compatible source group",
@@ -450,7 +451,7 @@ pub(crate) fn execute(
                 metrics.counters.tasks_failed = 1;
                 failure.take()
             } else {
-                Some(MarketForgeError::NotAttempted {
+                Some(FinThesisError::NotAttempted {
                     reason: "normalization not attempted: family source routing failed".into(),
                 })
             };
@@ -509,7 +510,7 @@ pub(crate) fn execute(
                 .max(metrics.counters.records_processed);
             source.processing.original_canonical_rows = metrics.counters.events_normalized;
             let cancellation_error = match cancelled {
-                Err(MarketForgeError::NotAttempted { .. }) | Ok(()) => None,
+                Err(FinThesisError::NotAttempted { .. }) | Ok(()) => None,
                 Err(error) => Some(error),
             };
             if let Some(stats) = routed.as_ref().and_then(|r| r.stats.get(index)) {
@@ -537,7 +538,7 @@ pub(crate) fn execute(
                     output_paths: vec![],
                     metrics,
                     error: cancellation_error.or(persistence_error).or_else(|| {
-                        Some(MarketForgeError::NotAttempted {
+                        Some(FinThesisError::NotAttempted {
                             reason: "source stopped after preceding reconciliation failure".into(),
                         })
                     }),
@@ -924,7 +925,7 @@ pub(crate) fn execute(
             if execution
                 .error
                 .as_ref()
-                .is_some_and(|e| !matches!(e, MarketForgeError::NotAttempted { .. }))
+                .is_some_and(|e| !matches!(e, FinThesisError::NotAttempted { .. }))
             {
                 execution.metrics.counters.tasks_completed = 0;
                 execution.metrics.counters.tasks_failed = 1;
@@ -1044,7 +1045,7 @@ pub(crate) fn execute(
         let stopped = if let Err(error) = result {
             fail(
                 &mut selected,
-                MarketForgeError::StreamFailure {
+                FinThesisError::StreamFailure {
                     stream: key,
                     stage: "source reconciliation / writer finalization",
                     source: Box::new(error),
@@ -1065,7 +1066,7 @@ pub(crate) fn execute(
     let failed = super::streams::stopped(&executions);
     for (index, execution) in &mut executions {
         if failed && !published.contains(index) && execution.error.is_none() {
-            execution.error = Some(MarketForgeError::NotAttempted {
+            execution.error = Some(FinThesisError::NotAttempted {
                 reason:
                     "remaining canonical submission stopped after reconciliation/writer failure"
                         .into(),
@@ -1477,7 +1478,7 @@ mod tests {
         a.input_path = file.path().into();
         let mut b = a.clone();
         b.task_id = crate::historical::job::TaskId(2000);
-        b.raw_schema["marketforge_source"]["source_priority"] = serde_json::json!(99);
+        b.raw_schema[wire::SOURCE]["source_priority"] = serde_json::json!(99);
         assert_eq!(
             equivalent_source(&a).unwrap(),
             equivalent_source(&b).unwrap()
@@ -1488,7 +1489,7 @@ mod tests {
             equivalent_source(&b).unwrap()
         );
         b.archive_member = None;
-        b.raw_schema["marketforge_source"]["instrument_selection"] =
+        b.raw_schema[wire::SOURCE]["instrument_selection"] =
             serde_json::json!({"mode":"include","symbols":[a.symbol]});
         assert_ne!(
             equivalent_source(&a).unwrap(),
@@ -1556,7 +1557,7 @@ mod tests {
             make(BookSide::Bid),
             make(BookSide::Ask),
         ]));
-        assert!(matches!(result, Err(MarketForgeError::ResourceLimit(_))));
+        assert!(matches!(result, Err(FinThesisError::ResourceLimit(_))));
         assert_eq!(sink.entries.count(), 0);
         assert_eq!(sink.observation.first_accepted_timestamp_ns, None);
         drop(held);
@@ -1597,7 +1598,7 @@ mod failure_tests {
                     )
                     .into()
                 } else {
-                    MarketForgeError::NotAttempted {
+                    FinThesisError::NotAttempted {
                         reason: "normalization after routing failure".into(),
                     }
                 }),
@@ -1606,7 +1607,7 @@ mod failure_tests {
         let mut context = ExecutionContext::default();
         let error = finalize_processing_job(&job, &config, executions, &mut context).unwrap_err();
         assert!(
-            matches!(error,MarketForgeError::ResourceLimit(ref e) if e.stage=="known family member")
+            matches!(error,FinThesisError::ResourceLimit(ref e) if e.stage=="known family member")
         );
         assert_eq!(context.failed_task_id, Some(job.tasks[1].task_id.0));
         assert_eq!(context.report.tasks.len(), job.tasks.len());

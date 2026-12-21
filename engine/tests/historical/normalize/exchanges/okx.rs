@@ -3,7 +3,7 @@ mod prepared_real_depth {
     use crate::support::depth_assertions::{
         run_prepared_real_depth_family_test, run_prepared_real_depth_test,
     };
-    use marketforge_engine::shared::domain::canonical::Exchange;
+    use finthesis_engine::shared::domain::canonical::Exchange;
 
     #[test]
     fn validates_okx_spot_depth() {

@@ -1,9 +1,9 @@
 //! Single-goal local spot buy model. No connectivity or credential interfaces.
 use crate::lifecycle::{Attempt, Fault, Intent, Limits, Owner, Scope, SendState, Source, Tracker};
 use crate::{AccountMode, Binding, BybitIntent, Product, Terms};
-use marketforge_numerical::{Decimal, DecimalDecoder, Domain};
-use marketforge_sdk::execution::*;
-use marketforge_sdk::numerical::Denomination::Base;
+use finthesis_numerical::{Decimal, DecimalDecoder, Domain};
+use finthesis_sdk::execution::*;
+use finthesis_sdk::numerical::Denomination::Base;
 use serde::{Deserialize, Serialize};
 
 const OWNER: Owner = Owner {

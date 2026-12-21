@@ -3,7 +3,7 @@
 
 mod parts;
 
-use marketforge_sdk::numerical::{DecodeExponent, DecodeNumber};
+use finthesis_sdk::numerical::{DecodeExponent, DecodeNumber};
 use parts::Parts;
 pub use rust_decimal::Decimal;
 use thiserror::Error;

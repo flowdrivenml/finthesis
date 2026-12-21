@@ -4,12 +4,12 @@
 use super::TradeEntry;
 use crate::shared::{
     domain::canonical::{EventEnvelope, Exchange, Trade, TradeSide},
-    error::{MarketForgeError, Result},
+    error::{FinThesisError, Result},
 };
 use rust_decimal::Decimal;
 use std::io::{self, Write};
-fn bad() -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration("corrupt typed scratch trade".into())
+fn bad() -> FinThesisError {
+    FinThesisError::InvalidConfiguration("corrupt typed scratch trade".into())
 }
 pub(super) fn string(w: &mut impl Write, value: &str) -> io::Result<()> {
     let length = u32::try_from(value.len())
@@ -149,7 +149,7 @@ impl<'a> Input<'a> {
 pub(super) fn decode(bytes: &[u8]) -> Result<TradeEntry> {
     if bytes.first() != Some(&0) {
         return serde_json::from_slice(bytes).map_err(|e| {
-            MarketForgeError::InvalidConfiguration(format!("corrupt scratch trade: {e}"))
+            FinThesisError::InvalidConfiguration(format!("corrupt scratch trade: {e}"))
         });
     }
     let mut r = Input(bytes);

@@ -2,7 +2,7 @@ use rust_decimal::Decimal;
 
 use crate::{
     shared::domain::canonical::{CanonicalEvent, EventEnvelope, L2LevelUpdate, Quantity, Trade},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::validation::IntegrityCategory,
 };
 
@@ -175,14 +175,14 @@ fn validate_nonnegative_quantities(
 // -----------------------------------------------------------------------------
 
 fn invalid_record<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::RecordIntegrity {
+    Err(FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     })
 }
 
 fn invalid_configuration<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 
 // -----------------------------------------------------------------------------
@@ -416,7 +416,7 @@ mod tests {
 
         assert!(matches!(
             error,
-            MarketForgeError::RecordIntegrity {
+            FinThesisError::RecordIntegrity {
                 category: IntegrityCategory::InvalidRecord,
                 ..
             }
@@ -430,6 +430,6 @@ mod tests {
 
         let error = validate_trade(&trade).unwrap_err();
 
-        assert!(matches!(error, MarketForgeError::InvalidConfiguration(_)));
+        assert!(matches!(error, FinThesisError::InvalidConfiguration(_)));
     }
 }

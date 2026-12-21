@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use crate::shared::conversion::ConversionDecimal;
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 pub use crate::shared::merge::MergeKey as ReferenceKey;
 
@@ -198,5 +198,5 @@ fn retain_predecessor(
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

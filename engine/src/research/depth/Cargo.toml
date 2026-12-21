@@ -1,12 +1,12 @@
 [package]
-name = "marketforge-depth"
+name = "finthesis-depth"
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-marketforge-sdk.workspace = true
+finthesis-sdk.workspace = true
 
 [dev-dependencies]
-marketforge-numerical.workspace = true
-marketforge-engine = { path = "../../..", default-features = false }
+finthesis-numerical.workspace = true
+finthesis-engine = { path = "../../..", default-features = false }

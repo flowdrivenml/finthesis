@@ -4,7 +4,7 @@ use super::{
         canonical_normalization_batch, select_normalization_sample, select_normalization_tasks,
     },
 };
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         config::{Feed, PreparedBatch, PreparedTask},
         job::{ContentType, InstrumentKind},

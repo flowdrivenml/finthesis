@@ -1,8 +1,8 @@
-use marketforge_engine::{
+use finthesis_engine::{
     historical::merge::*,
     shared::{
         domain::canonical::{DepthEventBoundary, DepthSourceOperation},
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
         persistence::parquet::IndexedDepthEvent,
     },
 };
@@ -14,7 +14,7 @@ struct Source {
 impl MergeEventSource for Source {
     fn next_event(&mut self) -> Result<Option<MergeEventRef>> {
         if self.events.is_empty() && self.fail {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "synthetic source error".into(),
             ));
         }

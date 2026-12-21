@@ -19,7 +19,7 @@ pub enum Retention {
 }
 #[derive(Debug, Parser)]
 #[command(
-    name = "marketforge-normalize-benchmark",
+    name = "finthesis-normalize-benchmark",
     version,
     subcommand_negates_reqs = true,
     args_conflicts_with_subcommands = true

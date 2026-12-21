@@ -1,5 +1,5 @@
 use crate::publication::{depth_publication, trade_publication};
-use marketforge_engine::historical::merge::{
+use finthesis_engine::historical::merge::{
     DepthStream, DepthTaskInventory, MergeEventRef, MergedEvent, TradeStream, TradeTaskInventory,
     UnifiedReferenceValidator, UnifiedTimelineRecord, build_depth_inventory, build_trade_inventory,
     reconcile_depth_boundaries,
@@ -50,8 +50,8 @@ fn trade_validator() -> UnifiedReferenceValidator {
 }
 
 fn depth_validator() -> UnifiedReferenceValidator {
-    let boundary = marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest::new(
-        marketforge_engine::shared::domain::canonical::Exchange::Bybit,
+    let boundary = finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest::new(
+        finthesis_engine::shared::domain::canonical::Exchange::Bybit,
         12,
         "BTCUSDT".into(),
         "depth".into(),
@@ -68,9 +68,9 @@ fn depth_validator() -> UnifiedReferenceValidator {
             segments_path: Default::default(),
             boundary_path: Default::default(),
             canonical_rows: 4,
-            segments: marketforge_engine::shared::persistence::parquet::DepthSegmentManifest::new(
+            segments: finthesis_engine::shared::persistence::parquet::DepthSegmentManifest::new(
                 4,
-                vec![marketforge_engine::shared::domain::book::BookSegment {
+                vec![finthesis_engine::shared::domain::book::BookSegment {
                     segment_id: 0,
                     start_timestamp_ns: 100,
                     initial_event_offset: 0,

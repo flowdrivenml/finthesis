@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use {
     crate::support::migration::configuration as load_processing_config,
     crate::support::migration::template as load_processing_job,
-    marketforge_engine::historical::normalize::session::execute_session_tasks,
+    finthesis_engine::historical::normalize::session::execute_session_tasks,
 };
 
 const JOB_FILE: &str = "okx.future.linear.trades:BTC-USD_UM-261225";
@@ -17,11 +17,11 @@ fn project_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn load_job() -> marketforge_engine::historical::job::ProcessingJob {
+fn load_job() -> finthesis_engine::historical::job::ProcessingJob {
     load_processing_job(JOB_FILE).expect("load processing job")
 }
 
-fn load_config() -> marketforge_engine::historical::normalize::ProcessingConfig {
+fn load_config() -> finthesis_engine::historical::normalize::ProcessingConfig {
     let root = project_root();
 
     load_processing_config(
@@ -36,7 +36,7 @@ fn load_config() -> marketforge_engine::historical::normalize::ProcessingConfig 
 fn rejects_identical_staging_and_dataset_paths() {
     let mut job = load_job();
 
-    job.output.staging_path = PathBuf::from("/tmp/marketforge-identical-output");
+    job.output.staging_path = PathBuf::from("/tmp/finthesis-identical-output");
 
     job.output.dataset_path = job.output.staging_path.clone();
 
@@ -50,13 +50,13 @@ fn rejects_overlapping_job_paths() {
     let mut first = load_job();
     let mut second = load_job();
 
-    first.output.staging_path = PathBuf::from("/tmp/marketforge-session-overlap/staging");
+    first.output.staging_path = PathBuf::from("/tmp/finthesis-session-overlap/staging");
 
-    first.output.dataset_path = PathBuf::from("/tmp/marketforge-session-overlap/dataset");
+    first.output.dataset_path = PathBuf::from("/tmp/finthesis-session-overlap/dataset");
 
     second.output.staging_path = first.output.staging_path.join("nested");
 
-    second.output.dataset_path = PathBuf::from("/tmp/marketforge-session-overlap/second-dataset");
+    second.output.dataset_path = PathBuf::from("/tmp/finthesis-session-overlap/second-dataset");
 
     let result = execute_session_tasks(&[first, second], &load_config());
 

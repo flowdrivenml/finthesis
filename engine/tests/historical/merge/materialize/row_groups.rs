@@ -4,7 +4,7 @@ use arrow_array::{Int64Array, RecordBatch};
 use arrow_schema::{DataType, Field, Schema};
 use parquet::arrow::ArrowWriter;
 
-use marketforge_engine::historical::merge::CanonicalRowGroupIndex;
+use finthesis_engine::historical::merge::CanonicalRowGroupIndex;
 
 // -----------------------------------------------------------------------------
 // Fixture

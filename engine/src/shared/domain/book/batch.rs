@@ -46,7 +46,7 @@ impl BookStore {
                 .len()
                 .checked_add(self.asks.len())
                 .ok_or_else(|| {
-                    crate::shared::error::MarketForgeError::InvalidConfiguration(
+                    crate::shared::error::FinThesisError::InvalidConfiguration(
                         "book size overflow".into(),
                     )
                 })?;
@@ -57,13 +57,13 @@ impl BookStore {
                 };
                 if level.is_zero() && present {
                     count = count.checked_sub(1).ok_or_else(|| {
-                        crate::shared::error::MarketForgeError::InvalidConfiguration(
+                        crate::shared::error::FinThesisError::InvalidConfiguration(
                             "book size underflow".into(),
                         )
                     })?;
                 } else if !level.is_zero() && !present {
                     count = count.checked_add(1).ok_or_else(|| {
-                        crate::shared::error::MarketForgeError::InvalidConfiguration(
+                        crate::shared::error::FinThesisError::InvalidConfiguration(
                             "book size overflow".into(),
                         )
                     })?;

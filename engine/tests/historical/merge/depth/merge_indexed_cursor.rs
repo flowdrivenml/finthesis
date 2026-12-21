@@ -1,5 +1,5 @@
 use crate::depth_index::write_index;
-use marketforge_engine::historical::merge::DepthEventCursor;
+use finthesis_engine::historical::merge::DepthEventCursor;
 
 #[test]
 fn indexed_cursor_matches_sequential_cursor() {

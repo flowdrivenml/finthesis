@@ -1,6 +1,8 @@
 //! Offline archive-format inventory. Independent of Live configuration and runtime.
 mod catalog;
 mod job;
+#[doc(hidden)]
+pub mod wire;
 pub use catalog::{
     CompiledProfile, FormatCatalog, MarketCategory, PhysicalFormat, PhysicalRecord, Profile,
     RecordFormat, Rule, RuleTarget,

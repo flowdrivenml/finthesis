@@ -9,9 +9,9 @@ use std::{
 use arrow_array::{Int64Array, UInt64Array};
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use {
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::merge::TimelineRecord,
-    marketforge_engine::historical::merge::TimelineWriter,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::merge::TimelineRecord,
+    finthesis_engine::historical::merge::TimelineWriter,
 };
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
@@ -25,7 +25,7 @@ impl TestDirectory {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-timeline-writer-{}-{id}",
+            "finthesis-timeline-writer-{}-{id}",
             std::process::id()
         ));
 
@@ -116,7 +116,7 @@ fn writes_and_reads_timeline_parquet() {
 
     assert_eq!(total_rows, 10_000);
 
-    println!("\nMARKETFORGE — TIMELINE WRITER");
+    println!("\nFINTHESIS — TIMELINE WRITER");
     println!("Records : {}", total_rows);
     println!("Files   : {}", writer.metrics().files_written);
     println!("Parquet : VERIFIED");

@@ -1,13 +1,13 @@
 //! Shared processing/loss decisions; integrity observations remain in their own
 //! existing evaluator. State is per admitted stream/source, never per event report.
 use crate::shared::{
-    error::{MarketForgeError, Result},
+    error::{FinThesisError, Result},
     historical::{ProcessingConfig, policies::*},
 };
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
-fn invalid(s: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(s.into())
+fn invalid(s: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(s.into())
 }
 #[derive(Clone, Default)]
 pub(crate) struct Active {

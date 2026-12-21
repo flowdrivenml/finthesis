@@ -1,5 +1,5 @@
 use crate::historical::convert::progress::ConversionProgressReporter;
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::{
     collections::VecDeque,
@@ -174,8 +174,8 @@ pub fn validate_converted_depth_parallel_with_progress(
     Ok(metrics)
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

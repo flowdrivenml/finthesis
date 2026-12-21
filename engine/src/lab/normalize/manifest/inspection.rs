@@ -8,7 +8,7 @@ use parquet::file::{
     statistics::Statistics,
 };
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use super::models::DatasetFile;
 
@@ -22,7 +22,7 @@ pub(super) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<D
     // -------------------------------------------------------------------------
 
     let metadata = fs::metadata(path).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to inspect Parquet file {}: {error}",
             path.display()
         ))
@@ -33,14 +33,14 @@ pub(super) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<D
     // -------------------------------------------------------------------------
 
     let file = File::open(path).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "failed to open Parquet file {}: {error}",
             path.display()
         ))
     })?;
 
     let reader = SerializedFileReader::new(file).map_err(|error| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "invalid Parquet file {}: {error}",
             path.display()
         ))
@@ -53,7 +53,7 @@ pub(super) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<D
     // -------------------------------------------------------------------------
 
     let rows = u64::try_from(parquet_metadata.file_metadata().num_rows()).map_err(|_| {
-        MarketForgeError::InvalidConfiguration("negative Parquet row count".to_owned())
+        FinThesisError::InvalidConfiguration("negative Parquet row count".to_owned())
     })?;
 
     // -------------------------------------------------------------------------
@@ -69,7 +69,7 @@ pub(super) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<D
             .iter()
             .find(|column| column.column_path().string() == "event_timestamp_ns")
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "Parquet file missing event_timestamp_ns column: {}",
                     path.display()
                 ))
@@ -93,7 +93,7 @@ pub(super) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<D
     // -------------------------------------------------------------------------
 
     if rows > 0 && (start_timestamp_ns.is_none() || end_timestamp_ns.is_none()) {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "Parquet file {} contains {} rows but has incomplete timestamp statistics",
             path.display(),
             rows,
@@ -103,7 +103,7 @@ pub(super) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<D
     if let (Some(start), Some(end)) = (start_timestamp_ns, end_timestamp_ns)
         && start > end
     {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "Parquet file {} has invalid timestamp boundaries",
             path.display(),
         )));
@@ -116,7 +116,7 @@ pub(super) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<D
     let relative_path = path
         .strip_prefix(dataset_root)
         .map_err(|error| {
-            MarketForgeError::InvalidConfiguration(format!("invalid dataset file path: {error}"))
+            FinThesisError::InvalidConfiguration(format!("invalid dataset file path: {error}"))
         })?
         .to_string_lossy()
         .replace('\\', "/");

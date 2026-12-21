@@ -1,5 +1,5 @@
-use marketforge_execution::paper::{Direct, Event, Outcome, Paper, Plan, Policy, Reprice, replay};
-use marketforge_execution::workload::{self, Object};
+use finthesis_execution::paper::{Direct, Event, Outcome, Paper, Plan, Policy, Reprice, replay};
+use finthesis_execution::workload::{self, Object};
 use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
@@ -45,7 +45,7 @@ struct Response {
 fn execute(
     request: Request,
     policy: impl Policy,
-) -> Result<Outcome, marketforge_execution::paper::Error> {
+) -> Result<Outcome, finthesis_execution::paper::Error> {
     let plan = Plan {
         goal: request.goal,
         max_position: request.max_position,
@@ -73,7 +73,7 @@ fn run() -> Result<(), String> {
     if let Some(first) = args.next() {
         if first == "--help" && args.next().is_none() {
             println!(
-                "marketforge-paper < request.json   Local spot replay or paper simulation (JSON v1)"
+                "finthesis-paper < request.json   Local spot replay or paper simulation (JSON v1)"
             );
             return Ok(());
         }

@@ -1,9 +1,9 @@
 use {
-    marketforge_engine::historical::convert::plan_conversion,
-    marketforge_engine::historical::convert::resolve_conversion_catalog,
-    marketforge_engine::historical::convert::{ConversionPlan, ResolvedConversionCatalog},
-    marketforge_engine::historical::job::ConvertJob,
-    marketforge_engine::historical::merge::UnifiedMergeMode,
+    finthesis_engine::historical::convert::plan_conversion,
+    finthesis_engine::historical::convert::resolve_conversion_catalog,
+    finthesis_engine::historical::convert::{ConversionPlan, ResolvedConversionCatalog},
+    finthesis_engine::historical::job::ConvertJob,
+    finthesis_engine::historical::merge::UnifiedMergeMode,
 };
 
 fn resolved_fixture(job: &mut ConvertJob, root: &std::path::Path) -> ResolvedConversionCatalog {
@@ -23,14 +23,14 @@ fn fixture() -> ConversionPlan {
 fn stream<'a>(
     plan: &'a ConversionPlan,
     symbol: &str,
-) -> &'a marketforge_engine::historical::convert::PlannedConversionStream {
+) -> &'a finthesis_engine::historical::convert::PlannedConversionStream {
     plan.streams
         .iter()
         .find(|stream| stream.source.identity.symbol == symbol)
         .unwrap()
 }
 
-fn currencies(path: &marketforge_engine::historical::convert::ConversionPath) -> Vec<&str> {
+fn currencies(path: &finthesis_engine::historical::convert::ConversionPath) -> Vec<&str> {
     path.currencies.iter().map(|c| c.as_str()).collect()
 }
 

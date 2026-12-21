@@ -3,11 +3,11 @@
 use super::typed::{Input, decimal, optional, string, write_exchange};
 use crate::shared::{
     domain::canonical::*,
-    error::{MarketForgeError, Result},
+    error::{FinThesisError, Result},
 };
 use std::io::{self, Write};
-fn bad() -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration("corrupt typed scratch depth".into())
+fn bad() -> FinThesisError {
+    FinThesisError::InvalidConfiguration("corrupt typed scratch depth".into())
 }
 fn envelope(w: &mut impl Write, e: &EventEnvelope) -> io::Result<()> {
     w.write_all(&e.event_timestamp_ns.to_le_bytes())?;
@@ -141,7 +141,7 @@ pub(super) fn allocation(bytes: &[u8]) -> Result<u64> {
 pub(super) fn decode(bytes: &[u8]) -> Result<DepthProcessingOutcome> {
     if bytes.first() != Some(&0) {
         return serde_json::from_slice(bytes).map_err(|e| {
-            MarketForgeError::InvalidConfiguration(format!("corrupt scratch depth: {e}"))
+            FinThesisError::InvalidConfiguration(format!("corrupt scratch depth: {e}"))
         });
     }
     let mut r = Input(bytes);

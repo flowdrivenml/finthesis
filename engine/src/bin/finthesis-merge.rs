@@ -1,5 +1,5 @@
 #[cfg(feature = "monitor-tui")]
-use marketforge_engine::tui::merging::execute_merge_with_tui;
+use finthesis_engine::tui::merging::execute_merge_with_tui;
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -7,9 +7,9 @@ use std::{
     time::Instant,
 };
 use {
-    marketforge_engine::historical::job::load_merge_job,
-    marketforge_engine::historical::merge::execute_unified_merge_job,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::job::load_merge_job,
+    finthesis_engine::historical::merge::execute_unified_merge_job,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
 };
 
 // -----------------------------------------------------------------------------
@@ -37,7 +37,7 @@ fn parse_args() -> Result<CliArgs, String> {
     let mut project_root = None;
     let mut config_origin = None;
     let mut config =
-        PathBuf::from(marketforge_engine::shared::historical::config::DEFAULT_MERGE_CONFIG);
+        PathBuf::from(finthesis_engine::shared::historical::config::DEFAULT_MERGE_CONFIG);
     #[cfg(feature = "monitor-tui")]
     let mut tui = false;
 
@@ -49,12 +49,12 @@ fn parse_args() -> Result<CliArgs, String> {
                 }
                 println!(
                     "{}",
-                    marketforge_engine::shared::historical::config::merge_runtime_schema()
+                    finthesis_engine::shared::historical::config::merge_runtime_schema()
                 );
                 std::process::exit(0);
             }
             "--runtime-settings" => {
-                use marketforge_engine::shared::historical::config::load_merge_runtime_settings;
+                use finthesis_engine::shared::historical::config::load_merge_runtime_settings;
                 if job.is_some() || args.len() != 1 {
                     return Err(
                         "--runtime-settings requires exactly one runtime TOML path".to_owned()
@@ -71,7 +71,7 @@ fn parse_args() -> Result<CliArgs, String> {
                 std::process::exit(0);
             }
             "--validate-dataset" => {
-                use marketforge_engine::historical::merge::validate_committed_merge;
+                use finthesis_engine::historical::merge::validate_committed_merge;
                 if job.is_some() || args.len() != 1 {
                     return Err("--validate-dataset requires exactly one directory".to_owned());
                 }
@@ -119,7 +119,7 @@ fn parse_args() -> Result<CliArgs, String> {
 
             "--help" | "-h" => {
                 println!(
-                    "Usage: marketforge-merge [--validate-job <PATH> | --validate-dataset <DIR> | --runtime-settings <PATH> | --runtime-schema] or \
+                    "Usage: finthesis-merge [--validate-job <PATH> | --validate-dataset <DIR> | --runtime-settings <PATH> | --runtime-schema] or \
                      --job <PATH> \
                      [--project-root <PATH>] [--config <PATH>] [--config-origin <PATH>] [--result-file <PATH>] [--tui]"
                 );
@@ -204,7 +204,7 @@ struct MergeCliResult {
 fn run(args: CliArgs) -> Result<serde_json::Value, String> {
     let invocation = env::current_dir().map_err(|error| error.to_string())?;
     let project_root =
-        marketforge_engine::shared::workspace::resolve(args.project_root.as_deref(), &invocation)
+        finthesis_engine::shared::workspace::resolve(args.project_root.as_deref(), &invocation)
             .map_err(|error| format!("invalid project root: {error}"))?;
 
     let job_path = if args.job.is_absolute() {
@@ -213,9 +213,7 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
         project_root.join(args.job)
     };
 
-    use marketforge_engine::shared::historical::config::{
-        load_merge_runtime_settings, resolve_path,
-    };
+    use finthesis_engine::shared::historical::config::{load_merge_runtime_settings, resolve_path};
     let document = load_merge_job(&job_path).map_err(|error| error.to_string())?;
     let config = resolve_path(&project_root, &args.config);
     let runtime =
@@ -224,16 +222,14 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
         .with_runtime(runtime)
         .map_err(|error| error.to_string())?;
     if args.validate {
-        use marketforge_engine::historical::merge::{
-            MergeCommitPaths, resolve_ranked_merge_streams,
-        };
+        use finthesis_engine::historical::merge::{MergeCommitPaths, resolve_ranked_merge_streams};
         let resolved = resolve_merge_inputs(&job, &project_root).map_err(|e| e.to_string())?;
         resolve_ranked_merge_streams(&resolved, &project_root, job.submission.as_ref())
             .map_err(|e| e.to_string())?;
         if job.timeline_ordering()
-            == marketforge_engine::historical::job::MergeTimelineOrdering::Causal
+            == finthesis_engine::historical::job::MergeTimelineOrdering::Causal
         {
-            marketforge_engine::historical::merge::validate_causal_depth_selection(&resolved)
+            finthesis_engine::historical::merge::validate_causal_depth_selection(&resolved)
                 .map_err(|error| error.to_string())?;
         }
         let output = MergeCommitPaths::new(&job.output.dataset_path, job.job_id)
@@ -259,13 +255,13 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
     }
     #[cfg(feature = "monitor-tui")]
     if args.tui {
-        use marketforge_engine::tui::merging::MergeTuiPaths;
+        use finthesis_engine::tui::merging::MergeTuiPaths;
         let managed = args.config_origin.is_some();
         let origin = args
             .config_origin
             .as_ref()
             .map_or_else(|| config.clone(), |path| resolve_path(&project_root, path));
-        let checksum = marketforge_engine::historical::normalize::manifest::file_sha256(&config)
+        let checksum = finthesis_engine::historical::normalize::manifest::file_sha256(&config)
             .map_err(|error| format!("could not fingerprint {}: {error}", config.display()))?;
         let report = args
             .result_file
@@ -312,7 +308,7 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
     }
     println!();
     println!("{}", "=".repeat(80));
-    println!("MARKETFORGE — PARALLEL MERGE");
+    println!("FINTHESIS — PARALLEL MERGE");
     println!("{}", "=".repeat(80));
 
     println!("Job ID          : {}", job.job_id);
@@ -324,8 +320,7 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
     println!("Workers         : {}", job.resources.workers);
 
     println!("Timeline order  : {:?}", job.timeline_ordering());
-    if job.timeline_ordering() == marketforge_engine::historical::job::MergeTimelineOrdering::Causal
-    {
+    if job.timeline_ordering() == finthesis_engine::historical::job::MergeTimelineOrdering::Causal {
         println!(
             "Logical merge   : forward replay, followed by sequence-partitioned materialization"
         );
@@ -358,7 +353,7 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
     // -------------------------------------------------------------------------
     let merged =
         execute_unified_merge_job(&job, &project_root).map_err(|error| error.to_string())?;
-    use marketforge_engine::historical::merge::UnifiedMergeMode;
+    use finthesis_engine::historical::merge::UnifiedMergeMode;
     let result = MergeCliResult {
         job_id: merged.job_id,
         mode: match merged.mode {
@@ -396,7 +391,7 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
 
     println!();
     println!("{}", "=".repeat(80));
-    println!("MARKETFORGE — MERGE SUMMARY");
+    println!("FINTHESIS — MERGE SUMMARY");
     println!("{}", "=".repeat(80));
 
     println!("Job ID          : {}", result.job_id);

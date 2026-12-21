@@ -4,7 +4,7 @@ use crate::{
     shared::domain::book::{BookChange, BookLevel, BookStore},
     shared::domain::canonical::BookSide,
     shared::domain::instrument::InstrumentSpec,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::QuantityEncoding,
     shared::normalization::normalize_quantity,
     shared::validation::IntegrityCategory,
@@ -141,8 +141,8 @@ pub(super) fn apply_relative_update_observed(
     result
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::RecordIntegrity {
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     }

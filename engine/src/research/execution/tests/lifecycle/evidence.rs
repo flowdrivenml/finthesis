@@ -309,7 +309,7 @@ fn bounded_delivery_orders_after_partial_fill() {
 }
 
 fn sweep(scenario: Scenario, cases: &[Amendments<'_>]) {
-    let extended = std::env::var_os("MARKETFORGE_G04_EXTENDED").is_some();
+    let extended = std::env::var_os("FINTHESIS_G04_EXTENDED").is_some();
     let maximum = if extended { 6 } else { 4 };
     let mut discrepancies = Vec::new();
     for &terms in cases {

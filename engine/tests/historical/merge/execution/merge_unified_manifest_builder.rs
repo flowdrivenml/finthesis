@@ -9,27 +9,26 @@ use std::{
 };
 
 use {
-    marketforge_engine::historical::job::MergeJob,
-    marketforge_engine::historical::job::MergeOperation,
-    marketforge_engine::historical::job::MergeOutput,
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::job::MergePartitioning,
-    marketforge_engine::historical::job::MergeResources,
-    marketforge_engine::historical::job::MergeTimeRange,
-    marketforge_engine::historical::merge::MergeInputDataset,
-    marketforge_engine::historical::merge::MergePartition,
-    marketforge_engine::historical::merge::UnifiedMergeMode,
-    marketforge_engine::historical::merge::UnifiedMergeStream,
-    marketforge_engine::historical::merge::UnifiedMergeStreamKind,
-    marketforge_engine::historical::merge::ValidatedMergeOutput,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::build_trade_inventory,
-    marketforge_engine::historical::merge::build_unified_merge_manifest,
-    marketforge_engine::historical::merge::depth_task_intervals,
-    marketforge_engine::historical::merge::execute_unified_partitions_parallel,
-    marketforge_engine::historical::merge::plan_unified_partition_inputs,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::trade_task_intervals,
+    finthesis_engine::historical::job::MergeJob, finthesis_engine::historical::job::MergeOperation,
+    finthesis_engine::historical::job::MergeOutput,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::job::MergePartitioning,
+    finthesis_engine::historical::job::MergeResources,
+    finthesis_engine::historical::job::MergeTimeRange,
+    finthesis_engine::historical::merge::MergeInputDataset,
+    finthesis_engine::historical::merge::MergePartition,
+    finthesis_engine::historical::merge::UnifiedMergeMode,
+    finthesis_engine::historical::merge::UnifiedMergeStream,
+    finthesis_engine::historical::merge::UnifiedMergeStreamKind,
+    finthesis_engine::historical::merge::ValidatedMergeOutput,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::build_trade_inventory,
+    finthesis_engine::historical::merge::build_unified_merge_manifest,
+    finthesis_engine::historical::merge::depth_task_intervals,
+    finthesis_engine::historical::merge::execute_unified_partitions_parallel,
+    finthesis_engine::historical::merge::plan_unified_partition_inputs,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::trade_task_intervals,
 };
 
 // -----------------------------------------------------------------------------
@@ -46,7 +45,7 @@ impl TestDirectory {
             .as_nanos();
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-unified-manifest-{}-{timestamp}",
+            "finthesis-unified-manifest-{}-{timestamp}",
             std::process::id()
         ));
 
@@ -312,7 +311,7 @@ fn run_manifest_test(trade_ids: &[u64], depth_ids: &[u64]) {
 
     assert_eq!(manifest.mode, expected_mode);
 
-    println!("\nMARKETFORGE — UNIFIED MANIFEST BUILDER");
+    println!("\nFINTHESIS — UNIFIED MANIFEST BUILDER");
     println!("{}", "=".repeat(80));
     println!("Mode         : {:?}", manifest.mode);
     println!("Streams      : {}", manifest.streams.len());

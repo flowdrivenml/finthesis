@@ -4,9 +4,7 @@ use std::{collections::BTreeSet, fs};
 
 use crate::support::{fixtures::workload, runtime::TestRun};
 
-use marketforge_engine::historical::{
-    job::ContentType, normalize::manifest::inspect_parquet_files,
-};
+use finthesis_engine::historical::{job::ContentType, normalize::manifest::inspect_parquet_files};
 
 #[test]
 fn discovers_parquet_files_from_multiple_tasks() {
@@ -80,7 +78,7 @@ fn discovers_parquet_files_from_multiple_tasks() {
 
     run.owned(&output).expect("validate staging ownership");
 
-    let results = marketforge_engine::historical::normalize::session::execute_session_tasks(
+    let results = finthesis_engine::historical::normalize::session::execute_session_tasks(
         &resolved.jobs,
         &config,
     )

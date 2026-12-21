@@ -10,8 +10,8 @@ use std::{
 };
 
 use {
-    marketforge_engine::historical::normalize::scheduler::execute_parallel,
-    marketforge_engine::shared::error::MarketForgeError,
+    finthesis_engine::historical::normalize::scheduler::execute_parallel,
+    finthesis_engine::shared::error::FinThesisError,
 };
 
 #[test]
@@ -64,7 +64,7 @@ fn respects_worker_limit() {
 fn preserves_individual_task_errors() {
     let results = execute_parallel(vec![0, 1, 2, 3], 2, |task| {
         if task == 2 {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "synthetic task failure".to_owned(),
             ));
         }

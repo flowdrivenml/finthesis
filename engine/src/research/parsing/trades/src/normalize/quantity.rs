@@ -136,14 +136,14 @@ pub struct Destination<D>(pub Denomination, pub D);
 impl<D: Field> Targets for Destination<D> {
     type Output = D::Output;
     fn requires_price(self, i: Instrument<'_>) -> bool {
-        marketforge_conversion::requires_price(i.native, self.0, i.contract)
+        finthesis_conversion::requires_price(i.native, self.0, i.contract)
     }
     fn validate(self, i: Instrument<'_>) -> Result<()> {
-        marketforge_conversion::validate(i.native, self.0, i.contract)
+        finthesis_conversion::validate(i.native, self.0, i.contract)
             .map_err(|_| Error::Field("quantity units"))
     }
     fn read(self, i: Instrument<'_>, price: Option<Decimal>, q: Decimal) -> Result<Self::Output> {
-        let token = marketforge_conversion::convert(q, i.native, self.0, price, i.contract)
+        let token = finthesis_conversion::convert(q, i.native, self.0, price, i.contract)
             .map_err(|_| Error::Field("inexact or overflowing quantity conversion"))?;
         self.1
             .decode_text(token.as_bytes())

@@ -8,7 +8,7 @@ use {
     crate::historical::convert::ConversionDecimal, crate::historical::convert::ConversionPlan,
     crate::historical::convert::reference::ReferenceKey,
     crate::historical::convert::reference::ReferenceObservation,
-    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::MarketForgeError,
+    crate::historical::merge::PhysicalMergeManifest, crate::shared::error::FinThesisError,
     crate::shared::error::Result,
 };
 use {
@@ -221,8 +221,8 @@ fn column<'a, T: Array + 'static>(
         .ok_or_else(|| invalid_error(format!("missing or invalid prepass column: {name}")))
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

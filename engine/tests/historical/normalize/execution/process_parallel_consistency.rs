@@ -6,10 +6,10 @@ use std::{
 };
 
 use {
-    marketforge_engine::historical::normalize::ProcessingStatus,
-    marketforge_engine::historical::normalize::execute_processing_job,
-    marketforge_engine::historical::normalize::manifest::DatasetManifest,
-    marketforge_engine::historical::normalize::manifest::inspect_parquet_files,
+    finthesis_engine::historical::normalize::ProcessingStatus,
+    finthesis_engine::historical::normalize::execute_processing_job,
+    finthesis_engine::historical::normalize::manifest::DatasetManifest,
+    finthesis_engine::historical::normalize::manifest::inspect_parquet_files,
 };
 
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
@@ -72,9 +72,9 @@ fn canonical_fingerprint(dataset: &Path) -> (String, u64) {
 // Tests
 // -----------------------------------------------------------------------------
 
-fn parallel_fixture() -> marketforge_engine::historical::config::PreparedBatch {
+fn parallel_fixture() -> finthesis_engine::historical::config::PreparedBatch {
     use crate::support::fixtures::workload;
-    use marketforge_engine::historical::job::ContentType;
+    use finthesis_engine::historical::job::ContentType;
     use std::collections::BTreeSet;
 
     let mut batch = workload().expect("authoritative normalization fixture");
@@ -137,7 +137,7 @@ fn parallel_fixture() -> marketforge_engine::historical::config::PreparedBatch {
 }
 
 fn execute_selected(
-    batch: &marketforge_engine::historical::config::PreparedBatch,
+    batch: &finthesis_engine::historical::config::PreparedBatch,
     workers: usize,
     run: &mut crate::support::runtime::TestRun,
 ) -> (DatasetManifest, PathBuf) {
@@ -178,7 +178,7 @@ fn execute_selected(
 }
 
 fn verify_parallel_consistency(
-    batch: marketforge_engine::historical::config::PreparedBatch,
+    batch: finthesis_engine::historical::config::PreparedBatch,
     name: &str,
     workers: usize,
 ) {
@@ -251,11 +251,11 @@ fn single_and_parallel_workers_produce_identical_results() {
 fn large_parallel_consistency() {
     let mut batch = crate::support::fixtures::workload().expect("authoritative prepared batch");
     batch.jobs.retain_mut(|job| {
-        if job.output.content_type != marketforge_engine::historical::job::ContentType::Trades {
+        if job.output.content_type != finthesis_engine::historical::job::ContentType::Trades {
             return false;
         }
         job.tasks.retain(|task| {
-            task.exchange == marketforge_engine::shared::domain::canonical::Exchange::Bitget
+            task.exchange == finthesis_engine::shared::domain::canonical::Exchange::Bitget
         });
         !job.tasks.is_empty()
     });

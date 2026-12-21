@@ -2,7 +2,7 @@
 
 use arrow_array::{Array, BooleanArray, Decimal256Array, Int64Array, StringArray, UInt64Array};
 
-use marketforge_engine::{
+use finthesis_engine::{
     shared::domain::canonical::{EventEnvelope, Exchange, Trade, TradeSide},
     shared::persistence::parquet::{TradeBatchBuilder, decimal_to_i256, trade_schema},
 };

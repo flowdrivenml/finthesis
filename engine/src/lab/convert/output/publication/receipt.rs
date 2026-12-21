@@ -11,7 +11,7 @@ use std::{
 };
 use {
     crate::historical::convert::execution::PhysicalConversionMetrics,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
 };
 
 pub const CONVERSION_RECEIPT_FILENAME: &str = "execution.json";
@@ -323,8 +323,8 @@ impl ConversionExecutionReceipt {
     }
 }
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

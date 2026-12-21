@@ -62,7 +62,7 @@ pub fn execute_conversion_with_tui(
     start
         .send(())
         .map_err(|_| io::Error::other("conversion worker disconnected before startup"))?;
-    let hold = std::env::var_os("MARKETFORGE_TUI_HOLD").is_some();
+    let hold = std::env::var_os("FINTHESIS_TUI_HOLD").is_some();
 
     loop {
         if TerminalGuard::interrupted_by_panic() {

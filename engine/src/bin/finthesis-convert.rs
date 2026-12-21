@@ -1,11 +1,11 @@
-use marketforge_engine::historical::convert::execution::execute_parallel_combined_conversion_with_progress;
-use marketforge_engine::historical::convert::execution::execute_parallel_conversion_with_progress;
-use marketforge_engine::historical::convert::execution::execute_parallel_depth_conversion_with_progress;
-use marketforge_engine::historical::convert::output::{
+use finthesis_engine::historical::convert::execution::execute_parallel_combined_conversion_with_progress;
+use finthesis_engine::historical::convert::execution::execute_parallel_conversion_with_progress;
+use finthesis_engine::historical::convert::execution::execute_parallel_depth_conversion_with_progress;
+use finthesis_engine::historical::convert::output::{
     publish_combined_conversion_with_progress, publish_conversion_with_progress,
     publish_depth_conversion_with_progress,
 };
-use marketforge_engine::historical::convert::progress::{
+use finthesis_engine::historical::convert::progress::{
     ConversionOutcome, ConversionPhase, ConversionProgressReporter,
 };
 use std::cell::Cell;
@@ -17,23 +17,23 @@ use std::{
     time::Instant,
 };
 use {
-    marketforge_engine::historical::convert::execution::CombinedReferenceSelection,
-    marketforge_engine::historical::convert::execution::PhysicalConversionMetrics,
-    marketforge_engine::historical::convert::execution::build_combined_reference_checkpoints_with_progress,
-    marketforge_engine::historical::convert::execution::build_conversion_checkpoints_with_progress,
-    marketforge_engine::historical::convert::execution::build_conversion_partition_plan,
-    marketforge_engine::historical::convert::execution::build_conversion_partition_plan_with_count,
-    marketforge_engine::historical::convert::execution::build_depth_reference_checkpoints_with_progress,
-    marketforge_engine::historical::convert::execution::materialize_depth_conversion_with_progress,
-    marketforge_engine::historical::convert::execution::materialize_trade_conversion_with_progress,
-    marketforge_engine::historical::convert::output::ConversionExecutionReceipt,
-    marketforge_engine::historical::convert::output::ConversionPublication,
-    marketforge_engine::historical::convert::{PreparedConversion, prepare_conversion_execution},
-    marketforge_engine::historical::job::ConvertJob,
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::job::load_convert_job,
-    marketforge_engine::historical::merge::PhysicalMergeManifest,
-    marketforge_engine::historical::merge::UnifiedMergeMode,
+    finthesis_engine::historical::convert::execution::CombinedReferenceSelection,
+    finthesis_engine::historical::convert::execution::PhysicalConversionMetrics,
+    finthesis_engine::historical::convert::execution::build_combined_reference_checkpoints_with_progress,
+    finthesis_engine::historical::convert::execution::build_conversion_checkpoints_with_progress,
+    finthesis_engine::historical::convert::execution::build_conversion_partition_plan,
+    finthesis_engine::historical::convert::execution::build_conversion_partition_plan_with_count,
+    finthesis_engine::historical::convert::execution::build_depth_reference_checkpoints_with_progress,
+    finthesis_engine::historical::convert::execution::materialize_depth_conversion_with_progress,
+    finthesis_engine::historical::convert::execution::materialize_trade_conversion_with_progress,
+    finthesis_engine::historical::convert::output::ConversionExecutionReceipt,
+    finthesis_engine::historical::convert::output::ConversionPublication,
+    finthesis_engine::historical::convert::{PreparedConversion, prepare_conversion_execution},
+    finthesis_engine::historical::job::ConvertJob,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::job::load_convert_job,
+    finthesis_engine::historical::merge::PhysicalMergeManifest,
+    finthesis_engine::historical::merge::UnifiedMergeMode,
 };
 
 thread_local! {
@@ -122,7 +122,7 @@ fn resolve_runtime(args: &Args, job: &ConvertJob) -> Result<ConversionRuntime, S
 // -----------------------------------------------------------------------------
 
 fn inspect_runtime(path: &Path) -> Result<(), String> {
-    use marketforge_engine::shared::historical::config::{
+    use finthesis_engine::shared::historical::config::{
         ConversionRuntimeSettings, load_conversion_runtime_settings,
     };
     let root = std::env::current_dir().map_err(|e| e.to_string())?;
@@ -149,7 +149,7 @@ fn main() {
         }
         println!(
             "{}",
-            marketforge_engine::shared::historical::config::conversion_runtime_schema()
+            finthesis_engine::shared::historical::config::conversion_runtime_schema()
         );
         return;
     }
@@ -310,7 +310,7 @@ fn execute_conversion_with_progress(
                 && reporter.is_enabled()
                 && let Ok(receipt) = ConversionExecutionReceipt::load(&job.output.dataset_path)
             {
-                reporter.emit(marketforge_engine::historical::convert::progress::ConversionProgressEvent::PublishedReceipt(receipt));
+                reporter.emit(finthesis_engine::historical::convert::progress::ConversionProgressEvent::PublishedReceipt(receipt));
             }
         }
         Ok(())
@@ -352,7 +352,7 @@ fn run() -> Result<(), String> {
     }
     conversion_println!();
     conversion_println!("{}", "=".repeat(80));
-    conversion_println!("MARKETFORGE — PHYSICAL CONVERSION");
+    conversion_println!("FINTHESIS — PHYSICAL CONVERSION");
     conversion_println!("{}", "=".repeat(80));
 
     conversion_println!("Job             : {}", job_path.display());
@@ -389,7 +389,7 @@ fn run_conversion_tui(
 ) -> Result<(), String> {
     use std::sync::mpsc;
 
-    use marketforge_engine::tui::conversion::ConversionDashboardContext;
+    use finthesis_engine::tui::conversion::ConversionDashboardContext;
     let (sender, receiver) = mpsc::channel();
     let reporter = ConversionProgressReporter::new(sender);
     let progress_state = reporter.state();
@@ -479,7 +479,7 @@ fn run_conversion_tui(
             execute_conversion_with_progress(&job, &staging, &runtime, mode, &reporter, None)
         },
         |start| {
-            marketforge_engine::tui::conversion::execute_conversion_with_tui(
+            finthesis_engine::tui::conversion::execute_conversion_with_tui(
                 receiver,
                 progress_state.clone(),
                 context,
@@ -528,7 +528,7 @@ fn print_dashboard_summary(
     outcome: ConversionOutcome,
     directory: &Path,
     start: Instant,
-    progress: &marketforge_engine::historical::convert::progress::ConversionProgressState,
+    progress: &finthesis_engine::historical::convert::progress::ConversionProgressState,
 ) {
     println!(
         "{} · {:.2}s",
@@ -555,7 +555,7 @@ fn print_dashboard_summary(
     }
     let snapshots = progress.snapshots();
     if let Some(total) =
-        marketforge_engine::historical::convert::progress::ConversionProgress::checked_sum(
+        finthesis_engine::historical::convert::progress::ConversionProgress::checked_sum(
             snapshots.values(),
         )
         && total.failures.iter().any(|&count| count > 0)
@@ -579,7 +579,7 @@ fn print_dashboard_summary(
 
 #[cfg(feature = "monitor-tui")]
 fn join_dashboard_execution(
-    progress: &marketforge_engine::historical::convert::progress::ConversionProgressState,
+    progress: &finthesis_engine::historical::convert::progress::ConversionProgressState,
     work: impl FnOnce() -> Result<(), String> + Send,
     dashboard: impl FnOnce(std::sync::mpsc::Sender<()>) -> std::io::Result<()>,
 ) -> (Result<(), String>, std::io::Result<()>) {
@@ -1041,9 +1041,9 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
 
             "--help" | "-h" => {
                 conversion_println!(
-                    "Usage: marketforge-convert --job PATH \
+                    "Usage: finthesis-convert --job PATH \
                      [--validate | --materialize | --publish | --run] \
-                     [--workers N] [--tui] [--managed-output] [--validation-plan PATH]\n       marketforge-convert --runtime-settings PATH | --runtime-schema"
+                     [--workers N] [--tui] [--managed-output] [--validation-plan PATH]\n       finthesis-convert --runtime-settings PATH | --runtime-schema"
                 );
 
                 std::process::exit(0);
@@ -1297,7 +1297,7 @@ mod tests {
 
     #[test]
     fn cli_reports_materialization_once_for_each_mode_and_worker_count() {
-        use marketforge_engine::historical::convert::progress::ConversionProgressEvent as Event;
+        use finthesis_engine::historical::convert::progress::ConversionProgressEvent as Event;
         use std::sync::mpsc;
 
         for mode in [

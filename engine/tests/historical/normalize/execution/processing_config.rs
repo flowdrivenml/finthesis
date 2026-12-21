@@ -1,8 +1,8 @@
 #![cfg(feature = "historical")]
 
-use marketforge_engine::historical::normalize::validate_integrity_policy;
+use finthesis_engine::historical::normalize::validate_integrity_policy;
 
-fn load_config() -> marketforge_engine::historical::normalize::ProcessingConfig {
+fn load_config() -> finthesis_engine::historical::normalize::ProcessingConfig {
     crate::support::migration::threshold_fixture()
 }
 
@@ -75,7 +75,7 @@ fn accepts_legacy_integrity_rules() {
     }
     "#;
 
-    let rule: marketforge_engine::historical::job::IntegrityRule =
+    let rule: finthesis_engine::historical::job::IntegrityRule =
         serde_json::from_str(json).unwrap();
 
     assert_eq!(rule.max_count, Some(0));
@@ -102,7 +102,7 @@ fn legacy_standard_profile_is_accepted() {
 
     value["profile"] = serde_json::json!("standard");
 
-    let policy: marketforge_engine::historical::job::IntegrityPolicy =
+    let policy: finthesis_engine::historical::job::IntegrityPolicy =
         serde_json::from_value(value).unwrap();
 
     assert!(policy.enabled);
@@ -120,7 +120,7 @@ fn legacy_strict_profile_is_accepted() {
 
     value["profile"] = serde_json::json!("strict");
 
-    let policy: marketforge_engine::historical::job::IntegrityPolicy =
+    let policy: finthesis_engine::historical::job::IntegrityPolicy =
         serde_json::from_value(value).unwrap();
 
     assert!(policy.enabled);

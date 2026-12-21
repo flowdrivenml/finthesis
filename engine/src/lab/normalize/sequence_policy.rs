@@ -1,7 +1,7 @@
 use crate::{
     historical::job::WorkTask,
     shared::domain::book::SequencePolicy,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::TargetSchema,
 };
 
@@ -22,14 +22,14 @@ pub fn resolve_sequence_policy(task: &WorkTask) -> Result<SequencePolicy> {
 
     for normalization in &task.normalizations {
         if normalization.target_schema != TargetSchema::Depth {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "task {} contains non-depth normalization",
                 task.task_id.0,
             )));
         }
 
         let rules = normalization.rules.as_object().ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "task {} depth normalization rules must be an object",
                 task.task_id.0,
             ))
@@ -49,7 +49,7 @@ pub fn resolve_sequence_policy(task: &WorkTask) -> Result<SequencePolicy> {
             (true, true) => SequencePolicy::Ranged,
 
             (false, true) => {
-                return Err(MarketForgeError::InvalidConfiguration(format!(
+                return Err(FinThesisError::InvalidConfiguration(format!(
                     "task {} declares sequence_count without sequence_start",
                     task.task_id.0,
                 )));
@@ -59,7 +59,7 @@ pub fn resolve_sequence_policy(task: &WorkTask) -> Result<SequencePolicy> {
         if let Some(previous) = resolved
             && previous != policy
         {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "task {} contains conflicting depth sequence policies",
                 task.task_id.0,
             )));
@@ -69,7 +69,7 @@ pub fn resolve_sequence_policy(task: &WorkTask) -> Result<SequencePolicy> {
     }
 
     resolved.ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "task {} has no depth normalization",
             task.task_id.0,
         ))

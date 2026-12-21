@@ -10,7 +10,7 @@ use super::{
 use crate::{
     historical::job::{IntegrityPolicy, WorkTask},
     shared::domain::book::SequencePolicy,
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::TargetSchema,
     shared::persistence::config::ParquetResourceConfig,
 };
@@ -24,7 +24,7 @@ pub struct TradeTaskExecution {
     pub task_id: u64,
     pub output_path: PathBuf,
     pub metrics: TaskMetrics,
-    pub error: Option<MarketForgeError>,
+    pub error: Option<FinThesisError>,
 }
 
 impl TradeTaskExecution {
@@ -45,7 +45,7 @@ pub struct TaskExecution {
 
     pub metrics: TaskMetrics,
 
-    pub error: Option<MarketForgeError>,
+    pub error: Option<FinThesisError>,
 }
 
 impl TaskExecution {
@@ -177,7 +177,7 @@ fn execute_trade_task_inner_with_progress(
     writer.finish()?;
 
     if writer.is_failed() || !writer.is_finished() {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "task Parquet writer did not finalize successfully".to_owned(),
         ));
     }
@@ -185,7 +185,7 @@ fn execute_trade_task_inner_with_progress(
     let writer_metrics = writer.metrics();
 
     if writer_metrics.trades_written != metrics.counters.events_written {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "task {} trade count mismatch: metrics={}, writer={}",
             task.task_id.0, metrics.counters.events_written, writer_metrics.trades_written,
         )));
@@ -267,7 +267,7 @@ fn execute_depth_task_inner_with_progress(
     writer.finish()?;
 
     if writer.is_failed() || !writer.is_finished() {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "depth Parquet writer did not finalize successfully".to_owned(),
         ));
     }
@@ -275,7 +275,7 @@ fn execute_depth_task_inner_with_progress(
     let writer_metrics = writer.metrics();
 
     if writer_metrics.levels_written != metrics.counters.events_written {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "task {} depth level count mismatch: metrics={}, writer={}",
             task.task_id.0, metrics.counters.events_written, writer_metrics.levels_written,
         )));
@@ -302,7 +302,7 @@ pub fn execute_task_with_progress(
         task_id: task.task_id.0,
         output_paths: Vec::new(),
         metrics: TaskMetrics::default(),
-        error: Some(MarketForgeError::InvalidConfiguration(message)),
+        error: Some(FinThesisError::InvalidConfiguration(message)),
     };
 
     if task.normalizations.is_empty() {
@@ -381,7 +381,7 @@ fn execute_trade_task_inner(
     writer.finish()?;
 
     if writer.is_failed() || !writer.is_finished() {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "task Parquet writer did not finalize successfully".to_owned(),
         ));
     }
@@ -389,7 +389,7 @@ fn execute_trade_task_inner(
     let writer_metrics = writer.metrics();
 
     if writer_metrics.trades_written != metrics.counters.events_written {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "task {} trade count mismatch: metrics={}, writer={}",
             task.task_id.0, metrics.counters.events_written, writer_metrics.trades_written,
         )));
@@ -484,7 +484,7 @@ fn execute_depth_task_inner(
     writer.finish()?;
 
     if writer.is_failed() || !writer.is_finished() {
-        return Err(MarketForgeError::InvalidConfiguration(
+        return Err(FinThesisError::InvalidConfiguration(
             "depth Parquet writer did not finalize successfully".to_owned(),
         ));
     }
@@ -496,7 +496,7 @@ fn execute_depth_task_inner(
     let writer_metrics = writer.metrics();
 
     if writer_metrics.levels_written != metrics.counters.events_written {
-        return Err(MarketForgeError::InvalidConfiguration(format!(
+        return Err(FinThesisError::InvalidConfiguration(format!(
             "task {} depth level count mismatch: metrics={}, writer={}",
             task.task_id.0, metrics.counters.events_written, writer_metrics.levels_written,
         )));
@@ -521,7 +521,7 @@ pub fn execute_task(task: &WorkTask, config: &ProcessingConfig, staging: &Path) 
         task_id: task.task_id.0,
         output_paths: Vec::new(),
         metrics: TaskMetrics::default(),
-        error: Some(MarketForgeError::InvalidConfiguration(message)),
+        error: Some(FinThesisError::InvalidConfiguration(message)),
     };
 
     // -------------------------------------------------------------------------

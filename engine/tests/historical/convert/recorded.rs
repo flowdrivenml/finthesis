@@ -4,7 +4,7 @@ mod conversion_fixture;
 
 use std::{env, fs, path::PathBuf, process::Command};
 
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     convert::output::ConversionManifest,
     job::{ConvertJob, MergeTimelineOrdering},
     merge::UnifiedMergeMode,
@@ -12,14 +12,14 @@ use marketforge_engine::historical::{
 
 fn recorded_input() -> (
     ConvertJob,
-    marketforge_engine::historical::convert::PreparedConversion,
+    finthesis_engine::historical::convert::PreparedConversion,
 ) {
     let mut job = conversion_fixture::canonical_job();
-    if let Some(path) = env::var_os("MARKETFORGE_RECORDED_CONVERT_INPUT") {
+    if let Some(path) = env::var_os("FINTHESIS_RECORDED_CONVERT_INPUT") {
         job.input_merge = PathBuf::from(path);
     }
-    let prepared = marketforge_engine::historical::convert::prepare_conversion_execution(&job)
-        .expect("Supply the complete committed merge 2079541492669036539 or set MARKETFORGE_RECORDED_CONVERT_INPUT to its absolute location");
+    let prepared = finthesis_engine::historical::convert::prepare_conversion_execution(&job)
+        .expect("Supply the complete committed merge 2079541492669036539 or set FINTHESIS_RECORDED_CONVERT_INPUT to its absolute location");
     let source = &prepared.source;
     assert_eq!(source.job_id, 2079541492669036539);
     assert_eq!(source.mode, UnifiedMergeMode::Combined);
@@ -43,7 +43,7 @@ fn recorded_input() -> (
 
 #[test]
 fn validates_canonical_recorded_prefix_with_causal_prehistory() {
-    use marketforge_engine::historical::convert::execution::materialize_combined_conversion;
+    use finthesis_engine::historical::convert::execution::materialize_combined_conversion;
 
     let started = std::time::Instant::now();
     let (mut job, prepared) = recorded_input();
@@ -57,7 +57,7 @@ fn validates_canonical_recorded_prefix_with_causal_prehistory() {
     let temp = tempfile::tempdir().unwrap();
     job.output.dataset_path = temp.path().join("converted");
     let staging = temp.path().join("prefix");
-    let parquet = marketforge_engine::historical::job::MergeParquetConfig {
+    let parquet = finthesis_engine::historical::job::MergeParquetConfig {
         row_group_target_mb: 4,
         file_target_mb: 16,
         compression_level: 1,
@@ -79,8 +79,8 @@ fn validates_canonical_recorded_prefix_with_causal_prehistory() {
     let mut streams = BTreeMap::new();
     let mut routes = BTreeSet::new();
     let mut reconstruction = 0;
-    for path in marketforge_engine::historical::convert::output::discover_conversion_files(&staging)
-        .unwrap()
+    for path in
+        finthesis_engine::historical::convert::output::discover_conversion_files(&staging).unwrap()
     {
         let batches = ParquetRecordBatchReaderBuilder::try_new(fs::File::open(path).unwrap())
             .unwrap()
@@ -155,7 +155,7 @@ fn publishes_canonical_recorded_conversion() {
     job.output.dataset_path = temp.path().join("converted");
     let derived_path = temp.path().join("job.json");
     serde_json::to_writer(fs::File::create(&derived_path).unwrap(), &job).unwrap();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_marketforge-convert"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_finthesis-convert"));
     command.arg("--job").arg(derived_path).arg("--run");
     assert!(
         command.status().unwrap().success(),

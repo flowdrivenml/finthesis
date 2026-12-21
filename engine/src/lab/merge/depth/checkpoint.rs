@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use crate::historical::merge::depth::inventory::DepthTaskInventory;
 
@@ -115,7 +115,7 @@ pub fn select_merge_checkpoints(
 
     for &dataset_id in dataset_ids {
         let checkpoint = selected.remove(&dataset_id).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "dataset {dataset_id}: no reconstruction checkpoint at or before timestamp {timestamp_ns}"
             ))
         })?;
@@ -131,7 +131,7 @@ pub fn select_merge_checkpoints(
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 
 pub fn resolve_initial_checkpoints(
@@ -172,7 +172,7 @@ pub fn resolve_initial_checkpoints(
             .min_by_key(|checkpoint| checkpoint.timestamp_ns);
 
         let checkpoint = inside.ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(format!(
+            FinThesisError::InvalidConfiguration(format!(
                 "dataset {dataset_id}: no usable reconstruction checkpoint \
                  before or inside requested interval"
             ))

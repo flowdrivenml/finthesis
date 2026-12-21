@@ -1,10 +1,10 @@
 #![cfg(feature = "historical")]
 
 use {
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::plan_merge_partitions,
-    marketforge_engine::historical::merge::plan_partition_inputs,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::plan_merge_partitions,
+    finthesis_engine::historical::merge::plan_partition_inputs,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
 };
 
 #[test]
@@ -25,7 +25,7 @@ fn plans_generated_partition_inputs() {
 
     assert_eq!(plans.len(), 1);
 
-    println!("\nMARKETFORGE — PARTITION INPUT PLANNING");
+    println!("\nFINTHESIS — PARTITION INPUT PLANNING");
 
     for plan in &plans {
         println!(

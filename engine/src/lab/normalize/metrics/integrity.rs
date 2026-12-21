@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::validation::IntegrityCategory,
 };
 
@@ -36,7 +36,7 @@ impl IntegrityCounters {
         };
 
         *counter = counter.checked_add(1).ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration("integrity counter overflow".to_owned())
+            FinThesisError::InvalidConfiguration("integrity counter overflow".to_owned())
         })?;
 
         Ok(*counter)
@@ -55,7 +55,7 @@ impl IntegrityCounters {
         .into_iter()
         .try_fold(0u64, |total, count| {
             total.checked_add(count).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("integrity total overflow".to_owned())
+                FinThesisError::InvalidConfiguration("integrity total overflow".to_owned())
             })
         })
     }
@@ -66,7 +66,7 @@ impl IntegrityCounters {
         macro_rules! add {
             ($field:ident) => {
                 merged.$field = merged.$field.checked_add(other.$field).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(format!(
+                    FinThesisError::InvalidConfiguration(format!(
                         "integrity counter overflow: {}",
                         stringify!($field)
                     ))

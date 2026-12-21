@@ -1,6 +1,6 @@
 //! Opt-in complete prepared trade workload. Sources and counts are dynamic.
 use crate::support::{assertions, fixtures::workload, runtime::TestRun};
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     job::ContentType,
     normalize::{ProcessingStatus, session::execute_processing_session},
 };

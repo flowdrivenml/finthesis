@@ -8,7 +8,7 @@ use std::{
 use {
     crate::historical::job::MergeJob,
     crate::historical::normalize::scheduler::execute_parallel_budgeted,
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
     crate::shared::historical::budget::ResourceBudget,
 };
 use {
@@ -308,8 +308,8 @@ fn validate_results(results: &[MaterializationPartitionResult], causal: bool) ->
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

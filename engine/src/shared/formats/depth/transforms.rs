@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::{
     shared::domain::canonical::{Price, Quantity},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
     shared::normalization::TimestampEncoding,
     shared::normalization::parse_decimal,
     shared::validation::IntegrityCategory,
@@ -189,8 +189,8 @@ pub fn extract_optional_sequence(record: &Value, path: Option<&str>) -> Result<O
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::RecordIntegrity {
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::RecordIntegrity {
         category: IntegrityCategory::InvalidRecord,
         message: message.into(),
     }

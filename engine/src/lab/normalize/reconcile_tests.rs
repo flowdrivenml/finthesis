@@ -159,7 +159,7 @@ fn quota_rejects_before_growth_and_overflow_is_explicit() {
     let mut output = Vec::new();
     let result = quota.charge(1, "test queue").map(|()| output.push(1));
     assert!(
-        matches!(result,Err(MarketForgeError::ResourceLimit(ref e)) if e.permitted==3 && e.requested==4 && e.stage=="test queue")
+        matches!(result,Err(FinThesisError::ResourceLimit(ref e)) if e.permitted==3 && e.requested==4 && e.stage=="test queue")
     );
     assert!(output.is_empty());
     let quota = Quota::new(u64::MAX);

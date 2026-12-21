@@ -3,6 +3,7 @@ use super::{
     analysis::{self, GroupSummary, LoadedRun, Summary, median},
     statistics::Statistics,
 };
+use crate::historical::config::wire;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, path::PathBuf};
@@ -100,7 +101,7 @@ fn workload_key(run: &LoadedRun, prefer_hash: bool) -> Result<(String, bool, boo
                     Value::Null
                 }
             };
-            tasks.push(json!({"task_id":t.task_id,"stream_id":t.stream_id,"exchange":t.exchange,"instrument_id":t.instrument_id,"instrument":t.instrument,"symbol":t.symbol,"source":identity,"archive_member":t.archive_member,"ordering":t.source_ordering,"feed":t.raw_schema["marketforge_source"]["source_options"],"namespace":t.raw_schema["marketforge_source"]["instrument_namespace"],"source_rank":t.raw_schema["marketforge_source"]["stream_rank"]}));
+            tasks.push(json!({"task_id":t.task_id,"stream_id":t.stream_id,"exchange":t.exchange,"instrument_id":t.instrument_id,"instrument":t.instrument,"symbol":t.symbol,"source":identity,"archive_member":t.archive_member,"ordering":t.source_ordering,"feed":t.raw_schema[wire::SOURCE]["source_options"],"namespace":t.raw_schema[wire::SOURCE]["instrument_namespace"],"source_rank":t.raw_schema[wire::SOURCE]["stream_rank"]}));
         }
         tasks.sort_by_key(analysis::hash);
         jobs.push(json!({"content_type":job.output.content_type,"streams":job.streams,"ordering":job.ordering,"tasks":tasks}));
@@ -109,7 +110,7 @@ fn workload_key(run: &LoadedRun, prefer_hash: bool) -> Result<(String, bool, boo
     Ok((analysis::hash(&jobs), weak, missing))
 }
 fn profiles(run: &LoadedRun) -> String {
-    let mut values:Vec<_>=run.workload.resolved_jobs.iter().flat_map(|j|j.tasks.iter().map(|t|json!({"identity":[t.exchange,t.instrument.instrument_kind],"symbol":t.symbol,"profile":t.raw_schema["marketforge_profile"],"normalizations":t.normalizations,"compression":t.source_compression}))).collect();
+    let mut values:Vec<_>=run.workload.resolved_jobs.iter().flat_map(|j|j.tasks.iter().map(|t|json!({"identity":[t.exchange,t.instrument.instrument_kind],"symbol":t.symbol,"profile":t.raw_schema[wire::PROFILE],"normalizations":t.normalizations,"compression":t.source_compression}))).collect();
     values.sort_by_key(analysis::hash);
     analysis::hash(&values)
 }

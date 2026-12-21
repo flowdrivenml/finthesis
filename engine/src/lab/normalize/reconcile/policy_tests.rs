@@ -1,6 +1,7 @@
 //! Positive production-executor policy tests. All payloads are synthetic and
 //! scoped to completion artifacts; production thresholds are not modified.
 use super::disk_tests::{manifest, setup};
+use crate::historical::config::wire;
 use crate::{
     historical::{
         job::*,
@@ -28,9 +29,9 @@ fn case(depth: bool, count: usize) -> (tempfile::TempDir, ProcessingJob, Process
     }
     job.tasks.truncate(count);
     for (i, task) in job.tasks.iter_mut().enumerate() {
-        task.raw_schema["marketforge_source"]["source_priority"] = json!(i);
+        task.raw_schema[wire::SOURCE]["source_priority"] = json!(i);
         if !depth {
-            task.raw_schema["marketforge_trade_identity"] = json!({"scope":"global"});
+            task.raw_schema[wire::TRADE_IDENTITY] = json!({"scope":"global"});
         }
     }
     config.integrity_policy.timestamp_regression.action = IntegrityAction::Degrade;
@@ -288,7 +289,7 @@ fn unverified_nested_and_chained_overlaps_are_bounded_by_count_rate_and_contiguo
     for failure in 0..4 {
         let (_root, mut job, mut config) = case(false, 2);
         for task in &mut job.tasks {
-            task.raw_schema["marketforge_trade_identity"] = json!({"scope":"unreliable"});
+            task.raw_schema[wire::TRADE_IDENTITY] = json!({"scope":"unreliable"});
         }
         trades(&job, 0, &[(1, 1000, 200), (2, 2000, 201), (5, 5000, 202)]);
         trades(&job, 1, &[(6, 2000, 203), (7, 3000, 204), (8, 4000, 205)]);

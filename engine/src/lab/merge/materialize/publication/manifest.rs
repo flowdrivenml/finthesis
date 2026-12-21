@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use crate::{
     historical::job::{MergeTimeRange, MergeTimelineOrdering},
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -451,8 +451,8 @@ pub fn write_physical_merge_manifest(
 // Errors
 // -----------------------------------------------------------------------------
 
-fn invalid_error(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid_error(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {

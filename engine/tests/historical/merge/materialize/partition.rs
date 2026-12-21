@@ -5,47 +5,46 @@ use arrow_array::{
     ArrayRef, Decimal256Array, Int64Array, RecordBatch, StringArray, UInt64Array, new_null_array,
 };
 use arrow_buffer::i256;
-use marketforge_engine::historical::merge::MergeBoundarySummary;
-use marketforge_engine::historical::merge::validate_physical_partition;
-use marketforge_engine::historical::merge::{
+use finthesis_engine::historical::merge::MergeBoundarySummary;
+use finthesis_engine::historical::merge::validate_physical_partition;
+use finthesis_engine::historical::merge::{
     MaterializationPartitionResult, validate_physical_dataset,
 };
 use parquet::arrow::{ArrowWriter, arrow_reader::ParquetRecordBatchReaderBuilder};
 use {
-    marketforge_engine::historical::job::MergeJob,
-    marketforge_engine::historical::job::MergeOperation,
-    marketforge_engine::historical::job::MergeOutput,
-    marketforge_engine::historical::job::MergePartitioning,
-    marketforge_engine::historical::job::MergeResources,
-    marketforge_engine::historical::job::MergeTimeRange,
-    marketforge_engine::historical::merge::MaterializationPartitionPlan,
-    marketforge_engine::historical::merge::execute_parallel_materialization,
+    finthesis_engine::historical::job::MergeJob, finthesis_engine::historical::job::MergeOperation,
+    finthesis_engine::historical::job::MergeOutput,
+    finthesis_engine::historical::job::MergePartitioning,
+    finthesis_engine::historical::job::MergeResources,
+    finthesis_engine::historical::job::MergeTimeRange,
+    finthesis_engine::historical::merge::MaterializationPartitionPlan,
+    finthesis_engine::historical::merge::execute_parallel_materialization,
 };
 use {
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::merge::MaterializationBatchLimits,
-    marketforge_engine::historical::merge::MaterializationPartitionInput,
-    marketforge_engine::historical::merge::MaterializationPartitionWorker,
-    marketforge_engine::historical::merge::MaterializationWorkerLimits,
-    marketforge_engine::historical::merge::UnifiedMergeMode,
-    marketforge_engine::historical::merge::UnifiedMergeStream,
-    marketforge_engine::historical::merge::UnifiedMergeStreamKind,
-    marketforge_engine::historical::merge::UnifiedTimelineBatchBuilder,
-    marketforge_engine::historical::merge::UnifiedTimelineRecord,
-    marketforge_engine::historical::merge::physical_trade_schema,
-    marketforge_engine::shared::domain::book::BookSegment,
-    marketforge_engine::shared::domain::canonical::Exchange,
-    marketforge_engine::shared::persistence::parquet::trade_schema,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::merge::MaterializationBatchLimits,
+    finthesis_engine::historical::merge::MaterializationPartitionInput,
+    finthesis_engine::historical::merge::MaterializationPartitionWorker,
+    finthesis_engine::historical::merge::MaterializationWorkerLimits,
+    finthesis_engine::historical::merge::UnifiedMergeMode,
+    finthesis_engine::historical::merge::UnifiedMergeStream,
+    finthesis_engine::historical::merge::UnifiedMergeStreamKind,
+    finthesis_engine::historical::merge::UnifiedTimelineBatchBuilder,
+    finthesis_engine::historical::merge::UnifiedTimelineRecord,
+    finthesis_engine::historical::merge::physical_trade_schema,
+    finthesis_engine::shared::domain::book::BookSegment,
+    finthesis_engine::shared::domain::canonical::Exchange,
+    finthesis_engine::shared::persistence::parquet::trade_schema,
 };
 use {
-    marketforge_engine::historical::merge::DepthTaskInventory,
-    marketforge_engine::historical::normalize::boundary::DepthBoundaryManifest,
-    marketforge_engine::shared::formats::depth::DepthEventBoundary,
-    marketforge_engine::shared::formats::depth::DepthSourceOperation,
-    marketforge_engine::shared::persistence::parquet::DepthEventBatchBuilder,
-    marketforge_engine::shared::persistence::parquet::DepthSegmentManifest,
-    marketforge_engine::shared::persistence::parquet::IndexedDepthEvent,
-    marketforge_engine::shared::persistence::parquet::depth_schema,
+    finthesis_engine::historical::merge::DepthTaskInventory,
+    finthesis_engine::historical::normalize::boundary::DepthBoundaryManifest,
+    finthesis_engine::shared::formats::depth::DepthEventBoundary,
+    finthesis_engine::shared::formats::depth::DepthSourceOperation,
+    finthesis_engine::shared::persistence::parquet::DepthEventBatchBuilder,
+    finthesis_engine::shared::persistence::parquet::DepthSegmentManifest,
+    finthesis_engine::shared::persistence::parquet::IndexedDepthEvent,
+    finthesis_engine::shared::persistence::parquet::depth_schema,
 };
 
 // -----------------------------------------------------------------------------
@@ -428,8 +427,8 @@ fn physical_result(
     start_ns: i64,
     end_ns: i64,
     events: u64,
-) -> marketforge_engine::historical::merge::MaterializationPartitionResult {
-    use marketforge_engine::historical::merge::{
+) -> finthesis_engine::historical::merge::MaterializationPartitionResult {
+    use finthesis_engine::historical::merge::{
         MaterializationPartitionResult, PhysicalWriterMetrics,
     };
 
@@ -514,10 +513,10 @@ fn materializes_trade_partition_end_to_end() {
     write_timeline(&timeline_path, &references);
 
     // Construct the existing trade inventory directly.
-    let trade_inventory = marketforge_engine::historical::merge::TradeTaskInventory {
+    let trade_inventory = finthesis_engine::historical::merge::TradeTaskInventory {
         dataset_id: 88,
         task_id: 0,
-        files: vec![marketforge_engine::historical::merge::TradeFileInventory {
+        files: vec![finthesis_engine::historical::merge::TradeFileInventory {
             file_start_row: 0,
             path: canonical_path,
             part_index: 0,
@@ -733,10 +732,10 @@ fn materializes_combined_partition_end_to_end() {
 
     write_parquet(&trade_path, &canonical_trades(&[150, 250, 350]));
 
-    let trade_inventory = marketforge_engine::historical::merge::TradeTaskInventory {
+    let trade_inventory = finthesis_engine::historical::merge::TradeTaskInventory {
         dataset_id: 88,
         task_id: 0,
-        files: vec![marketforge_engine::historical::merge::TradeFileInventory {
+        files: vec![finthesis_engine::historical::merge::TradeFileInventory {
             file_start_row: 0,
             path: trade_path,
             part_index: 0,
@@ -901,10 +900,10 @@ fn materializes_multiple_partitions_in_parallel() {
         &canonical_trades(&[100, 200, 300, 400, 500, 600]),
     );
 
-    let trade_inventory = marketforge_engine::historical::merge::TradeTaskInventory {
+    let trade_inventory = finthesis_engine::historical::merge::TradeTaskInventory {
         dataset_id: 88,
         task_id: 0,
-        files: vec![marketforge_engine::historical::merge::TradeFileInventory {
+        files: vec![finthesis_engine::historical::merge::TradeFileInventory {
             file_start_row: 0,
             path: canonical_path,
             part_index: 0,

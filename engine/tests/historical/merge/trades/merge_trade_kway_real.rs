@@ -2,11 +2,11 @@
 use crate::publication::trade_publication;
 
 use {
-    marketforge_engine::historical::merge::KWayEventMerger,
-    marketforge_engine::historical::merge::MergeEventKind,
-    marketforge_engine::historical::merge::MergeEventSource,
-    marketforge_engine::historical::merge::TradeStream,
-    marketforge_engine::historical::merge::build_trade_inventory,
+    finthesis_engine::historical::merge::KWayEventMerger,
+    finthesis_engine::historical::merge::MergeEventKind,
+    finthesis_engine::historical::merge::MergeEventSource,
+    finthesis_engine::historical::merge::TradeStream,
+    finthesis_engine::historical::merge::build_trade_inventory,
 };
 
 // -----------------------------------------------------------------------------
@@ -49,7 +49,7 @@ fn merges_generated_trade_datasets() {
 
     let mut total = 0_u64;
 
-    println!("\nMARKETFORGE — REAL MULTI-EXCHANGE TRADE MERGE");
+    println!("\nFINTHESIS — REAL MULTI-EXCHANGE TRADE MERGE");
     println!("{}", "=".repeat(90));
 
     while let Some(merged) = merger.next_event().expect("merge trade event") {

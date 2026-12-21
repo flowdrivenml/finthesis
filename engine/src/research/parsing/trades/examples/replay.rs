@@ -3,9 +3,9 @@
 #[cfg(feature = "normalize")]
 #[path = "replay/normalization.rs"]
 mod normalization;
-use marketforge_numerical::{Decimal, Domain, FixedPoint, FixedPointDecoder};
-use marketforge_subscription::Timestamps;
-use marketforge_trades::*;
+use finthesis_numerical::{Decimal, Domain, FixedPoint, FixedPointDecoder};
+use finthesis_subscription::Timestamps;
+use finthesis_trades::*;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{

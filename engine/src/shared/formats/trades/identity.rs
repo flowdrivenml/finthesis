@@ -1,7 +1,7 @@
 use csv::ByteRecord;
 
 use super::policy::{IdentityDecision, IdentityMetrics, IdentityPolicy};
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 pub struct InstrumentMatcher {
     policy: IdentityPolicy,
@@ -30,7 +30,7 @@ impl InstrumentMatcher {
         let expected_symbol = expected_symbol.into();
 
         if expected_symbol.trim().is_empty() {
-            return Err(MarketForgeError::InvalidConfiguration(
+            return Err(FinThesisError::InvalidConfiguration(
                 "expected instrument symbol cannot be empty".to_owned(),
             ));
         }
@@ -43,7 +43,7 @@ impl InstrumentMatcher {
                     .iter()
                     .position(|header| header == name.as_bytes())
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(format!(
+                        FinThesisError::InvalidConfiguration(format!(
                             "missing trade identity field {name}"
                         ))
                     })?
@@ -56,7 +56,7 @@ impl InstrumentMatcher {
             Some(
                 okx_futures_family(&expected_symbol)
                     .ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(format!(
+                        FinThesisError::InvalidConfiguration(format!(
                             "invalid OKX futures instrument: {expected_symbol}"
                         ))
                     })?
@@ -94,25 +94,25 @@ impl InstrumentMatcher {
         }
 
         let index = self.column_index.ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "instrument identity column was not resolved".to_owned(),
             )
         })?;
 
         let raw = record.get(index).ok_or_else(|| {
-            MarketForgeError::InvalidCanonical(
+            FinThesisError::InvalidCanonical(
                 "missing instrument identity field in record".to_owned(),
             )
         })?;
 
         let symbol = std::str::from_utf8(raw).map_err(|error| {
-            MarketForgeError::InvalidCanonical(format!(
+            FinThesisError::InvalidCanonical(format!(
                 "invalid UTF-8 in instrument identity: {error}"
             ))
         })?;
 
         if symbol.is_empty() {
-            return Err(MarketForgeError::InvalidCanonical(
+            return Err(FinThesisError::InvalidCanonical(
                 "empty instrument identity in source record".to_owned(),
             ));
         }
@@ -122,7 +122,7 @@ impl InstrumentMatcher {
             .as_ref()
             .is_some_and(|symbols| !symbols.contains(symbol))
         {
-            return Err(MarketForgeError::InvalidConfiguration(format!(
+            return Err(FinThesisError::InvalidConfiguration(format!(
                 "source instrument {symbol} is missing from the offline family authority"
             )));
         }
@@ -133,26 +133,26 @@ impl InstrumentMatcher {
         }
 
         match self.policy {
-            IdentityPolicy::Strict => Err(MarketForgeError::InvalidCanonical(format!(
+            IdentityPolicy::Strict => Err(FinThesisError::InvalidCanonical(format!(
                 "instrument mismatch: expected {}, received {}",
                 self.expected_symbol, symbol,
             ))),
 
             IdentityPolicy::Filter => {
                 let expected_family = self.expected_family.as_deref().ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration(
+                    FinThesisError::InvalidConfiguration(
                         "missing expected futures family".to_owned(),
                     )
                 })?;
 
                 let actual_family = okx_futures_family(symbol).ok_or_else(|| {
-                    MarketForgeError::InvalidCanonical(format!(
+                    FinThesisError::InvalidCanonical(format!(
                         "invalid futures instrument in source: {symbol}"
                     ))
                 })?;
 
                 if actual_family != expected_family {
-                    return Err(MarketForgeError::InvalidCanonical(format!(
+                    return Err(FinThesisError::InvalidCanonical(format!(
                         "futures family mismatch: expected {expected_family}, received {actual_family}"
                     )));
                 }
@@ -202,7 +202,7 @@ pub(crate) fn resolve_identity_column(headers: &ByteRecord) -> Result<usize> {
         }
     }
 
-    Err(MarketForgeError::InvalidConfiguration(
+    Err(FinThesisError::InvalidConfiguration(
         "instrument identity policy requires an instrument_name or symbol column".to_owned(),
     ))
 }

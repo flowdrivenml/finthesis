@@ -15,7 +15,7 @@ use crate::{
         job::{ConversionStreamKind, ConvertJob, PreparedConversionPublication},
         merge::{PhysicalMergeManifest, UnifiedMergeMode, UnifiedMergeStreamKind},
     },
-    shared::error::{MarketForgeError, Result},
+    shared::error::{FinThesisError, Result},
 };
 use sha2::{Digest, Sha256};
 
@@ -75,8 +75,8 @@ fn hash(bytes: &[u8]) -> String {
     crate::historical::normalize::hex_digest(Sha256::digest(bytes))
 }
 
-fn invalid(message: impl Into<String>) -> MarketForgeError {
-    MarketForgeError::InvalidConfiguration(message.into())
+fn invalid(message: impl Into<String>) -> FinThesisError {
+    FinThesisError::InvalidConfiguration(message.into())
 }
 
 struct BoundPublication {

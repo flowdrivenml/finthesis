@@ -1,7 +1,7 @@
 use csv::ByteRecord;
 use serde_json::json;
 
-use marketforge_engine::shared::formats::depth::DepthCsvAdapter;
+use finthesis_engine::shared::formats::depth::DepthCsvAdapter;
 
 #[test]
 fn adapts_headerless_spot_row() {

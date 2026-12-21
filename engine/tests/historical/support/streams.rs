@@ -1,6 +1,6 @@
 use crate::case_run::CaseRun as TestRun;
 use crate::support::migration::template;
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         job::*,
         normalize::{manifest::DatasetManifest, session::execute_processing_session, *},
@@ -86,17 +86,16 @@ fn shared_trade_writer_spans_values_and_downstream_reader() {
             .value(0),
         "1"
     );
-    let input = marketforge_engine::historical::merge::ResolvedMergeInput {
+    let input = finthesis_engine::historical::merge::ResolvedMergeInput {
         dataset_id: job.dataset_id.0,
         dataset_path: job.output.dataset_path.clone(),
         manifest: m,
         canonical_files: vec![],
         auxiliary_files: vec![],
     };
-    let inventory = marketforge_engine::historical::merge::build_trade_inventory(&[input]).unwrap();
+    let inventory = finthesis_engine::historical::merge::build_trade_inventory(&[input]).unwrap();
     let mut stream =
-        marketforge_engine::historical::merge::TradeStream::new(job.dataset_id.0, inventory)
-            .unwrap();
+        finthesis_engine::historical::merge::TradeStream::new(job.dataset_id.0, inventory).unwrap();
     let mut ids = Vec::new();
     while let Some(e) = stream.next_event().unwrap() {
         ids.push((e.task_id, e.canonical_row_offset));
@@ -188,8 +187,8 @@ fn production_trade_execution_preserves_degraded_task_local_order() {
     config.integrity_policy.timestamp_regression.max_count = Some(10);
     config.integrity_policy.timestamp_regression.max_rate = None;
     config.timestamp_regression.trades =
-        marketforge_engine::shared::historical::policies::TradeTimestampConfig {
-            policy: marketforge_engine::shared::historical::policies::TradeTimestamp::Preserve,
+        finthesis_engine::shared::historical::policies::TradeTimestampConfig {
+            policy: finthesis_engine::shared::historical::policies::TradeTimestamp::Preserve,
             max_regression_ms: 1,
             ..Default::default()
         };
@@ -248,7 +247,7 @@ fn resource_preflight_isolates_unadmittable_job() {
 }
 #[test]
 fn committed_provenance_supports_merge_and_conversion_without_private_jobs() {
-    use marketforge_engine::{
+    use finthesis_engine::{
         historical::{convert, merge},
         shared::domain::instrument::InstrumentCatalog,
     };
@@ -272,7 +271,7 @@ fn committed_provenance_supports_merge_and_conversion_without_private_jobs() {
     let catalog_path = run.path.join("instruments.json");
     std::fs::write(&catalog_path,serde_json::to_vec(&json!({"version":1,"instruments":[{"exchange":"binance","symbol":"BTCUSDT","instrument_kind":"spot","contract_kind":null,"base_currency":"BTC","quote_currency":"USDT"}]})).unwrap()).unwrap();
     let catalog = InstrumentCatalog::load(&catalog_path).unwrap();
-    use marketforge_engine::historical::normalize::manifest::{
+    use finthesis_engine::historical::normalize::manifest::{
         file_sha256, write_publication_checksums,
     };
     let mut convert = load_convert_job(
@@ -292,7 +291,7 @@ fn committed_provenance_supports_merge_and_conversion_without_private_jobs() {
     write_publication_checksums(&convert.input_merge, ["manifest.json".into()]).unwrap();
     convert.catalog_sha256 = file_sha256(&catalog_path).unwrap();
     let stream = &manifest.streams[0];
-    let identity = marketforge_engine::shared::domain::instrument::InstrumentIdentity {
+    let identity = finthesis_engine::shared::domain::instrument::InstrumentIdentity {
         exchange: stream.exchange.clone(),
         symbol: stream.symbol.clone(),
         instrument_kind: job.tasks[0].instrument.instrument_kind,
@@ -320,7 +319,7 @@ fn committed_provenance_supports_merge_and_conversion_without_private_jobs() {
             stream_rank: stream.stream_rank,
             kind: ConversionStreamKind::Trade,
             instrument_id: stream.instrument_id,
-            instrument_namespace: "marketforge-profile-unit-v1".into(),
+            instrument_namespace: "finthesis-profile-unit-v1".into(),
             identity,
             base_currency: instrument.base_currency.clone(),
             quote_currency: instrument.quote_currency.clone(),
@@ -375,7 +374,7 @@ fn manifest_stream_paths_and_duplicate_ownership_are_rejected() {
 }
 #[test]
 fn physical_reader_resolves_source_rows_inside_shared_trade_part() {
-    use marketforge_engine::historical::merge::{
+    use finthesis_engine::historical::merge::{
         self, CanonicalParquetReader, CanonicalReferenceResolver, CanonicalRowGroupCache,
         CanonicalTaskKey, UnifiedTimelineRecord,
     };
@@ -465,7 +464,7 @@ fn captured_request_priority_preserves_equal_timestamp_order() {
             .collect::<Vec<_>>(),
         vec![1, 2, 3]
     );
-    use marketforge_engine::historical::merge;
+    use finthesis_engine::historical::merge;
     let input = merge::ResolvedMergeInput {
         dataset_id: job.dataset_id.0,
         dataset_path: job.output.dataset_path.clone(),

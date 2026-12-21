@@ -2,7 +2,7 @@
 
 use crate::support::{fixtures::workload, runtime::TestRun};
 
-use marketforge_engine::{
+use finthesis_engine::{
     historical::{
         job::{ContentType, InstrumentKind},
         normalize::{
@@ -48,7 +48,7 @@ impl DepthSink for CountingDepthSink {
 
         if outcome.boundary == DepthEventBoundary::Initialization && event_count == 0 {
             return Err(
-                marketforge_engine::shared::error::MarketForgeError::InvalidConfiguration(
+                finthesis_engine::shared::error::FinThesisError::InvalidConfiguration(
                     "empty depth initialization".to_owned(),
                 ),
             );
@@ -68,7 +68,7 @@ impl DepthSink for CountingDepthSink {
             DepthEventBoundary::Changes => {
                 if self.segments.segments().is_empty() {
                     return Err(
-                        marketforge_engine::shared::error::MarketForgeError::InvalidConfiguration(
+                        finthesis_engine::shared::error::FinThesisError::InvalidConfiguration(
                             "depth changes received before initialization".to_owned(),
                         ),
                     );
@@ -91,11 +91,11 @@ impl DepthSink for CountingDepthSink {
             self.levels_written += 1;
 
             match level.side {
-                marketforge_engine::shared::domain::canonical::BookSide::Bid => {
+                finthesis_engine::shared::domain::canonical::BookSide::Bid => {
                     self.bid_updates += 1;
                 }
 
-                marketforge_engine::shared::domain::canonical::BookSide::Ask => {
+                finthesis_engine::shared::domain::canonical::BookSide::Ask => {
                     self.ask_updates += 1;
                 }
             }
@@ -199,7 +199,7 @@ fn processes_real_bybit_depth_archive() {
     let previous = ScopedIntegrityMetrics::default();
 
     println!("\n{}", "=".repeat(90));
-    println!("MARKETFORGE — REAL BYBIT DEPTH ARCHIVE");
+    println!("FINTHESIS — REAL BYBIT DEPTH ARCHIVE");
     println!("{}", "=".repeat(90));
 
     println!("Archive : {}", task.input_path.display());

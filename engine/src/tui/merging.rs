@@ -636,7 +636,7 @@ fn render(frame: &mut ratatui::Frame, d: &MergeDashboard) {
         ));
     }
     frame.render_widget(
-        Paragraph::new(lines).block(panel(" MarketForge / Merge ")),
+        Paragraph::new(lines).block(panel(" FinThesis / Merge ")),
         header,
     );
 

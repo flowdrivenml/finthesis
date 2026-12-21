@@ -3,7 +3,7 @@ use arrow_schema::DataType;
 use parquet::arrow::{ArrowWriter, arrow_reader::ParquetRecordBatchReaderBuilder};
 use std::{fs::File, path::Path, sync::Arc};
 
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     convert::{
         execution::materialize_depth_conversion, output::validate_converted_depth, plan_conversion,
         resolve_conversion_catalog,
@@ -425,7 +425,7 @@ fn rejects_incorrect_converted_price() {
 
 #[test]
 fn parallel_validation_matches_sequential() {
-    use marketforge_engine::historical::convert::output::validate_converted_depth_parallel;
+    use finthesis_engine::historical::convert::output::validate_converted_depth_parallel;
 
     let temporary = converted_fixture();
     let directory = temporary.path().join("depth");

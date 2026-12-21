@@ -1,4 +1,4 @@
-use marketforge_engine::shared::{
+use finthesis_engine::shared::{
     domain::canonical::{DepthEventBoundary, DepthSourceOperation},
     persistence::parquet::{DepthEventBatchBuilder, IndexedDepthEvent},
 };

@@ -2,7 +2,7 @@
 use crate::merge_test_job::{bounded_runtime, recorded_job};
 use crate::recorded_datasets::recorded_members;
 use arrow_array::{Array, Int64Array, RecordBatch, UInt64Array};
-use marketforge_engine::historical::{
+use finthesis_engine::historical::{
     job::{ContentType, MergeJobDocument},
     merge::{PhysicalMergeManifest, execute_unified_merge_job, validate_committed_merge},
     normalize::manifest::file_sha256,
@@ -175,7 +175,7 @@ fn bounded_v5_depth_commits_real_regression() {
 #[test]
 #[ignore = "opt-in compatibility with canonical normalized publications"]
 fn bounded_v5_trade_streams_from_one_publication_commit() {
-    use marketforge_engine::historical::merge::resolve_merge_inputs;
+    use finthesis_engine::historical::merge::resolve_merge_inputs;
     let workspace = tempfile::tempdir().unwrap();
     let mut job = recorded_job();
     job.timeline_ordering = None;
@@ -244,8 +244,8 @@ fn bounded_v5_combined_commits_real_regression() {
 
 fn verify_recorded_causal(combined: bool) {
     use arrow_array::{BooleanArray, ListArray, StructArray, UInt8Array};
-    use marketforge_engine::historical::job::MergeTimelineOrdering;
-    use marketforge_engine::shared::persistence::parquet::DepthStreamBoundaries;
+    use finthesis_engine::historical::job::MergeTimelineOrdering;
+    use finthesis_engine::shared::persistence::parquet::DepthStreamBoundaries;
     use parquet::arrow::arrow_reader::RowSelection;
 
     let workspace = tempfile::tempdir().unwrap();
@@ -267,7 +267,7 @@ fn verify_recorded_causal(combined: bool) {
     let source_size = |path: &Path| {
         path.metadata()
             .unwrap_or_else(|error| panic!(
-                "required recorded merge input {}: {error}. Set MARKETFORGE_MERGE_FIXTURE_FROM and MARKETFORGE_MERGE_FIXTURE_TO if the publications were relocated",
+                "required recorded merge input {}: {error}. Set FINTHESIS_MERGE_FIXTURE_FROM and FINTHESIS_MERGE_FIXTURE_TO if the publications were relocated",
                 path.display()
             ))
             .len()

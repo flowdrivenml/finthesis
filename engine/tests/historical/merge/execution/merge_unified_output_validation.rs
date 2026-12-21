@@ -8,27 +8,26 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use marketforge_engine::historical::merge::{DepthTaskInventory, TradeTaskInventory};
+use finthesis_engine::historical::merge::{DepthTaskInventory, TradeTaskInventory};
 use {
-    marketforge_engine::historical::job::MergeJob,
-    marketforge_engine::historical::job::MergeOperation,
-    marketforge_engine::historical::job::MergeOutput,
-    marketforge_engine::historical::job::MergeParquetConfig,
-    marketforge_engine::historical::job::MergePartitioning,
-    marketforge_engine::historical::job::MergeResources,
-    marketforge_engine::historical::job::MergeTimeRange,
-    marketforge_engine::historical::merge::MergePartition,
-    marketforge_engine::historical::merge::UnifiedMergeStream,
-    marketforge_engine::historical::merge::UnifiedMergeStreamKind,
-    marketforge_engine::historical::merge::UnifiedPartitionResult,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::build_trade_inventory,
-    marketforge_engine::historical::merge::depth_task_intervals,
-    marketforge_engine::historical::merge::execute_unified_partitions_parallel,
-    marketforge_engine::historical::merge::plan_unified_partition_inputs,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::trade_task_intervals,
-    marketforge_engine::historical::merge::validate_unified_merge_output,
+    finthesis_engine::historical::job::MergeJob, finthesis_engine::historical::job::MergeOperation,
+    finthesis_engine::historical::job::MergeOutput,
+    finthesis_engine::historical::job::MergeParquetConfig,
+    finthesis_engine::historical::job::MergePartitioning,
+    finthesis_engine::historical::job::MergeResources,
+    finthesis_engine::historical::job::MergeTimeRange,
+    finthesis_engine::historical::merge::MergePartition,
+    finthesis_engine::historical::merge::UnifiedMergeStream,
+    finthesis_engine::historical::merge::UnifiedMergeStreamKind,
+    finthesis_engine::historical::merge::UnifiedPartitionResult,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::build_trade_inventory,
+    finthesis_engine::historical::merge::depth_task_intervals,
+    finthesis_engine::historical::merge::execute_unified_partitions_parallel,
+    finthesis_engine::historical::merge::plan_unified_partition_inputs,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::trade_task_intervals,
+    finthesis_engine::historical::merge::validate_unified_merge_output,
 };
 
 // -----------------------------------------------------------------------------
@@ -45,7 +44,7 @@ impl TestDirectory {
             .as_nanos();
 
         let path = std::env::temp_dir().join(format!(
-            "marketforge-unified-validation-{}-{timestamp}",
+            "finthesis-unified-validation-{}-{timestamp}",
             std::process::id()
         ));
 
@@ -252,7 +251,7 @@ fn validates_generated_trade_output() {
     assert_eq!(validated.output.events_written, 12);
     assert_eq!(validated.output.files_written, 4);
 
-    println!("\nMARKETFORGE — PHYSICAL TRADE VALIDATION");
+    println!("\nFINTHESIS — PHYSICAL TRADE VALIDATION");
     println!("{}", "=".repeat(80));
     println!("Trade events : {}", validated.trade_events);
     println!("Parquet files: {}", validated.output.files_written);
@@ -278,7 +277,7 @@ fn validates_generated_combined_output() {
     assert_eq!(validated.output.events_written, 16);
     assert_eq!(validated.output.files_written, 4);
 
-    println!("\nMARKETFORGE — PHYSICAL COMBINED VALIDATION");
+    println!("\nFINTHESIS — PHYSICAL COMBINED VALIDATION");
     println!("{}", "=".repeat(80));
     println!("Trade events : {}", validated.trade_events);
     println!("Depth events : {}", validated.depth_events);

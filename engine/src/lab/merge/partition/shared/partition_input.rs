@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::shared::error::{MarketForgeError, Result};
+use crate::shared::error::{FinThesisError, Result};
 
 use {
     crate::historical::merge::depth::inventory::DepthTaskInventory,
@@ -103,5 +103,5 @@ pub fn plan_partition_inputs(
 // -----------------------------------------------------------------------------
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }

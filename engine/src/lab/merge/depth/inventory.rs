@@ -6,7 +6,7 @@ use std::{
 use crate::historical::merge::depth::boundary_summary::MergeBoundarySummary;
 use crate::historical::merge::execution::shared::resolver::ResolvedMergeInput;
 use {
-    crate::shared::error::MarketForgeError, crate::shared::error::Result,
+    crate::shared::error::FinThesisError, crate::shared::error::Result,
     crate::shared::persistence::parquet::DepthSegmentManifest,
     crate::shared::persistence::parquet::read_depth_segments,
 };
@@ -44,7 +44,7 @@ pub fn build_depth_inventory(inputs: &[ResolvedMergeInput]) -> Result<Vec<DepthT
     build_depth_inventory_with_order(
         inputs,
         false,
-        std::env::var_os("MARKETFORGE_PROFILE").is_some(),
+        std::env::var_os("FINTHESIS_PROFILE").is_some(),
     )
 }
 
@@ -140,7 +140,7 @@ pub(crate) fn build_depth_inventory_with_order(
 
         for &task_id in &input.manifest.source_tasks {
             let mut files = tasks.remove(&task_id).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "duplicate depth source task {task_id}"
                 ))
             })?;
@@ -152,7 +152,7 @@ pub(crate) fn build_depth_inventory_with_order(
                 .iter()
                 .try_fold(0_u64, |total, entry| {
                     total.checked_add(entry.2).ok_or_else(|| {
-                        MarketForgeError::InvalidConfiguration(
+                        FinThesisError::InvalidConfiguration(
                             "canonical row count overflow".to_owned(),
                         )
                     })
@@ -184,7 +184,7 @@ pub(crate) fn build_depth_inventory_with_order(
             // -----------------------------------------------------------------
 
             let depth_directory = segments_path.parent().ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("invalid depth segment directory".to_owned())
+                FinThesisError::InvalidConfiguration("invalid depth segment directory".to_owned())
             })?;
 
             let started = std::time::Instant::now();
@@ -214,7 +214,7 @@ pub(crate) fn build_depth_inventory_with_order(
             let boundary_started = std::time::Instant::now();
 
             let bytes = std::fs::read(&boundary_path).map_err(|error| {
-                MarketForgeError::InvalidConfiguration(format!(
+                FinThesisError::InvalidConfiguration(format!(
                     "failed to read depth boundary manifest {}: {error}",
                     boundary_path.display()
                 ))
@@ -224,7 +224,7 @@ pub(crate) fn build_depth_inventory_with_order(
 
             let boundary: MergeBoundarySummary =
                 serde_json::from_slice(&bytes).map_err(|error| {
-                    MarketForgeError::InvalidConfiguration(format!(
+                    FinThesisError::InvalidConfiguration(format!(
                         "invalid depth boundary manifest {}: {error}",
                         boundary_path.display()
                     ))
@@ -306,11 +306,11 @@ fn parse_task_path(path: &str) -> Result<(u64, &str)> {
     let task_id = parts[1]
         .strip_prefix("task-")
         .ok_or_else(|| {
-            MarketForgeError::InvalidConfiguration(format!("invalid task directory: {}", parts[1]))
+            FinThesisError::InvalidConfiguration(format!("invalid task directory: {}", parts[1]))
         })?
         .parse::<u64>()
         .map_err(|_| {
-            MarketForgeError::InvalidConfiguration(format!("invalid task ID in path: {path}"))
+            FinThesisError::InvalidConfiguration(format!("invalid task ID in path: {path}"))
         })?;
 
     Ok((task_id, parts[3]))
@@ -337,14 +337,14 @@ fn required(
     filename: &str,
 ) -> Result<PathBuf> {
     path.ok_or_else(|| {
-        MarketForgeError::InvalidConfiguration(format!(
+        FinThesisError::InvalidConfiguration(format!(
             "dataset {dataset_id} task {task_id}: missing {filename}"
         ))
     })
 }
 
 fn invalid<T>(message: impl Into<String>) -> Result<T> {
-    Err(MarketForgeError::InvalidConfiguration(message.into()))
+    Err(FinThesisError::InvalidConfiguration(message.into()))
 }
 
 fn build_stream_inventory(
@@ -400,7 +400,7 @@ fn build_stream_inventory(
         expected_rows = expected_rows
             .checked_add(global.total_levels)
             .ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("depth inventory row total overflow".into())
+                FinThesisError::InvalidConfiguration("depth inventory row total overflow".into())
             })?;
         let expected_event_count =
             super::cursor::DepthEventCursor::event_count(&directory.join("events.parquet"))?;
@@ -451,7 +451,7 @@ fn build_stream_inventory(
             let mut slices = Vec::new();
             for part in &parts {
                 let end = offset.checked_add(part.rows).ok_or_else(|| {
-                    MarketForgeError::InvalidConfiguration("depth row overflow".into())
+                    FinThesisError::InvalidConfiguration("depth row overflow".into())
                 })?;
                 let start = offset.max(source.start_row);
                 let stop = end.min(source.end_row);
@@ -469,7 +469,7 @@ fn build_stream_inventory(
             }
             let rows = source.end_row - source.start_row;
             total = total.checked_add(rows).ok_or_else(|| {
-                MarketForgeError::InvalidConfiguration("depth total overflow".into())
+                FinThesisError::InvalidConfiguration("depth total overflow".into())
             })?;
             let mut segments = global
                 .segments

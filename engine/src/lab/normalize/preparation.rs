@@ -13,7 +13,7 @@ use crate::{
     historical::job::WorkTask,
     shared::{
         domain::canonical::{DepthProcessingOutcome, Trade},
-        error::{MarketForgeError, Result},
+        error::{FinThesisError, Result},
         historical::limits::LimitScope,
         normalization::TargetSchema,
     },
@@ -33,8 +33,8 @@ struct Sink {
     tx: SyncSender<Event>,
     fingerprint: Option<[u8; 32]>,
 }
-fn stopped() -> MarketForgeError {
-    MarketForgeError::NotAttempted {
+fn stopped() -> FinThesisError {
+    FinThesisError::NotAttempted {
         reason: "source preparation consumer stopped".into(),
     }
 }
@@ -45,7 +45,7 @@ impl Sink {
 }
 impl TradeSink for Sink {
     fn write_trade(&mut self, _: Trade) -> Result<()> {
-        Err(MarketForgeError::InvalidConfiguration(
+        Err(FinThesisError::InvalidConfiguration(
             "parallel trade preparation requires source ordinal".into(),
         ))
     }
@@ -158,7 +158,7 @@ impl Prepared {
     }
     fn join(&mut self) -> Result<Portable> {
         self.worker.take().unwrap().join().map_err(|_| {
-            MarketForgeError::InvalidConfiguration(
+            FinThesisError::InvalidConfiguration(
                 "source preparation worker panicked before validated completion".into(),
             )
         })

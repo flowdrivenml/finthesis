@@ -1,13 +1,13 @@
 #![cfg(feature = "historical")]
 
-use marketforge_engine::historical::job::IntegrityAction;
-use marketforge_engine::historical::normalize::metrics::enforce_immediate_integrity;
-use marketforge_engine::historical::normalize::metrics::{
+use finthesis_engine::historical::job::IntegrityAction;
+use finthesis_engine::historical::normalize::metrics::enforce_immediate_integrity;
+use finthesis_engine::historical::normalize::metrics::{
     IntegrityCategory, IntegrityScope, IntegrityStatus, IntegrityThreshold, ScopedIntegrityMetrics,
     evaluate_integrity_policy,
 };
 
-fn policy() -> marketforge_engine::historical::job::IntegrityPolicy {
+fn policy() -> finthesis_engine::historical::job::IntegrityPolicy {
     crate::support::migration::threshold_fixture().integrity_policy
 }
 
@@ -120,12 +120,12 @@ fn absolute_count_threshold_fails() {
 
 #[test]
 fn policy_violation_reports_are_bounded() {
-    use marketforge_engine::historical::normalize::metrics::MAX_POLICY_VIOLATIONS;
+    use finthesis_engine::historical::normalize::metrics::MAX_POLICY_VIOLATIONS;
 
     let mut policy = policy();
 
     policy.invalid_record.windows.hourly =
-        Some(marketforge_engine::historical::job::IntegrityWindowRule {
+        Some(finthesis_engine::historical::job::IntegrityWindowRule {
             max_rate: 0.0,
             minimum_samples: 1,
         });

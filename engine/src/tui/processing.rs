@@ -279,7 +279,7 @@ fn print_session_summary(dashboard: &ProcessingDashboard, result: &ProcessingSes
     let mut stderr = io::stderr().lock();
 
     let _ = writeln!(stderr);
-    let _ = writeln!(stderr, "MARKETFORGE — PROCESSING SESSION COMPLETE");
+    let _ = writeln!(stderr, "FINTHESIS — PROCESSING SESSION COMPLETE");
 
     let _ = writeln!(stderr, "{}", "─".repeat(60));
 
@@ -343,7 +343,7 @@ fn print_final_summary(dashboard: &ProcessingDashboard, result: &ProcessingResul
     let mut stderr = std::io::stderr().lock();
 
     let _ = writeln!(stderr);
-    let _ = writeln!(stderr, "MARKETFORGE — PROCESSING {status}");
+    let _ = writeln!(stderr, "FINTHESIS — PROCESSING {status}");
     let _ = writeln!(stderr, "{}", "─".repeat(60));
 
     let _ = writeln!(

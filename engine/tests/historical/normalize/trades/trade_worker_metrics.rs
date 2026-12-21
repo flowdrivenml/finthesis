@@ -3,22 +3,21 @@
 use std::path::{Path, PathBuf};
 
 use crate::support::migration::configuration as load_processing_config;
-use marketforge_engine::historical::normalize::metrics::ScopedIntegrityMetrics;
+use finthesis_engine::historical::normalize::metrics::ScopedIntegrityMetrics;
 use {
-    marketforge_engine::historical::job::WorkTask,
-    marketforge_engine::historical::normalize::metrics::IntegrityCategory,
-    marketforge_engine::historical::normalize::metrics::TaskMetrics,
-    marketforge_engine::historical::normalize::worker::TradeSink,
-    marketforge_engine::historical::normalize::worker::process_trade_task_with_metrics,
-    marketforge_engine::shared::domain::canonical::Trade,
-    marketforge_engine::shared::error::Result,
+    finthesis_engine::historical::job::WorkTask,
+    finthesis_engine::historical::normalize::metrics::IntegrityCategory,
+    finthesis_engine::historical::normalize::metrics::TaskMetrics,
+    finthesis_engine::historical::normalize::worker::TradeSink,
+    finthesis_engine::historical::normalize::worker::process_trade_task_with_metrics,
+    finthesis_engine::shared::domain::canonical::Trade, finthesis_engine::shared::error::Result,
 };
 
 struct CountingSink {
     count: u64,
 }
 
-fn load_policy() -> marketforge_engine::historical::job::IntegrityPolicy {
+fn load_policy() -> finthesis_engine::historical::job::IntegrityPolicy {
     let root = project_root();
 
     load_processing_config(root.join("data/.config/engine/normalize.toml"), &root)
@@ -79,7 +78,7 @@ fn print_metrics(metrics: &TaskMetrics) {
     let integrity = &metrics.integrity.counters;
 
     println!("\n{}", "=".repeat(75));
-    println!("MARKETFORGE — PROCESSING METRICS");
+    println!("FINTHESIS — PROCESSING METRICS");
     println!("{}", "=".repeat(75));
 
     println!("\nPROCESSING");
@@ -148,7 +147,7 @@ fn print_metrics(metrics: &TaskMetrics) {
 }
 
 fn print_hourly_integrity(metrics: &TaskMetrics) {
-    use marketforge_engine::historical::normalize::metrics::IntegrityCategory;
+    use finthesis_engine::historical::normalize::metrics::IntegrityCategory;
 
     println!("\nHOURLY INTEGRITY");
 
@@ -222,7 +221,7 @@ fn records_trade_processing_metrics() {
     assert!(metrics.start_timestamp_ns.is_some());
     assert!(metrics.end_timestamp_ns.is_some());
 
-    println!("\nMARKETFORGE — TRADE WORKER METRICS");
+    println!("\nFINTHESIS — TRADE WORKER METRICS");
 
     println!("Records read       : {}", metrics.counters.records_read);
     println!("Records matched    : {}", metrics.counters.records_matched);

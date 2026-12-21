@@ -3,12 +3,12 @@
 use std::fs;
 
 use {
-    marketforge_engine::historical::merge::MergePartition,
-    marketforge_engine::historical::merge::build_depth_inventory,
-    marketforge_engine::historical::merge::execute_merge_partition,
-    marketforge_engine::historical::merge::plan_partition_inputs,
-    marketforge_engine::historical::merge::reconcile_depth_boundaries,
-    marketforge_engine::historical::merge::resolve_merge_inputs,
+    finthesis_engine::historical::merge::MergePartition,
+    finthesis_engine::historical::merge::build_depth_inventory,
+    finthesis_engine::historical::merge::execute_merge_partition,
+    finthesis_engine::historical::merge::plan_partition_inputs,
+    finthesis_engine::historical::merge::reconcile_depth_boundaries,
+    finthesis_engine::historical::merge::resolve_merge_inputs,
 };
 
 #[test]
@@ -58,7 +58,7 @@ fn executes_generated_merge_partition() {
 
     assert!(output.is_file());
 
-    println!("\nMARKETFORGE — PARTITION EXECUTION");
+    println!("\nFINTHESIS — PARTITION EXECUTION");
     println!("Partition : {}", result.partition_id);
     println!("Events    : {}", result.events_written);
     println!("Files     : {}", result.files_written);

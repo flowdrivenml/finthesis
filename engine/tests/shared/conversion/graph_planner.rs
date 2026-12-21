@@ -1,4 +1,4 @@
-use marketforge_engine::shared::{
+use finthesis_engine::shared::{
     conversion::{
         ConversionDirection, ConversionGraph,
         planner::{ResolvedConversionInstrument, plan_conversion},
@@ -151,7 +151,7 @@ fn planner_preserves_selection_order_accounting_and_duplicate_rank_rejection() {
 
 #[test]
 fn limited_search_preserves_existing_path_order_and_planner_results() {
-    use marketforge_engine::shared::conversion::{
+    use finthesis_engine::shared::conversion::{
         graph::PathSearchLimits, planner::plan_conversion_limited,
     };
     let references = [
@@ -181,7 +181,7 @@ fn limited_search_preserves_existing_path_order_and_planner_results() {
 }
 #[test]
 fn limited_search_rejects_path_explosion_and_dead_end_search_work() {
-    use marketforge_engine::shared::conversion::graph::PathSearchLimits;
+    use finthesis_engine::shared::conversion::graph::PathSearchLimits;
     let references = (1..=8)
         .map(|i| instrument(i, &format!("rate-{i}"), "BTC", "USDT"))
         .collect::<Vec<_>>();
