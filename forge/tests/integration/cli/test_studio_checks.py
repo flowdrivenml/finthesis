@@ -16,6 +16,7 @@ from forge.shared.database.sqlite import json_text
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import build_context
 from forge.studio.datasets import router
+from forge.tests.registration_oracle import registration_fixture
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -28,6 +29,7 @@ def client(workspace: Path) -> httpx.AsyncClient:
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("engine_fingerprints")
 async def test_verify_and_refresh(workspace: Path, client: httpx.AsyncClient) -> None:
     async with client:
         from forge.tests.integration.inspection_fixture import starter
@@ -99,24 +101,26 @@ async def test_legacy_registration(
 
     def verified(paths: ProjectPaths, source: Path) -> dict[str, Any]:
         assert paths.root == workspace and source == workspace / "legacy"
-        return dict(
-            **metadata,
-            operation="normalize",
-            content_type="trades",
-            path=str(source),
-            manifest_path=str(source / "manifest.json"),
-            resolved_job={},
-            manifest={
-                "files": [
-                    {
-                        "path": "part.parquet",
-                        "rows": 1,
-                        "size_bytes": 10,
-                        "start_timestamp_ns": 1,
-                        "end_timestamp_ns": 1,
-                    }
-                ]
-            },
+        return registration_fixture(
+            dict(
+                **metadata,
+                operation="normalize",
+                content_type="trades",
+                path=str(source),
+                manifest_path=str(source / "manifest.json"),
+                resolved_job={},
+                manifest={
+                    "files": [
+                        {
+                            "path": "part.parquet",
+                            "rows": 1,
+                            "size_bytes": 10,
+                            "start_timestamp_ns": 1,
+                            "end_timestamp_ns": 1,
+                        }
+                    ]
+                },
+            )
         )
 
     monkeypatch.setattr(migration, "verify", verified)

@@ -16,6 +16,7 @@ from forge.datasets.physical import schema_fields, select
 from forge.datasets.registration import file_summaries
 from forge.datasets.sorting import LEGACY_FILES, REGISTERED_PUBLICATIONS, STREAMS, VIEWS
 from forge.historical.archives.storage.files import disk
+from forge.historical.engine import fingerprints
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import (
     database_connection,
@@ -575,26 +576,24 @@ async def browse(
                 }
             file = selected_path(row)
             if action == "verify":
-                digest = await disk(checksum, file)
                 manifest = Path(row["manifest_path"])
-                shared = (
-                    manifest == Path(row["storage_root"]) / "manifest.json"
-                    and await disk(manifest.resolve) == manifest
-                )
                 if (
-                    digest != row["file_sha256"]
-                    or not shared
-                    or await disk(checksum, manifest) != row["manifest_sha256"]
+                    manifest != Path(row["storage_root"]) / "manifest.json"
+                    or await disk(manifest.resolve) != manifest
+                    or manifest == file
                 ):
-                    raise FinThesisError(
-                        "Selected file or shared manifest checksum disagrees with registration."
-                    )
+                    raise FinThesisError("Shared manifest is missing or its path has changed.")
+                await disk(
+                    fingerprints.verify,
+                    paths,
+                    {file: row["file_sha256"], manifest: row["manifest_sha256"]},
+                )
                 return {
                     "id": args.id,
                     "status": "verified",
                     "scope": "primary file and shared manifest checksum",
                     "entire_publication_verified": False,
-                    "file_sha256": digest,
+                    "file_sha256": row["file_sha256"],
                     **({"file": row} if detailed else {}),
                 }
             if action == "schema":

@@ -39,3 +39,55 @@ def isolated_registry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(connection, "registry_directory", isolated_directory)
     migrate_database(testing=True)
+
+
+@pytest.fixture
+def engine_fingerprints(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Supply the verifier to disposable workspaces without a managed installation."""
+    import hashlib
+    import json
+    import os
+    from subprocess import CompletedProcess
+
+    from forge.historical.engine import fingerprints
+    from forge.shared.paths import ProjectPaths
+
+    def executable(_: ProjectPaths) -> Path:
+        return Path(
+            os.environ.get(
+                "FINTHESIS_TEST_NORMALIZE_BINARY", str(ROOT / ".bin/finthesis-normalize")
+            )
+        )
+
+    monkeypatch.setattr(fingerprints, "resolve", executable)
+    if os.environ.get("FINTHESIS_FORGE_INTEGRATION") == "1":
+        return
+
+    # Tests without a Rust installation still check each supplied digest against
+    # fixture bytes. The opt-in suite uses the real Engine on the same fixtures.
+    def check(argv: list[str], *, cwd: Path, timeout: None) -> CompletedProcess[str]:
+        assert argv[1] == "--verify-sha256"
+        payload = Path(argv[2]).read_bytes()
+        request = json.loads(payload)
+        assert request["schema_version"] == 1
+        root = Path(request["root"])
+        pins = request["pins"]
+        assert "manifest.json" in pins and len(pins) >= 2
+        for name, digest in pins.items():
+            with (root / name).open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                    return CompletedProcess(argv, 1, "Fingerprint mismatch")
+        return CompletedProcess(
+            argv,
+            0,
+            json.dumps(
+                {
+                    "kind": "verified_fingerprints",
+                    "schema_version": 1,
+                    "artifacts_checked": len(pins),
+                    "request_sha256": hashlib.sha256(payload).hexdigest(),
+                }
+            ),
+        )
+
+    monkeypatch.setattr(fingerprints, "supervised", check)

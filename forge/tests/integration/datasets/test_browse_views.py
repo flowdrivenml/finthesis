@@ -28,6 +28,7 @@ END = START + 8_000_000_000
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("engine_fingerprints")
 async def test_stage_views(
     database: AsyncConnection[TupleRow],
     tmp_path: Path,
