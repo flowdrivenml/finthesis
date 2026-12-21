@@ -330,7 +330,7 @@ pub fn resolve_ranked_merge_streams(
                 dataset_id: input.dataset_id,
                 kind,
 
-                exchange: format!("{:?}", first.exchange).to_lowercase(),
+                exchange: first.exchange.as_str().to_owned(),
                 instrument_id: first.instrument_id,
                 symbol: first.symbol.clone(),
                 stream_id: first.stream_id.0.clone(),

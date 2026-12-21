@@ -149,3 +149,35 @@ fn rejects_duplicate_resolved_publication() {
         "{error}"
     );
 }
+
+#[test]
+fn preserves_canonical_venue_codes_for_trade_and_depth_streams() {
+    use finthesis_engine::shared::domain::canonical::Exchange;
+
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    let inputs = resolve_fixture(root, make_job(root, &[11], &[12]));
+    for code in [
+        "example_exchange",
+        "gateio",
+        "okx",
+        "binance",
+        "bybit",
+        "bitget",
+    ] {
+        let exchange = Exchange::from_code(code).unwrap();
+        for input in &inputs {
+            let mut job = load_committed_processing_job(&input.dataset_path).unwrap();
+            for task in &mut job.tasks {
+                task.exchange = exchange;
+            }
+            rewrite_provenance(&input.dataset_path, &job);
+        }
+
+        let streams = resolve_unified_merge_streams(&inputs, root).unwrap();
+        assert_eq!(streams.len(), 2);
+        for stream in streams {
+            assert_eq!(stream.exchange, code);
+        }
+    }
+}
