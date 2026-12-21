@@ -7,7 +7,7 @@ GROUPS = (
     ("GETTING STARTED", ("studio", "init", "doctor")),
     ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
     ("DATA & MARKETS", ("datasets", "storage", "markets", "catalog")),
-    ("RESEARCH", ("research", "template")),
+    ("RESEARCH", ("research", "template", "env")),
     ("OPERATIONS & SYSTEM", ("runs", "engine", "database", "config")),
 )
 
@@ -157,6 +157,7 @@ for entity, label in (
     )
 
 EXAMPLES = {
+    "env": ("ft env list", "ft env create signals --python 3.13", "ft env packages signals"),
     "template": ("ft template list", "ft template show exploration"),
     "research": (
         "ft research init liquidity",

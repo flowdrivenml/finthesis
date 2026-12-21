@@ -26,6 +26,7 @@ from forge.cli.commands.conversion import configure as configure_conversion
 from forge.cli.commands.database import migrate_database, show_database_status
 from forge.cli.commands.datasets import configure as configure_datasets
 from forge.cli.commands.engine import configure as configure_engine
+from forge.cli.commands.environments import configure as configure_environments
 from forge.cli.commands.imports import configure as configure_imports
 from forge.cli.commands.initialization import configure as configure_initialization
 from forge.cli.commands.maintenance import (
@@ -126,6 +127,7 @@ def build_parser() -> HelpParser:
     )
     configure_research(commands.add_parser("research", help="Manage local research projects."))
     configure_template(commands.add_parser("template", help="Manage local notebook templates."))
+    configure_environments(commands.add_parser("env", help="Manage isolated Python environments."))
 
     configure_initialization(
         commands.add_parser("init", help="Initialize storage, catalogue and standard rankings.")
