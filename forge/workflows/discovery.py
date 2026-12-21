@@ -1,5 +1,6 @@
 """Local discovery, evidence, and lazy dataset access in the selected workspace."""
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -12,8 +13,8 @@ from forge.historical.archives.storage.files import disk
 from forge.historical.imports.formats import sample
 from forge.historical.profiles import service as profiles
 from forge.orchestration.registry import list_index
-from forge.orchestration.runs import inspect_run
-from forge.shared.database.connection import database_connection, database_dsn
+from forge.orchestration.runs import inspect_run_evidence, safe_reference
+from forge.shared.database.connection import database_connection, database_dsn, database_purpose
 from forge.workflows.models import WorkflowError
 from forge.workflows.results import Result
 from forge.workflows.session import Session
@@ -59,20 +60,48 @@ class Runs:
                 for row in index["runs"]
             )
 
+    async def _read(
+        self, run_id: str, action: Literal["show", "logs", "report"], limit: int
+    ) -> dict[str, Any]:
+        async with self._session.scope() as registry:
+            paths = self._session.paths
+            name, legacy = safe_reference(run_id)
+            # Unindexed legacy directories are shared by both environments. Only
+            # their report can authorize reading the associated event stream.
+            inspect_logs = legacy and action == "logs"
+            result = await inspect_run_evidence(
+                paths, name, action="show" if inspect_logs else action, limit=limit
+            )
+            if result.removal and result.removal["mode"] == "full":
+                return result.evidence
+            if result.record is None:
+                data = result.evidence
+                if (
+                    data.get("registry_id") != registry
+                    or data.get("environment") != database_purpose()
+                    or data.get("run_id", name) != name
+                ):
+                    raise WorkflowError(
+                        "No retained evidence verified for this registry.", run_id=name
+                    )
+            if inspect_logs:
+                logs = await inspect_run_evidence(paths, name, action="logs", limit=limit)
+                if (logs.record is None) != (result.record is None):
+                    raise WorkflowError("Run registration changed. Retry inspection.", run_id=name)
+                return logs.evidence
+            return result.evidence
+
     async def report(self, run_id: str) -> dict[str, Any]:
         """Read the retained report, including failure evidence when available."""
-        async with self._session.scope():
-            return await inspect_run(self._session.paths, run_id, action="report", limit=50)
+        return await self._read(run_id, "report", 50)
 
     async def logs(self, run_id: str, *, limit: int = 50) -> dict[str, Any]:
         """Read a bounded window of retained diagnostics."""
-        async with self._session.scope():
-            return await inspect_run(self._session.paths, run_id, action="logs", limit=limit)
+        return await self._read(run_id, "logs", limit)
 
     async def show(self, run_id: str) -> dict[str, Any]:
         """Inspect status, attempts and recoverable evidence."""
-        async with self._session.scope():
-            return await inspect_run(self._session.paths, run_id, action="show", limit=50)
+        return await self._read(run_id, "show", 50)
 
 
 type ReadAction = Literal[
@@ -120,6 +149,34 @@ class Datasets:
                 offset=offset,
             )
 
+    async def timelines(
+        self,
+        *,
+        operation: Literal["normalize", "merge", "convert"] | None = None,
+        exchange: str | None = None,
+        instrument: str | None = None,
+        start_ns: int | None = None,
+        end_ns: int | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
+        """Browse observed envelopes and obtain registry-bound timeline references."""
+        async with self._session.scope():
+            return await browse(
+                self._session.paths,
+                DatasetRequest(
+                    "list",
+                    view="timelines",
+                    operation=operation,
+                    exchange=exchange,
+                    instrument=instrument,
+                    start=start_ns,
+                    end=end_ns,
+                    limit=limit,
+                    offset=offset,
+                ),
+            )
+
     async def inspect(
         self,
         action: ReadAction,
@@ -127,11 +184,17 @@ class Datasets:
         publication_id: int | None = None,
         file_id: int | None = None,
         output_ref: str | None = None,
+        part: int | None = None,
+        timeline_reference: str | None = None,
         checksums: bool = False,
         limit: int = 50,
         offset: int = 0,
     ) -> dict[str, Any]:
-        """Inspect retained lineage, streams and coverage, or verify current physical files."""
+        """Inspect one registered object without changing metadata.
+
+        Pass a reference from timelines() for timeline inspection. For converted
+        head or schema results, choose a one-based file part from show.
+        """
         if action not in {
             "show",
             "streams",
@@ -143,6 +206,34 @@ class Datasets:
             "partitions",
         }:
             raise WorkflowError("Choose a read-only dataset inspection.")
+        if (
+            sum(
+                item is not None
+                for item in (publication_id, file_id, output_ref, timeline_reference)
+            )
+            != 1
+        ):
+            raise WorkflowError("Select exactly one registry identity or timeline reference.")
+        if (action == "timeline") != (timeline_reference is not None):
+            raise WorkflowError("Timeline inspection requires a timeline reference.")
+        if timeline_reference is not None and not timeline_reference:
+            raise WorkflowError("Choose a nonempty timeline reference.")
+        for identity in (publication_id, file_id):
+            if identity is not None and (type(identity) is not int or not 0 < identity < 2**63):
+                raise WorkflowError("Choose a positive signed 64-bit registry ID.")
+        if output_ref is not None and not re.fullmatch(r"[0-9a-f]{64}", output_ref):
+            raise WorkflowError("Use the full lowercase 64-digit indexed output reference.")
+        if publication_id is not None and action in {"lineage", "verify"}:
+            raise WorkflowError("Use a primary-file ID for publication lineage or verification.")
+        if part is not None and (
+            output_ref is None
+            or action not in {"schema", "head", "verify"}
+            or type(part) is not int
+            or part < 1
+        ):
+            raise WorkflowError("Choose a positive converted file part for schema, head or verify.")
+        if action in {"schema", "head"} and output_ref is not None and part is None:
+            raise WorkflowError("Choose a converted file part from show.")
         async with self._session.scope():
             return await browse(
                 self._session.paths,
@@ -151,7 +242,10 @@ class Datasets:
                     publication_id=publication_id,
                     id=file_id,
                     output_ref=output_ref,
+                    part=part,
+                    timeline_reference=timeline_reference,
                     checksums=checksums,
+                    dry_run=True,
                     limit=limit,
                     offset=offset,
                 ),
