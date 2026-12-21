@@ -1,7 +1,7 @@
-"""Small real Rust/SQLite workflow in disposable schemas and storage roots.
+"""Small real Rust/SQLite workflow in disposable registries and storage roots.
 
 Enable explicitly: FINTHESIS_FORGE_INTEGRATION=1 pytest ...
-No shared schema is migrated; each run owns a random schema for every migrated namespace.
+The integration suite supplies a fresh migrated SQLite registry for each test.
 """
 
 import asyncio
@@ -20,14 +20,12 @@ from uuid import uuid4
 
 import pytest
 
-from forge.historical.engine import work
 from forge.historical.engine.managed import checksum
 from forge.historical.normalization import datasets, execution
 from forge.historical.normalization.batch import prepare_batch
 from forge.historical.normalization.config import NormalizationRecipe
 from forge.historical.profiles.service import register as register_profile
 from forge.historical.registration import service as registration
-from forge.orchestration import registry as run_registry
 from forge.shared.config.toml import dumps
 from forge.shared.database.testing import testing_connection as db_connection
 from forge.shared.database.testing import testing_dsn as db_dsn
@@ -45,9 +43,7 @@ pytestmark = [
 
 
 @pytest.fixture
-def isolated(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
-) -> Iterator[Any]:
+def isolated(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[Any]:
     if getattr(request, "param", None) == "persistent":
         tmp_path = tmp_path / "data/tests/historical/normalize" / f"byod-{uuid4().hex}"
         tmp_path.mkdir(parents=True)
@@ -77,25 +73,8 @@ def isolated(
             )
 
     asyncio.run(initialize())
-    for module in (
-        registration,
-        datasets,
-        run_registry,
-        work,
-        __import__("forge.historical.normalization.batch", fromlist=["testing_connection"]),
-    ):
-        monkeypatch.setattr(module, "database_connection", connection)
-
-    def selected_dsn(_: Path) -> str:
-        return dsn
-
-    monkeypatch.setattr(registration, "database_dsn", selected_dsn)
-    monkeypatch.setattr("forge.shared.database.connection.database_connection", connection)
-    monkeypatch.setattr("forge.shared.database.connection.database_dsn", selected_dsn)
-    monkeypatch.setattr(datasets, "database_dsn", selected_dsn)
-    monkeypatch.setattr(run_registry, "database_dsn", selected_dsn)
-    monkeypatch.setattr(work, "database_dsn", selected_dsn)
-    monkeypatch.setattr("forge.historical.normalization.batch.database_dsn", selected_dsn)
+    # Keep the real database functions. Modules imported during a test would
+    # retain patched functions closing over this registry after fixture teardown.
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     paths.bin_dir.mkdir()
     normalizer = Path(
@@ -351,8 +330,6 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
     from forge.historical.merge import service as merge
     from forge.tui import data_recipes
     from forge.tui.resources import Row
-
-    monkeypatch.setattr(merge, "database_connection", connection)
 
     async def bind_data_sources() -> None:
         raw, _, _ = await data_recipes.normalization(paths, local_ids, registry, {})
@@ -824,15 +801,12 @@ def test_tui_acquisition_normalization_requires_applicable_specification(
     from forge.catalog.models import Instrument, Specification
     from forge.catalog.service import add
     from forge.cli.main import main
-    from forge.datasets import inventory, query
-    from forge.historical.archives import operation
     from forge.historical.normalization.config import ExactRecipe
     from forge.historical.normalization.recipes import load_configuration
     from forge.orchestration.runs import inspect_run_evidence
     from forge.shared.database.connection import database_environment
     from forge.startup.context import build_context
     from forge.tests.integration.cli.test_acquisition_execution import install_http
-    from forge.tui import workflows
     from forge.tui.actions import BY_KEY
     from forge.tui.app import ForgeApp
     from forge.tui.inspection import ActionMenu, Inspection
@@ -842,9 +816,6 @@ def test_tui_acquisition_normalization_requires_applicable_specification(
 
     paths, connection = isolated
     dsn = db_dsn(ROOT)
-    for module in (operation, inventory, query, workflows):
-        monkeypatch.setattr(module, "database_connection", connection)
-
     name = "BTCUSDT-2026-11-20.csv.gz"
     start = datetime(2026, 11, 20, tzinfo=UTC)
     end = datetime(2026, 11, 21, tzinfo=UTC)
