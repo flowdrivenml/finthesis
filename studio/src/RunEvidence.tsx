@@ -416,8 +416,8 @@ function DiagnosticView({ page }: { page: Diagnostics }) {
       ))}
       {page.more && (
         <p className="op-warning">
-          Additional evidence remains. Raise the record limit or open ft tui for
-          a deeper scan.
+          Additional evidence remains. Raise the record limit or inspect the
+          retained source in the execution directory.
         </p>
       )}
     </>

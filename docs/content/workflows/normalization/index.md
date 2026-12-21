@@ -25,11 +25,7 @@ For the example below, look for a complete Bybit BTCUSDT linear perpetual trades
 
 ## 2. Create a normalization recipe
 
-In **Workflows → Normalization**, create a historical request, seed from a
-saved acquisition, or select exact registered raw archives in Testing. On
-the exact route, **Resolve profiles** checks the archive evidence and shows the
-compatible profile for each archive. Automatic resolution is available.
-**Prepare** checks the retained inputs, profile and engine requirements.
+In **Workflows → Normalize**, use **Market requests** to define a request or **From recipe** to start with a saved acquisition. In Testing, use **Raw archives** to select registered copies. Review the pinned archive IDs and profiles in the draft. **Prepare** checks the retained inputs, profile and Engine requirements.
 
 ```bash
 ft normalize new my_dataset

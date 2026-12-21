@@ -25,7 +25,7 @@ In **Markets**, load missing metadata for the exchange and market you need. Brow
 
 Choose **View Python** on a saved recipe to inspect the [Python workflow](../python/index.md), copy code or create a notebook for a research project. Review the plan in the notebook before requesting execution. To study an existing publication without processing it again, follow the selection steps below. To reuse a notebook as a project template, start with a standalone notebook. A notebook tied to a reviewed selection belongs to its original research project.
 
-For external files, approve the source directory with `FINTHESIS_RECORDING_ROOTS` before launching Studio. Use `FINTHESIS_DATA_ROOTS` for approved storage destinations. See [application configuration](../reference/configuration/application.md#edit-from-studio).
+In a saved import or registration recipe, choose **Edit recording selection**. Select up to 32 files per change. Compare **Preview additions** and **Preview replacement** before using **Save reviewed selection**. Saving changes the recipe only. For external files, approve the source directory with `FINTHESIS_RECORDING_ROOTS` before launching Studio. Use `FINTHESIS_DATA_ROOTS` for approved storage destinations. See [application configuration](../reference/configuration/application.md#edit-from-studio).
 
 ## Choose a publication
 

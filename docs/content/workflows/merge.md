@@ -30,11 +30,7 @@ Look for registered primary-file IDs in the dataset list or normalization result
 
 ## 2. Create and edit the recipe
 
-In **Workflows → Merge**, choose registered normalized publications, a
-normalization recipe, or physical files. The publication selector shows
-registry and engine IDs, generation, integrity and observed bounds. Review
-the verified membership and adjust stream order before saving. **Prepare**
-remains a separate step that resolves the Engine input.
+In **Workflows → Merge**, open **Normalized inputs** to select whole registered publications or exact primary files. Use **From recipe** to derive a merge from a normalization recipe. For a derived merge, **Approve selected publications** narrows discovery to matching files in those publications. **Restore automatic discovery** clears that restriction. Review membership and order in the draft. **Prepare** checks the files against the requests and interval.
 
 ```bash
 ft merge new first_merge --from-normalize my_dataset --testing

@@ -24,12 +24,7 @@ For a browser workflow, start `ft studio --testing`, then choose **Workflows →
 
 ## 2. Create and inspect a recipe
 
-In **Workflows → Conversion → New recipe**, choose the publication route to
-find a registered merged publication by its exact identity. Use the saved
-recipe's **Edit** action for the conversion policy and internal reference
-trades. For an external reference, use **Browse external trade references**.
-That action checks the selected source mode and uses the registered trade
-streams of the chosen reference publication.
+In Studio, open **Conversion settings** to choose a target and reference policy. Use **Choose a merged reference publication** to inspect trade streams. An external reference must come from a distinct, eligible trade-only publication. For a saved publication-bound recipe, **Replace source publication** reviews the new binding. Changing the interval to match the new publication requires separate approval. Recheck the reference streams before saving.
 
 ```bash
 ft convert new getting_started_usdt \

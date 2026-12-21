@@ -14,12 +14,7 @@ This sequence belongs to the pipeline command. To stop after acquisition, query 
 
 ## Recipe
 
-In **Workflows → Pipeline → New recipe**, enter the UTC interval and add
-acquisition requests in the order you want them saved. Normalization and
-merge use inherited defaults until you enable a recipe-level override.
-Enable Conversion to reveal its target quote and staleness policy. Turning
-it off omits the optional stage from the saved recipe. The review displays
-the enabled stage sequence before saving.
+In **Workflows → Pipeline → New recipe**, enter the UTC interval and add **Market requests** in the order you want them saved. Normalization and merge use inherited defaults unless the recipe overrides them. Open **Conversion settings** and choose **Add conversion** to configure a target and reference policy. **Remove conversion** returns the pipeline to a merged publication. Check the stage sequence and TOML before saving.
 
 Save named recipes under `data/.config/workflows/data_engineering/pipeline/`. The version 2 recipe uses
 the acquisition request schema and one half-open UTC interval `[start, end)`.

@@ -12,12 +12,7 @@ Run the commands from your FinThesis workspace. The examples use the testing reg
 
 ## 1. Create a recipe
 
-In **Workflows → Acquisition → New recipe**, supply the half-open UTC
-interval and at least one archive request. Choose the venue, instrument type
-and market explicitly. **Find** in an instrument scope searches the registered
-catalogue for that classification. Add another request for an additional
-instrument or data kind. Validation checks the adapter's supported request
-combinations. **Map** discovers whether the historical archives are available.
+In **Workflows → Acquisition → New recipe**, enter the half-open UTC interval. Open **Market requests** and search the local catalogue or **Choose an archive scope directly**. Add the venue, market, instrument and stream combinations you want, then review the configured requests in the draft. Validation checks the adapter’s supported combinations. **Map** discovers whether the historical archives are available.
 
 ```bash
 ft acquisition new september

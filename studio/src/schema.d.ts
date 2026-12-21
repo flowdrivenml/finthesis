@@ -2355,6 +2355,11 @@ export interface components {
              * @default false
              */
             whole: boolean;
+            /**
+             * Derived
+             * @default false
+             */
+            derived: boolean;
         };
         /** InventoryConfirmation */
         InventoryConfirmation: {
@@ -2765,6 +2770,11 @@ export interface components {
              * @default false
              */
             append: boolean;
+            /**
+             * Replace Interval
+             * @default false
+             */
+            replace_interval: boolean;
             digest?: components["schemas"]["Digest"] | null;
         };
         /** Recording */
