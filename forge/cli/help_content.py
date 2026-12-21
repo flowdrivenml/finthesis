@@ -4,7 +4,7 @@ from forge.historical.profiles.documentation import PROFILE_OVERVIEW
 from forge.shared.documentation import NORMALIZATION_RUNTIME
 
 GROUPS = (
-    ("GETTING STARTED", ("tui", "init", "doctor")),
+    ("GETTING STARTED", ("studio", "tui", "init", "doctor")),
     ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
     ("DATA & MARKETS", ("datasets", "storage", "markets", "catalog")),
     ("RESEARCH", ("research", "template")),
@@ -35,6 +35,7 @@ COMMAND_GROUPS = {
 }
 
 SUMMARIES = {
+    "studio": "Open the local browser workspace for historical data and research.",
     "tui": "Launch the interactive FinThesis workspace.",
     "init": "Initialize storage, market metadata and standard rankings.",
     "doctor": "Check workspace, storage and database readiness.",

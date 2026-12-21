@@ -44,6 +44,7 @@ from forge.cli.commands.pipeline import configure as configure_pipeline
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.commands.registration import configure as configure_registration
 from forge.cli.commands.research import configure as configure_research
+from forge.cli.commands.studio import configure as configure_studio
 from forge.cli.commands.template import configure as configure_template
 from forge.cli.environment import add_database_options
 from forge.cli.help import HelpParser
@@ -121,6 +122,9 @@ def build_parser() -> HelpParser:
 
     commands = parser.add_subparsers(dest="command")
 
+    configure_studio(
+        commands.add_parser("studio", help="Open FinThesis Studio in a local browser.")
+    )
     tui = commands.add_parser("tui", help="Open the interactive Forge workspace.")
     add_database_options(tui)
     configure_research(commands.add_parser("research", help="Manage local research projects."))

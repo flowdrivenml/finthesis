@@ -1,0 +1,188 @@
+"""Serve the installed application and typed local services on a single loopback port."""
+
+import asyncio
+import secrets
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from importlib.metadata import version
+from pathlib import Path
+from typing import Literal
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from forge.shared.database.connection import database_environment, pinned_registry
+from forge.shared.database.status import inspect_database
+from forge.shared.errors import FinThesisError
+from forge.startup.context import ApplicationContext
+from forge.studio import datasets, lab, operations, research
+from forge.studio.session import Session
+
+ASSETS = Path(__file__).parent / "assets"
+API = "/api/v1"
+
+
+class Context(BaseModel):
+    environment: Literal["production", "testing"]
+    registry: str | None
+    version: str
+    browser: bool
+
+
+def problem(status: int, detail: str, field: str | None = None) -> JSONResponse:
+    return JSONResponse(
+        {"detail": detail, "field": field, "request_id": secrets.token_hex(6)}, status_code=status
+    )
+
+
+def registry(context: ApplicationContext) -> str | None:
+    state = inspect_database(project_root=context.paths.root, testing=context.testing)
+    return (
+        state.database_id
+        if state.initialized and not state.pending and not state.missing_schemas
+        else None
+    )
+
+
+def create_app(
+    context: ApplicationContext, session: Session, *, browser: bool, assets: Path = ASSETS
+) -> FastAPI:
+    info = Context(
+        environment="testing" if context.testing else "production",
+        registry=registry(context),
+        version=version("finthesis"),
+        browser=browser,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        try:
+            yield
+        finally:
+            await operations.shutdown()
+            await lab.shutdown()
+
+    app = FastAPI(
+        title="FinThesis Studio",
+        version=info.version,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+    )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation(_: Request, exc: RequestValidationError) -> JSONResponse:
+        error = exc.errors()[0]
+        field = ".".join(str(part) for part in error["loc"][1:])
+        return problem(422, "Check the supplied value and its allowed range.", field)
+
+    @app.middleware("http")
+    async def protect(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        headers = request.headers
+        path = request.url.path
+        method = request.method
+        if headers.getlist("host") != [session.address]:
+            return problem(400, "Unexpected Studio host.")
+        if path == "/_start" and method == "POST":
+            if (
+                headers.get("origin", "null") != "null"
+                or headers.get("content-type") != "application/x-www-form-urlencoded"
+            ):
+                return problem(403, "Open the local Studio sign-in file.")
+            if (
+                not headers.get("content-length", "").isdigit()
+                or len(headers["content-length"]) > 3
+            ):
+                return problem(400, "Invalid sign-in request.")
+            credential = session.exchange(await request.body())
+            if credential is None:
+                return problem(403, "Reopen the local Studio sign-in file.")
+            response: Response = RedirectResponse("/", status_code=303)
+            response.set_cookie(
+                session.cookie, credential, httponly=True, samesite="strict", path=API
+            )
+        else:
+            if headers.get("origin", session.origin) != session.origin:
+                return problem(403, "Use the Studio window for this workspace.")
+            if path.startswith("/api"):
+                if not session.valid(request.cookies.get(session.cookie, "")):
+                    return problem(401, "Open the private sign-in file printed by ft studio.")
+                if method not in {"GET", "HEAD"}:
+                    if (
+                        headers.get("origin") != session.origin
+                        or headers.get("x-finthesis") != "studio"
+                    ):
+                        return problem(403, "Return to Studio and submit the review again.")
+                    size = headers.get("content-length", "")
+                    if not size.isdecimal() or len(size) > 7 or int(size) > 1_048_576:
+                        return problem(413, "Request exceeds the 1 MiB Studio limit.")
+            try:
+                with database_environment(testing=context.testing), pinned_registry(info.registry):
+                    if path.startswith(API + "/") and path not in (
+                        API + "/context",
+                        API + "/diagnostics",
+                    ):
+                        if (
+                            not info.registry
+                            or await asyncio.to_thread(registry, context) != info.registry
+                        ):
+                            return problem(
+                                409,
+                                "Registry unavailable or changed. Check ft database status and restart Studio.",
+                            )
+                    response = await call_next(request)
+            except FinThesisError as exc:
+                response = problem(
+                    409,
+                    str(exc)
+                    .replace(str(context.paths.root), "<workspace>")
+                    .replace(str(context.paths.data_root), "<data>")[:500],
+                )
+            except (OSError, ValueError):
+                response = problem(
+                    422, "Check the selected object, its permissions and the supplied fields."
+                )
+            except Exception:
+                response = problem(
+                    500,
+                    "Studio could not complete this request. Inspect the workspace with ft studio doctor.",
+                )
+        response.headers.update(
+            {
+                "Referrer-Policy": "no-referrer",
+                "X-Content-Type-Options": "nosniff",
+                "Cache-Control": "no-store",
+                "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+            }
+        )
+        return response
+
+    @app.get(API + "/context")
+    def current() -> Context:
+        return info
+
+    app.include_router(operations.router(context), prefix=API)
+    app.include_router(datasets.router(context), prefix=API)
+    app.include_router(research.router(context), prefix=API)
+    app.include_router(lab.router(context, browser=browser), prefix=API)
+    app.mount("/assets", StaticFiles(directory=assets / "assets", check_dir=False), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def frontend(path: str) -> Response:
+        if path.split("/", 1)[0] == "api":
+            return problem(404, "Unknown Studio endpoint.")
+        if path in ("mark.svg", "favicon.svg") and (assets / path).is_file():
+            return FileResponse(assets / path)
+        if "." in path.rsplit("/", 1)[-1] and not path.startswith(
+            ("datasets/", "projects/", "runs/")
+        ):
+            return problem(404, "Unknown asset.")
+        return FileResponse(assets / "index.html")
+
+    return app

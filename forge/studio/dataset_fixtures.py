@@ -34,10 +34,7 @@ def build(data_root: Path) -> None:
             for name in ("quantity_base", "quantity_quote", "quantity_contracts")
         ],
         pa.field("is_rpi", pa.bool_()),
-        *[
-            pa.field(name, decimal)
-            for name in ("trade_iv", "mark_iv", "index_price", "mark_price")
-        ],
+        *[pa.field(name, decimal) for name in ("trade_iv", "mark_iv", "index_price", "mark_price")],
     ]
     level = pa.struct(
         [
@@ -92,9 +89,7 @@ def build(data_root: Path) -> None:
     ) -> dict[str, Any]:
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        pq.write_table(
-            pa.Table.from_pylist(rows, schema=schema), path, row_group_size=group_size
-        )
+        pq.write_table(pa.Table.from_pylist(rows, schema=schema), path, row_group_size=group_size)
         times = [row["event_timestamp_ns"] for row in rows]
         return {
             "path": relative,
@@ -104,18 +99,14 @@ def build(data_root: Path) -> None:
             "end_timestamp_ns": max(times),
         }
 
-    def manifest(
-        root: Path, payload: dict[str, Any], files: list[dict[str, Any]]
-    ) -> None:
+    def manifest(root: Path, payload: dict[str, Any], files: list[dict[str, Any]]) -> None:
         (root / "manifest.json").write_text(
             json.dumps(
                 {
                     **payload,
                     "files": files,
                     "files_written": len(files),
-                    "start_timestamp_ns": min(
-                        file["start_timestamp_ns"] for file in files
-                    ),
+                    "start_timestamp_ns": min(file["start_timestamp_ns"] for file in files),
                     "end_timestamp_ns": max(file["end_timestamp_ns"] for file in files),
                 }
             ),
