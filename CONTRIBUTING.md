@@ -14,6 +14,13 @@ Keep the change focused and explain how to reproduce the behavior. Include relev
 
 ## Engineering standards
 
-Read the [coding conventions](engineering/standards/coding.md), [testing standard](engineering/standards/testing.md) and [Git workflow](engineering/standards/git.md). Reproduce the smallest relevant case, then check affected consumers. Keep network tests opt-in and use disposable registries for destructive cases. A change to a workflow contract needs equivalent checks through Studio, Python and the CLI.
+Reproduce the smallest relevant case, then check affected consumers. Keep application behavior in shared Forge services. When a workflow contract changes, verify equivalent inputs, outputs and error handling through Studio, Python and the CLI. Keep provider tests opt-in. Use disposable registries and research projects. Keep private notebooks, environments, datasets and credentials out of commits.
 
-Use `./install.sh --dev --no-launch` to prepare a development checkout. Run `uv run --project forge --locked pytest forge/tests` for Python and `cargo test --locked --workspace --all-features` for Rust. Check the component guides for fixture and Engine prerequisites.
+Prepare a development checkout with `./install.sh --dev --no-launch`. Use `ft studio --testing` for browser checks and review the [research migration guide](https://flowdrivenml.github.io/finthesis/research/migration/) before upgrading an existing checkout. The development installer initializes testing. CLI operations still default to production.
+
+Run Ruff, strict Pyright and pytest for affected Python modules. Use Rustfmt, Clippy and Cargo tests for affected Engine targets. The [testing guide](https://flowdrivenml.github.io/finthesis/development/testing/) lists prerequisites and focused commands. For broader checks, run the following from the repository root.
+
+```bash
+uv run --project forge --locked --group dev --group studio pytest -c forge/pyproject.toml forge/tests
+cargo test --locked --workspace --all-features
+```

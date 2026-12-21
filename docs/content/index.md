@@ -2,19 +2,21 @@
 
 # Using FinThesis
 
-FinThesis turns historical market-data archives into research-ready trade and order-book datasets. Use Studio in your browser, [compose workflows in Python](python/index.md) or automate a recipe with the CLI.
+FinThesis prepares historical trades and Level 2 order book updates for quantitative research. Start with a notebook in [FinThesis Studio](workflows/studio.md), [compose workflows in Python](python/index.md), or run a recipe with the CLI.
 
-Forge manages the recipes and tracks runs in SQLite. The Rust Engine writes the historical records to Parquet. Open a publication in Python to read Arrow batches or query a selection with Polars.
+[Explore interactive workflows →](workflows/explorer.md) Compare separate normalized files with a merged timeline, inspect the checks at each stage and trace an event back to its source.
 
-[Explore interactive workflows →](workflows/explorer.md) Compare separate normalized files with a merged timeline for several instruments.
+## Start a research project
 
-Use [FinThesis Studio](workflows/studio.md) to review a dataset in your browser, select an interval and open a project notebook in marimo or JupyterLab.
+After [installation](getting-started/installation.md), choose **New project** on Studio’s **Home** page. Give the project a name and choose a [Python environment](research/environments.md). Choose a [template](research/templates.md) to start in [marimo](research/marimo.md) or [JupyterLab](research/notebooks.md). Reopen saved work from **Notebooks** or **Projects**.
+
+If you already have a publication, open **Datasets**, choose a stream and time window, then select **Use in Research**. The notebook keeps references to the selected inputs so you can reopen them without copying the data.
 
 ## Get your first dataset
 
-[Install FinThesis](getting-started/installation.md) and follow the [Quick Start](getting-started/quickstart.md). The included recipe prepares three UTC days of Bybit BTCUSDT trades and L2 depth. Use the [Studio workspace](workflows/studio.md) to run the recipe and inspect the merged publication.
+Follow the [Quick Start](getting-started/quickstart.md) for three UTC days of Bybit BTCUSDT trades and Level 2 depth. The pipeline retrieves missing catalogue information and checks historical instrument specifications before normalization. If you have local recordings, [register external data](workflows/acquisition/external-data.md).
 
-After the run, [inspect its outcome](workflows/inspection/runs.md) and [check the published files](workflows/inspection/datasets.md). To start without exchange downloads, [try the synthetic notebook](research/notebooks.md#try-synthetic-data). If you already have recordings, [register external data](workflows/acquisition/external-data.md).
+Forge tracks runs and registrations in SQLite. The Rust Engine writes historical events to Parquet. [Check the published files](workflows/inspection/datasets.md), then [read Arrow batches or query with Polars](research/arrow-polars.md). To investigate a problem, open **System → Run history** in Studio and [inspect the run](workflows/inspection/runs.md).
 
 <a id="explore-marketforge"></a>
 
@@ -34,4 +36,4 @@ Use the [workflow guides](workflows/index.md) for individual operations, the [re
 
 An archive describes what a provider supplied. Normalization interprets those bytes using a profile and instrument metadata. A merged timeline can support a reproducible query without proving that the provider observed every event. Check [time and coverage](concepts/time.mdx), [depth reconstruction](concepts/depth.md) and [ordering](concepts/ordering.md) before treating two observations as contemporaneous.
 
-The broader research agenda includes statistical methods, machine learning, backtesting and strategy research. The workflow documented here ends with data access and inspection. The [research guides](research/index.md) also describe the specific local notebook and study tools available in the checkout.
+Keep the original publication identities, specification evidence and effective configuration alongside your analysis. Use [studies and registered results](research/studies.md) to compare experiments and inspect the evidence behind a selected trial.

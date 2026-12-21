@@ -2,7 +2,7 @@
 
 ## Standard installation
 
-On Ubuntu, Debian, or a Homebrew-supported macOS release, clone the repository and run:
+For a new installation on Ubuntu, Debian or a Homebrew-supported macOS release, clone the repository and run the installer. To update an existing checkout, [review the migration first](#upgrade-an-existing-installation).
 
 ```bash
 git clone https://github.com/flowdrivenml/finthesis.git
@@ -10,7 +10,9 @@ cd finthesis
 ./install.sh
 ```
 
-On an interactive desktop the installer reports completion, starts FinThesis Studio in the foreground and opens your default browser. Save notebooks before pressing Ctrl+C to stop the session. Later, run `ft studio` to start or reopen it. Check the registry on **Overview** before creating data. The [Studio guide](../workflows/studio.md) takes a merged publication through to a notebook in FinThesis Research.
+On an interactive desktop the installer reports completion, starts FinThesis Studio in the foreground and opens your default browser. Save notebooks before pressing Ctrl+C to stop the session. Later, run `ft studio` to start or reopen it. Check the registry in the Studio header before creating data.
+
+On **Home**, choose **New project** to begin in the standard research environment. **Notebooks** lists your existing work. Use **Templates** to [choose a starting point](../research/templates.md) and **Environments** to [isolate dependencies](../research/environments.md). The [Studio guide](../workflows/studio.md) takes a merged publication through to a notebook.
 
 The installer supports x86-64 and ARM64. Run it as your regular user. Ubuntu and Debian may request `sudo` for packages. On macOS, finish the Apple command-line tools installation and rerun if prompted. The installer asks before bootstrapping Homebrew. It does not run Homebrew as root.
 
@@ -20,7 +22,13 @@ The standard installation includes Studio, marimo and managed JupyterLab. The in
 
 It installs the `ft` and `finthesis` entry points under `~/.local/bin`. If they are missing from your PATH, add that directory using your shell’s setup or run `~/.local/bin/ft` directly. An occupied launcher path is reported and left alone. Installed launchers work outside the checkout. To choose another workspace explicitly, pass `--project-root PATH` before the command.
 
-When upgrading, run the installer in your existing checkout. It retires obsolete launcher links owned by this installation. Update scripts and shell profiles to use `ft` or `finthesis` and `FINTHESIS_PROJECT_ROOT`. Python notebooks still import `forge`. Check the registry UUID and the configured data root before running any processing. Preserve retained reports, publication manifests and reviewed notebooks unchanged.
+## Upgrade an existing installation
+
+Save your work, stop Studio, editors and study writers, and back up your local projects, templates and experiments. Follow the [research migration guide](../research/migration.md) before updating the checkout. The installer moves existing projects into `research/`, shared templates into `research/templates/` and experiment history into `research/.experiments/`. It preserves project UUIDs and stops on conflicting destinations. Review any remaining files reported by the installer.
+
+Use `./install.sh --no-launch` in the updated checkout, then compare `ft research list` with the project UUIDs you recorded before upgrading.
+
+The installer updates the managed launchers. It retires obsolete launcher links owned by this installation. Update scripts and shell profiles to use `ft` or `finthesis` and `FINTHESIS_PROJECT_ROOT`. Python notebooks still import `forge`. Check the registry UUID and the configured data root before running any processing. Preserve retained reports, publication manifests and reviewed notebooks unchanged.
 
 For the development installer and testing registry, see [contributor setup](../development/setup.md).
 
@@ -40,13 +48,21 @@ For the development installer and testing registry, see [contributor setup](../d
 
 Use one profile per invocation. Run `./install.sh` again to upgrade a minimal installation. The installer refuses to redirect full launchers to a minimal profile. A development installation initializes testing, but commands still default to production.
 
-Local installation and catalogue readiness are independent. Standard installation defers market synchronization. Studio can open existing datasets offline. Use **Markets** or initialize the scope needed for the Bybit example.
+## Market data and offline use
+
+The standard installation defers market synchronization. The [Bybit Quick Start](quickstart.md) requests missing prerequisites during execution. You can inspect existing publications offline. Set `FINTHESIS_OFFLINE=1` before starting Studio or a CLI command to block provider access. A run that needs new archives or missing metadata can still stop.
+
+For a manual refresh, choose **Markets** in Studio or request a specific scope. This production example checks Bybit linear catalogue readiness and limits local historical enrichment to BTCUSDT archives and their dependencies.
 
 ```bash
-ft init --exchange bybit --market linear --missing
+ft init --exchange bybit --market linear --symbol BTCUSDT --missing --production
 ```
 
-With `--missing`, Forge checks full-scope observations for this registry, including membership, collection version and freshness. A successful scope less than 24 hours old can be reused. Omit `--missing` to refresh it explicitly. Run `ft init` for the full catalogue and rankings. A partial or failed `--init-markets` exits with status 3 while leaving the local installation usable. Do not combine the two market options.
+With `--missing`, Forge checks full-scope observations for this registry, including membership, collection version and freshness. A certified scope up to 24 hours old can be reused. A provider can return the whole market. The [historical check](../development/metadata-resolution.md) still considers newly available local archives for the selected symbol. Omit `--missing` to refresh it explicitly. Run `ft init` for the full catalogue and rankings.
+
+The installer options `--init-markets` and `--skip-market-init` are mutually exclusive. If an explicit `--init-markets` request fails or finishes only partially, the installer exits with status 3 and the local installation remains usable.
+
+## Launch and PATH
 
 Rerun the same installer after updating or moving a checkout. It checks managed artifacts, rebuilds changed components and retains existing configuration and data. If a browser cannot open, the installation remains complete. Use `ft studio --no-browser` for a short-lived sign-in link on this machine. Do not share that link. Launch again to get a new link if it expires.
 
