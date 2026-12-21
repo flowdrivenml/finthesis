@@ -40,8 +40,17 @@ jobs:
           npm run verify --prefix studio
           npm run build --prefix studio/lab-theme
           forge/.venv/bin/python -I -m forge.studio.lab_install
-      - name: Build historical executables for the recording-to-notebook tests
-        run: cargo build --locked --features historical --bin finthesis-normalize --bin finthesis-merge --bin finthesis-convert
+      - name: Check headless builds and exercise native Engine monitors
+        env:
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: |
+          cargo check --locked -p finthesis-engine --no-default-features --features historical --bins
+          cargo test --locked -p finthesis-engine --features historical,monitor-tui --lib tui::
+          cargo test --locked -p finthesis-engine --features historical,monitor-tui \
+            --test historical_normalize --test historical_merge --test historical_convert -- \
+            normalization_monitor dashboard_pty cli_preserves_publication_evidence
+          cargo build --locked -p finthesis-engine --features historical,monitor-tui --bins
       - name: Verify the local API and notebook services
         run: |
           forge/.venv/bin/ruff check forge/studio forge/workflows forge/application
@@ -50,6 +59,8 @@ jobs:
           forge/.venv/bin/python -m pytest -q forge/tests/integration/test_studio*.py \
             forge/tests/integration/cli/test_studio*.py \
             forge/tests/integration/cli/test_{application_operations,python_workflows,workflow_discovery,workflow_notebooks}.py \
+            forge/tests/integration/cli/test_processing_monitors.py \
+            forge/tests/unit/historical/engine/test_monitor.py \
             forge/tests/integration/cli/test_notebook_editors.py
       - name: Reopen reviewed data in both editors
         working-directory: studio

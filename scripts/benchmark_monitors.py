@@ -110,10 +110,14 @@ async def prepare(root: Path, binaries: Path, headless: bool) -> None:
             "sha256": checksum(target),
             "features": ["historical"] + ([] if headless else ["monitor-tui"]),
         }
-    (folder / "manifest.json").write_text(json.dumps({"schema_version": 1, "targets": targets}))
+    (folder / "manifest.json").write_text(
+        json.dumps({"schema_version": 1, "targets": targets})
+    )
     for stage in (*STAGES, "pipeline"):
         source = "publication" if stage in ("merge", "convert") else stage
-        shutil.copyfile(ROOT / f"scripts/install/runtime/{source}.toml", config / f"{stage}.toml")
+        shutil.copyfile(
+            ROOT / f"scripts/install/runtime/{source}.toml", config / f"{stage}.toml"
+        )
     library = root / "data/.config/workflows/data_engineering/pipeline"
     library.mkdir(parents=True)
     migrate_testing_database(project_root=root)
@@ -239,7 +243,9 @@ async def run(root: Path, mode: str, binaries: Path, rows: int) -> dict[str, Any
         patch.setenv("FINTHESIS_PROJECT_ROOT", str(root))
         patch.setenv(
             "PLAYWRIGHT_BROWSERS_PATH",
-            os.environ.get("PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/ms-playwright")),
+            os.environ.get(
+                "PLAYWRIGHT_BROWSERS_PATH", str(Path.home() / ".cache/ms-playwright")
+            ),
         )
         patch.setenv("HOME", str(root))
         # Desktop GPU caches can flush after the viewer has exited.
@@ -255,12 +261,22 @@ async def run(root: Path, mode: str, binaries: Path, rows: int) -> dict[str, Any
             return [*prefix, *timer(root, "observer")] if prefix else []
 
         async def timed(*args: str, **kwargs: Any) -> asyncio.subprocess.Process:
-            if "--result-file" not in args and not ("--job" in args and "--run" in args):
+            if "--result-file" not in args and not (
+                "--job" in args and "--run" in args
+            ):
                 return await launch(*args, **kwargs)
-            stage = "convert" if "--run" in args else "normalize" if "--batch" in args else "merge"
+            stage = (
+                "convert"
+                if "--run" in args
+                else "normalize"
+                if "--batch" in args
+                else "merge"
+            )
             child = await launch(*timer(root, stage), *args, **kwargs)
             if directory := (kwargs.get("env") or {}).get("FINTHESIS_MONITOR_DIR"):
-                frames[stage] = asyncio.create_task(count_frames(Path(directory), child))
+                frames[stage] = asyncio.create_task(
+                    count_frames(Path(directory), child)
+                )
             return child
 
         patch.setattr(asyncio, "create_subprocess_exec", timed)
@@ -273,7 +289,9 @@ async def run(root: Path, mode: str, binaries: Path, rows: int) -> dict[str, Any
             api = Workflows.open(project_root=root, testing=True)
             recipe = api.load("pipeline", "benchmark")
             result = (
-                await recipe.run(monitor="terminal") if mode == "native" else await recipe.run()
+                await recipe.run(monitor="terminal")
+                if mode == "native"
+                else await recipe.run()
             )
             result.require_success()
         stages = {stage: measure(root, stage) for stage in STAGES}
@@ -281,7 +299,9 @@ async def run(root: Path, mode: str, binaries: Path, rows: int) -> dict[str, Any
         observer = None
         if mode in ("native", "both"):
             if not all(counts.get(stage) for stage in STAGES):
-                raise RuntimeError(f"Native display did not receive all three stages: {counts}")
+                raise RuntimeError(
+                    f"Native display did not receive all three stages: {counts}"
+                )
             # The terminal is an independent process. Wait for GNU time to
             # flush its report after the observer sees the final status.
             for _ in range(100):
@@ -325,7 +345,9 @@ def main() -> None:
     for stage in STAGES:
         name = f"finthesis-{stage}"
         if checksum(args.headless / name) == checksum(args.monitor / name):
-            parser.error(f"Expected separate feature-on and feature-off builds of {name}.")
+            parser.error(
+                f"Expected separate feature-on and feature-off builds of {name}."
+            )
     directory = ROOT / ".bin/monitors/bench"
     directory.mkdir(parents=True, exist_ok=True)
     for trial in range(args.repeat):
