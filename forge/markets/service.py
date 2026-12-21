@@ -1,8 +1,8 @@
 """Bounded collection with shared upstream clients and owned scope transactions."""
 
 import asyncio
-from collections.abc import AsyncIterator
-from contextlib import AsyncExitStack
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from itertools import batched
 
@@ -112,10 +112,6 @@ async def collect(
             (str(index), json_value(value if value is not None else outcomes[index]), refresh),
         )
 
-    async def persist(index: int) -> None:
-        async with database_connection(dsn) as c:
-            await write_outcome(c, index)
-
     cancelled = False
     notify()
     try:
@@ -130,6 +126,22 @@ async def collect(
                 for e in EXCHANGES
                 if any(e == scope[0] for scope in scopes)
             }
+
+            # Each worker holds an independent verified handle until it finishes a
+            # scope. Open and close them serially to avoid interleaving SQLite
+            # handle teardown with connection setup in the executor.
+            workers = min(3, settings.max_concurrent, len(scopes))
+            handles = [
+                await stack.enter_async_context(database_connection(dsn)) for _ in range(workers)
+            ]
+
+            @asynccontextmanager
+            async def handle() -> AsyncGenerator[AsyncConnection[TupleRow]]:
+                db = handles.pop()
+                try:
+                    yield db
+                finally:
+                    handles.append(db)
 
             providers = {e: PublicProvider(e, client) for e, client in clients.items()}
             if ("okx", "linear") in scopes and ("okx", "inverse") in scopes:
@@ -150,9 +162,9 @@ async def collect(
                 counts = {"spot": 0, "perpetual": 0, "future": 0}
                 notify()
                 try:
-                    await persist(index)
                     provider = providers[e]
-                    async with database_connection(dsn) as c:
+                    async with handle() as c:
+                        await write_outcome(c, index)
                         if metadata:
                             seen_metadata: set[tuple[str, str]] = set()
                             async for page in provider.pages(m, metadata=True):
@@ -314,11 +326,12 @@ async def collect(
                             instrument_counts=counts,
                             completed_at=datetime.now(UTC).isoformat(),
                         )
-                        await persist(index)
+                        async with handle() as c:
+                            await write_outcome(c, index)
                     notify()
                 return True
 
-            async for _ in bounded_map(groups(), work, workers=min(3, settings.max_concurrent)):
+            async for _ in bounded_map(groups(), work, workers=workers):
                 pass
     except asyncio.CancelledError:
         cancelled = True

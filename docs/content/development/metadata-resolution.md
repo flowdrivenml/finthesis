@@ -21,7 +21,7 @@ Use the same registry as the original acquisition. For testing runs, replace `--
 | Add `--missing` | Reuse a certified catalogue scope up to 24 hours old. Still check historical evidence for new local copies. |
 | Workflow preparation | Resolve the selected complete exchange archive IDs in the active storage root. External recordings retain their [registration bindings](../reference/registration.md). |
 
-A public endpoint may return a whole market. The historical stage only projects the selected identities and the dependencies it needs. For example, an expired BTC contract with missing fields may require a compatible reference in the same family. A family archive requires evidence of its actual members. The current roster alone cannot establish that population.
+A public endpoint may return a whole market. During collection, Forge reuses one verified SQLite connection per worker, with at most three workers. Scope status and final publication use short writes. No write transaction spans a provider request. The historical stage only projects the selected identities and the dependencies it needs. For example, an expired BTC contract with missing fields may require a compatible reference in the same family. A family archive requires evidence of its actual members. The current roster alone cannot establish that population.
 
 ## Evidence selection
 

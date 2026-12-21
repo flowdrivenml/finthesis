@@ -2,9 +2,11 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from unittest.mock import Mock
 
 import pytest
 
+from forge.markets import service
 from forge.markets.capabilities import resolve_scopes
 from forge.markets.models import Market, MarketDataError, array, obj
 from forge.markets.progress import CollectionProgress
@@ -22,6 +24,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.database]
 async def test_global_overlap_bounds_and_shared_upstream_budget(
     collection_scope: CollectionScope, monkeypatch: pytest.MonkeyPatch, workers: int
 ) -> None:
+    connections = Mock(wraps=service.database_connection)
+    monkeypatch.setattr(service, "database_connection", connections)
     entered = asyncio.Event()
     release = asyncio.Event()
     active = 0
@@ -65,6 +69,8 @@ async def test_global_overlap_bounds_and_shared_upstream_budget(
     assert all(s["status"] == "complete" for s in sources)
     assert all(len(ids) == 1 for ids in clients.values()) and len(clients) == 5
     assert peak == workers
+    # Reserve and finalize the collection separately from the worker handles.
+    assert connections.call_count == workers + 2
     assert snapshots[-1].finished == 14 and len(snapshots[-1].scopes) == 14
     async with connect_test(collection_scope.dsn) as c:
         cur = await c.execute(
