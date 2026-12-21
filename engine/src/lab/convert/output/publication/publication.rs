@@ -23,6 +23,7 @@ use {
 
 #[derive(Debug, Clone)]
 pub struct ConversionPublication {
+    pub(super) seal: crate::historical::normalize::manifest::Seal,
     pub dataset_path: PathBuf,
     pub manifest_path: PathBuf,
     pub events_written: u64,
@@ -167,6 +168,7 @@ pub fn publish_conversion_with_progress(
     reporter.phase_started(ConversionPhase::PublicationPreparation);
 
     let staging_manifest = manifest.write(staging_directory)?;
+    let seal = super::index::seal(staging_directory, &manifest)?;
 
     reporter.phase_completed(ConversionPhase::PublicationPreparation);
 
@@ -181,6 +183,7 @@ pub fn publish_conversion_with_progress(
     reporter.phase_completed(ConversionPhase::Commit);
 
     Ok(ConversionPublication {
+        seal,
         dataset_path: final_directory.clone(),
         manifest_path: final_directory.join(
             staging_manifest
@@ -309,6 +312,7 @@ pub fn publish_depth_conversion_with_progress(
     reporter.phase_started(ConversionPhase::PublicationPreparation);
 
     let staging_manifest = manifest.write(staging_directory)?;
+    let seal = super::index::seal(staging_directory, &manifest)?;
 
     reporter.phase_completed(ConversionPhase::PublicationPreparation);
 
@@ -321,6 +325,7 @@ pub fn publish_depth_conversion_with_progress(
     reporter.phase_completed(ConversionPhase::Commit);
 
     Ok(ConversionPublication {
+        seal,
         dataset_path: final_directory.clone(),
         manifest_path: final_directory.join(
             staging_manifest
@@ -474,6 +479,7 @@ pub fn publish_combined_conversion_with_progress(
     reporter.phase_started(ConversionPhase::PublicationPreparation);
 
     let staging_manifest = manifest.write(staging_directory)?;
+    let seal = super::index::seal(staging_directory, &manifest)?;
 
     reporter.phase_completed(ConversionPhase::PublicationPreparation);
 
@@ -489,6 +495,7 @@ pub fn publish_combined_conversion_with_progress(
     reporter.phase_completed(ConversionPhase::Commit);
 
     Ok(ConversionPublication {
+        seal,
         dataset_path: final_directory.clone(),
 
         manifest_path: final_directory.join(

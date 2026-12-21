@@ -5,6 +5,7 @@ mod validation;
 mod writers;
 
 pub use publication::atomic::atomic_publish_directory;
+pub use publication::index::{IndexMode, conversion_index};
 pub use publication::manifest::{
     CONVERSION_MANIFEST_FILENAME, CONVERSION_MANIFEST_VERSION, ConversionManifest,
     ConversionManifestFile, ConversionManifestInput, ConversionManifestIntegrity,

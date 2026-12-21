@@ -1,4 +1,5 @@
 pub(in crate::historical::convert::output) mod atomic;
+pub(in crate::historical::convert::output) mod index;
 pub(in crate::historical::convert::output) mod manifest;
 pub(in crate::historical::convert::output) mod provenance;
 pub(in crate::historical::convert::output) mod publication;

@@ -2,8 +2,8 @@ use finthesis_engine::historical::convert::execution::execute_parallel_combined_
 use finthesis_engine::historical::convert::execution::execute_parallel_conversion_with_progress;
 use finthesis_engine::historical::convert::execution::execute_parallel_depth_conversion_with_progress;
 use finthesis_engine::historical::convert::output::{
-    publish_combined_conversion_with_progress, publish_conversion_with_progress,
-    publish_depth_conversion_with_progress,
+    IndexMode, conversion_index, publish_combined_conversion_with_progress,
+    publish_conversion_with_progress, publish_depth_conversion_with_progress,
 };
 use finthesis_engine::historical::convert::progress::{
     ConversionOutcome, ConversionPhase, ConversionProgressReporter,
@@ -73,6 +73,7 @@ struct Args {
     #[cfg(feature = "monitor-tui")]
     managed_output: bool,
     validation_plan: Option<PathBuf>,
+    registration_result: Option<PathBuf>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -129,6 +130,12 @@ fn inspect_runtime(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn save_result(path: &Path, index: &serde_json::Value) -> Result<(), String> {
+    let mut file = fs::File::create_new(path).map_err(|error| error.to_string())?;
+    serde_json::to_writer(&mut file, index).map_err(|error| error.to_string())?;
+    file.sync_all().map_err(|error| error.to_string())
+}
+
 fn main() {
     let mut arguments = std::env::args_os().skip(1);
     let first = arguments.next();
@@ -144,6 +151,31 @@ fn main() {
             "{}",
             finthesis_engine::shared::historical::config::conversion_runtime_schema()
         );
+        return;
+    }
+    if let Some(flag @ ("--verify-conversion" | "--verify-legacy-conversion")) =
+        first.as_deref().and_then(|arg| arg.to_str())
+    {
+        let result = match (arguments.next(), arguments.next(), arguments.next()) {
+            (Some(path), Some(target), None) => load_convert_job(&path)
+                .map_err(|error| error.to_string())
+                .and_then(|job| {
+                    conversion_index(
+                        &job,
+                        if flag == "--verify-legacy-conversion" {
+                            IndexMode::Legacy
+                        } else {
+                            IndexMode::Recheck
+                        },
+                    )
+                })
+                .and_then(|index| save_result(Path::new(&target), &index)),
+            _ => Err("Expected a submitted conversion job and a result path".to_string()),
+        };
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
         return;
     }
     if first.is_some_and(|arg| arg == "--runtime-settings") {
@@ -162,6 +194,10 @@ fn main() {
             eprintln!("Conversion interrupted");
             std::process::exit(130);
         }
+        if error.starts_with("Conversion input validation failed") {
+            eprintln!("{error}");
+            std::process::exit(3);
+        }
         eprintln!("Conversion failed: {error}");
         std::process::exit(1);
     }
@@ -172,17 +208,28 @@ fn execute_conversion_with_progress(
     runtime: &ConversionRuntime,
     mode: ExecutionMode,
     reporter: &ConversionProgressReporter,
-    validation_plan: Option<&Path>,
+    report_path: Option<&Path>,
 ) -> Result<(), String> {
     let result = (|| {
         reporter
             .check_interrupted()
             .map_err(|error| error.to_string())?;
         reporter.phase_started(ConversionPhase::SourceValidation);
-        let prepared = prepare_conversion_execution(job).map_err(|error| error.to_string())?;
+        let input_error = |error: finthesis_engine::shared::error::FinThesisError| {
+            let message = error.to_string();
+            if mode == ExecutionMode::Run
+                && report_path.is_some()
+                && message != "conversion interrupted"
+            {
+                format!("Conversion input validation failed: {message}")
+            } else {
+                message
+            }
+        };
+        let prepared = prepare_conversion_execution(job).map_err(input_error)?;
         prepared
             .verify_content(job, reporter)
-            .map_err(|error| error.to_string())?;
+            .map_err(input_error)?;
         reporter.phase_completed(ConversionPhase::SourceValidation);
         reporter
             .check_interrupted()
@@ -190,7 +237,7 @@ fn execute_conversion_with_progress(
         let source_manifest = &prepared.source;
         if mode == ExecutionMode::Validate {
             let plan = &prepared.plan;
-            if let Some(path) = validation_plan {
+            if let Some(path) = report_path {
                 let streams: Vec<_> = plan
                     .streams
                     .iter()
@@ -298,7 +345,12 @@ fn execute_conversion_with_progress(
             if pinned != effective {
                 return Err("prepared conversion job or runtime differs from materialization; use the original job and worker count".to_owned());
             }
-            publish_with_reporter(job, source_manifest, staging, runtime.workers, reporter)?;
+            let published =
+                publish_with_reporter(job, source_manifest, staging, runtime.workers, reporter)?;
+            if let Some(path) = report_path {
+                let index = conversion_index(job, IndexMode::Published(published))?;
+                save_result(path, &index)?;
+            }
             if mode == ExecutionMode::Publish
                 && reporter.is_enabled()
                 && let Ok(receipt) = ConversionExecutionReceipt::load(&job.output.dataset_path)
@@ -337,6 +389,7 @@ fn run() -> Result<(), String> {
             runtime,
             args.mode,
             args.managed_output,
+            args.registration_result,
         );
     }
     if args.tui {
@@ -353,6 +406,7 @@ fn run() -> Result<(), String> {
                 runtime,
                 args.mode,
                 args.managed_output,
+                args.registration_result,
             );
         }
 
@@ -389,7 +443,9 @@ fn run() -> Result<(), String> {
         &runtime,
         args.mode,
         &ConversionProgressReporter::disabled(),
-        args.validation_plan.as_deref(),
+        args.validation_plan
+            .as_deref()
+            .or(args.registration_result.as_deref()),
     )
 }
 #[cfg(feature = "monitor-tui")]
@@ -400,6 +456,7 @@ fn run_conversion_tui(
     runtime: ConversionRuntime,
     mode: ExecutionMode,
     managed_output: bool,
+    registration_result: Option<PathBuf>,
 ) -> Result<(), String> {
     use std::sync::mpsc;
 
@@ -489,7 +546,14 @@ fn run_conversion_tui(
             context,
             || {
                 QUIET.set(managed_output);
-                execute_conversion_with_progress(&job, &staging, &runtime, mode, &reporter, None)
+                execute_conversion_with_progress(
+                    &job,
+                    &staging,
+                    &runtime,
+                    mode,
+                    &reporter,
+                    registration_result.as_deref(),
+                )
             },
         );
     }
@@ -501,7 +565,14 @@ fn run_conversion_tui(
         &progress_state,
         move || {
             QUIET.set(true);
-            execute_conversion_with_progress(&job, &staging, &runtime, mode, &reporter, None)
+            execute_conversion_with_progress(
+                &job,
+                &staging,
+                &runtime,
+                mode,
+                &reporter,
+                registration_result.as_deref(),
+            )
         },
         |start| {
             finthesis_engine::tui::conversion::execute_conversion_with_tui(
@@ -936,7 +1007,7 @@ fn publish_with_reporter(
     staging: &Path,
     workers: usize,
     reporter: &ConversionProgressReporter,
-) -> Result<(), String> {
+) -> Result<ConversionPublication, String> {
     if !staging.is_dir() {
         return Err(format!(
             "conversion staging directory does not exist: {}",
@@ -974,7 +1045,7 @@ fn publish_with_reporter(
 
     print_publication(&result, start.elapsed().as_secs_f64());
 
-    Ok(())
+    Ok(result)
 }
 
 fn print_publication(result: &ConversionPublication, elapsed: f64) {
@@ -1031,11 +1102,20 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     #[cfg(feature = "monitor-tui")]
     let mut managed_output = false;
     let mut validation_plan = None;
+    let mut registration_result = None;
     while let Some(argument) = args.next() {
         match argument.as_str() {
             "--project-root" | "--config" | "--catalog" | "--normalization-root" => {
                 return Err(format!(
                     "{argument} is obsolete for prepared conversion jobs; re-prepare with Forge"
+                ));
+            }
+            "--registration-result" => {
+                if registration_result.is_some() {
+                    return Err("duplicate --registration-result argument".to_owned());
+                }
+                registration_result = Some(PathBuf::from(
+                    args.next().ok_or("missing --registration-result value")?,
                 ));
             }
             "--validation-plan" => {
@@ -1071,7 +1151,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
                 conversion_println!(
                     "Usage: finthesis-convert --job PATH \
                      [--validate | --materialize | --publish | --run] \
-                     [--workers N]{} [--validation-plan PATH]\n       finthesis-convert --runtime-settings PATH | --runtime-schema",
+                     [--workers N]{} [--validation-plan PATH] [--registration-result PATH]\n       finthesis-convert --runtime-settings PATH | --runtime-schema",
                     if cfg!(feature = "monitor-tui") {
                         " [--tui] [--managed-output]"
                     } else {
@@ -1108,6 +1188,11 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     if validation_plan.is_some() && (mode != Some(ExecutionMode::Validate) || tui) {
         return Err("--validation-plan requires noninteractive --validate".to_owned());
     }
+    if registration_result.is_some()
+        && !matches!(mode, Some(ExecutionMode::Run | ExecutionMode::Publish))
+    {
+        return Err("--registration-result requires --run or --publish".to_owned());
+    }
     Ok(Args {
         job: job.ok_or("missing required --job argument")?,
         mode: mode.unwrap_or(ExecutionMode::Run),
@@ -1116,6 +1201,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         #[cfg(feature = "monitor-tui")]
         managed_output,
         validation_plan,
+        registration_result,
     })
 }
 

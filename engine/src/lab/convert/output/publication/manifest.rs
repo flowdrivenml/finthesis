@@ -44,7 +44,7 @@ pub struct ConversionManifestInput {
 // Physical output file
 // -----------------------------------------------------------------------------
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConversionManifestFile {
     pub path: PathBuf,
@@ -563,7 +563,7 @@ impl ConversionManifest {
 // Discover physical output files
 // -----------------------------------------------------------------------------
 
-fn discover_output_files(directory: &Path) -> Result<Vec<ConversionManifestFile>> {
+pub(super) fn discover_output_files(directory: &Path) -> Result<Vec<ConversionManifestFile>> {
     use parquet::file::reader::{FileReader, SerializedFileReader};
 
     let paths =

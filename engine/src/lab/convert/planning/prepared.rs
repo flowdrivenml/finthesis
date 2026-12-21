@@ -44,6 +44,19 @@ impl PreparedConversion {
             inputs.push((path, manifest, checksums));
         }
         for (directory, manifest, checksums) in inputs {
+            reporter.check_interrupted()?;
+            // Full managed inventories include provenance and partition metadata.
+            // Standalone prepared jobs may bind only the original timeline inventory.
+            if checksums.contains_key("merge-job.json")
+                || checksums.contains_key("merge-partitions.json")
+            {
+                if crate::historical::merge::verify_merge_inventory(directory, manifest)?
+                    != *checksums
+                {
+                    return Err(invalid("Prepared merge inventory changed"));
+                }
+                continue;
+            }
             for file in &manifest.files {
                 reporter.check_interrupted()?;
                 let path = directory.join(&file.path);
