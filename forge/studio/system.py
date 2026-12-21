@@ -151,7 +151,7 @@ class Request(BaseModel):
     archive: str | None = Field(default=None, pattern=r"^[1-9][0-9]{0,18}$")
 
 
-class Review(BaseModel):
+class StorageReview(BaseModel):
     id: str
     registry: str
     action: Operation
@@ -167,7 +167,7 @@ class Confirmation(BaseModel):
 
 @dataclass(frozen=True)
 class Pending:
-    review: Review
+    review: StorageReview
     expires: float
     digest: str = ""
     plan: cleanup_plans.CleanupPlan | None = None
@@ -176,7 +176,9 @@ class Pending:
 async def preview(ctx: ApplicationContext, request: Request) -> Pending:
     paths = ctx.paths
     action = request.action
-    review = Review(id=uuid4().hex, registry=request.registry, action=action, target="", effect="")
+    review = StorageReview(
+        id=uuid4().hex, registry=request.registry, action=action, target="", effect=""
+    )
     deadline = time.monotonic() + 300
     async with (
         database_connection(database_dsn(paths.root)) as connection,
@@ -298,7 +300,7 @@ def router(context: ApplicationContext) -> APIRouter:
         )
 
     @api.post("/storage/preview")
-    def propose(request: Request) -> Review:
+    def propose(request: Request) -> StorageReview:
         try:
             if request.action in ("delete", "prune"):
                 with WorkspaceOwnership(context.paths):

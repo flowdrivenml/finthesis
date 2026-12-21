@@ -18,7 +18,7 @@ from forge.shared.database.connection import database_environment, pinned_regist
 from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
-from forge.studio import datasets, lab, marimo_server, operations, research, system
+from forge.studio import datasets, history, lab, marimo_server, operations, research, system
 from forge.studio.session import Session
 
 ASSETS = Path(__file__).parent / "assets"
@@ -173,6 +173,7 @@ def create_app(
     app.include_router(lab.router(context, browser=browser), prefix=API)
     app.include_router(marimo_server.router(context, browser=browser), prefix=API)
     app.include_router(system.router(context), prefix=API)
+    app.include_router(history.router(context), prefix=API)
     app.mount("/assets", StaticFiles(directory=assets / "assets", check_dir=False), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
