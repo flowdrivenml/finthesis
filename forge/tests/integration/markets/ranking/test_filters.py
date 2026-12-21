@@ -6,13 +6,12 @@ from typing import cast
 from uuid import UUID, uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.markets.models import Instrument, Market, Observation, array, obj
 from forge.markets.ranking.policy import RankingPolicy
 from forge.markets.ranking.service import build, latest_snapshot, show
 from forge.markets.repository import json_value, save_instrument, save_observation
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -43,7 +42,7 @@ async def test_frozen_metadata_filters_preserve_original_ranks(
         )
     ]
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
     )
     refresh = await cur.fetchone()
     assert refresh is not None
@@ -121,7 +120,7 @@ async def test_frozen_metadata_filters_preserve_original_ranks(
     }
     # All symbol/asset filters and displayed metadata stay pinned after catalog edits.
     await database.execute(
-        "UPDATE catalog.instruments SET symbol=%s,base_asset='RENAMED',quote_asset='USDC' WHERE id=%s",
+        "UPDATE catalog_instruments SET symbol=?,base_asset='RENAMED',quote_asset='USDC' WHERE id=?",
         (tag + "RENAMED", identities[0]),
     )
     assert await show(database, snapshot) == original
@@ -143,14 +142,14 @@ async def test_older_snapshot_metadata_uses_retained_specs_then_explicit_current
     )
     identity = await save_instrument(database, instrument, now)
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
     )
     refresh = await cur.fetchone()
     assert refresh is not None
 
     async def legacy(*, retained: bool, partial: bool = False) -> UUID:
         cursor = await database.execute(
-            "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+            "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
         )
         legacy_refresh = await cursor.fetchone()
         assert legacy_refresh is not None
@@ -171,29 +170,29 @@ async def test_older_snapshot_metadata_uses_retained_specs_then_explicit_current
         )
         if not retained:
             await database.execute(
-                "UPDATE catalog.metric_observations SET raw_json='{}' WHERE id=%s", (observation,)
+                "UPDATE catalog_metric_observations SET raw_json='{}' WHERE id=?", (observation,)
             )
         if partial:
             await database.execute(
-                "UPDATE catalog.metric_observations SET raw_json=raw_json #- '{instrument_specification,quote}' WHERE id=%s",
+                "UPDATE catalog_metric_observations SET raw_json=json_remove(raw_json,'$.instrument_specification.quote') WHERE id=?",
                 (observation,),
             )
         snapshot = uuid4()
         await database.execute(
-            """INSERT INTO ranking.snapshots
+            """INSERT INTO ranking_snapshots
             (id,policy_name,policy_json,policy_sha256,algorithm_version,comparison_currency,comparison_basis,
              created_at,status,partial_universe,universe_count,included_count)
-            VALUES(%s,%s,%s,%s,'legacy','USDT','{}',%s,'draft',false,1,1)""",
+            VALUES(?,?,?,?,'legacy','USDT','{}',?,'draft',false,1,1)""",
             (snapshot, tag, json_value({"metric": "turnover_24h"}), "a" * 64, now),
         )
         await database.execute(
-            """INSERT INTO ranking.entries
+            """INSERT INTO ranking_entries
             (snapshot_id,instrument_id,instrument_reference,observation_id,position,score)
-            VALUES(%s,%s,%s,%s,1,100)""",
+            VALUES(?,?,?,?,1,100)""",
             (snapshot, identity, instrument.reference, observation),
         )
         await database.execute(
-            "UPDATE ranking.snapshots SET status='published' WHERE id=%s", (snapshot,)
+            "UPDATE ranking_snapshots SET status='published' WHERE id=?", (snapshot,)
         )
         return snapshot
 
@@ -201,7 +200,7 @@ async def test_older_snapshot_metadata_uses_retained_specs_then_explicit_current
     fallback = await legacy(retained=False)
     partial = await legacy(retained=True, partial=True)
     await database.execute(
-        "UPDATE catalog.instruments SET symbol=%s,base_asset='OTHER',quote_asset='USDC' WHERE id=%s",
+        "UPDATE catalog_instruments SET symbol=?,base_asset='OTHER',quote_asset='USDC' WHERE id=?",
         (tag + "CHANGED", identity),
     )
     pinned = await show(database, retained, base_asset="eth", quote_asset="usdt", match="*sWaP")

@@ -1,14 +1,13 @@
-"""Metadata filters execute in PostgreSQL before ordering/limiting the catalogue."""
+"""Metadata filters execute in SQLite before ordering/limiting the catalogue."""
 
 from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.markets.models import Instrument
 from forge.markets.repository import browse, save_instrument
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 

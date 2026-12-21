@@ -1,7 +1,6 @@
 """Exercise catalogue screens against explicitly supplied disposable registries."""
 
 import asyncio
-import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -78,13 +77,11 @@ def context(tmp_path: Path, testing: bool) -> ApplicationContext:
 
 
 def use_registries(monkeypatch: pytest.MonkeyPatch) -> tuple[str, str]:
-    testing = os.environ.get("MF_DISPOSABLE_CATALOGUE_TEST_DSN")
-    production = os.environ.get("MF_DISPOSABLE_CATALOGUE_PROD_DSN")
-    if not testing or not production:
-        pytest.skip("Supply both disposable catalogue registry DSNs.")
-    monkeypatch.setenv("TEST_DATABASE_KEY", testing)
-    monkeypatch.setenv("PRODUCTION_DATABASE_KEY", production)
-    return testing, production
+    from forge.shared.database.connection import database_dsn
+    from forge.shared.database.migrations import migrate_database
+
+    migrate_database(testing=False)
+    return database_dsn(testing=True), database_dsn(testing=False)
 
 
 @pytest.mark.asyncio
@@ -111,6 +108,7 @@ async def test_catalogue_pilot_registration(
             "Catalogue",
             "Runs",
             "Configs",
+            "Lab",
         ]
         await pilot.click("#area-4")
         assert [str(button.label) for button in app.query("#views Button").results(Button)] == [
@@ -139,7 +137,7 @@ async def test_catalogue_pilot_registration(
             assert (
                 await (
                     await connection.execute(
-                        "SELECT id FROM catalog.exchanges WHERE code=%s", (code,)
+                        "SELECT id FROM catalog_exchanges WHERE code=?", (code,)
                     )
                 ).fetchone()
                 is None
@@ -251,7 +249,7 @@ async def test_catalogue_pilot_registration(
         ) as other:
             assert (
                 await (
-                    await other.execute("SELECT id FROM catalog.exchanges WHERE code=%s", (code,))
+                    await other.execute("SELECT id FROM catalog_exchanges WHERE code=?", (code,))
                 ).fetchone()
                 is None
             )
@@ -290,6 +288,7 @@ async def test_catalogue_pilot_profile_authoring(
                 screen.links["Configure profile fields"]()
                 await form(app, pilot, format_code='"PROFILE-FIXTURE-T1"')
             else:
+                await pause_until(pilot, lambda screen=screen: bool(screen.items))
                 rows = screen.query_one(RecordTable)
                 rows.move_cursor(
                     row=next(

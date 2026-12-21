@@ -1,19 +1,18 @@
 """Published snapshots are atomic, retained, and protected from later mutation."""
 
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
-import psycopg
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.markets.models import Instrument, MarketDataError, Observation
 from forge.markets.ranking.historical import turnover_entry_issue, turnover_evidence
 from forge.markets.ranking.policy import RankingPolicy
 from forge.markets.ranking.service import build, show
 from forge.markets.repository import save_instrument, save_observation
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.database, pytest.mark.integration]
 
@@ -29,7 +28,7 @@ async def test_snapshot_publication_is_immutable_and_inputs_retained(
     )
     identity = await save_instrument(database, instrument, now)
     cur = await database.execute(
-        "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',now()) RETURNING id"
+        "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at) VALUES('{}','complete',utc_now()) RETURNING id"
     )
     row = await cur.fetchone()
     assert row is not None
@@ -110,18 +109,18 @@ async def test_snapshot_publication_is_immutable_and_inputs_retained(
     )
     assert not entries and "unavailable in the selected registry" in status
 
-    with pytest.raises(psycopg.errors.RaiseException):
+    with pytest.raises(sqlite3.IntegrityError):
         async with database.transaction():
             await database.execute(
-                "UPDATE ranking.snapshots SET policy_name='changed' WHERE id=%s", (snapshot,)
+                "UPDATE ranking_snapshots SET policy_name='changed' WHERE id=?", (snapshot,)
             )
     assert (await show(database, snapshot)) == original
     assert original["snapshot"] is not None
 
-    with pytest.raises(psycopg.errors.RaiseException):
+    with pytest.raises(sqlite3.IntegrityError):
         async with database.transaction():
             await database.execute(
-                "UPDATE catalog.metric_observations SET turnover=99 WHERE id=%s", (observation,)
+                "UPDATE catalog_metric_observations SET turnover=99 WHERE id=?", (observation,)
             )
     assert await show(database, snapshot) == original
 
@@ -136,6 +135,6 @@ async def test_rejected_ranking_never_leaves_a_snapshot(
             database, name, RankingPolicy(instruments=["bybit.spot.MISSING_" + uuid4().hex])
         )
     cur = await database.execute(
-        "SELECT count(*) FROM ranking.snapshots WHERE policy_name=%s", (name,)
+        "SELECT count(*) FROM ranking_snapshots WHERE policy_name=?", (name,)
     )
     assert await cur.fetchone() == (0,)

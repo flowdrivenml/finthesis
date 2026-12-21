@@ -1,17 +1,16 @@
-"""Pinned refresh isolation, latest publication and type filters in guarded PostgreSQL."""
+"""Pinned refresh isolation, latest publication and type filters in guarded SQLite."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.markets.models import Instrument, MarketDataError, Observation, array, obj
 from forge.markets.ranking.policy import RankingPolicy
 from forge.markets.ranking.service import build, latest_snapshot, show
 from forge.markets.repository import json_value, save_instrument, save_observation
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -47,8 +46,8 @@ async def test_failed_scope_does_not_reuse_retained_turnover_and_previous_snapsh
             {"exchange": "bybit", "market": "inverse", "status": "complete"},
         ]
         cur = await database.execute(
-            "INSERT INTO catalog.metric_refreshes(scope_json,status,completed_at,source_outcomes) "
-            "VALUES('{}',%s,now(),%s) RETURNING id",
+            "INSERT INTO catalog_metric_refreshes(scope_json,status,completed_at,source_outcomes) "
+            "VALUES('{}',?,utc_now(),?) RETURNING id",
             (status, json_value(sources)),
         )
         row = await cur.fetchone()

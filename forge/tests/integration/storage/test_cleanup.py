@@ -7,8 +7,6 @@ from typing import Literal
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest, ArchiveScope
 from forge.historical.archives.models import DiscoveredArchive
@@ -18,6 +16,7 @@ from forge.historical.archives.storage.files import disk
 from forge.historical.engine.managed import checksum
 from forge.markets.models import array, obj
 from forge.markets.repository import json_value
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
@@ -34,8 +33,8 @@ async def external_copy(
 ) -> None:
     source = await (
         await database.execute(
-            """INSERT INTO historical.raw_sources(source_key,source_kind,root_uri)
-               VALUES(%s,'recording',%s) RETURNING id""",
+            """INSERT INTO historical_raw_sources(source_key,source_kind,root_uri)
+               VALUES(?,'recording',?) RETURNING id""",
             (symbol, str(original.parent)),
         )
     ).fetchone()
@@ -52,20 +51,20 @@ async def external_copy(
     )
     raw = await (
         await database.execute(
-            """INSERT INTO historical.raw_objects
+            """INSERT INTO historical_raw_objects
                (raw_source_id,acquisition_method,venue_code,scope_key,scope_json,data_type,
                 source_object_key,filename,remote_status)
-               VALUES(%s,'local_copy','bybit',%s,%s,'trades',%s,%s,'unknown') RETURNING id""",
+               VALUES(?,'local_copy','bybit',?,?,'trades',?,?,'unknown') RETURNING id""",
             (source[0], f"local:{source[0]}:{original.name}", scope, original.name, original.name),
         )
     ).fetchone()
     assert raw is not None
     external = await (
         await database.execute(
-            """INSERT INTO historical.raw_interpretations
+            """INSERT INTO historical_raw_interpretations
                (raw_object_id,external_source_id,source_object_key,sha256,bytes_expected,
                 identity_json,data_type,normalization_readiness,import_provenance)
-               VALUES(%s,%s,%s,%s,%s,%s,'trades','requires_profile','{}') RETURNING id""",
+               VALUES(?,?,?,?,?,?,'trades','requires_profile','{}') RETURNING id""",
             (
                 raw[0],
                 source[0],
@@ -78,8 +77,8 @@ async def external_copy(
     ).fetchone()
     assert external is not None
     await database.execute(
-        """UPDATE historical.local_archives SET remote_archive_id=NULL,external_archive_id=%s
-           WHERE id=%s""",
+        """UPDATE historical_local_archives SET remote_archive_id=NULL,external_archive_id=?
+           WHERE id=?""",
         (external[0], identity),
     )
 
@@ -121,9 +120,9 @@ class Fixture:
         if final is not None:
             path.write_bytes(final)
         cur = await self.c.execute(
-            """INSERT INTO historical.local_archives
+            """INSERT INTO historical_local_archives
             (remote_archive_id,storage_root_key,relative_path,status,bytes_written,sha256,downloaded_at)
-            VALUES(%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
+            VALUES(?,?,?,?,?,?,?) RETURNING id""",
             (
                 remote.id,
                 root_key(self.paths.raw_dir),
@@ -191,7 +190,7 @@ async def test_prune_failed_partial_absence_activity_and_changed_file(
     assert not part.exists() and active_part.exists()
     assert obj(array(applied["outcomes"])[0])["status"] == "deleted"
     cursor = await database.execute(
-        "SELECT id,status FROM historical.local_archives WHERE id=ANY(%s) ORDER BY id",
+        "SELECT id,status FROM historical_local_archives WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id",
         ([identity, absent, active],),
     )
     assert await cursor.fetchall() == [
@@ -278,7 +277,7 @@ async def test_delete_retirement_retries_after_unlink_and_registry_failure(
         result["status"] == "complete" and obj(array(result["outcomes"])[0])["status"] == "deleted"
     )
     cur = await database.execute(
-        "SELECT status FROM historical.local_archives WHERE id=%s", (identity,)
+        "SELECT status FROM historical_local_archives WHERE id=?", (identity,)
     )
     assert await cur.fetchone() == ("deleted",)
     result = await cleanup.apply(database, f.paths, source, plan)
@@ -302,7 +301,7 @@ async def test_old_plan_cannot_follow_status_change_or_hidden_targets(
     assert part.exists()
     source, plan = await f.preview("prune")
     await database.execute(
-        "UPDATE historical.local_archives SET status='downloading' WHERE id=%s", (identity,)
+        "UPDATE historical_local_archives SET status='downloading' WHERE id=?", (identity,)
     )
     applied = await cleanup.apply(database, f.paths, source, plan)
     assert obj(array(applied["outcomes"])[0])["status"] == "skipped_changed" and part.exists()
@@ -330,7 +329,7 @@ async def test_ambiguous_or_recoverable_partial_ownership_is_blocked(
         part.rename(moved)
         part = moved
         await database.execute(
-            "UPDATE historical.local_archives SET relative_path=%s WHERE id=%s",
+            "UPDATE historical_local_archives SET relative_path=? WHERE id=?",
             (relative, identity),
         )
     elif unsafe in {"symlink", "hardlink"}:
@@ -341,14 +340,14 @@ async def test_ambiguous_or_recoverable_partial_ownership_is_blocked(
             part.hardlink_to(original)
     elif unsafe == "durable":
         await database.execute(
-            "UPDATE historical.local_archives SET bytes_written=100,sha256=%s WHERE id=%s",
+            "UPDATE historical_local_archives SET bytes_written=100,sha256=? WHERE id=?",
             ("a" * 64, identity),
         )
     elif unsafe == "shared_attempt":
         relative = str(final.relative_to(f.paths.raw_dir)) + ".part"
         await database.execute(
-            """INSERT INTO historical.local_archives(remote_archive_id,storage_root_key,relative_path,status)
-            SELECT remote_archive_id,storage_root_key,%s,'downloading' FROM historical.local_archives WHERE id=%s""",
+            """INSERT INTO historical_local_archives(remote_archive_id,storage_root_key,relative_path,status)
+            SELECT remote_archive_id,storage_root_key,?,'downloading' FROM historical_local_archives WHERE id=?""",
             (relative, identity),
         )
     elif unsafe == "external":
@@ -374,7 +373,7 @@ async def test_absent_retry_and_new_candidates_cannot_expand_review(
     assert obj(result["result_totals"])["reclaimed_bytes"] == 0
     assert len(array(result["outcomes"])) == 1 and new.exists()
     cur = await database.execute(
-        "SELECT status FROM historical.local_archives WHERE id=%s", (identity,)
+        "SELECT status FROM historical_local_archives WHERE id=?", (identity,)
     )
     assert await cur.fetchone() == ("deleted",)
 
@@ -391,7 +390,7 @@ async def test_changed_registry_path_and_unknown_activity_are_not_applied(
     assert blocked.targets[0].state == "blocked" and "lock" in blocked.targets[0].blockers[0]
     source, plan = await f.preview("prune")
     await database.execute(
-        "UPDATE historical.local_archives SET relative_path=relative_path||'.changed' WHERE id=%s",
+        "UPDATE historical_local_archives SET relative_path=relative_path||'.changed' WHERE id=?",
         (identity,),
     )
     result = await cleanup.apply(database, f.paths, source, plan)
@@ -446,7 +445,7 @@ async def test_symbol_time_and_combined_delete_previews_never_apply_completed_ar
     assert [t.local_id for t in overlap.targets] == [*daily[5:], monthly]
     assert all(path.read_bytes() for path in files)
     cursor = await database.execute(
-        "SELECT status FROM historical.local_archives WHERE id=ANY(%s)",
+        "SELECT status FROM historical_local_archives WHERE id IN (SELECT value FROM json_each(?))",
         ([*daily, monthly, another],),
     )
     assert all(row == ("complete",) for row in await cursor.fetchall())
@@ -463,7 +462,7 @@ async def test_prune_retires_absent_failed_records_with_zero_reclaimed_bytes(
         identity, _, _ = await f.archive()
         identities.append(identity)
     await database.execute(
-        "UPDATE historical.local_archives SET failure_message='original failed attempt' WHERE id=ANY(%s)",
+        "UPDATE historical_local_archives SET failure_message='original failed attempt' WHERE id IN (SELECT value FROM json_each(?))",
         (identities,),
     )
     source, plan = await f.preview("prune")
@@ -475,7 +474,7 @@ async def test_prune_retires_absent_failed_records_with_zero_reclaimed_bytes(
     assert result["failed_records_retired"] == 13
     assert result["partial_files_removed"] == 0 and result["reclaimed_bytes"] == 0
     cursor = await database.execute(
-        "SELECT id,status,failure_message FROM historical.local_archives WHERE id=ANY(%s) ORDER BY id",
+        "SELECT id,status,failure_message FROM historical_local_archives WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id",
         (identities,),
     )
     assert await cursor.fetchall() == [
@@ -498,21 +497,21 @@ async def test_completed_archive_concrete_dependencies_block_before_and_after_pr
     assert plan.targets[0].state == "eligible"
     if dependency == "dataset":
         cur = await database.execute(
-            "SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='historical' AND table_name='datasets' AND column_name='operation')"
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('historical_datasets') WHERE name='operation')"
         )
         evolved = await cur.fetchone()
         if evolved == (True,):
             cur = await database.execute(
-                "INSERT INTO historical.datasets(data_type,start_timestamp_ns,end_timestamp_ns,storage_format,status,operation) VALUES('trade',1,2,'parquet','pending','normalize') RETURNING id"
+                "INSERT INTO historical_datasets(data_type,start_timestamp_ns,end_timestamp_ns,storage_format,status,operation) VALUES('trade',1,2,'parquet','pending','normalize') RETURNING id"
             )
         else:
             cur = await database.execute(
-                "INSERT INTO historical.datasets(data_type,start_timestamp_ns,end_timestamp_ns,storage_format,status) VALUES('trade',1,2,'parquet','pending') RETURNING id"
+                "INSERT INTO historical_datasets(data_type,start_timestamp_ns,end_timestamp_ns,storage_format,status) VALUES('trade',1,2,'parquet','pending') RETURNING id"
             )
         dataset = await cur.fetchone()
         assert dataset is not None
         await database.execute(
-            "INSERT INTO historical.dataset_raw_inputs(dataset_id,local_archive_id,input_sha256) VALUES(%s,%s,%s)",
+            "INSERT INTO historical_dataset_raw_inputs(dataset_id,local_archive_id,input_sha256) VALUES(?,?,?)",
             (dataset[0], identity, "a" * 64),
         )
     elif dependency == "job":
@@ -565,7 +564,7 @@ async def test_completed_file_registry_failure_recovers_and_does_not_delete_repl
     assert obj(recovered["result_totals"])["records_deleted"] == 1
     assert obj(recovered["result_totals"])["archive_files_removed"] == 0
     cursor = await database.execute(
-        "SELECT status FROM historical.local_archives WHERE id=%s", (identity,)
+        "SELECT status FROM historical_local_archives WHERE id=?", (identity,)
     )
     assert await cursor.fetchone() == ("deleted",)
 

@@ -1,4 +1,4 @@
-"""Stage inventory regressions using retained PostgreSQL membership records."""
+"""Stage inventory regressions using retained SQLite membership records."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -6,11 +6,9 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
 
 from forge.datasets import workspace_inventory as inventory
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 from forge.shared.paths import ProjectPaths
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
@@ -42,14 +40,14 @@ async def test_normalized_membership_rows_preserve_publications_and_distinct_fil
         paths = [f"file-{part}.parquet" for part in range(len(files))]
         publication = await (
             await database.execute(
-                """INSERT INTO historical.dataset_publications
+                """INSERT INTO historical_dataset_publications
                 (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-                VALUES (%s,%s,'normalize',%s,'manifest.json',%s) RETURNING id""",
+                VALUES (?,?,'normalize',?,'manifest.json',?) RETURNING id""",
                 (
                     namespace,
                     engine,
                     str(tmp_path),
-                    Jsonb(
+                    json_text(
                         {
                             "generation": generation,
                             "execution": {"execution_id": "normalize-fixture"},
@@ -70,19 +68,19 @@ async def test_normalized_membership_rows_preserve_publications_and_distinct_fil
         for name, members in zip(paths, files, strict=True):
             result = await (
                 await database.execute(
-                    """INSERT INTO historical.datasets
+                    """INSERT INTO historical_datasets
                     (data_type,start_timestamp_ns,end_timestamp_ns,storage_format,storage_path,
                     status,completed_at,operation,storage_root_key,manifest_path,operation_details,
                     publication_id,primary_file,file_sha256)
-                    VALUES (%s,%s,%s,'parquet',%s,'complete',now(),'normalize',%s,'manifest.json',
-                    %s,%s,%s,%s) RETURNING id""",
+                    VALUES (?,?,?,'parquet',?,'complete',utc_now(),'normalize',?,'manifest.json',
+                    ?,?,?,?) RETURNING id""",
                     (
                         "l2" if members and members[0]["kind"] == "depth" else "trade",
                         start,
                         start + 10,
                         str(tmp_path / name),
                         str(tmp_path),
-                        Jsonb({"size_bytes": 100, "memberships": members}),
+                        json_text({"size_bytes": 100, "memberships": members}),
                         publication[0],
                         name,
                         "a" * 64,

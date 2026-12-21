@@ -10,18 +10,17 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any, LiteralString, cast
+from typing import Any
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import pytest
-
 from docs.content.examples.notebooks import dataset_fixtures as data
+
 from forge.datasets import Dataset, MarketData
 from forge.lab import Research, handoff, projects
 from forge.lab.optimization import Input, Objective, Partition, Selection, StudyDefinition
 from forge.lab.tracking import inspect, registry
-from forge.shared.database.migrations import load_migrations
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 from forge.tests.integration.cli.test_replay import ROOT, install
@@ -225,10 +224,8 @@ def test_scoped_replay_and_resume(runs: tuple[Run, Run]) -> None:
 @pytest.mark.database
 @pytest.mark.asyncio
 async def test_registered_comparison(database: registry.Connection, runs: tuple[Run, Run]) -> None:
-    await database.execute("SET LOCAL lock_timeout='2s'")
-    if await (await database.execute("SELECT to_regnamespace('research')")).fetchone() == (None,):
-        sql = next(m.sql for m in load_migrations() if m.version == 28)
-        await database.execute(cast(LiteralString, sql))
+    await database.execute("PRAGMA busy_timeout=2000")
+    await database.execute("SELECT 1 FROM research_results LIMIT 0")
     results: list[UUID] = []
     for run in runs:
         saved = await run.project.register_result(

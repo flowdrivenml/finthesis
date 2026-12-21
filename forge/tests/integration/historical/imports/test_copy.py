@@ -7,8 +7,6 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 import forge.historical.imports.service as imports
 from forge.historical.imports.models import (
@@ -17,6 +15,7 @@ from forge.historical.imports.models import (
     ImportIdentity,
     freeze_inputs,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 ROOT = Path(__file__).resolve().parents[5]
 
@@ -91,7 +90,7 @@ async def test_source_mutation_during_copy_never_completes(
     with pytest.raises(Exception, match="changed during copying"):
         await imports.import_file(database, selected, frozen, tmp_path / "raw", "test")
     cur = await database.execute(
-        "SELECT l.status FROM historical.local_archives l JOIN historical.external_archives a ON a.id=l.external_archive_id JOIN historical.external_sources s ON s.id=a.external_source_id WHERE s.source_key=%s",
+        "SELECT l.status FROM historical_local_archives l JOIN historical_external_archives a ON a.id=l.external_archive_id JOIN historical_external_sources s ON s.id=a.external_source_id WHERE s.source_key=?",
         (selected.source_key,),
     )
     assert await cur.fetchall() == [("failed",)]
@@ -128,26 +127,26 @@ async def test_publication_recovers_through_fresh_connection_without_copying(
     finally:
         async with testing_connection(dsn) as c, c.transaction():
             await c.execute(
-                """DELETE FROM historical.raw_bindings WHERE local_archive_id IN (
-                   SELECT l.id FROM historical.local_archives l
-                   JOIN historical.raw_interpretations a ON a.id=l.external_archive_id
-                   JOIN historical.raw_sources s ON s.id=a.external_source_id WHERE s.source_key=%s)""",
+                """DELETE FROM historical_raw_bindings WHERE local_archive_id IN (
+                   SELECT l.id FROM historical_local_archives l
+                   JOIN historical_raw_interpretations a ON a.id=l.external_archive_id
+                   JOIN historical_raw_sources s ON s.id=a.external_source_id WHERE s.source_key=?)""",
                 (selected.source_key,),
             )
             await c.execute(
-                """DELETE FROM historical.local_archives WHERE external_archive_id IN
-                (SELECT a.id FROM historical.external_archives a JOIN historical.external_sources s ON s.id=a.external_source_id WHERE s.source_key=%s)""",
+                """DELETE FROM historical_local_archives WHERE external_archive_id IN
+                (SELECT a.id FROM historical_external_archives a JOIN historical_external_sources s ON s.id=a.external_source_id WHERE s.source_key=?)""",
                 (selected.source_key,),
             )
             await c.execute(
-                "DELETE FROM historical.external_archives WHERE external_source_id IN (SELECT id FROM historical.external_sources WHERE source_key=%s)",
+                "DELETE FROM historical_raw_interpretations WHERE external_source_id IN (SELECT id FROM historical_external_sources WHERE source_key=?)",
                 (selected.source_key,),
             )
             await c.execute(
-                "DELETE FROM historical.raw_objects WHERE raw_source_id IN (SELECT id FROM historical.raw_sources WHERE source_key=%s)",
+                "DELETE FROM historical_raw_objects WHERE raw_source_id IN (SELECT id FROM historical_raw_sources WHERE source_key=?)",
                 (selected.source_key,),
             )
             await c.execute(
-                "DELETE FROM historical.external_sources WHERE source_key=%s",
+                "DELETE FROM historical_raw_sources WHERE source_key=?",
                 (selected.source_key,),
             )

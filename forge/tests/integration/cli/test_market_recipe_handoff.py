@@ -2,7 +2,6 @@
 
 import asyncio
 import gzip
-import os
 import tomllib
 from collections.abc import AsyncIterator
 from decimal import Decimal
@@ -99,9 +98,9 @@ async def test_registered_market_into_existing_recipes(
     category: Literal["inverse", "linear"],
     kinds: tuple[str, ...],
 ) -> None:
-    dsn = os.environ.get("TEST_DATABASE_KEY")
-    if not dsn or os.environ.get("MARKETFORGE_TEST_DISPOSABLE_REGISTRY") != "1":
-        pytest.skip("Requires an explicitly disposable migrated testing registry.")
+    from forge.shared.database.testing import testing_dsn as registry_file
+
+    dsn = registry_file()
 
     base = f"MF{uuid4().hex[:12].upper()}"
     symbol = f"{base}USD_270326" if exchange == "binance" else f"{base}USDT"
@@ -119,11 +118,11 @@ async def test_registered_market_into_existing_recipes(
             ),
         )
         await connection.execute(
-            """INSERT INTO catalog.instrument_metrics
+            """INSERT INTO catalog_instrument_metrics
                    (instrument_id, turnover_24h, turnover_denomination, measured_at)
-               SELECT i.id, %s, 'USD', now() FROM catalog.instruments i
-               JOIN catalog.exchanges e ON e.id=i.exchange_id
-               WHERE e.code=%s AND i.symbol=%s""",
+               SELECT i.id, ?, 'USD', utc_now() FROM catalog_instruments i
+               JOIN catalog_exchanges e ON e.id=i.exchange_id
+               WHERE e.code=? AND i.symbol=?""",
             (Decimal("370930.00000001"), exchange, symbol),
         )
 

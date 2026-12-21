@@ -6,13 +6,13 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from psycopg.types.json import Jsonb
 
 from forge.orchestration import registry, run_delete
 from forge.orchestration.inspection import run_page
 from forge.orchestration.registry_maintenance import index_legacy, reconcile
 from forge.orchestration.runs import inspect_run
 from forge.shared.database.connection import database_environment
+from forge.shared.database.sqlite import json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import WorkspaceOwnership
@@ -23,7 +23,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.database]
 
 @pytest.fixture
 def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ProjectPaths:
-    monkeypatch.delenv("PRODUCTION_DATABASE_KEY", raising=False)
     (tmp_path / "forge").mkdir()
     (tmp_path / "forge/pyproject.toml").write_text('[project]\nname = "marketforge"\n')
     (tmp_path / "engine").mkdir()
@@ -85,14 +84,14 @@ async def test_history_only_keeps_reuse_and_relationships(paths: ProjectPaths) -
     await parent.finish({"status": "complete"})
     async with registry.connection_for(paths) as (connection, identity):
         await connection.execute(
-            """INSERT INTO historical.resolved_work(registry_id,operation,work_key,owner,evidence,result)
-               VALUES (%s,'normalize',%s,%s,%s,%s)""",
+            """INSERT INTO historical_resolved_work(registry_id,operation,work_key,owner,evidence,result)
+               VALUES (?,'normalize',?,?,?,?)""",
             (
                 identity,
                 uuid4().hex * 2,
                 target.id,
-                Jsonb({"report_path": str(target.outcome)}),
-                Jsonb({"status": "complete"}),
+                json_text({"report_path": str(target.outcome)}),
+                json_text({"status": "complete"}),
             ),
         )
     full = await run_delete.preview(paths, [target.id])
@@ -121,7 +120,7 @@ async def test_history_only_keeps_reuse_and_relationships(paths: ProjectPaths) -
     async with registry.connection_for(paths) as (connection, _):
         row = await (
             await connection.execute(
-                "SELECT result FROM historical.resolved_work WHERE owner=%s", (target.id,)
+                "SELECT result FROM historical_resolved_work WHERE owner=?", (target.id,)
             )
         ).fetchone()
     assert row == ({"status": "complete"},)
@@ -207,8 +206,8 @@ async def test_stale_new_claim_new_dependency_and_interrupted_retry(
     key = uuid4().hex * 2
     async with registry.connection_for(paths) as (connection, identity):
         await connection.execute(
-            """INSERT INTO historical.resolved_work(registry_id,operation,work_key,owner,evidence)
-               VALUES (%s,'normalize',%s,%s,'{}')""",
+            """INSERT INTO historical_resolved_work(registry_id,operation,work_key,owner,evidence)
+               VALUES (?,'normalize',?,?,'{}')""",
             (identity, key, target.id),
         )
     denied = await run_delete.apply(paths, Path(plan["plan_path"]))
@@ -216,7 +215,7 @@ async def test_stale_new_claim_new_dependency_and_interrupted_retry(
         "claim" in item["reason"] for item in denied["blockers"]
     )
     async with registry.connection_for(paths) as (connection, _):
-        await connection.execute("DELETE FROM historical.resolved_work WHERE work_key=%s", (key,))
+        await connection.execute("DELETE FROM historical_resolved_work WHERE work_key=?", (key,))
     original = run_delete.unlink_reviewed
 
     def interrupt(root: Path, name: str, evidence: run_delete.FileSnapshot) -> None:

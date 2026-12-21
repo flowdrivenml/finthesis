@@ -4,11 +4,10 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.config import AcquisitionConfig
 from forge.historical.archives.planning import plan
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.storage.service import inventory
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
@@ -36,7 +35,7 @@ async def test_cache_only_plan_is_read_only(
             )
         ],
     )
-    await database.execute("SET LOCAL transaction_read_only=on")
+    await database.execute("PRAGMA query_only=ON")
     result = await plan(database, config, tmp_path)
     assert result["cache_only"] is True
     assert result["sampled_archives"] == []

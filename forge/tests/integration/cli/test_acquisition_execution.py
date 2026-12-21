@@ -11,6 +11,7 @@ import pytest
 
 from forge.cli.main import main
 from forge.shared.config.models import HttpSettings
+from forge.shared.database.testing import testing_dsn as registry_file
 from forge.shared.http.client import HttpClient, open_http_client
 from forge.shared.http.rate_limit import RequestRateLimiter
 from forge.shared.ownership import WorkspaceOwnership
@@ -202,7 +203,6 @@ async def test_bulk_workers_are_concurrent_and_bounded(
     workspace: Path, isolated_acquisition: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import asyncio
-    import os
 
     from forge.historical.archives.config import load_acquisition
     from forge.historical.archives.operation import run_acquisition
@@ -248,7 +248,7 @@ async def test_bulk_workers_are_concurrent_and_bounded(
             run_acquisition(
                 context,
                 config,
-                dsn=os.environ["TEST_DATABASE_KEY"],
+                dsn=registry_file(),
                 download=True,
                 silent=True,
                 observer=observe,
@@ -298,10 +298,8 @@ def test_published_registration_failure_recovers_on_next_cli_invocation(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    from psycopg import AsyncConnection
-    from psycopg.rows import TupleRow
-
     import forge.historical.archives.storage.acquire as storage
+    from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
     calls = 0
 
@@ -337,7 +335,6 @@ async def test_operation_cancellation_records_and_recovers(
     workspace: Path, isolated_acquisition: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import asyncio
-    import os
     from collections.abc import AsyncIterator
 
     from forge.historical.archives.config import load_acquisition
@@ -372,7 +369,7 @@ async def test_operation_cancellation_records_and_recovers(
             run_acquisition(
                 context,
                 config,
-                dsn=os.environ["TEST_DATABASE_KEY"],
+                dsn=registry_file(),
                 download=True,
                 silent=True,
             )
@@ -398,7 +395,7 @@ async def test_operation_cancellation_records_and_recovers(
         recovered = await run_acquisition(
             context,
             config,
-            dsn=os.environ["TEST_DATABASE_KEY"],
+            dsn=registry_file(),
             download=True,
             silent=True,
         )
@@ -412,7 +409,6 @@ def test_verified_reuse_never_refreshes_expired_url_and_renderer_cannot_fail_ope
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     import asyncio
-    import os
 
     from forge.shared.database.testing import testing_connection
 
@@ -435,11 +431,11 @@ def test_verified_reuse_never_refreshes_expired_url_and_renderer_cannot_fail_ope
 
     async def expire() -> None:
         async with (
-            testing_connection(os.environ["TEST_DATABASE_KEY"]) as connection,
+            testing_connection(registry_file()) as connection,
             connection.transaction(),
         ):
             await connection.execute(
-                "UPDATE historical.remote_archives SET url_expires_at = NOW() - INTERVAL '1 day' WHERE scope_json->>'scope_identifier' = %s",
+                "UPDATE historical_raw_objects SET url_expires_at = utc_after(-86400000000) WHERE scope_json->>'scope_identifier' = ?",
                 (isolated_acquisition,),
             )
 
@@ -463,7 +459,6 @@ async def test_independent_requests_overlap_and_coalesce_duplicate_acquisitions(
     workspace: Path, isolated_acquisition: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import asyncio
-    import os
 
     from forge.historical.archives.config import load_acquisition
     from forge.historical.archives.operation import run_acquisition
@@ -511,7 +506,7 @@ async def test_independent_requests_overlap_and_coalesce_duplicate_acquisitions(
         run_acquisition(
             context,
             config,
-            dsn=os.environ["TEST_DATABASE_KEY"],
+            dsn=registry_file(),
             download=True,
             silent=True,
             observer=observe,

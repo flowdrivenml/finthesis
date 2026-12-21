@@ -9,8 +9,6 @@ from typing import cast
 from uuid import UUID
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.cli.commands import initialization, rankings
 from forge.cli.main import main
@@ -20,6 +18,7 @@ from forge.markets.ranking import workflow
 from forge.markets.ranking.policy import RankingPolicy
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.migrations import MigrationResult
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.paths import ProjectPaths
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -358,14 +357,14 @@ def test_init_connection_failure_is_actionable_and_does_not_collect(
     from forge.shared.database.testing import TestingDatabaseError
 
     def dsn(root: Path) -> str:
-        raise TestingDatabaseError("Set TEST_DATABASE_KEY explicitly.")
+        raise TestingDatabaseError("Set SQLite registry explicitly.")
 
     monkeypatch.setattr(initialization, "database_dsn", dsn)
     assert main(["--project-root", str(workspace), "--json", "init", "--testing"]) == 1
     captured = capsys.readouterr()
     value = json.loads(captured.out)
     assert value["stages"][-1]["stage"] == "migrations"
-    assert "TEST_DATABASE_KEY" in value["stages"][-1]["error"]
+    assert "SQLite registry" in value["stages"][-1]["error"]
     assert all(outcome["status"] == "failed" for outcome in value["rankings"])
     assert captured.err == ""
 

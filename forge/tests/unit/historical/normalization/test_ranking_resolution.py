@@ -1,5 +1,6 @@
 """Automatic preparation priorities reuse the standard ranking workflow exactly once."""
 
+import sqlite3
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -8,16 +9,14 @@ from typing import cast
 from unittest.mock import AsyncMock
 from uuid import UUID
 
-import psycopg
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.normalization import ranking
 from forge.markets.models import obj
 from forge.markets.ranking import workflow
 from forge.markets.ranking.policy import RankingPolicy
 from forge.shared.config.models import HttpSettings
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 SNAPSHOT = UUID(int=123)
 ROOT = Path(__file__).resolve().parents[5]
@@ -128,8 +127,8 @@ async def test_real_failures_are_not_missing_snapshot_fallbacks(
     latest = AsyncMock(return_value=None)
     monkeypatch.setattr(ranking, "find_latest_snapshot", latest)
     if failure == "database":
-        latest.side_effect = psycopg.OperationalError("controlled database error")
-        with pytest.raises(psycopg.OperationalError, match="controlled database error"):
+        latest.side_effect = sqlite3.OperationalError("controlled database error")
+        with pytest.raises(sqlite3.OperationalError, match="controlled database error"):
             await ranking.ensure_ranking(
                 c, "dsn", directory, "turnover", HttpSettings(), dry_run=False
             )

@@ -200,7 +200,7 @@ def test_human_inventory_empty_then_with_invalid_recipe(
     workspace: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def unexpected_database(*_: object) -> None:
-        pytest.fail("Local inventory must not resolve database credentials")
+        pytest.fail("Local inventory must not resolve the registry file")
 
     monkeypatch.setattr("forge.cli.commands.acquisition.database_dsn", unexpected_database)
     assert _run(workspace, "acquisition", "list") == 0
@@ -239,7 +239,7 @@ def test_historical_sources_report_adapter_capabilities_without_database(
     workspace: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def unexpected_database(*_: object) -> None:
-        pytest.fail("Historical capabilities must not resolve database credentials")
+        pytest.fail("Historical capabilities must not resolve the registry file")
 
     monkeypatch.setattr("forge.cli.commands.acquisition.database_dsn", unexpected_database)
     assert _run(workspace, "acquisition", "sources") == 0

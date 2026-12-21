@@ -7,11 +7,10 @@ from pathlib import Path
 from typing import Literal, cast
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.cli.commands import storage_cleanup
 from forge.cli.main import main
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 from forge.storage.cleanup import digest
@@ -21,11 +20,9 @@ from forge.storage.models import StorageFilters
 
 class Connection:
     @asynccontextmanager
-    async def transaction(self) -> AsyncGenerator[None]:
+    async def transaction(self, *, readonly: bool) -> AsyncGenerator[None]:
+        assert readonly
         yield
-
-    async def execute(self, query: str) -> None:
-        assert query == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
 
 
 @pytest.mark.parametrize("operation", ["prune", "delete"])
@@ -148,7 +145,7 @@ def test_invalid_destructive_commands_fail_before_connection(
     arguments: list[str],
 ) -> None:
     def forbidden(root: Path) -> str:
-        raise AssertionError("invalid request reached PostgreSQL")
+        raise AssertionError("invalid request reached SQLite")
 
     monkeypatch.setattr(storage_cleanup, "database_dsn", forbidden)
     assert (

@@ -1,26 +1,23 @@
 """Testing-only archive registry fixtures with isolated rollback."""
 
-import os
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
 from forge.historical.archives.models import DiscoveredArchive
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.database.testing import testing_connection
 
 
 @pytest_asyncio.fixture
 async def connection() -> AsyncGenerator[AsyncConnection[TupleRow], None]:
-    dsn = os.environ.get("TEST_DATABASE_KEY")
+    from forge.shared.database.testing import testing_dsn as registry_file
 
-    if not dsn:
-        pytest.skip("TEST_DATABASE_KEY is not set.")
+    dsn = registry_file()
 
     async with testing_connection(dsn) as connection:
         async with connection.transaction(force_rollback=True):

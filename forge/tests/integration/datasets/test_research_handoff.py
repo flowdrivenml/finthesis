@@ -7,16 +7,15 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from docs.content.examples.notebooks import dataset_fixtures as data
+
 from forge.datasets import MarketData, workspace_inventory
 from forge.datasets.registration import merged_file_memberships, register_files
 from forge.historical.engine.managed import checksum
 from forge.lab import handoff
 from forge.lab.research import open_source, select_rows
 from forge.shared.database import connection
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 

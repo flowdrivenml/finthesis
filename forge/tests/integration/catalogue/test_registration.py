@@ -9,8 +9,6 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.catalog.models import Exchange, Instrument, Specification
 from forge.catalog.service import add, browse
@@ -18,6 +16,7 @@ from forge.historical.profiles import service as profiles
 from forge.historical.registration import service as registration
 from forge.markets.models import obj
 from forge.shared.config.toml import dumps
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.database.testing import testing_connection as db_connection
 from forge.shared.database.testing import testing_dsn as db_dsn
 from forge.shared.errors import MarketForgeError
@@ -32,10 +31,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.database, pytest.mark.engine]
 async def test_prerequisites_registration_reuse_and_immutable_specs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    try:
-        dsn = db_dsn(ROOT)
-    except MarketForgeError:
-        pytest.skip("Testing database credentials unavailable")
+    dsn = db_dsn(ROOT)
     executable = ROOT / ".bin/marketforge-normalize"
     if not executable.is_file():
         pytest.skip("Run mf engine build normalize for the integration test")
@@ -108,6 +104,7 @@ async def test_prerequisites_registration_reuse_and_immutable_specs(
         def engine(_: ProjectPaths) -> Path:
             return executable
 
+        monkeypatch.setattr("forge.orchestration.registry.database_connection", existing)
         monkeypatch.setattr(registration, "database_connection", existing)
         monkeypatch.setattr(registration, "database_dsn", test_dsn)
         monkeypatch.setattr(profiles, "resolve", engine)
@@ -120,7 +117,7 @@ async def test_prerequisites_registration_reuse_and_immutable_specs(
             assert not paths.raw_dir.exists()
             assert await (
                 await c.execute(
-                    "SELECT count(*) FROM historical.raw_sources WHERE source_key=%s", (venue,)
+                    "SELECT count(*) FROM historical_raw_sources WHERE source_key=?", (venue,)
                 )
             ).fetchone() == (0,)
 

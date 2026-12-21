@@ -5,14 +5,13 @@ from collections.abc import AsyncIterator
 from uuid import uuid4
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest, ArchiveScope
 from forge.historical.archives.discovery import discover, scan_archives
 from forge.historical.archives.models import DiscoveredArchive
 from forge.historical.archives.scans import find_fresh_discovery
 from forge.historical.archives.sources.base import DiscoveryError
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -82,7 +81,7 @@ async def test_expiry_and_version_trigger_discovery(
     source = FixtureSource([])
     initial = await discover(connection, source, selection, archive.interval)
     await connection.execute(
-        "UPDATE historical.discovery_scans SET refresh_after = NOW() - INTERVAL '1 second' WHERE id = %s",
+        "UPDATE historical_discovery_scans SET refresh_after = utc_after(-1000000) WHERE id = ?",
         (initial.scan_id,),
     )
     await discover(connection, source, selection, archive.interval)
@@ -99,7 +98,7 @@ async def test_partial_or_cancelled_pages_never_complete_coverage(
     selection: ArchiveRequest,
     cancelled: bool,
 ) -> None:
-    # More than a persistence batch: partial observations really reach PostgreSQL.
+    # More than a persistence batch: partial observations really reach SQLite.
     source = FixtureSource(
         [
             archive.model_copy(update={"source_object_key": f"{archive.source_object_key}/{index}"})

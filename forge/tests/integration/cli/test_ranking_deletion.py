@@ -8,12 +8,11 @@ from typing import cast
 from uuid import UUID
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.cli.commands import rankings
 from forge.cli.main import main
 from forge.markets.ranking.deletion import selection
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.paths import ProjectPaths
 
 SNAPSHOT = str(UUID(int=1))

@@ -6,12 +6,12 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from psycopg.types.json import Jsonb
 
 from forge.historical.conversion import recipes, registry
 from forge.historical.conversion.evidence import checked_binding, resolve_binding
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import database_environment, registry_id
+from forge.shared.database.sqlite import json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
@@ -76,10 +76,10 @@ async def test_exact_publication_binding_and_eligibility(
     }
     row = await (
         await database.execute(
-            """INSERT INTO historical.dataset_publications
+            """INSERT INTO historical_dataset_publications
            (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-           VALUES(%s,'501','merge',%s,%s,%s) RETURNING id""",
-            (namespace, str(root), str(manifest_path), Jsonb(evidence)),
+           VALUES(?,'501','merge',?,?,?) RETURNING id""",
+            (namespace, str(root), str(manifest_path), json_text(evidence)),
         )
     ).fetchone()
     assert row is not None
@@ -87,17 +87,17 @@ async def test_exact_publication_binding_and_eligibility(
     with pytest.raises(MarketForgeError, match="no complete registered files"):
         await registry.selectable_publication(database, publication_id)
     await database.execute(
-        """INSERT INTO historical.datasets(data_type,start_timestamp_ns,end_timestamp_ns,
+        """INSERT INTO historical_datasets(data_type,start_timestamp_ns,end_timestamp_ns,
            storage_format,storage_path,status,completed_at,operation,storage_root_key,manifest_path,
            operation_details,publication_id,primary_file,file_sha256)
-           VALUES('trade',%s,%s,'parquet',%s,'complete',now(),'merge',%s,%s,%s,%s,%s,%s)""",
+           VALUES('trade',?,?,'parquet',?,'complete',utc_now(),'merge',?,?,?,?,?,?)""",
         (
             manifest["start_timestamp_ns"],
             manifest["end_timestamp_ns"],
             str(primary),
             namespace,
             str(manifest_path),
-            Jsonb({**entry, "integrity": "physical_validation", "memberships": []}),
+            json_text({**entry, "integrity": "physical_validation", "memberships": []}),
             publication_id,
             primary.name,
             inventory[primary.name],
@@ -107,13 +107,13 @@ async def test_exact_publication_binding_and_eligibility(
     selected_registry = await registry_id(database)
     binding = await checked_binding(database, pub, selected_registry)
     await database.execute(
-        "UPDATE historical.datasets SET file_sha256=%s WHERE publication_id=%s",
+        "UPDATE historical_datasets SET file_sha256=? WHERE publication_id=?",
         ("0" * 64, publication_id),
     )
     with pytest.raises(MarketForgeError, match="inconsistent committed evidence"):
         await checked_binding(database, pub, selected_registry)
     await database.execute(
-        "UPDATE historical.datasets SET file_sha256=%s WHERE publication_id=%s",
+        "UPDATE historical_datasets SET file_sha256=? WHERE publication_id=?",
         (inventory[primary.name], publication_id),
     )
     created = recipes.create_bound(paths, "target", binding, binding.interval, "USDT")
@@ -135,39 +135,39 @@ async def test_exact_publication_binding_and_eligibility(
         await resolve_binding(database, binding)
     job_path.write_text(json.dumps(job))
     await database.execute(
-        "UPDATE historical.dataset_publications SET operation='normalize' WHERE id=%s",
+        "UPDATE historical_dataset_publications SET operation='normalize' WHERE id=?",
         (publication_id,),
     )
     with pytest.raises(MarketForgeError, match="not a registered merge"):
         await resolve_binding(database, binding)
     await database.execute(
-        "UPDATE historical.dataset_publications SET operation='merge' WHERE id=%s",
+        "UPDATE historical_dataset_publications SET operation='merge' WHERE id=?",
         (publication_id,),
     )
     other = await (
         await database.execute(
-            """INSERT INTO historical.dataset_publications
+            """INSERT INTO historical_dataset_publications
            (instrument_namespace,engine_dataset_id,operation,storage_root,manifest_path,evidence)
-           VALUES(%s,'502','merge',%s,%s,'{}') RETURNING id""",
+           VALUES(?,'502','merge',?,?,'{}') RETURNING id""",
             (namespace, str(root / "other"), str(root / "other/manifest.json")),
         )
     ).fetchone()
     assert other is not None
     await database.execute(
-        """INSERT INTO historical.publication_invalidations
-           (publication_id,source_publication_id,cleanup_id,evidence) VALUES(%s,%s,%s,'{}')""",
+        """INSERT INTO historical_publication_invalidations
+           (publication_id,source_publication_id,cleanup_id,evidence) VALUES(?,?,?,'{}')""",
         (publication_id, other[0], uuid4()),
     )
     with pytest.raises(MarketForgeError, match="invalidated"):
         await resolve_binding(database, binding)
     await database.execute(
-        "DELETE FROM historical.publication_invalidations WHERE publication_id=%s",
+        "DELETE FROM historical_publication_invalidations WHERE publication_id=?",
         (publication_id,),
     )
     await database.execute(
-        """INSERT INTO historical.publication_supersessions
+        """INSERT INTO historical_publication_supersessions
            (publication_id,canonical_id,state,cleanup_id,evidence,removed_at)
-           VALUES(%s,%s,'removed',%s,'{}',now())""",
+           VALUES(?,?,'removed',?,'{}',utc_now())""",
         (publication_id, other[0], uuid4()),
     )
     with pytest.raises(MarketForgeError, match="superseded, retired"):

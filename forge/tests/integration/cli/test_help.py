@@ -140,8 +140,6 @@ def test_help_is_read_only_and_short_help_is_equivalent(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("MARKETFORGE_PROJECT_ROOT", raising=False)
-    monkeypatch.delenv("TEST_DATABASE_KEY", raising=False)
-    monkeypatch.delenv("PROD_DATABASE_KEY", raising=False)
     for path in (
         [],
         ["engine"],

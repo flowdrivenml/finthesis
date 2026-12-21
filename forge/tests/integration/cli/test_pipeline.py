@@ -1,4 +1,4 @@
-"""Bounded end-to-end Forge pipeline using real Rust and PostgreSQL."""
+"""Bounded end-to-end Forge pipeline using real Rust and SQLite."""
 
 import asyncio
 import gzip
@@ -53,8 +53,16 @@ def test_prepared_stop_resume_and_new_run(
     if os.getenv("MARKETFORGE_TEST_PIPELINE") != "1":
         pytest.skip("Set MARKETFORGE_TEST_PIPELINE=1 for managed engines and the testing registry.")
     root = ProjectPaths.resolve()
-    dsn = registry_dsn(root.root)
-    monkeypatch.setenv("TEST_DATABASE_KEY", dsn)
+    from forge.shared.database import connection as registry_paths
+    from forge.shared.database.migrations import migrate_database
+
+    def local_directory(root: Path | None) -> Path:
+        return workspace / "data/database"
+
+    monkeypatch.setattr(registry_paths, "registry_directory", local_directory)
+    migrate_database(project_root=workspace, testing=True)
+    migrate_database(project_root=workspace, testing=False)
+    dsn = registry_dsn(workspace)
     library = workspace / "data/.config/workflows/data_engineering/pipeline"
     library.mkdir(parents=True)
     engine_config = workspace / "data/.config/engine"
@@ -648,7 +656,7 @@ raise SystemExit(main(Path(sys.argv[1])))
         async def parent_identity() -> str:
             async with registry_connection(dsn) as connection:
                 cursor = await connection.execute(
-                    "SELECT parent_run_id FROM historical.execution_runs WHERE run_id=%s",
+                    "SELECT parent_run_id FROM historical_execution_runs WHERE run_id=?",
                     (acquire_stage["child_run_id"],),
                 )
                 record = await cursor.fetchone()
@@ -947,7 +955,7 @@ async def interact_publications(
             async with registry_connection(registry_dsn(workspace)) as connection:
                 row = await (
                     await connection.execute(
-                        "SELECT publication_id FROM historical.datasets WHERE id=%s", (file_id,)
+                        "SELECT publication_id FROM historical_datasets WHERE id=?", (file_id,)
                     )
                 ).fetchone()
             assert row is not None
@@ -1195,29 +1203,28 @@ async def interact_publications(
         await open_inventory("Converted", external["work_key"])
         assert isinstance(app.screen, Inspection)
         assert document(app.screen.sections["Summary"])["target_quote"] == "USDC"
-        if os.getenv("MARKETFORGE_TEST_CLEANUP_DISPOSABLE") == "1":
-            await choose("Preview output deletion…")
-            await until(
-                lambda: (
-                    isinstance(app.screen, Inspection)
-                    and app.screen.heading == "Testing publication deletion plan"
-                )
+        await choose("Preview output deletion…")
+        await until(
+            lambda: (
+                isinstance(app.screen, Inspection)
+                and app.screen.heading == "Testing publication deletion plan"
             )
-            await choose("Apply reviewed deletion…")
-            await until(lambda: isinstance(app.screen, Confirm))
-            await pilot.press("escape")
-            assert await asyncio.to_thread(Path(external["publication"]["manifest"]).is_file)
-            await choose("Apply reviewed deletion…")
-            await until(lambda: isinstance(app.screen, Confirm))
-            await pilot.click("#confirm")
-            await until(
-                lambda: (
-                    app.controller.current is not None
-                    and app.controller.current.title == "datasets delete"
-                )
+        )
+        await choose("Apply reviewed deletion…")
+        await until(lambda: isinstance(app.screen, Confirm))
+        await pilot.press("escape")
+        assert await asyncio.to_thread(Path(external["publication"]["manifest"]).is_file)
+        await choose("Apply reviewed deletion…")
+        await until(lambda: isinstance(app.screen, Confirm))
+        await pilot.click("#confirm")
+        await until(
+            lambda: (
+                app.controller.current is not None
+                and app.controller.current.title == "datasets delete"
             )
-            assert app.controller.task is not None
-            deletion = await asyncio.shield(app.controller.task)
-            assert deletion.error is None
-            assert document(deletion.result)["removed_conversion_refs"] == [external["work_key"]]
-            assert not await asyncio.to_thread(Path(external["publication"]["manifest"]).exists)
+        )
+        assert app.controller.task is not None
+        deletion = await asyncio.shield(app.controller.task)
+        assert deletion.error is None
+        assert document(deletion.result)["removed_conversion_refs"] == [external["work_key"]]
+        assert not await asyncio.to_thread(Path(external["publication"]["manifest"]).exists)

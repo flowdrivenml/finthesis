@@ -48,14 +48,12 @@ def request_file(workspace: Path) -> Path:
 @pytest.fixture
 def isolated_acquisition(request_file: Path) -> Iterator[str]:
     import asyncio
-    import os
     from uuid import uuid4
 
     from forge.shared.database.testing import testing_connection
+    from forge.shared.database.testing import testing_dsn as registry_file
 
-    dsn = os.environ.get("TEST_DATABASE_KEY")
-    if not dsn:
-        pytest.skip("TEST_DATABASE_KEY is not set.")
+    dsn = registry_file()
     symbol = "MF_TEST_" + uuid4().hex
     request_file.write_text(request_file.read_text().replace("BTCUSDT", symbol))
 
@@ -64,38 +62,30 @@ def isolated_acquisition(request_file: Path) -> Iterator[str]:
             prefix = str(request_file.parents[5] / "data/runs") + "/"
             # Only execution fixtures created under this test workspace.
             for table in ("execution_resources", "execution_attempts", "execution_runs"):
-                from psycopg import sql
-
-                runs = sql.SQL(
-                    "(SELECT run_id FROM historical.execution_runs WHERE left(artifact_root,length(%s))=%s)"
-                )
+                runs = "(SELECT run_id FROM historical_execution_runs WHERE substr(artifact_root,1,length(?))=?)"
                 clause = (
-                    sql.SQL(
-                        "attempt_id IN (SELECT attempt_id FROM historical.execution_attempts WHERE run_id IN {})"
-                    ).format(runs)
+                    f"attempt_id IN (SELECT attempt_id FROM historical_execution_attempts WHERE run_id IN {runs})"
                     if table == "execution_resources"
-                    else sql.SQL("run_id IN {}").format(runs)
+                    else f"run_id IN {runs}"
                 )
                 await connection.execute(
-                    sql.SQL("DELETE FROM historical.{} WHERE {}").format(
-                        sql.Identifier(table), clause
-                    ),
+                    f"DELETE FROM historical_{table} WHERE {clause}",
                     (prefix, prefix),
                 )
             await connection.execute(
-                """DELETE FROM historical.discovery_scans
-                WHERE scope_json->>'scope_identifier' = %s""",
+                """DELETE FROM historical_discovery_scans
+                WHERE scope_json->>'scope_identifier' = ?""",
                 (symbol,),
             )
             await connection.execute(
-                """DELETE FROM historical.local_archives
-                WHERE remote_archive_id IN (SELECT id FROM historical.remote_archives
-                    WHERE scope_json->>'scope_identifier' = %s)""",
+                """DELETE FROM historical_local_archives
+                WHERE remote_archive_id IN (SELECT id FROM historical_remote_archives
+                    WHERE scope_json->>'scope_identifier' = ?)""",
                 (symbol,),
             )
             await connection.execute(
-                """DELETE FROM historical.remote_archives
-                WHERE scope_json->>'scope_identifier' = %s""",
+                """DELETE FROM historical_raw_objects
+                WHERE scope_json->>'scope_identifier' = ?""",
                 (symbol,),
             )
 

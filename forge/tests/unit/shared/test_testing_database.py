@@ -1,47 +1,108 @@
-"""Testing connection selection never evaluates shell or falls back to production."""
+"""Exercise the actual embedded registry through independent async connections."""
 
+import asyncio
+import sqlite3
+from decimal import Decimal
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
-from forge.shared.database.testing import (
-    TestingDatabaseError as DatabaseSelectionError,
-)
-from forge.shared.database.testing import (
-    testing_dsn as load_testing_dsn,
-)
+from forge.shared.database.connection import DatabaseError, pinned_registry
+from forge.shared.database.migrations import migrate_testing_database
+from forge.shared.database.testing import testing_connection as connect
 
 
-def test_testing_selection_ignores_production_secret(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("TEST_DATABASE_KEY", raising=False)
-    monkeypatch.setenv("PRODUCTION_DATABASE_KEY", "postgresql://production/marketforge")
-    (tmp_path / "forge").mkdir()
-    (tmp_path / "forge/pyproject.toml").touch()
-    (tmp_path / "engine").mkdir()
-    (tmp_path / ".secrets").mkdir()
-    source = tmp_path / ".secrets" / "postgres.env"
-    source.write_text(
-        "PRODUCTION_DATABASE_KEY=postgresql://production/marketforge\n"
-    )
-    source.chmod(0o600)
-    with pytest.raises(DatabaseSelectionError, match="TEST_DATABASE_KEY"):
-        load_testing_dsn(tmp_path)
+@pytest.fixture
+def dsn(tmp_path: Path) -> str:
+    path = str(tmp_path / "marketforge_test.sqlite3")
+    migrate_testing_database(dsn=path)
+    return path
 
 
-def test_environment_file_is_literal_not_executable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("TEST_DATABASE_KEY", raising=False)
-    (tmp_path / "forge").mkdir()
-    (tmp_path / "forge/pyproject.toml").touch()
-    (tmp_path / "engine").mkdir()
-    (tmp_path / ".secrets").mkdir()
-    source = tmp_path / ".secrets" / "postgres.env"
-    source.write_text(
-        "export TEST_DATABASE_KEY='$(touch should-not-exist)'\n"
-    )
-    source.chmod(0o600)
-    assert load_testing_dsn(tmp_path) == "$(touch should-not-exist)"
-    assert not (tmp_path / "should-not-exist").exists()
+@pytest.mark.asyncio
+async def test_exact_and_immutable(dsn: str) -> None:
+    with pinned_registry(str(uuid4())), pytest.raises(DatabaseError):
+        async with connect(dsn):
+            pytest.fail("unverified registry")
+    async with connect(dsn) as c:
+        await c.execute(
+            "CREATE TABLE sample(amount DECIMAL_TEXT COLLATE exact_decimal,ns INTEGER, data JSON_TEXT, body BLOB)"
+        )
+        values = (
+            Decimal("99999999999999999.00000000000000000000007"),
+            1700000000000000123,
+            {"ids": [1, None]},
+            bytes(range(256)),
+        )
+        await c.execute("INSERT INTO sample VALUES (?,?,?,?)", values)
+        assert await (await c.execute("SELECT * FROM sample")).fetchone() == values
+        project = uuid4()
+        insert = "INSERT INTO research_projects(project_id) VALUES (?)"
+        with pytest.raises(RuntimeError):
+            async with c.transaction():
+                await c.execute(insert, (project,))
+                raise RuntimeError
+        assert await (await c.execute("SELECT * FROM research_projects")).fetchone() is None
+        await c.execute(insert, (project,))
+        for sql in (
+            insert,
+            "DELETE FROM research_projects WHERE project_id=?",
+            "UPDATE research_projects SET project_id=?",
+            "INSERT OR REPLACE INTO research_projects(project_id) VALUES (?)",
+        ):
+            with pytest.raises(sqlite3.IntegrityError):
+                await c.execute(sql, (project,))
+        with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+            await c.execute(
+                "INSERT INTO research_results(result_id,project_id,run_id,payload,digest) VALUES (?,?,?,?,sha256_hex(?))",
+                (uuid4(), uuid4(), uuid4(), b"a", b"a"),
+            )
+
+
+@pytest.mark.asyncio
+async def test_concurrent_transition(dsn: str) -> None:
+    async with connect(dsn) as first, connect(dsn) as second:
+        await first.execute("CREATE TABLE job(state TEXT)")
+        await first.execute("INSERT INTO job VALUES ('pending')")
+
+        async def claim() -> int:
+            async with second.transaction():
+                return (
+                    await second.execute("UPDATE job SET state='second' WHERE state='pending'")
+                ).rowcount
+
+        async with first.transaction():
+            await first.execute("UPDATE job SET state='first' WHERE state='pending'")
+            assert await (await second.execute("SELECT state FROM job")).fetchone() == ("pending",)
+            task = asyncio.create_task(claim())
+            await asyncio.sleep(0.02)
+            assert not task.done()
+        assert await task == 0
+        assert await (await second.execute("SELECT state FROM job")).fetchone() == ("first",)
+
+
+@pytest.mark.asyncio
+async def test_nested_readonly_preserves_outer_transaction(dsn: str) -> None:
+    async with connect(dsn) as db, db.transaction():
+        async with db.transaction(readonly=True):
+            with pytest.raises(sqlite3.OperationalError, match="readonly"):
+                await db.execute("DELETE FROM research_projects")
+        await db.execute("INSERT INTO research_projects(project_id) VALUES (?)", (uuid4(),))
+
+
+def test_concurrent_process_initialization(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    dsn = str(tmp_path / "marketforge_test.sqlite3")
+    script = """from forge.shared.database.migrations import migrate_testing_database
+import sys
+print(len(migrate_testing_database(dsn=sys.argv[1]).applied))"""
+    children = [
+        subprocess.Popen([sys.executable, "-c", script, dsn], stdout=subprocess.PIPE, text=True)
+        for _ in range(4)
+    ]
+    results = [child.communicate(timeout=20)[0].strip() for child in children]
+    assert all(child.returncode == 0 for child in children)
+    assert sorted(results) == ["0", "0", "0", "1"]

@@ -3,7 +3,6 @@
 from pathlib import Path
 from uuid import uuid4
 
-import psycopg
 import pytest
 
 from forge.cli.commands import database
@@ -72,12 +71,7 @@ def test_identity_and_recovery_are_bound_to_selected_environment(testing: bool) 
                 require_registry(evidence, str(identity))
 
 
-def test_invalid_connection_info_is_redacted(monkeypatch: pytest.MonkeyPatch) -> None:
-    def invalid(_: str) -> None:
-        raise psycopg.ProgrammingError("sensitive driver diagnostic")
-
-    monkeypatch.setattr("forge.shared.database.connection.conninfo_to_dict", invalid)
-    with pytest.raises(DatabaseError, match="Invalid production") as failure:
-        expected_database("placeholder", testing=False)
-    assert "sensitive driver diagnostic" not in str(failure.value)
-    assert failure.value.__suppress_context__
+def test_invalid_path_is_redacted() -> None:
+    with pytest.raises(DatabaseError, match="marketforge.sqlite3") as failure:
+        expected_database("/sensitive/location", testing=False)
+    assert "sensitive" not in str(failure.value)

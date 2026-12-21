@@ -9,11 +9,10 @@ from typing import cast
 from unittest.mock import patch
 
 import pytest
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.cli.commands import storage
 from forge.cli.main import main
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.paths import ProjectPaths
 from forge.storage.browsing import archive_document, pagination
 from forge.storage.coverage import CoverageGroup
@@ -94,11 +93,9 @@ def result(
 
 class Connection:
     @asynccontextmanager
-    async def transaction(self) -> AsyncGenerator[None]:
+    async def transaction(self, *, readonly: bool) -> AsyncGenerator[None]:
+        assert readonly
         yield
-
-    async def execute(self, query: str) -> None:
-        assert query == "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
 
 
 @pytest.mark.parametrize("action", [None, "coverage", "list", "show"])
@@ -277,8 +274,8 @@ def test_storage_defaults_to_production(
     def selected(root: Path) -> str:
         assert root == workspace
         assert not is_testing()
-        raise DatabaseError("Production credentials unavailable.")
+        raise DatabaseError("Production database unavailable.")
 
     monkeypatch.setattr(storage, "database_dsn", selected)
     assert main(["--project-root", str(workspace), "--json", "storage"]) == 2
-    assert "Production credentials unavailable." in capsys.readouterr().err
+    assert "Production database unavailable." in capsys.readouterr().err
