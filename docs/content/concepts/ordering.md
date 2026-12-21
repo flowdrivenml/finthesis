@@ -1,6 +1,6 @@
 # Ordering and causality
 
-MarketForge carries both event time and the order needed to interpret dependent observations. The ordering used to process a file is part of its contract.
+FinThesis carries both event time and the order needed to interpret dependent observations. The ordering used to process a file is part of its contract.
 
 | Ordering concept | Role |
 | --- | --- |

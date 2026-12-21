@@ -2,9 +2,13 @@
 
 Acquisition finds historical market-data archives and preserves the original provider bytes in managed raw storage. Once the files are available locally, normalization reads them and builds canonical datasets.
 
+```flow
+acquisition
+```
+
 **Create → Edit → Validate → Discover → Download → Inspect → Normalize**
 
-Run the commands from your MarketForge workspace. The examples use the testing registry, where downloads still write real files to the configured data root. See the [acquisition prerequisites](index.md#prerequisites) for setup.
+Run the commands from your FinThesis workspace. The examples use the testing registry, where downloads still write real files to the configured data root. See the [acquisition prerequisites](index.md#prerequisites) for setup.
 
 ## 1. Create a recipe
 
@@ -16,7 +20,7 @@ instrument or data kind. Validation checks the adapter's supported request
 combinations. **Map** discovers whether the historical archives are available.
 
 ```bash
-mf acquisition new september | cpout
+mf acquisition new september
 mf acquisition edit september
 ```
 
@@ -44,7 +48,7 @@ Choose combinations with `mf acquisition sources` or the [supported historical s
 ## 2. Validate
 
 ```bash
-mf acquisition validate september | cpout
+mf acquisition validate september
 ```
 
 Validation reads the saved TOML and checks fields, types, and interval order. A structurally valid recipe can still specify an unsupported source combination or a date with no published files. Mapping evaluates the combination and checks for archives.
@@ -68,9 +72,9 @@ Download uses fresh discovery when available and discovers archives as needed. I
 ## 5. Inspect
 
 ```bash
-mf storage list --testing --exchange bybit --instrument BTCUSDT --data-type trades | cpout
-mf runs list --testing --operation acquisition --limit 10 | cpout
-mf runs report RUN_ID --testing | cpout
+mf storage list --testing --exchange bybit --instrument BTCUSDT --data-type trades
+mf runs list --testing --operation acquisition --limit 10
+mf runs report RUN_ID --testing
 ```
 
 Storage shows registered files. Use the run ID from the acquisition summary to inspect discovery and file outcomes. Nominal archive intervals describe the advertised file boundaries. Event-level completeness remains unknown even when those intervals span the entire request.

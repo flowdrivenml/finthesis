@@ -1,6 +1,6 @@
 # Explore historical datasets
 
-Start here when MarketForge has already processed historical market data. A run records an operation, its attempts and its outcome. A publication is an output of that work, with a manifest and one or more primary data files. Use [execution history](runs.md) to investigate the processing and this guide to inspect the output.
+Start here when FinThesis has already processed historical market data. A run records an operation, its attempts and its outcome. A publication is an output of that work, with a manifest and one or more primary data files. Use [execution history](runs.md) to investigate the processing and this guide to inspect the output.
 
 ## Find an instrument and period
 

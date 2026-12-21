@@ -9,14 +9,8 @@ Plan, build and inspect Forge-managed executables. [Workflow and prerequisites](
 | `normalize` | `marketforge-normalize` | Yes | `historical,monitor-tui` | Help advertises `--batch` |
 | `merge` | `marketforge-merge` | Explicit target | `historical,monitor-tui` | Help advertises `--validate-job` |
 | `convert` | `marketforge-convert` | Explicit target | `historical,monitor-tui` | Help advertises `--job` |
-| `spectra` | `marketforge-spectra` | Explicit target | No default features | Help identifies the Spectra executable |
-| `paper` | `marketforge-paper` | Explicit target | `paper` | Help identifies the paper executable |
 
-Use [research replay](../../research/replay.md) for the optional
-Spectra and paper engines. Engine status includes both. Historical
-readiness checks remain independent of these installations.
-
-A build uses the locked Cargo release profile on Linux or macOS and installs a separate checksum-pinned copy. A dry run reports the proposed command, compiler, destination and missing prerequisites without invoking Cargo or rustc. The `--target <rustc-host>` placeholder is resolved at build time. `--offline` uses cached dependencies and `--jobs` requires a positive integer. See [the target registry](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/engine/managed.py).
+A build uses the locked Cargo release profile on Linux or macOS and installs a separate checksum-pinned copy. A dry run reports the proposed command, compiler, destination and missing prerequisites without invoking Cargo or rustc. The `--target <rustc-host>` placeholder is resolved at build time. `--offline` uses cached dependencies and `--jobs` requires a positive integer. See [the target registry](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py).
 
 ## Synopsis and arguments
 
@@ -83,7 +77,7 @@ Historical normalization can involve large workloads, so the managed normalizer 
 
 Cargo features allow Rust projects to enable optional capabilities.
 
-For example, MarketForge's historical normalizer uses features associated with historical processing and terminal monitoring.
+For example, FinThesis's historical normalizer uses features associated with historical processing and terminal monitoring.
 
 Forge selects the approved features for the target.
 
@@ -117,7 +111,9 @@ However, a lockfile does not guarantee identical compiled bytes across different
 
 ---
 
-## How MarketForge Installs Compiled Engines
+<a id="how-marketforge-installs-compiled-engines"></a>
+
+## How FinThesis Installs Compiled Engines
 
 Once Cargo successfully compiles an approved target, Forge installs it into the managed `.bin/` directory.
 
@@ -189,7 +185,7 @@ to create supported managed installations.
 
 ## Build Information and the Manifest
 
-MarketForge keeps a record of its managed Engine installations.
+FinThesis keeps a record of its managed Engine installations.
 
 This information is stored in:
 
@@ -197,7 +193,9 @@ This information is stored in:
 .bin/manifest.json
 ```
 
-### Why does MarketForge need a manifest?
+<a id="why-does-marketforge-need-a-manifest"></a>
+
+### Why does FinThesis need a manifest?
 
 Imagine compiling the normalizer today and then updating the Rust source code next week.
 
@@ -218,7 +216,7 @@ For example, it can record:
 - Build-related timestamps.
 - Repository revision and dirty-state information.
 
-These details help MarketForge verify the installed executable and provide useful information when investigating a build.
+These details help FinThesis verify the installed executable and provide useful information when investigating a build.
 
 ### What is an executable checksum?
 
@@ -226,7 +224,7 @@ A SHA-256 checksum is calculated from the executable's contents.
 
 If the installed file changes, its checksum will normally change as well.
 
-MarketForge records the checksum during installation.
+FinThesis records the checksum during installation.
 
 Later, it can compare the current executable against the recorded value.
 
@@ -260,7 +258,7 @@ If the manifest is missing, damaged, or inconsistent, use the supported build co
 
 ## Check Installed Engines
 
-After building an engine, you should verify that MarketForge recognizes the installation.
+After building an engine, you should verify that FinThesis recognizes the installation.
 
 Use:
 
@@ -282,7 +280,7 @@ For example:
 - The path may have been replaced by an unsafe symbolic link.
 - The recorded installation information may be malformed.
 
-MarketForge therefore checks more than the presence of a filename.
+FinThesis therefore checks more than the presence of a filename.
 
 ### What does status inspect?
 
@@ -314,11 +312,13 @@ Instead, it checks the recorded installation metadata and the relevant filesyste
 
 This makes it useful when investigating an unknown or potentially damaged installation.
 
-### Does status require PostgreSQL?
+<a id="does-status-require-postgresql"></a>
+
+### Does status require SQLite?
 
 No.
 
-Engine status does not need database credentials or historical market-data files.
+Engine status works without a registry connection or historical market-data files.
 
 It inspects the managed installation in the project workspace.
 
@@ -339,7 +339,7 @@ After building the merger, run the same status command to inspect the managed ta
 
 ## What Happens When a Build Changes?
 
-As MarketForge evolves, the Rust source code may change.
+As FinThesis evolves, the Rust source code may change.
 
 For example, you might update:
 
@@ -480,7 +480,7 @@ Sometimes an installation becomes inconsistent.
 
 For example, the executable might have been modified after installation or the manifest may no longer match the file.
 
-MarketForge is designed to detect these situations.
+FinThesis is designed to detect these situations.
 
 ### Step 1: Inspect the installation
 
@@ -545,7 +545,7 @@ Although the executable replacement itself is atomic, the binary and manifest ar
 
 An interruption between those updates can leave an executable and manifest that do not match.
 
-MarketForge can detect this condition during status inspection.
+FinThesis can detect this condition during status inspection.
 
 A new managed build is the supported repair path.
 
@@ -579,7 +579,7 @@ Install or configure a compatible Rust toolchain before retrying.
 
 **Possible cause:** The installed Rust compiler is too old to support edition 2024.
 
-MarketForge Engine uses Rust edition 2024.
+FinThesis Engine uses Rust edition 2024.
 
 Inspect the installed version:
 
@@ -645,7 +645,7 @@ It does not guarantee that every compilation will fit on a resource-constrained 
 
 ### A custom Cargo target directory is configured
 
-MarketForge respects the applicable Cargo build artifact paths.
+FinThesis respects the applicable Cargo build artifact paths.
 
 The managed builder resolves the compiled executable rather than assuming it always appears in one fixed Cargo directory.
 

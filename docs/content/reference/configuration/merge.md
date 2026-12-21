@@ -11,7 +11,7 @@ The managed recipe library is `data/.config/workflows/data_engineering/merge/`. 
 
 ## Explicit registered file IDs
 
-Use this form when you know the normalized primary files, including outputs from a legacy archive-ID normalization request. Get real file IDs from normalization results or `mf datasets list --operation normalize --testing | cpout`. Replace the illustrative `1` and `2` with IDs from your selected registry, in precedence order.
+Use this form when you know the normalized primary files, including outputs from a legacy archive-ID normalization request. Get real file IDs from normalization results or `mf datasets list --operation normalize --testing`. Replace the illustrative `1` and `2` with IDs from your selected registry, in precedence order.
 
 ```toml
 dataset_ids = [1, 2]

@@ -1,6 +1,6 @@
 # Publication formats
 
-A publication is a directory with a manifest and its committed file inventory. A registered file ID identifies a primary member in PostgreSQL. See [execution and lineage](../../concepts/evidence.md) for that boundary.
+A publication is a directory with a manifest and its committed file inventory. A registered file ID identifies a primary member in SQLite. See [execution and lineage](../../concepts/evidence.md) for that boundary.
 
 | Operation | Format | Processing and inspection |
 | --- | --- | --- |

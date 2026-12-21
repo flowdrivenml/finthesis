@@ -48,9 +48,9 @@ Market `show` accepts `exchange.market.symbol` or `exchange.market.instrument_ty
 `--conversion ENTRY` accepts the stored full instrument reference or unique storage `position` in the matching view. A grouped-volume `group_rank` can repeat across assets and is unsuitable as a numeric selector. An excluded entry can be selected by reference. The option validates the selection even in JSON. It adds human evidence detail without slicing JSON to the chosen entry.
 
 ```bash
-mf markets rank show SNAPSHOT_UUID --testing --base-asset ETH --match 'ETH*' --excluded | cpout
-mf markets rank show SNAPSHOT_UUID --testing --conversion 1 | cpout
-mf --json markets rank show SNAPSHOT_UUID --testing | cpout
+mf markets rank show SNAPSHOT_UUID --testing --base-asset ETH --match 'ETH*' --excluded
+mf markets rank show SNAPSHOT_UUID --testing --conversion 1
+mf --json markets rank show SNAPSHOT_UUID --testing
 ```
 
 ## Snapshot deletion
@@ -64,7 +64,7 @@ mf --json markets rank show SNAPSHOT_UUID --testing | cpout
 Preview is default. Review exact UUIDs, blockers, and eligible counts. Apply re-resolves the selector and dependencies under a maintenance lock and deletes eligible snapshots transactionally. The CLI has no saved plan or additional prompt. Use an exact UUID to keep a later apply scoped to the reviewed snapshot. Both database environments are supported.
 
 ```bash
-mf markets rank delete SNAPSHOT_UUID --testing | cpout
+mf markets rank delete SNAPSHOT_UUID --testing
 mf markets rank delete SNAPSHOT_UUID --testing --apply
 ```
 

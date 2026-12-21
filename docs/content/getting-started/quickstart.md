@@ -1,10 +1,12 @@
 # Quick Start
 
-## 1. Install MarketForge
+<a id="1-install-marketforge"></a>
+
+## 1. Install FinThesis
 
 ```bash
-git clone https://github.com/flowdrivenml/marketforge.git
-cd marketforge
+git clone https://github.com/flowdrivenml/finthesis.git
+cd finthesis
 ./install.sh
 ```
 

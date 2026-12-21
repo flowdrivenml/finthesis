@@ -12,38 +12,14 @@
 
 ## Source changes
 
-```mermaid
----
-config:
-  flowchart:
-    nodeSpacing: 12
-    rankSpacing: 22
-    padding: 6
----
-flowchart TB
-    A["Source change"] -->|"find files"| D["Acquisition"]
-    A -->|"decode bytes"| F["Reader"]
-    A -->|"map fields"| P["Profile"]
-```
+<Diagram name="sources" />
 
 Start at the first boundary that cannot express the change. A Bybit column rename in a supported CSV format belongs in the profile. An unexpected archive path belongs in discovery. A new archive codec or record encoding belongs at the reader boundary. [Source integration guide](sources.md)
 
 ## Operation and output changes
 
-```mermaid
----
-config:
-  flowchart:
-    nodeSpacing: 12
-    rankSpacing: 22
-    padding: 6
----
-flowchart TB
-    O["Operation change"] -->|"input selection"| G["Forge"]
-    O -->|"event rules"| E["Engine"]
-    O -->|"stored format"| C["Contract"]
-```
+<Diagram name="operations" />
 
 When the source already decodes correctly, trace what changes next. A new input selector belongs in Forge. Changed snapshot or delta behavior belongs in Engine interpretation and must agree with the profile contract. A changed persisted format requires work on producers and consumers. [Orchestration and persistence](orchestration.md) · [Compatibility review](compatibility.md)
 
-MarketForge's source integrations are internal code with explicit dispatch. Installed profiles are data interpreted by the existing compiler and decoders. A new implementation capability needs wiring, tests, and documentation even when its configuration is expressed as a profile.
+FinThesis's source integrations are internal code with explicit dispatch. Installed profiles are data interpreted by the existing compiler and decoders. A new implementation capability needs wiring, tests, and documentation even when its configuration is expressed as a profile.

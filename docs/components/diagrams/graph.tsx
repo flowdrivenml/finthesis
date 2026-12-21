@@ -1,0 +1,136 @@
+"use client";
+import { useMemo, useState, useId, useRef, useEffect } from "react";
+import {
+  ReactFlow,
+  BaseEdge,
+  Controls,
+  Background,
+  type EdgeProps,
+  type ReactFlowInstance,
+  type Node,
+} from "@xyflow/react";
+import type { Diagram } from "./definitions";
+import { arrange, type RoutedEdge } from "./layout";
+
+function Route({ id, data, label, markerEnd }: EdgeProps<RoutedEdge>) {
+  if (!data) return null;
+  const path = data.points
+    .map(({ x, y }, i) => (i ? "L" : "M") + x + " " + y)
+    .join(" ");
+  return (
+    <BaseEdge
+      id={id}
+      path={path}
+      label={label}
+      labelX={data.x}
+      labelY={data.y}
+      markerEnd={markerEnd}
+    />
+  );
+}
+const edgeTypes = { route: Route };
+const fit = { padding: 24, maxZoom: 1.12 };
+
+export function Graph({ diagram }: { diagram: Diagram }) {
+  const { nodes, edges, bounds } = useMemo(() => arrange(diagram), [diagram]);
+  const [api, setApi] = useState<ReactFlowInstance<Node, RoutedEdge>>();
+  const [focus, setFocus] = useState("");
+  const id = useId().replace(/\W/g, "");
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!api || !box.current) return;
+    const observer = new ResizeObserver(() => {
+      const node = nodes.find((n) => n.id === focus);
+      if (!node) {
+        void api.fitBounds(bounds, fit);
+        return;
+      }
+      void api.setCenter(
+        node.position.x + Number(node.style?.width) / 2,
+        node.position.y + Number(node.style?.height) / 2,
+        { zoom: 1.15 },
+      );
+    });
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, [api, bounds, focus, nodes]);
+  function reset() {
+    setFocus("");
+    void api?.fitBounds(bounds, fit);
+  }
+  return (
+    <figure className="graph not-prose" ref={box} aria-label={diagram.title}>
+      <figcaption>
+        {diagram.title}
+        <button onClick={reset}>Reset</button>
+        <button
+          onClick={() =>
+            document.fullscreenElement
+              ? document.exitFullscreen()
+              : box.current?.requestFullscreen?.()
+          }
+        >
+          Full screen
+        </button>
+      </figcaption>
+      <label>
+        Focus
+        <select
+          disabled={!api}
+          value={focus}
+          onChange={(event) => setFocus(event.target.value)}
+        >
+          <option value="">All nodes</option>
+          {diagram.groups
+            ? Object.entries(diagram.groups).map(([label, ids]) => (
+                <optgroup key={label} label={label}>
+                  {ids.map((id) => (
+                    <option key={id} value={id}>
+                      {diagram.nodes[id]}
+                    </option>
+                  ))}
+                </optgroup>
+              ))
+            : nodes.map((node) => (
+                <option key={node.id} value={node.id}>
+                  {node.ariaLabel}
+                </option>
+              ))}
+        </select>
+      </label>
+      <div
+        className="canvas"
+        style={{ height: Math.min(bounds.height * 1.2 + 60, 780) }}
+      >
+        <ReactFlow
+          id={id}
+          nodes={nodes}
+          edges={edges}
+          edgeTypes={edgeTypes}
+          onInit={setApi}
+          fitView
+          minZoom={0.1}
+          maxZoom={2.5}
+          onNodeClick={(_, node) => setFocus(node.id)}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          deleteKeyCode={null}
+          zoomOnScroll={false}
+          preventScrolling={false}
+        >
+          <Background id={id} gap={20} size={1} color="var(--line)" />
+          <Controls showInteractive={false} onFitView={reset} />
+        </ReactFlow>
+      </div>
+      <details>
+        <summary>Read connections</summary>
+        <ul>
+          {edges.map((edge) => (
+            <li key={edge.id}>{edge.ariaLabel}</li>
+          ))}
+        </ul>
+      </details>
+    </figure>
+  );
+}

@@ -1,13 +1,13 @@
 # Release procedure
 
-MarketForge uses [Semantic Versioning](https://semver.org/). Forge and the Engine share a release version. During the initial `0.y.z` series, document changes to compatibility, including any recipe, dataset, or API migration, in the changelog.
+FinThesis uses [Semantic Versioning](https://semver.org/). Forge and the Engine share a release version. During the initial `0.y.z` series, document changes to compatibility, including any recipe, dataset, or API migration, in the changelog.
 
 | Release | When to use it | Example |
 | --- | --- | --- |
 | Patch | Fix a bug or correct behavior while preserving compatibility | `0.1.0` → `0.1.1` |
 | Minor | Add user-facing capabilities and reset the patch number. During initial development, use a minor release for deliberate compatibility changes and document the migration. | `0.1.0` → `0.2.0` |
 
-These version numbers are examples. Choose the next version after reviewing the [existing releases](https://github.com/flowdrivenml/marketforge/releases) and remote tags. Version changes are made as part of release preparation.
+These version numbers are examples. Choose the next version after reviewing the [existing releases](https://github.com/flowdrivenml/finthesis/releases) and remote tags. Version changes are made as part of release preparation.
 
 ## Prepare the release commit
 
@@ -28,7 +28,7 @@ Confirm that both the target tag and release name are available in the repositor
 ```sh
 git ls-remote origin refs/heads/main "refs/tags/v${version}*"
 gh release list
-git tag -a "v${version}" "$release_commit" -m "MarketForge v${version}"
+git tag -a "v${version}" "$release_commit" -m "FinThesis v${version}"
 git push origin "refs/tags/v${version}"
 git ls-remote origin "refs/tags/v${version}^{}"
 ```
@@ -37,7 +37,7 @@ Check that the peeled remote tag resolves to the release commit. Prepare `releas
 
 ```sh
 gh release create "v${version}" --verify-tag --latest \
-  --title "MarketForge v${version}" --notes-file release-notes.md
+  --title "FinThesis v${version}" --notes-file release-notes.md
 gh release view "v${version}"
 ```
 

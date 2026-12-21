@@ -31,4 +31,4 @@ mf config show
 mf --json config show
 ```
 
-Provider-specific rate limits can further constrain HTTP work. Database DSNs use [separate credential resolution](../../getting-started/installation.md#postgresql-credentials). Engine resources use [historical runtime settings](../runtime.md). [Settings model](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/config/models.py) · [Path resolver](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/paths.py)
+Provider-specific rate limits can further constrain HTTP work. Registry files follow [workspace and environment selection](../../getting-started/installation.md#select-a-sqlite-registry). Engine resources use [historical runtime settings](../runtime.md). [Settings model](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/config/models.py) · [Path resolver](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/paths.py)

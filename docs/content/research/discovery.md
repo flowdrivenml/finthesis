@@ -2,7 +2,7 @@
 
 ## Search local files
 
-Filesystem discovery walks the selected roots and returns one `Dataset` per primary file. It reads manifests and Parquet footers without connecting to PostgreSQL. The default can also read projected provenance columns for supported causal merges. Use `metadata_only=True` for a lighter search, and open the chosen publication with the default settings if you need more stream evidence.
+Filesystem discovery walks the selected roots and returns one `Dataset` per primary file. It reads manifests and Parquet footers without connecting to SQLite. The default can also read projected provenance columns for supported causal merges. Use `metadata_only=True` for a lighter search, and open the chosen publication with the default settings if you need more stream evidence.
 
 ```python
 from forge.datasets import MarketData
@@ -14,7 +14,7 @@ all_files = market.discover(scope="all", metadata_only=True)
 display(catalog.summary())
 ```
 
-The testing scope covers historical test fixture trees. It does not select the testing PostgreSQL registry. Staging is excluded unless you explicitly pass `include_staging=True`. Check `catalog.diagnostics` for unreadable files, conflicting metadata, and unknown identity.
+The testing scope covers historical test fixture trees. It does not select the testing SQLite registry. Staging is excluded unless you explicitly pass `include_staging=True`. Check `catalog.diagnostics` for unreadable files, conflicting metadata, and unknown identity.
 
 ```python
 matches = catalog.find(
@@ -51,7 +51,7 @@ The TUI publication inspection shows the manifest location. Use the parent direc
 
 ## Browse a registry
 
-The asynchronous registry methods require access to the selected PostgreSQL registry. `find_registered()` lists publications and indexed conversions using registry metadata. A file within a publication has a separate registry primary-file dataset ID. In Jupyter use top-level `await`. A synchronous script can call a coroutine through `asyncio.run()`.
+The asynchronous registry methods require access to the selected SQLite registry. `find_registered()` lists publications and indexed conversions using registry metadata. A file within a publication has a separate registry primary-file dataset ID. In Jupyter use top-level `await`. A synchronous script can call a coroutine through `asyncio.run()`.
 
 ```pycon
 >>> page = await market.find_registered(

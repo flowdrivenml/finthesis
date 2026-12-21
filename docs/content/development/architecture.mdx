@@ -2,58 +2,26 @@
 
 Follow the boundary between application decisions and event processing. Forge resolves what to process and records where it came from. The historical Engine interprets those inputs, produces physical output, and checks publication invariants. This division lets Engine processing use pinned filesystem inputs while Forge manages database-backed selection and registration.
 
-```mermaid
----
-config:
-  flowchart:
-    nodeSpacing: 16
-    rankSpacing: 18
-    padding: 6
----
-flowchart TB
-    U["CLI and Forge TUI"] --> F["Forge orchestration"]
-    F <-->|"Registry metadata"| DB[("PostgreSQL")]
-    F -->|"Acquire or import"| RAW["Managed source files"]
-    F -->|"Prepare and supervise"| JOB["Prepared jobs and retained evidence"]
-    JOB --> ENG["Normalize, Merge or Convert"]
-    RAW -->|"Normalize inputs"| ENG
-    PUB["Published datasets"] -->|"Merge or Convert inputs"| ENG
-    ENG -->|"Finalize output"| PUB
-    PUB -->|"Verify and register"| F
-    PUB -->|"Scan files and manifests"| READ["Dataset discovery and inspection"]
-    DB -->|"Registry-backed inspection"| READ
-```
+<Diagram name="architecture" />
 
-Forge requests archive listings and downloads over HTTP, stores managed copies, and verifies Engine output. It is the database client for these historical operations. The Engine reads job documents and committed inputs from disk. The Python dataset API can open a committed publication directly and can enrich its views when the caller supplies registry records. [CLI dispatch](https://github.com/flowdrivenml/marketforge/blob/main/forge/cli/main.py) · [Python dataset API](../research/python-api.md)
+Forge requests archive listings and downloads over HTTP, stores managed copies, and verifies Engine output. It is the database client for these historical operations. The Engine reads job documents and committed inputs from disk. The Python dataset API can open a committed publication directly and can enrich its views when the caller supplies registry records. [CLI dispatch](https://github.com/flowdrivenml/finthesis/blob/main/forge/cli/main.py) · [Python dataset API](../research/python-api.md)
 
 | Boundary | Ownership and implementation |
 | --- | --- |
 | Request and orchestration | `forge/cli/main.py` parses commands and loads the application context. Services under `forge/historical/` resolve recipes, authorities and paths, supervise subprocesses, and retain reports. CLI JSON and exit status expose application outcomes. |
 | Source archives | `forge/historical/archives/sources/` validates provider requests and listings. Storage services manage copies and hashes. Manually supplied archives enter through registration and import instead of provider discovery. |
-| Catalogue and registry | `forge/shared/database/sql/core/` establishes metadata, provenance and file relationships. Catalogue and registration services resolve instrument and specification evidence. PostgreSQL stores metadata and paths, while files hold source bytes and committed output. |
+| Catalogue and registry | `forge/shared/database/sql/core/` establishes metadata, provenance and file relationships. Catalogue and registration services resolve instrument and specification evidence. SQLite stores metadata and paths, while files hold source bytes and committed output. |
 | Configuration and profile interpretation | Forge validates recipe models and resolves configuration libraries. Rust compiles installed format profiles and validates job contracts before interpreting source records. |
 | Historical processing | The Engine binaries dispatch into `engine/src/lab/` and reuse format, conversion and persistence code under `engine/src/shared/`. Engine errors surface through exit status and operation-specific diagnostics. |
 | Discovery and inspection | `forge/datasets/discovery.py` reads manifest inventories and physical evidence. Dataset operations use Arrow for exact batches and offer Polars previews or supported lazy projections. Registry-backed terminal inspection follows a separate CLI path. |
 
 The historical pipeline runs Acquisition, Normalization, and Merge with an optional Conversion stage. Normalize consumes pinned raw copies. Merge consumes registered normalized files. Conversion uses the exact registered merge with optional reference publications. The parent pipeline retains its plan and attempts and resumes from that evidence. [Pipeline guide](../workflows/pipeline.md) · [Prepared contracts](../reference/data-formats/prepared.md)
 
-The historical Engine is also called Lab. Its public Rust imports and Cargo feature retain the name `historical`. The former Live prototype under `engine/src/live_legacy/` is reference material. Cargo excludes its source, tests and examples from active builds. Live starts offline by default. Its [trade and order book paths](setup.md#live-component-checks) compose Workshop transport, protocol and financial components independently of Lab. Either can run without stream ordering or operational measurements. Canonical financial definitions remain in `engine/src/shared/`.
+The historical Engine is also called Lab. Its public Rust imports and Cargo feature retain the name `historical`. Canonical financial definitions remain in `engine/src/shared/`. See the [archived verification notes](archive-testing.md) for historical execution experiments.
 
-The development Builder checks trade and depth plans against typed declarations and scoped Registry evidence. It can compile standalone Rust sessions with concrete numerical fields and storage choices. Live requires neither Builder nor database access. [Book analytics](testing.md#book-analytics) can query a committed book directly or build an index for repeated queries within one publication.
+## Stage window boundary
 
-[Simulated execution checks](testing.md#simulated-execution) exercise the optional `marketforge-auth/orders` adapters that combine authenticated sessions with validated financial contracts. Market data consumers can omit both. A successful subscription does not establish account balances, and a request acknowledgment does not establish a fill.
-
-### Stage window boundary
-
-```mermaid
-flowchart LR
-    Parent["Parent Forge pipeline"] -->|"Live progress boundary"| Launcher["Ghostty adapter"]
-    Launcher --> Worker["Private stage worker"]
-    Worker --> Acquire["Acquisition service"]
-    Worker --> Engine["Pinned Engine invocation"]
-    Worker -->|"Retained outcome and notification"| Parent
-    Parent -->|"Verify and record Engine output"| Registry["Publication registry or work index"]
-```
+<Diagram name="windows" />
 
 `PipelineRun` retains the run context and uses the existing services to prepare
 and claim work. The StageWindows coordinator in `historical/pipelines/terminal.py`
@@ -96,6 +64,6 @@ stateDiagram-v2
     Committed --> Registered: Forge verifies and registers
 ```
 
-This diagram shows the publication and registration boundary for managed normalization and merge. A final directory and registered rows have separate commit points. Failure can leave diagnostic artifacts or staging, depending on the phase. A registration retry uses a supported retained receipt and verifies committed evidence again. See the operation-specific paths in [Historical operation lifecycles](operations.md) and the [publication format reference](../reference/data-formats/publications.md).
+This diagram shows the publication and registration boundary for managed normalization and merge. A final directory and registered rows have separate commit points. Failure can leave diagnostic artifacts or staging, depending on the phase. A registration retry uses a supported retained receipt and verifies committed evidence again. See the operation-specific paths in [Historical operation lifecycles](operations.mdx) and the [publication format reference](../reference/data-formats/publications.md).
 
 Read the component chapters for implementation details. [Forge](forge.md) · [Normalization Engine](normalize.md) · [Merge Engine](merge.md) · [Conversion Engine](convert.md)

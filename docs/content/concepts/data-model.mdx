@@ -1,6 +1,6 @@
 # The historical data model
 
-MarketForge records both physical data and the relationships needed to interpret it. A source object can have a verified local copy, a processing job can read several inputs, and a publication can contain many primary files. Registry records connect published files to their identities and evidence.
+FinThesis records both physical data and the relationships needed to interpret it. A source object can have a verified local copy, a processing job can read several inputs, and a publication can contain many primary files. Registry records connect published files to their identities and evidence.
 
 ## From a provider to managed raw bytes
 
@@ -29,19 +29,7 @@ Discovering a Bybit BTCUSDT archive establishes that the provider offered an obj
 
 ## From canonical data to a registered output
 
-```mermaid
-flowchart LR
-    Raw["Managed raw copy"] --> Task["Normalization task"]
-    Task --> Job["Engine job"]
-    Job --> Pub["Committed Engine publication"]
-    Pub --> Primary["Primary Parquet files"]
-    Pub --> Evidence["Manifest and supporting artifacts"]
-    Primary --> Groups["Parquet row groups"]
-    Pub --> RP["Registry publication when registered"]
-    RP --> RF["Registered primary-file records"]
-    Primary --> RF
-    Pub --> Index["Indexed converted output when supported"]
-```
+<Diagram name="publication" />
 
 | Object | What it represents |
 | --- | --- |

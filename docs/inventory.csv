@@ -1,0 +1,131 @@
+source,route,headings,explicit_ids,links,diagrams,footnotes,tables,code,warnings,navigation
+index.md,introduction,3,0,11,0,0,1,0,0,Using MarketForge / Introduction
+releases.md,releases,2,0,6,0,0,0,0,0,Using MarketForge / Releases and changelog
+getting-started/index.md,getting-started,1,0,4,0,0,0,0,0,Using MarketForge / Getting Started
+getting-started/installation.md,getting-started/installation,9,0,4,0,0,1,6,0,Using MarketForge / Getting Started / Installation
+getting-started/quickstart.md,getting-started/quickstart,4,0,6,0,0,0,3,0,Using MarketForge / Getting Started / Quick Start
+workflows/forge-tui.md,workflows/forge-tui,33,0,16,0,0,6,2,0,Using MarketForge / Getting Started / Interactive Workspace
+workflows/index.md,workflows,1,0,20,0,0,1,0,0,Using MarketForge / Workflows
+workflows/acquisition/index.md,workflows/acquisition,3,0,8,0,0,1,0,0,Using MarketForge / Workflows / Acquisition
+workflows/acquisition/historical-data.md,workflows/acquisition/historical-data,9,0,7,0,0,2,6,0,Using MarketForge / Workflows / Acquisition
+workflows/acquisition/external-data.md,workflows/acquisition/external-data,27,0,10,0,0,1,9,0,Using MarketForge / Workflows / Acquisition
+workflows/acquisition/forge.md,workflows/acquisition/forge,3,0,2,0,0,0,0,0,Using MarketForge / Workflows / Acquisition
+workflows/acquisition/managing-acquisitions.md,workflows/acquisition/managing-acquisitions,6,0,5,0,0,0,3,0,Using MarketForge / Workflows / Acquisition
+workflows/storage.md,workflows/storage,2,0,6,0,0,0,1,0,Using MarketForge / Workflows / Storage
+workflows/catalogue/index.md,workflows/catalogue,1,0,4,0,0,0,1,0,Using MarketForge / Workflows / Catalogue
+workflows/catalogue/exchanges-and-instruments.md,workflows/catalogue/exchanges-and-instruments,1,0,2,0,0,0,4,0,Using MarketForge / Workflows / Catalogue
+workflows/catalogue/specifications.md,workflows/catalogue/specifications,1,0,2,0,0,0,2,0,Using MarketForge / Workflows / Catalogue
+workflows/markets/index.md,workflows/markets,1,0,6,0,0,1,0,0,Using MarketForge / Workflows / Markets and rankings
+workflows/markets/instrument-discovery.md,workflows/markets/instrument-discovery,5,0,6,0,0,1,3,0,Using MarketForge / Workflows / Markets and rankings
+workflows/markets/market-statistics.md,workflows/markets/market-statistics,7,0,2,0,0,2,2,0,Using MarketForge / Workflows / Markets and rankings
+workflows/markets/rankings.md,workflows/markets/rankings,9,0,8,0,0,0,7,0,Using MarketForge / Workflows / Markets and rankings
+workflows/normalization/index.md,workflows/normalization,10,5,19,0,0,2,8,0,Using MarketForge / Workflows / Normalization
+workflows/normalization/author-profile.md,workflows/normalization/author-profile,10,4,35,0,0,2,7,0,Using MarketForge / Workflows / Normalization
+workflows/normalization/profile-troubleshooting.md,workflows/normalization/profile-troubleshooting,41,1,2,0,0,0,5,0,Using MarketForge / Workflows / Normalization
+workflows/merge.md,workflows/merge,11,10,15,0,0,1,11,0,Using MarketForge / Workflows / Merge
+workflows/conversion.md,workflows/conversion,8,2,13,0,0,1,5,0,Using MarketForge / Workflows / Conversion
+workflows/pipeline.md,workflows/pipeline,9,0,9,1,0,1,9,0,Using MarketForge / Workflows / Historical pipeline
+workflows/offline-live.md,workflows/offline-live,4,0,3,0,0,1,2,0,Using MarketForge / Workflows / Offline Live startup
+workflows/rehearsal.md,workflows/rehearsal,4,0,0,0,0,0,4,0,Using MarketForge / Workflows / Rehearse a release
+workflows/inspection/datasets.md,workflows/inspection/datasets,5,3,13,0,0,1,3,0,Using MarketForge / Workflows / Inspection
+workflows/inspection/runs.md,workflows/inspection/runs,8,1,9,0,0,0,5,0,Using MarketForge / Workflows / Inspection
+concepts/index.md,concepts,2,0,18,0,0,1,0,0,Using MarketForge / Concepts
+concepts/data-model.md,concepts/data-model,4,0,4,1,0,3,0,0,Using MarketForge / Concepts
+concepts/identity.md,concepts/identity,5,0,3,0,0,2,0,0,Using MarketForge / Concepts
+concepts/configuration.md,concepts/configuration,3,0,4,0,0,1,0,0,Using MarketForge / Concepts
+concepts/time.md,concepts/time,3,0,3,0,0,3,1,0,Using MarketForge / Concepts
+concepts/depth.md,concepts/depth,3,0,2,0,0,2,0,0,Using MarketForge / Concepts
+concepts/ordering.md,concepts/ordering,3,0,3,0,0,1,0,0,Using MarketForge / Concepts
+concepts/normalization.md,concepts/normalization,3,0,4,0,0,1,0,0,Using MarketForge / Concepts
+concepts/merge.md,concepts/merge,3,0,5,0,0,0,0,0,Using MarketForge / Concepts
+concepts/conversion.md,concepts/conversion,6,0,8,0,0,4,0,0,Using MarketForge / Concepts
+concepts/evidence.md,concepts/evidence,3,0,4,0,0,1,0,0,Using MarketForge / Concepts
+concepts/execution.md,concepts/execution,6,0,5,1,0,2,0,0,Using MarketForge / Concepts
+concepts/glossary.md,concepts/glossary,1,0,7,0,0,1,0,0,Using MarketForge / Concepts
+reference/index.md,reference,1,0,10,0,0,1,0,0,Using MarketForge / Reference
+reference/cli/index.md,reference/cli,5,0,26,0,0,2,3,0,Using MarketForge / Reference / CLI
+reference/cli/sorting.md,reference/cli/sorting,2,0,0,0,0,1,1,0,Using MarketForge / Reference / CLI
+reference/cli/forge.md,reference/cli/forge,1,0,2,0,0,0,1,0,Using MarketForge / Reference / CLI
+reference/cli/acquisition.md,reference/cli/acquisition,25,0,11,0,0,10,18,0,Using MarketForge / Reference / CLI
+reference/cli/storage.md,reference/cli/storage,25,0,3,0,0,11,16,0,Using MarketForge / Reference / CLI
+reference/cli/runs.md,reference/cli/runs,11,0,11,0,0,5,7,0,Using MarketForge / Reference / CLI
+reference/cli/catalog.md,reference/cli/catalog,38,0,5,0,0,16,29,0,Using MarketForge / Reference / CLI
+reference/cli/maintenance.md,reference/cli/maintenance,66,2,9,0,0,12,34,0,Using MarketForge / Reference / CLI
+reference/cli/engine.md,reference/cli/engine,59,0,7,0,0,6,26,0,Using MarketForge / Reference / CLI
+reference/cli/registration.md,reference/cli/registration,70,0,4,0,0,22,45,0,Using MarketForge / Reference / CLI
+reference/cli/normalize.md,reference/cli/normalize,18,74,19,0,0,4,8,0,Using MarketForge / Reference / CLI
+reference/cli/merge.md,reference/cli/merge,17,39,21,0,0,6,9,0,Using MarketForge / Reference / CLI
+reference/cli/convert.md,reference/cli/convert,11,0,11,0,0,7,8,0,Using MarketForge / Reference / CLI
+reference/cli/pipeline.md,reference/cli/pipeline,10,0,4,0,0,7,7,0,Using MarketForge / Reference / CLI
+reference/cli/datasets.md,reference/cli/datasets,12,2,14,0,0,6,6,0,Using MarketForge / Reference / CLI
+reference/cli/markets.md,reference/cli/markets,6,2,7,0,0,4,2,0,Using MarketForge / Reference / CLI
+reference/configuration/index.md,reference/configuration,3,0,19,0,0,2,2,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/application.md,reference/configuration/application,4,9,5,0,0,1,1,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/explorer.md,reference/configuration/explorer,1,0,10,0,0,1,0,0,Using MarketForge / Reference / Configuration and recipes
+reference/runtime.md,reference/runtime,4,380,22,0,0,0,2,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/pipeline-runtime.md,reference/configuration/pipeline-runtime,4,110,110,0,0,0,1,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/acquisition.md,reference/configuration/acquisition,38,0,5,0,0,4,20,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/catalogue.md,reference/configuration/catalogue,3,0,4,0,0,2,0,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/normalization.md,reference/configuration/normalization,10,33,13,0,0,2,1,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/normalization-runtime.md,reference/configuration/normalization-runtime,34,222,31,0,0,15,11,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/merge.md,reference/configuration/merge,7,0,8,0,0,4,4,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/merge-runtime.md,reference/configuration/merge-runtime,10,16,8,0,0,3,5,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/conversion.md,reference/configuration/conversion,10,0,8,0,0,4,5,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/conversion-runtime.md,reference/configuration/conversion-runtime,3,7,2,0,0,1,1,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/profile-fields.md,reference/configuration/profile-fields,11,159,4,0,0,9,0,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/pipeline.md,reference/configuration/pipeline,5,0,10,0,0,1,3,0,Using MarketForge / Reference / Configuration and recipes
+reference/configuration/markets.md,reference/configuration/markets,90,0,6,0,0,4,18,0,Using MarketForge / Reference / Configuration and recipes
+reference/acquisition-sources.md,reference/acquisition-sources,8,0,3,0,0,2,0,0,Using MarketForge / Reference
+reference/registration.md,reference/registration,192,0,4,0,0,9,102,0,Using MarketForge / Reference
+reference/data-formats/publications.md,reference/data-formats/publications,3,0,11,0,0,1,0,0,Using MarketForge / Reference / Data formats
+reference/data-formats/publication-normalized.md,reference/data-formats/publication-normalized,272,0,8,0,0,13,106,0,Using MarketForge / Reference / Data formats
+reference/data-formats/publication-merge.md,reference/data-formats/publication-merge,5,0,10,0,0,2,0,0,Using MarketForge / Reference / Data formats
+reference/data-formats/publication-converted.md,reference/data-formats/publication-converted,5,0,8,0,0,3,0,0,Using MarketForge / Reference / Data formats
+reference/data-formats/prepared.md,reference/data-formats/prepared,2,0,6,0,0,1,0,0,Using MarketForge / Reference / Data formats / Prepared jobs and evidence
+reference/data-formats/prepared-normalization.md,reference/data-formats/prepared-normalization,118,0,6,0,0,7,46,0,Using MarketForge / Reference / Data formats / Prepared jobs and evidence
+reference/data-formats/prepared-merge.md,reference/data-formats/prepared-merge,84,0,6,0,0,3,28,0,Using MarketForge / Reference / Data formats / Prepared jobs and evidence
+reference/data-formats/prepared-conversion.md,reference/data-formats/prepared-conversion,3,0,6,0,0,2,1,0,Using MarketForge / Reference / Data formats / Prepared jobs and evidence
+reference/data-formats/prepared-forge.md,reference/data-formats/prepared-forge,1,0,2,0,0,1,0,0,Using MarketForge / Reference / Data formats / Prepared jobs and evidence
+examples/index.md,examples,1,0,9,0,0,0,0,0,Using MarketForge / Examples
+examples/bybit/manual-normalization.md,examples/bybit/manual-normalization,7,5,12,0,0,1,9,0,Using MarketForge / Examples
+examples/catalogue/index.md,examples/catalogue,2,0,5,0,0,0,2,0,Using MarketForge / Examples
+examples/catalogue/merge.md,examples/catalogue/merge,1,0,3,0,0,0,1,0,Using MarketForge / Examples
+examples/bring-your-own-data/index.md,examples/bring-your-own-data,1,0,3,0,0,0,0,0,Using MarketForge / Examples
+examples/bring-your-own-data/databento/index.md,examples/bring-your-own-data/databento,5,0,10,0,0,0,4,0,Using MarketForge / Examples
+maintenance/index.md,maintenance,3,0,14,0,0,1,0,0,Using MarketForge / Maintenance
+maintenance/database.md,maintenance/database,18,0,1,0,0,1,11,0,Using MarketForge / Maintenance
+maintenance/publications.md,maintenance/publications,10,0,8,0,0,3,11,0,Using MarketForge / Maintenance
+maintenance/conversion.md,maintenance/conversion,4,0,3,0,0,1,0,0,Using MarketForge / Maintenance
+research/index.md,research,1,0,12,0,0,0,0,0,Research & Analysis
+research/getting-started.md,research/getting-started,3,0,6,0,0,0,7,0,Research & Analysis
+research/notebooks.md,research/notebooks,9,0,12,0,0,1,10,0,Research & Analysis
+research/studies.md,research/studies,6,0,2,0,0,0,8,0,Research & Analysis
+research/reviewed-selection.md,research/reviewed-selection,4,0,4,0,0,0,2,0,Research & Analysis
+research/replay.md,research/replay,3,0,1,0,0,0,5,0,Research & Analysis
+research/discovery.md,research/discovery,3,0,3,0,0,1,4,0,Research & Analysis
+research/inspection.md,research/inspection,3,0,3,0,0,0,3,0,Research & Analysis
+research/streams.md,research/streams,1,0,3,0,0,0,3,0,Research & Analysis
+research/partitions.md,research/partitions,3,0,0,0,0,1,2,0,Research & Analysis
+research/querying.md,research/querying,3,0,3,0,0,1,2,0,Research & Analysis
+research/arrow-polars.md,research/arrow-polars,3,0,3,0,0,0,2,0,Research & Analysis
+research/python-api.md,research/python-api,12,0,11,0,0,0,18,0,Research & Analysis
+development/index.md,development,3,0,18,0,0,1,0,0,Development / Developer overview
+development/setup.md,development/setup,14,0,14,0,0,1,11,0,Development / Getting started
+development/first-contribution.md,development/first-contribution,1,0,5,0,0,0,0,0,Development / Getting started
+development/ai-development.md,development/ai-development,13,0,19,0,0,2,9,3,Development / AI-assisted development
+development/architecture.md,development/architecture,4,0,15,3,0,2,0,0,Development / Architecture / System overview
+development/forge.md,development/forge,63,0,80,4,26,12,1,0,Development / Architecture
+development/normalize.md,development/normalize,72,0,64,3,20,8,1,0,Development / Architecture / Historical Engine
+development/merge.md,development/merge,51,0,67,3,27,16,3,0,Development / Architecture / Historical Engine
+development/convert.md,development/convert,52,0,55,2,29,14,4,0,Development / Architecture / Historical Engine
+development/operations.md,development/operations,6,0,17,4,0,0,0,0,Development / Architecture
+development/forge-tui.md,development/forge-tui,15,0,1,1,0,3,0,0,Development / Architecture
+development/extending.md,development/extending,3,0,10,2,0,1,0,0,Development / Extending MarketForge
+development/sources.md,development/sources,5,0,20,0,0,1,0,0,Development / Extending MarketForge
+development/orchestration.md,development/orchestration,5,0,22,0,0,1,0,0,Development / Extending MarketForge
+development/testing.md,development/testing,18,0,33,0,0,2,22,0,Development / Testing
+development/debugging.md,development/debugging,2,0,5,0,0,2,1,0,Development / Debugging and performance
+development/performance.md,development/performance,4,0,5,0,0,1,1,0,Development / Debugging and performance
+development/compatibility.md,development/compatibility,3,0,6,0,0,1,0,0,Development / Contributing
+development/releases.md,development/releases,3,0,4,0,0,1,3,0,Development / Release procedure
+workflows/operations.md,workflows/operations,1,2,2,0,0,0,0,0,Unlisted

@@ -2,6 +2,10 @@
 
 See the [BYOD guide](../../examples/bring-your-own-data/index.md) for the complete workflow and a real recording example.
 
+```flow
+external
+```
+
 Register the [venue, instrument, historical specifications, and Rust profiles](../catalogue/index.md) first. Archive recipes refer to those existing entities and record separate source provider and product information.
 
 The complete [synthetic archive example](../../examples/catalogue/registration.toml) registers one trade file and one L2 depth file. Each input gives its canonical instrument, profile ID, content type, and file selection. The declared half-open coverage interval applies to every file in the recipe. Add an optional `specification` fingerprint to an input to pin its applicable historical evidence.

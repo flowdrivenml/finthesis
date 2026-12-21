@@ -12,6 +12,6 @@ mf storage show LOCAL_ID --testing
 mf storage coverage --testing --exchange bybit --instrument BTCUSDT --data-type trades --gaps
 ```
 
-Review the copy state and path before inspecting the raw file. Coverage uses nominal archive intervals. Use [time and coverage](../concepts/time.md) to interpret gaps and distinguish nominal availability from observed events.
+Review the copy state and path before inspecting the raw file. Coverage uses nominal archive intervals. Use [time and coverage](../concepts/time.mdx) to interpret gaps and distinguish nominal availability from observed events.
 
 Use the [Storage CLI reference](../reference/cli/storage.md) for filters and verification. If bytes are missing or the acquisition was interrupted, use [acquisition recovery](acquisition/managing-acquisitions.md#recover-partial-or-failed-runs). Once the required raw data is available, continue to [Normalization](normalization/index.md).

@@ -1,6 +1,6 @@
 # Troubleshoot and recover
 
-From the checkout, use `mf config show` to confirm the effective data root and `mf engine status` to check the managed binaries. Run `mf database status --testing` before registry work and `mf database migrate --testing` to apply pending migrations. [Database maintenance](../reference/cli/maintenance.md#database) documents backup scope, restore destinations and privileges.
+From the checkout, use `mf config show` to confirm the effective data root and `mf engine status` to check the managed binaries. Run `mf database status --testing` before registry work and `mf database migrate --testing` to apply pending migrations. [Database maintenance](../reference/cli/maintenance.md#database) documents backup scope, restore destinations and file requirements.
 
 Use [storage inspection](../reference/cli/storage.md) and [run reports](../reference/cli/runs.md) to trace an acquisition or verify its raw copy. For normalization and merge, retain the operation-specific reports, committed manifest and auxiliary files. When a publication succeeds and registration fails, use the [registration command](../reference/cli/normalize.md) with the retained execution intent and the original registry. When storage reconciliation reports a partial copy, inspect its status before any cleanup.
 

@@ -1,29 +1,41 @@
-# Documentation development
+# FinThesis documentation
 
-MarketForge uses Zensical for its public documentation. User-facing sources live in `content/`. The site navigation is defined in `zensical.toml`. Build and serve from the documentation directory. If a preview process already shares that output directory, use an isolated copy for verification to avoid mixing assets written by different Zensical versions.
+The [public handbook](https://flowdrivenml.github.io/finthesis/) is a Next.js App Router application with Fumadocs UI, React, TypeScript, Tailwind and MDX. Every route is exported under the project prefix. GitHub Pages serves HTML, JavaScript, local fonts, downloads and a static search index.
 
-Run these commands from the repository root with Python 3.12, as used in CI. Create the documentation environment only if it is missing.
+## Local development
+
+Use Node.js 24, npm and Python 3.12 or newer. From the repository root run
 
 ```bash
-python3 -m venv docs/.venv
-docs/.venv/bin/python -m pip install -r docs/requirements.txt
-
-# Preview locally (default: http://127.0.0.1:8000)
-(cd docs && .venv/bin/zensical serve)
-
-# Stop the preview with Ctrl-C before validating in the same directory.
-(cd docs && .venv/bin/zensical build --clean --strict)
-python3 docs/check_links.py
+cd docs
+npm ci
+npx playwright install chromium
+npm run dev
 ```
 
-Keep Forge in its own environment. Git ignores the generated site in `docs/site/`, the documentation environment in `docs/.venv/` and the Zensical cache in `docs/.cache/`.
+Open [the preview](http://localhost:3000/finthesis/). Use `npx playwright install --with-deps chromium` on a Linux host that needs browser libraries. Restart after changing content, navigation or downloads so the server refreshes the filesystem inventory. Stop the development server before production verification.
 
-Zensical is pinned in `requirements.txt`. Mermaid and source footnotes are enabled in the site configuration. Check both in a browser after changing a diagram or citation. Configuration follows the official [basics](https://zensical.org/docs/setup/basics/) and [navigation](https://zensical.org/docs/setup/navigation/) documentation and is checked by a strict build. System fonts and local branding keep the core site independent of remote assets after dependencies are installed.
+```bash
+npm run verify
+python3 ../scripts/engine/generation/generate_profile_schema.py --check
+python3 scripts/serve.py
+```
 
-When updating a workflow, also execute its focused verification in the guarded testing environment. Keep provider-dependent checks separate from the site build and link checker.
+The last command serves [the production export](http://127.0.0.1:4173/finthesis/) until interrupted. The checks run independently as `npm run format:check`, `npm run typecheck`, `npm run build`, `npm run check` and `npm test`, in that order. The browser suite starts its own local server if needed. No Forge dependencies, registry or exchange connection are needed. Run affected application tests separately when changing implementation examples.
 
-## GitHub Pages
+## Add a page
 
-The [Documentation workflow](../.github/workflows/docs.yml) can publish automatically when a push to `main` changes the documentation, managed Bybit recipe, listed repository metadata or workflow itself. Manual dispatch also requires `main`. Both paths deploy the site, so obtain publication authorization first. Confirm **Settings → Pages → Source** is **GitHub Actions** before publishing.
+1. Place a UTF-8 `.mdx` or `.md` file under `content/` with one plain `# Title`. Use `##` and `###` for the table of contents. Use relative source links such as `[Time](../concepts/time.mdx)`. Directory indexes resolve to the directory URL. The root index is the introduction at `/introduction/`. The landing page lives in `app/page.tsx`.
+2. Add the route once to `navigation.json`, without a leading slash or extension. Order determines sidebar and adjacent pages. The Archive group carries a historical notice and is excluded from search. Add old-to-new route pairs in `redirects.json` when moving material. Redirects preserve queries and hashes. Retain the equivalent destination anchors.
+3. Use Markdown for prose, fenced code, tables, footnotes and canonical references. MDX additionally supports Fumadocs components such as `<Callout type="warn" title="…">`, native `<details>` and `<Diagram name="architecture" />`. Keep essential warnings visible. Use dollar delimiters for inline mathematics and double dollars on separate lines for display equations. KaTeX renders at build time.
+4. Define ordinary directed graphs in `components/diagrams/definitions.ts`. Use node IDs and directed tuples, with an optional relationship label. A fenced block with language `flow` and the diagram key on its own line works in both formats. Use `mermaid` fences for sequences or states. Verify keyboard focus, reset, full screen and narrow layouts. Keep graph definitions consistent with source code and surrounding explanations.
 
-The build installs the pinned dependencies and runs the clean strict build above. The link checker verifies local links, fragments and assets and compares the downloadable Bybit example with the managed recipe. Only a successful build passes `docs/site/` to the deploy job through the Pages artifact. Check the Actions run, the `github-pages` deployment and the published pages against the intended commit. Keep generated files out of Git and leave `gh-pages` untouched.
+### Stable contracts
+
+`inventory.csv` records the public sources and feature counts from ddceaea9 in original navigation order, followed by the unlisted maintenance bridge. Preserve it as a migration baseline. The checker compares current sources with navigation and the export, verifies fragments and assets, and requires byte equality between the Bybit download and the managed recipe.
+
+Forge reads `content/reference/configuration/*.md` and `<a id="setting-…"></a>` anchors directly. Keep each explicit ID unique. Regenerate `profile-fields.md` and its paired schema with `python3 scripts/engine/generation/generate_profile_schema.py` from the repository root. Several tests read research and pipeline code blocks by path. Keep downloads under `content/examples/` and illustrations under `content/assets/`. The build mirrors these into ignored `public/` and exports to ignored `out/`. Never store secrets or private recordings there.
+
+## Publication
+
+The [Documentation workflow](../.github/workflows/docs.yml) publishes authorized changes from `main` through the Pages artifact and supports manual dispatch from that branch. Select **GitHub Actions** as the Pages source. The build jobs require a clean install, current generated schema and passing checks. After deployment, verify the run SHA and open the public URL. Use `DOCS_ORIGIN=https://flowdrivenml.github.io npm test` from the matching revision to exercise production. Do not edit `gh-pages` or publish generated output through Git.

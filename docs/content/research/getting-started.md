@@ -7,10 +7,10 @@ uv sync --project forge --locked --no-default-groups --group lab
 uv run --project forge --locked --no-default-groups --group lab jupyter lab
 ```
 
-This creates or updates the uv environment under `forge/.venv` by default. The standard installer has its own runtime environment. In JupyterLab choose the Python 3 kernel from the lab you just launched. If you connect from an existing Jupyter server, register the research kernel first and select **MarketForge Research**:
+This creates or updates the uv environment under `forge/.venv` by default. The standard installer has its own runtime environment. In JupyterLab choose the Python 3 kernel from the lab you just launched. If you connect from an existing Jupyter server, register the research kernel first and select **FinThesis Research**:
 
 ```bash
-uv run --project forge --locked --no-default-groups --group lab python -m ipykernel install --user --name marketforge-research --display-name "MarketForge Research"
+uv run --project forge --locked --no-default-groups --group lab python -m ipykernel install --user --name marketforge-research --display-name "FinThesis Research"
 ```
 
 In a notebook under the checkout, Forge finds the project root by searching upward. To work elsewhere, set `MARKETFORGE_PROJECT_ROOT` or pass `MarketData(root=...)`. The default data root is `data` relative to the checkout. If your Forge workspace uses another storage root, pass it explicitly as `data_root`. A relative data root or path passed to `open()` resolves against the project root.

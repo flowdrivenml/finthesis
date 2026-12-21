@@ -1,25 +1,7 @@
 # Merge Engine architecture
 
-```mermaid
-flowchart TD
-    J["Resolved merge job and runtime"] --> R["Verify inputs and stream declarations"]
-    N["Normalized publications"] --> R
-    R --> I["Build trade and depth inventories"]
-
-    I --> O{"Timeline ordering"}
-    O -->|Chronological| T["Plan time partitions"]
-    O -->|Causal| C["Select reconstruction dependencies"]
-
-    T --> L["Merge event references"]
-    C --> L
-    L --> V["Validate logical timeline"]
-
-    V --> M["Materialize canonical payloads"]
-    N -->|Canonical rows and event metadata| M
-
-    M --> P["Validate physical output"]
-    P --> E["Build manifest and publication evidence"]
-    E --> F["Publish merged dataset"]
+```flow
+ordering
 ```
 
 The merge engine turns selected canonical trade and depth publications into a materialized event dataset. It establishes an event order, retains source provenance, preserves depth reconstruction information, and publishes validated Parquet output.
@@ -33,11 +15,9 @@ Its central design is the separation between **logical merging** and **physical 
 
 This separation lets ordering work with compact event metadata while materialization organizes reads around physical files and row groups.[^executor]
 
-## Optional Live ordering
+<a id="optional-live-ordering"></a>
 
-Live consumers can use `marketforge-ordering` independently of the historical executor. Direct consumption preserves caller order. Strict merging uses the same Shared selector as Lab and waits for a head or permanent exhaustion from every source. The bounded window can release messages during silence, report or reject late arrivals and distinguish inactivity from exhaustion.
-
-The unit of delivery is a complete message. Ordering a frame by its timestamp does not order its individual rows across sources. Consumers retain each message's original information availability for causal reference selection. The component guide in `workshop/components/ordering/README.md` describes the resource bounds and release policies.
+[Historical notes on live ordering](archive-merge.md)
 
 ## Responsibilities and boundaries
 
@@ -57,7 +37,7 @@ Within that boundary, merge owns:
 | Output validation | Written files satisfy schema, ordering, reference, and accounting requirements. |
 | Publication | Validated files and retained execution evidence are committed to a fresh destination. |
 
-Catalogue lookup, archive acquisition, raw-format decoding, profile interpretation, and database registration belong to other parts of MarketForge.
+Catalogue lookup, archive acquisition, raw-format decoding, profile interpretation, and database registration belong to other parts of FinThesis.
 
 Merge also reuses infrastructure rather than implementing every mechanism locally. The event queue comes from `shared::merge`; canonical schemas come from shared persistence; resource accounting comes from shared historical infrastructure; scheduling and publication primitives are reused from normalization.[^module][^inputs]
 
@@ -417,19 +397,8 @@ These checks establish the consistency of the selected logical timeline. Their e
 
 ## Materialize canonical payloads
 
-```mermaid
-flowchart TD
-    T["Validated logical references"] --> W["Whole-event windows"]
-    W --> P["Canonical read planner"]
-    I["File and row-group inventories"] --> P
-
-    P --> D["Forward canonical readers"]
-    D --> R["Restore event and slice order"]
-    W --> R
-
-    R --> B["Trade, depth, or combined builder"]
-    E["Depth event metadata"] --> B
-    B --> F["Physical Parquet parts"]
+```flow
+materialization
 ```
 
 `MaterializationPartitionWorker` coordinates physical reading and output construction.
@@ -778,62 +747,62 @@ Compare decoded semantics, provenance, and ordering rather than assuming two val
 
 The most useful integration test follows one event through the complete lifecycle: committed ownership, logical reference, physical payload, manifest accounting, and committed-publication validation.
 
-[^module]: [Merge module and public exports](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/mod.rs).
+[^module]: [Merge module and public exports](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/mod.rs).
 
-[^executor]: [Unified merge executor](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/unified/executor.rs).
+[^executor]: [Unified merge executor](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/unified/executor.rs).
 
-[^entrypoints]: [Sequential depth-reference executor](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/shared/executor.rs) and [parallel depth-reference executor](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/parallel/executor.rs).
+[^entrypoints]: [Sequential depth-reference executor](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/shared/executor.rs) and [parallel depth-reference executor](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/parallel/executor.rs).
 
-[^inputs]: [Publication and selected-file resolution](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/shared/resolver.rs).
+[^inputs]: [Publication and selected-file resolution](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/shared/resolver.rs).
 
-[^stream-resolution]: [Concrete stream resolution and compatibility checks](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/unified/stream_resolver.rs).
+[^stream-resolution]: [Concrete stream resolution and compatibility checks](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/unified/stream_resolver.rs).
 
-[^streams]: [Trade inventories](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/trades/inventory.rs), [trade cursors](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/trades/cursor.rs), and [trade streams](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/trades/stream.rs).
+[^streams]: [Trade inventories](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/trades/inventory.rs), [trade cursors](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/trades/cursor.rs), and [trade streams](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/trades/stream.rs).
 
-[^ordering]: [Event-reference keys](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/core/event.rs) and [K-way event merging](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/core/kway_event.rs).
+[^ordering]: [Event-reference keys](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/core/event.rs) and [K-way event merging](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/core/kway_event.rs).
 
-[^causal]: [Causal depth selection](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/depth/causal_stream.rs) and [unified partition execution](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/partition/unified/partition_executor.rs).
+[^causal]: [Causal depth selection](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/depth/causal_stream.rs) and [unified partition execution](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/partition/unified/partition_executor.rs).
 
-[^depth-inventory]: [Depth inventories](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/depth/inventory.rs), [depth cursors](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/depth/cursor.rs), and [event-index validation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/depth/event_validation.rs).
+[^depth-inventory]: [Depth inventories](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/depth/inventory.rs), [depth cursors](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/depth/cursor.rs), and [event-index validation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/depth/event_validation.rs).
 
-[^boundaries]: [Boundary classification](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/depth/boundary.rs) and [chronological depth streams](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/depth/stream.rs).
+[^boundaries]: [Boundary classification](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/depth/boundary.rs) and [chronological depth streams](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/depth/stream.rs).
 
-[^legacy-depth]: [Partitioned depth streams](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/depth/partition_stream.rs), [depth partition results](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/partition/shared/partition_executor.rs), and [unified partition results](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/partition/unified/partition_executor.rs).
+[^legacy-depth]: [Partitioned depth streams](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/depth/partition_stream.rs), [depth partition results](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/partition/shared/partition_executor.rs), and [unified partition results](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/partition/unified/partition_executor.rs).
 
-[^partitions]: [Time partition planning](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/partition/shared/partition.rs) and [unified input selection](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/partition/unified/partition_input.rs).
+[^partitions]: [Time partition planning](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/partition/shared/partition.rs) and [unified input selection](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/partition/unified/partition_input.rs).
 
-[^materialization-plans]: [Materialization plan construction](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/planning/plan.rs) and [parallel materialization](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/shared/parallel.rs).
+[^materialization-plans]: [Materialization plan construction](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/planning/plan.rs) and [parallel materialization](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/shared/parallel.rs).
 
-[^resources]: [Logical resource estimates](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/shared/resources.rs), [logical admission](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/unified/parallel.rs), and [materialization resource estimates](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/planning/resources.rs).
+[^resources]: [Logical resource estimates](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/shared/resources.rs), [logical admission](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/unified/parallel.rs), and [materialization resource estimates](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/planning/resources.rs).
 
-[^references]: [Logical timeline records and schema](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/output/writers/unified_timeline.rs) and [logical timeline writer](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/output/writers/unified_writer.rs).
+[^references]: [Logical timeline records and schema](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/output/writers/unified_timeline.rs) and [logical timeline writer](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/output/writers/unified_writer.rs).
 
-[^logical-validation]: [Logical output validation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/output/validation/unified_output_validation.rs) and [canonical reference validation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/output/validation/unified_reference_validation.rs).
+[^logical-validation]: [Logical output validation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/output/validation/unified_output_validation.rs) and [canonical reference validation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/output/validation/unified_reference_validation.rs).
 
-[^materialization-worker]: [Materialization partition worker](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/planning/partition.rs) and [depth metadata resolution](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/builders/depth_metadata.rs).
+[^materialization-worker]: [Materialization partition worker](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/planning/partition.rs) and [depth metadata resolution](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/builders/depth_metadata.rs).
 
-[^materialization-window]: [Whole-event materialization windows](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/planning/window.rs).
+[^materialization-window]: [Whole-event materialization windows](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/planning/window.rs).
 
-[^canonical-reads]: [Canonical read planning](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/planning/planner.rs), [grouped decoding](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/readers/decoder.rs), and [canonical readers](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/readers/reader.rs).
+[^canonical-reads]: [Canonical read planning](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/planning/planner.rs), [grouped decoding](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/readers/decoder.rs), and [canonical readers](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/readers/reader.rs).
 
-[^schemas]: [Physical schemas](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/builders/schema.rs), [trade builder](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/builders/trade_builder.rs), [depth builder](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/builders/depth_builder.rs), and [combined builder](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/builders/combined_builder.rs).
+[^schemas]: [Physical schemas](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/builders/schema.rs), [trade builder](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/builders/trade_builder.rs), [depth builder](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/builders/depth_builder.rs), and [combined builder](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/builders/combined_builder.rs).
 
-[^physical-validation]: [Physical writer](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/builders/writer.rs), [partition validation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/validation/validate.rs), and [global physical validation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/validation/global_validate.rs).
+[^physical-validation]: [Physical writer](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/builders/writer.rs), [partition validation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/validation/validate.rs), and [global physical validation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/validation/global_validate.rs).
 
-[^checkpoints]: [Canonical checkpoint selection](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/depth/checkpoint.rs), [physical checkpoints](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/validation/checkpoints.rs), and [initial reconstruction availability](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/validation/reconstruction.rs).
+[^checkpoints]: [Canonical checkpoint selection](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/depth/checkpoint.rs), [physical checkpoints](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/validation/checkpoints.rs), and [initial reconstruction availability](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/validation/reconstruction.rs).
 
-[^publication]: [Publication preparation and committed verification](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/publication/publish.rs) and [execution provenance](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/unified/executor.rs).
+[^publication]: [Publication preparation and committed verification](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/publication/publish.rs) and [execution provenance](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/unified/executor.rs).
 
-[^physical-manifest]: [Physical merge manifest](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/publication/manifest.rs).
+[^physical-manifest]: [Physical merge manifest](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/publication/manifest.rs).
 
-[^commit]: [Merge staging and commit paths](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/shared/commit.rs) and [shared publication implementation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/executor.rs).
+[^commit]: [Merge staging and commit paths](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/shared/commit.rs) and [shared publication implementation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/executor.rs).
 
-[^progress]: [Merge phases and progress reporting](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/progress/reporter.rs).
+[^progress]: [Merge phases and progress reporting](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/progress/reporter.rs).
 
-[^tests]: Inline tests in [merge ordering](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/core/ordering.rs), [partition planning](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/partition/shared/partition.rs), [resource estimates](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/execution/shared/resources.rs), [timeline records](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/output/writers/timeline.rs), [physical schemas](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/builders/schema.rs), [canonical row inventories](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/readers/inventory.rs), and [reader configuration](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/merge/materialize/readers/reader.rs).
+[^tests]: Inline tests in [merge ordering](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/core/ordering.rs), [partition planning](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/partition/shared/partition.rs), [resource estimates](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/execution/shared/resources.rs), [timeline records](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/output/writers/timeline.rs), [physical schemas](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/builders/schema.rs), [canonical row inventories](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/readers/inventory.rs), and [reader configuration](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/merge/materialize/readers/reader.rs).
 
 ## Related development paths
 
-- [System architecture](architecture.md) and [operation lifecycles](operations.md) place Merge Engine in the historical workflow.
+- [System architecture](architecture.mdx) and [operation lifecycles](operations.mdx) place Merge Engine in the historical workflow.
 - [Prepared contract](../reference/data-formats/prepared-merge.md) and [user workflow](../workflows/merge.md) describe the public handoff.
 - [Test selection](testing.md) and [diagnostics](debugging.md) cover verification and inspection.

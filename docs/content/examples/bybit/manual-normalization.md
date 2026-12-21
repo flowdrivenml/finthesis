@@ -74,7 +74,7 @@ Initialization collects market metadata from providers, attempts historical meta
 ## Prepare and run normalization
 
 ```bash
-mf normalize prepare "$recipe" --testing --dry-run | cpout
+mf normalize prepare "$recipe" --testing --dry-run
 ```
 
 Look for a prepared plan with separate trades and depth jobs. Resolve any reported blockers before execution. The dry run previews the plan and prospective paths. The execution command prepares and validates its own batch.

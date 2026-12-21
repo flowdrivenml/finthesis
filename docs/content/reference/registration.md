@@ -114,7 +114,7 @@ Numeric IDs must not be negative.
 
 The namespace identifies the source-native scope.
 
-Native instrument IDs are not canonical MarketForge instrument IDs.
+Native instrument IDs are not canonical FinThesis instrument IDs.
 
 The selected source must support the corresponding bounded identity checks.
 
@@ -286,7 +286,7 @@ version = 1
 
 The current managed registration schema supports only version 1.
 
-Unlike some other MarketForge configuration formats, this field is required.
+Unlike some other FinThesis configuration formats, this field is required.
 
 ### Name
 
@@ -373,7 +373,7 @@ However, their recordings can differ in:
 - Data quality.
 - Processing history.
 
-MarketForge should preserve the distinction between the providers.
+FinThesis should preserve the distinction between the providers.
 
 The source declaration supplies this information.
 
@@ -520,7 +520,7 @@ No.
 
 The product describes the provider's source offering.
 
-The profile describes how MarketForge interprets the source records.
+The profile describes how FinThesis interprets the source records.
 
 For example:
 
@@ -594,7 +594,7 @@ root = "docs/content/examples/catalogue"
 
 ### How are relative roots resolved?
 
-For managed registration recipes, relative source roots resolve against the MarketForge project root.
+For managed registration recipes, relative source roots resolve against the FinThesis project root.
 
 For example, suppose the checkout is:
 
@@ -721,7 +721,7 @@ This declares the historical period represented by the selected files.
 
 ### Why is coverage required?
 
-MarketForge needs to know when the registered source applies.
+FinThesis needs to know when the registered source applies.
 
 The interval is used when resolving historical specification evidence and preparing the source for later processing.
 
@@ -878,7 +878,7 @@ For example, the AAPL source needs the relevant equity specifications covering t
 
 ### Why?
 
-MarketForge must know the economic rules used to interpret the source.
+FinThesis must know the economic rules used to interpret the source.
 
 For example:
 
@@ -1191,7 +1191,7 @@ for supported L2 order-book recordings.
 
 ### Why is the name `depth` used here?
 
-Different MarketForge interfaces use related but distinct content names.
+Different FinThesis interfaces use related but distinct content names.
 
 | Interface | Trades | L2 order book |
 |---|---|---|
@@ -1478,7 +1478,7 @@ Narrow the pattern or adjust the limit deliberately.
 
 ## Deterministic Selection
 
-MarketForge resolves selected input files into a deterministic order.
+FinThesis resolves selected input files into a deterministic order.
 
 ### Why is this important?
 
@@ -1525,7 +1525,9 @@ The overlapping selections may resolve to the same physical file.
 
 Registering it twice would create ambiguous input ownership.
 
-### What does MarketForge compare?
+<a id="what-does-marketforge-compare"></a>
+
+### What does FinThesis compare?
 
 Registration inspection tracks the physical source identity using filesystem information.
 
@@ -1609,7 +1611,7 @@ specification = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde
 
 This is a syntactically valid illustrative fingerprint.
 
-It is not a real specification fingerprint from the MarketForge registry.
+It is not a real specification fingerprint from the FinThesis registry.
 
 ### Why use a fingerprint?
 
@@ -1723,7 +1725,7 @@ The managed registration preflight explicitly requests declared historical evide
 
 It does not use arbitrary catalogue inference as a substitute for the required historical declaration.
 
-This is an important distinction from some other MarketForge metadata-enrichment workflows.
+This is an important distinction from some other FinThesis metadata-enrichment workflows.
 
 ---
 
@@ -1742,7 +1744,7 @@ instrument_id
 
 These identifiers belong to the provider's source namespace.
 
-They are not the same as MarketForge's canonical PostgreSQL instrument IDs.
+They are not the same as FinThesis's canonical SQLite instrument IDs.
 
 ### Example
 
@@ -1753,7 +1755,7 @@ Publisher ID: 2
 Instrument ID: 38
 ```
 
-MarketForge may separately identify the corresponding canonical AAPL instrument through its catalogue.
+FinThesis may separately identify the corresponding canonical AAPL instrument through its catalogue.
 
 ### Why keep both?
 
@@ -1787,7 +1789,7 @@ Source-native IDs may be scoped to:
 
 The same numeric ID may refer to different instruments in different namespaces.
 
-MarketForge therefore preserves the source namespace separately.
+FinThesis therefore preserves the source namespace separately.
 
 ---
 
@@ -1837,7 +1839,9 @@ databento:XNAS.ITCH:2024-10-28
 
 identifies the relevant source product and date context.
 
-### Is this namespace a MarketForge instrument namespace?
+<a id="is-this-namespace-a-marketforge-instrument-namespace"></a>
+
+### Is this namespace a FinThesis instrument namespace?
 
 No.
 

@@ -229,7 +229,7 @@ You could manually compare filenames.
 
 However, this becomes difficult when working with several exchanges, different archive intervals, and multiple data types.
 
-MarketForge provides **coverage inspection** to help with this.
+FinThesis provides **coverage inspection** to help with this.
 
 ### View coverage for an instrument
 
@@ -243,7 +243,7 @@ mf storage coverage \
     --data-type trades
 ```
 
-MarketForge examines the registered historical intervals of the matching completed files.
+FinThesis examines the registered historical intervals of the matching completed files.
 
 It combines overlapping or adjacent intervals to summarize the periods represented by those files.
 
@@ -275,7 +275,7 @@ October 26    Missing
 October 27    Complete
 ```
 
-MarketForge can identify the gap between the registered intervals.
+FinThesis can identify the gap between the registered intervals.
 
 Use:
 
@@ -313,9 +313,9 @@ This requests a coverage view for October 2026.
 
 When both date boundaries are provided, the gap calculation can include missing periods at the beginning or end of the requested interval.
 
-Without explicit boundaries, MarketForge can only report gaps within the observed coverage envelope.
+Without explicit boundaries, FinThesis can only report gaps within the observed coverage envelope.
 
-For example, if your earliest recorded archive starts on October 10, MarketForge cannot assume that October 1–9 was part of your intended collection unless you specify that period.
+For example, if your earliest recorded archive starts on October 10, FinThesis cannot assume that October 1–9 was part of your intended collection unless you specify that period.
 
 ### Understanding nominal coverage
 
@@ -414,7 +414,7 @@ They do not perform new verification.
 
 Both pruning and deletion use safeguards to prevent unsafe removal.
 
-These safeguards matter because MarketForge may have active operations, registered dependencies, and files whose recorded state has changed since the last inspection.
+These safeguards matter because FinThesis may have active operations, registered dependencies, and files whose recorded state has changed since the last inspection.
 
 ### Previews are not deletion commands
 
@@ -440,7 +440,7 @@ Use `--all` or the full JSON preview for that review.
 
 ### Applying a preview checks the selection again
 
-MarketForge does not blindly trust an old preview.
+FinThesis does not blindly trust an old preview.
 
 Before applying cleanup, it checks whether the saved target selection and relevant safety conditions are still valid.
 
@@ -493,7 +493,7 @@ Use the supported inspection and recovery commands so that the registry and file
 
 ### Exit codes
 
-Storage and cleanup commands use the common MarketForge CLI error handling.
+Storage and cleanup commands use the common FinThesis CLI error handling.
 
 | Code | Meaning |
 |---|---|

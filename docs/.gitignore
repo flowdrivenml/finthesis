@@ -1,0 +1,14 @@
+!package.json
+!package-lock.json
+!tsconfig.json
+!navigation.json
+!redirects.json
+/node_modules/
+/.next/
+/out/
+/public/
+/next-env.d.ts
+/*.tsbuildinfo
+/test-results/
+!inventory.csv
+!/app/search.json/

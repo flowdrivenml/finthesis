@@ -19,6 +19,14 @@ Use timezone-aware bounds. The provider defines its archive-day boundary, which 
 
 ## Half-open requests and observed bounds
 
+For an event-time filter with lower bound $a$ and upper bound $b$, let $t_i$ be the event timestamp of observation $e_i$. Express all three times in the same units on the same clock. The selected population is
+
+$$
+\mathcal{E}_{[a,b)} = \{ e_i \mid a \le t_i < b \}.
+$$
+
+Adjacent requests share a boundary without selecting a boundary event twice. Missing events inside either interval remain undetectable from the bounds alone.
+
 For `[2026-10-27T00:00:00Z, 2026-10-28T00:00:00Z)`, the event filter treats the boundaries as follows.
 
 ```text

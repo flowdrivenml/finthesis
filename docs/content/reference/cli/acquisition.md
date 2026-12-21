@@ -116,13 +116,13 @@ The following table summarizes the exchange archive-acquisition commands.
 | `plan --cache-only` | No | No | No |
 | `download` | When discovery or downloading is needed | Yes | Yes, when required |
 
-`new` and `edit` can create or modify local configuration files. The table's registry column refers specifically to PostgreSQL changes.
+`new` and `edit` can create or modify local configuration files. The table's registry column refers specifically to SQLite changes.
 
 ### Configuration inventory and validation
 
 ```bash
-mf acquisition list | cpout
-mf acquisition validate getting_started | cpout
+mf acquisition list
+mf acquisition validate getting_started
 ```
 
 The inventory reads the managed TOML files locally and shows request counts and
@@ -162,7 +162,7 @@ mf acquisition download getting_started \
 
 ### Request-rate limits
 
-MarketForge applies request-rate limits when contacting exchanges.
+FinThesis applies request-rate limits when contacting exchanges.
 
 This helps avoid overwhelming providers or exceeding their permitted request rates.
 
@@ -223,9 +223,9 @@ JSON continues to return configuration names. Validation JSON returns the
 structural result and parsed configuration.
 
 ```bash
-mf --json acquisition list | cpout
-mf --json acquisition validate getting_started | cpout
-mf --json runs report RUN_ID --testing | cpout
+mf --json acquisition list
+mf --json acquisition validate getting_started
+mf --json runs report RUN_ID --testing
 ```
 
 The `--json` option belongs before the command name.
@@ -240,7 +240,7 @@ Acquisition records two different kinds of information:
 
 **Discovery information** describes the archive files the exchange exposes.
 
-**Local file information** describes files that MarketForge has downloaded and stored.
+**Local file information** describes files that FinThesis has downloaded and stored.
 
 These are related, but they are not the same thing.
 
@@ -250,7 +250,7 @@ Likewise, a previously downloaded file may still exist locally even when the ori
 
 ### Successful discovery
 
-A successful mapping operation means MarketForge completed discovery for the applicable request.
+A successful mapping operation means FinThesis completed discovery for the applicable request.
 
 It may find many files, a few files, or no matching files.
 
@@ -268,7 +268,7 @@ Normalization is responsible for interpreting records and evaluating the relevan
 
 Network problems, provider errors, missing files, and local filesystem problems can interrupt an acquisition.
 
-MarketForge keeps run information so you can investigate what happened.
+FinThesis keeps run information so you can investigate what happened.
 
 A partially completed operation can leave successfully downloaded files available for later reuse.
 
@@ -280,7 +280,7 @@ For details about retained operations and recovery, see [Managing acquisitions](
 
 ## Command Exit Codes
 
-MarketForge uses exit codes to indicate whether an operation succeeded or encountered a problem.
+FinThesis uses exit codes to indicate whether an operation succeeded or encountered a problem.
 
 | Code | Meaning |
 |---|---|
@@ -328,12 +328,12 @@ archive outcomes. A partial acquisition remains a nonzero command outcome.
 Live progress is emitted separately from the final result.
 
 ```bash
-mf acquisition map getting_started --testing | cpout
-mf --json acquisition map getting_started --testing | cpout
-mf --json runs list --testing --operation acquisition --limit 10 | cpout
-mf runs report RUN_ID --testing | cpout
+mf acquisition map getting_started --testing
+mf --json acquisition map getting_started --testing
+mf --json runs list --testing --operation acquisition --limit 10
+mf runs report RUN_ID --testing
 ```
 
-Use an actual ID from the acquisition result. The PostgreSQL record, retained
+Use an actual ID from the acquisition result. The SQLite record, retained
 report and event metadata use the same `acquisition-<uuid>` identity.
 [Execution history and recovery](runs.md)

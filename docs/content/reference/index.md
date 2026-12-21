@@ -1,6 +1,8 @@
-# MarketForge reference
+<a id="marketforge-reference"></a>
 
-For the relationships behind these interfaces, start with the [historical data model](../concepts/data-model.md). Look up the interface at the boundary you are working with. Use the [guides](../workflows/index.md) for end-to-end procedures.
+# FinThesis reference
+
+For the relationships behind these interfaces, start with the [historical data model](../concepts/data-model.mdx). Look up the interface at the boundary you are working with. Use the [guides](../workflows/index.md) for end-to-end procedures.
 
 | Interface | Canonical lookup |
 | --- | --- |

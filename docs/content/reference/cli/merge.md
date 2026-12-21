@@ -24,7 +24,7 @@ Commands in the tables follow `mf merge`. `NAME` identifies a managed recipe, op
 | [register](#mf-merge-register) | `register REFERENCE [--testing or --production]` | Verifies existing committed output and registers or reuses eligible primary-file records. |
 | [config](#engine-runtime-configuration) | `config SUBCOMMAND …` | Inspects or changes the base Engine runtime. |
 
-Production is the default for registry-backed actions. Use `--testing` for the testing registry. Prepare, run and register need PostgreSQL and local input or output evidence. Plain recipe creation and local recipe operations need no database. The runtime commands require a managed Engine and use local files.
+Production is the default for registry-backed actions. Use `--testing` for the testing registry. Prepare, run and register need SQLite and local input or output evidence. Plain recipe creation and local recipe operations need no database. The runtime commands require a managed Engine and use local files.
 
 ## Identifiers
 
@@ -52,8 +52,8 @@ Creates a new managed recipe exclusively. Without `--from-normalize` it creates 
 
 ```bash
 mf merge edit first_merge
-mf merge list | cpout
-mf merge show first_merge | cpout
+mf merge list
+mf merge show first_merge
 ```
 
 `edit` opens a temporary draft using the configured editor or its Neovim fallback. It checks recipe structure and applicable source reference before replacing the original, and refuses a changed original. An invalid draft leaves the original intact and its path is reported for correction. Editing requires a terminal and rejects global JSON.
@@ -63,7 +63,7 @@ mf merge show first_merge | cpout
 ### `mf merge validate`
 
 ```bash
-mf merge validate first_merge | cpout
+mf merge validate first_merge
 ```
 
 Checks both recipe shapes and loads the referenced normalization recipe for the derived form. Use preparation to verify eligible files, matching provenance, ranks and Engine compatibility.
@@ -71,7 +71,7 @@ Checks both recipe shapes and loads the referenced normalization recipe for the 
 ### Delete a recipe
 
 ```bash
-mf merge delete first_merge | cpout
+mf merge delete first_merge
 ```
 
 Preview accepts managed names only and can inspect a malformed target TOML because the target is treated as a file. Forge checks managed conversion recipes for live references and lists recipes it could not inspect. Detected live references block apply. After reviewing the preview, use `mf merge delete first_merge --apply` to remove the recipe. `--apply --force` allows breaking detected references and still enforces managed scope and file safety. Apply checks the file's identity before unlinking and rejects unsafe entries or a changed target during the operation. The preview and a later apply each inspect the current file.
@@ -89,8 +89,8 @@ Deletion affects only the managed recipe. Datasets, run evidence, runtime config
 ### `mf merge prepare`
 
 ```bash
-mf merge prepare first_merge --testing --dry-run | cpout
-mf merge prepare first_merge --testing | cpout
+mf merge prepare first_merge --testing --dry-run
+mf merge prepare first_merge --testing
 ```
 
 Preparation resolves source selection, registered file and publication identities, checksums and stream ownership. It derives ranks and ordering and checks observed bounds. Persisted preparation writes evidence and asks the managed Rust Engine to validate the job. See [preparation evidence](../data-formats/prepared-merge.md#preparation-evidence).
@@ -154,7 +154,7 @@ Dry-run `reuse_plan.status` can report `would_execute`, `would_reuse`, `needs_re
 ### `mf merge register`
 
 ```bash
-mf merge register PATH_TO_EXECUTION_INTENT --testing | cpout
+mf merge register PATH_TO_EXECUTION_INTENT --testing
 ```
 
 Replace the operand with the retained `execution-intent.json`. Use the original environment and registry. Intent recovery checks registry identity, the submitted job fingerprint, input lineage and the expected committed output. A committed publication directory or its `manifest.json` selects all eligible primary files, and a canonical primary Parquet path selects that file. A Forge run ID and staging directory are not registration references.

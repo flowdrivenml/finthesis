@@ -1,0 +1,27 @@
+import { mkdirSync, copyFileSync, readdirSync, rmSync } from "node:fs";
+import { dirname } from "node:path";
+
+// Mirror downloads without exposing source pages or build configuration.
+for (const directory of ["examples", "assets"]) {
+  rmSync("public/" + directory, { recursive: true, force: true });
+  for (const file of readdirSync("content/" + directory, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (
+      !file.isFile() ||
+      file.parentPath.includes("__pycache__") ||
+      file.name.startsWith(".") ||
+      /\.mdx?$/.test(file.name)
+    )
+      continue;
+    const source = file.parentPath + "/" + file.name;
+    const destination = source.replace(/^content\//, "public/");
+    mkdirSync(dirname(destination), { recursive: true });
+    copyFileSync(source, destination);
+  }
+}
+copyFileSync(
+  "node_modules/mermaid/dist/mermaid.min.js",
+  "public/assets/mermaid.min.js",
+);

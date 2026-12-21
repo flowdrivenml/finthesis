@@ -17,7 +17,7 @@ Save acquisition recipes in `data/.config/workflows/data_engineering/acquisition
 | `requests[].scope.identifier` | Required nonblank provider-native identifier. Adapters accept letters, digits, underscore, dot, colon, slash and hyphen. Reserved identifiers `.`, `..`, and `ANY` are rejected. |
 | `requests[].source_options.feed` | Gate.io L2 only. `incremental` (default) or `snapshot`. Omit `source_options` for other requests. |
 
-Choose supported combinations from [historical sources](../acquisition-sources.md). Gate.io's feed changes archive selection and source identity. Choose the recording format required for later processing. Discovery applies each provider's archive calendar to select overlapping whole files. See [time, selection and coverage](../../concepts/time.md).
+Choose supported combinations from [historical sources](../acquisition-sources.md). Gate.io's feed changes archive selection and source identity. Choose the recording format required for later processing. Discovery applies each provider's archive calendar to select overlapping whole files. See [time, selection and coverage](../../concepts/time.mdx).
 
 ## Complete example
 
@@ -166,7 +166,7 @@ For full normalization readiness, obtain the required historical specifications 
 
 When a directory contains many files, writing every filename manually can be inconvenient.
 
-MarketForge supports file patterns.
+FinThesis supports file patterns.
 
 For example:
 
@@ -201,7 +201,7 @@ It does not select `notes.txt`.
 
 ### Recursive patterns
 
-MarketForge also supports recursive `**` path matching.
+FinThesis also supports recursive `**` path matching.
 
 For example:
 
@@ -267,7 +267,7 @@ This helps keep the selected input files within the declared source collection.
 
 ## Understanding Source Root Resolution
 
-This is an important difference between external import and some other MarketForge configuration types.
+This is an important difference between external import and some other FinThesis configuration types.
 
 ### External import root
 
@@ -279,7 +279,7 @@ root = "./recordings"
 
 is resolved relative to the **current command working directory**.
 
-For example, if you run MarketForge from the repository root:
+For example, if you run FinThesis from the repository root:
 
 ```text
 /home/user/projects/marketforge/
@@ -297,7 +297,9 @@ resolves to:
 /home/user/projects/marketforge/recordings/
 ```
 
-### What if I invoke MarketForge elsewhere?
+<a id="what-if-i-invoke-marketforge-elsewhere"></a>
+
+### What if I invoke FinThesis elsewhere?
 
 The same relative root can resolve to a different directory.
 
@@ -315,7 +317,7 @@ root = "/mnt/market-data/recordings"
 
 ### What does `import new` do?
 
-When you create an import recipe from an existing file or directory, MarketForge resolves the supplied source path.
+When you create an import recipe from an existing file or directory, FinThesis resolves the supplied source path.
 
 The generated draft stores that resolved root.
 
@@ -327,7 +329,7 @@ The full raw-data registration workflow has its own source-root resolution rules
 
 Those declarations can resolve repository-relative roots independently of the command invocation directory.
 
-Do not assume that every MarketForge configuration type interprets relative paths identically.
+Do not assume that every FinThesis configuration type interprets relative paths identically.
 
 ---
 
@@ -335,7 +337,7 @@ Do not assume that every MarketForge configuration type interprets relative path
 
 An import pattern could potentially match thousands of files.
 
-To avoid unexpectedly large selections, MarketForge limits file enumeration.
+To avoid unexpectedly large selections, FinThesis limits file enumeration.
 
 ### Maximum selected files
 
@@ -393,7 +395,7 @@ This helps make the import operation reproducible.
 
 The import selection fails.
 
-MarketForge does not treat an empty selection as a successful import of an unspecified dataset.
+FinThesis does not treat an empty selection as a successful import of an unspecified dataset.
 
 ---
 
@@ -401,7 +403,7 @@ MarketForge does not treat an empty selection as a successful import of an unspe
 
 External imports must preserve the correct source files without escaping the declared root.
 
-MarketForge therefore checks source paths.
+FinThesis therefore checks source paths.
 
 ### Source files must stay inside the root
 
@@ -419,7 +421,7 @@ Recursive pattern traversal does not follow symlinked directories.
 
 ### Why enforce these rules?
 
-Without path checks, a broad pattern or unexpected symlink could cause MarketForge to import files outside the intended source collection.
+Without path checks, a broad pattern or unexpected symlink could cause FinThesis to import files outside the intended source collection.
 
 The importer must know exactly which physical files belong to the declared input.
 
@@ -433,7 +435,7 @@ The source files remain separate from the managed copies.
 
 ### What about files changing during import?
 
-MarketForge checks source-file stability.
+FinThesis checks source-file stability.
 
 It does not accept an input as stable merely because the filename remains the same.
 

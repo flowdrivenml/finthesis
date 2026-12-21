@@ -8,7 +8,7 @@ A completed scan is fresh for six hours when its source scope, covering interval
 
 ```bash
 mf acquisition map september --testing --refresh
-mf acquisition plan september --testing --cache-only --verify-local --limit 20 | cpout
+mf acquisition plan september --testing --cache-only --verify-local --limit 20
 ```
 
 A successful refresh supersedes overlapping completed discovery for that selection. A failed refresh leaves previous completed discovery intact. Refresh updates discovery evidence. Download can still reuse matching verified bytes.
@@ -26,10 +26,10 @@ Use [Browse raw data](../storage.md) to inspect managed copies and nominal cover
 ## Inspect runs and reports
 
 ```bash
-mf runs list --testing --operation acquisition --limit 10 | cpout
-mf runs show RUN_ID --testing | cpout
-mf runs report RUN_ID --testing | cpout
-mf runs logs RUN_ID --testing --limit 50 | cpout
+mf runs list --testing --operation acquisition --limit 10
+mf runs show RUN_ID --testing
+mf runs report RUN_ID --testing
+mf runs logs RUN_ID --testing --limit 50
 ```
 
 Use the run ID from the acquisition result. The execution index provides searchable status. The report and recorded events contain detailed request and file outcomes. The download byte total covers measured completed transfers. Failed or interrupted transfers can consume additional bandwidth. The report path points into the configured data root's `runs/` directory. The event log is a bounded read of retained events. See [execution history and retained evidence](../../reference/cli/runs.md).
@@ -42,8 +42,8 @@ Use the run ID from the acquisition result. The execution index provides searcha
 4. Rerun `mf acquisition download september --testing` to reuse verified files and retrieve outstanding archives. An incomplete HTTP transfer starts again from the beginning.
 
 ```bash
-mf storage verify --testing --archive LOCAL_ID | cpout
-mf storage reconcile --testing --archive LOCAL_ID | cpout
+mf storage verify --testing --archive LOCAL_ID
+mf storage reconcile --testing --archive LOCAL_ID
 ```
 
 Verification reads local bytes and can update registry state. Reconciliation uses durable size and hash evidence to recover an eligible reservation, publish a verified temporary file, or finalize registration. Both are local maintenance operations. Partials without sufficient evidence remain unverified.

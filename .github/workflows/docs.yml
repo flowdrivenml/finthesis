@@ -36,19 +36,26 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: docs/requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
       - uses: actions/configure-pages@v6
-      - name: Install documentation dependencies
-        run: python -m pip install -r docs/requirements.txt
-      - name: Build Zensical
+      - name: Install locked documentation dependencies
         working-directory: docs
-        run: zensical build --clean --strict
-      - name: Verify local links, assets, fragments and the Bybit recipe
-        run: python docs/check_links.py
+        run: npm ci
+      - name: Install Chromium and browser dependencies
+        working-directory: docs
+        run: npx playwright install --with-deps chromium
+      - name: Check generated profile reference
+        run: python scripts/engine/generation/generate_profile_schema.py --check
+      - name: Type-check, export, verify links and test the Pages artifact
+        working-directory: docs
+        run: npm run verify
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: docs/site
+          path: docs/out
 
   deploy:
     name: Deploy GitHub Pages

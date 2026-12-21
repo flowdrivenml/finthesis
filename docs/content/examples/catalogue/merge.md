@@ -25,7 +25,7 @@ with Path("synthetic-merge.toml").open("x") as recipe:
     )
 PY
 mf merge validate ./synthetic-merge.toml
-mf merge prepare ./synthetic-merge.toml --testing --dry-run | cpout
+mf merge prepare ./synthetic-merge.toml --testing --dry-run
 mf --json merge run ./synthetic-merge.toml --testing > synthetic-merge-result.json
 python - <<'PY'
 import json

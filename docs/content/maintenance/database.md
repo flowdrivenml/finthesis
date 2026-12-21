@@ -6,7 +6,7 @@ Use the workspace registry and its retained artifacts together when preparing or
 
 ### Create a Database Backup
 
-MarketForge provides:
+FinThesis provides:
 
 ```text
 mf database backup BACKUP_DIR --testing
@@ -28,7 +28,7 @@ This creates a backup under:
 
 The destination must be a new directory.
 
-Choose a location outside MarketForge's managed configuration, raw-data, and dataset roots.
+Choose a location outside FinThesis's managed configuration, raw-data, and dataset roots.
 
 Do not use an existing directory containing unrelated files.
 
@@ -38,20 +38,18 @@ A completed backup has the following main structure:
 
 ```text
 metadata-backup/
-├── registry.dump
+├── registry.sqlite3
 ├── configuration/
 └── manifest.json
 ```
 
 Each part serves a different purpose.
 
-### `registry.dump`
+<a id="registrydump"></a>
 
-This contains the PostgreSQL registry backup.
+### `registry.sqlite3`
 
-MarketForge uses PostgreSQL's custom-format dump support to create it.
-
-The backup contains the selected registry schemas, not the full historical data files stored on disk.
+Forge uses SQLite’s online backup API to copy the testing registry. The copy must have current migrations and a valid testing identity and pass integrity and foreign key checks. The command records the file digest in a version 2 manifest alongside configuration checksums and the artifact reference audit.
 
 ### `configuration/`
 
@@ -67,23 +65,13 @@ They remain available for deliberate review.
 
 This records information about the completed backup, including SHA-256 checksums used to verify its files.
 
-Before restoring, MarketForge checks the completed backup and relevant configuration checksums.
+Before restoring, FinThesis checks the completed backup and relevant configuration checksums.
 
-### PostgreSQL backup utility
+<a id="postgresql-backup-utility"></a>
 
-The backup command requires:
+### Before you start
 
-```text
-pg_dump
-```
-
-You can check whether the utility is available with:
-
-```bash
-mf doctor --testing | cpout
-```
-
-Doctor reports PostgreSQL backup and restore tool availability along with workspace and registry readiness. Missing backup tools are nonblocking for ordinary processing. [Doctor reference](../reference/cli/maintenance.md#mf-doctor)
+Run `mf database status --testing` and check the workspace with [Doctor](../reference/cli/maintenance.md#mf-doctor). Backup and restore operate on testing only. Allow enough space for a complete database copy and the managed configuration snapshot. The snapshot accepts up to 10,000 TOML files and 64 MiB total.
 
 ### Does backup modify the source database?
 
@@ -105,18 +93,20 @@ For a clean retry, use a new destination rather than assuming an incomplete dire
 
 ---
 
-### Backing Up the Complete MarketForge Workspace
+<a id="backing-up-the-complete-marketforge-workspace"></a>
+
+### Backing Up the Complete FinThesis Workspace
 
 A database backup protects the registry.
 
-However, a complete MarketForge recovery may also require its managed filesystem artifacts.
+However, a complete FinThesis recovery may also require its managed filesystem artifacts.
 
-This matters because the registry contains references to files that exist outside PostgreSQL.
+This matters because the registry contains references to files that exist outside SQLite.
 
 For example:
 
 ```text
-PostgreSQL Registry
+SQLite Registry
         |
         v
 Registered Dataset
@@ -138,13 +128,13 @@ For a complete recovery strategy, consider the following components:
 
 | Component | Why it matters |
 |---|---|
-| PostgreSQL backup | Preserves registered identities and metadata. |
+| SQLite backup | Preserves registered identities and metadata. |
 | Managed raw archives | Preserves original acquired or imported data. |
 | Normalized datasets | Preserves canonical processing outputs. |
 | Merged datasets | Preserves completed merge outputs. |
 | Publication manifests | Preserves publication structure and processing evidence. |
 | Run receipts | Preserves operation and recovery information. |
-| Managed configuration | Preserves the settings and recipes used to operate MarketForge. |
+| Managed configuration | Preserves the settings and recipes used to operate FinThesis. |
 
 The appropriate backup strategy depends on the value of your data and whether the original sources can be obtained again.
 
@@ -164,7 +154,7 @@ For example, the restored registry should not refer to dataset files that were c
 
 Similarly, copied dataset files should retain their associated manifests and verification information.
 
-The current `mf database backup` command audits representative artifact references, but it is not a complete snapshot of the entire MarketForge filesystem.
+The current `mf database backup` command audits representative artifact references, but it is not a complete snapshot of the entire FinThesis filesystem.
 
 A full workspace recovery procedure must account for the external files separately.
 
@@ -200,13 +190,12 @@ Choose a fresh, unused name that follows the required format.
 
 The restore operation requires:
 
-- A completed MarketForge database backup.
+- A completed FinThesis database backup.
 - A correctly configured source testing database.
-- The `pg_restore` PostgreSQL utility.
-- PostgreSQL permission to create a new database.
-- An unused disposable destination name.
+- Write access to the selected registry directory.
+- A fresh disposable destination name. Forge rejects an existing SQLite file or matching journal, WAL or shared memory sidecar.
 
-The PostgreSQL role must have the required `CREATEDB` permission.
+Restore validates the archive and configuration checksums, then copies the archive into staging under `data/database/`. It verifies the original registry UUID against the manifest and assigns the copy a new UUID. Successful publication creates `NAME.sqlite3` in that directory. The active testing registry and managed configuration stay in place.
 
 ### How are destination names restricted?
 
@@ -238,7 +227,6 @@ It is required by the current restore command.
 
 The flag does not make restoration a dry run.
 
-MarketForge actually creates and restores the new PostgreSQL database when the operation succeeds.
+FinThesis actually creates and restores the new SQLite database when the operation succeeds.
 
 ---
-

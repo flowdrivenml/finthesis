@@ -2,6 +2,10 @@
 
 Use the [discovery workflow](discovery.md) to open a merged or converted **combined** publication. Inspect its stream identities and available physical locators before selecting events.
 
+```flow
+research
+```
+
 ```python
 print(merged.streams())
 print(merged.schema())
@@ -37,7 +41,7 @@ Use bounds appropriate for your selected data. The event-time query interval is 
 - `scan(columns=...)` returns a Polars LazyFrame. A query handle defaults to Polars-compatible fields. Use Arrow batches for Decimal256. Use `limit(...).collect()` for a preview and collect a full query only after reviewing the projection and expected result size.
 - `explain` lists requested predicates, projection, and footer-eligible row groups. Those are candidates, not measured reads. Polars optimizes its own plans, visible through `LazyFrame.explain()`.
 
-Predicate statistics can eliminate groups when the bounds prove no match. In a combined causal file, every group can contain both trades and depth. In that case event kind selects records inside each group. Reading only the selected kind's payload and stopping early can still reduce decoding and memory sharply. Explicit partition selection also reduces the file scope. MarketForge uses existing Parquet metadata for this path and creates no duplicate cache or secondary publication.
+Predicate statistics can eliminate groups when the bounds prove no match. In a combined causal file, every group can contain both trades and depth. In that case event kind selects records inside each group. Reading only the selected kind's payload and stopping early can still reduce decoding and memory sharply. Explicit partition selection also reduces the file scope. FinThesis uses existing Parquet metadata for this path and creates no duplicate cache or secondary publication.
 
 See the [market-data ordering contract](../concepts/ordering.md) and [schema references](../reference/data-formats/publications.md).
 

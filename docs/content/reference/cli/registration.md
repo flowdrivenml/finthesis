@@ -231,7 +231,7 @@ mf acquisition import format new [-h] --profile PROFILE
 
 ## How Profiles Are Identified
 
-MarketForge uses a consistent naming convention for normalization profiles.
+FinThesis uses a consistent naming convention for normalization profiles.
 
 A profile ID has four components:
 
@@ -276,7 +276,7 @@ depth
 
 ### Why do profiles use this naming convention?
 
-The naming convention helps MarketForge associate a profile with the corresponding market and data type.
+The naming convention helps FinThesis associate a profile with the corresponding market and data type.
 
 It also makes installed profiles easier to discover.
 
@@ -309,7 +309,7 @@ This prevents a profile from being installed under a misleading filename.
 
 ### Where are profiles installed?
 
-MarketForge manages installed profiles under:
+FinThesis manages installed profiles under:
 
 ```text
 data/.config/engine/normalize/profiles/
@@ -345,7 +345,7 @@ This performs registration preflight checks against the relevant testing catalog
 
 A valid TOML file is not enough.
 
-For example, a recipe might contain a correctly formatted instrument reference that does not exist in PostgreSQL.
+For example, a recipe might contain a correctly formatted instrument reference that does not exist in SQLite.
 
 Or it might select a historical interval for which the required specifications are unavailable.
 
@@ -390,7 +390,7 @@ Similarly, a declared interval does not independently prove complete event cover
 
 ## Prepare a Registration Plan
 
-Before copying files into managed storage, you can ask MarketForge to prepare a registration plan.
+Before copying files into managed storage, you can ask FinThesis to prepare a registration plan.
 
 Use:
 
@@ -404,7 +404,7 @@ Suppose your recipe selects hundreds of files.
 
 Before registering them, you may want to know:
 
-- Which files MarketForge selected.
+- Which files FinThesis selected.
 - Which instrument each file belongs to.
 - Which profile will interpret it.
 - Whether the required historical specifications are available.
@@ -415,7 +415,7 @@ Planning helps you review the operation before the managed-copy stage.
 
 ### What happens during planning?
 
-MarketForge performs the relevant preflight checks and writes a retained operation plan.
+FinThesis performs the relevant preflight checks and writes a retained operation plan.
 
 The plan records the resolved registration work.
 
@@ -457,7 +457,7 @@ Imagine that a directory contains ten files when registration begins.
 
 While the operation is running, another process creates an eleventh file.
 
-MarketForge should not silently change the operation's selected inputs halfway through.
+FinThesis should not silently change the operation's selected inputs halfway through.
 
 Registration therefore resolves and freezes the selected files for the operation.
 
@@ -469,7 +469,7 @@ This helps make each registration traceable and reproducible.
 
 ## Verify the Registered Files
 
-After registration, you should confirm that the expected files are now available through MarketForge's managed storage.
+After registration, you should confirm that the expected files are now available through FinThesis's managed storage.
 
 For the synthetic example, you expect two raw inputs:
 
@@ -512,7 +512,7 @@ This lets you inspect the registered source identity, location, status, and reta
 
 ### Registration is not the final correctness check
 
-At this point, MarketForge knows which managed raw files belong to the selected instrument and which profiles should be used.
+At this point, FinThesis knows which managed raw files belong to the selected instrument and which profiles should be used.
 
 However, you have not yet established that the complete normalized output matches the source's intended meaning.
 
@@ -545,7 +545,7 @@ recordings/
 └── trades-2024-10-31.csv
 ```
 
-MarketForge supports selecting multiple local files in a registration recipe.
+FinThesis supports selecting multiple local files in a registration recipe.
 
 ### Explicit file selections
 
@@ -577,7 +577,9 @@ For example, a broad pattern might accidentally include unrelated files or a dif
 
 Before running registration, inspect the resolved selection.
 
-### Why does MarketForge limit file selection?
+<a id="why-does-marketforge-limit-file-selection"></a>
+
+### Why does FinThesis limit file selection?
 
 A misconfigured pattern could select thousands of files unintentionally.
 
@@ -623,7 +625,7 @@ A single instrument can also appear in recordings from multiple sources.
 
 For example, AAPL trades may be distributed by a market-data vendor while the actual trading venue is Nasdaq.
 
-MarketForge therefore keeps source identity separate from instrument identity.
+FinThesis therefore keeps source identity separate from instrument identity.
 
 ### Provider and venue are different
 
@@ -670,7 +672,7 @@ instrument_id = 38
 
 These are source-native identifiers.
 
-They are not interchangeable with PostgreSQL's canonical instrument IDs.
+They are not interchangeable with SQLite's canonical instrument IDs.
 
 Registration can retain native identity information, including publisher and instrument IDs, within the appropriate source namespace.
 
@@ -702,7 +704,7 @@ Do not invent one or use it as a substitute for verifying the applicable specifi
 
 ## What Does Successful Registration Mean?
 
-A successful registration means MarketForge accepted the selected source files into its managed raw-data workflow with the applicable bindings.
+A successful registration means FinThesis accepted the selected source files into its managed raw-data workflow with the applicable bindings.
 
 It establishes information about:
 

@@ -87,7 +87,7 @@ A direct recipe requires `selection.whole_publication = true` and its top-level 
 
 List, show, and local recipe validation can inspect this declaration offline. Prepare in the bound environment to recheck eligibility and metadata fingerprints, then verify the full publication, normalized parents, namespace, stream membership, and historical currencies. Prepared submissions retain the publication declaration alongside the existing job and input evidence. Preparation keeps the whole publication, including any state reconstruction; the interval does not crop rows.
 
-Absence of an optional field means omission in TOML. The Engine gets the resolved bindings, resources and writer configuration in a generated job. The Forge collection and execution intent are [separate artifacts](../data-formats/prepared-forge.md). [Recipe model](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/conversion/recipes.py)
+Absence of an optional field means omission in TOML. The Engine gets the resolved bindings, resources and writer configuration in a generated job. The Forge collection and execution intent are [separate artifacts](../data-formats/prepared-forge.md). [Recipe model](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/conversion/recipes.py)
 
 
 ## Complete examples

@@ -135,7 +135,7 @@ mf catalog specs validate [-h] --file SOURCE
 
 ## Catalogue Command Reference
 
-MarketForge provides the same four basic operations for exchanges, instruments, and specifications.
+FinThesis provides the same four basic operations for exchanges, instruments, and specifications.
 
 These commands use the `mf catalog` namespace.
 
@@ -181,7 +181,7 @@ mf catalog instrument validate \
 
 Validation reads the local TOML file.
 
-It does not establish that the corresponding records are already present in PostgreSQL.
+It does not establish that the corresponding records are already present in SQLite.
 
 ### Add
 
@@ -259,7 +259,7 @@ JSON output is useful when scripting catalogue inspection or examining detailed 
 
 ### Database behavior
 
-| Command | Requires PostgreSQL | Can write catalogue records |
+| Command | Requires SQLite | Can write catalogue records |
 |---|---|---|
 | `validate` | No | No |
 | `add` | Yes | Yes |
@@ -274,19 +274,19 @@ Manual catalogue registration also does not require an acquisition adapter, mark
 
 ## Repeated Registration and Conflicts
 
-MarketForge is designed to preserve stable instrument identities.
+FinThesis is designed to preserve stable instrument identities.
 
 This means repeated submissions should not silently change an existing market definition.
 
 ### Registering the same exchange twice
 
-If an exchange declaration matches the existing registered information, MarketForge can reuse it.
+If an exchange declaration matches the existing registered information, FinThesis can reuse it.
 
 A different exchange name under the same code is rejected.
 
 ### Registering the same instrument twice
 
-If an instrument declaration matches the existing registered identity and properties, MarketForge can reuse the existing record.
+If an instrument declaration matches the existing registered identity and properties, FinThesis can reuse the existing record.
 
 Conflicting instrument properties are rejected.
 
@@ -304,7 +304,7 @@ Consider historical research performed using a particular contract specification
 
 If the catalogue silently replaced that specification with newer values, previously processed datasets could become difficult to explain or reproduce.
 
-MarketForge therefore retains historical specification evidence and rejects conflicting declarations instead of silently choosing new values.
+FinThesis therefore retains historical specification evidence and rejects conflicting declarations instead of silently choosing new values.
 
 The goal is to make historical interpretation traceable.
 
@@ -425,7 +425,7 @@ Check:
 mf database status --testing
 ```
 
-See [Database setup](../../getting-started/installation.md) for the required credentials and identity checks.
+See [Database setup](../../getting-started/installation.md) for the registry paths and identity checks.
 
 ### Profile installation fails after catalogue registration
 

@@ -7,13 +7,13 @@ Merge builds one ordered timeline from registered normalized trade and order-boo
 ## 1. Find normalized inputs
 
 ```bash
-mf datasets list --operation normalize --status complete --testing | cpout
+mf datasets list --operation normalize --status complete --testing
 ```
 
 Start with the Bybit trades normalization recipe named `my_dataset` from the [normalization guide](normalization/index.md). Complete that workflow and use the same testing registry here. Production is the default for registry-backed commands. This example explicitly uses testing throughout. Install the [managed merge Engine](../reference/cli/engine.md) if needed, then validate its base runtime.
 
 ```bash
-mf merge config validate | cpout
+mf merge config validate
 ```
 
 This checks the runtime TOML against Rust. Workload admission and input compatibility are checked separately.
@@ -45,7 +45,7 @@ Later source edits can change which inputs match, while the merge interval remai
 ## 3. Validate the recipe
 
 ```bash
-mf merge validate first_merge | cpout
+mf merge validate first_merge
 ```
 
 Validation checks TOML, recipe constraints, and the local source reference. Registry eligibility and physical compatibility are checked during preparation.
@@ -55,7 +55,7 @@ Validation checks TOML, recipe constraints, and the local source reference. Regi
 ## 4. Preview preparation
 
 ```bash
-mf merge prepare first_merge --testing --dry-run | cpout
+mf merge prepare first_merge --testing --dry-run
 ```
 
 Check the selected files, their publications and stream ranks, the requested interval, ordering, and any missing requests or blockers. If the same normalization recipe has been run more than once, compare the candidate publications against the run you intended to merge. For segmented depth, make sure the selection includes every primary part needed to reconstruct the chosen stream. A `planned` result resolves the Forge selection and provenance. Paths shown in the plan are prospective. Rust job validation happens during persisted preparation. Fix selection blockers before running.
@@ -67,8 +67,8 @@ Check the selected files, their publications and stream ranks, the requested int
 The preview can report matched files while selecting none. Inspect each candidate **registry publication ID**, then compare stream membership, source submission, integrity and interval with the normalization run you intend to use.
 
 ```bash
-mf datasets show --publication-id PUBLICATION_ID --testing | cpout
-mf runs report NORMALIZATION_RUN_ID --testing | cpout
+mf datasets show --publication-id PUBLICATION_ID --testing
+mf runs report NORMALIZATION_RUN_ID --testing
 ```
 
 In `mf merge edit first_merge`, add or replace `publication_ids = [101]` **inside the existing** `[selection]` table. Replace the illustrative ID with the intended trades publication. For multiple requested streams, list all publications needed from the intended generation. Keep only one `[selection]` table. Preview preparation again and check both the selected publication IDs and the selected file count. See [selection rules](../reference/configuration/merge.md#selection-and-ambiguity).
@@ -103,11 +103,11 @@ Check **Execution**, **Verification**, and **Registration** separately. A commit
 
 ```bash
 set -o pipefail
-mf runs show RUN_ID --testing | cpout
-mf runs report RUN_ID --testing | cpout
-mf datasets show --publication-id PUBLICATION_ID --testing | cpout
-mf datasets show FILE_ID --testing | cpout
-mf datasets verify FILE_ID --testing | cpout
+mf runs show RUN_ID --testing
+mf runs report RUN_ID --testing
+mf datasets show --publication-id PUBLICATION_ID --testing
+mf datasets show FILE_ID --testing
+mf datasets verify FILE_ID --testing
 ```
 
 Replace the uppercase placeholders with identities from your result or run history. The publication view shows its manifest and primary-file inventory. Each partition can contain several physical files. See the [identity table](../reference/cli/merge.md#identifiers). For causal output, read in timeline order and keep reconstruction context when replaying book state. See [merged publications](../reference/data-formats/publication-merge.md).

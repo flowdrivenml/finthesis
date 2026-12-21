@@ -2,7 +2,7 @@
 
 # Normalize historical data
 
-Normalization converts acquired or registered historical archives into canonical trade and order-book datasets. MarketForge resolves the registered files, applies source-format profiles, runs the Rust Engine, and verifies and registers the resulting Parquet files.
+Normalization converts acquired or registered historical archives into canonical trade and order-book datasets. FinThesis resolves the registered files, applies source-format profiles, runs the Rust Engine, and verifies and registers the resulting Parquet files.
 
 | Input or result | Role |
 | --- | --- |
@@ -61,7 +61,7 @@ The interval includes its start and excludes its end. It selects whole overlappi
 ## 3. Validate the recipe
 
 ```bash
-mf normalize validate my_dataset | cpout
+mf normalize validate my_dataset
 ```
 
 Validation checks TOML syntax, required fields, and local recipe constraints. Use preparation to resolve registered archives and instrument metadata, and persisted preparation to check the batch with Rust.
@@ -71,7 +71,7 @@ Validation checks TOML syntax, required fields, and local recipe constraints. Us
 ## 4. Preview preparation
 
 ```bash
-mf normalize prepare my_dataset --testing --dry-run | cpout
+mf normalize prepare my_dataset --testing --dry-run
 ```
 
 Check the selected archives, job, task and stream counts, ranking resolution, and any input, specification, profile, or coverage diagnostics. A dry run showing `prepared` means Forge resolved the plan. The displayed artifact paths are prospective, and compiled batch validation happens during persisted preparation. Resolve blockers before continuing. If an archive appears among the matches but is missing from the selected inputs, look for its local archive ID in the blockers. Nominal archive intervals describe file boundaries and leave event-level completeness unknown.
@@ -93,9 +93,9 @@ mf normalize execute my_dataset --testing --tui
 ## 6. Inspect normalized datasets
 
 ```bash
-mf datasets list --testing | cpout
-mf datasets show DATASET_ID --testing | cpout
-mf datasets verify DATASET_ID --testing | cpout
+mf datasets list --testing
+mf datasets show DATASET_ID --testing
+mf datasets verify DATASET_ID --testing
 ```
 
 Use a registry primary-file ID from the list or the normalization result. Engine dataset IDs identify Engine output, publication IDs identify registered groups of files, and execution IDs identify retained attempts. See the [dataset guide](../inspection/datasets.md) for schema, row previews, and lineage.

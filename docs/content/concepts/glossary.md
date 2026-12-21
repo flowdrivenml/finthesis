@@ -5,16 +5,16 @@
 | Acceptance, rejection, exclusion | Decisions about source records or observations under the applicable interpretation and integrity rules. See [count populations](depth.md#read-counts-by-population) |
 | Acquisition | Discovery and managed retrieval or registration of raw source data |
 | Archive / source object | Addressable provider object with a nominal scope; may contain several members |
-| Attempt / child run | One attempt under a logical run, or a separate linked stage operation. See [runs](execution.md#read-runs-and-attempts) |
+| Attempt / child run | One attempt under a logical run, or a separate linked stage operation. See [runs](execution.mdx#read-runs-and-attempts) |
 | Authority / namespace | The instrument authority and identity scope used to interpret a canonical instrument ID |
 | Base, quote, settlement, contract denomination | Economic units explained in [instrument references and fields](identity.md#instrument-references-and-economic-fields) |
-| Batch / collection / job / task | Managed grouped work, exact Engine request, or a normalization input unit. See [the data model](data-model.md#from-an-input-selection-to-a-job) |
+| Batch / collection / job / task | Managed grouped work, exact Engine request, or a normalization input unit. See [the data model](data-model.mdx#from-an-input-selection-to-a-job) |
 | Canonical row | Standardized physical trade or depth representation. One depth observation can span many normalized rows |
 | Causal order | Observation order needed to preserve dependencies, potentially with regressing event timestamps |
 | Checkpoint | Retained state associated with a boundary, used under the applicable reconstruction or conversion reader contract |
 | Commit | Transition that exposes a finished Engine publication under its publication contract |
 | Conversion | Historical valuation of preserved source events in a target quote using eligible reference trades |
-| Coverage | Evidence about source availability, time extents or continuity for a stated population. See [time and coverage](time.md) |
+| Coverage | Evidence about source availability, time extents or continuity for a stated population. See [time and coverage](time.mdx) |
 | Depth event / level | A book observation / one side-price entry within a book or observation |
 | Discovery and fetch times | Times Forge checked a source or retrieved bytes or metadata |
 | Engine and registry IDs | Separate job, Engine publication, registry publication and registered-file identities. See [inspection identifiers](identity.md#inspection-identifiers) |

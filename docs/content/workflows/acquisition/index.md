@@ -11,7 +11,7 @@ Start with [the historical-data workflow](historical-data.md), use the [supporte
 Install Forge using the [installation guide](../../getting-started/installation.md) and run commands from the repository root. Registry-backed commands default to production. Pass `--testing` for the
 dedicated `marketforge_test` database with a verified testing identity.
 
-Forge reads `PRODUCTION_DATABASE_KEY` or `TEST_DATABASE_KEY` for the selected environment, first from the process environment and then from the workspace's literal `.secrets/postgres.env` file. Do not source shell expressions or put credentials into shared recipes. Ask the workspace administrator to provision the database, testing identity and current schema. `mf database status --testing` inspects migration status. `mf doctor --testing` checks the initialized environment using the guarded testing loader. These commands connect to PostgreSQL; neither downloads archives.
+Check the [SQLite registry](../../getting-started/installation.md#select-a-sqlite-registry) with `mf database status --testing`. Use `mf doctor --testing` to inspect workspace prerequisites. Neither command downloads archives.
 
 If the provisioned testing database needs pending migrations, the explicit `mf database migrate --testing` command applies them and writes schema/identity state. Coordinate schema migration with other testing database users.
 

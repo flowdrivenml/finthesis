@@ -31,7 +31,7 @@ print_plan() {
     done
     printf '  Plan: native dependencies via %s, locked Forge %s environment, managed normalize/merge/convert.\n' "$native_manager" "$mode"
     if [[ $mode == dev ]]; then
-        printf '  Plan: dev and lab groups, Rust formatting/lint components, isolated Zensical environment.\n'
+        printf '  Plan: dev and lab groups, Rust formatting/lint components.\n'
     fi
     if "$skip_postgres"; then
         printf '  Plan: verify the configured %s connection and migrate; skip PostgreSQL packages and provisioning.\n' "$environment"
@@ -136,15 +136,6 @@ install_forge() {
     UV_PROJECT_ENVIRONMENT="$install_env" uv sync --project "$root/forge" --locked --python "$python" "${groups[@]}"
     mf --version
     if [[ $mode == dev ]]; then
-        local docs_env="$root/.install/docs"
-        if [[ -L "$docs_env" || ( -e "$docs_env" && ! -f "$docs_env/pyvenv.cfg" ) ]]; then
-            fail "The documentation environment path is occupied."
-        fi
-        if [[ ! -x "$docs_env/bin/python" ]]; then
-            uv venv --python "$python" "$docs_env"
-        fi
-        uv pip install --python "$docs_env/bin/python" -r "$root/docs/requirements.txt"
-        "$docs_env/bin/zensical" --version
         "$install_env/bin/jupyter" lab --version
         "$install_python" -c 'import ipykernel, polars, pyarrow, pytest, pytest_asyncio'
         "$install_env/bin/ruff" --version
@@ -208,6 +199,6 @@ print_next_steps() {
     printf 'CLI directory: %s/.local/bin\n' "$HOME"
     printf 'If it is missing from your PATH, add that directory or invoke the executable there directly.\n'
     if [[ $mode == dev ]]; then
-        printf 'Development tools: %s/bin\nDocumentation tools: %s/.install/docs/bin\n' "$install_env" "$root"
+        printf 'Development tools: %s/bin\nDocumentation setup: %s/docs/README.md\n' "$install_env" "$root"
     fi
 }

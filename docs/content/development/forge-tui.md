@@ -5,17 +5,8 @@ continues to own its own parsing, presentation, JSON formatting, and exit
 status. Workspace forms have an explicit catalogue of supported actions and
 typed fields. Displayed shell commands are for interoperability.
 
-```mermaid
-flowchart LR
-    CLI[Direct CLI] --> Services[Forge services]
-    TUI[Textual screens and forms] --> Queries[Debounced screen queries]
-    TUI --> Controller[Application operation controller]
-    Queries --> Services
-    Controller --> Lock[Workspace ownership]
-    Lock --> Services
-    Services --> Engine[Owned process and readers]
-    Services --> Report[Existing run artifacts]
-    Report --> TUI
+```flow
+terminal
 ```
 
 Resource queries can overlap. Responses carry a generation so an obsolete
@@ -61,18 +52,9 @@ starts a fresh shell with the previous destination and new state. Exercise
 round trips with delayed results, keyboard and mouse activation, and narrow
 and wide layouts in `forge/tests/unit/tui/`.
 
-## Historical build inspection
+<a id="historical-build-inspection"></a>
 
-The Instances table uses `build_inventory.scan` and `build_inventory.detail`
-through the joined disk worker. The reader projects local receipts without
-importing Workshop. `build_views.py` formats the allowlisted fields. Each
-row key joins the store kind and full assessment digest. Keep shortened
-identifiers confined to display columns.
-
-A detail response must match the current project root, page generation,
-selected row and latest detail request. A return visit to the same build
-still invalidates earlier work. The monitor pauses registry probes while
-either local area is active and requests a fresh check on returning to a connected area.
+[Historical notes on build inspection](archive-forge-tui.md)
 
 ## Local project sessions
 
@@ -98,8 +80,7 @@ issue appears in Lab. Navigating to another producer leaves the operation
 under the same controller. Only the owning session can interrupt its work.
 
 `forge/tui/run_sources.py` opens existing views through `ForgeApp.switch`.
-Use the producer's own pages for builds, release attempts, Workshop evidence
-and Lab history. The menu creates no execution records. Opening it does
+Open the Lab project for snapshot, study and result history. The menu creates no execution records. Opening it does
 not query the registry, launch an executable or probe a target. Select a
 project by UUID for local snapshots, local studies or registry results.
 The picker rechecks that project before opening the destination.
@@ -137,11 +118,9 @@ options. Workspace views supply their own presentation.
 | Storage coverage, list, show, verify, reconcile, prune, delete | Data | StorageFilters, registry browsing, maintenance and saved cleanup plans | Verify and reconcile may mutate state. Cleanup applies the reviewed digest |
 | Markets sync, refresh, list, show | Markets | Collected metadata service and stored observation queries | Network only for sync and refresh |
 | Markets rank new, validate, build, list, show, update, delete | Markets | Ranking policy, snapshots, workflow and reviewed snapshot deletion | Build uses retained observations. Update refreshes sources. Deletion recomputes eligibility |
-| Catalog exchange, instrument and specs add, list, show, validate | Catalogue | Declaration models and the selected PostgreSQL registry | Draft reviews check dependencies and conflicts. Add uses the existing immutable identity and specification revision rules. |
+| Catalog exchange, instrument and specs add, list, show, validate | Catalogue | Declaration models and the selected SQLite registry | Draft reviews check dependencies and conflicts. Add uses the existing immutable identity and specification revision rules. |
 | Runs list, show, logs, report | Runs | Retained reports, registry index and current controller | External liveness stays unknown. Run sources opens the corresponding producer views |
 | Research snapshots, studies, trials, results, result, compare | Lab | Local project storage and registered result history | Registry queries require the Results view. Trial inspection uses the selected study and trial identity |
-| Workshop components, validation, benchmarks | Workshop | Registry history | Browsing reads recorded evidence and never starts a measurement |
-| Deploy preview, status, activation, rollback | Instances, Runs | Local fixture and recorded release attempts | Review the target before activation. Inspect recorded attempts separately from simulated readiness |
 | Engine status, build | Command palette | Managed inventory, build planning and installation | Dry-run shows the plan. Builds own Cargo and preserve approved installations |
 | Database status, migrate, backup, restore | Command palette | Testing identity, migrations and guarded backup utilities | Restore uses a fresh explicitly named disposable database |
 | Init, doctor, config show | Command palette | Initialization services, live prerequisite evidence, effective settings | Init can collect and write. Edit Forge application settings opens the application draft editor |
@@ -151,7 +130,7 @@ a CLI error and is omitted from working actions. The `tui` launcher is the
 workspace entry point. The inventory test compares supported parser leaf
 actions with the explicit form catalogue. Bounded tests exercise form
 validation, navigation during work, query generations, cancellation and
-workspace ownership. The guarded PostgreSQL integration enters the
+workspace ownership. The guarded SQLite integration enters the
 pipeline through a Textual form, then verifies its retained preparation
 and runs the real Engine and registration paths. Destructive and remote
 operations are tested through their established service fixtures.
@@ -204,7 +183,7 @@ Data tables select displayed render cells, while inspector summaries use
 Textual text selection. Clipboard requests share the standard provider adapter.
 
 Textual Pilot covers navigation, settings, recipe forms and exact copying.
-The disposable PostgreSQL fixture drives archive, normalized and merged
+The disposable SQLite fixture drives archive, normalized and merged
 publication handoffs through the Engine services. See [Testing](testing.md)
 for database and Engine setup.
 

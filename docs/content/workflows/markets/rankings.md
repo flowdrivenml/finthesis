@@ -20,9 +20,9 @@ nvim data/.config/markets/rankings/activity.toml
 Replace the template with the [minimal turnover example](../../reference/configuration/markets.md#complete-examples). It selects the same Bybit BTCUSDT spot instrument as the discovery and refresh guides and compares its native USDT turnover. To compare a broader currency universe, choose the explicit automatic or manual conversion example and make sure its references are available.
 
 ```bash
-mf markets rank validate activity | cpout
-mf markets rank build activity --testing | cpout
-mf --json markets rank list --testing | cpout
+mf markets rank validate activity
+mf markets rank build activity --testing
+mf --json markets rank list --testing
 ```
 
 Build reads retained observations and writes a published snapshot. Use fresh observations from the [matching refresh](market-statistics.md#refresh-a-synchronized-selection). Policy validation checks local fields. Build additionally checks catalogue membership, observation evidence and eligibility. A broad policy requires recent full-scope certification unless partial coverage is allowed. An explicit instrument list keeps this example narrow without relaxing data-quality checks.
@@ -32,13 +32,13 @@ Build reads retained observations and writes a published snapshot. Use fresh obs
 Use the [grouped-volume example](../../reference/configuration/markets.md#complete-examples) in a separate policy named `base_activity`. That example selects BTCUSDT and ETHUSDT. Repeat synchronization and refresh for ETHUSDT before building so both groups have observations.
 
 ```bash
-mf markets sync --exchange bybit --market spot --instrument ETHUSDT --testing | cpout
-mf markets refresh --exchange bybit --market spot --instrument ETHUSDT --testing | cpout
+mf markets sync --exchange bybit --market spot --instrument ETHUSDT --testing
+mf markets refresh --exchange bybit --market spot --instrument ETHUSDT --testing
 mf markets rank new base_activity
 nvim data/.config/markets/rankings/base_activity.toml
-mf markets rank validate base_activity | cpout
-mf markets rank build base_activity --testing | cpout
-mf markets rank show base_activity --testing --base-asset ETH | cpout
+mf markets rank validate base_activity
+mf markets rank build base_activity --testing
+mf markets rank show base_activity --testing --base-asset ETH
 ```
 
 ## Inspect a pinned result

@@ -1,6 +1,6 @@
 # Inspect execution history
 
-Use Runs to answer what MarketForge attempted, where it stopped, and which output it recorded. Acquisition, normalization, merge, conversion, and pipeline can all appear in run history. A successful acquisition can provide raw archives for normalization. A prepare action can retain a job for later execution. Only processing with the relevant publication and registration or indexing evidence gives you an output to inspect in [Datasets](datasets.md).
+Use Runs to answer what FinThesis attempted, where it stopped, and which output it recorded. Acquisition, normalization, merge, conversion, and pipeline can all appear in run history. A successful acquisition can provide raw archives for normalization. A prepare action can retain a job for later execution. Only processing with the relevant publication and registration or indexing evidence gives you an output to inspect in [Datasets](datasets.md).
 
 ## Find the run and read its lifecycle
 

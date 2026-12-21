@@ -2,7 +2,7 @@
 
 Save the version-2 TOML under `data/.config/workflows/data_engineering/pipeline/`. The name resolves in that library. The recipe compiles inline acquisition requests into acquisition and normalization inputs. Merge receives the registered file IDs from normalization. Stage resource overrides live in the separate [pipeline runtime](../runtime.md#pipeline-runtime). [Pipeline guide](../../workflows/pipeline.md) · [CLI](../cli/pipeline.md)
 
-The recipe derives source raw, file dataset, and merge publication IDs at runtime. An optional external conversion reference uses a registry publication ID. Forge binds the acquired revisions and normalized primary-file registrations to the stage outputs. See [Forge evidence](../data-formats/prepared-forge.md) for artifacts used by resume. [Pipeline model](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/pipelines/config.py)
+The recipe derives source raw, file dataset, and merge publication IDs at runtime. An optional external conversion reference uses a registry publication ID. Forge binds the acquired revisions and normalized primary-file registrations to the stage outputs. See [Forge evidence](../data-formats/prepared-forge.md) for artifacts used by resume. [Pipeline model](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/pipelines/config.py)
 
 ## Minimal recipe
 

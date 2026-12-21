@@ -1,6 +1,6 @@
 # Arrow and Polars
 
-MarketForge preserves financial values in exact Arrow decimal types, including Decimal256. Nanosecond event and system times are stored as signed Unix nanosecond integers or supported Arrow nanosecond timestamps, depending on the field. Read the actual Arrow schema before choosing columns. [Time semantics](../concepts/time.md) describes the distinction between event and system time.
+FinThesis preserves financial values in exact Arrow decimal types, including Decimal256. Nanosecond event and system times are stored as signed Unix nanosecond integers or supported Arrow nanosecond timestamps, depending on the field. Read the actual Arrow schema before choosing columns. [Time semantics](../concepts/time.mdx) describes the distinction between event and system time.
 
 ## Preserve exact values
 

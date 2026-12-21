@@ -21,7 +21,7 @@ A profile ID has four components, `exchange.instrument_type.market_category.data
 Run from the project root. For example, inspect the bundle’s headerless trade CSV.
 
 ```bash
-mf normalize profiles sample --file docs/content/examples/catalogue/synthetic-trades.csv --no-header | cpout
+mf normalize profiles sample --file docs/content/examples/catalogue/synthetic-trades.csv --no-header
 ```
 
 Pass `--header` for named CSV columns or `--no-header` for positional columns. If neither is set, the preview shows the first record as data and marks header status unknown. The inspector accepts plain and gzip-compressed CSV and JSONL, stored or deflated ZIP entries and ordinary files in small TAR.GZ archives. Use a workbook viewer for spreadsheet inputs.
@@ -191,9 +191,9 @@ With the [managed normalizer installed](../../getting-started/installation.md), 
 ```bash
 id=example_exchange.equity.equity.trades
 draft="data/.config/engine/normalize/profile-drafts/$id.toml"
-mf normalize profiles new "$id" | cpout
+mf normalize profiles new "$id"
 nvim "$draft"
-mf normalize profiles validate --file "$draft" | cpout
+mf normalize profiles validate --file "$draft"
 ```
 
 Validation asks the Rust compiler to check the definition and candidate catalogue. To check interpretation, use an isolated workspace with its own profile directory and the testing registry. Install the draft there, then follow the [small recording check](../../examples/catalogue/index.md) to register and normalize the sample and inspect the emitted records. Compare the exact timestamp, side, and units for trades and the initial and final levels for depth.
@@ -201,7 +201,7 @@ Validation asks the Rust compiler to check the definition and candidate catalogu
 Install the checked definition in the intended workspace using the same command. Use `--testing` for the testing registry as shown. Profiles are installed in the workspace’s data root, so keep the testing data root separate when checking a draft. The database flag alone selects the registry. The venue must already exist in the selected registry. Installation reuses an equivalent definition without replacing its bytes and rejects a conflicting interpretation under the same ID. Extra ID suffixes cannot create another version.
 
 ```bash
-mf normalize profiles add "$id" --from "$draft" --testing | cpout
+mf normalize profiles add "$id" --from "$draft" --testing
 ```
 
 ## 5. Other supported layouts

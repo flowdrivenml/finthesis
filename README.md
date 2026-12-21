@@ -172,6 +172,8 @@ Live market connectivity, order execution, and production trading infrastructure
 
 ## Documentation
 
+[Read the FinThesis documentation](https://flowdrivenml.github.io/finthesis/)
+
 - [Installation](docs/content/getting-started/installation.md)
 - [Quick Start](docs/content/getting-started/quickstart.md)
 - [Interactive Workspace](docs/content/workflows/forge-tui.md)

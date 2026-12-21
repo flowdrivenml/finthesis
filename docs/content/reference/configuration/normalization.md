@@ -58,7 +58,7 @@ The recipe selects archives. The ranking policy supplies ordering evidence from 
 
 ### Nominal coverage checks
 
-Preparation checks recorded archive intervals against the request and reports gaps, which can block the plan. Whole-file selection can extend past the requested interval. Nominal intervals and unknown evidence are distinct from observed [event coverage](../../concepts/time.md).
+Preparation checks recorded archive intervals against the request and reports gaps, which can block the plan. Whole-file selection can extend past the requested interval. Nominal intervals and unknown evidence are distinct from observed [event coverage](../../concepts/time.mdx).
 
 <a id="legacy-request-structure"></a>
 <a id="example"></a>

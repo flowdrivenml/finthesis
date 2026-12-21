@@ -2,7 +2,7 @@
 
 Use the [Lab environment](getting-started.md) on Linux. Project files, study
 history and saved snapshots live in the workspace. Registered results live
-in a selected PostgreSQL registry. Only registration and registered reads
+in a selected SQLite registry. Only registration and registered reads
 in this workflow require a database.
 
 ## Start from a reviewed project
@@ -139,8 +139,8 @@ snapshot_digest = snapshot.manifest["sha256"]
 print(run, snapshot_digest)
 ```
 
-On an already configured testing registry with core migration
-`0028_research.sql`, the following notebook cell writes one result.
+On a verified testing registry with current migrations,
+the following notebook cell writes one result.
 Check the target before running it. Supply only nonsecret version strings.
 
 ```python

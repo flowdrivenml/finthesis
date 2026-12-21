@@ -5,14 +5,14 @@
 On Ubuntu, Debian, or a Homebrew-supported macOS release, clone the repository and run:
 
 ```bash
-git clone https://github.com/flowdrivenml/marketforge.git
-cd marketforge
+git clone https://github.com/flowdrivenml/finthesis.git
+cd finthesis
 ./install.sh
 ```
 
-The installer supports x86-64 and ARM64. Run it as your regular user. Ubuntu and Debian may request `sudo` for packages or local PostgreSQL administration. On macOS, finish the Apple command-line tools installation and rerun if prompted. The installer asks before bootstrapping Homebrew. It does not run Homebrew as root.
+The installer supports x86-64 and ARM64. Run it as your regular user. Ubuntu and Debian may request `sudo` for packages. On macOS, finish the Apple command-line tools installation and rerun if prompted. The installer asks before bootstrapping Homebrew. It does not run Homebrew as root.
 
-The installer verifies or installs Neovim, Python 3.12 or newer, uv, and Rust/Cargo. The current locked Engine requires Rust 1.89 or newer. It synchronizes Forge in `.install/runtime` and builds and checksums the managed normalize, merge, and convert binaries through Forge. The installer creates a new Forge configuration with `presentation.editor = "nvim"` when there is no existing configuration. Existing editor settings, Neovim configuration, and plugins are preserved. Conversion’s atomic publication step currently requires Linux.
+The installer verifies or installs Neovim, Python 3.12 or newer, uv, and Rust/Cargo. The Python interpreter must link against SQLite 3.45 or newer for ordered JSON aggregates. If the selected interpreter lacks that support, the installer tries a uv-managed Python 3.13 and checks again. The current locked Engine requires Rust 1.89 or newer. It synchronizes Forge in `.install/runtime` and builds and checksums the managed normalize, merge, and convert binaries through Forge. The installer creates a new Forge configuration with `presentation.editor = "nvim"` when there is no existing configuration. Existing editor settings, Neovim configuration, and plugins are preserved. Conversion’s atomic publication step currently requires Linux.
 
 It installs the `mf` and `marketforge` entry points under `~/.local/bin`. If they are missing from your PATH, add that directory using your shell’s setup or run `~/.local/bin/mf` directly. An occupied launcher path is reported and left alone. Run workspace commands from the checkout or pass `--project-root PATH` before the command.
 
@@ -24,69 +24,31 @@ For the development installer and testing registry, see [contributor setup](../d
 | --- | --- |
 | `--dev` | Install development tools and select testing. |
 | `--dry-run` | Inspect the platform and available executables, then print planned stages without making changes. |
-| `--skip-postgres` | Skip PostgreSQL packages, services, and provisioning. Require an explicit connection and still apply the selected migrations. |
 | `--skip-market-init` | Finish local setup and database migrations without collecting provider metadata or building rankings. |
 | `--help` | Show usage. |
 
 On success, the installer exits with status 0. Market initialization is a separate stage after local setup and database verification. It can contact providers to collect market metadata, enrich historical evidence, and publish rankings. A partial or failed initialization exits with status 3 and retains the completed setup. Retry with `mf init --production` or `mf init --testing` for the selected registry. Cancellation is reported separately. A failed required installation stage exits with status 1.
 
-Reruns reuse compatible tools, verified binaries, credentials, and migrations. They retain existing configuration and data. The installer remembers successful market initialization for the same registry identity and migration version. A run with `--skip-market-init` leaves that stage available for a later run.
+Reruns reuse compatible tools, verified binaries and migrations. They retain existing configuration and data. The installer remembers successful market initialization for the same registry identity and migration version. A run with `--skip-market-init` leaves that stage available for a later run.
 
-## Use an existing PostgreSQL server
+<a id="use-an-existing-postgresql-server"></a>
+<a id="postgresql-credentials"></a>
 
-PostgreSQL 14 or newer is required. With a matching credential already configured, the installer uses that connection without installing a local server or changing its service. A valid registry is checked for name, purpose, identity, and migration history before migrations. An explicitly selected empty database with schema creation privileges can be initialized. An existing database with user objects and no Forge history needs an administrator’s review. The installer refuses to adopt it.
+## Select a SQLite registry
 
-For local provisioning without credentials, the installer uses one running APT cluster or a Homebrew PostgreSQL server on the default socket and port. It can install and start a new server through the native backend. It creates an unprivileged, dedicated owner role and the database `marketforge` or `marketforge_test`. If the target name already exists, configure its verified credential or use a different approved production database. The installer leaves existing clusters, roles, and authentication settings in place.
+Forge stores registry metadata in a local file under the checkout. The default production file is `data/database/marketforge.sqlite3`. Select `--testing` for `data/database/marketforge_test.sqlite3`. Both names retain the original implementation identifier. These paths are relative to the project root even if you customize the data storage root. The CLI accepts `--project-root PATH` before the command.
 
-```bash
-./install.sh --skip-postgres
-./install.sh --dev --skip-postgres --skip-market-init
-```
+Each file carries its own registry UUID, purpose and migration history. Numeric publication and file IDs are local to that identity. Select the same environment throughout a workflow. Testing can still download data and write managed files.
 
-### PostgreSQL credentials
-
-Database infrastructure resolves credentials automatically, in this order:
-
-1. A nonempty environment variable.
-2. The same key in `<project-root>/.secrets/postgres.env`.
-3. An explicit configuration error if neither supplies a value.
-
-Blank environment values allow file fallback. Production is the default and
-uses `PRODUCTION_DATABASE_KEY`. Pass `--testing` to use `TEST_DATABASE_KEY`.
-Use `--production` to select production explicitly. The flags are mutually
-exclusive and each environment uses its own key.
-
-The file is read as dotenv data, never executed or sourced. Ordinary assignments,
-optional `export`, whitespace, comments and single/double quoted values are supported.
-Shell commands and variable references remain literal; no interpolation occurs.
-The file is resolved through project-root discovery or the CLI's `--project-root`,
-so database commands also work from repository subdirectories or another directory
-with an explicit root. Local provisioning adds the generated credential to the
-file with mode `0600`, preserving unrelated entries. Use a dedicated role and
-keep this file private and out of version control.
+No database service or connection password is required. Preserve any previous PostgreSQL registry and its corresponding artifacts separately. Initializing a new SQLite file does not transfer historical registrations.
 
 ### Inspect a database
 
-Run `mf database status` for production or `mf database status --testing` for
-testing. Credentials must explicitly name the database. Forge compares that
-name with the server response, verifies the stored database UUID and purpose
-in `forge_meta.database_identity`, and checks applied migration checksums.
-Testing additionally requires the database name `marketforge_test`.
-
-If PostgreSQL is unreachable, check role access, network access, and which key
-is set in the process environment. If the name or purpose check fails, verify
-the credential assignment with the database administrator. For a newly
-provisioned database, review schema availability before applying migrations
-with `mf database migrate --production` or `mf database migrate --testing`.
-Status checks and TUI startup are read-only with respect to the registry.
-Production initialization requires a verified registry with all migrations
-already applied.
+Use `mf database status` for production or `mf database status --testing` for testing. A missing file is uninitialized. Status inspects the registry without creating it. Review the selected name and purpose before writing. Run `mf database migrate --testing` to initialize or update a testing registry, then repeat the status check. Stop on a purpose or migration checksum mismatch. Never edit identity records to make a check pass.
 
 ## Manual installation
 
-Use this route to manage packages, tools, and PostgreSQL yourself. Install Neovim,
-Python 3.12 or newer, uv, Rust 1.89 or newer, and the native compiler tools.
-Provision a PostgreSQL connection as described above.
+Install Neovim, Python 3.12 or newer with SQLite 3.45 or newer, uv, Rust 1.89 or newer and the native compiler tools.
 
 ```bash
 uv sync --project forge --locked --no-default-groups
@@ -130,8 +92,7 @@ mf database status
 Check that all three Engine targets are verified.
 
 - If `mf` is unavailable, use the absolute launcher path and check which installation your PATH selects.
-- If a selected local cluster is stopped or ambiguous, inspect it with the local administrator. Supply the intended connection and use `--skip-postgres`.
-- If a configured registry is rejected, check the credential key, database name, purpose, and migration history before retrying. See [database troubleshooting](../maintenance/index.md#find-the-failing-boundary).
+- If a configured registry is rejected, check the workspace, file permissions, database name, purpose, and migration history before retrying. See [database troubleshooting](../maintenance/index.md#find-the-failing-boundary).
 - If a newer toolchain is required, update the active toolchain deliberately, then rerun. A verified binary with an unsupported runtime option needs a managed rebuild using the current checkout.
 
 Continue with the [Quick Start](quickstart.md).

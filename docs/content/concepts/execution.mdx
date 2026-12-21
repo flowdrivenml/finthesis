@@ -2,22 +2,7 @@
 
 A Forge run records an operation and action. Its result can describe a plan, a prepared request, a newly committed publication or an existing verified output. Read execution, verification, registration and reuse evidence separately.
 
-```mermaid
-flowchart TD
-    Selection["Resolved selection"] --> Lookup{"Verified equivalent work exists?"}
-    Lookup -->|"Yes"| Reuse["Return existing identities"]
-    Lookup -->|"Already claimed"| Wait["Inspect in-progress work"]
-    Lookup -->|"No, and work can be claimed"| Job["Prepare and validate exact work"]
-    Job --> Stage["Materialize in staging"]
-    Stage -->|"Failure before commit"| Failure["Inspect retained diagnostics"]
-    Stage -->|"Commit"| Commit["Committed publication"]
-    Commit --> Verify{"Physical verification passes?"}
-    Verify -->|"No"| Diagnose["Inspect publication and verification evidence"]
-    Verify -->|"Yes"| Finish["Register or index as supported"]
-    Finish -->|"Pending or failed"| Recover["Recover using retained evidence"]
-    Recover --> Finish
-    Finish -->|"Complete"| Ready["Verified output is discoverable"]
-```
+<Diagram name="reuse" />
 
 The diagram shows common branches. Individual operations can perform checks at different points or return previously verified work during preparation.
 

@@ -183,15 +183,8 @@ To inspect an indexed conversion result, follow [Conversion output inspection](c
 
 ## Data flow and identities
 
-```mermaid
-flowchart TD
-    A[Acquisition] --> B[Verified raw archive revisions]
-    B --> C[Normalization]
-    C --> D[Registered normalized primary files]
-    D --> E[Merge]
-    E --> F[Registered merged publication]
-    F --> G[Optional Conversion]
-    G --> H[Verified indexed conversion output]
+```flow
+pipeline
 ```
 
 Conversion binds the exact merge from this run using its registry and Engine
@@ -206,7 +199,7 @@ evaluated against the causal timeline during conversion.
 Run and status output show the retained processing result and the execution
 index separately. A stage can publish verified output before a failure updating
 run history. Forge retains the terminal outcome before finalizing its original
-PostgreSQL attempt. The outcome includes the attempt, run, registry, resource
+SQLite attempt. The outcome includes the attempt, run, registry, resource
 identities and a fingerprinted report snapshot. Acquisition has its own
 logical child run. Processing stages link their retained Engine executions and
 prepared artifacts, even when they have no separate logical child run.
@@ -237,7 +230,7 @@ mf runs show RUN_ID --testing
 The selected registry needs current Forge schema migrations to index
 four-stage resources. Installation or database administrators can check
 `mf database status --testing` before applying pending testing migrations.
-[Execution and recovery concepts](../concepts/execution.md)
+[Execution and recovery concepts](../concepts/execution.mdx)
 
 ## Troubleshooting
 

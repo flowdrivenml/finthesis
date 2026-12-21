@@ -1,0 +1,168 @@
+{
+  "Introduction": ["introduction", "releases"],
+  "Getting Started": [
+    "getting-started",
+    "getting-started/installation",
+    "getting-started/quickstart",
+    "workflows/forge-tui"
+  ],
+  "Workflows": [
+    "workflows",
+    "workflows/pipeline",
+    "workflows/inspection/datasets",
+    "workflows/inspection/runs"
+  ],
+  "Market Data": [
+    "workflows/acquisition",
+    "workflows/acquisition/historical-data",
+    "workflows/acquisition/external-data",
+    "workflows/acquisition/forge",
+    "workflows/acquisition/managing-acquisitions",
+    "workflows/storage",
+    "workflows/catalogue",
+    "workflows/catalogue/exchanges-and-instruments",
+    "workflows/catalogue/specifications",
+    "workflows/markets",
+    "workflows/markets/instrument-discovery",
+    "workflows/markets/market-statistics",
+    "workflows/markets/rankings"
+  ],
+  "Data Processing": [
+    "workflows/normalization",
+    "workflows/normalization/author-profile",
+    "workflows/normalization/profile-troubleshooting",
+    "workflows/merge",
+    "workflows/conversion"
+  ],
+  "Concepts": [
+    "concepts",
+    "concepts/data-model",
+    "concepts/identity",
+    "concepts/configuration",
+    "concepts/time",
+    "concepts/depth",
+    "concepts/ordering",
+    "concepts/normalization",
+    "concepts/merge",
+    "concepts/conversion",
+    "concepts/evidence",
+    "concepts/execution",
+    "concepts/glossary"
+  ],
+  "Research": [
+    "research",
+    "research/getting-started",
+    "research/notebooks",
+    "research/studies",
+    "research/reviewed-selection",
+    "research/discovery",
+    "research/inspection",
+    "research/streams",
+    "research/partitions",
+    "research/querying",
+    "research/arrow-polars",
+    "research/python-api"
+  ],
+  "Reference": [
+    "reference",
+    "reference/acquisition-sources",
+    "reference/registration",
+    {
+      "CLI": [
+        "reference/cli",
+        "reference/cli/sorting",
+        "reference/cli/forge",
+        "reference/cli/acquisition",
+        "reference/cli/storage",
+        "reference/cli/runs",
+        "reference/cli/catalog",
+        "reference/cli/maintenance",
+        "reference/cli/engine",
+        "reference/cli/registration",
+        "reference/cli/normalize",
+        "reference/cli/merge",
+        "reference/cli/convert",
+        "reference/cli/pipeline",
+        "reference/cli/datasets",
+        "reference/cli/markets"
+      ],
+      "Configuration": [
+        "reference/configuration",
+        "reference/configuration/application",
+        "reference/configuration/explorer",
+        "reference/runtime",
+        "reference/configuration/pipeline-runtime",
+        "reference/configuration/acquisition",
+        "reference/configuration/catalogue",
+        "reference/configuration/normalization",
+        "reference/configuration/normalization-runtime",
+        "reference/configuration/merge",
+        "reference/configuration/merge-runtime",
+        "reference/configuration/conversion",
+        "reference/configuration/conversion-runtime",
+        "reference/configuration/profile-fields",
+        "reference/configuration/pipeline",
+        "reference/configuration/markets"
+      ],
+      "Data formats": [
+        "reference/data-formats/publications",
+        "reference/data-formats/publication-normalized",
+        "reference/data-formats/publication-merge",
+        "reference/data-formats/publication-converted",
+        "reference/data-formats/prepared",
+        "reference/data-formats/prepared-normalization",
+        "reference/data-formats/prepared-merge",
+        "reference/data-formats/prepared-conversion",
+        "reference/data-formats/prepared-forge"
+      ]
+    }
+  ],
+  "Examples": [
+    "examples",
+    "examples/bybit/manual-normalization",
+    "examples/catalogue",
+    "examples/catalogue/merge",
+    "examples/bring-your-own-data",
+    "examples/bring-your-own-data/databento"
+  ],
+  "Maintenance": [
+    "maintenance",
+    "maintenance/database",
+    "maintenance/publications",
+    "maintenance/conversion"
+  ],
+  "Development": [
+    "development",
+    "development/setup",
+    "development/first-contribution",
+    "development/ai-development",
+    "development/architecture",
+    "development/forge",
+    "development/normalize",
+    "development/merge",
+    "development/convert",
+    "development/operations",
+    "development/forge-tui",
+    "development/extending",
+    "development/sources",
+    "development/orchestration",
+    "development/testing",
+    "development/debugging",
+    "development/performance",
+    "development/compatibility",
+    "development/releases"
+  ],
+  "Archive": [
+    "workflows/offline-live",
+    "workflows/rehearsal",
+    "research/replay",
+    "development/archive-setup",
+    "development/archive-testing",
+    "development/archive-merge",
+    "development/archive-forge-tui",
+    "workflows/archive-forge-tui",
+    "reference/cli/archive-index",
+    "reference/cli/archive-runs",
+    "workflows/operations"
+  ]
+}

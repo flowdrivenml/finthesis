@@ -2,7 +2,7 @@
 
 Canonical Arrow rows, manifest and auxiliary evidence emitted by historical normalization. [Inspect published files](../../workflows/inspection/datasets.md) · [Inspect a Bybit depth boundary](../../examples/bybit/manual-normalization.md#verify-both-outputs)
 
-A managed run records Engine execution, committed publication verification, and PostgreSQL registration as separate outcomes. A publication has an Engine `dataset_id` and a shared manifest. Registration assigns a publication ID and a separate catalogue ID to each eligible primary Parquet file. Use the primary-file ID with [dataset inspection](../../workflows/inspection/datasets.md), including `mf datasets verify ID --testing`. Use the [logical run ID](../cli/runs.md) for execution history and the execution result for attempt-specific report and intent paths.
+A managed run records Engine execution, committed publication verification, and SQLite registration as separate outcomes. A publication has an Engine `dataset_id` and a shared manifest. Registration assigns a publication ID and a separate catalogue ID to each eligible primary Parquet file. Use the primary-file ID with [dataset inspection](../../workflows/inspection/datasets.md), including `mf datasets verify ID --testing`. Use the [logical run ID](../cli/runs.md) for execution history and the execution result for attempt-specific report and intent paths.
 
 Forge checks the committed job destination, manifest inventory, Parquet and auxiliary evidence, and applicable provenance hashes before registration. The registry links the publication and primary files to their source archives in the selected database. Keep the manifest, `processing-job.json`, `processing-runtime.json`, checksum companions, and auxiliary files with the publication. See [registration and recovery](../cli/normalize.md#registration-and-recovery) for the retained intent and original registry requirements.
 
@@ -60,7 +60,7 @@ Physical directory identities need to be stable and unambiguous.
 
 Source symbols may contain punctuation or differ across exchanges.
 
-MarketForge retains the actual logical stream identity in publication metadata rather than requiring the directory name to encode every market property.
+FinThesis retains the actual logical stream identity in publication metadata rather than requiring the directory name to encode every market property.
 
 ---
 
@@ -190,7 +190,9 @@ Removing them can make correct reconstruction or downstream validation impossibl
 
 ## Parquet File Sizing
 
-## Why Does MarketForge Split Output into Parts?
+<a id="why-does-marketforge-split-output-into-parts"></a>
+
+## Why Does FinThesis Split Output into Parts?
 
 Historical recordings can produce very large datasets.
 
@@ -198,7 +200,7 @@ For example, several days of order-book data may contain millions of canonical p
 
 Writing everything into one enormous file can make storage management and inspection inconvenient.
 
-MarketForge therefore supports configurable Parquet output targets.
+FinThesis therefore supports configurable Parquet output targets.
 
 ### Relevant settings
 
@@ -346,7 +348,9 @@ It influences file rotation, but the actual number of parts also depends on the 
 
 ## Canonical Trade Schema
 
-## Why Does MarketForge Use Canonical Columns?
+<a id="why-does-marketforge-use-canonical-columns"></a>
+
+## Why Does FinThesis Use Canonical Columns?
 
 Different exchanges use different source field names.
 
@@ -360,7 +364,7 @@ trade_price
 
 may represent execution price in different source formats.
 
-MarketForge normalizes supported source records into a consistent set of columns.
+FinThesis normalizes supported source records into a consistent set of columns.
 
 ### Why is this useful?
 
@@ -449,7 +453,7 @@ For example:
 - Some feeds report quote quantity.
 - Derivative sources can use contract counts.
 
-MarketForge preserves the applicable canonical quantity representations rather than treating every source quantity as the same unit.
+FinThesis preserves the applicable canonical quantity representations rather than treating every source quantity as the same unit.
 
 ---
 
@@ -526,7 +530,7 @@ For example:
 
 If timestamps were stored only to whole seconds, these events would appear to have identical times.
 
-MarketForge uses integer nanoseconds to preserve the canonical timestamp precision.
+FinThesis uses integer nanoseconds to preserve the canonical timestamp precision.
 
 ### Does the terminal always show nanoseconds?
 
@@ -705,7 +709,7 @@ Asks:
 
 A source observation may contain several price levels.
 
-MarketForge normalizes these into canonical depth rows.
+FinThesis normalizes these into canonical depth rows.
 
 ### Example
 
@@ -880,7 +884,7 @@ The primary Parquet data contains six canonical rows.
 
 However, there were only two source observations.
 
-MarketForge needs to preserve that relationship.
+FinThesis needs to preserve that relationship.
 
 This is the purpose of:
 
@@ -1221,7 +1225,7 @@ The publication evidence allows readers to distinguish those cases.
 
 ## Why You Must Not Sort Depth Rows Arbitrarily
 
-This is one of the most important rules for working with MarketForge depth publications.
+This is one of the most important rules for working with FinThesis depth publications.
 
 **Do not reconstruct native-order depth simply by sorting canonical price-level rows by timestamp.**
 
@@ -1370,7 +1374,7 @@ The manifest describes the completed dataset.
 
 A directory containing several Parquet files is not automatically a valid publication.
 
-MarketForge needs to know:
+FinThesis needs to know:
 
 - Which files belong to the dataset.
 - Which job created them.
@@ -1544,7 +1548,7 @@ A publication cannot always be understood correctly by copying only its primary 
 
 ## Why Are Manifests Versioned?
 
-MarketForge's publication format has evolved.
+FinThesis's publication format has evolved.
 
 For example, newer processing capabilities can require more detailed source-ownership and quality evidence.
 
@@ -1691,7 +1695,9 @@ Inspect the specific source-ownership and ordering requirements.
 
 ## Publication Commit Rules
 
-## Why Does MarketForge Use Staging?
+<a id="why-does-marketforge-use-staging"></a>
+
+## Why Does FinThesis Use Staging?
 
 A normalization job does not write directly into an already authoritative completed dataset.
 
@@ -1834,7 +1840,9 @@ Use the actual execution report.
 
 ## Processing Counters
 
-## Why Does MarketForge Track Processing Counters?
+<a id="why-does-marketforge-track-processing-counters"></a>
+
+## Why Does FinThesis Track Processing Counters?
 
 A completed publication needs more information than its final row count.
 
@@ -1855,7 +1863,7 @@ The Engine may:
 
 The final Parquet row count alone cannot explain these transformations.
 
-MarketForge therefore tracks several processing counters.
+FinThesis therefore tracks several processing counters.
 
 ### Three important levels
 
@@ -2344,7 +2352,7 @@ For example:
 - Invalid reconstructed books.
 - Transformation failures.
 
-MarketForge tracks these conditions through its integrity system.
+FinThesis tracks these conditions through its integrity system.
 
 ### Why include integrity in the manifest?
 
@@ -2565,7 +2573,7 @@ However, none of those facts proves that the exchange supplied every expected ev
 
 Because unknown is not equivalent to complete.
 
-MarketForge should not claim historical completeness merely because the processing pipeline succeeded.
+FinThesis should not claim historical completeness merely because the processing pipeline succeeded.
 
 ---
 
@@ -2653,7 +2661,7 @@ See [Historical Merge](../../workflows/merge.md#supported-layouts).
 
 ## Causal Merge Publications
 
-MarketForge also supports causal timeline processing for compatible selections.
+FinThesis also supports causal timeline processing for compatible selections.
 
 ### Why is causal ordering relevant?
 
@@ -2706,7 +2714,9 @@ It does not establish market causation.
 
 ## Publication Recovery and Registration
 
-## Publication vs. PostgreSQL Registration
+<a id="publication-vs-postgresql-registration"></a>
+
+## Publication vs. SQLite Registration
 
 A successfully committed publication and a registered dataset are related but distinct.
 
@@ -2718,7 +2728,9 @@ Rust commits the physical dataset and its manifest.
 
 Forge verifies the applicable committed output.
 
-### PostgreSQL registration
+<a id="postgresql-registration"></a>
+
+### SQLite registration
 
 Forge records the eligible primary files in the dataset registry.
 
@@ -2744,7 +2756,7 @@ Discoverable Dataset Files
 
 Database registration can fail even after Rust successfully committed a valid publication.
 
-For example, PostgreSQL may be temporarily unavailable.
+For example, SQLite may be temporarily unavailable.
 
 ### Does that mean normalization must run again?
 

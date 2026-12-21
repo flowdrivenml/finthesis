@@ -1,36 +1,10 @@
 # Forge architecture
 
-```mermaid
-flowchart TD
-    Entry["CLI, Forge TUI or pipeline recipe"] --> Forge["Forge operation services"]
-
-    Forge --> Markets["Metadata and rankings"]
-    Forge --> Acquisition["Archive acquisition"]
-    Forge --> Registration["Recording registration"]
-
-    Markets --> Registry[("PostgreSQL catalogue and registry")]
-    Acquisition --> Raw["Managed raw files"]
-    Registration --> Raw
-    Acquisition --> Registry
-    Registration --> Registry
-
-    Forge --> Preparation["Preparation and evidence checks"]
-    Registry --> Preparation
-    Raw --> Preparation
-
-    Preparation --> Engine["Managed Rust processes"]
-    Raw -->|"Normalization inputs"| Engine
-    Engine --> Publications["Publication files and manifests"]
-
-    Publications -->|"Normalized or merged inputs"| Preparation
-    Publications --> Verification["Forge output verification"]
-    Verification -->|"Normalized and merged file registration"| Registry
-
-    Publications -->|"Supported publication layouts"| Readers["Dataset and lab APIs"]
-    Forge --> Runs["Run reports and retained inputs"]
+```flow
+forge
 ```
 
-Forge is MarketForge’s Python application layer. It connects user requests, market metadata, managed files, PostgreSQL records, and Rust processing jobs.
+Forge is FinThesis’s Python application layer. It connects user requests, market metadata, managed files, SQLite records, and Rust processing jobs.
 
 The diagram shows the main relationships. Each operation follows the applicable path through the system. Acquisition produces managed raw inputs; normalization produces canonical publications; merge consumes registered normalized files; conversion consumes merged publications and their interpretation evidence. Forge prepares these operations, invokes the appropriate Engine executable, and records their outcomes.
 
@@ -44,7 +18,7 @@ Forge owns the surrounding application workflow: selecting work, resolving ident
 
 The Rust Engine owns the processing behavior exposed through its execution contracts. For normalization, this includes interpreting source records and producing canonical data. Forge invokes Rust validation when it needs the authoritative interpretation of a profile, prepared batch, or completed publication.
 
-PostgreSQL stores identities, declarations, source inventory, observations, publication records, and lineage. The filesystem stores source bytes, configuration, prepared inputs, execution evidence, and publication artifacts.
+SQLite stores identities, declarations, source inventory, observations, publication records, and lineage. The filesystem stores source bytes, configuration, prepared inputs, execution evidence, and publication artifacts.
 
 These boundaries determine where a change belongs:
 
@@ -157,7 +131,7 @@ continues to own argument parsing, validation and usage errors.
 
 Building an application context and running initialization are different operations.
 
-The `init` command explicitly creates application directories, applies testing-database migrations, collects supported market metadata, attempts historical enrichment, and refreshes standard rankings. Its implementation calls the underlying services directly and retains stage outcomes.
+The `init` command creates application directories. With `--testing` it applies testing registry migrations. In production it first requires an initialized registry. It then collects supported market metadata, attempts historical enrichment and refreshes standard rankings. Its implementation calls the underlying services directly and retains stage outcomes.
 
 It is a useful example of application composition, but its API-backed catalogue population does not replace manual catalogue registration for other venues and recordings.[^initialization]
 
@@ -215,7 +189,7 @@ Instrument insertion also establishes a persisted historical authority mapping t
 | Identity | Meaning |
 |---|---|
 | Provider-native publisher or instrument identifier | An identifier interpreted within its source namespace and applicable context |
-| Catalogue instrument ID | The PostgreSQL identity of a catalogue instrument record |
+| Catalogue instrument ID | The SQLite identity of a catalogue instrument record |
 | Historical canonical instrument ID | The identity used under a declared processing namespace |
 | Stream identity | The logical data stream represented by processing or publication evidence |
 | Engine publication ID | The identifier written by an Engine operation |
@@ -369,13 +343,13 @@ The current schema separates:
 
 | Record | Responsibility |
 |---|---|
-| `historical.raw_sources` | Source identity and provider provenance |
-| `historical.raw_objects` | Stable source-object identity |
-| `historical.local_archives` | A managed physical copy, its hash, size, and state |
-| `historical.raw_interpretations` | Interpretation revisions for supplied objects |
-| `historical.raw_bindings` | The association between a copy and an interpretation |
+| `historical_raw_sources` | Source identity and provider provenance |
+| `historical_raw_objects` | Stable source-object identity |
+| `historical_local_archives` | A managed physical copy, its hash, size, and state |
+| `historical_raw_interpretations` | Interpretation revisions for supplied objects |
+| `historical_raw_bindings` | The association between a copy and an interpretation |
 
-Compatibility views retain older names such as `remote_archives` and `external_archives`, and some Python symbols still use that vocabulary. These names should not be interpreted as separate physical storage systems.[^raw-model]
+Compatibility views retain older names such as `historical_remote_archives` and `historical_external_archives`, and some Python symbols still use that vocabulary. These names should not be interpreted as separate physical storage systems.[^raw-model]
 
 ### Importing bytes and establishing interpretation
 
@@ -563,18 +537,8 @@ The current Forge execution flow runs the prepared jobs sequentially and stops a
 
 The pipeline composes existing services through explicit handoffs.
 
-```mermaid
-flowchart TD
-    Recipe["PipelineRecipe"] -->|"Acquisition request"| Acquire["Acquisition service"]
-    Recipe -->|"Normalization request"| Normalize["Normalization services"]
-    Recipe -->|"Merge options"| Merge["Merge services"]
-
-    Acquire -->|"Pinned ArchiveSelection"| Normalize
-    Normalize -->|"Registered primary-file IDs"| Merge
-
-    Acquire --> Evidence["Pipeline reports and stage evidence"]
-    Normalize --> Evidence
-    Merge --> Evidence
+```flow
+handoff
 ```
 
 `PipelineRecipe` translates one interval and request set into acquisition, normalization, and merge inputs.
@@ -728,17 +692,8 @@ This is a database-backed view of registered state.
 
 `datasets/catalog.py::MarketData` provides the filesystem-oriented entry point.
 
-```mermaid
-flowchart TD
-    Files["Manifests and primary Parquet files"] --> Discovery["Filesystem discovery"]
-    Supplied["Optional caller-supplied registry records"] --> Discovery
-    Discovery --> Catalog["DatasetCatalog"]
-    Catalog -->|"Select physical files"| Dataset["Dataset"]
-    Dataset -->|"Select logical membership"| Stream["Stream"]
-    Dataset --> Rows["Arrow or Polars row access"]
-    Stream -->|"Apply stream predicates"| Rows
-    Dataset --> Inspection["Lab inspection"]
-    Stream --> Inspection
+```flow
+readers
 ```
 
 `DatasetCatalog` selects physical files using established metadata.
@@ -749,7 +704,7 @@ flowchart TD
 
 Selecting a file because it contains a matching instrument does not filter every row in that file. Use the stream-selection boundary when row-level membership matters.[^datasets]
 
-Filesystem discovery does not query PostgreSQL automatically. Optional registry records are supplied by the caller.
+Filesystem discovery does not query SQLite automatically. Optional registry records are supplied by the caller.
 
 Discovery uses publication and file evidence. It is not universally limited to Parquet footers: establishing causal-merge membership can read relevant columns in bounded batches.
 
@@ -767,11 +722,7 @@ A rich display should not unexpectedly perform an unbounded data scan.[^lab]
 
 ### Database access and transactions
 
-Database credentials are resolved through the shared loader. Testing and production credentials use distinct keys.
-
-The testing connection helper checks the configured database name, the connected database name, and the database-purpose marker before yielding a connection.
-
-Connections are opened with autocommit enabled; callers establish transactions for operations requiring a consistent or atomic database boundary.
+Forge selects a local SQLite file by workspace and environment. The connection helper checks the file name, registry purpose, UUID and migration state. A workflow can pin a registry UUID to detect a changed selection between stages.
 
 Migrations validate applied migration history and checksums and apply pending changes under database coordination.[^database]
 
@@ -893,7 +844,7 @@ Choose tests according to the responsibility being changed.
 
 The Python development configuration includes pytest, pytest-asyncio, Ruff, and Pyright. Pytest declares markers for integration, database, network, Engine, and terminal-dependent checks.
 
-Fixtures have different requirements and isolation mechanisms. Some database tests roll back a transaction; other workflow tests create committed records or disposable schemas and perform targeted cleanup. Inspect the fixture used by the test being extended.[^testing]
+Fixtures have different requirements and isolation mechanisms. Some database tests roll back a transaction; other workflow tests create committed records or disposable registries and perform targeted cleanup. Inspect the fixture used by the test being extended.[^testing]
 
 Verification should establish the intended boundary:
 
@@ -908,66 +859,66 @@ For market data, expected behavior often requires exact timestamps, decimal valu
 
 ## Implementation references
 
-[^entry]: [Project configuration](https://github.com/flowdrivenml/marketforge/blob/main/forge/pyproject.toml) and [CLI entry point](https://github.com/flowdrivenml/marketforge/blob/main/forge/cli/main.py).
+[^entry]: [Project configuration](https://github.com/flowdrivenml/finthesis/blob/main/forge/pyproject.toml) and [CLI entry point](https://github.com/flowdrivenml/finthesis/blob/main/forge/cli/main.py).
 
-[^startup]: [Application context](https://github.com/flowdrivenml/marketforge/blob/main/forge/startup/context.py).
+[^startup]: [Application context](https://github.com/flowdrivenml/finthesis/blob/main/forge/startup/context.py).
 
-[^initialization]: [Explicit initialization workflow](https://github.com/flowdrivenml/marketforge/blob/main/forge/cli/commands/initialization.py).
+[^initialization]: [Explicit initialization workflow](https://github.com/flowdrivenml/finthesis/blob/main/forge/cli/commands/initialization.py).
 
-[^configuration]: [Application models](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/config/models.py), [settings loader](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/config/loader.py), and [configuration-library resolution](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/config/library.py).
+[^configuration]: [Application models](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/config/models.py), [settings loader](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/config/loader.py), and [configuration-library resolution](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/config/library.py).
 
-[^paths]: [Project path resolution](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/paths.py).
+[^paths]: [Project path resolution](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/paths.py).
 
-[^catalogue]: [Catalogue declarations](https://github.com/flowdrivenml/marketforge/blob/main/forge/catalog/models.py), [catalogue service](https://github.com/flowdrivenml/marketforge/blob/main/forge/catalog/service.py), and [historical authority schema](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/database/sql/core/0013_unified_forge.sql).
+[^catalogue]: [Catalogue declarations](https://github.com/flowdrivenml/finthesis/blob/main/forge/catalog/models.py), [catalogue service](https://github.com/flowdrivenml/finthesis/blob/main/forge/catalog/service.py), and [historical authority schema](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/sql/core/0001_baseline.sql).
 
-[^historical-metadata]: [Historical metadata service](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/metadata/service.py), [resolution](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/metadata/resolution.py), [inference policy](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/metadata/policy.py), and [Engine-assisted discovery](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/metadata/discovery.py).
+[^historical-metadata]: [Historical metadata service](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/metadata/service.py), [resolution](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/metadata/resolution.py), [inference policy](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/metadata/policy.py), and [Engine-assisted discovery](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/metadata/discovery.py).
 
-[^markets]: [Market collection](https://github.com/flowdrivenml/marketforge/blob/main/forge/markets/service.py), [persistence](https://github.com/flowdrivenml/marketforge/blob/main/forge/markets/repository.py), [public providers](https://github.com/flowdrivenml/marketforge/blob/main/forge/markets/providers/public.py), and [capabilities](https://github.com/flowdrivenml/marketforge/blob/main/forge/markets/capabilities.py).
+[^markets]: [Market collection](https://github.com/flowdrivenml/finthesis/blob/main/forge/markets/service.py), [persistence](https://github.com/flowdrivenml/finthesis/blob/main/forge/markets/repository.py), [public providers](https://github.com/flowdrivenml/finthesis/blob/main/forge/markets/providers/public.py), and [capabilities](https://github.com/flowdrivenml/finthesis/blob/main/forge/markets/capabilities.py).
 
-[^rankings]: [Ranking service](https://github.com/flowdrivenml/marketforge/blob/main/forge/markets/ranking/service.py), [refresh workflow](https://github.com/flowdrivenml/marketforge/blob/main/forge/markets/ranking/workflow.py), and [normalization batch planning](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/normalization/batch.py).
+[^rankings]: [Ranking service](https://github.com/flowdrivenml/finthesis/blob/main/forge/markets/ranking/service.py), [refresh workflow](https://github.com/flowdrivenml/finthesis/blob/main/forge/markets/ranking/workflow.py), and [normalization batch planning](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/normalization/batch.py).
 
-[^acquisition]: [Source protocol](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/archives/sources/base.py), [exchange dispatch](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/archives/sources/exchanges.py), [discovery](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/archives/discovery.py), [operation coordination](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/archives/operation.py), and [managed acquisition](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/archives/storage/acquire.py).
+[^acquisition]: [Source protocol](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/archives/sources/base.py), [exchange dispatch](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/archives/sources/exchanges.py), [discovery](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/archives/discovery.py), [operation coordination](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/archives/operation.py), and [managed acquisition](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/archives/storage/acquire.py).
 
-[^raw-model]: [Unified raw-data schema](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/database/sql/core/0013_unified_forge.sql).
+[^raw-model]: [Unified raw-data schema](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/sql/core/0001_baseline.sql).
 
-[^registration]: [Managed registration](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/registration/service.py), [local copying](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/imports/service.py), and [registered normalization inputs](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/normalization/selection.py).
+[^registration]: [Managed registration](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/registration/service.py), [local copying](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/imports/service.py), and [registered normalization inputs](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/normalization/selection.py).
 
-[^profiles]: [Profile discovery, validation, and installation](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/profiles/service.py).
+[^profiles]: [Profile discovery, validation, and installation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/profiles/service.py).
 
-[^normalization]: [Batch preparation](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/normalization/batch.py), [archive mapping](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/normalization/mapping.py), [job serialization](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/normalization/contract.py), and [execution](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/normalization/execution.py).
+[^normalization]: [Batch preparation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/normalization/batch.py), [archive mapping](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/normalization/mapping.py), [job serialization](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/normalization/contract.py), and [execution](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/normalization/execution.py).
 
-[^publication-registration]: [Publication verification and registration coordination](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/normalization/datasets.py) and [primary-file registration](https://github.com/flowdrivenml/marketforge/blob/main/forge/datasets/registration.py).
+[^publication-registration]: [Publication verification and registration coordination](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/normalization/datasets.py) and [primary-file registration](https://github.com/flowdrivenml/finthesis/blob/main/forge/datasets/registration.py).
 
-[^merge]: [Merge service](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/merge/service.py) and [derived selection](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/merge/discovery.py).
+[^merge]: [Merge service](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/merge/service.py) and [derived selection](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/merge/discovery.py).
 
-[^conversion]: [Conversion recipe](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/conversion/recipes.py), [standalone job contract](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/conversion/contract.py), [preparation](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/conversion/service.py), [discovery](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/conversion/discovery.py), and [execution](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/conversion/execution.py).
+[^conversion]: [Conversion recipe](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/conversion/recipes.py), [standalone job contract](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/conversion/contract.py), [preparation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/conversion/service.py), [discovery](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/conversion/discovery.py), and [execution](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/conversion/execution.py).
 
-[^pipeline]: [Pipeline recipe](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/pipelines/config.py), [planning](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/pipelines/planning.py), [stage execution and recovery](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/pipelines/service.py), and [run-artifact paths](https://github.com/flowdrivenml/marketforge/blob/main/forge/orchestration/artifacts.py).
+[^pipeline]: [Pipeline recipe](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/pipelines/config.py), [planning](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/pipelines/planning.py), [stage execution and recovery](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/pipelines/service.py), and [run-artifact paths](https://github.com/flowdrivenml/finthesis/blob/main/forge/orchestration/artifacts.py).
 
-[^engine]: [Managed Engine targets and installation](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/engine/managed.py) and [asynchronous process supervision](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/engine/process.py).
+[^engine]: [Managed Engine targets and installation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py) and [asynchronous process supervision](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/process.py).
 
-[^storage]: [Storage maintenance](https://github.com/flowdrivenml/marketforge/blob/main/forge/storage/service.py), [cleanup](https://github.com/flowdrivenml/marketforge/blob/main/forge/storage/cleanup.py), and [dependency inspection](https://github.com/flowdrivenml/marketforge/blob/main/forge/storage/dependencies.py).
+[^storage]: [Storage maintenance](https://github.com/flowdrivenml/finthesis/blob/main/forge/storage/service.py), [cleanup](https://github.com/flowdrivenml/finthesis/blob/main/forge/storage/cleanup.py), and [dependency inspection](https://github.com/flowdrivenml/finthesis/blob/main/forge/storage/dependencies.py).
 
-[^datasets]: [Filesystem catalogue](https://github.com/flowdrivenml/marketforge/blob/main/forge/datasets/catalog.py), [discovery](https://github.com/flowdrivenml/marketforge/blob/main/forge/datasets/discovery.py), [dataset and stream handles](https://github.com/flowdrivenml/marketforge/blob/main/forge/datasets/dataset.py), and [Parquet row access](https://github.com/flowdrivenml/marketforge/blob/main/forge/datasets/parquet.py).
+[^datasets]: [Filesystem catalogue](https://github.com/flowdrivenml/finthesis/blob/main/forge/datasets/catalog.py), [discovery](https://github.com/flowdrivenml/finthesis/blob/main/forge/datasets/discovery.py), [dataset and stream handles](https://github.com/flowdrivenml/finthesis/blob/main/forge/datasets/dataset.py), and [Parquet row access](https://github.com/flowdrivenml/finthesis/blob/main/forge/datasets/parquet.py).
 
-[^lab]: [Dataset inspection and bounded profiling](https://github.com/flowdrivenml/marketforge/blob/main/forge/lab/inspection/profile.py).
+[^lab]: [Dataset inspection and bounded profiling](https://github.com/flowdrivenml/finthesis/blob/main/forge/lab/inspection/profile.py).
 
-[^database]: [Credential resolution](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/database/credentials.py), [testing connection guards](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/database/testing.py), and [migrations](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/database/migrations.py).
+[^database]: [Registry resolution](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/connection.py), [testing connection guards](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/testing.py), and [migrations](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/migrations.py).
 
-[^ownership]: [Workspace ownership](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/ownership.py).
+[^ownership]: [Workspace ownership](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/ownership.py).
 
-[^http]: [Configured HTTP clients](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/http/configured.py), [HTTP request and streaming behavior](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/http/client.py), and [bounded asynchronous work](https://github.com/flowdrivenml/marketforge/blob/main/forge/shared/async_work.py).
+[^http]: [Configured HTTP clients](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/http/configured.py), [HTTP request and streaming behavior](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/http/client.py), and [bounded asynchronous work](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/async_work.py).
 
-[^testing]: [Python tooling and test configuration](https://github.com/flowdrivenml/marketforge/blob/main/forge/pyproject.toml), [shared integration fixture](https://github.com/flowdrivenml/marketforge/blob/main/forge/tests/integration/conftest.py), [pipeline integration](https://github.com/flowdrivenml/marketforge/blob/main/forge/tests/integration/cli/test_pipeline.py), and [full workflow integration](https://github.com/flowdrivenml/marketforge/blob/main/forge/tests/integration/forge_workflow/test_workflow.py).
+[^testing]: [Python tooling and test configuration](https://github.com/flowdrivenml/finthesis/blob/main/forge/pyproject.toml), [shared integration fixture](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/integration/conftest.py), [pipeline integration](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/integration/cli/test_pipeline.py), and [full workflow integration](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/integration/forge_workflow/test_workflow.py).
 
 ## Related development paths
 
-- [System architecture](architecture.md) and [operation lifecycles](operations.md) place Forge in the historical workflow.
+- [System architecture](architecture.mdx) and [operation lifecycles](operations.mdx) place Forge in the historical workflow.
 - [Prepared contract](../reference/data-formats/prepared-forge.md) and [user workflow](../workflows/pipeline.md) describe the public handoff.
 - [Test selection](testing.md) and [diagnostics](debugging.md) cover verification and inspection.
 
 ## Registry context for an extension
 
-CLI dispatch and the TUI select an environment before a registry-backed service runs. The shared resolver selects one credential key and validates the actual database name, purpose, and UUID before yielding a connection. A workflow can pin that UUID across stages. Keep numeric file and publication IDs scoped to that identity when adding a selector or a recovery path.
+CLI dispatch and the TUI select an environment before a registry-backed service runs. The shared resolver resolves the selected file and validates the actual database name, purpose, and UUID before yielding a connection. A workflow can pin that UUID across stages. Keep numeric file and publication IDs scoped to that identity when adding a selector or a recovery path.
 
-Use the [database selection tests in the repository](https://github.com/flowdrivenml/marketforge/blob/main/forge/tests/unit/shared/test_database_environment.py) for purpose mismatches, and the [testing guide](testing.md) to choose an integration fixture. Keep local artifact inspection independent of the registry where the operation already supports it.
+Use the [database selection tests in the repository](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/unit/shared/test_database_environment.py) for purpose mismatches, and the [testing guide](testing.md) to choose an integration fixture. Keep local artifact inspection independent of the registry where the operation already supports it.

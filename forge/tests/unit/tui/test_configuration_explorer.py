@@ -205,6 +205,13 @@ async def test_managed_review(
             assert "merge" not in tomllib.loads(managed.paths.runtime_config(component).read_text())
 
 
+def test_public_documentation_url() -> None:
+    assert documentation("application", "presentation.color") == (
+        "https://flowdrivenml.github.io/finthesis/reference/configuration/"
+        "application/#setting-presentation.color"
+    )
+
+
 def test_schema_coverage_and_anchors(managed: ApplicationContext) -> None:
     for component, page in PAGES.items():
         draft = ConfigurationDraft(managed, component)
@@ -223,7 +230,7 @@ def test_schema_coverage_and_anchors(managed: ApplicationContext) -> None:
             assert {field["path"] for field in fields} == {
                 field["path"] for field in schema["fields"]
             }
-        built = ROOT / "docs" / "site" / "reference" / "configuration" / page / "index.html"
+        built = ROOT / "docs" / "out" / "reference" / "configuration" / page / "index.html"
         html = built.read_text() if built.is_file() else None
         for field in fields:
             anchor = f'id="setting-{field["path"]}"'

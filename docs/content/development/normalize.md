@@ -1,28 +1,7 @@
 # Normalization Engine architecture
 
-```mermaid
-flowchart TD
-    Inputs["Resolved jobs and runtime settings"] --> Preflight["Validate jobs, sources, and output paths"]
-    Preflight --> Streams["Group compatible source tasks into streams"]
-    Streams --> Admission["Admit work within shared resource budgets"]
-
-    Admission --> Routing["Read sources and route family instruments"]
-    Routing --> Workers["Normalize trades or depth observations"]
-
-    Workers -->|"Trades and reconciled depth"| Reconciliation["Spool, order, and reconcile"]
-    Workers -->|"Strict single-source depth"| Writers["Write canonical data and event evidence"]
-    Reconciliation --> Writers
-
-    Workers --> Metrics["Task metrics and source evidence"]
-    Reconciliation --> Metrics
-
-    Writers --> Finalization["Aggregate reports and validate staged output"]
-    Metrics --> Finalization
-    Finalization --> Valid{"Policies and manifest valid?"}
-
-    Valid -->|"Yes"| Publication["Write checksums and publish directory"]
-    Valid -->|"No"| Failure["Failed result and retained diagnostics"]
-    Publication --> Result["Completed job result"]
+```flow
+normalization
 ```
 
 The normalization Engine converts recorded market data into canonical trade or depth publications. It coordinates source interpretation, instrument routing, ordering, reconciliation, resource accounting, output validation, and publication.
@@ -268,20 +247,8 @@ A family archive may interleave records for several instruments.
 
 The family-routing layer decodes the applicable source or archive member once and directs selected records into instrument-specific scratch streams.
 
-```mermaid
-flowchart TD
-    Archive["Family archive or member"] --> Decode["One forward decode"]
-    Decode --> Identity["Resolve native identity and selection"]
-
-    Identity -->|"Selected instrument A"| SpoolA["Decoded spool A"]
-    Identity -->|"Selected instrument B"| SpoolB["Decoded spool B"]
-    Identity -->|"Unselected record"| Filtered["Filtered-record evidence"]
-
-    SpoolA --> WorkerA["Concrete worker A"]
-    SpoolB --> WorkerB["Concrete worker B"]
-
-    WorkerA --> StreamA["Stream A processing"]
-    WorkerB --> StreamB["Stream B processing"]
+```flow
+routing
 ```
 
 Selection is applied before requiring metadata for deliberately unselected instruments. An encountered selected instrument must have the authoritative metadata and supported interpretation needed for processing.
@@ -747,7 +714,7 @@ The parent-directory synchronization happens after the rename. An error at that 
 
 Recovery and orchestration code must therefore inspect retained evidence and the actual publication state. An error result does not universally prove that the final directory is absent.
 
-This filesystem publication boundary does not include Forge’s later PostgreSQL registration.
+This filesystem publication boundary does not include Forge’s later SQLite registration.
 
 ## Failure attribution and result reporting
 
@@ -915,48 +882,48 @@ The test-only reference reconciler provides an oracle for relevant comparisons. 
 
 ## Implementation references
 
-[^module-boundary]: [Normalization module exports](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/mod.rs), [runtime configuration facade](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/config.rs), and [Parquet facade](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/parquet/mod.rs).
+[^module-boundary]: [Normalization module exports](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/mod.rs), [runtime configuration facade](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/config.rs), and [Parquet facade](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/parquet/mod.rs).
 
-[^streams]: [Stream planning and dispatch](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/streams.rs) and [direct depth execution](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/streams_depth.rs).
+[^streams]: [Stream planning and dispatch](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/streams.rs) and [direct depth execution](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/streams_depth.rs).
 
-[^execution-results]: [Processing results](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/result.rs) and [normalization response](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/response.rs).
+[^execution-results]: [Processing results](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/result.rs) and [normalization response](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/response.rs).
 
-[^executor]: [Job execution and staging](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/executor.rs).
+[^executor]: [Job execution and staging](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/executor.rs).
 
-[^session]: [Session execution and retained result ownership](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/session.rs).
+[^session]: [Session execution and retained result ownership](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/session.rs).
 
-[^scheduler]: [Budgeted parallel scheduling](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/scheduler.rs).
+[^scheduler]: [Budgeted parallel scheduling](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/scheduler.rs).
 
-[^resources]: [Resource estimation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/resources/estimate.rs), [admission inspection](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/resources/admission.rs), and [compute permits](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/resources/compute.rs).
+[^resources]: [Resource estimation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/resources/estimate.rs), [admission inspection](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/resources/admission.rs), and [compute permits](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/resources/compute.rs).
 
-[^family]: [Family routing](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/family.rs), [one-shot decoded input](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/worker/decoded.rs), and [family tests](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/family_tests.rs).
+[^family]: [Family routing](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/family.rs), [one-shot decoded input](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/worker/decoded.rs), and [family tests](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/family_tests.rs).
 
-[^workers]: [Trade worker](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/worker/trades.rs), [depth worker](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/worker/depth.rs), [sink interfaces](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/worker/sink.rs), and [worker accounting](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/worker/mod.rs).
+[^workers]: [Trade worker](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/worker/trades.rs), [depth worker](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/worker/depth.rs), [sink interfaces](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/worker/sink.rs), and [worker accounting](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/worker/mod.rs).
 
-[^preparation]: [Bounded source preparation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/preparation.rs) and [preparation admission](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/streams.rs).
+[^preparation]: [Bounded source preparation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/preparation.rs) and [preparation admission](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/streams.rs).
 
-[^ordering]: [Timestamp-order checks](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/worker/ordering.rs), [sequence-policy resolution](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/sequence_policy.rs), and [worker integrity attribution](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/worker/integrity.rs).
+[^ordering]: [Timestamp-order checks](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/worker/ordering.rs), [sequence-policy resolution](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/sequence_policy.rs), and [worker integrity attribution](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/worker/integrity.rs).
 
-[^trade-reconciliation]: [Reconciled execution and trade path selection](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/reconciled.rs), [identity proof helpers](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/reconcile.rs), and [external reconciliation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/reconcile/external.rs).
+[^trade-reconciliation]: [Reconciled execution and trade path selection](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/reconciled.rs), [identity proof helpers](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/reconcile.rs), and [external reconciliation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/reconcile/external.rs).
 
-[^depth-reconciliation]: [Depth replay](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/reconciled_depth.rs), [checkpointed source partitions](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/depth_partitions.rs), and [coverage ownership](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/coverage.rs).
+[^depth-reconciliation]: [Depth replay](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/reconciled_depth.rs), [checkpointed source partitions](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/depth_partitions.rs), and [coverage ownership](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/coverage.rs).
 
-[^scratch]: [Scratch workspaces and framed spools](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/reconcile/spool.rs), [external sorting](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/reconcile/external.rs), [typed trade payloads](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/reconcile/typed.rs), and [typed depth payloads](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/reconcile/typed_depth.rs).
+[^scratch]: [Scratch workspaces and framed spools](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/reconcile/spool.rs), [external sorting](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/reconcile/external.rs), [typed trade payloads](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/reconcile/typed.rs), and [typed depth payloads](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/reconcile/typed_depth.rs).
 
-[^metrics]: [Processing counters](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/metrics/counters.rs), [task and job reports](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/metrics/report.rs), [integrity evaluation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/metrics/policy.rs), [retained observations](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/metrics/retained.rs), and [processing-policy evaluation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/policies.rs).
+[^metrics]: [Processing counters](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/metrics/counters.rs), [task and job reports](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/metrics/report.rs), [integrity evaluation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/metrics/policy.rs), [retained observations](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/metrics/retained.rs), and [processing-policy evaluation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/policies.rs).
 
-[^persistence]: [Writer adapters](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/parquet/sinks.rs), [boundary tracking](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/boundary/tracker.rs), [depth-evidence validation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/streams_depth.rs), and [artifact discovery](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/manifest/discovery.rs).
+[^persistence]: [Writer adapters](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/parquet/sinks.rs), [boundary tracking](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/boundary/tracker.rs), [depth-evidence validation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/streams_depth.rs), and [artifact discovery](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/manifest/discovery.rs).
 
-[^publication]: [Finalization and publication](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/executor.rs), [manifest construction](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/manifest/builder.rs), [manifest validation](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/manifest/validation.rs), and [publication checksums](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/manifest/checksums.rs).
+[^publication]: [Finalization and publication](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/executor.rs), [manifest construction](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/manifest/builder.rs), [manifest validation](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/manifest/validation.rs), and [publication checksums](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/manifest/checksums.rs).
 
-[^failures]: [Failure persistence](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/executor.rs), [failure reports](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/failure.rs), and [structured responses](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/response.rs).
+[^failures]: [Failure persistence](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/executor.rs), [failure reports](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/failure.rs), and [structured responses](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/response.rs).
 
-[^progress]: [Progress reporting](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/progress/reporter.rs), [preparation progress](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/progress/preparation.rs), and [diagnostic collection](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/progress/diagnostics.rs).
+[^progress]: [Progress reporting](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/progress/reporter.rs), [preparation progress](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/progress/preparation.rs), and [diagnostic collection](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/progress/diagnostics.rs).
 
-[^benchmark]: [Benchmark execution](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/benchmark/runner.rs), [provenance](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/benchmark/provenance.rs), [output verification](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/benchmark/verification.rs), and [comparison](https://github.com/flowdrivenml/marketforge/blob/main/engine/src/lab/normalize/benchmark/comparison.rs).
+[^benchmark]: [Benchmark execution](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/benchmark/runner.rs), [provenance](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/benchmark/provenance.rs), [output verification](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/benchmark/verification.rs), and [comparison](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/benchmark/comparison.rs).
 
 ## Related development paths
 
-- [System architecture](architecture.md) and [operation lifecycles](operations.md) place Normalization Engine in the historical workflow.
+- [System architecture](architecture.mdx) and [operation lifecycles](operations.mdx) place Normalization Engine in the historical workflow.
 - [Prepared contract](../reference/data-formats/prepared-normalization.md) and [user workflow](../workflows/normalization/index.md) describe the public handoff.
 - [Test selection](testing.md) and [diagnostics](debugging.md) cover verification and inspection.

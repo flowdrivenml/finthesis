@@ -1,0 +1,435 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "@fontsource-variable/source-serif-4";
+@import "@fontsource-variable/source-serif-4/wght-italic.css";
+@import "@fontsource-variable/source-sans-3";
+@import "@fontsource-variable/jetbrains-mono";
+
+@theme {
+  --font-sans: "Source Sans 3 Variable", sans-serif;
+  --font-serif: "Source Serif 4 Variable", serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+}
+:root {
+  --paper: #faf6ed;
+  --sidebar: #f2ecdf;
+  --surface: #eee5d5;
+  --line: #d5c9b5;
+  --gold: #785321;
+  --highlight: #674313;
+  --ink: #26221e;
+  --quiet: #64594c;
+}
+html.dark {
+  --paper: #100f0d;
+  --sidebar: #171512;
+  --surface: #211e19;
+  --line: #363029;
+  --gold: #c8ab74;
+  --highlight: #e5c78d;
+  --ink: #f6e8da;
+  --quiet: #b8aea0;
+}
+html:root,
+.dark #nd-sidebar {
+  --color-fd-background: var(--paper);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--surface);
+  --color-fd-muted-foreground: var(--quiet);
+  --color-fd-popover: var(--sidebar);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--sidebar);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: var(--line);
+  --color-fd-primary: var(--gold);
+  --color-fd-primary-foreground: var(--paper);
+  --color-fd-secondary: var(--surface);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: var(--surface);
+  --color-fd-accent-foreground: var(--highlight);
+  --color-fd-ring: var(--gold);
+}
+#nd-sidebar,
+.dark #nd-sidebar {
+  background: var(--sidebar);
+}
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+button,
+summary {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: 3px;
+}
+h1,
+h2,
+h3,
+.brand {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.55rem;
+  gap: 0.45rem;
+  line-height: 1;
+}
+.home {
+  margin: auto;
+  width: min(1180px, 88%);
+  margin-block: 0;
+  padding-bottom: 4rem;
+}
+.home nav,
+.tools,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 3vw, 42px);
+}
+.home nav {
+  height: 88px;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.05rem;
+}
+.home nav a:first-child {
+  margin-right: auto;
+  display: flex;
+}
+.tools {
+  gap: 20px;
+}
+.tools svg {
+  width: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+.home a:hover,
+.home button:hover,
+.home a:hover h3 {
+  color: var(--highlight);
+}
+.hero {
+  display: grid;
+  grid-template-columns: 56% 44%;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  min-height: clamp(495px, 43vw, 595px);
+}
+.hero > div:first-child {
+  padding-block: 58px;
+  position: relative;
+  z-index: 1;
+}
+.kicker,
+.workflow span {
+  font: 500 0.8rem var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+.hero h1 {
+  font-size: clamp(3.2rem, 6.1vw, 5.25rem);
+  line-height: 1.04;
+  font-weight: 410;
+  letter-spacing: -0.055em;
+  margin-block: 22px;
+}
+.hero em {
+  color: var(--highlight);
+}
+.hero h1 + p,
+.workflow li p {
+  max-width: 31rem;
+  color: var(--quiet);
+  font-size: 1.23rem;
+  line-height: 1.5;
+}
+.actions {
+  margin-top: 32px;
+  gap: 28px;
+  font-size: 1.075rem;
+  font-weight: 550;
+}
+.actions a:first-child {
+  padding: 12px 23px;
+  background: var(--highlight);
+  color: var(--paper);
+  border-radius: 4px;
+}
+.actions span {
+  margin-left: 16px;
+}
+.actions a:last-child {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-color: var(--gold);
+}
+.portrait {
+  position: absolute;
+  inset: 0 0 0 52%;
+  overflow: hidden;
+}
+.portrait img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: 86% center;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 16%,
+    #000 85%,
+    transparent
+  );
+}
+.workflow h2 {
+  font-size: 2rem;
+  margin: 36px 0 20px;
+}
+.workflow ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3rem;
+}
+.workflow h3 {
+  font-size: 1.45rem;
+  margin: 6px 0;
+}
+.workflow li p {
+  font-size: 1.05rem;
+}
+.prose {
+  font-size: 1.06rem;
+  line-height: 1.66;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.prose h1 {
+  font: 510 clamp(2.2rem, 4vw, 3rem)/1.12 var(--font-serif);
+  margin-bottom: 1.2rem;
+}
+.prose h2 {
+  font: 520 1.85rem/1.2 var(--font-serif);
+}
+.prose h3 {
+  font: 550 1.4rem/1.25 var(--font-serif);
+}
+.prose :is(td, th) {
+  min-width: 8rem;
+  font-size: 0.95rem;
+  vertical-align: top;
+}
+.prose :is(td, th) code {
+  white-space: normal;
+}
+.prose pre {
+  overflow: auto;
+  overflow-wrap: normal;
+  line-height: 1.65;
+}
+.prose a:not([data-card]) {
+  color: var(--highlight);
+  text-underline-offset: 0.2em;
+}
+.prose a[id] {
+  scroll-margin-top: 6rem;
+}
+.prose tr:has(:target) {
+  background: var(--surface);
+}
+.katex-display,
+.specialized {
+  overflow: auto;
+  padding: 0.6rem 0;
+}
+.specialized svg {
+  max-width: none !important;
+}
+.graph {
+  margin-block: 2rem;
+  background: var(--sidebar);
+  border: 1px solid var(--line);
+  font-size: 0.96rem;
+}
+.graph:fullscreen {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.graph:fullscreen .canvas {
+  flex: 1;
+}
+.graph figcaption,
+.graph details {
+  padding: 0.75rem 1rem;
+}
+.graph figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+.graph button,
+.graph summary {
+  color: var(--gold);
+}
+.graph figcaption button:first-child {
+  margin-left: auto;
+}
+.graph button {
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.graph details {
+  border-top: 1px solid var(--line);
+}
+.graph .react-flow__node {
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--quiet);
+  font: 500 15px/1.15 var(--font-sans);
+  padding: 4px 8px;
+}
+.graph .input {
+  border-style: dashed;
+}
+.graph .output {
+  border: 2px solid var(--gold);
+}
+.graph .decision {
+  border-radius: 30px;
+}
+.graph .react-flow__handle {
+  opacity: 0;
+}
+.graph .react-flow__edge-path {
+  stroke: var(--gold);
+  stroke-width: 1.6;
+}
+.graph .react-flow__edge-textbg {
+  fill: var(--sidebar);
+  fill-opacity: 1;
+}
+.graph .react-flow__edge-text {
+  fill: var(--ink);
+  font: 14px var(--font-sans);
+}
+.graph .react-flow__controls-button {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--gold);
+}
+@media (max-width: 900px) {
+  .home {
+    width: 92%;
+  }
+  .hero h1 {
+    font-size: 6.5vw;
+  }
+  .hero h1 + p {
+    font-size: 1.08rem;
+  }
+  .actions {
+    gap: 16px;
+    font-size: 1rem;
+  }
+  .actions a:first-child {
+    padding: 10px 14px;
+  }
+  .workflow ol {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+  }
+}
+@media (max-width: 700px) {
+  .home {
+    width: 89%;
+  }
+  .home nav {
+    height: 70px;
+    font-size: 0.95rem;
+  }
+  .home nav a:nth-child(2),
+  .home nav a:nth-child(3) {
+    display: none;
+  }
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero > div:first-child {
+    padding: 38px 0 0;
+  }
+  .hero h1 {
+    font-size: 11.2vw;
+    margin: 16px 0;
+  }
+  .portrait {
+    position: relative;
+    inset: auto;
+    height: 88vw;
+    mask-image: linear-gradient(transparent, black 16%);
+  }
+  .actions {
+    flex-wrap: wrap;
+    margin: 23px 0 14px;
+  }
+  .actions span {
+    margin-left: 4px;
+  }
+  .workflow h2 {
+    font-size: 1.7rem;
+  }
+  .workflow h3 {
+    font-size: 1.15rem;
+  }
+  .workflow li p {
+    font-size: 1rem;
+  }
+  .graph figcaption {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 700px) {
+  .graph:not(:fullscreen) .canvas {
+    max-height: 490px;
+  }
+  .portrait img {
+    object-position: 90% center;
+  }
+}
+.graph label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 1rem;
+  margin-top: 0.7rem;
+  font-size: 0.92rem;
+  color: var(--quiet);
+}
+.graph select {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 3px;
+}
+.graph .react-flow__node {
+  cursor: zoom-in;
+}

@@ -13,9 +13,9 @@ The Rust Engine reads this configuration to admit processing work, bound interme
 ## Quick start
 
 ```bash
-mf normalize config show | cpout
-mf normalize config validate | cpout
-mf normalize config schema | cpout
+mf normalize config show
+mf normalize config validate
+mf normalize config schema
 ```
 
 These commands use the locally installed managed normalization Engine. Schema-based operations need a build with the runtime schema capability. `validate` checks the complete TOML through the production Rust runtime loader. The schema explorer describes the current Engine build and shows whether settings are effective in the current configuration. See [what validation checks](#11-validation-and-safe-modification).
@@ -23,17 +23,17 @@ These commands use the locally installed managed normalization Engine. Schema-ba
 ### Inspect individual settings
 
 ```bash
-mf normalize config get resources.workers | cpout
-mf normalize config show --section resources | cpout
-mf normalize config show --all | cpout
-mf normalize config schema --field reconciliation.depth.overlap_policy | cpout
+mf normalize config get resources.workers
+mf normalize config show --section resources
+mf normalize config show --all
+mf normalize config schema --field reconciliation.depth.overlap_policy
 ```
 
 Use a dotted TOML leaf path with `get`, `set`, `unset`, or `schema --field`. Use a canonical table name with `show --section`, including nested sections such as `resources.parquet`, `integrity_policy`, and `reconciliation.depth`. The compact overview groups related settings for readability. Detailed views separate the configured value, the Engine-resolved value, and the default. An inactive value can still be present in the file and must still pass the loader's checks.
 
 For automation, use global `mf --json normalize config …`. Output contains native numbers and booleans and a versioned result object.
 
-For a read-only report on older managed builds that expose runtime settings but lack the schema interface, use `mf engine runtime normalize | cpout`. See [Engine runtime commands](../cli/engine.md) and the [normalization CLI syntax](../cli/normalize.md#engine-runtime-configuration).
+For a read-only report on older managed builds that expose runtime settings but lack the schema interface, use `mf engine runtime normalize`. See [Engine runtime commands](../cli/engine.md) and the [normalization CLI syntax](../cli/normalize.md#engine-runtime-configuration).
 
 ## Configuration file and resolution
 
@@ -256,10 +256,10 @@ If Forge reports that the managed Engine is absent, invalid or too old for runti
 ### Preview and apply
 
 ```bash
-mf normalize config set resources.workers 12 | cpout
-mf normalize config set resources.workers 12 --apply | cpout
-mf normalize config set resources.memory_budget_bytes 48GiB | cpout
-mf normalize config unset integrity_policy.parse_failure.max_count | cpout
+mf normalize config set resources.workers 12
+mf normalize config set resources.workers 12 --apply
+mf normalize config set resources.memory_budget_bytes 48GiB
+mf normalize config unset integrity_policy.parse_failure.max_count
 ```
 
 `set` and `unset` preview by default. `--apply` rechecks the source file and validates the complete candidate again with Rust before atomic replacement. Forge checks the original file identity, contents and parent directory before saving. The edit round-trips TOML so unrelated settings and comments are preserved. `unset` removes only optional leaf settings. An omitted setting uses its Rust default when it has one. Otherwise the setting is absent.
@@ -416,7 +416,7 @@ The linked tables are the authoritative field entries. Shared leaves are defined
 
 Compatibility for retained `general.toml` is separate. The Rust loader accepts legacy `merge.partitions_per_worker` (`usize`, default 4) and `merge.compression_level` (`i32`, default 3) only under that filename. Normalization discards these values. See [merge runtime](../runtime.md#merge-and-conversion-runtime) for the operation that uses them.
 
-Rust remains the configuration authority. See the [runtime loader and schema](https://github.com/flowdrivenml/marketforge/tree/main/engine/src/shared/historical), [normalization execution](https://github.com/flowdrivenml/marketforge/tree/main/engine/src/lab/normalize), and [Forge runtime resolution](https://github.com/flowdrivenml/marketforge/blob/main/forge/historical/engine/runtime.py).
+Rust remains the configuration authority. See the [runtime loader and schema](https://github.com/flowdrivenml/finthesis/tree/main/engine/src/shared/historical), [normalization execution](https://github.com/flowdrivenml/finthesis/tree/main/engine/src/lab/normalize), and [Forge runtime resolution](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/runtime.py).
 
 ## Settings Explorer field targets
 

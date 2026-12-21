@@ -1,0 +1,110 @@
+import { readFileSync } from "node:fs";
+import { Children, isValidElement, type ReactNode } from "react";
+import * as runtime from "react/jsx-runtime";
+import { evaluate } from "@mdx-js/mdx";
+import defaults from "fumadocs-ui/mdx";
+import type { MDXComponents } from "mdx/types";
+import type { TOCItemType } from "fumadocs-core/toc";
+import type { Root } from "hast";
+import { toString } from "hast-util-to-string";
+import { visit } from "unist-util-visit";
+import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import Link from "next/link";
+import { resolveLink } from "@/lib/source";
+import { diagrams } from "./diagrams/definitions";
+import { Graph } from "./diagrams/graph";
+import { Specialized } from "./diagrams/specialized";
+
+function Diagram({ name }: { name: string }) {
+  if (!Object.hasOwn(diagrams, name)) throw Error("Unknown diagram " + name);
+  return <Graph diagram={diagrams[name as keyof typeof diagrams]} />;
+}
+
+function Pre({ children }: { children?: ReactNode }) {
+  const child = Children.toArray(children)[0];
+  if (isValidElement<{ className?: string; children: string }>(child)) {
+    const { className, children: text } = child.props;
+    if (className === "language-flow") return <Diagram name={text.trim()} />;
+    if (className === "language-mermaid")
+      return <Specialized definition={text} />;
+  }
+  return <defaults.pre>{children}</defaults.pre>;
+}
+
+// Compile trusted repository sources during static generation. Keep .md in
+// CommonMark mode so literal braces and schema placeholders remain data.
+export async function renderPage(file: string) {
+  const toc: TOCItemType[] = [];
+  const used = new Set<string>();
+  function headings() {
+    return (tree: Root) => {
+      visit(tree, "raw", (node, index, parent) => {
+        if (parent === undefined || index === undefined) return;
+        // Markdown field anchors can occur inline in GFM cells or in blocks.
+        const ids = [...node.value.matchAll(/<a id="([^"]+)">/g)];
+        parent.children.splice(
+          index,
+          1,
+          ...ids.map(([, id]) => ({
+            type: "element" as const,
+            tagName: "a",
+            properties: { id },
+            children: [],
+          })),
+        );
+        if (
+          !ids.length &&
+          node.value !== "</a>" &&
+          !node.value.startsWith("<!--")
+        )
+          parent.children.splice(index, 0, { type: "text", value: node.value });
+        return index + ids.length;
+      });
+      visit(tree, "element", (node) => {
+        if (!/^h[1-6]$/.test(node.tagName) || node.properties.id) return;
+        const title = toString(node);
+        const stem = title
+          .normalize("NFKD")
+          .toLowerCase()
+          .replace(/[^a-z0-9_\s-]/g, "")
+          .trim()
+          .replace(/[\s-]+/g, "-");
+        let id = stem;
+        for (let n = 1; used.has(id); n++) id = stem + "_" + n;
+        used.add(id);
+        node.properties.id = id;
+        const depth = Number(node.tagName[1]);
+        if (depth === 2 || depth === 3)
+          toc.push({ title, url: "#" + id, depth });
+      });
+    };
+  }
+  const { default: Content } = await evaluate(
+    readFileSync("content/" + file, "utf8"),
+    {
+      ...runtime,
+      format: file.endsWith(".md") ? "md" : "mdx",
+      remarkPlugins: [remarkGfm, remarkMath],
+      rehypePlugins: [headings, rehypeKatex],
+    },
+  );
+  const components: MDXComponents = {
+    ...defaults,
+    Diagram,
+    pre: Pre,
+    img: ({ src, ...props }) => (
+      <img {...props} src={resolveLink(file, String(src))} />
+    ),
+    a: ({ href, ...props }) => {
+      const url = resolveLink(file, href ?? "");
+      if (url.startsWith("/finthesis/"))
+        return <a {...props} href={url} download />;
+      if (url.startsWith("/"))
+        return <Link {...props} href={url} prefetch={false} />;
+      return <a {...props} href={href} />;
+    },
+  };
+  return { toc, body: <Content components={components} /> };
+}

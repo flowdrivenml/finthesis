@@ -1,6 +1,6 @@
 # Workflows
 
-Start with the outcome you need. For the objects and guarantees shared by these workflows, see [MarketForge concepts](../concepts/index.md). The [Bybit quick start](../getting-started/quickstart.md) shows how to run the complete historical pipeline and inspect the merged publication.
+Start with the outcome you need. For the objects and guarantees shared by these workflows, see [FinThesis concepts](../concepts/index.md). The [Bybit quick start](../getting-started/quickstart.md) shows how to run the complete historical pipeline and inspect the merged publication.
 
 | Task | Guide |
 | --- | --- |
@@ -17,7 +17,5 @@ Start with the outcome you need. For the objects and guarantees shared by these 
 | Inspect file contents, coverage, or lineage | [CLI dataset inspection](inspection/datasets.md) and [Python notebooks](../research/notebooks.md) |
 | Inspect execution results and retained evidence | [Runs](inspection/runs.md) |
 | Browse or launch operations interactively | [Forge workspace](forge-tui.md) |
-| Initialize Live from committed files and a loopback feed | [Offline Live startup](offline-live.md) |
-| Exercise startup failure and rollback locally | [Rehearse a Linux release](rehearsal.md) |
 
 For an interrupted run or environment problem, go to [troubleshooting and recovery](../maintenance/index.md). For exact fields and output contracts, use the [reference](../reference/index.md).

@@ -5,11 +5,11 @@
 ## Quick start
 
 ```bash
-mf merge config show | cpout
-mf merge config show --section resources | cpout
-mf merge config get resources.workers | cpout
-mf merge config schema --field resources.memory_limit_mb | cpout
-mf merge config validate | cpout
+mf merge config show
+mf merge config show --section resources
+mf merge config get resources.workers
+mf merge config schema --field resources.memory_limit_mb
+mf merge config validate
 ```
 
 Use `show --all` for every field and `schema` for the whole installed Rust schema. Detailed views distinguish configured values, loader defaults and effective values for the **base runtime**. These commands use local files and the managed Engine. See the [CLI reference](../cli/merge.md#engine-runtime-configuration) for all flags and global JSON.
@@ -67,13 +67,13 @@ The causal path builds one forward logical timeline and uses contiguous sequence
 ## Preview, apply, and edit
 
 ```bash
-mf merge config set resources.workers 2 | cpout
-mf merge config set resources.workers 2 --apply | cpout
-mf merge config set resources.memory_limit_mb 4GiB | cpout
-mf merge config unset resources.max_open_files | cpout
-mf merge config unset resources.max_open_files --apply | cpout
+mf merge config set resources.workers 2
+mf merge config set resources.workers 2 --apply
+mf merge config set resources.memory_limit_mb 4GiB
+mf merge config unset resources.max_open_files
+mf merge config unset resources.max_open_files --apply
 mf merge config edit
-mf merge config validate | cpout
+mf merge config validate
 ```
 
 `set` and `unset` preview by default. Bare size values mean whole MiB for merge size fields. Case-sensitive `KiB`, `MiB`, `GiB`, and `TiB` are accepted when they convert exactly to whole MiB, including exact fractions such as `1.5GiB`. The TOML stores integers. Unset only optional leaves. Unsetting the partition multiplier removes its now-empty table.
@@ -87,10 +87,10 @@ An example of candidate rejection is a file target below the row-group target. R
 ## Managed Engine troubleshooting
 
 ```bash
-mf engine status | cpout
-mf engine build merge | cpout
-mf merge config schema | cpout
-mf merge config validate | cpout
+mf engine status
+mf engine build merge
+mf merge config schema
+mf merge config validate
 ```
 
 Use the [managed build](../cli/engine.md) from the Forge workspace. It installs the executable and updates the managed binary inventory under `.bin/`. A Cargo build in another output directory leaves that inventory unchanged.

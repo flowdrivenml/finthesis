@@ -32,10 +32,9 @@ expands the findings that need attention.
 | Area | What Doctor checks |
 | --- | --- |
 | Environment | Supported Python, workspace root, and application TOML parsed with the Forge settings schema. Omitted configuration uses built-in defaults. |
-| Database | PostgreSQL connection, expected database name and Forge UUID/purpose, registry metadata, required schemas (`forge_meta`, `catalog`, `historical`, `ranking`, `workshop_conformance`, `workshop_benchmarking` and `workshop_registry`), migration checksum history, and pending migrations. The inspection uses a read-only transaction with a 10-second connection timeout and 5-second statement and lock timeouts. |
+| Database | SQLite file selection, registry UUID and purpose, required schema objects, migration checksums and pending migrations. |
 | Rust Engines | Managed normalize, merge and convert binaries, installation checksums, and recorded smoke-test evidence when available. Doctor uses the installation inventory without launching a binary. |
 | Storage | Resolved data root, directory and mount access, and filesystem capacity. A missing directory can report capacity from its nearest existing parent while writability remains unverified. Less than 1 GiB free is a warning. |
-| PostgreSQL Tools | `pg_dump` and `pg_restore` on PATH. Missing tools warn about backup and recovery. |
 
 A green **✓** indicates a passed check. Yellow **!** indicates a warning, red
 **✗** indicates a failed check, and **?** indicates an unknown result. Dependent
@@ -54,21 +53,21 @@ Invalid CLI usage exits 2. The default environment is production. Use
 `--testing` to inspect the testing registry explicitly.
 
 ```bash
-mf doctor | cpout
-mf doctor --testing | cpout
-mf --json doctor | cpout
-mf --json doctor --testing | cpout
+mf doctor
+mf doctor --testing
+mf --json doctor
+mf --json doctor --testing
 ```
 
 JSON retains `checked_at`, Python and database fields, migration lists,
-storage observations, PostgreSQL tool availability, and the Engine inventory.
+storage observations and the Engine inventory.
 It adds `environment`, `project_root`, `readiness`, `summary`, and the
 individual `checks` with stable IDs and status values. Unavailable storage
 observations use null. Use the individual database checks to interpret an
 empty migration list when inspection was blocked.
 
 Review [Forge application settings](../configuration/application.md),
-[database prerequisites](../../getting-started/installation.md#postgresql-credentials),
+[database prerequisites](../../getting-started/installation.md#select-a-sqlite-registry),
 and [managed Engine setup](engine.md) as directed by the report.
 
 ### `mf config show`
@@ -129,7 +128,7 @@ Status reports missing schemas even when migration history is current. The succe
 
 You do not have to use the default application configuration path.
 
-MarketForge supports selecting a configuration file explicitly through the global `--config` option.
+FinThesis supports selecting a configuration file explicitly through the global `--config` option.
 
 For example:
 
@@ -155,7 +154,7 @@ For example:
 - A workstation with a larger local storage directory.
 - A separate research environment with different HTTP limits.
 
-Instead of repeatedly editing one file, you can keep separate application configurations and select the appropriate one when invoking MarketForge.
+Instead of repeatedly editing one file, you can keep separate application configurations and select the appropriate one when invoking FinThesis.
 
 ### JSON output
 
@@ -167,7 +166,7 @@ mf --config ./workspace-settings.toml --json config show
 
 The result includes the selected public settings and their resolved paths.
 
-Sensitive database credentials are not included.
+The SQLite registry is selected by project root and environment. The settings file contains no database login.
 
 ### Application settings are not acquisition recipes
 
@@ -201,37 +200,11 @@ These are two different configuration responsibilities.
 
 ## Database
 
-Database-backed commands require a valid PostgreSQL connection.
+<a id="database-credentials"></a>
 
-MarketForge keeps database credentials separate from its public application configuration.
+### Registry files
 
-This means you should not put PostgreSQL passwords into:
-
-```text
-data/.config/forge/marketforge.toml
-```
-
-### Database credentials
-
-Production is the default and uses `PRODUCTION_DATABASE_KEY`. Pass
-`--testing` for `TEST_DATABASE_KEY`, or `--production` for explicit production
-selection. The two flags are mutually exclusive.
-
-MarketForge resolves this setting from the environment or the project's supported credentials file:
-
-```text
-.secrets/postgres.env
-```
-
-The credential loader checks for a nonempty environment value first.
-
-If that is unavailable, it can read the corresponding value from the credentials file.
-
-If neither supplies a usable value, the command reports a configuration error.
-
-The testing and production connection settings are separate.
-
-MarketForge does not silently replace a missing testing connection with the production database.
+Forge opens the SQLite registry under `data/database/` in the selected workspace. Production uses `marketforge.sqlite3`. Testing uses `marketforge_test.sqlite3`. Neither requires a password. Check the [file selection rules](../../getting-started/installation.md#select-a-sqlite-registry) before applying changes.
 
 ### Database identity protection
 
@@ -241,13 +214,9 @@ The current testing database is expected to be named:
 marketforge_test
 ```
 
-MarketForge also checks the recorded database identity when accessing the testing registry.
+FinThesis also checks the recorded database identity when accessing the testing registry.
 
 This protects against accidentally using a database that does not belong to the expected testing environment.
-
-For complete credential setup, see [PostgreSQL credentials](../../getting-started/installation.md#postgresql-credentials).
-
----
 
 ## Check the Database Status
 
@@ -259,7 +228,7 @@ Use:
 mf database status --testing
 ```
 
-MarketForge connects to the configured testing database and inspects its current state.
+FinThesis connects to the configured testing database and inspects its current state.
 
 ### What does the status command check?
 
@@ -267,8 +236,8 @@ The result includes information such as:
 
 | Information | Meaning |
 |---|---|
-| Database name | The PostgreSQL database being inspected. |
-| Database identity | The recorded MarketForge database identifier. |
+| Database name | The SQLite database being inspected. |
+| Database identity | The recorded FinThesis database identifier. |
 | Purpose | Whether the database has the expected testing identity. |
 | Initialization state | Whether the required application metadata exists. |
 | Applied migrations | Database schema updates already recorded as applied. |
@@ -288,7 +257,7 @@ This makes it the appropriate command when you want to understand the database s
 
 Pending migrations mean the database has not yet received all the schema updates required by the current application code.
 
-For example, a newer MarketForge version may introduce additional tables or columns.
+For example, a newer FinThesis version may introduce additional tables or columns.
 
 The database must be updated before features depending on those changes can work correctly.
 
@@ -298,7 +267,7 @@ Review the pending versions, then use `mf database migrate --production` or `mf 
 
 ## Update the Database Schema
 
-As MarketForge evolves, its database structure may change.
+As FinThesis evolves, its database structure may change.
 
 For example, a new feature may require a table for dataset lineage or additional information about historical instrument specifications.
 
@@ -308,11 +277,11 @@ These changes are introduced through **database migrations**.
 
 A migration is a controlled update to the database structure.
 
-Instead of requiring users to manually create or modify tables, MarketForge provides migration scripts that are applied in the correct order.
+Instead of requiring users to manually create or modify tables, FinThesis provides migration scripts that are applied in the correct order.
 
 The database records which migrations have already been applied.
 
-This allows MarketForge to identify which updates are still needed.
+This allows FinThesis to identify which updates are still needed.
 
 ### Apply pending migrations
 
@@ -322,7 +291,7 @@ Run:
 mf database migrate --testing
 ```
 
-MarketForge checks the existing migration history and applies the required pending core migrations.
+FinThesis checks the existing migration history and applies the required pending core migrations.
 
 The migration process uses database locking and a transaction to protect the schema update.
 
@@ -334,11 +303,11 @@ Suppose a migration was applied previously.
 
 Later, someone changes the original migration file.
 
-If MarketForge silently accepted the modified file as the same migration, the recorded database history might no longer match the source code.
+If FinThesis silently accepted the modified file as the same migration, the recorded database history might no longer match the source code.
 
 Checksums help detect this kind of inconsistency.
 
-MarketForge checks the migration history before proceeding.
+FinThesis checks the migration history before proceeding.
 
 This helps ensure that the database structure is consistent with the expected migration sequence.
 
@@ -361,7 +330,7 @@ Confirm that there are no pending migrations.
 You can also use:
 
 ```bash
-mf doctor --testing | cpout
+mf doctor --testing
 ```
 
 to inspect additional environment requirements.
@@ -370,7 +339,7 @@ to inspect additional environment requirements.
 
 Run migrations when:
 
-- Setting up the MarketForge database for the first time.
+- Setting up the FinThesis database for the first time.
 - Updating to a version that introduces schema changes.
 - A command reports missing or outdated database structures.
 - You need to confirm that the registry matches the current code.
@@ -385,7 +354,7 @@ For ordinary database preparation, migrations are sufficient.
 
 ## What does initialization do?
 
-MarketForge provides a command that performs several setup and market-information tasks together:
+FinThesis provides a command that performs several setup and market-information tasks together:
 
 ```bash
 mf init --testing
@@ -393,15 +362,17 @@ mf init --testing
 
 This is more than a database initialization command.
 
-### Why does MarketForge collect market information?
+<a id="why-does-marketforge-collect-market-information"></a>
+
+### Why does FinThesis collect market information?
 
 Suppose you want to work with historical BTCUSDT perpetual data from Bybit.
 
-MarketForge needs information about the instrument, including its market identity and economic specifications.
+FinThesis needs information about the instrument, including its market identity and economic specifications.
 
 Supported exchanges provide current instrument information through their APIs.
 
-MarketForge can collect this information and store it in its catalogue.
+FinThesis can collect this information and store it in its catalogue.
 
 It also maintains additional evidence used to prepare historical normalization jobs.
 
@@ -467,7 +438,7 @@ Initialization involves several independent operations.
 
 For example, database migrations may succeed while a later exchange metadata request fails.
 
-MarketForge can retain successfully completed work even when the overall initialization result is incomplete.
+FinThesis can retain successfully completed work even when the overall initialization result is incomplete.
 
 ### A failed stage does not undo everything
 
@@ -537,7 +508,7 @@ Restoring a database is potentially destructive.
 
 A careless restore could overwrite existing registry information or cause a database to refer to the wrong filesystem artifacts.
 
-MarketForge therefore restricts the current restore workflow to a **new, explicitly disposable testing database**.
+FinThesis therefore restricts the current restore workflow to a **new, explicitly disposable testing database**.
 
 It does not overwrite your existing testing database.
 
@@ -566,7 +537,7 @@ A restored copy might use a different name:
 marketforge_restore_a1b2c3d4
 ```
 
-These are separate PostgreSQL databases.
+These are separate SQLite databases.
 
 The restore command requires the destination to be new.
 
@@ -576,19 +547,19 @@ It refuses to overwrite an existing destination.
 
 ## What Happens During Restoration?
 
-MarketForge checks the supplied backup before restoring it.
+FinThesis checks the supplied backup before restoring it.
 
 The workflow includes several important safeguards.
 
 ### Verify the backup
 
-MarketForge checks that the backup is complete and that the expected backup files and configuration checksums are valid.
+FinThesis checks that the backup is complete and that the expected backup files and configuration checksums are valid.
 
 A damaged or incomplete backup is not treated as a valid restore source.
 
 ### Check the destination
 
-MarketForge requires a fresh destination database.
+FinThesis requires a fresh destination database.
 
 If the destination already exists, the operation refuses to overwrite it.
 
@@ -596,13 +567,11 @@ This protects existing databases from accidental replacement.
 
 ### Restore the registry
 
-MarketForge creates the disposable destination and restores the registry data using PostgreSQL restore functionality.
-
-The registry restoration is performed within the supported restore transaction.
+Forge stages a verified SQLite snapshot beside the selected testing registry, checks the source identity and publishes the disposable copy without overwriting an existing file. See [backup and recovery](../../maintenance/database.md).
 
 ### Establish a new database identity
 
-After restoration, MarketForge checks the restored testing identity and assigns a fresh database UUID.
+After restoration, FinThesis checks the restored testing identity and assigns a fresh database UUID.
 
 This allows the restored database to be distinguished from the original source database.
 
@@ -655,7 +624,7 @@ Not every maintenance command performs the same type of work.
 
 The table describes the main external-service and state-changing behavior of these commands.
 
-For example, `init` may contact supported providers for metadata collection, while `database migrate` operates on PostgreSQL without performing exchange discovery.
+For example, `init` may contact supported providers for metadata collection, while `database migrate` operates on SQLite without performing exchange discovery.
 
 Similarly, `database backup` does not change the source registry but creates real files on disk.
 
@@ -689,21 +658,11 @@ Do not include credentials or private database connection strings in published l
 
 ## Common Configuration and Maintenance Problems
 
-### The application cannot find PostgreSQL credentials
+<a id="the-application-cannot-find-postgresql-credentials"></a>
 
-**Possible cause:** The required testing database URL is missing or empty.
+### The registry is uninitialized
 
-Check that the supported testing credential key is configured:
-
-```text
-TEST_DATABASE_KEY
-```
-
-Review the environment and the project's private credentials file.
-
-Do not paste the connection string into public issue reports or documentation.
-
-See [PostgreSQL credentials](../../getting-started/installation.md#postgresql-credentials).
+Confirm the project root and environment. Inspect file access and run `mf database status --testing` for the testing file. Only initialize it with `mf database migrate --testing` after confirming the destination. A fresh registry cannot reconstruct registrations from a different workspace.
 
 ### The testing database identity is rejected
 
@@ -715,7 +674,7 @@ Inspect:
 mf database status --testing
 ```
 
-Confirm that the configured connection points to the intended testing database.
+Confirm that the selected file belongs to the intended testing database.
 
 Do not bypass the identity check by modifying database metadata manually.
 
@@ -741,7 +700,7 @@ mf database status --testing
 
 Inspect the reported migration error.
 
-MarketForge validates migration names and checksums.
+FinThesis validates migration names and checksums.
 
 Do not rewrite previously applied migration files or remove migration-history records merely to make the command succeed.
 
@@ -761,13 +720,7 @@ Check the filesystem permissions and available space.
 
 If necessary, configure an appropriate data root.
 
-### Doctor reports missing PostgreSQL tools
-
-**Possible cause:** `pg_dump` or `pg_restore` is not available in the environment.
-
-These tools are required for the corresponding backup and restore operations.
-
-Install the appropriate PostgreSQL client utilities for your environment and rerun Doctor.
+<a id="doctor-reports-missing-postgresql-tools"></a>
 
 ### Initialization cannot contact an exchange
 
@@ -811,7 +764,7 @@ Do not overwrite an existing backup without first reviewing and preserving it.
 
 **Possible cause:** The backup process was interrupted or failed.
 
-Do not assume that the presence of `registry.dump` alone means the backup is valid.
+Do not assume that the presence of `registry.sqlite3` alone means the backup is valid.
 
 Review the completion result and manifest.
 

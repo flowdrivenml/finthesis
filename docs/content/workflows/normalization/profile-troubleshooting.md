@@ -3,14 +3,14 @@
 Use the [authoring guide](author-profile.md) for draft creation, Rust validation, installation, and the sample check. Start here when the compiler rejects a definition or a known raw value differs from the emitted record.
 
 ```bash
-mf engine status | cpout
-mf normalize profiles list --exchange binance --type trades | cpout
-mf normalize profiles validate binance.spot.spot.trades | cpout
+mf engine status
+mf normalize profiles list --exchange binance --type trades
+mf normalize profiles validate binance.spot.spot.trades
 ```
 
 To inspect an installed file in read-only Neovim, run
 `mf normalize profiles inspect binance.spot.spot.trades`. To inspect only its text,
-use `mf normalize profiles show binance.spot.spot.trades | cpout`.
+use `mf normalize profiles show binance.spot.spot.trades`.
 Use the [CLI reference](../../reference/cli/normalize.md#profile-commands) for the full syntax.
 
 <a id="mapping-and-input-diagnostics"></a>

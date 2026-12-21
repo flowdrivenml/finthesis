@@ -134,7 +134,7 @@ Volume prefers reported quantity in the correct base unit, including zero. Contr
 
 ## Historical metadata inference
 
-MarketForge works with historical financial data.
+FinThesis works with historical financial data.
 
 However, exchanges do not always provide a complete historical catalogue of every instrument and its specifications.
 
@@ -146,7 +146,7 @@ However, the exchange's current API might no longer provide all the correspondin
 
 ### Why is this a problem?
 
-To normalize the trades correctly, MarketForge needs to know the contract's economic properties.
+To normalize the trades correctly, FinThesis needs to know the contract's economic properties.
 
 For example:
 
@@ -168,7 +168,7 @@ cannot be safely interpreted.
 
 ### What if historical specifications are missing?
 
-MarketForge supports a controlled metadata-enrichment policy.
+FinThesis supports a controlled metadata-enrichment policy.
 
 It can use retained catalogue information and compatible reference-contract evidence to establish operationally applicable metadata.
 
@@ -180,7 +180,7 @@ A metadata value inferred from a related instrument may be operationally useful.
 
 However, it is not necessarily independently verified as historically correct.
 
-**MarketForge distinguishes operational inference from verified historical authority.**
+**FinThesis distinguishes operational inference from verified historical authority.**
 
 ---
 
@@ -252,7 +252,7 @@ One successful metadata stage does not automatically mean every historical archi
 
 ## The Historical Inference Policy
 
-MarketForge currently uses a named historical metadata inference policy:
+FinThesis currently uses a named historical metadata inference policy:
 
 ```text
 catalogue-btc-reference-v1
@@ -266,7 +266,7 @@ Inference rules should be explicit and traceable.
 
 For example, a future change to the inference algorithm should not silently redefine the meaning of earlier evidence.
 
-A named policy allows MarketForge to record which interpretation rules were used.
+A named policy allows FinThesis to record which interpretation rules were used.
 
 ### Evidence precedence
 
@@ -291,7 +291,7 @@ No.
 
 Conflicting explicit declarations block preparation.
 
-MarketForge does not resolve those conflicts by silently falling back to inferred values.
+FinThesis does not resolve those conflicts by silently falling back to inferred values.
 
 ### Why?
 
@@ -332,7 +332,7 @@ Market category
 Settlement asset
 ```
 
-When the required compatibility conditions are satisfied, MarketForge can use a reference contract to fill missing shared specification information.
+When the required compatibility conditions are satisfied, FinThesis can use a reference contract to fill missing shared specification information.
 
 ### Does this mean every BTC contract is identical?
 
@@ -399,7 +399,7 @@ However, the actual inheritance depends on the available source evidence and com
 
 ### What cannot be invented?
 
-MarketForge preserves instrument-specific information.
+FinThesis preserves instrument-specific information.
 
 For example:
 
@@ -430,7 +430,7 @@ Conflicts must be reported and resolved through the supported evidence system.
 
 ## Operational Inference vs. Historical Verification
 
-MarketForge distinguishes several kinds of specification evidence.
+FinThesis distinguishes several kinds of specification evidence.
 
 Two important inference methods are:
 
@@ -486,7 +486,7 @@ They should not be presented as independent historical verification.
 
 Historical normalization requires specifications applicable to the processed source interval.
 
-When MarketForge creates operational inference evidence, it records the assumed applicability interval.
+When FinThesis creates operational inference evidence, it records the assumed applicability interval.
 
 ### What does the interval represent?
 
@@ -558,7 +558,7 @@ Fingerprints identify the relevant source evidence and interpretation.
 
 For example, unchanged recollection of the same evidence can reuse the corresponding immutable revision.
 
-If the source metadata or applicability changes, MarketForge can append a new revision.
+If the source metadata or applicability changes, FinThesis can append a new revision.
 
 ### Does updating current metadata overwrite historical evidence?
 
@@ -566,7 +566,7 @@ Not automatically.
 
 The historical evidence store is append-oriented and preserves immutable revisions.
 
-This allows MarketForge to retain the history of the information used for previous processing decisions.
+This allows FinThesis to retain the history of the information used for previous processing decisions.
 
 ### Does a new revision silently replace an explicit declaration?
 
@@ -606,7 +606,7 @@ BTC-USD
 
 This does not identify every concrete contract represented inside the file.
 
-MarketForge needs additional source-native identity evidence.
+FinThesis needs additional source-native identity evidence.
 
 ### What does family membership mean?
 
@@ -636,7 +636,7 @@ Therefore, the current family population is not automatically a complete histori
 
 ## Catalogue vs. Archive-Derived Family Membership
 
-MarketForge retains different sources of family membership evidence.
+FinThesis retains different sources of family membership evidence.
 
 ### Catalogue membership
 
@@ -670,7 +670,9 @@ The current catalogue does not automatically prove that Contract A never existed
 
 Likewise, discovering Contract A in an archive does not establish that every historical contract has been discovered.
 
-### Does MarketForge merge the two into one complete authority?
+<a id="does-marketforge-merge-the-two-into-one-complete-authority"></a>
+
+### Does FinThesis merge the two into one complete authority?
 
 It retains the relevant evidence and identity mappings under the supported policy.
 
@@ -684,13 +686,13 @@ OKX provides an important example of family-based historical data.
 
 ### Perpetual archives
 
-For supported OKX perpetual archives, MarketForge uses the relevant source-native instrument identity.
+For supported OKX perpetual archives, FinThesis uses the relevant source-native instrument identity.
 
 ### Dated futures
 
 Dated-futures archive bundles may contain several concrete contracts.
 
-MarketForge can perform bounded identity discovery using the production Rust Engine.
+FinThesis can perform bounded identity discovery using the production Rust Engine.
 
 ### Why use Rust for discovery?
 
@@ -735,7 +737,7 @@ This provides additional historical identity evidence for normalization preparat
 
 Archive identity discovery can be expensive.
 
-MarketForge therefore caches supported discovery results.
+FinThesis therefore caches supported discovery results.
 
 ### What identifies a cached result?
 
@@ -804,7 +806,9 @@ For example:
 
 These properties distinguish individual option contracts.
 
-### Why can't MarketForge infer everything from the base asset?
+<a id="why-cant-marketforge-infer-everything-from-the-base-asset"></a>
+
+### Why can't FinThesis infer everything from the base asset?
 
 Because one underlying can have many options.
 
@@ -841,7 +845,7 @@ For example, the separate historical acquisition subsystem supports relevant Byb
 
 These are different capabilities.
 
-**Being able to obtain an options archive does not mean MarketForge can already normalize its contents.**
+**Being able to obtain an options archive does not mean FinThesis can already normalize its contents.**
 
 ### What happens when required options support is missing?
 
@@ -857,11 +861,11 @@ They do not invent missing instrument identity or Engine support.
 
 The historical metadata system uses immutable evidence records.
 
-The relevant database support was introduced through migration 0014.
+The SQLite baseline defines the registry tables for historical evidence.
 
 ### Why retain evidence separately?
 
-MarketForge needs to distinguish:
+FinThesis needs to distinguish:
 
 - Current catalogue observations.
 - Explicit historical declarations.
