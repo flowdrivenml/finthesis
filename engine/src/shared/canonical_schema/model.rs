@@ -211,6 +211,19 @@ pub enum FieldKind {
 }
 
 impl FieldKind {
+    /// Whether a source multiplier can scale this type exactly.
+    pub fn supports_multiplier(&self) -> bool {
+        matches!(
+            self,
+            Self::Decimal128 { .. }
+                | Self::Decimal256 { .. }
+                | Self::Int8
+                | Self::Int16
+                | Self::Int32
+                | Self::Int64
+        )
+    }
+
     pub fn type_name(&self) -> String {
         match self {
             Self::Boolean => "bool".to_owned(),
@@ -838,26 +851,24 @@ fn parse_kind(
             "values are only valid for enum and string fields",
         ));
     }
-    if let FieldKind::String = kind {
-        if let Some(values) = &definition.values {
-            let mut seen = std::collections::BTreeSet::new();
-            if values.is_empty() || values.len() > MAX_ENUM_VALUES {
+    if let (FieldKind::String, Some(values)) = (&kind, &definition.values) {
+        let mut seen = std::collections::BTreeSet::new();
+        if values.is_empty() || values.len() > MAX_ENUM_VALUES {
+            issues.push(SchemaIssue::new(
+                "invalid_enum",
+                Some(name),
+                format!("values must contain between 1 and {MAX_ENUM_VALUES} entries"),
+            ));
+            return None;
+        }
+        for value in values {
+            if value.is_empty() || value.len() > 128 || !seen.insert(value.as_str()) {
                 issues.push(SchemaIssue::new(
                     "invalid_enum",
                     Some(name),
-                    format!("values must contain between 1 and {MAX_ENUM_VALUES} entries"),
+                    "allowed string values must be unique non-empty strings of at most 128 characters",
                 ));
                 return None;
-            }
-            for value in values {
-                if value.is_empty() || value.len() > 128 || !seen.insert(value.as_str()) {
-                    issues.push(SchemaIssue::new(
-                        "invalid_enum",
-                        Some(name),
-                        "allowed string values must be unique non-empty strings of at most 128 characters",
-                    ));
-                    return None;
-                }
             }
         }
     }
@@ -1050,12 +1061,12 @@ impl CanonicalField {
         if let Some(minimum) = &self.minimum
             && compare_scalars(value, minimum).is_some_and(|order| order.is_lt())
         {
-            return Err(format!("value is below the declared minimum"));
+            return Err("value is below the declared minimum".to_owned());
         }
         if let Some(maximum) = &self.maximum
             && compare_scalars(value, maximum).is_some_and(|order| order.is_gt())
         {
-            return Err(format!("value exceeds the declared maximum"));
+            return Err("value exceeds the declared maximum".to_owned());
         }
         if self.positive && !is_strictly_positive(value) {
             return Err("value must be greater than zero".to_owned());
