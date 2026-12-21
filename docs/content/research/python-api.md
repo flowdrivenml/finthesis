@@ -12,20 +12,25 @@ notebook metadata explicitly. Opening reads the validated configuration
 without executing cells, creating directories or connecting to a registry.
 It works without the scientific packages.
 
-To try the [project notebook](../examples/notebooks/research_project.ipynb),
-use a disposable checkout with the [Lab environment](getting-started.md).
-Run `ft research init liquidity` at its root. With a fresh, unused
-`example` directory name, prepare the synthetic publication from that root.
+[Create the liquidity project](getting-started.md#start-a-local-research-project), then find the [Quick Start publication](../workflows/inspection/datasets.md#open-the-quick-start-publication). Enter the directory containing the merged manifest. This example selects Bybit BTCUSDT trades from October 27 through October 29, 2026 UTC. For another publication, check the exact stream ID and adjust the interval.
 
 ```python
-from pathlib import Path
-from docs.content.examples.notebooks.dataset_fixtures import build
+from forge.lab import Research, StreamRequest
 
-build(Path("example"))
+project = Research.open("liquidity")
+path = input("Merged publication directory: ").strip()
+selection = StreamRequest(
+    stream_id="bybit.linear.perpetual.BTCUSDT.trades",
+    kind="trades",
+    start=1793059200000000000,
+    end=1793318400000000000,
+)
+rows = project.select(path, selection)
+preview = rows.head(10, columns=["event_timestamp_ns", "instrument_id"], input_rows=100_000)
+print(preview)
 ```
 
-Open the notebook and run its cells. The project keeps its UUID if moved
-within the research workspace. Inspect `project.directory`, `project.configuration`
+The project keeps its UUID if moved within `research/`. Inspect `project.directory`, `project.configuration`
 and `project.experiments` for the project path, settings and proposed
 experiment destination. The optional `data_root` configures `project.market`
 discovery. Relative input paths always start at the checkout root.
@@ -37,8 +42,7 @@ requires its `instrument_namespace`. A supplied `fingerprint` must match.
 Ambiguous streams, staging files and missing membership evidence fail.
 Use integer nanoseconds for inclusive `start` and exclusive `end`.
 The default clock is `event_timestamp_ns`. Choose `time_field="system_timestamp_ns"`
-for system time. In the example only the first trade falls inside the
-interval, even though the file also contains depth and a later trade.
+for system time. A bounded preview may miss trades later in the file.
 
 Dataset reads require the scientific packages. Inspect `rows.membership`,
 use `rows.head(10, columns=["instrument_id"])` for a bounded Polars preview,
@@ -106,8 +110,9 @@ print(inspect(project, run_id).changes)
   time. They cannot prove which bytes an earlier calculation used.
   Registered references are recorded without reconnecting.
 - `publish` stages copies and commits the whole directory exclusively at
-  `workspace/experiments/<project UUID>/runs/<run UUID>/`. This requires
-  a Linux filesystem and libc supporting `renameat2` with no replacement.
+  `research/.experiments/<project UUID>/runs/<run UUID>/`. This requires
+  exclusive directory rename (`renameat2` on Linux or `renameatx_np` on macOS)
+  and filesystem support.
   Retry with the same prepared request if the response is interrupted.
   An identical result returns the original creation metadata. A conflict
   or damaged destination fails without overwriting it.
@@ -340,3 +345,7 @@ A kind-specific Arrow read omits the other kind's nested payload by default. A l
 query = publication.query(data_type="depth", partition=partition_reference)
 display(query.explain(columns=["event_timestamp_ns"]))
 ```
+
+## Developer regression notebook
+
+The [project notebook](../examples/notebooks/research_project.ipynb) exercises project reads and snapshot publication against the [isolated test fixture](notebooks.md#developer-regression-files). Its test harness supplies a disposable checkout, a `liquidity` project and fixture files under `example/`.

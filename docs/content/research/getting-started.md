@@ -1,27 +1,48 @@
 # Getting started with Python
 
-Open the [Quick Start](../getting-started/quickstart.md) merge and preview the first matching trades. If you have no publication yet, use the same environment for the [synthetic notebook](notebooks.md#try-synthetic-data).
+Start with a project and read a few trades from a merged publication. Use the [Bybit Quick Start](../getting-started/quickstart.md) for the example below. If you already have data, substitute the exchange, symbol and publication directory from [Datasets](../workflows/inspection/datasets.md).
 
-The standard installation includes FinThesis Research. Studio offers [marimo](marimo.md) and [JupyterLab](notebooks.md). For a registered stream, [create a reviewed notebook in Studio](../workflows/studio.md). To start with a blank project instead, [create it from the CLI](#start-a-local-research-project).
+The standard installation includes FinThesis Research. In [Studio](../workflows/studio.md), create a project under **Projects**, choose a [Python environment](environments.md), and start a notebook from a [template](templates.md). For a registered stream, you can also start in **Datasets** and choose **Use in Research**. Review the stream and time window before creating the notebook.
 
-## Open a checkout notebook
+## Start a local research project
 
-The downloadable notebooks live outside individual research projects. To open them from a standard installation, start a separate Lab from the checkout root.
-
-```bash
-.install/runtime/bin/python -m jupyterlab
-```
-
-Choose the **FinThesis Research** kernel from this installation. A development installation uses `.install/dev/bin/python`. This checkout-wide server runs independently from Studio. Save and stop it in its own terminal.
-
-For a separate manual environment with uv, choose the Python 3 kernel from the Lab you launch here.
+You can also create a local project and a blank Jupyter notebook from the CLI. This step works offline without a registry connection or JupyterLab server.
 
 ```bash
-uv sync --project forge --locked --no-default-groups --group lab
-uv run --project forge --locked --no-default-groups --group lab jupyter lab
+ft research init liquidity
+ft research notebook liquidity exploration
+ft research list
+ft --json research show liquidity
 ```
 
-This creates or updates `forge/.venv` by default. Keep the environment separate from the managed installation.
+The project descriptor lives at `research/liquidity/project.toml`. CLI creation defaults to `notebooks/exploration.ipynb` inside the project. To create and open a [marimo](marimo.md) notebook instead, use the standard installation and a fresh name.
+
+```bash
+ft research notebook liquidity analysis --editor marimo
+ft research open liquidity --notebook analysis.py
+```
+
+Set `--project-root`
+before `research` to select another checkout. A data root override leaves
+project discovery unchanged. Use ASCII letters, digits, underscores and
+hyphens for names, starting with a letter or digit. UUIDs are reserved.
+Supply notebook names without the extension. Existing directories and
+notebooks are preserved on conflicts.
+
+Discovery checks direct children of `research/` with a version 1 descriptor. The `templates` directory is reserved.
+It leaves unmanaged directories alone and reports unreadable, invalid
+or unsupported entries alongside valid projects. Use the listed UUID in
+place of a project name if several projects share that name. Moving a
+directory within the research root preserves its identity. If a copy
+has the same UUID, move the extra directory outside the discovery root
+before continuing. For an independent project, initialize a new one and
+copy only the research materials into it.
+
+To open the Jupyter notebook, run `ft research open liquidity --notebook exploration.ipynb`. See [opening a project](notebooks.md#open-a-project) for how to start a managed Lab session. For a previous installation, check the [research migration guide](migration.md) before creating another project with the same name.
+
+## Preview a publication
+
+Run the following cells in JupyterLab. For marimo, use [the reviewed selection guide](marimo.md#run-a-bounded-analysis).
 
 In a notebook under the checkout, Forge finds the project root by searching upward. To work elsewhere, set `FINTHESIS_PROJECT_ROOT` or pass `MarketData(root=...)`. The default data root is `data` relative to the checkout. If your Forge workspace uses another storage root, pass it explicitly as `data_root`. A relative data root or path passed to `open()` resolves against the project root.
 
@@ -45,37 +66,24 @@ display(publication.query(data_type="trades").head(5, input_rows=100_000))
 
 The preview reads at most the requested input prefix and may return fewer than five matching rows. Continue with [Jupyter examples](notebooks.md), [dataset discovery](discovery.md), or [stream selection](streams.md).
 
-## Start a local research project
+## Open a checkout notebook
 
-To keep a question and its notebooks together, create a project from
-the checkout. These commands use the ordinary Forge environment and
-work without a database or Jupyter installation.
+The downloadable notebooks live outside individual research projects. To open them from a standard installation, start a separate Lab from the checkout root.
 
 ```bash
-ft research init liquidity
-ft research notebook liquidity exploration
-ft research list
-ft --json research show liquidity
+.install/runtime/bin/python -m jupyterlab
 ```
 
-Forge creates `workspace/research/liquidity/project.toml` and
-`notebooks/exploration.ipynb` inside the project. CLI automation defaults to Jupyter notebooks. For a native Python notebook use `ft research notebook liquidity analysis --editor marimo`. Set `--project-root`
-before `research` to select another checkout. A data root override leaves
-project discovery unchanged. Use ASCII letters, digits, underscores and
-hyphens for names, starting with a letter or digit. UUIDs are reserved.
-Supply notebook names without the extension. Existing directories and
-notebooks are preserved on conflicts.
+Choose the **FinThesis Research** kernel from this installation. A development installation uses `.install/dev/bin/python`. This checkout-wide server runs independently from Studio. Save and stop it in its own terminal.
 
-Discovery checks direct child directories with a version 1 descriptor.
-It leaves unmanaged directories alone and reports unreadable, invalid
-or unsupported entries alongside valid projects. Use the listed UUID in
-place of a project name if several projects share that name. Moving a
-directory within the research root preserves its identity. If a copy
-has the same UUID, move the extra directory outside the discovery root
-before continuing. For an independent project, initialize a new one and
-copy only the research materials into it.
+For a separate manual environment with uv, choose the Python 3 kernel from the Lab you launch here.
 
-See [opening a project](notebooks.md#open-a-project) to edit the notebook.
+```bash
+uv sync --project forge --locked --no-default-groups --group lab
+uv run --project forge --locked --no-default-groups --group lab jupyter lab
+```
+
+This creates or updates `forge/.venv` by default. Keep the environment separate from the managed installation.
 
 ## Find a saved result
 

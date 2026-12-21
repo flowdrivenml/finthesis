@@ -1,7 +1,6 @@
 # Studies and registered results
 
-Use the [Lab environment](getting-started.md) on Linux. Project files, study
-history and saved snapshots live in the workspace. Registered results live
+Use the [research environment](environments.md) on Linux. Project files live in `research/<name>/`. Local studies and snapshots share `research/.experiments/<project UUID>/`, so they follow the project identity across [migration](migration.md). Registered results live
 in a selected SQLite registry. Only registration and registered reads
 in this workflow require a database.
 
@@ -36,8 +35,10 @@ parameters, repeat the same `--param NAME=JSON` arguments on both calls.
 Changes require a new preview. The copy gets a fresh UUID and records
 the resolved parameters and source fingerprint in `generation.json`.
 
+The shared bundle directory is `research/templates/projects/`. Use [notebook templates](templates.md) for individual marimo or Jupyter notebooks.
+
 A bundle accepts `README.md`, Python helpers directly in `src/`, example
-TOML files ending in `.example.toml` directly in `config/` and notebooks
+TOML files ending in `.example.toml` directly in `config/` and `.ipynb` notebooks
 directly in `notebooks/` or `templates/`. Import strips notebook execution
 state and outputs. Both source and cleaned files must fit the 8 MiB
 per-file limit. Names of notebooks in `templates/` must start with an
@@ -46,30 +47,34 @@ or hyphens before the extension. Renaming a bundle directory does not
 change its declared name or version. Duplicate identities and imports
 that exceed the inventory limits are rejected.
 
-Remove project-specific Forge Data setup cells before
-import. Review the copied code before running it.
+Remove project-specific `forge-data` setup cells from the copy before import. Review the code before running it.
 
 ## Run and reopen a local study
 
-Start with the [synthetic declaration](notebooks.md#compare-study-definitions-offline)
-in a `liquidity` project. This demonstration forecasts a constant price
-for a tiny synthetic series. It searches only the first eight samples.
-The final two samples stay outside the objective. Run the following once
-in the same notebook.
+Start with the [Bybit study declaration](notebooks.md#compare-study-definitions-offline) in a `liquidity` project. Before querying prices, choose a time bucket for displaying about 30 complete intervals in the holdout window. This short Optuna exercise uses only the declared start and end times. It demonstrates saving and resuming a study. A good score says nothing about market coverage or predictive accuracy.
+
+Run this block once in the same notebook. It creates a separate study with its own objective and UUID.
 
 ```python
 from uuid import uuid4
+from forge.lab.optimization import Objective
 from forge.lab.optimization.sessions import open_study
 
-prices = (1, 2, 1, 3, 5, 6, 4, 3, 8, 9)
+holdout = study.partitions[0]
+duration_ns = holdout.end_ns - holdout.start_ns
+
 def error(trial):
-    estimate = trial.suggest_int("constant", 1, 9)
-    return sum(abs(value - estimate) for value in prices[:8]) / 8
+    width_ns = trial.suggest_int("bucket_seconds", 5, 60) * 1_000_000_000
+    return abs(duration_ns // width_ns - 30)
 
 demo = study.model_copy(update={
-    "study_id": uuid4(), "workload": "synthetic-constant@1",
-    "implementation": "python-constant@1", "search_space": "constant@1",
-    "evaluation": "first-eight@1",
+    "study_id": uuid4(), "workload": "holdout-buckets@1",
+    "implementation": "whole-buckets@1", "search_space": "seconds-5-60@1",
+    "evaluation": "target-30@1",
+    "objectives": (Objective(
+        name="error", revision="1", meaning="Absolute deviation from 30 complete intervals",
+        unit="buckets", direction="minimize",
+    ),),
 })
 digest = demo.digest
 print(demo.export(), digest)
@@ -139,14 +144,14 @@ from forge.lab.tracking import Metric, prepare, publish
 
 run = uuid4()
 snapshot = publish(project, prepare(project, run, metrics={
-    "error": Metric(value=selected.objectives[0], unit="USD", meaning="Mean absolute price error"),
+    "error": Metric(value=selected.objectives[0], unit="buckets",
+                    meaning="Absolute deviation from 30 complete intervals"),
 }))
 snapshot_digest = snapshot.manifest["sha256"]
 print(run, snapshot_digest)
 ```
 
-On a verified testing registry with current migrations,
-the following notebook cell writes one result.
+Open a notebook in the testing environment with a current testing registry. The following cell writes one result.
 Check the target before running it. Supply only nonsecret version strings.
 
 ```python
@@ -231,7 +236,6 @@ Only template schema 1 is supported. Review compatibility yourself. Forge
 does not check the environment, import modules or install dependencies
 from these declarations. Changing requirements invalidates confirmation.
 
-Import, validation and generation reject a notebook with a reserved
-`forge-data` setup cell. Make a separate copy, remove that project-bound
+The CLI template importer rejects a Jupyter notebook with a reserved `forge-data` setup cell. Make a separate copy, remove that project-bound
 cell yourself and review the remaining code before importing. To attach
 a new selection, use **Use in Research** from **Datasets**.

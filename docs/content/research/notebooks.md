@@ -1,37 +1,16 @@
 # Jupyter notebooks
 
-Use JupyterLab for `.ipynb` notebooks. For a new interactive Studio project, see [marimo](marimo.md). Launch JupyterLab from the [research environment](getting-started.md). Download a notebook, save it inside your FinThesis checkout, and open it with that environment's kernel. The three notebooks in this table use existing data and ask you to select the exact publication or file to read.
+Use JupyterLab to work with `.ipynb` files. In [Studio](../workflows/studio.md), select **Notebooks** and filter by project, editor or [environment](environments.md). Choose an existing file or create a notebook from a [template](templates.md). For reactive Python notebooks see [marimo](marimo.md).
+
+## Explore an existing publication
+
+Choose the download for your data. Save it under your project's `notebooks/` directory and open it from Studio. You can also [launch a checkout-wide JupyterLab](getting-started.md#open-a-checkout-notebook). Each notebook asks for the publication or file to read.
 
 | Notebook | Existing input | What it demonstrates |
 | --- | --- | --- |
 | [Normalized trades and depth](../examples/notebooks/normalized.ipynb) | A normalized trade or L2 depth file | Find files by event kind, inspect the schema, preview projected time-filtered rows |
 | [Merged trades and depth](../examples/notebooks/merged.ipynb) | A combined merge such as the Bybit Quick Start output | Inspect logical streams, filter events, preview one partition, and use a projected lazy scan |
 | [Converted valuations](../examples/notebooks/converted.ipynb) | A committed converted publication | Find outputs by quote currency, inspect valuation evidence, and preview exact values |
-
-## Try synthetic data
-
-Explore a merged file without a registry, Engine build or exchange download. The example creates temporary Parquet files with synthetic Binance ETHUSDT trades and OKX BTC depth. These records are independent of the Bybit Quick Start.
-
-1. From the checkout, [start a checkout-wide JupyterLab](getting-started.md#open-a-checkout-notebook).
-2. Open `docs/content/examples/notebooks/dataset_inspection.ipynb` in the Lab kernel. If downloading separately, save the [dataset inspection notebook](../examples/notebooks/dataset_inspection.ipynb) and [fixture builder](../examples/notebooks/dataset_fixtures.py) together in one directory inside the checkout.
-3. Run the cells in order. The first builds the temporary files. The next cells filter the catalogue and select the Binance trade stream from the combined file.
-
-The notebook’s projected Polars query applies a lower time bound one nanosecond after the first synthetic event. This is the result captured from the bundled fixture.
-
-```output
-shape: (1, 2)
-┌─────────────────────┬─────────┐
-│ event_timestamp_ns  ┆ symbol  │
-│ ---                 ┆ ---     │
-│ i64                 ┆ str     │
-╞═════════════════════╪═════════╡
-│ 1793059200000000003 ┆ ETHUSDT │
-└─────────────────────┴─────────┘
-```
-
-![JupyterLab showing two synthetic trades and a filtered Polars result with event_timestamp_ns and symbol](../assets/screens/notebook.png)
-
-*The combined file contains three physical rows. The stream selection returns two trades. Compare their nanosecond timestamps with the single ETHUSDT row that survives the time filter.*
 
 For integer nanosecond bounds, Decimal256, and projected scans, see [Arrow and Polars](arrow-polars.md). For the available selectors and reader options, see the [Python API reference](python-api.md).
 
@@ -55,13 +34,25 @@ To launch without opening a browser, add `--no-browser` and open the one-use loc
 The interactive command uses the terminal for the server session. Use `ft research open liquidity --notebook exploration.ipynb` to open that file in the managed environment, or [convert a copy](marimo.md#convert-a-copy) for marimo.
 Use `--json` for non-interactive commands, including [study history and registered results](studies.md).
 
+## Manage notebooks
+
+- **Duplicate** keeps an independent copy in the same project. **Rename** and **Move** require an unused destination. Keep the original format or [convert a separate copy](marimo.md#convert-a-copy).
+- A notebook that pins its original project can’t move directly. Use **Save as Template**, review the code and select the inputs again in the destination project.
+- Save your changes and stop the editor before moving or deleting a notebook. Deletion requires the exact filename. If the file changed during review, inspect the latest version before trying again.
+
+To set a [Python environment](environments.md), use **Environments** in Studio. In the CLI, `--environment` on `ft research init` sets a project default and on `ft research notebook` assigns an individual notebook. On `ft research open` it applies only to that launch. Save your edits and stop the current Lab session before switching interpreters. For one launch with the standard interpreter, run
+
+```bash
+ft research open liquidity --notebook exploration.ipynb --environment standard
+```
+
 ## Work in FinThesis Research
 
-In Studio, open a project with **Open Lab** or [create a notebook from a selected dataset](../workflows/studio.md#create-and-open-a-notebook). The server starts at the project directory. Verify **FinThesis Research** in the kernel selector. The managed environment includes PyArrow, Polars and Optuna. Notebook trust and explicit cell execution still apply.
+From **Notebooks** in Studio, open a Jupyter notebook or [create one from a selected dataset](../workflows/studio.md#create-and-open-a-notebook). The server starts at the project directory. Verify **FinThesis Research** in the kernel selector. The managed environment includes PyArrow, Polars and Optuna. Notebook trust and explicit cell execution still apply.
 
 ![JupyterLab running the FinThesis Research kernel with a reviewed ETHUSDT stream and one matching instrument ID](../assets/screens/lab-stream.webp)
 
-*After explicit execution, the setup cell reopened the synthetic trade stream. The next cell returned one instrument ID. The original [instrument namespace](../reference/data-formats/prepared-normalization.md#why-is-a-namespace-necessary) remains part of its identity.*
+*In this regression test, the setup cell reopened a reviewed trade stream. The next cell returned one instrument ID. The original [instrument namespace](../reference/data-formats/prepared-normalization.md#why-is-a-namespace-necessary) remains part of its identity.*
 
 For a reviewed selection, the built-in `exploration` template samples the first file member of up to eight groups. It displays up to five matching instrument IDs from the first 4,096 physical rows per sampled member. An empty sample can miss events later in the file. Use a [projected query](querying.md) to investigate.
 
@@ -88,11 +79,8 @@ If the kernel, diagnostics or formatter is missing, [check the installation and 
 
 ## Reuse a notebook template
 
-Use the locked [Lab environment](getting-started.md) for import, validation
-and generation. Without an explicit editor, `ft research notebook PROJECT NAME`
-still creates an empty notebook without Lab dependencies. From the checkout
-with the Forge environment active, preview a built-in notebook for the
-`liquidity` project.
+See [Templates](templates.md) to create and publish a template in Studio. For CLI import, validation and generation, use the standard installation. Without an explicit editor, `ft research notebook PROJECT NAME`
+still creates an empty notebook without Lab dependencies. Preview a built-in notebook for the `liquidity` project.
 
 ```bash
 ft template list --project liquidity
@@ -117,20 +105,33 @@ It remains editable even if the original template disappears.
 
 ### Import and select
 
+Run these commands from the directory containing the source notebook. Keep the selected project in the same checkout.
+
 ```bash
 ft template create flow --from ./analysis.ipynb
 ft template create flow --from ./analysis.ipynb --project liquidity
 ft template show project:research/notebooks/flow@1.0.0 --project liquidity
 ```
 
-The first import copies a notebook into `workspace/templates/research/notebooks/`.
+The first import copies a notebook into `research/templates/notebooks/`.
 The second uses the selected project's `templates/` directory. Plain
-`.ipynb` files in either directory use their filename stem and version
+`.ipynb` files and native marimo `.py` notebooks in either directory use their filename stem and version
 `1.0.0`. Use a unique name, a scoped name like `workspace:flow`, or a
 fully qualified reference. Multiple versions require an explicit version.
 Repair duplicate identities before selection.
 
-Import and generation preserve cell order, source, attachments, kernel
+Imports infer the editor from the file. For marimo lookups and creation, select the editor explicitly.
+
+```bash
+ft template create signals --from ./analysis.py
+ft template list --editor marimo
+ft template validate workspace:signals --editor marimo
+ft research notebook liquidity signals --editor marimo --template workspace:signals --preview
+```
+
+FinThesis checks for possible credentials and local absolute paths. Review the source, dependencies and dataset bindings yourself before sharing a copy. Automated checks can miss private information.
+
+For Jupyter notebooks, import and generation preserve cell order, attachments, kernel
 and language metadata, tags and slideshow settings. They remove saved
 outputs, counters, widget state and transient metadata from the copy.
 Review code before running it. These commands do not execute cells,
@@ -138,7 +139,7 @@ install packages or remove secrets embedded in source text.
 
 ### Declare inputs
 
-For a versioned template, put one notebook under `flow-v2/files/` and
+For a versioned Jupyter template, put one notebook under `flow-v2/files/` and
 the following `flow-v2/template.toml` in the same template root.
 
 ```toml
@@ -183,7 +184,7 @@ Discovery accepts up to 256 entries per root and 32 MiB in total.
 ## Read a selection from Studio
 
 In [Studio](../workflows/studio.md), select normalized, merged or converted data and choose
-**Use in Research**. Review the project, Python template, members, file
+**Use in Research**. Choose JupyterLab. Review the project, Python template, members, file
 coverage and interval before confirming. The displayed observed range
 does not impose a time filter. The requested start is inclusive and
 the end exclusive, in integer nanoseconds on the selected clock.
@@ -221,8 +222,7 @@ parameter cell follows the setup cell. Raw archives are unsupported.
 ## Compare study definitions offline
 
 Use `forge.lab.optimization` to check a proposed change before opening
-study storage. This example declares a synthetic trades selection and a
-held-out interval for the existing `liquidity` project. Generate the
+study storage. This example declares an hour of Bybit BTCUSDT trades starting one nanosecond after midnight UTC on October 27, 2026. It holds out the final ten minutes. The dataset label `bybit-btcusdt@1` is a versioned research reference you define. The comparison never opens the publication. Generate the
 study UUID once and keep the exported definition for later comparisons.
 
 ```python
@@ -232,16 +232,17 @@ from forge.lab.optimization import Input, Objective, Partition, StudyDefinition,
 
 project = Research.open("liquidity")
 start = 1793059200000000001
+end = start + 3_600_000_000_000
 selection = StreamRequest(
-    stream_id="example.spot.X.trades", kind="trades",
-    start=start, end=start + 1000,
+    stream_id="bybit.linear.perpetual.BTCUSDT.trades", kind="trades",
+    start=start, end=end,
 )
 study = StudyDefinition(
     schema_version=1, project_id=UUID(project.project.id), study_id=uuid4(), revision=1,
     objectives=(Objective(name="error", revision="1", meaning="Mean absolute price error",
-                          unit="USD", direction="minimize"),),
-    inputs=(Input(name="trades", dataset="synthetic@1", selection=selection),),
-    partitions=(Partition(name="holdout", start_ns=start + 800, end_ns=start + 1000),),
+                          unit="USDT", direction="minimize"),),
+    inputs=(Input(name="trades", dataset="bybit-btcusdt@1", selection=selection),),
+    partitions=(Partition(name="holdout", start_ns=end - 600_000_000_000, end_ns=end),),
     workload="forecast@1", implementation="baseline@1", evaluation="held-out@1",
     environment="research@3", search_space="windows@2", constraints=None,
     sampler="random@1", pruner=None, seed=7, concurrency=1, storage="sequential@1",
@@ -271,9 +272,8 @@ optimizer state, scientific validity or deterministic continuation.
 
 ### Reopen a pinned study definition
 
-To keep the declaration from the previous example, publish it once on
-Linux. The file is the canonical export, up to 4 MiB, under
-`workspace/experiments/<project UUID>/studies/<study UUID>/definition.json`.
+To keep the declaration from the previous example, publish it once. The file is the canonical export, up to 4 MiB, under
+`research/.experiments/<project UUID>/studies/<study UUID>/definition.json`.
 Publication requires exclusive directory rename. Retrying the identical
 declaration is safe. A conflicting declaration or unexpected directory
 contents cause an error.
@@ -309,3 +309,9 @@ at 20. They create no trial database and run no objectives.
 ## Inspect studies and registered results
 
 Select the project in [Studio](studies.md#inspect-history-in-studio). Local snapshots can exist without registration. For registered results, use **Set baseline** on one record and **Compare** on another in the same project and registry.
+
+<a id="try-synthetic-data"></a>
+
+## Developer regression files
+
+The [dataset inspection notebook](../examples/notebooks/dataset_inspection.ipynb) and [fixture builder](../examples/notebooks/dataset_fixtures.py) exercise stream filtering in an isolated test directory. Keep both files together for regression checks. The [captured result](../assets/screens/notebook.png) comes from that test.

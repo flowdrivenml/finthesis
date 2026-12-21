@@ -1,10 +1,16 @@
 # Research & Analysis
 
-Use Python to discover historical outputs, inspect their provenance, and read the events needed for your research. The public entry point is `forge.datasets.MarketData`. It provides read-only access to normalized, merged, and converted Parquet data.
+Start with a research question and a project. In [Studio](../workflows/studio.md), open **Projects** to create a project, or return to **Notebooks** to continue an analysis. Each project keeps its notebooks and settings together. [Upgrading an existing checkout?](migration.md) Check your project UUIDs and saved results after installation.
 
-[Trace a timeline observation](../workflows/explorer.md#inspect-research) from its merged file to the contributing normalized rows. Use [Python workflows](../python/index.md) to plan processing or reopen the result.
+## Choose a starting point
 
-For a guided first notebook, [select data in Studio](../workflows/studio.md). Studio recommends [marimo](marimo.md) for new notebooks. The CLI keeps [JupyterLab](notebooks.md) as its default for existing automation. For direct access from Python, start here.
+- **An existing publication.** Open [Datasets](../workflows/inspection/datasets.md), select a stream and interval, then choose **Use in Research**. Review the exact inputs before creating a notebook.
+- **A new analysis.** Choose a [template](templates.md) and a [Python environment](environments.md). Studio recommends [marimo](marimo.md). Use [JupyterLab](notebooks.md) for `.ipynb` notebooks.
+- **Historical market data.** Run the [Bybit Quick Start](../getting-started/quickstart.md), [register an external recording](../workflows/acquisition/external-data.md), or use [Python workflows](../python/index.md) to plan data preparation.
+
+## Work with data in Python
+
+`forge.datasets.MarketData` provides read-only access to normalized, merged and converted Parquet data.
 
 1. [Set up Python](getting-started.md) and preview the output of the historical Quick Start.
 2. [Explore the Jupyter notebooks](notebooks.md) or [discover and open datasets](discovery.md).
@@ -12,6 +18,4 @@ For a guided first notebook, [select data in Studio](../workflows/studio.md). St
 4. [Build a bounded query](querying.md) and choose [Arrow or Polars](arrow-polars.md) for the values you need.
 5. [Reopen a reviewed selection](reviewed-selection.md) in a second kernel and compare registered trials.
 
-Use the [Python API reference](python-api.md) for supported arguments and return types. For operational dataset management and verification, see the [Forge dataset workflow](../workflows/inspection/datasets.md).
-
-For a bounded experiment with synthetic input, [replay the local research fixtures](replay.md). They run separately from dataset discovery and have no exchange connection.
+[Trace a timeline observation](../workflows/explorer.md#inspect-research) to its contributing normalized rows. Use the [Python API reference](python-api.md) for arguments and return types, then [inspect studies and results](studies.md) for the project.

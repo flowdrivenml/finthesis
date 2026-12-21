@@ -40,24 +40,30 @@ Keep the archives for later or [normalize the selected revisions](processing.md)
 
 ## Import external recordings
 
-Use the [synthetic trade file](../examples/catalogue/synthetic-trades.csv) from the checkout. In a managed project, set `root` to the directory containing the downloaded file. A declaration gives the recording its instrument identity. Register the corresponding [exchange, instrument and specifications](../examples/catalogue/index.md) before processing.
+Start with your own recording. This example uses a local file of Bybit BTCUSDT linear perpetual trades. In a script or Jupyter notebook, enter its path when prompted. For marimo, use the [external import notebook](notebooks.md) and review the instrument declaration before importing.
+
+Supply the actual venue, market and instrument. Use a distinct source key for each recording source. Check the [catalogue](../workflows/catalogue/index.md) and applicable historical specifications in your selected registry before processing.
 
 ```python
+from pathlib import Path
 from forge.workflows import ImportConfig, ImportIdentity
 
-root = ft.project_root / "docs/content/examples/catalogue"
+file = Path(input("Local trades file: ").strip()).expanduser().absolute()
+if not file.is_file():
+    raise ValueError("Select an existing trade recording.")
 recording = ft.recipe(ImportConfig(
-    source_key="sample", root=str(root),
-    files=["synthetic-trades.csv"], data_type="trades",
+    source_key="bybit-linear-recorder", root=str(file.parent),
+    files=[file.name], data_type="trades",
     identity=ImportIdentity(
-        exchange="example_exchange", market_category="equity",
-        instrument_type="equity", symbol="AAPL",
+        exchange="bybit", market_category="linear",
+        instrument_type="perpetual", symbol="BTCUSDT",
     ),
 ))
-sample = await recording.inspect()
+sample = (await recording.inspect()).require_success()
 print(sample.report["total_inputs"])
-await recording.validate()
-review = await recording.plan()
+(await recording.validate()).require_success()
+review = (await recording.plan()).require_success()
+print(review.status)
 ```
 
 After reviewing the paths and catalogue identity, run `imported = (await recording.run()).require_success()`. Import creates a managed raw copy. For a declaration with an explicit format profile and historical specifications use `ft.load("registration", name)`, inspect and validate it, then plan and run. Registration planning retains frozen evidence. A changed input requires a new review. See [external data](../workflows/acquisition/external-data.md).
