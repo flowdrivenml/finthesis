@@ -11,6 +11,7 @@ type Change = {
   keys: string[];
   folder?: string;
   append?: boolean;
+  replace_interval?: boolean;
   group?: number;
 };
 type Source = { text: string; version: string };
@@ -138,6 +139,7 @@ export function Bindings({
   updated: (source: Source) => void;
 }) {
   const [open, toggle] = useState(false);
+  const [replace, setReplace] = useState(false);
   const submit = useMutation({
     mutationFn: (change: Change & { digest?: string }) =>
       post<Preview>("/composer/rebind", { ...saved, ...change }),
@@ -194,11 +196,21 @@ export function Bindings({
                 merged publication. Check reference trades before preparing the
                 conversion.
               </p>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={replace}
+                  onChange={(event) => setReplace(event.target.checked)}
+                />
+                Replace the saved interval if the committed bounds differ
+              </label>
               <Picker
                 single
                 view="Merged"
                 scope={scope + "/replacement"}
-                onApply={([, key]) => review({ keys: [key] })}
+                onApply={([, key]) =>
+                  review({ keys: [key], replace_interval: replace })
+                }
               />
             </>
           ) : (

@@ -16,6 +16,8 @@ export type Form = {
   sourcePublication: string | null;
   registeredGroups: string[];
   pinned: boolean;
+  derivedSource: string | null;
+  approved: string[];
 };
 type Draft = { text: string };
 type Family = { family: string; recipes: string[] };
@@ -359,6 +361,26 @@ export function Composer({
           >
             {family === "normalize" ? "Archive IDs" : "Primary file IDs"}
           </InputList>
+          {form.derivedSource && (
+            <section className="stack">
+              <h3>From {form.derivedSource}.toml</h3>
+              <p className="muted">
+                Approve publications to restrict discovery to their matching
+                files. Preparation checks each file against the source requests
+                and interval.
+              </p>
+              {form.approved.length > 0 && (
+                <div className="row">
+                  <strong>Approved · {form.approved.join(", ")}</strong>
+                  <button
+                    onClick={() => apply("inputs", { derived: true, keys: [] })}
+                  >
+                    Restore automatic discovery
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
           <p className="muted">
             Replacement creates a new configuration from the selected inputs.
             Review the exact identifiers, interval and settings in the draft.
@@ -367,10 +389,12 @@ export function Composer({
             view={family === "normalize" ? "Raw" : "Normalized"}
             scope={scope}
             canAppend={exact.length > 0}
+            derived={!!form.derivedSource}
             onApply={(keys, _, mode) =>
               apply("inputs", {
                 keys,
                 whole: mode === "whole",
+                derived: mode === "derived",
                 append: mode === "append",
               })
             }
