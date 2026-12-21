@@ -208,145 +208,74 @@ Forge opens the SQLite registry under `data/database/` in the selected workspace
 
 ### Database identity protection
 
-The current testing database is expected to be named:
+A testing operation expects the file `marketforge_test.sqlite3`, an internal purpose of `testing` and a valid registry UUID. Production expects the production filename and purpose. The UUID distinguishes two registries even when they have the same purpose and contain the same numeric dataset IDs. A run pinned to one registry cannot simply resume against another.
 
-```text
-marketforge_test
-```
-
-FinThesis also checks the recorded database identity when accessing the testing registry.
-
-This protects against accidentally using a database that does not belong to the expected testing environment.
+The [file selection checks](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/connection.py) reject a symlink at the registry or its parent, an unexpected filename and a file with multiple hard links. Keep a dedicated registry file for each environment.
 
 ## Check the Database Status
 
-Before performing database operations, it is useful to know whether the database is initialized and up to date.
-
-Use:
+Run `mf database status --testing` before using a new checkout. For structured output, place `--json` before the command family.
 
 ```bash
-mf database status --testing
+mf --json database status --testing
 ```
-
-FinThesis connects to the configured testing database and inspects its current state.
 
 ### What does the status command check?
 
-The result includes information such as:
+| Field | Interpretation |
+| --- | --- |
+| `database`, `environment` | Selected name and requested environment. For testing these are `marketforge_test` and `testing`. |
+| `initialized` | Whether Forge recognized registry metadata and identity. Check the other fields before starting work. |
+| `database_id`, `purpose` | Registry UUID and purpose. Both are null for a missing file. |
+| `applied`, `pending` | Ordered core migration versions already recorded and still required by this checkout. |
+| `missing_schemas` | Expected schema groups on an empty workspace, or missing SQLite objects when inspecting an initialized registry. |
 
-| Information | Meaning |
-|---|---|
-| Database name | The SQLite database being inspected. |
-| Database identity | The recorded FinThesis database identifier. |
-| Purpose | Whether the database has the expected testing identity. |
-| Initialization state | Whether the required application metadata exists. |
-| Applied migrations | Database schema updates already recorded as applied. |
-| Pending migrations | Schema updates that have not yet been applied. |
-
-This helps you determine whether the database is ready for operations that require current registry tables.
+A successful inspection can describe an uninitialized database. For example, with just core migration 1 in the checkout, a missing testing file gives `initialized = false`, `applied = []` and `pending = [1]`. After a successful first migration the same command reports a UUID, purpose `testing`, `applied = [1]`, `pending = []` and `missing_schemas = []`. The UUID varies by workspace.
 
 ### Does checking status modify anything?
 
-No.
-
-`mf database status` inspects the database without applying migrations.
-
-This makes it the appropriate command when you want to understand the database state before changing anything.
+[Status inspection](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/status.py) leaves a missing database absent. It reads an existing registry in a read-only transaction and checks the recorded history and foreign key consistency. It applies no migrations and performs no exchange requests.
 
 ### What if the database has pending migrations?
 
-Pending migrations mean the database has not yet received all the schema updates required by the current application code.
-
-For example, a newer FinThesis version may introduce additional tables or columns.
-
-The database must be updated before features depending on those changes can work correctly.
-
-Review the pending versions, then use `mf database migrate --production` or `mf database migrate --testing` to apply them to the intended registry.
-
----
+Confirm that the selected workspace and registry are the intended ones. Review the pending versions and preserve a recovery copy before updating a populated workspace. A history mismatch, missing object or failed integrity check requires investigation. Applying pending updates alone cannot establish that an inconsistent registry has been repaired.
 
 ## Update the Database Schema
 
-As FinThesis evolves, its database structure may change.
-
-For example, a new feature may require a table for dataset lineage or additional information about historical instrument specifications.
-
-These changes are introduced through **database migrations**.
-
 ### What is a migration?
 
-A migration is a controlled update to the database structure.
-
-Instead of requiring users to manually create or modify tables, FinThesis provides migration scripts that are applied in the correct order.
-
-The database records which migrations have already been applied.
-
-This allows FinThesis to identify which updates are still needed.
+A migration is a numbered SQL file that advances the registry schema. Version numbers start at one and must be consecutive. The database records the version, filename and SHA-256 checksum of the exact file bytes for each applied migration. See [migration loading and verification](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/database/migrations.py).
 
 ### Apply pending migrations
 
-Run:
+Choose exactly one environment. The following command updates the testing registry. Use `mf database migrate --production` only when you intend to change production.
 
 ```bash
 mf database migrate --testing
 ```
 
-FinThesis checks the existing migration history and applies the required pending core migrations.
-
-The migration process uses database locking and a transaction to protect the schema update.
-
-It also checks migration names and recorded checksums.
+Forge can create the registry directory and file. It starts an immediate SQLite transaction, initializes metadata for an empty database and verifies the identity and applied history. It applies pending files in order and checks expected objects and foreign keys before committing. It then requests write-ahead logging. If that last step fails, inspect the database again before retrying because the schema transaction may already have committed.
 
 ### Why are migration checksums important?
 
-Suppose a migration was applied previously.
-
-Later, someone changes the original migration file.
-
-If FinThesis silently accepted the modified file as the same migration, the recorded database history might no longer match the source code.
-
-Checksums help detect this kind of inconsistency.
-
-FinThesis checks the migration history before proceeding.
-
-This helps ensure that the database structure is consistent with the expected migration sequence.
+The recorded history must match an unchanged prefix of the migration files. An edited SQL file, a changed filename or a checkout missing a previously applied version can make that check fail. Preserve the registry and locate the matching source revision. Never rewrite a stored checksum to hide the discrepancy.
 
 ### What if the database is already up to date?
 
-If all current migrations are already applied, the command reports that there are no pending updates.
-
-You do not need to manually recreate tables.
+The migration report distinguishes newly applied versions from those previously present. When no versions are pending, the command can still verify the existing registry. It leaves the migration history in place.
 
 ### Verify the migration result
 
-After applying migrations, run:
-
 ```bash
 mf database status --testing
-```
-
-Confirm that there are no pending migrations.
-
-You can also use:
-
-```bash
 mf doctor --testing
 ```
 
-to inspect additional environment requirements.
+Confirm the intended purpose, a populated identity, no pending migrations and no missing objects. Doctor also checks environment prerequisites outside the registry. A current registry says nothing about market catalogue coverage or the presence of referenced Parquet files.
 
 ### When should I run migrations?
 
-Run migrations when:
-
-- Setting up the FinThesis database for the first time.
-- Updating to a version that introduces schema changes.
-- A command reports missing or outdated database structures.
-- You need to confirm that the registry matches the current code.
-
-For ordinary database preparation, migrations are sufficient.
-
-**You do not need to run the complete `mf init` workflow solely to create or update the database schema.**
+Migrate when preparing a workspace manually or when a new checkout requires additional versions. The standard installer already performs this stage. Use `mf init` separately when you intend to collect and enrich market metadata and refresh rankings.
 
 ---
 
@@ -607,6 +536,8 @@ For a new clean attempt, choose another unused destination name.
 
 ## Command Reference
 
+See the [synopsis and arguments](#synopsis-and-arguments) for the accepted options. Check the effects below before choosing a command.
+
 ## Which Commands Change State?
 
 Not every maintenance command performs the same type of work.
@@ -650,7 +581,7 @@ The global `--json` option must appear before the command name.
 
 JSON output can be useful for diagnostics and automation.
 
-Do not include credentials or private database connection strings in published logs.
+Remove private paths and sensitive configuration from logs before sharing them.
 
 ---
 
