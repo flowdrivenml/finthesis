@@ -40,9 +40,9 @@ Compactness must not remove information required for mathematical correctness or
 
 ## 3. Mathematical Formatting
 
-- Use `\(...\)` for inline mathematics.
-- Use `\[...\]` for display mathematics.
-- Never use dollar-sign mathematical delimiters.
+- Use `$...$` for inline mathematics.
+- Use `$$...$$` for display mathematics.
+- In public pages, put display delimiters on separate lines. Escape literal currency signs in prose and keep shell variables in code spans.
 - Do not use LaTeX environments.
 - Do not place mathematical expressions inside code fences in finished documentation.
 - Use consistent, readable notation.
@@ -51,11 +51,11 @@ Compactness must not remove information required for mathematical correctness or
 
 Example:
 
-\[
+$$
 \alpha_t = 1 - 2^{-\Delta t/h}
-\]
+$$
 
-Here, \(h > 0\) denotes the half-life and \(\Delta t \geq 0\) the elapsed time, expressed in the same units. The resulting coefficient \(\alpha_t\) is dimensionless.
+Here, $h > 0$ denotes the half-life and $\Delta t \geq 0$ the elapsed time, expressed in the same units. The resulting coefficient $\alpha_t$ is dimensionless.
 
 Formatting examples are illustrative, not prescribed mathematical definitions.
 
@@ -126,24 +126,24 @@ Distinguish physical-time decay from event-count decay.
 
 An illustrative elapsed-time formulation is:
 
-\[
+$$
 \alpha_t = 1 - 2^{-\Delta t/h}
-\]
+$$
 
-\[
+$$
 m_t = (1-\alpha_t)m_{t-1}+\alpha_t x_t
-\]
+$$
 
 Where:
 
 | Symbol | Definition |
 |---|---|
-| \(x_t\) | Current observation |
-| \(m_t\) | Updated exponentially weighted mean |
-| \(m_{t-1}\) | Previous state |
-| \(h\) | Positive half-life |
-| \(\Delta t\) | Non-negative elapsed time |
-| \(\alpha_t\) | Dimensionless update coefficient |
+| $x_t$ | Current observation |
+| $m_t$ | Updated exponentially weighted mean |
+| $m_{t-1}$ | Previous state |
+| $h$ | Positive half-life |
+| $\Delta t$ | Non-negative elapsed time |
+| $\alpha_t$ | Dimensionless update coefficient |
 
 Define the initial state, zero-interval behavior, and relevant numerical safeguards separately.
 
@@ -293,7 +293,7 @@ Confirm that:
 - Mathematical formatting matches the target renderer.
 - Unresolved requirements remain visible.
 
-When producing public Zensical documentation, rendering validation belongs to the applicable website reference.
+When producing public Fumadocs documentation, rendering validation belongs to the applicable website reference.
 
 This reference does not independently authorize additional reference loading, implementation changes, testing operations, or publication.
 

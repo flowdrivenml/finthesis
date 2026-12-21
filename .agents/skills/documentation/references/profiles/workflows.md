@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Explain how to accomplish a specific MarketForge operation through a
+Explain how to accomplish a specific FinThesis operation through a
 reproducible procedure.
 
 Workflow documentation connects user intent, configuration, execution,
@@ -96,7 +96,7 @@ effectively than prose. Avoid unnecessary screenshots of unstable interfaces.
 | Numbered steps | Ordered execution procedures |
 | Code blocks | Commands, recipes, configurations, and representative outputs |
 | Tables | Input requirements, execution options, outcomes, and troubleshooting |
-| Mermaid | Multi-stage processing, dependencies, and operation lifecycles |
+| React Flow | Multi-stage processing, dependencies, and operation lifecycles |
 | Admonitions | Destructive operations, prerequisites, and integrity constraints |
 | Collapsible sections | Alternative configurations, extended examples, advanced options |
 

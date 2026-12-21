@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Explain how to diagnose, maintain, repair, and recover MarketForge
+Explain how to diagnose, maintain, repair, and recover FinThesis
 infrastructure, persistent state, datasets, and operational environments.
 
 Maintenance documentation prioritizes operational correctness, data
@@ -172,7 +172,7 @@ actual recovery mechanism establishes that guarantee.
 | Code blocks | Inspection, verification, and maintenance commands |
 | Tables | Symptoms, causes, operation effects, recovery options |
 | Admonitions | Destructive operations, data-loss risks, prerequisites |
-| Mermaid | Complex recovery lifecycles or decision paths |
+| React Flow | Complex recovery lifecycles or decision paths |
 | Collapsible sections | Supplementary diagnostics and uncommon alternatives |
 
 Keep destructive-operation warnings, mandatory prerequisites,

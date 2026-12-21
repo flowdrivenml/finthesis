@@ -3,7 +3,7 @@
 ## Purpose
 
 Explain the underlying concepts, semantics, relationships, and guarantees
-that readers need to understand MarketForge.
+that readers need to understand FinThesis.
 
 Conceptual documentation establishes what something means, why it exists,
 and how it relates to the wider system, independently of specific
@@ -60,7 +60,7 @@ For simpler concepts, a few coherent paragraphs and one example may be sufficien
 ## Composition
 
 - Begin with a precise definition of the concept.
-- Explain why the concept matters within MarketForge.
+- Explain why the concept matters within FinThesis.
 - Establish relationships with existing concepts.
 - Use continuous prose to communicate technical reasoning.
 - Distinguish closely related concepts that may otherwise be confused.
@@ -103,11 +103,11 @@ Use mathematics when it expresses a concept more precisely than prose.
 
 For example, a half-open observation interval can be defined as:
 
-\[
+$$
 \mathcal{E}_{[a,b)} = \{e_i \mid a \leq t_i < b\}
-\]
+$$
 
-Here, \(e_i\) denotes an observation with timestamp \(t_i\).
+Here, $e_i$ denotes an observation with timestamp $t_i$.
 The interval includes observations at its lower boundary and excludes
 observations at its upper boundary.
 
@@ -127,7 +127,7 @@ in scientific methodology documentation.
 | Prose | Definitions, reasoning, interpretation, relationships |
 | Equations | Precise semantic and mathematical definitions |
 | Tables | Related concepts, distinctions, guarantees, worked examples |
-| Mermaid | Conceptual relationships, dataflow, and state transitions |
+| React Flow | Conceptual relationships, dataflow, and state transitions |
 | Code blocks | Small illustrative representations or examples |
 | Admonitions | Critical distinctions, invariants, and limitations |
 | Collapsible sections | Supplementary background or extended explanations |

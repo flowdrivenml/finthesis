@@ -3,15 +3,14 @@
 ## 1. Purpose
 
 Create compact, accurate, and readable technical diagrams that support
-MarketForge documentation.
+FinThesis documentation.
 
 Diagrams communicate architecture, responsibilities, dependencies,
 dataflow, execution, interactions, and state transitions.
 
 This reference governs documentation diagrams only.
 
-Scientific plots, interactive visualizations, application-level graph
-generation, and visualization infrastructure are outside its scope.
+Keep scientific plots, statistical charts and application-level graph generation separate.
 
 ## 2. Default Authoring Parameters
 
@@ -29,7 +28,7 @@ edge_semantics: auto
 label_detail: moderate
 color_policy: semantic
 
-renderer: mermaid
+renderer: react-flow
 ~~~
 
 Explicit user parameters override these defaults.
@@ -46,7 +45,7 @@ Explicit user parameters override these defaults.
 | `edge_semantics` | `auto`, `dataflow`, `dependency`, `control`, `interaction`, `transition` |
 | `label_detail` | `minimal`, `moderate`, `explicit` |
 | `color_policy` | `monochrome`, `semantic`, `category` |
-| `renderer` | `mermaid`, `ascii` |
+| `renderer` | `react-flow`, `mermaid`, `ascii` |
 
 Parameters control presentation, not technical meaning.
 
@@ -56,16 +55,16 @@ Infer unspecified parameters from the document's purpose.
 
 Select the diagram according to the question it must answer.
 
-| Diagram | Central Question | Preferred Mermaid Notation |
+| Diagram | Central Question | Preferred renderer or notation |
 |---|---|---|
-| Architecture | What components exist and how do they interact? | Flowchart |
-| Dataflow | Where does information originate and how is it transformed? | Flowchart |
-| Flowchart | What procedure or decision sequence occurs? | Flowchart |
-| Sequence | Which participants interact and in what order? | Sequence diagram |
-| Lifecycle | Which states and transitions are possible? | State diagram |
-| Dependency | Which elements require other elements? | Flowchart |
-| Execution topology | Where does computation execute and ownership transfer? | Flowchart with subgraphs |
-| Hierarchy | How are concepts classified or contained? | Flowchart |
+| Architecture | What components exist and how do they interact? | React Flow |
+| Dataflow | Where does information originate and how is it transformed? | React Flow |
+| Flowchart | What procedure or decision sequence occurs? | React Flow |
+| Sequence | Which participants interact and in what order? | Mermaid sequence |
+| Lifecycle | Which states and transitions are possible? | Mermaid state diagram |
+| Dependency | Which elements require other elements? | React Flow |
+| Execution topology | Where does computation execute and ownership transfer? | React Flow with grouped responsibilities |
+| Hierarchy | How are concepts classified or contained? | React Flow |
 | Entity relationship | How are persistent entities related? | ER diagram |
 | Timeline | When do events occur or become available? | Sequence diagram or timeline |
 
@@ -202,22 +201,40 @@ Dependency diagrams establish prerequisites and dependency direction.
 
 Do not confuse dataflow with dependency direction.
 
-Illustrative architecture:
+### Reusable graph definitions
 
-~~~mermaid
-flowchart LR
-    Transport["Transport"]
-    Parser["Exchange parser"]
-    Book["Order book"]
-    Features["Feature computation"]
+Add a typed entry to `docs/components/diagrams/definitions.ts`. For example,
+the following schematic shows a reader selecting data from a publication.
 
-    Transport -->|Message payload| Parser
-    Parser -->|Validated event| Book
-    Book -->|Book state| Features
+~~~ts
+selection: {
+  title: "Publication access",
+  nodes: { input: "Publication", reader: "Dataset reader", rows: "Selected rows" },
+  edges: [["input", "reader", "Primary file"], ["reader", "rows"]]
+}
 ~~~
 
-This illustrates a logical processing relationship. It does not
-establish an actual implementation or thread topology.
+Use `<Diagram name="selection" />` in MDX or this block in either source format.
+
+~~~markdown
+```flow
+selection
+```
+~~~
+
+Use one unique key per diagram. Each directed edge names two defined nodes
+and an optional label. Specify both directions for reciprocal flows only
+when each direction is supported. Preserve stable, concise titles for assistive
+technology. The connection list provides an alternative to visual inspection.
+
+For a graph spanning several responsibilities, add optional `groups` in the definition. Map each group name to an array of node IDs. Include each node once. These groups organize the Focus menu without adding graph edges.
+
+`layout.ts` applies a top-down Dagre layout. Inputs have dashed borders,
+outputs have a stronger outline, and questions end with a question mark.
+Group by responsibility and split dense graphs at meaningful handoffs.
+`graph.tsx` owns arrow rendering, pan, zoom, fit, focus and full screen.
+Use semantic variables from `app/global.css` for both themes. Ordinary
+diagrams require no custom JSX or per-page controls.
 
 ## 10. Execution Topology
 
@@ -233,21 +250,6 @@ Represent applicable:
 - Queues and communication boundaries.
 - Explicit ownership transfer.
 
-Illustrative topology:
-
-~~~mermaid
-flowchart LR
-    subgraph Worker["Market-data thread"]
-        Transport --> Parser --> Book --> Features
-    end
-
-    subgraph Inference["Inference thread"]
-        Model["Model inference"]
-    end
-
-    Features -->|Bounded queue| Model
-~~~
-
 Do not represent every logical component as an independent thread.
 
 Distinguish component composition from physical execution.
@@ -257,7 +259,7 @@ implementation or explicitly identified proposal.
 
 ## 11. Sequence & Lifecycle Diagrams
 
-Use sequence diagrams for interactions ordered through time.
+Reserve local Mermaid fences for sequences and state diagrams. Use sequence diagrams for interactions ordered through time.
 
 ~~~mermaid
 sequenceDiagram
@@ -382,7 +384,7 @@ as proposed or unresolved rather than inventing a resolution.
 
 ## 16. Rendering & Review
 
-For public Zensical documentation, verify relevant diagrams using
+For public Fumadocs documentation, verify relevant diagrams using
 the existing documentation renderer.
 
 Inspect applicable:
@@ -395,7 +397,11 @@ Inspect applicable:
 - Light and dark theme compatibility.
 - Consistency with surrounding explanations.
 
-A syntactically valid Mermaid diagram does not independently
+Inspect both themes in Playwright. Check reset, focus, fullscreen, arrows,
+zoom, narrow widths and the textual relationships. Verify each endpoint
+against an implementation path or authoritative specification.
+
+A syntactically valid diagram does not independently
 establish technical correctness or visual readability.
 
 For rewrite mode, preserve technical meaning.

@@ -1,8 +1,8 @@
-# Zensical Documentation
+# Fumadocs Documentation
 
 ## 1. Purpose
 
-Maintain MarketForge's public documentation using the existing Zensical infrastructure.
+Maintain FinThesis's public documentation using the existing Fumadocs infrastructure.
 
 This reference governs documentation organization, profile selection, website integration, presentation compatibility, and local validation.
 
@@ -46,10 +46,10 @@ Resolve authoring parameters in the following order:
 1. Explicit user parameters.
 2. Selected documentation profile.
 3. Mathematical defaults, where applicable.
-4. General Zensical defaults.
+4. General Fumadocs defaults.
 5. Inferred authoring defaults.
 
-General Zensical defaults:
+General Fumadocs defaults:
 
 ~~~yaml
 audience: technical
@@ -66,17 +66,20 @@ Profiles control presentation and technical depth. They must not weaken mathemat
 
 | Path | Responsibility |
 |---|---|
-| `docs/content/` | Public documentation sources |
-| `docs/zensical.toml` | Website configuration and navigation |
-| `docs/requirements.txt` | Pinned documentation dependencies |
-| `docs/check_links.py` | Link, fragment, and example validation |
-| `docs/README.md` | Documentation development instructions |
-| `docs/.venv/` | Dedicated documentation environment |
-| `docs/site/` | Generated website output |
+| `docs/content/` | English MDX, canonical Markdown, screenshots and downloads |
+| `docs/app/` | Next.js App Router, CSS, landing page, catch-all handbook and build-time search route |
+| `docs/lib/source.ts` | Read sources, resolve links and construct the Fumadocs tree |
+| `docs/navigation.json` | Ordered group names and routes |
+| `docs/redirects.json` | Static legacy route mappings |
+| `docs/components/mdx.tsx` | Markdown and MDX compilation, anchors, math and component bindings |
+| `docs/components/diagrams/` | Typed graphs, layout, React Flow and specialized renderers |
+| `docs/next.config.mjs` | Static export and project prefix |
+| `docs/package.json`, `docs/package-lock.json` | Scripts and locked dependencies |
+| `docs/check_links.py`, `docs/tests/` | Artifact inspection and browser tests |
+| `docs/public/`, `docs/out/` | Generated assets and export, never source files |
 
-Read `docs/README.md` and inspect relevant existing pages before modification.
-
-Do not modify generated website output as the documentation source.
+Read `docs/README.md` before editing. Inspect relevant examples, including
+the tests and generators that consume a source by its exact path.
 
 ## 5. Organization
 
@@ -107,109 +110,61 @@ Repository-wide documentation restructuring requires explicit authorization.
 
 ## 7. Navigation & Links
 
-Maintain navigation in `docs/zensical.toml`.
+Add the route once in `docs/navigation.json` without the extension or
+surrounding slashes. Group entries by reader task. The first plain H1
+supplies the title. H2 and H3 headings form the table of contents.
+A nested `index.md` maps to its folder. The top-level index maps to
+`introduction`. The landing page occupies the root URL.
 
-- Update relevant index pages when adding or moving documentation.
-- Use descriptive lowercase, hyphen-separated filenames.
-- Use relative Markdown links for internal documentation.
-- Preserve existing heading anchors and explicit field anchors.
-- Maintain redirects when moving established pages.
-- Ensure new pages are discoverable through navigation and relevant links.
-- Preserve anchors consumed by Forge configuration explorers and other application interfaces.
-
-Do not restructure unrelated navigation.
+Use relative Markdown links with extensions. The build resolves them to
+public routes and prefixes asset paths. Use Next Link for app routes.
+Manual file references in JSX require the project prefix. Add one-hop
+mappings for moved pages in `redirects.json` and preserve fragment IDs.
+Keep historical procedures under Archive, outside the active search index.
+Pin links to implementation evidence for archived versions.
 
 ## 8. Presentation
 
-Use existing Zensical capabilities according to the selected documentation profile.
+Write ordinary content in Markdown or MDX. Use MDX for component markup.
+Repository MDX executes at build time. Never insert untrusted expressions.
+Use backticks around literal configuration placeholders, braces and shell
+variables. Use GFM tables for specifications, fenced code with language
+labels for commands, and named footnotes for implementation evidence.
 
-| Element | Appropriate Usage |
-|---|---|
-| Continuous prose | Technical reasoning and explanations |
-| Tables | Parameters, schemas, contracts, comparisons |
-| Mermaid | Architecture, dataflow, dependencies, lifecycle |
-| Mathematics | Formal definitions and transformations |
-| Footnotes | Scientific references and source-code traceability |
-| Admonitions | Important warnings, invariants, and constraints |
-| Collapsible sections | Supplementary derivations, examples, and details |
-| Code blocks | Executable examples, configuration, and literal representations |
+~~~mdx
+<Callout type="warn" title="Registry selection">
+  Verify the testing purpose before modifying the registry.
+</Callout>
 
-Use one level-one heading per page and a consistent heading hierarchy.
+<details>
+<summary>Additional evidence</summary>
 
-Keep essential information visible. Do not hide required assumptions, principal equations, safety conditions, or material limitations.
+Inspect the retained manifest.[^manifest]
 
-Avoid decorative diagrams, excessive tables, fragmented paragraphs, and unnecessary formatting complexity.
+</details>
 
-## 9. Renderer Conventions
-
-Inspect `docs/zensical.toml` before using renderer-specific features.
-
-The established configuration supports:
-
-- Mermaid diagrams.
-- Footnotes.
-- Mathematical rendering through Arithmatex and MathJax.
-- Admonitions.
-- Collapsible sections.
-- Hierarchical navigation.
-- Code copying.
-- Redirects.
-
-Use supported features without introducing unnecessary extensions or custom styling.
-
-### Mathematics
-
-Preserve established mathematical delimiters:
-
-- Inline: `\(...\)`
-- Display: `\[...\]`
-
-Follow the assigned mathematical reference for mathematical content.
-
-Verify mathematical rendering separately from Markdown compilation.
-
-### Admonitions
-
-Use visible admonitions for important constraints:
-
-~~~markdown
-!!! warning "Data integrity"
-    Explain the relevant validity condition or operational risk.
+[^manifest]: Link to the authoritative implementation.
 ~~~
 
-Use collapsible sections for supplementary material:
+Use visible warnings for validity constraints. Reserve collapsible content
+for supporting material. Keep citations tied to actual sources.
+Use `$...$` for inline mathematics and `$$` on separate lines for display
+equations. Check KaTeX output and accessible MathML. Follow
+`mathematics.md` for notation and scientific validity.
 
-~~~markdown
-??? note "Additional details"
-    Provide optional explanations, derivations, or examples.
-~~~
+Use `<Diagram name="architecture" />` in MDX or a fenced `flow` block
+containing the graph key in Markdown. See `diagrams.md` for typed
+definitions, specialized Mermaid sequences and state transitions.
 
-### Source References
+## 9. Integration contracts
 
-Use Markdown footnotes to support technical claims without interrupting the narrative.
-
-~~~markdown
-The component preserves the documented ordering contract.[^ordering]
-
-[^ordering]: Reference to the authoritative implementation.
-~~~
-
-Use actual source locations when authoring documentation.
-
-Published documentation must not depend on Obsidian-only syntax or unsupported plugins.
-
-### Technical Diagrams
-
-Use Mermaid as the preferred renderer for embedded technical diagrams.
-
-Follow the assigned `diagrams.md` reference for diagram composition,
-notation selection, abstraction, layout, and visual semantics.
-
-Verify compatibility with the installed renderer and readability
-under the existing light and dark themes.
-
-Do not introduce additional rendering libraries or change site-wide
-styling solely to accommodate an individual diagram.
+Keep `content/reference/configuration/*.md` as canonical Markdown.
+Forge's explorer reads literal `<a id="setting-…"></a>` anchors.
+The generated profile reference uses its own exact field IDs.
+Do not duplicate these sources in MDX or edit generated definitions.
+Preserve the examples and research notebook paths used by tests.
+`scripts/assets.mjs` mirrors assets and downloads before build or preview.
+Verify byte equality for the managed Bybit example.
 
 ## 10. Examples & Generated Content
 
@@ -223,55 +178,41 @@ styling solely to accommodate an individual diagram.
 
 ## 11. Local Environment
 
-Reuse the dedicated documentation environment.
-
-Initialize it only when unavailable:
+Use Node 24, Python 3.12 or newer and an isolated npm installation in
+`docs/`. Keep Forge and Engine environments independent.
 
 ~~~bash
-python3 -m venv docs/.venv
-docs/.venv/bin/python -m pip install -r docs/requirements.txt
+cd docs
+npm ci
+npx playwright install chromium
+npm run dev
 ~~~
 
-Use pinned dependencies and keep documentation dependencies separate from Forge.
-
-Do not introduce unrelated dependency upgrades.
+Preview at `http://localhost:3000/finthesis/`. Stop the server before building.
 
 ## 12. Local Validation
 
-From the repository root:
+From `docs/` run
 
 ~~~bash
-(cd docs && .venv/bin/zensical build --strict)
-python3 docs/check_links.py
+npm run verify
+python3 ../scripts/engine/generation/generate_profile_schema.py --check
 ~~~
 
-Use a clean build when diagnosing stale output, configuration changes, or caching problems:
-
-~~~bash
-(cd docs && .venv/bin/zensical build --clean --strict)
-~~~
-
-For local visual inspection:
-
-~~~bash
-(cd docs && .venv/bin/zensical serve)
-~~~
-
-- Preserve actual command exit statuses.
-- Resolve build, navigation, link, fragment, and example validation failures.
-- Do not bypass strict validation.
-- Isolate generated output when concurrent builds or previews could interfere.
-- Avoid unrelated application builds and integration tests.
-- Run focused implementation checks when required to verify documented examples.
-
-Draft-only and review-only assignments do not require a website build unless explicitly requested or necessary for the assigned review.
+The verification script runs formatting checks, type checking, production export, Python link
+checks and Playwright on the static output. Inspect failures and selected
+counts. Resolve broken references, duplicate IDs and missing downloads.
+`app/search.json/route.ts` exports the search index. Verify search with
+the network panel open and follow a result. No production API is required.
+For manual inspection run `python3 scripts/serve.py` and open
+`http://127.0.0.1:4173/finthesis/`.
 
 ## 13. Visual Verification
 
 Inspect affected rendered pages when changes involve:
 
 - Mathematical expressions.
-- Mermaid diagrams.
+- React Flow graphs and specialized Mermaid diagrams.
 - Complex tables.
 - Admonitions and collapsible sections.
 - Navigation, styling, or layout.

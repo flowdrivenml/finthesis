@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Explain MarketForge's software architecture, implementation responsibilities,
+Explain FinThesis's software architecture, implementation responsibilities,
 internal contracts, execution models, and extension mechanisms.
 
 Development documentation should enable contributors to understand,
@@ -266,7 +266,7 @@ Do not duplicate complete SDK or configuration references.
 | Element | Usage |
 |---|---|
 | Prose | Architectural reasoning, responsibilities, decisions |
-| Mermaid | Component interactions, dependencies, execution, lifecycle |
+| React Flow | Component interactions, dependencies, execution, lifecycle |
 | Tables | Module responsibilities, contracts, guarantees, ownership |
 | Code blocks | Interfaces, signatures, configuration, focused examples |
 | Directory trees | Meaningful repository and package organization |

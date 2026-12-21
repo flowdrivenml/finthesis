@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-Publish locally verified MarketForge documentation through the established
+Publish locally verified FinThesis documentation through the established
 GitHub Actions and GitHub Pages infrastructure.
 
 Publication is a separate, explicitly authorized operation. Documentation
@@ -29,13 +29,21 @@ Follow `.agents/standards/git.md`.
 | Resource | Responsibility |
 |---|---|
 | `docs/content/` | Authoritative documentation sources |
-| `docs/zensical.toml` | Website configuration and navigation |
-| `docs/requirements.txt` | Pinned documentation dependencies |
+| `docs/navigation.json`, `docs/next.config.mjs` | Website configuration and navigation |
+| `docs/package-lock.json` | Pinned documentation dependencies |
 | `docs/check_links.py` | Documentation validation |
-| `docs/site/` | Generated website output |
+| `docs/out/` | Generated website output |
 | `.github/workflows/docs.yml` | Expected publishing workflow |
 | `main` | Authoritative source branch |
 | GitHub Pages | Published documentation website |
+
+The Documentation workflow uses Node 24, Python 3.12, `npm ci` and
+Chromium. It responds to matching pushes on main and manual dispatch
+on main. Confirm the GitHub Actions Pages source. Keep the
+`github-pages` concurrency group and the separate deployment job.
+The build uploads only `docs/out/` via `actions/upload-pages-artifact`.
+Deployment uses `actions/deploy-pages` with Pages write and OIDC
+permissions. Never require production Node, proxies or runtime rewrites.
 
 Inspect the actual repository configuration before publication.
 
@@ -55,7 +63,7 @@ Before publication, establish:
 - Absence of unintended changes or sensitive information.
 - Availability of the designated publishing workflow.
 
-Use the local validation procedures in `zensical.md` when assigned or
+Use the local validation procedures in `fumadocs.md` when assigned or
 selected by the parent skill.
 
 Do not publish documentation with known validation failures.
@@ -84,7 +92,7 @@ The designated publishing workflow should:
 
 - Build from an identifiable source revision.
 - Install pinned documentation dependencies.
-- Execute strict Zensical validation.
+- Run the profile generator check, TypeScript, static export, link checks and Playwright.
 - Validate links, anchors, assets, and maintained examples.
 - Prevent deployment when required validation fails.
 - Publish only the intended generated website.
@@ -111,8 +119,11 @@ A successful Git push does not establish successful publication.
 
 A successful website build does not independently establish deployment.
 
-When accessible, inspect affected published pages, navigation, and
-important assets.
+Match the workflow SHA, deployment URL and actual rendered content.
+From `docs/`, use `DOCS_ORIGIN=https://flowdrivenml.github.io npm test`
+to verify navigation, search results, redirects, diagrams and downloads
+under `/finthesis/`. Check representative content against the intended
+revision. Inspect workflow logs and the actual Pages artifact on failure.
 
 ## 8. Failure & Recovery
 

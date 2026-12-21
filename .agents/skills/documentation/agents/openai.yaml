@@ -1,6 +1,6 @@
 interface:
   display_name: "Documentation"
-  short_description: "Technical and scientific documentation."
+  short_description: "FinThesis technical and scientific writing, MDX and static publishing."
 
 policy:
   allow_implicit_invocation: true

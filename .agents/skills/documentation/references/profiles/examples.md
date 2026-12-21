@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Demonstrate MarketForge functionality through concrete, reproducible
+Demonstrate FinThesis functionality through concrete, reproducible
 scenarios with explicit inputs, configuration, execution, and results.
 
 Examples complement workflows, concepts, and references by showing how

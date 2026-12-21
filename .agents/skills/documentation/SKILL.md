@@ -1,7 +1,7 @@
 ---
 name: documentation
 description: >
-  Create, rewrite, review, maintain, validate, and publish MarketForge
+  Create, rewrite, review, maintain, validate, and publish FinThesis
   technical and scientific documentation using selectively loaded
   references and documentation profiles.
 ---
@@ -27,11 +27,11 @@ If an excluded reference is necessary, report the limitation.
 | `references/authoring.md` | Creating, rewriting, or reviewing technical content |
 | `references/mathematics.md` | Documenting mathematical, statistical, financial, or numerical methods |
 | `references/diagrams.md` | Creating, rewriting or reviewing technical diagrams embedded in documentation |
-| `references/zensical.md` | Maintaining or validating public Zensical documentation |
+| `references/fumadocs.md` | Maintaining or validating public Fumadocs documentation |
 | `references/publishing.md` | Explicitly requested publication or deployment maintenance |
 
 Multiple references may apply. Load the diagram reference only for work
-on diagrams. Scientific plotting, interactive visualizations and
+on diagrams. Scientific plotting and
 application-level graph generation remain outside its scope.
 
 Do not load references unrelated to the requested operation.
@@ -71,7 +71,7 @@ Resolve parameters using the following precedence:
 1. Explicit user parameters.
 2. Selected documentation profile.
 3. Mathematical defaults, where applicable.
-4. Zensical defaults, where applicable.
+4. Fumadocs defaults, where applicable.
 5. General authoring defaults.
 
 Infer unspecified parameters from the task.

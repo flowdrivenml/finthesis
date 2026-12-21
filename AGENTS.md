@@ -202,14 +202,17 @@ The presence of a design document does not establish that its contents are curre
 
 ## 7. Documentation System
 
-Public documentation uses Zensical.
+Public documentation uses Fumadocs, Next.js App Router and static export.
+Read `docs/README.md` before editing the site.
 
-Locations:
-
-- `docs/content/` — Documentation sources.
-- `docs/zensical.toml` — Navigation and configuration.
-- `docs/requirements.txt` — Documentation dependencies.
-- `docs/check_links.py` — Documentation validation.
+- `docs/content/` holds MDX, canonical Markdown and downloadable examples.
+- `docs/navigation.json` orders pages. Preserve old URLs in `docs/redirects.json`.
+- `docs/app/`, `docs/components/` and `docs/lib/` implement the site.
+- Keep dependencies isolated under `docs/`. Use Node 24 and `npm ci`.
+- Run `npm run verify` in `docs/` for TypeScript, static export, link checks
+  and Playwright. Check generated profile fields with
+  `python3 scripts/engine/generation/generate_profile_schema.py --check` from the root.
+- Never commit `docs/out/`, generated assets or caches.
 
 All public documentation must be written in English.
 

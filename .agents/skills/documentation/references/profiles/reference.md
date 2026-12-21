@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Provide precise, authoritative descriptions of MarketForge interfaces,
+Provide precise, authoritative descriptions of FinThesis interfaces,
 configuration parameters, schemas, protocols, and technical contracts.
 
 Reference documentation prioritizes information density, exact definitions,
