@@ -14,14 +14,13 @@ On `main`, the installer initializes local SQLite registries. Parquet remains th
 
 | Milestone | Status |
 | --- | --- |
-| Project separation | Live infrastructure and Workshop moved to Latensia. The remaining [Workshop notes](workshop/README.md) document the historical implementation. |
 | Local metadata | SQLite replaced PostgreSQL for catalogue, historical processing, orchestration and registered research metadata. Installation initializes and verifies the registry. |
 | Market catalogue and archive acquisition | Operational across Binance, Bybit, OKX, Bitget, and Gate.io, with provider-dependent coverage |
 | External data registration | Operational for supported formats and profiles |
 | Historical normalization and merge | Operational for supported sources and profiles, with canonical event data, specification evidence, and ordered Parquet outputs |
 | Historical pipeline orchestration | Operational from one recipe through archive discovery, managed raw registration, normalization, merge, output verification, and publication registration |
 | Optional quote conversion | Operational on Linux for supported routes and reference inputs, with verified output indexing |
-| Workflow and dataset inspection | CLI and interactive workspace for recipe execution, retained run reports, and publication inspection |
+| Workflow and dataset inspection | CLI and Studio for recipe execution, retained run reports, and publication inspection |
 | Research access | Dataset discovery, exact Arrow reads, and lazy Polars queries for compatible fields |
 
 The [historical pipeline guide](https://flowdrivenml.github.io/finthesis/workflows/pipeline/) describes the operational workflow and its prerequisites.
@@ -35,7 +34,7 @@ These local tools remain available on `main`. Experimental examples establish be
 | Spectra | Experimental [trade bar replay](https://flowdrivenml.github.io/finthesis/research/replay/) and Rust research components for imbalances, candle geometry, price grids, liquidity changes, cross-market prices and causal arrival estimates |
 | Research | [Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/), [marimo](https://flowdrivenml.github.io/finthesis/research/marimo/) and [Jupyter projects](https://flowdrivenml.github.io/finthesis/research/getting-started/), reusable templates, dataset selections, [persistent Optuna studies and explicit registration](https://flowdrivenml.github.io/finthesis/research/studies/) |
 | Simulation | [Local replay and simulated execution](https://flowdrivenml.github.io/finthesis/research/replay/) for a bounded spot order fixture with supplied observations |
-| Workspace | [Interactive workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) for projects, datasets, studies, results, and execution history |
+| Workspace | [Studio](https://flowdrivenml.github.io/finthesis/development/studio/) for projects, datasets, studies, results, and execution history |
 
 ## Development roadmap
 
@@ -45,7 +44,7 @@ These local tools remain available on `main`. Experimental examples establish be
 
 - Review compatibility with earlier historical datasets and registry records.
 - Simplify repository structure and dependency management.
-- Refine installation, configuration, CLI and interactive workspace workflows.
+- Refine installation, configuration, CLI and Studio workflows.
 - Extend documentation and regression coverage.
 
 ### M02 — polars-finthesis
