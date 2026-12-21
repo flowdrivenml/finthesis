@@ -24,12 +24,6 @@ use {
     },
 };
 
-#[cfg(feature = "monitor-tui")]
-use finthesis_engine::tui::processing::{
-    execute_prepared_session_with_tui, execute_processing_session_with_tui,
-    execute_processing_with_tui,
-};
-
 #[derive(Debug, Parser)]
 #[command(name = "finthesis-normalize")]
 #[command(group(
@@ -95,11 +89,6 @@ struct Args {
     /// Redirect dataset and staging outputs to a separate directory.
     #[arg(long)]
     output_root: Option<PathBuf>,
-
-    /// Display live processing statistics.
-    #[cfg(feature = "monitor-tui")]
-    #[arg(long)]
-    tui: bool,
 }
 
 // -----------------------------------------------------------------------------
@@ -226,51 +215,6 @@ fn execute(
             .clone()
             .unwrap_or_else(|| root.join(DEFAULT_PROFILES_ROOT)),
     )?;
-    #[cfg(feature = "monitor-tui")]
-    if args.tui
-        && let Some(batch) = batch.as_ref()
-    {
-        let prepared = batch.clone();
-        let preparation_config = config.clone();
-        let fingerprint = submission_sha256
-            .clone()
-            .expect("prepared batch fingerprint");
-        let output_root = args
-            .output_root
-            .as_ref()
-            .map(|path| resolve_path(&root, path));
-        let diagnostics = args.managed_output.then(|| {
-            args.result_file
-                .as_ref()
-                .expect("managed result file")
-                .with_file_name("engine-tui.log")
-        });
-        let result = execute_prepared_session_with_tui(
-            batch,
-            config,
-            diagnostics.as_deref(),
-            move |reporter| {
-                let mut jobs = prepared.resolve_jobs_with_progress(
-                    &catalog,
-                    &preparation_config,
-                    &root,
-                    reporter,
-                )?;
-                bind_submission(&mut jobs, &fingerprint);
-                if let Some(path) = output_root {
-                    redirect_outputs(&mut jobs, &path).map_err(|error| {
-                        finthesis_engine::shared::error::FinThesisError::InvalidConfiguration(
-                            error.to_string(),
-                        )
-                    })?;
-                }
-                Ok(jobs)
-            },
-        )?;
-        *total = result.jobs.len();
-        results.extend(result.jobs);
-        return Ok(());
-    }
     let mut jobs = if let Some(batch) = batch {
         batch.resolve_jobs(&catalog, &config, &root)?
     } else if let Some(path) = &args.job {
@@ -294,17 +238,6 @@ fn execute(
     *total = jobs.len();
     if let Some(path) = &args.output_root {
         redirect_outputs(&mut jobs, &resolve_path(&root, path))?;
-    }
-    #[cfg(feature = "monitor-tui")]
-    if args.tui {
-        // Interactive rendering owns stdout; the final JSON document is emitted
-        // after the terminal is restored. Machine mode never enters the TUI.
-        if jobs.len() == 1 {
-            results.push(execute_processing_with_tui(jobs.remove(0), config)?);
-        } else {
-            results.extend(execute_processing_session_with_tui(jobs, config)?.jobs);
-        }
-        return Ok(());
     }
     if jobs.len() == 1 {
         results.push(execute_processing_job(&jobs[0], &config)?);

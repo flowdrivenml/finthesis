@@ -461,9 +461,8 @@ fn path_policy_all_tries_alternatives_and_emits_one_value() {
     }
 }
 
-#[cfg(feature = "monitor-tui")]
 #[test]
-fn dashboard_pty_restores_terminal_and_matches_plain_cli() {
+fn materialize_then_publish_matches_direct_run() {
     use std::process::Command;
 
     let directory = tempfile::tempdir().unwrap();
@@ -471,8 +470,8 @@ fn dashboard_pty_restores_terminal_and_matches_plain_cli() {
     let cwd = tempfile::tempdir().unwrap();
     let mut job = canonical_job();
     job.input_merge = root.join("source");
-    job.output.dataset_path = root.join("dashboard");
-    let dashboard = job.output.dataset_path.clone();
+    job.output.dataset_path = root.join("staged");
+    let staged = job.output.dataset_path.clone();
     let source = market::create(&job.input_merge, UnifiedMergeMode::Combined, true);
     job.source = market::prepared_binding(&job.input_merge, &source);
     job.parquet = market::parquet();
@@ -481,29 +480,29 @@ fn dashboard_pty_restores_terminal_and_matches_plain_cli() {
     let job_file = root.join("job.json");
     fs::write(&job_file, serde_json::to_vec(&job).unwrap()).unwrap();
     let binary = env!("CARGO_BIN_EXE_finthesis-convert");
-    let pty = Command::new("python3")
-        .current_dir(cwd.path())
-        .arg(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("tests/historical/convert/support/pty_conversion.py"),
-        )
-        .arg(binary)
-        .arg(&job_file)
-        .output()
-        .unwrap();
-    assert!(
-        pty.status.success(),
-        "{}",
-        String::from_utf8_lossy(&pty.stderr)
-    );
 
+    for (mode, expected) in [
+        ("--materialize", "MATERIALIZED (UNPUBLISHED)"),
+        ("--publish", "PUBLISHED"),
+    ] {
+        let result = Command::new(binary)
+            .current_dir(cwd.path())
+            .arg("--job")
+            .arg(&job_file)
+            .arg(mode)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        assert!(String::from_utf8_lossy(&result.stdout).contains(expected));
+        assert_eq!(staged.join("manifest.json").is_file(), mode == "--publish");
+    }
     job.output.dataset_path = root.join("plain");
     job.resources.workers = 2;
     fs::write(&job_file, serde_json::to_vec(&job).unwrap()).unwrap();
     let plain = Command::new(binary)
         .current_dir(cwd.path())
         .arg("--job")
-        .arg(job_file)
+        .arg(&job_file)
         .arg("--workers")
         .arg("2")
         .arg("--run")
@@ -514,7 +513,22 @@ fn dashboard_pty_restores_terminal_and_matches_plain_cli() {
         "{}",
         String::from_utf8_lossy(&plain.stderr)
     );
-    assert_eq!(compare_datasets(&dashboard, &job.output.dataset_path), 12);
+    assert_eq!(compare_datasets(&staged, &job.output.dataset_path), 12);
+
+    job.output.dataset_path = root.join("rejected");
+    fs::write(&job_file, serde_json::to_vec(&job).unwrap()).unwrap();
+    fs::write(job.input_merge.join("publication-checksums.json"), "{}").unwrap();
+    let rejected = Command::new(binary)
+        .current_dir(cwd.path())
+        .arg("--job")
+        .arg(&job_file)
+        .arg("--run")
+        .output()
+        .unwrap();
+    assert!(!rejected.status.success());
+    assert!(String::from_utf8_lossy(&rejected.stderr).contains("pin mismatch"));
+    assert!(!job.output.dataset_path.exists());
+    assert!(!job.output.dataset_path.with_extension("staging").exists());
 }
 
 #[test]
@@ -900,8 +914,8 @@ fn standalone_cli_uses_only_the_declared_external_trade_publication() {
 }
 
 #[test]
-#[ignore = "explicitly exports a tiny prepared job for an interactive dashboard preview"]
-fn export_conversion_dashboard_preview() {
+#[ignore = "explicitly exports a tiny prepared job for local conversion checks"]
+fn export_conversion_fixture() {
     let parent = std::env::var_os("FINTHESIS_CONVERSION_PREVIEW_DIR")
         .map(std::path::PathBuf::from)
         .expect("set FINTHESIS_CONVERSION_PREVIEW_DIR to an empty temporary directory");
@@ -924,5 +938,5 @@ fn export_conversion_dashboard_preview() {
     let path = root.path().join("job.json");
     fs::write(&path, serde_json::to_vec_pretty(&job).unwrap()).unwrap();
     let _ = root.keep();
-    println!("Prepared dashboard preview: {}", path.display());
+    println!("Prepared conversion fixture: {}", path.display());
 }

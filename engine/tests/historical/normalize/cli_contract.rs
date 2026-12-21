@@ -367,34 +367,19 @@ fn managed_output_is_advertised_and_writes_the_same_result_protocol() {
     run.finish(&Ok(())).unwrap();
 }
 
-#[cfg(all(feature = "monitor-tui", target_os = "linux"))]
 #[test]
-fn real_tui_restores_the_pty_in_managed_standalone_and_cancelled_runs() {
-    let mut modes = vec!["managed", "standalone", "cancel"];
-    let forge_python = std::env::var_os("FINTHESIS_FORGE_TEST_PYTHON");
-    if forge_python.is_some() {
-        modes.extend(["forge", "forge-json", "forge-cancel", "forge-signal"]);
-    }
-    for mode in modes {
-        let (mut run, batch) = fixture(false);
-        if mode.ends_with("cancel") || mode.ends_with("signal") {
-            // Keep the worker active long enough for the dashboard to read Ctrl-C.
-            let mut gzip = flate2::write::GzEncoder::new(
-                fs::File::create(&batch.jobs[0].tasks[0].input_path).unwrap(),
-                flate2::Compression::fast(),
-            );
-            gzip.write_all(b"id,timestamp,price,volume,side,rpi\n")
-                .unwrap();
-            for id in 0..100_000 {
-                writeln!(gzip, "{id},{},200,3,buy,0", 1250 + id).unwrap();
-            }
-            gzip.finish().unwrap();
-        }
+fn forge_renders_retained_normalization_results() {
+    let Some(python) = std::env::var_os("FINTHESIS_FORGE_TEST_PYTHON") else {
+        return;
+    };
+    for mode in ["forge", "forge-json"] {
+        let (mut run, _batch) = fixture(false);
         let project = support::root();
-        let output = Command::new(forge_python.as_deref().unwrap_or("python3".as_ref()))
+        let output = Command::new(&python)
             .env("PYTHONPATH", &project)
             .arg(
-                Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/historical/normalize/tui_pty.py"),
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("tests/historical/normalize/forge_cli.py"),
             )
             .arg(mode)
             .arg(env!("CARGO_BIN_EXE_finthesis-normalize"))
@@ -402,9 +387,7 @@ fn real_tui_restores_the_pty_in_managed_standalone_and_cancelled_runs() {
             .arg(support::root())
             .arg("--config")
             .arg(run.path.join("runtime.toml"))
-            .args(["--batch", &batch_path(&run), "--result-file"])
-            .arg(run.path.join("engine-result.json"))
-            .arg("--tui")
+            .args(["--batch", &batch_path(&run)])
             .output()
             .unwrap();
         assert!(output.status.success(), "{mode}: {output:?}");

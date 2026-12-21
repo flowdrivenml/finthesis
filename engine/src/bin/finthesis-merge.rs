@@ -1,5 +1,3 @@
-#[cfg(feature = "monitor-tui")]
-use finthesis_engine::tui::merging::execute_merge_with_tui;
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -22,10 +20,6 @@ struct CliArgs {
     result_file: Option<PathBuf>,
     project_root: Option<PathBuf>,
     config: PathBuf,
-    config_origin: Option<PathBuf>,
-
-    #[cfg(feature = "monitor-tui")]
-    tui: bool,
 }
 
 fn parse_args() -> Result<CliArgs, String> {
@@ -35,11 +29,8 @@ fn parse_args() -> Result<CliArgs, String> {
     let mut validate = false;
     let mut result_file = None;
     let mut project_root = None;
-    let mut config_origin = None;
     let mut config =
         PathBuf::from(finthesis_engine::shared::historical::config::DEFAULT_MERGE_CONFIG);
-    #[cfg(feature = "monitor-tui")]
-    let mut tui = false;
 
     while let Some(argument) = args.next() {
         match argument.as_str() {
@@ -87,17 +78,6 @@ fn parse_args() -> Result<CliArgs, String> {
                 validate = argument == "--validate-job";
                 job = Some(PathBuf::from(args.next().ok_or("missing value for --job")?));
             }
-            "--tui" => {
-                #[cfg(feature = "monitor-tui")]
-                {
-                    tui = true;
-                }
-
-                #[cfg(not(feature = "monitor-tui"))]
-                {
-                    return Err("--tui requires the monitor-tui feature".to_owned());
-                }
-            }
             "--result-file" => {
                 result_file = Some(PathBuf::from(
                     args.next().ok_or("missing value for --result-file")?,
@@ -105,11 +85,6 @@ fn parse_args() -> Result<CliArgs, String> {
             }
             "--config" => {
                 config = PathBuf::from(args.next().ok_or("missing value for --config")?);
-            }
-            "--config-origin" => {
-                config_origin = Some(PathBuf::from(
-                    args.next().ok_or("missing value for --config-origin")?,
-                ));
             }
             "--project-root" => {
                 project_root = Some(PathBuf::from(
@@ -121,7 +96,7 @@ fn parse_args() -> Result<CliArgs, String> {
                 println!(
                     "Usage: finthesis-merge [--validate-job <PATH> | --validate-dataset <DIR> | --runtime-settings <PATH> | --runtime-schema] or \
                      --job <PATH> \
-                     [--project-root <PATH>] [--config <PATH>] [--config-origin <PATH>] [--result-file <PATH>] [--tui]"
+                     [--project-root <PATH>] [--config <PATH>] [--result-file <PATH>]"
                 );
 
                 std::process::exit(0);
@@ -133,9 +108,6 @@ fn parse_args() -> Result<CliArgs, String> {
         }
     }
 
-    if config_origin.is_some() && result_file.is_none() {
-        return Err("--config-origin requires --result-file".to_owned());
-    }
     if validate && result_file.is_some() {
         return Err("--result-file requires --job".to_owned());
     }
@@ -147,10 +119,6 @@ fn parse_args() -> Result<CliArgs, String> {
         result_file,
         project_root,
         config,
-        config_origin,
-
-        #[cfg(feature = "monitor-tui")]
-        tui,
     })
 }
 
@@ -244,67 +212,6 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
         }
         println!("{{\"kind\":\"merge_job_validation\",\"status\":\"valid\"}}");
         return Ok(serde_json::json!({"status":"valid"}));
-    }
-    #[cfg(not(feature = "monitor-tui"))]
-    if args.config_origin.is_some() {
-        return Err("--config-origin requires --tui".into());
-    }
-    #[cfg(feature = "monitor-tui")]
-    if !args.tui && args.config_origin.is_some() {
-        return Err("--config-origin requires --tui".into());
-    }
-    #[cfg(feature = "monitor-tui")]
-    if args.tui {
-        use finthesis_engine::tui::merging::MergeTuiPaths;
-        let managed = args.config_origin.is_some();
-        let origin = args
-            .config_origin
-            .as_ref()
-            .map_or_else(|| config.clone(), |path| resolve_path(&project_root, path));
-        let checksum = finthesis_engine::historical::normalize::manifest::file_sha256(&config)
-            .map_err(|error| format!("could not fingerprint {}: {error}", config.display()))?;
-        let report = args
-            .result_file
-            .as_deref()
-            .map(|path| {
-                if managed {
-                    path.with_file_name("execution-result.json")
-                } else {
-                    path.to_path_buf()
-                }
-            })
-            .unwrap_or_else(|| job.output.dataset_path.join("manifest.json"));
-        let result = match execute_merge_with_tui(
-            job,
-            project_root,
-            MergeTuiPaths {
-                origin,
-                loaded: config,
-                checksum,
-                report,
-                managed,
-            },
-        ) {
-            Ok(result) => result,
-            Err(error) => {
-                if error
-                    .downcast_ref::<std::io::Error>()
-                    .is_some_and(|cause| cause.kind() == std::io::ErrorKind::Interrupted)
-                {
-                    if !managed {
-                        eprintln!("Merge interrupted: {error}");
-                    }
-                    std::process::exit(130);
-                }
-                return Err(error.to_string());
-            }
-        };
-
-        return Ok(success(
-            result.job_id,
-            &result.dataset_path,
-            &result.manifest_path,
-        ));
     }
     println!();
     println!("{}", "=".repeat(80));
@@ -467,7 +374,6 @@ fn main() -> ExitCode {
         }
     };
     let path = args.result_file.clone();
-    let managed = args.config_origin.is_some();
     let result = run(args);
     if let Some(path) = path {
         let failure;
@@ -491,9 +397,7 @@ fn main() -> ExitCode {
     match result {
         Ok(_) => ExitCode::SUCCESS,
         Err(error) => {
-            if !managed {
-                eprintln!("Merge failed: {error}");
-            }
+            eprintln!("Merge failed: {error}");
             ExitCode::FAILURE
         }
     }

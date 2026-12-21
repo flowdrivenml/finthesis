@@ -1,5 +1,5 @@
 //! Preparation runs on the same worker as execution, using bounded/coalesced
-//! telemetry. No discovery I/O or decoding is performed by the rendering thread.
+//! telemetry. Consumers can sample discovery progress independently.
 use super::ProgressReporter;
 use std::{cell::RefCell, io::Read};
 thread_local! {static REPORTER:RefCell<Option<ProgressReporter>>=const {RefCell::new(None)};}
@@ -92,6 +92,9 @@ mod tests {
         ));
         assert!(events.len() < 10);
         assert_eq!(bytes, 3 * 1024 * 1024);
+        let (_, count, unit) = state.task_activity(id).unwrap();
+        assert_eq!(count, bytes);
+        assert_eq!(unit, "discovery decoded bytes");
         reporter.finished(true);
         assert!(!state.take_events(32).is_empty());
     }

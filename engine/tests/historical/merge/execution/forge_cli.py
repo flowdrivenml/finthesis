@@ -1,36 +1,31 @@
-"""Run the real merge Engine and Forge lifecycle against a disposable Linux terminal."""
+"""Exercise the Forge CLI and real merge process with fixture registry operations."""
 
-import errno
-import fcntl
 import json
-import os
-import pty
-import select
 import shutil
-import struct
-import subprocess
 import sys
-import termios
-import time
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 mode, binary_arg, job_arg, config_arg = sys.argv[1:]
 binary, job, config = map(Path, (binary_arg, job_arg, config_arg))
 root = job.parent
-result = root / "engine-result.json"
 
 
 def forge_child():
     import asyncio
-    from contextlib import nullcontext
     from unittest.mock import AsyncMock, patch
 
     from forge.cli.main import main
     from forge.historical.merge import service
+    from forge.shared.database.migrations import migrate_database
+    from forge.shared.database.status import inspect_database
 
     (root / "forge").mkdir()
     (root / "forge/pyproject.toml").touch()
     (root / "engine").mkdir()
+    migrate_database(project_root=root, testing=True)
+    identity = inspect_database(project_root=root, testing=True).database_id
     runtime = root / "data/.config/engine/merge.toml"
     runtime.parent.mkdir(parents=True)
     shutil.copyfile(config, runtime)
@@ -67,7 +62,7 @@ def forge_child():
         nonlocal calls
         calls += 1
         sole = evidence[0]
-        assert execution["registry_id"] == "fixture-registry"
+        assert execution["registry_id"] == identity
         base = {
             "environment": "testing",
             "publication": "committed",
@@ -75,7 +70,7 @@ def forge_child():
             "evidence": evidence,
             "registration_receipt": str(receipt_directory / "registration-result.json"),
         }
-        if mode == "forge-recover-child" and calls == 1:
+        if mode == "forge-recover" and calls == 1:
             return {
                 **base,
                 "registration": "failed",
@@ -103,12 +98,12 @@ def forge_child():
             },
         }
 
-    def execute(paths, source, *, tui=False):
+    def execute(paths, source, **options):
         return asyncio.run(
             service.execute_async(
                 paths,
                 source,
-                tui=tui,
+                **options,
                 standalone=True,
                 executable=binary,
                 execution_directory=root / "attempt",
@@ -116,18 +111,14 @@ def forge_child():
         )
 
     with (
-        patch("forge.cli.commands.merge.cli_execution", return_value=nullcontext()),
         patch.object(service, "execute", execute),
         patch.object(service, "resolve", return_value=binary),
-        patch.object(
-            service, "selected_registry_id", AsyncMock(return_value="fixture-registry")
-        ),
         patch.object(service, "select_inputs", AsyncMock(return_value=selected)),
         patch.object(service, "register_verified", register),
     ):
         args = ["--project-root", str(root), "merge"]
         run = [*args, "run", str(job), "--testing"]
-        if mode == "forge-prepare-child":
+        if mode == "forge-prepare":
             library = root / "data/.config/workflows/data_engineering/merge"
             library.mkdir(parents=True)
             recipe = library / "fixture.toml"
@@ -139,9 +130,9 @@ def forge_child():
             assert main([*args, "list"]) == 0
             assert main([*args, "validate", "fixture"]) == 0
             return main([*args, "prepare", "fixture", "--testing"])
-        if mode == "forge-json-child":
+        if mode == "forge-json":
             return main(["--json", *run])
-        if mode == "forge-recover-child":
+        if mode == "forge-recover":
             assert main(run) == 1
             recovery = [
                 *args,
@@ -153,120 +144,35 @@ def forge_child():
             assert main(recovery) == 0 and calls == 3
             assert main([*recovery[:-1], "--production"]) == 2 and calls == 3
             return 0
-        return main([*run, "--tui"])
+        return main(run)
 
 
-if mode.endswith("-child"):
-    sys.exit(forge_child())
-
-managed = mode != "standalone"
-cancel = mode.endswith("cancel")
-forge = mode.startswith("forge")
-tui = mode not in {"forge-json", "forge-recover", "forge-prepare"}
-if forge:
-    command = [
-        sys.executable,
-        __file__,
-        f"{mode}-child",
-        binary_arg,
-        job_arg,
-        config_arg,
-    ]
-    result = root / "attempt/engine-result.json"
+stdout, stderr = StringIO(), StringIO()
+with redirect_stdout(stdout), redirect_stderr(stderr):
+    status = forge_child()
+after = stdout.getvalue() + stderr.getvalue()
+assert status == 0, after
+if mode == "forge-prepare":
+    assert "ready for submission" in after and "VALID" in after, after
+    assert (root / "data/runs").is_dir()
 else:
-    command = [
-        str(binary),
-        "--job",
-        str(job),
-        "--config",
-        str(config),
-        "--result-file",
-        str(result),
-        "--tui",
-    ]
-    if managed:
-        command.extend(["--config-origin", str(config)])
-
-master, slave = pty.openpty()
-fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 36, 120, 0, 0))
-original = termios.tcgetattr(slave)
-process = subprocess.Popen(
-    command,
-    cwd=root,
-    env={**os.environ, "TERM": "xterm-256color"},
-    stdin=slave,
-    stdout=slave,
-    stderr=slave,
-)
-enter, leave = b"\x1b[?1049h", b"\x1b[?1049l"
-transcript = bytearray()
-sent = False
-try:
-    deadline = time.monotonic() + 20
-    while time.monotonic() < deadline:
-        if select.select([master], [], [], 0.05)[0]:
-            try:
-                transcript.extend(os.read(master, 65536))
-            except OSError as error:
-                if error.errno != errno.EIO:
-                    raise
-                break
-        if cancel and not sent and enter in transcript:
-            os.write(master, b"\x03")
-            sent = True
-        if process.poll() is not None and not select.select([master], [], [], 0)[0]:
-            break
-    expected = (1 if forge else 130) if cancel else 0
-    assert process.wait(timeout=2) == expected, bytes(transcript[-4000:])
-    assert transcript.count(enter) == transcript.count(leave) == int(tui)
-    assert termios.tcgetattr(slave) == original
-    after = bytes(transcript.rsplit(leave, 1)[-1])
-    if mode == "forge-prepare":
-        assert b"ready for submission" in after and b"VALID" in after, after
-        assert (root / "data/runs").is_dir()
-        print(after.decode())
-    elif cancel:
-        assert sent
-        if forge:
-            assert b"INTERRUPTED" in after and after.count(b"FinThesis") == 1, after
-        else:
-            assert not after.strip(), after
+    envelope = json.loads((root / "attempt/engine-result.json").read_bytes())
+    assert envelope["kind"] == "merge_result" and envelope["status"] == "complete"
+    if mode == "forge-json":
+        retained = json.loads(stdout.getvalue())
+        assert (
+            retained["engine_result"] == envelope and retained["status"] == "complete"
+        )
+    elif mode == "forge-recover":
+        assert (
+            "Fixture registry unavailable" in after
+            and after.count("Published Output") == 3
+        ), after
+        assert "submitted_sha256" not in after, after
     else:
-        envelope = json.loads(result.read_bytes())
-        assert envelope["kind"] == "merge_result" and envelope["status"] == "complete"
-        if mode == "forge-json":
-            retained = json.loads(after)
-            assert (
-                retained["engine_result"] == envelope
-                and retained["status"] == "complete"
-            )
-        elif mode == "forge-recover":
-            assert (
-                b"Fixture registry unavailable" in after
-                and after.count(b"Published Output") == 3
-            ), after
-            assert b"submitted_sha256" not in after, after
-            print(after.decode())
-        elif forge:
-            assert after.count(b"FinThesis") == 1 and b"Published Output" in after, (
-                after
-            )
-            assert (
-                b"Registry file ID" in after
-                and b"REGISTERED"
-                not in after.upper().split(b"PHYSICAL VERIFICATION")[0]
-            ), after
-            assert b'"schema_version"' not in after and b"MERGE SUMMARY" not in after, (
-                after
-            )
-            print(after.decode())
-        elif managed:
-            assert not after.strip(), after
-        else:
-            assert b"Manifest" in after and b"Publication" in after, after
-finally:
-    if process.poll() is None:
-        process.kill()
-        process.wait()
-    os.close(master)
-    os.close(slave)
+        assert after.count("FinThesis") == 1 and "Published Output" in after, after
+        assert (
+            "Registry file ID" in after
+            and "REGISTERED" not in after.upper().split("PHYSICAL VERIFICATION")[0]
+        ), after
+        assert '"schema_version"' not in after and "MERGE SUMMARY" not in after, after

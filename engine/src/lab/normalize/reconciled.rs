@@ -990,7 +990,7 @@ pub(crate) fn execute(
         }
         // A family-routing unit can produce several concrete streams. Rebind
         // each source before concrete sort/replay telemetry starts, otherwise
-        // the dashboard continues following the parent routing key.
+        // progress reporting continues following the parent routing key.
         for (_, task) in &concrete.tasks {
             reporter.phase(
                 ProgressTaskId::new(unit.job.job_id.0, task.task_id.0),
