@@ -12,7 +12,7 @@ from rich.text import Text
 from forge.cli.commands.template import parameters
 from forge.cli.environment import add_database_options
 from forge.features import workloads
-from forge.lab import Research, projects, tracking
+from forge.lab import Research, editors, projects, tracking
 from forge.lab.optimization import baselines
 from forge.lab.projects import bundles, templates
 from forge.lab.tracking import registry
@@ -55,16 +55,38 @@ def configure(parser: argparse.ArgumentParser) -> None:
             command.add_argument("result", help="Registered result UUID.")
             if action == "compare":
                 command.add_argument("other", help="Second registered result UUID.")
+    conversion = commands.add_parser(
+        "convert", help="Copy a notebook to the other format without running its cells."
+    )
+    conversion.add_argument("project", help="Project name or UUID.")
+    conversion.add_argument(
+        "source", help="Existing .ipynb or marimo .py filename under notebooks/."
+    )
+    conversion.add_argument("destination", help="New filename with the opposite extension.")
     init = commands.add_parser("init", help="Create a local research project.")
     init.add_argument("name", help="New project name.")
     _template_options(init)
     for action, description in (
         ("show", "Show local project metadata."),
         ("notebook", "Create a Python notebook."),
-        ("open", "Launch local JupyterLab in the project directory."),
+        ("open", "Open a notebook editor for this project."),
     ):
         command = commands.add_parser(action, help=description)
         command.add_argument("project", help="Project name or UUID.")
+        if action in ("notebook", "open"):
+            command.add_argument(
+                "--editor",
+                choices=("marimo", "jupyter"),
+                help="Use marimo (.py) or JupyterLab (.ipynb, CLI default).",
+            )
+        if action == "open":
+            add_database_options(command)
+            command.add_argument(
+                "--notebook", help="Infer the editor from a project notebook filename."
+            )
+            command.add_argument(
+                "--no-browser", action="store_true", help="Print a private local sign-in file."
+            )
         if action == "notebook":
             command.add_argument("name", help="Notebook name without the extension.")
             _template_options(command)
@@ -214,20 +236,51 @@ def _snapshots(
     return "\n".join(lines)
 
 
+def _open(arguments: argparse.Namespace, context: ApplicationContext) -> int:
+    if arguments.as_json:
+        raise FinThesisError("Interactive notebook editors are incompatible with --json.")
+    if not (arguments.editor or arguments.notebook or arguments.no_browser or context.testing):
+        projects.open_lab(context.paths, arguments.project)
+        return 0
+    project = projects.resolve(context.paths, arguments.project)
+    editor = arguments.editor
+    notebook = None
+    if arguments.notebook is not None:
+        name = arguments.notebook.removeprefix("notebooks/")
+        if name not in editors.notebooks(project):
+            raise FinThesisError("Select an existing project notebook.")
+        inferred = "marimo" if name.endswith(".py") else "jupyter"
+        if editor and editor != inferred:
+            raise FinThesisError("The requested editor does not match the notebook format.")
+        editor = inferred
+        notebook = "notebooks/" + name
+    try:
+        if editor == "marimo":
+            from forge.studio.marimo_server import open_cli
+        else:
+            from forge.studio.lab import open_cli
+    except ImportError as exc:
+        raise FinThesisError("Run ./install.sh without --minimal to use managed editors.") from exc
+    return open_cli(context, project.id, notebook, browser=not arguments.no_browser)
+
+
 def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     paths = context.paths
     action = arguments.research_command
     payload: dict[str, object] = {"schema_version": 1}
     if action == "open":
-        if arguments.as_json:
-            raise FinThesisError("Interactive JupyterLab is incompatible with --json.")
-        projects.open_lab(paths, arguments.project)
-        return 0
+        return _open(arguments, context)
     if action in {"init", "notebook"} and arguments.template is None:
         if arguments.param or arguments.preview or arguments.confirm is not None:
             raise FinThesisError("Specify --template for template options.")
     if action in {"studies", "trials", "results", "result", "compare"}:
         message = _history(arguments, context, payload)
+    elif action == "convert":
+        from forge.lab.conversion import convert
+
+        path = convert(paths, arguments.project, arguments.source, arguments.destination)
+        payload["notebook"] = path
+        message = f"{path}\nReview cell order, widgets and variable definitions before running."
     elif action == "replay":
         request = workloads.read(arguments.target, arguments.input)
         payload = asyncio.run(workloads.run(paths, arguments.target, request))
@@ -257,6 +310,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
                 arguments.template,
                 inputs,
                 arguments.confirm,
+                editor=arguments.editor or "jupyter",
             )
             message = f"{result.reference}  {result.cells} cells\n{result.notebook}"
         payload.update(asdict(result), published=not arguments.preview)
@@ -265,7 +319,9 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
         if arguments.preview:
             message += f"\nConfirm with --confirm {result.preview}"
     elif action == "notebook":
-        path = projects.notebook(paths, arguments.project, arguments.name)
+        path = editors.notebook(
+            paths, arguments.project, arguments.name, arguments.editor or "jupyter"
+        )
         payload["notebook"] = path
         message = str(path)
     else:

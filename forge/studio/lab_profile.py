@@ -79,23 +79,15 @@ def _seed(path: Path, value: dict[str, Any]) -> None:
             json.dump(value, stream, indent=2)
 
 
-def environment(
-    context: ApplicationContext, project: Project, registry: str, runtime: Path
+def process_environment(
+    context: ApplicationContext, project: Project, registry: str
 ) -> dict[str, str]:
-    base = runtime.parent
     env = os.environ.copy()
     for key in list(env):
-        if key.startswith(("JUPYTER", "FINTHESIS_RESEARCH_", "IPYTHON")):
+        if key.startswith(("JUPYTER", "FINTHESIS_RESEARCH_", "IPYTHON", "MARIMO_", "OTEL_")):
             del env[key]
     env.update(
         PATH=str(Path(sys.executable).parent) + os.pathsep + os.defpath,
-        JUPYTER_CONFIG_DIR=str(runtime / "config"),
-        JUPYTER_RUNTIME_DIR=str(runtime),
-        JUPYTER_DATA_DIR=str(base / "data"),
-        JUPYTER_PATH=str(runtime / "components"),
-        JUPYTERLAB_SETTINGS_DIR=str(base / "settings"),
-        JUPYTERLAB_WORKSPACES_DIR=str(base / "workspaces"),
-        IPYTHONDIR=str(base / "ipython"),
         FINTHESIS_PROJECT_ROOT=str(context.paths.root),
         FINTHESIS_RESEARCH_PROJECT=project.id,
         FINTHESIS_RESEARCH_REGISTRY=("testing" if context.testing else "production")
@@ -105,6 +97,23 @@ def environment(
     )
     if context.settings_file:
         env["FINTHESIS_RESEARCH_CONFIG"] = str(context.settings_file)
+    return env
+
+
+def environment(
+    context: ApplicationContext, project: Project, registry: str, runtime: Path
+) -> dict[str, str]:
+    base = runtime.parent
+    env = process_environment(context, project, registry)
+    env.update(
+        JUPYTER_CONFIG_DIR=str(runtime / "config"),
+        JUPYTER_RUNTIME_DIR=str(runtime),
+        JUPYTER_DATA_DIR=str(base / "data"),
+        JUPYTER_PATH=str(runtime / "components"),
+        JUPYTERLAB_SETTINGS_DIR=str(base / "settings"),
+        JUPYTERLAB_WORKSPACES_DIR=str(base / "workspaces"),
+        IPYTHONDIR=str(base / "ipython"),
+    )
     settings = base / "settings"
     _seed(
         settings / "@jupyterlab/apputils-extension/notification.jupyterlab-settings",
@@ -150,6 +159,18 @@ def environment(
         )
     }
     plugins["ruff"] = ruff
+    plugins["jedi"] = {
+        "environment": sys.executable,
+        "extra_paths": [str(Path(__file__).resolve().parents[2])],
+    }
+    _seed(
+        settings / "@jupyterlab/completer-extension/manager.jupyterlab-settings",
+        {"autoCompletion": True, "providerTimeout": 5000, "showDocumentationPanel": True},
+    )
+    _seed(
+        settings / "@jupyter-lsp/jupyterlab-lsp/completion.jupyterlab-settings",
+        {"continuousHinting": True},
+    )
     _seed(
         settings / "@jupyter-lsp/jupyterlab-lsp/plugin.jupyterlab-settings",
         {

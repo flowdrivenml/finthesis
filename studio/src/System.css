@@ -1,0 +1,40 @@
+.system {
+  overflow-wrap: anywhere;
+}
+.system td {
+  min-width: 90px;
+  overflow-wrap: normal;
+}
+.system td.mono {
+  overflow-wrap: anywhere;
+}
+.system-value {
+  color: var(--cyan);
+}
+.system-capacity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  border-block: 1px solid var(--line);
+  padding-block: 14px;
+}
+.system-capacity span {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.system-capacity span:first-child {
+  color: var(--cyan);
+  font-weight: 600;
+}
+.system-capacity span:last-child {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.system-review {
+  border-inline-start: 3px solid var(--gold);
+}
+.system summary {
+  color: var(--orange);
+  cursor: pointer;
+}
