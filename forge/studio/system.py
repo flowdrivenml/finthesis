@@ -28,6 +28,7 @@ from forge.storage import browsing, cleanup, cleanup_plans
 from forge.storage.models import StorageFilters
 from forge.storage.service import maintain
 from forge.studio import configuration
+from forge.studio.admin_maintenance import ArchiveSelection
 from forge.studio.doctor import checks
 
 type Operation = Literal["verify", "reconcile", "prune", "delete", "backup"]
@@ -48,18 +49,33 @@ async def archives(ctx: ApplicationContext, filters: StorageFilters, grouped: bo
         connection.transaction(readonly=True),
     ):
         if grouped:
-            page = await browsing.coverage(connection, ctx.paths.raw_dir, filters)
+            page = await browsing.coverage(
+                connection, ctx.paths.raw_dir, filters, include_gaps=True
+            )
             columns = (
                 "earliest_start",
                 "latest_end_exclusive",
                 "local_file_count",
                 "gap_count",
+                "gaps",
                 "unknown_interval_count",
                 "recorded_bytes",
             )
         else:
             page = await browsing.list_archives(connection, ctx.paths.raw_dir, filters)
-            columns = ("id", "status", "bytes_written", "start_at", "end_at", "last_verified_at")
+            columns = (
+                "id",
+                "status",
+                "bytes_written",
+                "start_at",
+                "end_at",
+                "last_verified_at",
+                "raw_source_key",
+                "sha256",
+                "base_asset",
+                "quote_asset",
+                "diagnostics",
+            )
     columns += (
         "exchange",
         "market_category",
@@ -72,9 +88,17 @@ async def archives(ctx: ApplicationContext, filters: StorageFilters, grouped: bo
     rows = cast(list[dict[str, object]], page["coverage" if grouped else "archives"])
     totals = cast(dict[str, int], page["totals"])
     pagination = cast(dict[str, object], page["pagination"])
+
+    def text(key: str, value: object) -> str:
+        if key == "gaps":
+            gaps = cast(list[dict[str, object]], value)
+            text = " · ".join(f"{gap['start']} – {gap['end_exclusive']}" for gap in gaps[:20])
+            return text + (" …" if len(gaps) > 20 else "")
+        return safe_text(str(value))[:256]
+
     return ArchivePage(
         rows=[
-            {key: safe_text(str(row[key]))[:256] for key in columns if row.get(key) is not None}
+            {key: text(key, row[key]) for key in columns if row.get(key) is not None}
             for row in rows
         ],
         total=str(pagination["total"]),
@@ -213,7 +237,7 @@ def router(context: ApplicationContext) -> APIRouter:
             for key, value in checks(context).items()
             if key not in {"interpreter", "checkout"} and "/" not in value and "\\" not in value
         }
-        for target in managed.inventory(context.paths)["targets"]:
+        for target in managed.inventory(context.paths, research=True)["targets"]:
             results[f"Engine · {target['target']}"] = target["status"]
         return results
 
@@ -231,6 +255,10 @@ def router(context: ApplicationContext) -> APIRouter:
                 grouped,
             )
         )
+
+    @api.post("/storage/search")
+    async def search(filters: ArchiveSelection, grouped: bool = False) -> ArchivePage:
+        return await archives(context, filters.model_copy(update={"limit": 30}), grouped)
 
     @api.post("/storage/preview")
     def propose(request: Request) -> StorageReview:
