@@ -173,6 +173,8 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                     continue
                 value = node[name]
                 key = prefix + name
+                if key == "archive_pins" or (publication and key in {"source", "interval"}):
+                    continue
                 if isinstance(value, (Table, InlineTable, AoT)):
                     visit(value, key + ".")
                 elif (
@@ -244,6 +246,12 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
     try:
         document = tomlkit.parse(text)
         check_bounds(text)
+        source_data = document.unwrap().get("source")
+        publication = (
+            cast(dict[str, Any], source_data).get("registry_publication_id")
+            if isinstance(source_data, dict)
+            else None
+        )
         visit(document)
         if remaining:
             raise HTTPException(409, "Refresh the form for the current recipe.")
@@ -261,14 +269,17 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                 else []
             )
 
-        source = contents.get("source")
-        publication = (
-            cast(dict[str, Any], source).get("registry_publication_id")
-            if isinstance(source, dict)
-            else None
-        )
+        selection = contents.get("selection")
+        derived = cast(dict[str, Any], selection) if isinstance(selection, dict) else {}
+        ids = derived.get("publication_ids")
         return {
             "text": tomlkit.dumps(document) if changes else text,
+            "derivedSource": derived.get("source")
+            if isinstance(derived.get("source"), str)
+            else None,
+            "approved": [str(item) for item in cast(list[object], ids)]
+            if isinstance(ids, list)
+            else [],
             "sourcePublication": str(publication) if publication else None,
             "registeredGroups": [str(group.get("instrument", "")) for group in entries("inputs")],
             "pinned": "selection_sha256" in contents or "archive_pins" in contents,

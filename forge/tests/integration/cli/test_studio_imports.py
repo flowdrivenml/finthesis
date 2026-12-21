@@ -231,6 +231,7 @@ async def test_exact_input_chain(client: httpx.AsyncClient, workspace: Path) -> 
         assert execution["state"] == "complete", str(execution)
         streams = (await client.get("/datasets?stage=Normalized")).raise_for_status().json()["rows"]
         assert streams
+        await _derived_approval(client, streams[0])
         body = {"text": TEMPLATES["merge"], "keys": [streams[0]["key"]], "family": "merge"}
         text = (await client.post("/composer/inputs", json=body)).raise_for_status().json()["text"]
         direct = tomllib.loads(text)
@@ -369,9 +370,24 @@ async def _rebind_publication(client: httpx.AsyncClient, initial: dict[str, Any]
     original = (await client.get("/workflows/convert/bound")).raise_for_status().json()
     outputs = (await client.get("/datasets?stage=Merged")).raise_for_status().json()["rows"]
     second = next(item for item in outputs if item["key"] != initial["key"])
-    body = dict(family="convert", name="bound", version=original["version"], keys=[second["key"]])
+    external = dict(
+        family="convert",
+        text=original["text"],
+        target="USD",
+        mode="automatic",
+        streams=[],
+        publication=second["publication"],
+        key=second["key"],
+    )
+    # A trade-only source cannot use an external publication.
+    assert (await client.post("/composer/references", json=external)).status_code == 422
+    body: dict[str, object] = dict(
+        family="convert", name="bound", version=original["version"], keys=[second["key"]]
+    )
     endpoint = "/composer/rebind"
     assert (await client.post(endpoint, json=body | {"keys": [initial["key"]]})).status_code == 409
+    assert (await client.post(endpoint, json=body)).status_code == 409
+    body = {**body, "replace_interval": True}
     preview = (await client.post(endpoint, json=body)).raise_for_status().json()
     assert (await client.get("/workflows/convert/bound")).json() == original
     doc = tomllib.loads(preview["text"])
@@ -381,3 +397,47 @@ async def _rebind_publication(client: httpx.AsyncClient, initial: dict[str, Any]
     assert (await client.post(endpoint, json=body | {"digest": "0" * 64})).status_code == 409
     (await client.post(endpoint, json=body | {"digest": preview["digest"]})).raise_for_status()
     assert (await client.get("/workflows/convert/bound")).json()["text"] == preview["text"]
+
+
+async def _derived_approval(client: httpx.AsyncClient, normalized: dict[str, Any]) -> None:
+    config = """
+version=1
+[interval]
+start=2024-10-28T00:00:00Z
+end=2024-10-29T00:00:00Z
+[[requests]]
+source_key="session"
+exchange="example_exchange"
+instrument_type="equity"
+market_category="equity"
+data_type="trades"
+scope={kind="instrument", identifier="SYN"}
+"""
+    version = (
+        (
+            await client.post(
+                "/workflows/normalize/equity/save", json={"text": config, "version": ""}
+            )
+        )
+        .raise_for_status()
+        .json()["version"]
+    )
+    saved = dict(name="equity", family="normalize", version=version)
+    derived = (await client.post("/composer/derive", json=saved)).raise_for_status().json()["text"]
+    body = dict(family="merge", text=derived, keys=[normalized["key"]], derived=True)
+    approved = (await client.post("/composer/inputs", json=body)).raise_for_status().json()["text"]
+    assert tomllib.loads(approved)["selection"]["publication_ids"] == [
+        int(normalized["publication"])
+    ]
+    form = (
+        (await client.post("/workflows/form", json={"text": approved, "changes": {}}))
+        .raise_for_status()
+        .json()
+    )
+    assert form["derivedSource"] == "equity" and form["approved"] == [normalized["publication"]]
+    reset = (
+        (await client.post("/composer/inputs", json=body | {"text": approved, "keys": []}))
+        .raise_for_status()
+        .json()["text"]
+    )
+    assert tomllib.loads(reset) == tomllib.loads(derived)
