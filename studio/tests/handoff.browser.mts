@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
 import { chromium, firefox, type Page } from "playwright";
 
 const start = "1793059200000000001",
@@ -43,36 +42,37 @@ test(
   async (t) => {
     const home = await mkdtemp(join(tmpdir(), "finthesis-studio-"));
     const root = join(home, "empty checkout");
-    const server = spawn(
-      process.env.PYTHON || "../forge/.venv/bin/python",
-      ["tests/fixture.py"],
-      {
+    const python = (args: string[]) =>
+      spawn(process.env.PYTHON || "../forge/.venv/bin/python", args, {
         env: {
           HOME: home,
+          // Capture Python's desktop dispatch in this child only. The browser
+          // below follows the URL in a fresh, unauthenticated context.
+          BROWSER: "echo %s",
           PATH: process.env.PATH,
           PYTHONPATH: resolve(".."),
           FINTHESIS_PROJECT_ROOT: root,
         },
         stdio: ["ignore", "pipe", "inherit"],
-      },
-    );
+      });
+    const server = python(["tests/fixture.py"]);
     const exit = once(server, "exit");
     t.after(async () => {
       server.kill("SIGINT");
       await exit;
       await rm(home, { recursive: true, force: true });
     });
-    const output = createInterface({ input: server.stdout })[
-      Symbol.asyncIterator
-    ]();
-    async function redirect(prefix: string) {
+    async function redirect(child: typeof server, prefix = "") {
+      const output = createInterface({ input: child.stdout })[
+        Symbol.asyncIterator
+      ]();
       for (;;) {
         const { value, done } = await output.next();
         assert.ok(!done, "Studio stopped unexpectedly");
-        if (value.startsWith(prefix)) {
-          const path = value.slice(prefix.length);
-          assert.ok(path.startsWith(home + "/"));
-          return pathToFileURL(path).href;
+        if (value.startsWith(prefix + "http://127.0.0.1:")) {
+          const url = value.slice(prefix.length);
+          assert.ok(url.startsWith("http://127.0.0.1:"));
+          return url;
         }
       }
     }
@@ -91,8 +91,21 @@ test(
       if (response.status() >= 400)
         errors.push(new URL(response.url()).pathname + " " + response.status());
     });
-    await page.goto(await redirect("Open this private file in your browser: "));
+    await page.goto(
+      await redirect(server, "Open once (valid for 2 minutes): "),
+    );
     await select(page);
+    const cli = (...args: string[]) =>
+      python(["-m", "forge.cli.main", ...args]);
+    const reconnect = cli("studio", "--testing");
+    const complete = once(reconnect, "exit");
+    const fresh = await browser.newPage();
+    await fresh.goto(await redirect(reconnect));
+    await fresh.getByRole("link", { name: "Notebooks", exact: true }).waitFor();
+    assert.equal(new URL(fresh.url()).origin, new URL(page.url()).origin);
+    assert.ok(!fresh.url().includes("_start"));
+    await fresh.close();
+    assert.equal((await complete)[0], 0);
     const source = page.url();
     const dialog = page.getByRole("dialog");
     for (const [editor, serverName, ext] of [
@@ -145,14 +158,13 @@ test(
           { timeout: 60000 },
         );
       const first = opened();
+      const popup = context.waitForEvent("page");
       await button(page, "Create & open in " + editor).click();
       const initial = await (await first).json();
       assert.equal(initial.state, "ready");
       assert.ok(initial.instance);
-      const notebook = await page.context().newPage();
-      await notebook.goto(
-        await redirect("Open this private " + editor + " redirect locally: "),
-      );
+      const notebook = await popup;
+      notebook.setDefaultTimeout(30000);
       if (ext === "py") {
         await notebook.getByText("import marimo as mo").first().waitFor();
         assert.equal(await notebook.title(), filename);
@@ -168,10 +180,19 @@ test(
           .waitFor();
         assert.ok(new URL(notebook.url()).pathname.endsWith("/" + filename));
       }
+      assert.ok(notebook.url().startsWith("http://127.0.0.1:"));
+      assert.ok(!notebook.url().includes("token="));
       await notebook.close();
+      const reopen = context.waitForEvent("page");
       const again = opened();
       await button(page, "Open existing notebook").click();
       assert.equal((await (await again).json()).instance, initial.instance);
+      const next = await reopen;
+      await next
+        .locator(ext === "py" ? ".cm-editor" : ".jp-Notebook")
+        .first()
+        .waitFor();
+      await next.close();
       const file = await readFile(
         join(root, "workspace/research/Liquidity/notebooks", filename),
         "utf8",
@@ -255,5 +276,30 @@ test(
       .getByRole("button", { name: "Open in marimo", exact: true })
       .waitFor();
     assert.deepEqual(errors, []);
+    // Test CLI foreground launch without relying on cookies from Studio.
+    for (const ext of ["py", "ipynb"]) {
+      const child = cli(
+        "research",
+        "open",
+        "Liquidity",
+        "--testing",
+        "--notebook",
+        "inspect_" + ext + "." + ext,
+      );
+      const closed = once(child, "exit");
+      const editor = await browser.newPage();
+      try {
+        await editor.goto(await redirect(child));
+        await editor
+          .locator(ext === "py" ? ".cm-editor" : ".jp-Notebook")
+          .first()
+          .waitFor();
+        assert.ok(!editor.url().includes("token="));
+      } finally {
+        await editor.close();
+        child.kill("SIGINT");
+        await closed;
+      }
+    }
   },
 );

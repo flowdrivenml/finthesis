@@ -85,7 +85,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
                 "--notebook", help="Infer the editor from a project notebook filename."
             )
             command.add_argument(
-                "--no-browser", action="store_true", help="Print a private local sign-in file."
+                "--no-browser", action="store_true", help="Print a one-use, two-minute local link."
             )
         if action == "notebook":
             command.add_argument("name", help="Notebook name without the extension.")
@@ -239,14 +239,6 @@ def _snapshots(
 def _open(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     if arguments.as_json:
         raise FinThesisError("Interactive notebook editors are incompatible with --json.")
-    from forge.studio.lab_install import KERNEL, SHARE
-
-    managed = (SHARE / "kernels" / KERNEL / ".finthesis-managed").is_file()
-    if not (
-        managed or arguments.editor or arguments.notebook or arguments.no_browser or context.testing
-    ):
-        projects.open_lab(context.paths, arguments.project)
-        return 0
     project = projects.resolve(context.paths, arguments.project)
     editor = arguments.editor
     notebook = None

@@ -1,38 +1,164 @@
 """One loopback listener per selected checkout and environment."""
 
 import asyncio
+import hashlib
+import os
 import socket
-import webbrowser
+import stat
+from collections.abc import AsyncGenerator, Generator
+from contextlib import asynccontextmanager, contextmanager, suppress
+from contextvars import Context
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 import uvicorn
 
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import OwnershipConflictError, acquire_file_lock
 from forge.startup.context import ApplicationContext
-from forge.studio.app import ASSETS, create_app
-from forge.studio.session import Session, private_directory
+from forge.studio.app import ASSETS, create_app, registry
+from forge.studio.session import Session, open_or_print, private_directory
 
 
-async def serve(context: ApplicationContext, *, port: int | None, browser: bool) -> None:
+def identity(context: ApplicationContext) -> bytes:
+    parts = (
+        context.paths.root,
+        context.paths.data_root,
+        context.testing,
+        context.settings_file,
+        registry(context),
+    )
+    return hashlib.sha256(repr(parts).encode()).digest()
+
+
+@asynccontextmanager
+async def control(folder: Path, session: Session, owner: bytes) -> AsyncGenerator[None]:
+    """Only the account holding the workspace lock can request another launch."""
+
+    async def accept(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            async with asyncio.timeout(3):
+                if await reader.readexactly(len(owner)) == owner:
+                    writer.write(session.issue().encode() + b"\n")
+                    await writer.drain()
+        except (TimeoutError, OSError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            writer.close()
+
+    # UNIX addresses are length limited, even for long checkout or home paths.
+    address = folder / "control"
+    with TemporaryDirectory(prefix="ft-studio-", dir="/tmp") as directory:
+        path = Path(directory) / "socket"
+        async with await asyncio.start_unix_server(accept, path) as channel:
+            if address.is_symlink():
+                raise FinThesisError("Invalid Studio control file.")
+            address.write_text(str(path))
+            try:
+                yield
+            finally:
+                channel.close()
+                address.unlink(missing_ok=True)
+
+
+def control_socket(folder: Path) -> Path:
+    path = Path((folder / "control").read_text())
+    info = path.parent.lstat()
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or info.st_uid != os.getuid()
+        or info.st_mode & 0o077
+        or not stat.S_ISSOCK(path.lstat().st_mode)
+    ):
+        raise ValueError
+    return path
+
+
+async def reconnect(folder: Path, owner: bytes, port: int | None) -> str:
+    try:
+        async with asyncio.timeout(4):
+            path = await asyncio.to_thread(control_socket, folder)
+            reader, writer = await asyncio.open_unix_connection(path)
+            try:
+                writer.write(owner)
+                await writer.drain()
+                url = (await reader.readline()).decode().strip()
+            finally:
+                writer.close()
+            target = urlsplit(url)
+            if (
+                target.hostname != "127.0.0.1"
+                or not target.port
+                or url != f"http://127.0.0.1:{target.port}/_start#{target.fragment}"
+            ):
+                raise ValueError
+    except (OSError, ValueError, TimeoutError):
+        raise FinThesisError(
+            "Studio already owns this checkout and environment. Its registry or settings "
+            "may have changed. Wait for startup or stop the running instance and retry."
+        ) from None
+    if port and target.port != port:
+        raise FinThesisError("Studio is already running on another port. Omit --port to reopen it.")
+    return url
+
+
+class Secondary(uvicorn.Server):
+    """The foreground Studio handles process signals for both environments."""
+
+    @contextmanager
+    def capture_signals(self) -> Generator[None]:
+        yield
+
+
+async def serve(
+    context: ApplicationContext,
+    *,
+    port: int | None,
+    browser: bool,
+    ready: asyncio.Future[str] | None = None,
+) -> None:
     if not (ASSETS / "index.html").is_file():
         raise FinThesisError("Missing Studio bundle. Run ./install.sh without --minimal.")
     folder = private_directory(context)
+    owner = identity(context)
     try:
         lock = acquire_file_lock(folder / "owner")
     except OwnershipConflictError:
-        raise FinThesisError(
-            f"Studio already owns this checkout and registry. Open {folder / 'open.html'} "
-            "or stop the running instance before changing ports or settings."
-        ) from None
+        url = await reconnect(folder, owner, port)
+        if ready is not None:
+            ready.set_result(url)
+        else:
+            print("Reopening FinThesis Studio · " + url.split("/_start")[0])
+            await asyncio.to_thread(open_or_print, url, browser=browser)
+        return
     with lock, socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
         try:
             listener.bind(("127.0.0.1", port or 0))
         except OSError as exc:
             raise FinThesisError("Port unavailable. Choose another --port or omit it.") from exc
-        session = Session(folder, listener.getsockname()[1])
-        app = create_app(context, session, browser=browser)
-        # Access logs must never retain notebook launch data or private selections.
-        server = uvicorn.Server(
+        session = Session(listener.getsockname()[1])
+        secondary: asyncio.Task[None] | None = None
+        switching = asyncio.Lock()
+
+        async def switch() -> str:
+            nonlocal secondary
+            other = replace(context, testing=not context.testing)
+            async with switching:
+                if ready is not None or (secondary and not secondary.done()):
+                    return await reconnect(private_directory(other), identity(other), None)
+                started = asyncio.get_running_loop().create_future()
+                secondary = asyncio.create_task(
+                    serve(other, port=None, browser=False, ready=started), context=Context()
+                )
+                await asyncio.wait([started, secondary], return_when=asyncio.FIRST_COMPLETED)
+                if secondary.done():
+                    await secondary
+                return started.result()
+
+        app = create_app(context, session, browser=browser, switch=switch)
+        server = (Secondary if ready is not None else uvicorn.Server)(
             uvicorn.Config(
                 app,
                 access_log=False,
@@ -50,28 +176,28 @@ async def serve(context: ApplicationContext, *, port: int | None, browser: bool)
             if task.done():
                 await task
                 raise FinThesisError("Studio could not start.")
-            session.issue()
-            print(
-                f"FinThesis Studio · {'Testing' if context.testing else 'Production'} · {session.origin}"
-            )
-            print(f"Open this private file in your browser: {session.entrance}")
-            print(
-                "Save notebooks first. Ctrl+C stops Studio, its operations and its notebook sessions.",
-                flush=True,
-            )
-            if browser:
-                try:
-                    if not await asyncio.to_thread(
-                        webbrowser.open, session.entrance.as_uri(), new=2
-                    ):
-                        print(
-                            "Browser unavailable. Open the file above on this computer.", flush=True
-                        )
-                except (webbrowser.Error, OSError):
-                    print("Could not open the browser. Open the file above.", flush=True)
-            await asyncio.shield(task)
+            async with control(folder, session, owner):
+                if ready is not None:
+                    ready.set_result(session.issue())
+                else:
+                    print(
+                        "FinThesis Studio\n\n"
+                        f"Environment     {'Testing' if context.testing else 'Production'}\n"
+                        "Registry        SQLite\n"
+                        f"Address         {session.origin}\n"
+                    )
+                    await asyncio.to_thread(open_or_print, session.issue(), browser=browser)
+                    print(
+                        "Save notebooks first. Press Ctrl+C to stop Studio and owned sessions.\n"
+                        "Run the same command again to reopen Studio.",
+                        flush=True,
+                    )
+                await asyncio.shield(task)
         finally:
-            session.entrance.unlink(missing_ok=True)
             server.should_exit = True
+            if secondary is not None and not secondary.done():
+                secondary.cancel()
+                with suppress(asyncio.CancelledError):
+                    await secondary
             if not task.done():
                 await task

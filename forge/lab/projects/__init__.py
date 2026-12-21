@@ -4,7 +4,6 @@ import json
 import os
 import re
 import stat
-import subprocess
 import sys
 import tomllib
 from collections import Counter
@@ -291,13 +290,6 @@ def lab_command(paths: ProjectPaths, selector: str) -> tuple[Project, list[str]]
         "--ServerApp.ip=127.0.0.1",
         "--ServerApp.root_dir=.",
     ]
-
-
-def open_lab(paths: ProjectPaths, selector: str) -> None:
-    project, argv = lab_command(paths, selector)
-    result = subprocess.run(argv, cwd=project.directory, check=False)
-    if result.returncode:
-        raise FinThesisError(f"JupyterLab exited with status {result.returncode}.")
 
 
 # Shared directory and publication boundaries for notebook template generation.
