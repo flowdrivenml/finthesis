@@ -258,7 +258,7 @@ async def readonly(paths: ProjectPaths) -> AsyncGenerator[AsyncConnection[TupleR
 
 
 async def stage_page(
-    paths: ProjectPaths, stage: str, offset: int, search: str = ""
+    paths: ProjectPaths, stage: str, offset: int, search: str = "", *, anchor: str | None = None
 ) -> tuple[list[dict[str, Any]], bool]:
     queries: dict[str, LiteralString] = {
         "Raw": ARCHIVE_WINDOWS,
@@ -291,6 +291,17 @@ async def stage_page(
             "instr(lower(concat_ws(' '," + ",".join(fields.split()) + ")), :search)>0 OR :search=''"
         )
     )
+    if anchor is not None:
+        # Keep a row addressable after pagination or ordering changes. The caller
+        # checks exact group membership because one file can hold several streams.
+        column = {
+            "Raw": "json_extract(archives,'$[0]')",
+            "Normalized": "json_extract(primary_files,'$[0]')",
+            "Merged": "publication",
+            "Converted": "output_ref",
+        }[stage]
+        predicate = f"CAST({column} AS TEXT)=:anchor"
+        params["anchor"] = anchor
     async with readonly(paths) as connection, connection.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
             f"SELECT * FROM ({str(queries[stage])}) inventory WHERE {predicate} LIMIT :limit OFFSET :offset",
