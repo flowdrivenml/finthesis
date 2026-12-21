@@ -1,6 +1,7 @@
 """Inventory possible duplicate work without treating equal file hashes as proof."""
 
 import asyncio
+import hashlib
 import json
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -9,7 +10,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from forge.datasets import legacy_storage, publication_cleanup
-from forge.historical.engine.managed import checksum
+from forge.historical.engine.managed import checksum, resolve
 from forge.historical.engine.work import VERSION, identity, normalize_key
 from forge.historical.normalization.execution import committed_job
 from forge.historical.normalization.service import write_job
@@ -123,8 +124,10 @@ def normalize_evidence(
     )
     if batch["instrument_namespace"] != candidate["namespace"]:
         raise FinThesisError("Instrument namespace disagrees.")
-    evidence = committed_job(paths, binary, batch, job, intent["submitted_sha256"])
-    settings = read(root / "processing-runtime.json")
+    evidence = committed_job(paths, resolve(paths), batch, job, intent["submitted_sha256"])
+    settings = evidence["effective_runtime"]
+    if "effective_runtime" in intent and settings != intent["effective_runtime"]:
+        raise FinThesisError("Normalized runtime disagrees with the pinned settings.")
     if evidence["inventory_sha256"] != candidate["inventory_sha256"]:
         raise FinThesisError("Registered publication and physical inventory disagree.")
     if any(
@@ -184,7 +187,7 @@ def normalize_evidence(
                 },
             },
         ),
-        "checksum_index_sha256": checksum(root / "publication-checksums.json"),
+        "checksum_index_sha256": evidence["publication_checksums_sha256"],
         "integrity_status": manifest["integrity_status"],
         "reuse_result": {
             "path": candidate["path"],
@@ -234,10 +237,10 @@ def merge_evidence(paths: ProjectPaths, registry: str, candidate: dict[str, Any]
     ):
         raise FinThesisError("Submitted merge evidence or executable disagrees with the intent.")
     job = read(submission)
-    runtime = read(root / "merge-runtime.json")
+    verified = verify_output(paths, root, resolve(paths, "merge"), intent["inputs"], job)
+    runtime = verified["effective_runtime"]
     if runtime != intent["effective_runtime"]:
         raise FinThesisError("Merged runtime sidecar disagrees with the pinned settings.")
-    verified = verify_output(paths, root, executable, intent["inputs"], job)
     if (
         verified["engine_dataset_id"] != candidate["engine_publication_id"]
         or verified["instrument_namespace"] != candidate["namespace"]
@@ -279,7 +282,7 @@ def merge_evidence(paths: ProjectPaths, registry: str, candidate: dict[str, Any]
                 },
             },
         ),
-        "checksum_index_sha256": checksum(root / "publication-checksums.json"),
+        "checksum_index_sha256": verified["publication_checksums_sha256"],
         "reuse_result": {
             **receipt,
             "path": str(root),
@@ -310,33 +313,52 @@ def verify_candidate(paths: ProjectPaths, registry: str, item: dict[str, Any]) -
     raise FinThesisError("No verified historical work adapter for this publication.")
 
 
-def inspect_unindexed_conversion(paths: ProjectPaths, root: Path) -> dict[str, Any]:
+async def inspect_unindexed_conversion(paths: ProjectPaths, root: Path) -> dict[str, Any]:
+    """Describe unindexed outputs without promoting an unbound job to registry proof."""
+    from forge.historical.conversion.contract import Job
+    from forge.historical.conversion.index import verify_retained
+
+    jobs: list[dict[str, Any]] = []
     evidence: dict[str, Any] = {
         "path": str(root),
         "engine_publication_id": root.name,
         "classification": "insufficient_historical_evidence",
         "reason": "No registry-bound submitted conversion and pinned processing executable were found.",
+        "prepared_jobs": jobs,
     }
     try:
-        manifest = read(root / "manifest.json")
-        effective = read(root / "conversion-runtime.json")
-        evidence["manifest_sha256"] = checksum(root / "manifest.json")
-        evidence["engine_publication_id"] = str(manifest["job_id"])
+        if not root.name.isdecimal() or await asyncio.to_thread(root.resolve) != root:
+            raise FinThesisError("Expected a canonical converted output with a numeric job ID.")
+        candidates = await asyncio.to_thread(
+            lambda: sorted(paths.runs_dir.glob(f"convert-prepare-*/job-{root.name}.json"))
+        )
+        selected: tuple[Path, Job] | None = None
+        for path in candidates:
+            if await asyncio.to_thread(path.resolve) != path:
+                continue
+            data = await asyncio.to_thread(path.read_bytes)
+            job = Job.model_validate_json(data)
+            if str(job.job_id) != root.name or Path(job.output.dataset_path) != root:
+                continue
+            jobs.append({"path": str(path), "sha256": hashlib.sha256(data).hexdigest()})
+            selected = path, job
+        if len(jobs) != 1 or selected is None:
+            raise FinThesisError("Expected one matching prepared conversion for Engine inspection.")
+        source, job = selected
+        verified = await verify_retained(
+            await asyncio.to_thread(resolve, paths, "convert"),
+            source,
+            job,
+            {"root": job.input_merge, "engine_publication_id": job.source.merge_job_id},
+            legacy=True,
+        )
+        manifest = verified["manifest_document"]
+        jobs[0]["same_effective_job"] = True
+        evidence["manifest_sha256"] = verified["fingerprints"]["manifest.json"]
         evidence["integrity"] = manifest["integrity"]["status"]
         evidence["input"] = manifest["input"]
         evidence["conversion"] = manifest["conversion"]
-        jobs: list[dict[str, Any]] = []
-        for file in paths.runs_dir.glob(f"convert-prepare-*/job-{root.name}.json"):
-            if file.resolve() == file and read(file).get("job_id") == manifest["job_id"]:
-                jobs.append(
-                    {
-                        "path": str(file),
-                        "sha256": checksum(file),
-                        "same_effective_job": read(file) == effective["job"],
-                    }
-                )
-        evidence["prepared_jobs"] = jobs
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
         evidence["inspection_error"] = str(error)
     return evidence
 
@@ -587,8 +609,7 @@ async def inventory(paths: ProjectPaths, operation: str, *, apply: bool) -> dict
         "conversion_index": converted_index if operation in {"all", "convert"} else [],
         "unproven_conversion_paths": unindexed,
         "unproven_conversion_evidence": [
-            await asyncio.to_thread(inspect_unindexed_conversion, paths, Path(item))
-            for item in unindexed
+            await inspect_unindexed_conversion(paths, Path(item)) for item in unindexed
         ],
         "requested_apply": apply,
         "removed_publications": [],
