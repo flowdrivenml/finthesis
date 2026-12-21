@@ -63,6 +63,8 @@ ft pipeline run bybit_quickstart
 ft runs list --operation pipeline --recipe bybit_quickstart --limit 5
 ```
 
+For a live view of Engine activity, add `--tui` to the pipeline run in an interactive terminal. In Studio, select **Open native execution monitor** when reviewing the run. Press **q** to close the viewer while processing continues.
+
 The pipeline fetches missing market metadata, verifies downloaded archives and resolves the historical specifications needed by those archives. Check the [evidence source](https://flowdrivenml.github.io/finthesis/development/metadata-resolution/) before relying on an inferred specification. A successful merge produces a registered publication with a manifest and ordered Parquet data. The recipe ends at Merge. Check observed coverage before treating the requested three days as complete.
 
 <a name="launch-the-interactive-workspace"></a>

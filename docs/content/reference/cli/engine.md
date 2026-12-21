@@ -47,9 +47,27 @@ Cancellation is cooperative. The Engine may have committed files before receivin
 
 ### Interpret the display
 
-Use the arrow keys to pan when the dashboard exceeds the available terminal space. Escape also detaches the viewer.
+While a stage runs, use ↑ and ↓ to move through sources or details. Press Enter to switch between overview and detail, then Backspace to return. Normalization and conversion provide keyboard help with `?`. Use Shift and the arrow keys to pan a small terminal. Escape detaches the viewer.
+
+A single window follows the active pipeline. If you keep it open after completion, the top line shows the application outcome. The last Engine frame can show a successful file commit even if later registration failed. Check the [run report](../../workflows/inspection/runs.md) for the next action.
 
 The observer samples progress. Short phases may pass between updates. Source records, physical rows and logical events count different things. A source completing does not establish that its job published successfully. Reuse can avoid a computation entirely.
+
+### Follow one pipeline
+
+These Ghostty captures follow a test run with six local archives and two instruments. They show three stages of one operation. The top line tracks the whole pipeline.
+
+![Normalization showing all six sources settled and one committed job](../../assets/screens/monitor-normalize.png)
+
+**Normalization** has committed one job. Compare the source rows with the committed count. Staging a row alone does not establish that it was written to a verified publication.
+
+![Merge writing Parquet with four of eight partitions done and one active worker](../../assets/screens/monitor-merge.png)
+
+**Merge** has written 240,000 of 360,000 output events. Four partitions have finished. The two-worker cap is a configuration limit, while the active count describes this instant.
+
+![Conversion showing three unavailable valuations, one missing reference and two stale references](../../assets/screens/monitor-convert.png)
+
+**Conversion** published its files with three unavailable valuations. One observation had no reference and two had stale references. The large counters use rounded display units. Use [conversion evidence](../../workflows/conversion.md) for precise accounting and the indexed output reference.
 
 ### If no window appears
 

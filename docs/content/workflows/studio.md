@@ -111,6 +111,8 @@ In **Configuration → Application → Native execution monitor**, choose whethe
 
 When reviewing normalization, merge, conversion or a pipeline, set **Open native execution monitor** for that run. A separate terminal follows the computation. If the desktop has no supported terminal, follow progress in **Background activity**. Check the operation before retrying.
 
+![Studio run review showing the native monitor override, selected terminal and hold preference](../assets/screens/studio-monitor.png)
+
 Press `q` or Ctrl+C in the monitor window to detach. To return to an active monitored operation, choose **Open monitor**. To cancel the work itself, use Studio. See [monitor controls and outcomes](../reference/cli/engine.md#detach-or-cancel) for the differences between terminal, Python and browser sessions.
 
 ## Inspect local settings and storage

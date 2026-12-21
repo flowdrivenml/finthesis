@@ -58,6 +58,31 @@ cargo build --locked --manifest-path engine/Cargo.toml --no-default-features \
 
 To include the [native execution monitor](../reference/cli/engine.md#native-execution-monitor), use `--features historical,monitor-tui`. Leave direct builds in Cargo’s target directory. Use the managed build commands above to refresh the installation and its manifest.
 
+### Measure native monitoring
+
+The [monitor benchmark](https://github.com/flowdrivenml/finthesis/blob/main/scripts/benchmark_monitors.py) runs normalization, merge and conversion in a fresh testing registry per trial. Use a Linux development installation with GNU time, built Studio assets, Playwright Chromium and a graphical session with a supported terminal. The test opens real windows. For unattended runs, use a private Xvfb session and a separate D-Bus session.
+
+Build the normalizer, merger and converter twice with the same compiler and release settings. Put the three binaries from each build in separate directories. Pass the `historical` build as `--headless` and the `historical,monitor-tui` build as `--monitor`.
+
+```bash
+forge/.venv/bin/python scripts/benchmark_monitors.py \
+  --headless HEADLESS_DIR --monitor MONITOR_DIR --rows 25000 --repeat 3
+```
+
+The following medians cover three serial trials per mode on a Linux Ryzen 9 9950X, CPUs 8–15, with optimized x86-64 builds, Chromium and Ghostty in Xvfb. Six local fixture archives supplied 150,000 trades per trial. Throughput counts each input trade once across the three passes.
+
+| Mode | Engine elapsed | Engine CPU | Peak Engine RSS | Input rows/s |
+| --- | ---: | ---: | ---: | ---: |
+| Headless build | 3.39 s | 5.57 s | 167.0 MiB | 44,248 |
+| Monitor compiled, off | 3.44 s | 5.60 s | 155.6 MiB | 43,605 |
+| Python with native monitor | 3.45 s | 5.65 s | 164.2 MiB | 43,478 |
+| Studio | 3.42 s | 5.61 s | 164.4 MiB | 43,860 |
+| Studio with native monitor | 3.44 s | 5.66 s | 169.4 MiB | 43,605 |
+
+Elapsed and CPU times sum the three Engine commands. Peak RSS is the largest resident set of any one stage. These measurements exclude acquisition, preparation, registration, browser and terminal emulator resources. The observer process separately used 0.05–0.06 CPU seconds and about 7.2–7.3 MiB. Differences between short runs overlap normal timing variation.
+
+All 15 runs retained 27 pipeline events and reported 75,000 identity valuations, 74,997 conversions and three unavailable valuations. Native runs produced 18 observed frame updates each, including stage boundaries. Studio received a median of six progress snapshots alone and five with the terminal open. Display updates sample the underlying execution and can miss brief phases.
+
 ## Local research data
 
 Private projects live under `research/`. On an upgrade, stop notebook and study sessions, back up both trees and [review the migration](../research/migration.md) before running the installer. Keep local research out of Git. Use a disposable checkout for migration tests.
