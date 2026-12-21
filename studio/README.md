@@ -1,0 +1,50 @@
+# FinThesis Studio client
+
+The [Studio server](../forge/studio/server.py) serves the Vite bundle and the
+local API on one loopback port. Run `ft studio` to open an installed workspace.
+See the [Studio development guide](../docs/content/development/studio.md) for
+the workflow boundaries and terminal parity checklist.
+
+## Check a client change
+
+Use Node.js 24 and a full FinThesis installation. From the repository root,
+run the following commands.
+
+```bash
+cd studio
+npm ci
+npm run verify
+```
+
+Verification checks formatting, lint, unit tests and TypeScript, then builds
+the client in `forge/studio/assets/`. The build replaces this generated
+directory. Keep source files under `studio/src/`.
+
+After a backend contract change, regenerate the OpenAPI types from the
+repository root and review the diff before updating client adapters.
+
+```bash
+forge/.venv/bin/python scripts/studio/contracts.py
+forge/.venv/bin/python scripts/studio/contracts.py --check
+```
+
+## Exercise the notebook handoff
+
+After building the client, run the browser test from `studio/`.
+
+```bash
+npx playwright install chromium
+npm run test:browser
+```
+
+The test defaults to `../forge/.venv/bin/python`. Set `PYTHON` to the absolute
+path of another full FinThesis interpreter if necessary. Both managed editors
+and the FinThesis Research kernel must be installed.
+
+The test starts a private Studio server in a temporary home, initializes a
+Testing registry and registers synthetic data. Chromium selects one nanosecond
+of trades, creates a project and opens both notebook formats through their
+local sign-in files. It checks editor reuse, retained filters, selection,
+project and preview scroll position. It stops both sessions and removes the
+temporary workspace. It does not submit cells for execution. Never retain
+sign-in files, cookies or authenticated redirect URLs as test artifacts.
