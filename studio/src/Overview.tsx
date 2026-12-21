@@ -1,3 +1,4 @@
+import type { components } from "./schema";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -9,12 +10,7 @@ import {
 import { api, post, type Workspace } from "./api";
 import portrait from "../../docs/content/assets/branding/portrait-small.webp";
 
-type Summary = {
-  registered: string;
-  with_history: string;
-  exchanges: string;
-  storage: Record<string, [string | null, string]>;
-};
+type Summary = components["schemas"]["Summary"];
 type Run = {
   run_id: string;
   operation: string;

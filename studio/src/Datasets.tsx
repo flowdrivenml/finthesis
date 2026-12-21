@@ -23,7 +23,7 @@ import Preview from "./Preview";
 import "./datasets.css";
 const Coverage = lazy(() => import("./Coverage"));
 const Lineage = lazy(() => import("./Lineage"));
-type Page = { rows: Row[]; more: boolean };
+import { describe, type Page } from "./model";
 function title(r: Row) {
   return (
     r.symbol ??
@@ -106,13 +106,26 @@ function Explorer({
                 ? "· Output " + row.output_ref
                 : ""}
           </div>
-          <h2 className="subject">{title(row)}</h2>
-          <p className="muted">{description(row)}</p>
+          <h2 className="subject">{selected?.symbol ?? title(row)}</h2>
+          <p className="muted">
+            {selected
+              ? [
+                  selected.exchange,
+                  selected.market_category,
+                  selected.instrument_type,
+                  selected.kind,
+                  row.target_quote,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : description(row)}
+          </p>
         </div>
         {selected && preview.data && !why ? (
           <Handoff
             workspace={workspace}
             selection={request}
+            row={row}
             stream={selected}
             streams={streams}
           />
@@ -202,7 +215,10 @@ function Explorer({
             </div>
           ) : preview.data ? (
             active === "Preview" ? (
-              <Preview data={preview.data} />
+              <Preview
+                data={preview.data}
+                scope={scope + JSON.stringify(request)}
+              />
             ) : (
               <div className="table-wrap">
                 <table>
@@ -275,7 +291,10 @@ function Inventory({ workspace }: { workspace: Workspace }) {
   const detail = useQuery({
     queryKey: ["datasets", scope, key],
     enabled: !!key,
-    queryFn: ({ signal }) => api<Detail>("/datasets/" + key, signal),
+    queryFn: ({ signal }) =>
+      api<Parameters<typeof describe>[0]>("/datasets/" + key, signal).then(
+        describe,
+      ),
   });
   useEffect(() => {
     if (scroll.current)
@@ -428,7 +447,8 @@ function Inventory({ workspace }: { workspace: Workspace }) {
                 <span>{description(r)}</span>
                 <span>
                   {r.synthetic ? "Synthetic · " : ""}
-                  {r.file_count ?? "—"} files · {r.state}
+                  {r.file_count ?? "—"}{" "}
+                  {r.file_count === "1" ? "file" : "files"} · {r.state}
                 </span>
                 <span>{r.start ? utc(r.start, true) : "Unknown start"}</span>
               </button>

@@ -1,3 +1,4 @@
+import type { components } from "./schema";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, ExternalLink, FolderPlus, Square } from "lucide-react";
@@ -5,13 +6,7 @@ import { api, post, type Project, type Workspace } from "./api";
 
 import { editorFor, label, type Editor, parameters } from "./notebooks";
 import { NotebookFields, useDraft } from "./NotebookFields";
-type Lab = {
-  state: "stopped" | "starting" | "ready" | "failed" | "stopping";
-  project_id: string;
-  message: string;
-  url: string | null;
-  instance: string | null;
-};
+type Lab = components["schemas"]["Status"];
 export function useLab(
   project: string,
   editor: Editor = "jupyter",

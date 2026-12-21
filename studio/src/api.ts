@@ -1,15 +1,11 @@
+import type { components } from "./schema";
 export type PageProps = {
   page: string;
   project: string;
   navigate: (path: string) => void;
 };
-export type Context = {
-  environment: "production" | "testing";
-  registry: string | null;
-  version: string;
-  browser: boolean;
-};
-export type Project = { id: string; name: string; notebooks: string[] };
+export type Context = components["schemas"]["Context"];
+export type Project = components["schemas"]["Project"];
 export type Workspace = PageProps & {
   context: Context;
   projects: Project[];
