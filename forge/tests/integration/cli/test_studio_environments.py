@@ -13,6 +13,7 @@ import pytest
 from forge.cli.main import main
 from forge.lab import environments as env
 from forge.lab import projects
+from forge.lab.environments.management import run_uv
 from forge.lab.environments.selection import root
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -143,6 +144,22 @@ def test_managed_research_packages(paths: ProjectPaths, capsys: pytest.CaptureFi
     assert first.problem is None
     assert {p.name for p in first.packages if p.direct} == {"pytest"}
     assert json.loads(cli("packages", "first", "--search", "pytest"))[0]["direct"]
+    # uv can compare versions from wheel names without fetching or installing them.
+    wheels = paths.root / "wheels"
+    wheels.mkdir()
+    for package in ("pytest", "ruff"):
+        (wheels / f"{package}-88.0.0-py3-none-any.whl").touch()
+
+    def offline_listing(*args: str) -> str:
+        if "--outdated" in args:
+            assert "ruff" in args and "pytest" not in args
+            return run_uv(*args, "--no-index", "--find-links", str(wheels), offline=True)
+        return run_uv(*args, offline=True)
+
+    with patch("forge.lab.environments.inventory.run_uv", offline_listing):
+        assert json.loads(cli("packages", "first", "--outdated")) == [
+            {"name": "pytest", "latest_version": "88.0.0"}
+        ]
     project = projects.initialize(paths, "discovery")
     cli("assign", "first", project.name)
     assert env.selected(project) == env_id

@@ -159,7 +159,17 @@ def updates(paths: ProjectPaths, environment: str) -> list[Update]:
         }
         if not direct:
             return []
-        listing = run_uv("pip", "list", "--python", str(python), "--outdated", "--format", "json")
+        # Do not query the index for the locked toolchain. Only the user's
+        # explicitly added packages can be upgraded from this view.
+        installed = run_uv("pip", "list", "--python", str(python), "--format", "freeze")
+        exclusions: list[str] = []
+        for line in installed.splitlines():
+            package = normalize(line.partition("==")[0])
+            if package not in direct:
+                exclusions.extend(("--exclude", package))
+        listing = run_uv(
+            "pip", "list", "--python", str(python), "--outdated", "--format", "json", *exclusions
+        )
         return [
             update
             for update in TypeAdapter(list[Update]).validate_json(listing)

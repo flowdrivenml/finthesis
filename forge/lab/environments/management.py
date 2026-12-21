@@ -11,6 +11,8 @@ from tempfile import TemporaryDirectory
 from typing import Literal
 from uuid import uuid4
 
+from pydantic import BaseModel, TypeAdapter
+
 from forge.lab import projects
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
@@ -90,10 +92,25 @@ def run_uv(*command: str, offline: bool = False, target: Path | None = None) -> 
     return result.stdout
 
 
-def _inventory(python: Path) -> list[str]:
-    listing = run_uv("pip", "list", "--format", "freeze", "--python", str(python))
-    return sorted(
-        line.strip() for line in listing.splitlines() if not line.startswith("finthesis==")
+class _Distribution(BaseModel):
+    name: str
+    version: str
+    editable_project_location: str | None = None
+
+
+def _inventory(python: Path, source: Path) -> tuple[str, list[str]]:
+    listing = run_uv("pip", "list", "--format", "json", "--python", str(python))
+    packages = TypeAdapter(list[_Distribution]).validate_json(listing)
+    project = next((p for p in packages if p.name == "finthesis"), None)
+    if (
+        project is None
+        or project.editable_project_location is None
+        or Path(project.editable_project_location).resolve() != source.resolve()
+        or not VERSION.fullmatch(project.version)
+    ):
+        raise FinThesisError("The environment must use this checkout's FinThesis package.")
+    return "finthesis==" + project.version, sorted(
+        normalize(p.name) + "==" + p.version for p in packages if p is not project
     )
 
 
@@ -186,17 +203,30 @@ def _build(
             offline=offline,
         )
         executable = destination / "bin/python"
-        baseline = _inventory(executable)
+        project_pin, baseline = _inventory(executable, source)
         base = _requirements(baseline, pins=True)
         if set(base).intersection(direct):
             raise FinThesisError("A requested package belongs to the locked FinThesis toolchain.")
         if pins is not None and not set(baseline).issubset(pins):
             raise FinThesisError("Lock requires another FinThesis toolchain or platform.")
+        stage("Installing editor defaults")
+        try:
+            subprocess.run(
+                [str(executable), "-I", "-m", "forge.studio.lab_install"],
+                check=True,
+                capture_output=True,
+                timeout=60,
+                stdin=subprocess.DEVNULL,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise FinThesisError("Could not install managed JupyterLab components.") from exc
         if direct:
             stage("Resolving research packages")
             with TemporaryDirectory(dir=folder) as temp:
                 constraints = Path(temp) / "pins.txt"
-                constraints.write_text("\n".join(pins if pins is not None else baseline) + "\n")
+                constraints.write_text(
+                    project_pin + "\n" + "\n".join(pins if pins is not None else baseline) + "\n"
+                )
                 # Preserve unselected directly installed package versions across edits.
                 installed = _requirements(previous.lock.packages, pins=True) if previous else {}
                 targets = [
@@ -214,23 +244,16 @@ def _build(
                     *targets,
                     offline=offline,
                 )
-        stage("Checking dependencies and installing editor defaults")
+        stage("Checking dependencies")
         run_uv("pip", "check", "--python", str(executable))
-        actual = _inventory(executable)
+        installed_project, actual = _inventory(executable, source)
+        if installed_project != project_pin:
+            raise FinThesisError("The FinThesis package changed during installation.")
+        _requirements(actual, pins=True)
         if pins is not None and sorted(pins) != actual:
             raise FinThesisError("Installed packages differ from the requested lock.")
         if not set(baseline).issubset(actual):
             raise FinThesisError("A requested package would modify the FinThesis toolchain.")
-        try:
-            subprocess.run(
-                [str(executable), "-I", "-m", "forge.studio.lab_install"],
-                check=True,
-                capture_output=True,
-                timeout=60,
-                stdin=subprocess.DEVNULL,
-            )
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise FinThesisError("Could not install managed JupyterLab components.") from exc
         stage("Recording the verified lock")
         env = Environment(
             id=identity,
@@ -247,6 +270,11 @@ def _build(
                 raise FinThesisError("Environment changed during package installation.")
             write(root(paths) / (identity + ".json"), env)
     except BaseException:
+        # A signal can arrive immediately after the descriptor rename. Never
+        # tear down the newly selected interpreter in that case.
+        descriptor = root(paths) / (identity + ".json")
+        if descriptor.exists() and load(paths, identity).revision == revision:
+            raise
         shutil.rmtree(destination, ignore_errors=True)
         if previous is None:
             try:
