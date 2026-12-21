@@ -46,9 +46,26 @@ def install_http(monkeypatch: pytest.MonkeyPatch, handler: Handler) -> None:
         ) as http:
             yield http
 
+    @asynccontextmanager
+    async def missing_catalogue(
+        settings: HttpSettings,
+        *,
+        requests_per_second: float | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> AsyncGenerator[HttpClient, None]:
+        # Archive-only fixtures have no live catalogue. Tests supplying market
+        # responses explicitly override this client alongside their archive mock.
+        async with open_http_client(
+            limiter=ImmediateLimiter(1),
+            max_concurrent=settings.max_concurrent,
+            transport=httpx.MockTransport(lambda _: httpx.Response(404)),
+        ) as http:
+            yield http
+
     monkeypatch.setattr(
         "forge.historical.archives.operation.open_configured_http_client", open_fixture
     )
+    monkeypatch.setattr("forge.markets.service.open_configured_http_client", missing_catalogue)
 
 
 def run(workspace: Path, action: str, *flags: str) -> int:
