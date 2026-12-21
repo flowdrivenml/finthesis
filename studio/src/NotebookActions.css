@@ -1,0 +1,67 @@
+.notebook-actions {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.notebook-actions :is(.notebook-python, .notebook-edit) {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: end;
+}
+.notebook-actions label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+.notebook-actions .notebook-python p[role="status"] {
+  align-self: end;
+  padding: 6px 0;
+  min-width: 0;
+}
+.notebook-python strong {
+  color: var(--cyan);
+}
+.notebook-actions .notebook-edit {
+  padding: 14px;
+  border-left: 2px solid var(--gold);
+  background: var(--raised);
+}
+.notebook-actions .notebook-danger {
+  border-color: var(--red);
+  color: var(--red);
+}
+.notebook-actions details {
+  font-size: 14px;
+  color: var(--muted);
+}
+.notebook-actions details p {
+  padding: 5px 0;
+}
+.notebook-actions summary {
+  cursor: pointer;
+}
+.notebook-actions button svg {
+  width: 15px;
+  height: 15px;
+}
+.notebook-actions [role="alert"] {
+  flex-basis: 100%;
+}
+.notebook-management > button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--gold);
+  font-size: 14px;
+}
+.notebook-management > button:hover {
+  text-decoration: underline;
+}
+.notebook-management > section {
+  margin-block: 10px;
+}
