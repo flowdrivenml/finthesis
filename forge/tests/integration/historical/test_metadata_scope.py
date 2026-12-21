@@ -341,6 +341,17 @@ async def test_real_engine_discovers_and_reuses_pinned_family(
         (source.stat().st_size, checksum(source), source.name, local),
     )
     scope = EnrichmentScope(archive_ids=(local,))
+    original = source.read_bytes()
+    # Change the ZIP local timestamp without changing size or member payload.
+    changed = bytearray(original)
+    changed[10] ^= 1
+    source.write_bytes(changed)
+    blocked = await enrich(
+        database, paths, scope=scope, profile_root=profile_root, executable=binary
+    )
+    assert "SHA-256 fingerprints differ from registry pins" in blocked["blockers"][0]["reason"]
+    assert blocked["archive_discovery"]["decoded"] == 0
+    source.write_bytes(original)
     for expected in [1, 0]:
         report = await enrich(
             database, paths, scope=scope, profile_root=profile_root, executable=binary

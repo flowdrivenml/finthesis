@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from forge.historical.archives.storage.files import contained
-from forge.historical.engine.managed import checksum, resolve, supervised
+from forge.historical.engine.managed import resolve, supervised
 from forge.historical.metadata.policy import NAMESPACE
 from forge.historical.normalization.service import write_job
 from forge.shared.errors import FinThesisError
@@ -28,11 +28,11 @@ def discover(
         or path.is_symlink()
         or before.st_size != row["bytes_written"]
         or before.st_size > 256 * 1024 * 1024
-        or checksum(path) != row["sha256"]
     ):
         raise FinThesisError(
             "Family identity discovery requires an unchanged verified managed copy <=256 MiB."
         )
+    absolute = str(path.resolve())
     family = {
         "family_id": family_id,
         "exchange": row["exchange"],
@@ -74,7 +74,7 @@ def discover(
                 "tasks": [
                     {
                         "task_id": 1,
-                        "input_path": str(path.resolve()),
+                        "input_path": absolute,
                         "family_id": family_id,
                         "instrument_selection": {"mode": "all"},
                         "stream_rank": 1,
@@ -90,11 +90,19 @@ def discover(
         ],
     }
     write_job(source, batch)
+    # Discovery runs one job. Pin its source to the registered revision, even if a
+    # replacement has the same size. The Engine checks the bytes before decoding.
+    pins = source.with_suffix(".raw-pins.json")
+    write_job(pins, {"1": {absolute: row["sha256"]}})
     result = supervised(
         [
             str(executable or resolve(paths)),
             "--resolve-batch",
             str(source),
+            "--raw-pins",
+            str(pins),
+            "--raw-root",
+            str(paths.raw_dir.resolve()),
             "--project-root",
             str(paths.root),
             *(["--profiles-root", str(profile_root)] if profile_root is not None else []),

@@ -45,8 +45,20 @@ def test_discovery_stability_and_nonprocessing_contract(
         "contract_value_asset": "BTC",
     }
 
+    original_open = Path.open
+
+    def guard_open(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        if path == source and "r" in mode:
+            pytest.fail("Forge reopened an archive during family discovery")
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guard_open)
+
     def run(args: list[str], **kwargs: Any) -> CompletedProcess[str]:
         assert "--resolve-batch" in args and "--batch" not in args
+        assert args[args.index("--raw-root") + 1] == str(paths.raw_dir.resolve())
+        pins = Path(args[args.index("--raw-pins") + 1])
+        assert json.loads(pins.read_text()) == {"1": {str(source.resolve()): row["sha256"]}}
         if changed:
             source.write_text("changed bytes")
         return CompletedProcess(
@@ -75,4 +87,7 @@ def test_discovery_stability_and_nonprocessing_contract(
         assert result["symbols"] == ["BTC-USD_UM-261030"]
         assert not result["historical_family_complete"]
         assert result["normalization_executed"] is False
-    assert list(operation.iterdir()) == [operation / "identity-1.json"]
+    assert {file.name for file in operation.iterdir()} == {
+        "identity-1.json",
+        "identity-1.raw-pins.json",
+    }
