@@ -1,0 +1,55 @@
+name: Studio
+
+on:
+  push:
+    branches: [main]
+    paths: ['forge/**', 'studio/**', 'scripts/studio/**', 'scripts/install/**', 'install.sh', '.github/workflows/studio.yml']
+  pull_request:
+    paths: ['forge/**', 'studio/**', 'scripts/studio/**', 'scripts/install/**', 'install.sh', '.github/workflows/studio.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.0'
+          cache: npm
+          cache-dependency-path: |
+            studio/package-lock.json
+            studio/lab-theme/package-lock.json
+      - name: Install locked Studio dependencies
+        run: |
+          python -m pip install uv==0.13.7
+          uv sync --project forge --locked --group dev --group studio --python 3.13
+          npm ci --prefix studio
+          npm ci --prefix studio/lab-theme
+      - name: Check client contract, build Studio and install the kernel and theme
+        run: |
+          forge/.venv/bin/python scripts/studio/contracts.py --check
+          npm run verify --prefix studio
+          npm run build --prefix studio/lab-theme
+          forge/.venv/bin/python -I -m forge.studio.lab_install
+      - name: Verify the local API and notebook services
+        run: |
+          forge/.venv/bin/ruff check forge/studio
+          forge/.venv/bin/ruff format --check forge/studio
+          forge/.venv/bin/pyright --project forge/pyproject.toml forge/studio
+          forge/.venv/bin/python -m pytest -q forge/tests/integration/test_studio*.py \
+            forge/tests/integration/cli/test_studio_{server,inventory,history,operations,system}.py \
+            forge/tests/integration/cli/test_notebook_editors.py
+      - name: Reopen reviewed data in both editors
+        working-directory: studio
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:browser

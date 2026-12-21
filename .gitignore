@@ -11,11 +11,12 @@ env/
 /.planning/
 /examples/
 
-# Track the Pages workflow and contribution templates.
+# Track the Pages and Studio workflows and contribution templates.
 /.github/*
 !/.github/workflows/
 /.github/workflows/*
 !/.github/workflows/docs.yml
+!/.github/workflows/studio.yml
 !/.github/ISSUE_TEMPLATE/
 !/.github/pull_request_template.md
 

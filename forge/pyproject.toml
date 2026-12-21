@@ -123,7 +123,7 @@ reportUnnecessaryTypeIgnoreComment = "error"
 
 # Paths are relative to this pyproject.toml.
 extraPaths = [".."]
-venvPath = ".."
+venvPath = "."
 venv = ".venv"
 
 

@@ -361,6 +361,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/{key}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files */
+        get: operations["files_api_v1_datasets__key__files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/checks/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify */
+        post: operations["verify_api_v1_datasets_checks_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/checks/summary/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review */
+        post: operations["review_api_v1_datasets_checks_summary_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/checks/summary/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_api_v1_datasets_checks_summary_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/checks/migration/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Migration Review */
+        post: operations["migration_review_api_v1_datasets_checks_migration_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/checks/migration/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Migrate */
+        post: operations["migrate_api_v1_datasets_checks_migration_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets": {
         parameters: {
             query?: never;
@@ -1046,6 +1148,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Approval */
+        Approval: {
+            digest: components["schemas"]["Digest"];
+        };
         /** ArchivePage */
         ArchivePage: {
             /** Rows */
@@ -1203,6 +1309,14 @@ export interface components {
         };
         /** @enum {string} */
         Family: "pipeline" | "acquisition" | "normalize" | "merge" | "convert" | "import" | "registration";
+        FileId: string;
+        /** FilePage */
+        FilePage: {
+            /** Files */
+            files: string[];
+            /** More */
+            more: boolean;
+        };
         /** Form */
         Form: {
             /** Text */
@@ -1325,6 +1439,33 @@ export interface components {
              * @enum {string}
              */
             market: "spot" | "linear" | "inverse";
+        };
+        /** MigrationItem */
+        MigrationItem: {
+            /** Legacy Id */
+            legacy_id: string;
+            /** Primary Files */
+            primary_files: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "conflict" | "eligible" | "registered";
+            /** Publication */
+            publication?: string | null;
+        };
+        /** MigrationPlan */
+        MigrationPlan: {
+            /** Registry */
+            registry: string;
+            /** Items */
+            items: components["schemas"]["MigrationItem"][];
+            /** Conflicts */
+            conflicts: string;
+            /** Digest */
+            digest: string;
+            /** Applied */
+            applied: boolean;
         };
         Name: string;
         /** NewProject */
@@ -1500,6 +1641,13 @@ export interface components {
             name: string;
             /** Size */
             size: string;
+        };
+        /** Refresh */
+        Refresh: {
+            /** Key */
+            key: string;
+            file?: components["schemas"]["FileId"] | null;
+            digest: components["schemas"]["Digest"];
         };
         /** Results */
         Results: {
@@ -1751,6 +1899,28 @@ export interface components {
                 ];
             };
         };
+        /** SummaryPlan */
+        SummaryPlan: {
+            /** File */
+            file: string;
+            /** Registry */
+            registry: string;
+            /** Memberships */
+            memberships: string;
+            /** Digest */
+            digest: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "review" | "refreshed";
+        };
+        /** Target */
+        Target: {
+            /** Key */
+            key: string;
+            file?: components["schemas"]["FileId"] | null;
+        };
         /** Template */
         Template: {
             /** Reference */
@@ -1774,6 +1944,17 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Verification */
+        Verification: {
+            /** Scope */
+            scope: string;
+            /** Status */
+            status: string;
+            /** Checksum */
+            checksum?: string | null;
+            /** Artifacts Checked */
+            artifacts_checked?: string | null;
         };
         /** Confirmation */
         forge__studio__imports__Confirmation: {
@@ -2563,6 +2744,191 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    files_api_v1_datasets__key__files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_api_v1_datasets_checks_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Target"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Verification"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_api_v1_datasets_checks_summary_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Target"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_api_v1_datasets_checks_summary_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Refresh"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    migration_review_api_v1_datasets_checks_migration_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationPlan"];
+                };
+            };
+        };
+    };
+    migrate_api_v1_datasets_checks_migration_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationPlan"];
                 };
             };
             /** @description Validation Error */
