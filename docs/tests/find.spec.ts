@@ -87,3 +87,23 @@ test("field finder links to permanent settings and copies only the exact key", a
     ),
   ).toBe(true);
 });
+
+test("filter named TOML paths and declaration-specific catalogue fields", async ({
+  page,
+}) => {
+  const results = page.locator(".field-finder");
+  for (const [route, query, key] of [
+    ["markets", "conversion.max_hops integer", "conversion.max_hops"],
+    ["catalogue", "exchange code lowercase", "code"],
+    ["catalogue", "specifications tick_size", "tick_size"],
+  ]) {
+    await page.goto("reference/configuration/" + route + "/");
+    await results.getByRole("searchbox").fill(query);
+    const item = results.getByRole("link", { name: key, exact: true });
+    await expect(item).toBeVisible();
+    await item.click();
+    await expect(
+      page.locator("h2:target,h3:target,td:has(:target)"),
+    ).toBeInViewport();
+  }
+});

@@ -110,20 +110,29 @@ for (const width of [390, 1366]) {
       for (const doc of pages) {
         const source = readFileSync("content/" + doc.file, "utf8");
         const names = Array.from(
-          source.matchAll(/(?:```flow\n|<Diagram name=")(\w+)/g),
+          source.matchAll(/(?:```flow\n|<Diagram name=")([\w-]+)/g),
           (m) => m[1],
         );
         const specialized = source.match(/```mermaid/g)?.length ?? 0;
         if (!names.length && !specialized) continue;
         await page.goto(doc.url.slice(1) + "/");
         await expect(page.locator(".specialized svg")).toHaveCount(specialized);
+        for (const svg of await page.locator(".specialized svg").all())
+          await expect(svg).toHaveAttribute("aria-label", /.+/);
         for (const name of names) {
+          if (name === "run-outcomes") {
+            await expect(
+              page.getByRole("group", { name: "Choose an outcome" }),
+            ).toBeVisible();
+            continue;
+          }
           seen.add(name);
           const data = diagrams[name as keyof typeof diagrams];
           const graph = page.getByRole("figure", {
             name: data.title,
             exact: true,
           });
+          await graph.getByRole("button", { name: "Explore graph" }).click();
           await expect(graph.locator(".react-flow__edge")).toHaveCount(
             data.edges.length,
           );
