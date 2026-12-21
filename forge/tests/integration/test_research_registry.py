@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from forge.lab import Research, projects
+from forge.lab.projects.migration import migrate
 from forge.lab.tracking import Metric, prepare, publish, registry
 from forge.shared.paths import ProjectPaths
 
@@ -81,7 +82,10 @@ async def test_registration(database: registry.Connection, tmp_path: Path) -> No
 
 @pytest.mark.database
 @pytest.mark.asyncio
-async def test_selected_registration(database: registry.Connection, tmp_path: Path) -> None:
+@pytest.mark.parametrize("upgrade", [False, True])
+async def test_selected_registration(
+    database: registry.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, upgrade: bool
+) -> None:
     pytest.importorskip("optuna")
     from forge.lab import StreamRequest
     from forge.lab.optimization import Input, Objective, Partition, StudyDefinition
@@ -137,6 +141,17 @@ async def test_selected_registration(database: registry.Connection, tmp_path: Pa
     registered = await project.register_result(
         database, run, digest=snapshot.manifest["sha256"], selection=selection
     )
+    if upgrade:
+        # Exercise the previous path layout with real trial storage, a checksummed snapshot
+        # and a registered result. Moving the directories must preserve all three.
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        old = tmp_path / "workspace"
+        old.mkdir()
+        (tmp_path / "research/.experiments").rename(old / "experiments")
+        (tmp_path / "research").rename(old / "research")
+        assert len(migrate(tmp_path)) == 2
+        project = Research.open(project.project.id, root=tmp_path)
+        assert not old.exists()
     with open_study(project, definition, resume_digest=definition.digest) as session:
         session.optimize(lambda _: 1.0, n_trials=1)
         later = session.selection(0, method="minimum loss")

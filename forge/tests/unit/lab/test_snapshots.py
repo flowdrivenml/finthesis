@@ -19,6 +19,7 @@ from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, START, bui
 
 from forge.datasets import MarketData
 from forge.lab import RegisteredSource, Research, StreamRequest, projects
+from forge.lab.projects.migration import migrate
 from forge.lab.tracking import Metric, discover, files, inspect, prepare, publish
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -571,3 +572,25 @@ def test_source_replacement(project: Research) -> None:
     with pytest.raises(FinThesisError, match="Duplicate"):
         prepare(project, uuid4(), metrics={}, source_files=["src/helper.py"])
     assert not project.experiments.exists()
+
+
+def test_research_local_evidence(project: Research, monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("pyarrow")
+    root = project.paths.root
+    monkeypatch.setenv("HOME", str(root / "home"))
+    old = root / "workspace/research/private"
+    build(old)
+    local = project.select(
+        old / "datasets/merged/501",
+        StreamRequest(stream_id="binance.linear.perpetual.ETHUSDT.trades", kind="trades"),
+    )
+    run = uuid4()
+    saved = publish(project, prepare(project, run, metrics={}, inputs=[local]))
+    assert saved.changes == ()
+    migrate(root)
+    assert inspect(project, run) == saved
+    moved = root / "research/private/datasets/merged/501/part-000000.parquet"
+    moved.write_bytes(b"changed")
+    assert inspect(project, run).changes == (
+        "changed: root/workspace/research/private/datasets/merged/501/part-000000.parquet",
+    )

@@ -51,13 +51,7 @@ Use `merge` or `convert` as the explicit target when that stage changes. The def
 
 ## Local research data
 
-The repository now stores maintained notebooks and research code in
-`workspace/research/`. Updating the checkout leaves ignored and untracked
-files in the original `research/` directory. Migrate local data separately.
-
-1. In the original checkout, inventory both trees with `git status --ignored --short -uall -- research/ workspace/research/`. Include hidden files and inspect symlinks before copying. Back up the source outside the checkout.
-2. Copy only local files to matching relative paths in `workspace/research/`. Stop on existing destinations or symlinked parents. Compare colliding files separately and never overwrite them.
-3. Compare file counts, relative paths and SHA-256 digests with the original inventory. Verify notebook inputs and confirm that private and generated files stay out of Git. Keep the originals until verification is complete.
+Private projects live under `research/`. On an upgrade, stop notebook and study sessions, back up both trees and [review the migration](../research/migration.md) before running the installer. Keep local research out of Git. Use a disposable checkout for migration tests.
 
 ## Set up the testing registry when needed
 

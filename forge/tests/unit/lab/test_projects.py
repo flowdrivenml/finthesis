@@ -135,3 +135,12 @@ def test_configuration_and_inventory(paths: ProjectPaths) -> None:
     descriptor.write_text(descriptor.read_text().replace(project.id, str(uuid4())))
     with pytest.raises(FinThesisError, match="changed"):
         projects.configuration(project)
+
+
+def test_description_round_trip(paths: ProjectPaths) -> None:
+    description = 'Flow research Δ\n"quoted"\n[project]\nname = "other"\x7f'
+    project = projects.initialize(paths, "work", description=description)
+    assert projects.configuration(project)["project"] == dict(
+        name="work", id=project.id, description=description
+    )
+    assert projects.resolve(paths, "work") == project

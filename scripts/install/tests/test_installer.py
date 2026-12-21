@@ -241,6 +241,28 @@ def test_sqlite_stage_stops_on_failure(code: int) -> None:
     assert ("fixture" in result.stdout) == (code == 0)
 
 
+def test_workspace_migrates_research(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(shutil, "which", available_editor)
+    monkeypatch.setenv("HOME", str(workspace.parent / "home"))
+    old = workspace / "workspace/research/analysis"
+    old.mkdir(parents=True)
+    descriptor = (
+        b'schema_version = 1\n[project]\nname = "analysis"\n'
+        b'id = "3b04d598-c946-4be0-ae80-484448d062b6"\n'
+    )
+    (old / "project.toml").write_bytes(descriptor)
+    (old / ".preferences").write_bytes(b"private")
+    setup.workspace(workspace)
+    setup.workspace(workspace)
+    assert (workspace / "research/analysis/project.toml").read_bytes() == descriptor
+    assert (workspace / "research/analysis/.preferences").read_bytes() == b"private"
+    assert (workspace / "research/templates/notebooks").is_dir()
+    assert (workspace / "research/templates/projects").is_dir()
+    assert not (workspace / "workspace").exists()
+
+
 def test_workspace_and_launcher_reuse(
     workspace: Path,
     tmp_path: Path,

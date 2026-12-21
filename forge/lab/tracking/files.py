@@ -77,18 +77,26 @@ def occupied(parent: int, name: str) -> bool:
 
 
 def commit(parent: int, stage: str, final: str) -> None:
-    # POSIX rename can overwrite an unrelated empty directory. Linux
-    # renameat2 with RENAME_NOREPLACE publishes the entire tree exclusively.
+    move_exclusive(parent, stage, parent, final)
+
+
+def move_exclusive(source: int, name: str, destination: int, final: str) -> None:
+    """Atomically move one entry without replacing even an empty directory."""
     libc = ctypes.CDLL(None, use_errno=True)
-    if not hasattr(libc, "renameat2"):
-        raise OSError("Atomic directory publication requires renameat2.")
-    rename = libc.renameat2
+    if hasattr(libc, "renameat2"):
+        rename, flag = libc.renameat2, 1  # Linux RENAME_NOREPLACE
+    elif hasattr(libc, "renameatx_np"):
+        rename, flag = libc.renameatx_np, 4  # Darwin RENAME_EXCL
+    else:
+        raise OSError("This system does not support exclusive atomic moves.")
     rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
     rename.restype = ctypes.c_int
-    if rename(parent, os.fsencode(stage), parent, os.fsencode(final), 1):
+    if rename(source, os.fsencode(name), destination, os.fsencode(final), flag):
         error = ctypes.get_errno()
         raise OSError(error, os.strerror(error))
-    os.fsync(parent)
+    os.fsync(destination)
+    if destination != source:
+        os.fsync(source)
 
 
 @contextmanager

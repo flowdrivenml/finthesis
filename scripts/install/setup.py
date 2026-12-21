@@ -10,6 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from forge.lab.projects.migration import migrate
 from forge.shared.errors import FinThesisError
 from forge.shared.terminal.editor import editor_command
 from forge.startup.context import build_context
@@ -38,6 +39,11 @@ def workspace(root: Path) -> None:
             "Forge's configured editor is unavailable. Fix PATH or the editor setting "
             "in the existing application configuration."
         )
+    moved = migrate(context.paths.root)
+    if moved:
+        print(f"  Research migration moved {len(moved)} entries into research/.")
+    if (context.paths.root / "workspace").exists():
+        print("  Additional files remain under workspace/. Review these manually.")
     context.paths.ensure_application_directories()
     templates = Path(__file__).parent / "runtime"
     # Resolve before creating files to preserve the legacy migration guard.

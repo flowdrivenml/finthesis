@@ -31,7 +31,7 @@ The notebook owns temporal isolation, interpretation of declared references, ind
 
 ## Register and compare results
 
-Core migration `0028_research.sql` is required on the selected registry. Registration is explicit. First use [snapshot publication](tracking/__init__.py) and retain the run UUID and snapshot digest. With a verified Forge database connection called `connection`, run the following in a notebook.
+Use a migrated SQLite registry. Registration is explicit. First use [snapshot publication](tracking/__init__.py) and retain the run UUID and snapshot digest. With a verified Forge database connection called `connection`, run the following in a notebook.
 
 ```python
 from uuid import UUID, uuid4
@@ -43,7 +43,7 @@ snapshot = publish(
     prepare(
         project,
         run,
-        metrics={"error": Metric(value=1, meaning="Synthetic absolute error", unit="ticks")},
+        metrics={"error": Metric(value=1, meaning="Absolute error", unit="ticks")},
     ),
 )
 digest = snapshot.manifest["sha256"]
@@ -54,13 +54,13 @@ record = await registry.detail(connection, UUID(saved["result_id"]))
 
 For a selected trial, also pass `selection=selected` from the study context. Supply only explicitly reviewed nonsecret version strings in `environment`. Preserve these arguments across retries. The selected parameters, trial number, objective values and `selection.completed` describe the time of selection. Close the writer before registration. First registration separately captures `trial_observation.completed` using the pinned local Optuna study. Memory, missing or busy storage and unavailable Optuna yield a null observation count. Subsequent retries preserve the original observation, including its absence on older records. The database stores an immutable copy of the declaration, including artifact fingerprints. Artifact bytes stay with the local run. Use `tracking.inspect` for current file integrity. Database inspection works independently of these files and never implies they still exist.
 
-A retry rechecks the publication and returns the same registered identity when the declaration agrees. Changing a published run, its digest or the registration evidence cannot replace history. A caller-owned outer transaction must commit before other sessions can see the registration. The original snapshot stays unchanged and carries its local unregistered label. Only the PostgreSQL record establishes registration.
+A retry rechecks the publication and returns the same registered identity when the declaration agrees. Changing a published run, its digest or the registration evidence cannot replace history. A caller-owned outer transaction must commit before other sessions can see the registration. The original snapshot stays unchanged and carries its local unregistered label. Only the SQLite record establishes registration.
 
 Call `await registry.compare(connection, first_id, second_id)` with result UUIDs for exact stored values, metric definitions, selections and provenance differences. `reproduced_from=first_id` on a later registration declares a separate attempt in the same project. An explicit link does not independently verify reproduction, equal inputs or financial correctness.
 
 ## Multi-file research templates
 
-Use `ft template create starter --from path/to/project --include notebooks/first.ipynb --include src/helper.py` to import selected sources into `workspace/templates/research/projects/starter/`. Review each file for sensitive content first. The importer accepts direct Python helpers, notebooks in `notebooks/` or `templates/`, `config/*.example.toml` and `README.md`. It never recursively imports a project, follows links, copies the managed project descriptor or executes cells. Remove any project-bound Forge Data setup cell before import. Notebook execution state and outputs are stripped.
+Use `ft template create starter --from path/to/project --include notebooks/first.ipynb --include src/helper.py` to import selected sources into `research/templates/projects/starter/`. Review each file for sensitive content first. The importer accepts direct Python helpers, notebooks in `notebooks/` or `templates/`, `config/*.example.toml` and `README.md`. It never recursively imports a project, follows links, copies the managed project descriptor or executes cells. Remove any project-bound Forge Data setup cell before import. Notebook execution state and outputs are stripped.
 
 Use `ft template validate starter` to check the descriptor and contents. In Python, call `forge.lab.projects.bundles.generate(paths, "new", "starter", {})` to preview. Supply its `preview` digest as the fifth argument to publish. The new project receives a fresh UUID and independent files. If you declare parameters in `template.toml`, supply reviewed values in the fourth argument. Helpers and notebooks can read the validated typed values under `parameters` in the generated project's `generation.json`, along with the source fingerprint and generation time. Changed template bytes require a fresh preview.
 
@@ -72,6 +72,6 @@ Apply `restrict(rows, partition)` to the original `ResearchRows` for each interv
 
 ## Inspect studies and compare results in Forge
 
-Choose a project under Lab. **Studies** lists local declarations and available trial ceilings. Enter opens a declaration and ten trials at a time. Close the writer first. Missing Lab packages and damaged or busy storage can leave the ceiling unavailable. Refresh after resolving the issue. Browsing never creates or resumes a study.
+Choose a project in Studio. **Studies** lists local declarations and available trial ceilings. Close the writer first. Missing Lab packages and damaged or busy storage can leave the ceiling unavailable. Browsing never creates or resumes a study.
 
-**Results** queries the selected PostgreSQL registry. Enter opens stored evidence. From F2, pin a result, select another result in the same project and registry, then choose **Compare with pinned**. Read compatibility and missing evidence before comparing values. Use **Clear baseline** to remove the pin. Filters operate within the current page. Local Snapshots remain distinct from registered Results.
+**Results** queries the selected SQLite registry. Compare results within a single project and registry. Read compatibility and missing evidence before comparing values. Local snapshots under `research/.experiments/<project UUID>/runs/` remain distinct from registered results. See [research migration](../../docs/content/research/migration.md) for existing projects.

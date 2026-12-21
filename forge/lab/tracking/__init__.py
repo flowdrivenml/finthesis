@@ -470,6 +470,17 @@ def discover(project: Research, *, offset: int = 0, limit: int = 25) -> Inventor
     )
 
 
+def _evidence_digest(base: Path, label: str, name: str) -> str:
+    try:
+        return files.fingerprint(base / name)
+    except FileNotFoundError:
+        # Keep the original key in immutable evidence. Only a missing local file
+        # can resolve through the old layout, and it must still pass the digest.
+        if label == "root" and name.startswith("workspace/research/"):
+            return files.fingerprint(base / name.removeprefix("workspace/"))
+        raise
+
+
 def inspect(project: Research, run_id: UUID) -> Snapshot:
     """Verify local integrity, reporting external evidence changes separately."""
     if type(run_id) is not UUID:
@@ -488,7 +499,7 @@ def inspect(project: Research, run_id: UUID) -> Snapshot:
     for key, expected in doc["result"]["evidence_at_preparation"].items():
         label, _, name = key.partition("/")
         try:
-            actual = files.fingerprint(bases[label] / name)
+            actual = _evidence_digest(bases[label], label, name)
         except FileNotFoundError:
             changes.append(f"missing: {key}")
         except (OSError, ValueError):
