@@ -281,11 +281,15 @@ def _describe(ds: Dataset, groups: tuple[handoff.Group, ...], row: Row) -> Detai
     ]:
         if value is not None:
             detail.lineage.append(Entry(label=label, value=value))
+    for file_id in groups[0].members if row.stage == "Normalized" else ():
+        detail.lineage.append(Entry(label="Primary file", value=str(file_id.source.file_id)))
     for part in ds.partitions()[:100]:
         info = part.info()
         detail.partitions.append(
             Entry(
-                label=part.reference,
+                label=f"File {ds.dataset_id} · {part.reference}"
+                if ds.dataset_id
+                else part.reference,
                 value=f"{info['rows']} physical rows · {info['row_groups']} row groups",
             )
         )
@@ -357,6 +361,8 @@ async def _read(ctx: ApplicationContext, request: Selection) -> Preview:
 
 async def _matches(ctx: ApplicationContext, row: Row, f: Filters) -> bool:
     lo, hi = bounds(f.start, f.end)
+    if row.stage == "Raw" and row.finish and lo is not None and int(row.finish) <= lo:
+        return False
     if (lo is not None or hi is not None) and not interval_matches(
         int(row.start) if row.start else None,
         int(row.finish) if row.finish else None,
@@ -379,6 +385,18 @@ async def _matches(ctx: ApplicationContext, row: Row, f: Filters) -> bool:
         candidates.append(row)
     for item in candidates:
         kind = item.kind if isinstance(item, Stream) else item.data_type
+        if (
+            isinstance(item, Stream)
+            and (lo is not None or hi is not None)
+            and not interval_matches(
+                int(item.start) if item.start else None,
+                int(item.finish) if item.finish else None,
+                lo,
+                hi,
+                "overlap",
+            )
+        ):
+            continue
         if all(getattr(item, k) == v for k, v in conditions.items()) and (
             not f.kind or kind and content(kind) == content(f.kind)
         ):
@@ -392,8 +410,14 @@ def router(context: ApplicationContext) -> APIRouter:
     @api.get("/datasets")
     async def inventory(filters: Annotated[Filters, Query()]) -> Page:
         registry = await selected_registry_id(context.paths.root)
+        try:
+            bounds(filters.start, filters.end)
+        except ValueError as exc:
+            raise HTTPException(
+                422, "Invalid UTC interval. Use increasing signed nanosecond bounds."
+            ) from exc
         items, more = await workspace_inventory.stage_page(
-            context.paths, filters.stage, filters.offset, filters.search
+            context.paths, filters.stage, filters.offset, filters.search, label_namespace=NAMESPACE
         )
         rows = [_row(filters.stage, item, registry) for item in items]
         return Page(rows=[row for row in rows if await _matches(context, row, filters)], more=more)
@@ -415,6 +439,8 @@ def router(context: ApplicationContext) -> APIRouter:
         rows, _ = await workspace_inventory.stage_page(
             context.paths, "Merged", 0, anchor=str(publication)
         )
+        if not rows:
+            raise HTTPException(409, "The original synthetic publication is no longer available.")
         return _row("Merged", rows[0], registry).model_copy(update={"synthetic": True})
 
     @api.get("/datasets/{key}")

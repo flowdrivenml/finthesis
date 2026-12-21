@@ -133,3 +133,36 @@ async def test_review_and_confirm_once(
         assert selected.head(5, columns=["instrument_id"]).to_dicts() == [
             {"instrument_id": 9007199254741002}
         ]
+
+
+@pytest.mark.asyncio
+async def test_filters_and_stale_membership(client: httpx.AsyncClient, tmp_path: Path) -> None:
+    async with client:
+        row = (await client.post("/datasets/synthetic")).raise_for_status().json()
+        current = (await client.get("/datasets")).json()["rows"]
+        assert current == [row]
+        assert (await client.get("/datasets?start=5&end=4")).status_code == 422
+        assert (await client.get("/datasets?kind=depth&end=1793059200000000002")).json()[
+            "rows"
+        ] == []
+        assert (
+            await client.get(
+                "/datasets?kind=depth&market_category=linear&instrument_type=perpetual"
+            )
+        ).json()["rows"] == [row]
+        url = "/datasets/" + row["key"]
+        stream = (await client.get(url)).json()["streams"][0]
+        import asyncio
+
+        (manifest,) = await asyncio.to_thread(
+            lambda: list(
+                tmp_path.glob(
+                    "alternate checkout/data/synthetic/*/datasets/merged/501/manifest.json"
+                )
+            )
+        )
+        manifest.write_bytes(manifest.read_bytes() + b"\n")
+        assert (await client.get(url)).json()["reason"]
+        assert (
+            await client.post("/previews/rows", json={"key": row["key"], "stream": stream["key"]})
+        ).status_code == 409

@@ -258,7 +258,13 @@ async def readonly(paths: ProjectPaths) -> AsyncGenerator[AsyncConnection[TupleR
 
 
 async def stage_page(
-    paths: ProjectPaths, stage: str, offset: int, search: str = "", *, anchor: str | None = None
+    paths: ProjectPaths,
+    stage: str,
+    offset: int,
+    search: str = "",
+    *,
+    anchor: str | None = None,
+    label_namespace: str | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     queries: dict[str, LiteralString] = {
         "Raw": ARCHIVE_WINDOWS,
@@ -302,9 +308,13 @@ async def stage_page(
         }[stage]
         predicate = f"CAST({column} AS TEXT)=:anchor"
         params["anchor"] = anchor
+    projection = "*"
+    if stage == "Merged" and label_namespace:
+        projection += ", EXISTS(SELECT 1 FROM historical_dataset_publications p WHERE p.id=inventory.publication AND p.instrument_namespace=:label_namespace) AS synthetic"
+        params["label_namespace"] = label_namespace
     async with readonly(paths) as connection, connection.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
-            f"SELECT * FROM ({str(queries[stage])}) inventory WHERE {predicate} LIMIT :limit OFFSET :offset",
+            f"SELECT {projection} FROM ({str(queries[stage])}) inventory WHERE {predicate} LIMIT :limit OFFSET :offset",
             params,
         )
         result = await cursor.fetchall()
