@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from forge.cli.main import main
-from forge.lab import editors, projects
+from forge.lab import Research, editors, projects
 from forge.lab.projects import gallery, templates
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -240,3 +240,84 @@ def test_opt_in_scalar_literals(workspace: Path, editor: editors.Editor) -> None
         editors.notebook(
             paths, p.id, "invalid", editor, "workspace:bars", parameters={"window": "15"}
         )
+
+
+def test_cross_exchange_uses_public_stream_membership(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import runpy
+    from decimal import Decimal
+    from unittest.mock import Mock
+
+    pytest.importorskip("marimo")
+    pytest.importorskip("altair")
+    pl = pytest.importorskip("polars")
+    paths = ProjectPaths.resolve(root=workspace)
+    monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(workspace))
+    project = projects.initialize(paths, "compare")
+    path = editors.notebook(paths, project.id, "compare", "marimo", "cross-exchange")
+    app = runpy.run_path(str(path))["app"]
+    sources: list[Mock] = []
+    for ident, exchange in enumerate(("bybit", "binance"), 1):
+        source = Mock()
+        source.membership = {"base_asset": "BTC", "quote_asset": "USDT", "exchange": exchange}
+        source.request.kind = "trades"
+        source.request.stream_id = exchange + ".trades"
+        source.request.time_field = "event_timestamp_ns"
+        source.head.return_value = pl.DataFrame(
+            {
+                "event_timestamp_ns": [220, 210],
+                "instrument_id": [ident, ident],
+                "price": [Decimal("9.38"), Decimal("9.30")],
+            }
+        )
+        sources.append(source)
+    _, state = app.run(
+        defs={
+            "Research": Research,
+            "research_project": Research.open(project.id),
+            "research_inputs": (tuple(sources),),
+        }
+    )
+    frame = state["prices_by_second"]
+    assert sorted(frame["venue"].to_list()) == ["binance", "bybit"]
+    assert frame["quote"].to_list() == ["USDT"] * 2
+    assert frame["price"].to_list() == ["9.38"] * 2
+
+
+@pytest.mark.asyncio
+async def test_dataset_inspection_explicit_local_selection(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import runpy
+    from types import SimpleNamespace
+
+    from forge.shared.database.connection import selected_registry_id
+    from forge.tests.integration.inspection_fixture import starter
+
+    pytest.importorskip("marimo")
+    pytest.importorskip("altair")
+    pytest.importorskip("pyarrow")
+    pytest.importorskip("polars")
+    paths = ProjectPaths.resolve(root=workspace)
+    p = projects.initialize(paths, "inspect")
+    publication_id = await starter(paths)
+    monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(workspace))
+    monkeypatch.setenv("FINTHESIS_RESEARCH_PROJECT", p.id)
+    monkeypatch.setenv(
+        "FINTHESIS_RESEARCH_REGISTRY", "testing:" + await selected_registry_id(workspace)
+    )
+    monkeypatch.setenv("FINTHESIS_RESEARCH_DATA_ROOT", str(paths.data_root))
+    path = editors.notebook(paths, p.id, "inspect", "marimo", "dataset-inspection")
+    app = runpy.run_path(str(path))["app"]
+    _, state = await asyncio.to_thread(app.run, defs={"discover": SimpleNamespace(value=1)})
+    assert str(publication_id) in state["publication"].options
+    _, state = await asyncio.to_thread(
+        app.run,
+        defs={
+            "discover": SimpleNamespace(value=1),
+            "publication": SimpleNamespace(value=str(publication_id)),
+        },
+    )
+    assert state["research_project"].project.id == p.id

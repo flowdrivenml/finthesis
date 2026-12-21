@@ -129,6 +129,7 @@ def _(mo, pl, research_inputs):
     for _rows in _members[:8]:
         _kind = _rows.request.kind
         _clock = _rows.request.time_field
+        _identity = _rows.membership if _kind == "trades" else {}
         _frame = _rows.head(128, input_rows=4096)
         for _row in _frame.iter_rows(named=True):
             _timestamp = _row[_clock]
@@ -140,16 +141,22 @@ def _(mo, pl, research_inputs):
             _records.append({
                 "instrument": str(_row["instrument_id"]),
                 "stream": _rows.request.stream_id,
-                "venue": _row.get("exchange"),
-                "quote": getattr(_rows, "membership", {}).get("quote_currency") if _kind == "trades" else None,
-                "base": getattr(_rows, "membership", {}).get("base_currency") if _kind == "trades" else None,
-                "quantity_base": str(_trade.get("quantity_base")) if _kind == "trades" else None,
+                "venue": _row.get("exchange") or _identity.get("exchange"),
+                "quote": _identity.get("quote_asset"),
+                "base": _identity.get("base_asset"),
+                "quantity_base": (
+                    str(_trade["quantity_base"])
+                    if _kind == "trades" and _trade.get("quantity_base") is not None else None
+                ),
                 "kind": _kind,
                 "clock": _clock,
                 "timestamp": _timestamp,
                 "system_clock": "Missing" if _row.get("system_timestamp_ns") is None else "Present",
                 "side": _trade.get("side") if _kind == "trades" else None,
-                "price": str(_trade.get("price")) if _kind == "trades" else None,
+                "price": (
+                    str(_trade["price"])
+                    if _kind == "trades" and _trade.get("price") is not None else None
+                ),
                 "levels": (
                     [_level["side"] for _level in _levels if _level.get("side") is not None]
                     if _kind == "depth" else []
@@ -513,16 +520,18 @@ async def _(evidence, mo, research_inputs, research_project):
 _COMPARE = """
 @app.cell
 def _(filtered, mo, pl):
-    _trades = filtered.filter((pl.col("kind") == "trades") & pl.col("quote").is_not_null())
-    mo.stop(_trades.is_empty(), mo.md("Choose trade streams with recorded quote identities."))
-    _by_second = _trades.group_by(
+    _trades = filtered.filter(pl.col("kind") == "trades").drop_nulls([
+        "quote", "base", "venue", "price"
+    ])
+    mo.stop(_trades.is_empty(), mo.md("Choose trade streams with recorded base and quote assets."))
+    prices_by_second = _trades.sort("timestamp", maintain_order=True).group_by(
         "clock", "base", "quote", pl.col("timestamp") // 10**9, "venue", "instrument", "stream"
     ).agg(pl.col("price").last(), pl.len())
     mo.vstack([mo.md("### Last sampled price per UTC second\\n"
                      "Compare only like clocks, contract terms, bases and quotes. "
                      "No forward fill or implicit currency conversion."),
-               _by_second.sort("timestamp", "quote", "venue").head(48)])
-    return
+               prices_by_second.sort("timestamp", "quote", "venue").head(48)])
+    return (prices_by_second,)
 """
 
 _STUDY_LINKS = """
