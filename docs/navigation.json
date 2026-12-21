@@ -54,6 +54,14 @@
     "concepts/execution",
     "concepts/glossary"
   ],
+  "Python workflows": [
+    "python",
+    "python/sources",
+    "python/processing",
+    "python/execution",
+    "python/notebooks",
+    "python/api"
+  ],
   "Examples": [
     "examples",
     "examples/bybit/manual-normalization",

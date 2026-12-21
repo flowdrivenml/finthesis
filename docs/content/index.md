@@ -2,7 +2,7 @@
 
 # Using FinThesis
 
-FinThesis turns historical market-data archives into research-ready trade and order-book datasets. Use Studio in your browser, compose workflows in Python or automate a recipe with the CLI.
+FinThesis turns historical market-data archives into research-ready trade and order-book datasets. Use Studio in your browser, [compose workflows in Python](python/index.md) or automate a recipe with the CLI.
 
 Forge manages the recipes and tracks runs in SQLite. The Rust Engine writes the historical records to Parquet. Open a publication in Python to read Arrow batches or query a selection with Polars.
 

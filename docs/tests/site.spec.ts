@@ -94,7 +94,7 @@ for (const width of [390, 1366]) {
         "examples/notebooks/dataset_fixtures.py",
       );
       expect(await fixture.body()).toEqual(
-        readFileSync("../forge/studio/dataset_fixtures.py"),
+        readFileSync("../forge/datasets/fixtures.py"),
       );
       const download = page.waitForEvent("download");
       await page
@@ -173,3 +173,28 @@ for (const width of [390, 1366]) {
     });
   });
 }
+
+test("Python workflows lead to all ten executable notebook sources", async ({
+  page,
+  request,
+}) => {
+  await page.goto("./python/");
+  await expect(page.getByRole("heading", { level: 1 }).locator("a")).toHaveText(
+    "Python workflows",
+  );
+  await page
+    .getByRole("link", { name: "example notebooks", exact: true })
+    .click();
+  const links = page.locator('a[href*="/notebooks/workflows/"][href$=".py"]');
+  await expect(links).toHaveCount(10);
+  for (const url of await links.evaluateAll((items: HTMLAnchorElement[]) =>
+    items.map((item) => item.href),
+  )) {
+    expect(new URL(url).pathname).toContain(
+      "/finthesis/examples/notebooks/workflows/",
+    );
+    const response = await request.get(url);
+    expect(response.ok()).toBe(true);
+    expect(await response.text()).toContain("import marimo");
+  }
+});

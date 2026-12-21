@@ -19,6 +19,14 @@ In **Diagnostics**, check the environment before opening the other registry in a
 > [!IMPORTANT]
 > Keep sign-in links and browser sessions private. Never forward the listener or include links or cookies in issue reports. A kernel runs code with your account’s privileges. Inspect unfamiliar notebook sources before you run them.
 
+## Reproduce a workflow
+
+In **Markets**, load missing metadata for the exchange and market you need. Browse existing local data independently of synchronization. In **Workflows**, add instruments and streams to the selection, review the interval and save your recipe. Validate it and review the plan before starting work. Keep the parent run ID for [status and recovery](inspection/runs.md).
+
+Choose **View Python** on a saved recipe to inspect the [Python workflow](../python/index.md), copy code or create a notebook for a research project. Review the plan in the notebook before requesting execution. To study an existing publication without processing it again, follow the selection steps below. To reuse a notebook as a project template, start with a standalone notebook. A notebook tied to a reviewed selection belongs to its original research project.
+
+For external files, approve the source directory with `FINTHESIS_RECORDING_ROOTS` before launching Studio. Use `FINTHESIS_DATA_ROOTS` for approved storage destinations. See [application configuration](../reference/configuration/application.md#edit-from-studio).
+
 ## Choose a publication
 
 - **First visit** — On an empty Overview, choose **Try synthetic data**. This creates local files under `synthetic/` in the data root and registers a merged example in the selected registry. Repeating the action reuses its registration. To leave the registry unchanged, use the [temporary notebook fixture](../research/notebooks.md#try-synthetic-data) instead.
@@ -89,7 +97,7 @@ For local inputs, [bind recordings](acquisition/external-data.md#bind-local-reco
 
 **Diagnostics** shows the environment and managed Engine status. In **Configuration**, compare an effective value with its source. Select an editable field, review the proposed change and apply it. Reset is available for eligible explicit settings and can restore an inherited pipeline value. If the file changed during review, refresh and check the new values before trying again.
 
-Use [Configuration Explorer](../reference/configuration/explorer.md) to review linked changes to settings in one managed file. Restart Studio to use new application settings. Saved Engine settings apply to subsequent operations. Paths, editor commands and custom settings files stay read-only in Studio.
+Use [Configuration Explorer](../reference/configuration/explorer.md) to review linked changes to settings in one managed file. Restart Studio to use new application settings. Saved Engine settings apply to subsequent operations. Editor commands and custom settings files stay read-only. To offer alternative data directories, set `FINTHESIS_DATA_ROOTS` to a colon-separated list of existing absolute directories before starting Studio.
 
 For pending Testing migrations, open **Diagnostics → SQLite registry → Review migration**. Verify the selected identity, confirm and restart Studio. Use **Storage → Review backup** before modifying the Testing registry. To rehearse restoration, open **Diagnostics → Restore a Testing backup** and enter the backup ID relative to `data/backups/`. Review the target and type the new disposable database name before confirming. The restore leaves the source registry in place.
 

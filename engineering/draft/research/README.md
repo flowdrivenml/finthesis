@@ -67,7 +67,6 @@ FinThesis
 ├── Forge
 │   ├── Workspace management
 │   ├── CLI
-│   ├── Unified TUI
 │   └── Execution orchestration
 │
 ├── Historical
@@ -958,56 +957,6 @@ independent Rust compilers, package managers or test frameworks.
 
 ---
 
-## 24. Unified TUI Integration
-
-Research and Development should become part of the unified Python
-Forge TUI.
-
-Conceptually:
-
-```text
-FINTHESIS
-│
-├── Historical
-├── Live
-├── Static
-├── Research
-├── Development
-├── Components
-├── Models
-├── Resources
-└── Runs
-```
-
-The exact navigation and workspace organization remain deferred.
-
-The Development interface should facilitate:
-
-- Creating custom component projects.
-- Selecting development templates.
-- Opening source files in an external editor.
-- Inspecting component contracts.
-- Executing tests.
-- Executing benchmarks.
-- Inspecting build results.
-- Registering components.
-- Inspecting component versions.
-- Viewing available execution environments.
-
-The component library should integrate directly with the Historical
-and Static pipeline constructors.
-
-Users should be able to select registered custom components in the
-same general manner as built-in FinThesis components.
-
-The TUI should make sophisticated configuration and development
-workflows intuitive.
-
-It must not become the authoritative implementation of financial
-compatibility, component execution or build correctness.
-
----
-
 ## 25. Complete Research-to-Execution Workflow
 
 A representative workflow could be:
@@ -1037,7 +986,7 @@ Benchmark implementation performance
 Build and register the component
         │
         ▼
-Select the component in the TUI
+Select the component in Studio
         │
         ▼
 Construct a Historical or Static pipeline
@@ -1084,7 +1033,6 @@ The following decisions remain intentionally unresolved:
 - Testing framework.
 - Benchmarking framework.
 - Forge CLI organization.
-- Unified TUI integration.
 
 These decisions should be established through dedicated architectural
 discussions after the prerequisite FinThesis infrastructure has
@@ -1160,11 +1108,7 @@ users can construct.
 
 Static is the construction environment.
 
-Development is the workshop where new building blocks are created.
 
 Research is where users discover which building blocks they need.
 
 The persistent component catalogue connects these environments.
-
-The unified TUI makes the complete workflow accessible without requiring
-users to manually manage its underlying architectural complexity.

@@ -4,43 +4,38 @@
 
 ## Follow a request
 
-1. `ft studio` selects a checkout and registry environment. `forge/studio/server.py` owns the loopback socket. `session.py` exchanges a private local form for an authenticated browser session.
+1. `ft studio` selects a checkout and registry environment. `forge/studio/server.py` owns the loopback socket. `session.py` exchanges a single-use two-minute URL fragment for an HTTP-only browser session on loopback. The page clears the fragment before posting it to the same origin.
 2. The Vite application under `studio/src/` uses typed requests and TanStack Query. Keep registry, selection and project identities in the relevant query keys. Use decimal strings for nanosecond times, IDs and values that could lose precision as JavaScript numbers.
 3. `forge/studio/datasets.py` reopens the selected inventory entry. A stream lookup checks membership before applying the half-open interval. A bounded preview limits the physical input separately from the returned rows.
 4. `forge/studio/research.py` resolves the project and template, prepares a digest for review and checks the selection again on confirmation. The generated notebook reopens the inputs through `forge.lab.handoff`. Creating a notebook and starting its editor are separate operations.
-5. The managed editor owns the live Python state. Reuse an existing matching session and stop only processes started by the relevant owner. Keep redirect files, raw tokens and private settings out of API responses and access logs.
+5. The managed editor owns the live Python state. Reuse an existing matching session and stop only processes started by the relevant owner. Keep persistent credentials and private settings out of API responses and access logs.
+
+<a id="supported-actions"></a>
 
 ## Workspace parity
 
-Compare `forge/tui/navigation.py`, `forge/tui/actions.py` and the `Commands` provider in `forge/tui/app.py` with the [terminal action inventory](forge-tui.md#supported-actions). Use the final column as a manual verification checklist with disposable fixtures.
+See the [detailed action inventory](https://github.com/flowdrivenml/finthesis/blob/main/engineering/studio-parity.md) for individual inputs and verification cases. A Studio operation uses the same service as its CLI or [Python](../python/index.md) equivalent. The controller owns writes and progress. Server-side checks constrain file selection, registry identity and cancellation. Use disposable fixtures to verify the following boundaries.
 
-| Terminal capability and service | Studio control and limits | Side effects and verification case |
+| Capability | Studio controls | Regression case |
 | --- | --- | --- |
-| Overview, dashboard and registry status | Overview. Start a separate `ft studio --testing` session to switch environments. | Reads counts and recent history. Check two registries with overlapping numeric IDs. |
-| Navigation, palette, filters and selection baskets | Sidebar and command palette. Use terminal baskets for multi-record workflow inputs. | Client state. Navigate away and back and verify the project and stream. |
-| Pipeline validation, planning, run, resume and status via the pipeline controller | Workflows → Pipeline and Runs. Use CLI for detailed pipeline status. | A run can contact providers and write files. Stop after preparation and inspect evidence before resuming. |
-| Acquisition library, source discovery, validate, plan, map and download | Workflows → Acquisition. Use the local editor for private settings. | Mapping updates discovery. Download registers bytes. Verify that changing the recipe invalidates a review. |
-| Raw import and registration services | Workflows → Import and Registration for managed declarations and recordings. Use the terminal for custom roots and inspection. | Import preserves bytes. Registration writes evidence. Change a source after planning and check the rejection. |
-| Normalization profile sample, inspect, validate, add and register | Workflows → Normalize for profile discovery, draft editing, validation and installation. Use `ft normalize profiles sample` for sampling. | Add and register publish profiles. Reject a sample with incompatible fields. |
-| Normalization preparation, execution and registration | Workflows → Normalize. Use the CLI for standalone execution of a prepared batch. | Engine writes normalized files. Verify a missing registration separately from execution. |
-| Merge preparation, execution and registration | Workflows → Merge. Use terminal source selection for precise baskets. | Check ordered input identities and re-open the committed publication after registration. |
-| Conversion and converter configuration | Workflows → Convert and Configuration. Bind a merged publication ID or upstream recipe. Use terminal forms to select exact reference streams. | Engine creates indexed output. Check output reference and target currency. |
-| Recipe drafts and editor sessions | Workflows for bounded managed TOML. Use the terminal for Neovim sessions and sensitive or oversized files. | Save writes a recipe. Change a draft on disk and verify a stale save is blocked. |
-| Dataset search, show, lineage, streams, partitions and coverage | Datasets → Raw, Normalized, Merged and Converted. Inventory filters apply to a page. | Reads recorded evidence. Check requested bounds independently of observed endpoints. |
-| Schema, head, verify, migrate-registration and refresh-summary | Datasets → Schema, Preview and Integrity. Registration migration applies across the registry. Use the CLI for direct file commands. | Sampling reads Parquet. Check a single nanosecond and verify exact decimals. Migration and refresh can write metadata. |
-| Storage browse, coverage, verify, reconcile, prune and delete | Storage. Use the CLI for saved cleanup plans and bulk operations. | Verification can update state. Change a target after preview and check rejection before any removal. |
-| Markets list, show, sync and refresh | Markets for stored inventory and reviewed provider requests. Use the CLI for multiple scopes. | Stored observations are separate from network requests. Inspect a fixture with missing observations. |
-| Ranking policies and snapshots | Markets for published rankings and standard policies. Use terminal tools for policy edits, validation, builds, updates and deletion. | Update can contact providers. Recheck deletion eligibility against a changed dependency. |
-| Exchange, instrument and specification declarations | Catalogue for stored entities, specification history and reviewed declarations. Use the CLI for local files. | Inspect reads metadata. Test duplicate declarations and conflicting effective dates before any write. |
-| Retained, indexed and owned runs | Runs for indexed evidence and active operations. Use terminal tools for unindexed retained directories. | Read reports, logs and diagnostics. Cancel owned work and check cleanup before another operation starts. |
-| Legacy indexing, reconciliation and run maintenance | Use the terminal palette or [maintenance CLI](../maintenance/publications.md). | Saved plans and receipts can change indexed history. Reject a changed plan. |
-| Projects, notebook creation, templates and reviewed selections | Projects, Notebooks and Use in Research. Use CLI for template imports. | Check both editors, stale inputs, duplicate destinations and a failed launch after creation. |
-| Snapshot and study history, trials, registered results and comparison | Studies and Results for bounded, read-only inspection. Use [research commands](../research/studies.md) and Python for registration and optimization. | Check local history independently of registry results. Confirm a missing snapshot stays unavailable. |
-| Application settings and Engine runtime configuration | Configuration for single-field reviews. Use terminal drafts for multi-field edits, paths and integrity controls. | Compare inherited defaults with one explicit override. Check the original file after a rejected edit. |
-| Research replay and Engine runtime | Use `ft research replay` and `ft engine runtime` in the terminal. | Exercise a synthetic workload and verify its receipt. |
-| Engine status and builds | Diagnostics for status, `ft engine build` for installation. | Check inventory before and after a managed build. A dry run must preserve the executable. |
-| Database status, migrate, backup and restore | Diagnostics and Storage for testing backups. Use CLI for migrations and restore. | Verify UUID and migration checksums. Restore only to a new disposable destination. |
-| Initialization, doctor, registry settings and environment switch | Diagnostics and `ft studio doctor`. Use `ft init` explicitly and relaunch for another registry. | Ordinary checks leave notebooks idle. Verify that only an explicit smoke test starts a disposable kernel. |
+| Navigation and environment | Overview, search, filters and environment switch | Compare two registries with overlapping numeric IDs. Reopen the original instance. |
+| Providers and catalogue | Markets, scope status, synchronization, refresh, instrument and specification declarations | Inspect cached data offline. Fail one provider and retry only its scope. Reject a conflicting historical specification. |
+| Ranking | Policy validation, build, update, snapshot history and deletion review | Verify eligibility again after changing a dependency. |
+| Recipe lifecycle | Managed editor, duplication, archive, restoration, validation and Python export | Reject a stale save. Compare generated Python and the original validated recipe. |
+| Acquisition | Select instruments and streams, plan, map and download | Check separate venue identities and retained raw revisions. |
+| External data | Import and registration, source inspection and sample review | Restrict custom directories with `FINTHESIS_RECORDING_ROOTS`. Change one source after planning. |
+| Normalization | Profile sample, draft, validation, installation, registration, preparation and batch execution | Check exact archive identities. Distinguish preparation failure from an unregistered committed output. |
+| Merge | Direct file selection or derived inputs, prepare, run and recover | Select primary files across pages. Check publication identity and retained order. |
+| Conversion | Target, reference streams, upstream recipe or merged publication | Inspect the resulting output reference and original publication separately. |
+| Pipelines | Plan, run, stop after preparation, status, report and resume | Check stage progress and diagnostics in the parent report. |
+| Datasets | Raw, normalized, merged and converted inventory, preview, schema, streams, coverage, partitions and lineage | Read exact nanoseconds. Compare recorded metadata to current physical verification. |
+| Storage | Integrity, registration migration, summary refresh, saved cleanup and reconciliation | Change a target after preview. Reject stale deletion and check the receipt of an approved action. |
+| Runs | Owned operations, indexed history, unindexed evidence, indexing and reconciliation | Cancel owned work. Escalate only the active operation. Retain unrelated processes and reports. |
+| Projects | Notebook and project templates, dataset handoff, workflow reproduction, marimo and JupyterLab | Try a duplicate destination, an expired preview and reopening both formats without running a job. |
+| Evidence | Snapshots, studies, trials and registered result comparison | Check project scope and distinguish missing evidence from empty results. |
+| Replay | Projects → Templates and local replay | Submit a versioned local workload. Compare the receipt with the CLI. |
+| Settings and Engine | Configuration drafts, runtime inspection, inventory, managed builds and diagnostics | Reject stale edits and verify checksums after a build. |
+| Registry | Identity, migrations, backup and guarded restore | Restore only into a new disposable database. Check UUID and migration history. |
 
 ## Verify a change
 

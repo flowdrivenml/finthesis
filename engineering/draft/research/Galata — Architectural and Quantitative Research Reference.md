@@ -148,7 +148,7 @@ References:
 - https://github.com/sercanatalik/galata-controlroom
 - https://github.com/sercanatalik/galata-desk
 
-Investigate unified TUI management of local and remote instances.
+Investigate browser management of local and remote instances.
 
 - Instance inventory and health.
 - Strategy performance.

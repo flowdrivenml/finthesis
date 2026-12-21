@@ -12,7 +12,7 @@ additional evidence.
 
 ## 1. Development Contract
 
-Follow `AGENTS.md` and applicable repository standards.
+Follow the contributor guidance and engineering standards.
 
 Read:
 

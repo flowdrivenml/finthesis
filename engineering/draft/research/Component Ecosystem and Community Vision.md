@@ -658,7 +658,7 @@ implement themselves.
 
 Potential public demonstrations include:
 
-- Constructing a historical financial pipeline through the TUI.
+- Constructing a historical financial pipeline through Studio.
 - Developing a custom microstructure estimator.
 - Registering a reusable financial component.
 - Comparing several indicator implementations.

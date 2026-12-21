@@ -8,10 +8,9 @@ On Ubuntu, Debian, or a Homebrew-supported macOS release, clone the repository a
 git clone https://github.com/flowdrivenml/finthesis.git
 cd finthesis
 ./install.sh
-ft studio
 ```
 
-FinThesis Studio opens in your browser. Check the registry on **Overview** before creating data. The [Studio guide](../workflows/studio.md) takes a merged publication through to a notebook in FinThesis Research. For a terminal session, run `ft tui`.
+On an interactive desktop the installer reports completion, starts FinThesis Studio in the foreground and opens your default browser. Save notebooks before pressing Ctrl+C to stop the session. Later, run `ft studio` to start or reopen it. Check the registry on **Overview** before creating data. The [Studio guide](../workflows/studio.md) takes a merged publication through to a notebook in FinThesis Research.
 
 The installer supports x86-64 and ARM64. Run it as your regular user. Ubuntu and Debian may request `sudo` for packages. On macOS, finish the Apple command-line tools installation and rerun if prompted. The installer asks before bootstrapping Homebrew. It does not run Homebrew as root.
 
@@ -29,18 +28,29 @@ For the development installer and testing registry, see [contributor setup](../d
 
 | Option | Behavior |
 | --- | --- |
-| Default | Install Studio, marimo, JupyterLab, CLI, TUI and Engine under the standard profile. Set up production. |
+| Default | Install Studio, marimo, JupyterLab, CLI, [Python workflows](../python/index.md) and Engine under the standard profile. Set up production. |
 | `--dev` | Include Studio, both editors and contributor tools in `.install/dev`. Set up testing. Launch with `ft studio --testing`. |
-| `--minimal` | Set up production with the CLI, terminal workspace and Engine in `.install/minimal`. Excludes Studio and both notebook editors. |
+| `--minimal` | Set up production with the CLI, core Python workflow API and Engine in `.install/minimal`. Excludes Studio and both notebook editors. |
 | `--dry-run` | Inspect the platform and available executables, then print planned stages without making changes. |
+| `--no-launch` | Finish installation without starting Studio. CI, noninteractive, headless and minimal installations skip launch automatically. |
+| `--desktop` | Add a FinThesis Studio application menu entry on Linux. Use `--remove-desktop` to remove the managed entry. |
+| `--init-markets` | Explicitly collect the full catalogue, enrich specifications and publish rankings. Requires network access. |
 | `--skip-market-init` | Finish local setup and database migrations without collecting provider metadata or building rankings. |
 | `--help` | Show usage. |
 
 Use one profile per invocation. Run `./install.sh` again to upgrade a minimal installation. The installer refuses to redirect full launchers to a minimal profile. A development installation initializes testing, but commands still default to production.
 
-On success, the installer exits with status 0. Market initialization is a separate stage after local setup and database verification. It can contact providers to collect market metadata, enrich historical evidence, and publish rankings. A partial or failed initialization exits with status 3 and retains the completed setup. Retry with `ft init --production` or `ft init --testing` for the selected registry. Cancellation is reported separately. A failed required installation stage exits with status 1.
+Local installation and catalogue readiness are independent. Standard installation defers market synchronization. Studio can open existing datasets offline. Use **Markets** or initialize the scope needed for the Bybit example.
 
-Reruns reuse compatible tools, verified binaries and migrations. They retain existing configuration and data. The installer remembers successful market initialization for the same registry identity and migration version. A run with `--skip-market-init` leaves that stage available for a later run.
+```bash
+ft init --exchange bybit --market linear --missing
+```
+
+With `--missing`, Forge checks full-scope observations for this registry, including membership, collection version and freshness. A successful scope less than 24 hours old can be reused. Omit `--missing` to refresh it explicitly. Run `ft init` for the full catalogue and rankings. A partial or failed `--init-markets` exits with status 3 while leaving the local installation usable. Do not combine the two market options.
+
+Rerun the same installer after updating or moving a checkout. It checks managed artifacts, rebuilds changed components and retains existing configuration and data. If a browser cannot open, the installation remains complete. Use `ft studio --no-browser` for a short-lived sign-in link on this machine. Do not share that link. Launch again to get a new link if it expires.
+
+When your shell cannot find the installed command, check `~/.local/bin/ft --version`. For Bash or Zsh, use `export PATH="$HOME/.local/bin:$PATH"` in the current terminal. In Fish, use `fish_add_path ~/.local/bin`. The installer leaves shell configuration alone.
 
 <a id="use-an-existing-postgresql-server"></a>
 <a id="postgresql-credentials"></a>
@@ -61,7 +71,7 @@ Use `ft database status` for production or `ft database status --testing` for te
 
 ## Manual installation
 
-These commands set up the CLI and Engine only. For the browser and managed kernel, use the standard installer above. Install Neovim, Python 3.12 or newer with SQLite 3.45 or newer, uv, Rust 1.89 or newer and the native compiler tools.
+These commands set up the CLI, core Python API and Engine. For the browser and managed kernel, use the standard installer above. Install Neovim, Python 3.12 or newer with SQLite 3.45 or newer, uv, Rust 1.89 or newer and the native compiler tools.
 
 ```bash
 uv sync --project forge --locked --no-default-groups
@@ -77,7 +87,6 @@ review its status before applying migrations or initializing market data.
 ```bash
 ft database status
 ft database migrate --production
-ft init --production
 ```
 
 ### Inspection and notebook tools

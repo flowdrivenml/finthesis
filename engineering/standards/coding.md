@@ -13,7 +13,7 @@
 ## 2. Architecture & Components
 
 - Preserve established subsystem responsibilities and dependency boundaries.
-- Forge manages application orchestration, configuration, CLI/TUI, and user-facing operations.
+- Forge manages application orchestration, configuration, CLI, Studio, and user-facing operations.
 - Engine provides Rust computation and performance-sensitive processing.
 - Shared infrastructure must have authoritative ownership and reusable contracts.
 - Components must expose clear interfaces, inputs, outputs, dependencies, and applicable guarantees.
@@ -35,7 +35,7 @@ Follow `forge/pyproject.toml` and established Forge conventions.
 - Preserve meaningful exception types and error context.
 - Use asynchronous execution where justified by I/O or concurrency requirements.
 - Handle cancellation, timeouts, resource cleanup, and concurrent state consistently.
-- Keep CLI/TUI presentation separate from application logic.
+- Keep CLI, Studio presentation separate from application logic.
 - Preserve command semantics, structured outputs, configuration resolution, and exit behavior.
 
 ## 4. Rust
