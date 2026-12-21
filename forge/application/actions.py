@@ -41,6 +41,8 @@ EFFECTS: dict[str, Effect] = {
     "engine build": "engine",
     "engine runtime": "read",
     "engine status": "read",
+    "init": "network",
+    "markets ensure": "network",
     "markets list": "read",
     "markets rank build": "write",
     "markets rank delete": "guarded",

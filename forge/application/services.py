@@ -13,11 +13,13 @@ from forge.historical.drafts import write_new
 from forge.historical.engine import managed
 from forge.historical.engine.process import ProcessControl, controlled_thread
 from forge.historical.engine.runtime import runtime_report
+from forge.markets.initialization import initialize
 from forge.markets.models import Exchange, Market
 from forge.markets.ranking import deletion, policy
 from forge.markets.ranking import service as ranking
 from forge.markets.ranking.coordination import ranking_lock
 from forge.markets.ranking.workflow import refresh_and_publish
+from forge.markets.readiness import ensure_metadata
 from forge.markets.repository import browse as market_browse
 from forge.markets.service import collect
 from forge.shared.config.library import resolve_config_file
@@ -40,6 +42,14 @@ async def markets(
     dsn = database_dsn(context.paths.root)
     exchanges, categories = words(v, "exchanges"), words(v, "markets")
     instrument = optional(v, "instrument")
+    if action == "ensure":
+        return await ensure_metadata(
+            dsn,
+            context.settings.http,
+            exchanges=TypeAdapter(list[Exchange]).validate_python(exchanges) or None,
+            markets=TypeAdapter(list[Market]).validate_python(categories) or None,
+            progress=progress,
+        )
     if action in {"sync", "refresh"}:
         return await collect(
             dsn,
@@ -179,6 +189,16 @@ async def ranks(
 async def system(key: str, v: Values, context: ApplicationContext, progress: Progress) -> object:
     paths = context.paths
     reference = value(v, "reference")
+    if key == "init":
+        # Studio has already opened and verified this registry. Database
+        # migrations stay separate from the requested provider operation.
+        return await initialize(
+            database_dsn(paths.root),
+            paths,
+            context.settings.http,
+            progress=progress,
+            stage=progress,
+        )
     if key == "research replay":
         target = value(v, "target")
         request = await disk(workloads.read, target, paths.root / reference)
