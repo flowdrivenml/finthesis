@@ -1,0 +1,26 @@
+# Documentation website
+docs/** linguist-documentation
+
+# Research notebooks
+*.ipynb -linguist-detectable
+
+# Generated frontend assets
+studio/dist/** linguist-generated
+studio/build/** linguist-generated
+
+# Third-party dependencies
+**/node_modules/** linguist-vendored
+
+# Generated Rust artifacts
+target/** linguist-generated
+
+# Lockfiles
+Cargo.lock linguist-generated
+uv.lock linguist-generated
+package-lock.json linguist-generated
+pnpm-lock.yaml linguist-generated
+
+# Generated static assets
+*.min.js linguist-generated
+*.min.css linguist-generated
+*.map linguist-generated
