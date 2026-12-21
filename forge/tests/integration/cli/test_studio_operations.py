@@ -1,0 +1,215 @@
+"""Studio drives real Forge operations without constructing CLI arguments."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import pytest_asyncio
+
+pytest.importorskip("fastapi")
+from fastapi import FastAPI
+
+from forge.orchestration.registry import begin
+from forge.shared.identity import RunOperation
+from forge.shared.ownership import OwnershipConflictError, WorkspaceOwnership
+from forge.startup.context import ApplicationContext, build_context
+from forge.studio import operations
+from forge.studio.operation_recipes import TEMPLATES
+from forge.tui.actions import Values
+from forge.tui.workflows import Edit, Progress
+
+pytestmark = [pytest.mark.integration, pytest.mark.database]
+
+
+@pytest.fixture
+def context(workspace: Path) -> ApplicationContext:
+    app = build_context(project_root=workspace, testing=True)
+    target = app.paths.pipeline_config_dir
+    target.mkdir(parents=True)
+    (target / "example.toml").write_text(TEMPLATES["pipeline"])
+    return app
+
+
+@pytest_asyncio.fixture
+async def client(context: ApplicationContext) -> AsyncIterator[httpx.AsyncClient]:
+    app = FastAPI()
+    app.include_router(operations.router(context))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as session:
+        try:
+            yield session
+        finally:
+            await operations.shutdown()
+
+
+async def review(client: httpx.AsyncClient, action: str) -> dict[str, str]:
+    source = (await client.get("/workflows/pipeline/example")).raise_for_status().json()
+    response = await client.post(
+        "/workflows/review",
+        json={
+            "family": "pipeline",
+            "reference": "example",
+            "version": source["version"],
+            "action": action,
+        },
+    )
+    return {"review": response.raise_for_status().json()["review"]}
+
+
+async def settled(client: httpx.AsyncClient, identifier: str) -> dict[str, Any]:
+    async with asyncio.timeout(10):
+        while True:
+            status = (await client.get("/operations/" + identifier)).raise_for_status().json()
+            if not status["active"]:
+                return status
+            await asyncio.sleep(0.01)
+
+
+@pytest.mark.parametrize("action", ["validate", "plan"])
+@pytest.mark.asyncio
+async def test_real_recipe_and_retry(client: httpx.AsyncClient, action: str) -> None:
+    confirmation = await review(client, action)
+    first, second = await asyncio.gather(
+        *(client.post("/workflows/confirm", json=confirmation) for _ in range(2))
+    )
+    identifier = first.raise_for_status().json()["id"]
+    assert second.raise_for_status().json()["id"] == identifier
+    result = await settled(client, identifier)
+    assert result["state"] in ({"valid"} if action == "validate" else {"planned", "blocked"})
+    assert len((await client.get("/operations")).json()["operations"]) == 1
+    stream = await client.get(f"/operations/{identifier}/events?after=13")
+    assert "id: 14" in stream.text and identifier in stream.text
+    assert (await client.get("/runs")).json()["runs"] == []
+
+
+@pytest.mark.asyncio
+async def test_recipe_conflict_and_unsafe_input(
+    client: httpx.AsyncClient, context: ApplicationContext
+) -> None:
+    name = "/workflows/pipeline/example"
+    source = (await client.get(name)).json()
+    token = await review(client, "run")
+    modified = source["text"] + "\n# Changes outside Studio\n"
+    target = context.paths.pipeline_config_dir / "example.toml"
+    target.write_text(modified)
+    assert (await client.post("/workflows/confirm", json=token)).status_code == 409
+    assert (await client.post(name + "/save", json=source)).status_code == 409
+    assert target.read_text() == modified
+    assert (
+        await client.post(
+            "/workflows/review", json={"family": "pipeline", "action": "run", "reference": "../bad"}
+        )
+    ).status_code == 422
+    assert (
+        await client.post(
+            "/workflows/review",
+            json={"family": "merge", "action": "download", "reference": "example"},
+        )
+    ).status_code == 422
+    assert (
+        await client.post(name + "/save", json={"text": "bad", "version": ""})
+    ).status_code == 409
+    target.with_name("link.toml").symlink_to(target)
+    assert (await client.get("/workflows/pipeline/link")).status_code == 409
+    target.write_text('password="sensitive"')
+    hidden = await client.get(name)
+    assert hidden.status_code == 409 and "sensitive" not in hidden.text
+    assert (await client.get("/operations")).json()["operations"] == []
+
+
+@pytest.mark.asyncio
+async def test_cancel_holds_lock_through_cleanup(
+    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entered = asyncio.Event()
+    cleaned = asyncio.Event()
+
+    async def workflow(
+        key: str, values: Values, ctx: ApplicationContext, progress: Progress, edit: Edit
+    ) -> object:
+        entered.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            with pytest.raises(OwnershipConflictError), WorkspaceOwnership(ctx.paths):
+                pytest.fail("A second writer entered before cleanup")
+            cleaned.set()
+
+    monkeypatch.setattr(operations, "workflow", workflow)
+    app = FastAPI()
+    app.include_router(operations.router(context))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as session:
+        confirmation = await review(session, "run")
+        identifier = (await session.post("/workflows/confirm", json=confirmation)).json()["id"]
+        await asyncio.wait_for(entered.wait(), 3)
+        assert operations.active()
+        another = await review(session, "run")
+        assert (await session.post("/workflows/confirm", json=another)).status_code == 409
+        cancelled = await session.post(f"/operations/{identifier}/cancel")
+        assert cancelled.json()["state"] == "interrupted"
+        assert cleaned.is_set()
+        with WorkspaceOwnership(context.paths):
+            assert not operations.active()
+
+
+@pytest.mark.asyncio
+async def test_registry_evidence(client: httpx.AsyncClient, context: ApplicationContext) -> None:
+    item = await begin(context.paths, RunOperation.MERGE, "run", recipe="example")
+    await item.finish(
+        {
+            "status": "failed",
+            "execution": "complete",
+            "verification": "verified",
+            "registration": "failed",
+            "error": "token=must-not-leak",
+        }
+    )
+    data = (await client.get("/runs?search=example")).json()
+    assert data["runs"][0]["run_id"] == item.id
+    for view in ("show", "report", "diagnostics", "logs"):
+        response = await client.get(f"/runs/{item.id}?view={view}")
+        assert response.status_code == 200
+        assert "must-not-leak" not in response.text
+    assert (await client.get("/runs/merge-execute-123")).status_code == 404
+
+
+def test_exact_result_and_redaction(context: ApplicationContext) -> None:
+    result = operations.compact(
+        {"ns": [1793059200000000001, 1793059200000000002], "api_key": "not for the browser"},
+        context,
+    )
+    assert result == {"ns": ["1793059200000000001", "1793059200000000002"]}
+
+
+@pytest.mark.asyncio
+async def test_new_recipe_and_optimistic_edits(client: httpx.AsyncClient) -> None:
+    inventory = (await client.get("/workflows")).raise_for_status().json()
+    assert {family["family"] for family in inventory} == {
+        "pipeline",
+        "merge",
+        "normalize",
+        "convert",
+        "import",
+        "registration",
+        "acquisition",
+    }
+    for workflow in inventory:
+        if not (template := workflow["template"]):
+            continue
+        path = f"/workflows/{workflow['family']}/managed"
+        initial = await client.post(path + "/save", json={"version": "", "text": template})
+        assert initial.status_code == 200, initial.text
+        version = initial.json()["version"]
+        modified = {"text": template + "\n# Preserve this comment\n", "version": version}
+        saved = (await client.post(path + "/save", json=modified)).raise_for_status().json()
+        assert (await client.get(path)).json() == {
+            "version": saved["version"],
+            "text": modified["text"],
+        }
+        assert (await client.post(path + "/save", json=modified)).status_code == 409
