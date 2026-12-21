@@ -1,7 +1,5 @@
 #[path = "lab/mod.rs"]
 pub mod historical;
-#[cfg(all(test, feature = "historical", feature = "monitor-tui"))]
-pub(crate) use historical::config::normalization_fixture;
 pub mod shared;
 pub use historical::job;
 pub use shared::domain::book;
@@ -29,8 +27,6 @@ pub mod formats {
         };
     }
 }
-#[cfg(feature = "monitor-tui")]
-pub mod tui;
 #[cfg(feature = "historical")]
 pub use historical::normalize as process;
 #[cfg(any(feature = "historical", feature = "parquet"))]

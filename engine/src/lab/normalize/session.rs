@@ -55,7 +55,7 @@ pub fn execute_processing_session_with_progress(
             .all(|job| job.status == super::ProcessingStatus::Complete)
     });
 
-    // Always notify the dashboard, including on errors.
+    // Always notify progress consumers, including on errors.
     reporter.finished(success);
 
     result
