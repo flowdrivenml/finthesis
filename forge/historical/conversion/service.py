@@ -214,6 +214,7 @@ async def prepare(
     source: Path,
     *,
     dry_run: bool = False,
+    for_execution: bool = False,
     embedded: bool = False,
     executable: Path | None = None,
     runtime_path: Path | None = None,
@@ -445,7 +446,14 @@ async def prepare(
             with path.open("xb") as stream:
                 stream.write(data)
 
-        if binary is not None:
+        # A run verifies its exact pinned inputs inside the Engine before writing.
+        # Standalone preparation still returns a verified plan for later review.
+        defer = for_execution and not compatibility and binary is not None
+        if defer:
+            for entry in entries:
+                entry["engine_validation"] = "deferred"
+                entry["reference_resolution"]["validation"] = "deferred"
+        elif binary is not None:
             lifecycle("validate")
             for entry in entries:
                 try:
@@ -510,10 +518,16 @@ async def prepare(
             environment=database_purpose(),
             registry_id=registry,
             job_path=str(collection_path),
-            compatibility="validated" if validated and not compatibility else "not_validated",
+            compatibility="deferred"
+            if defer
+            else "validated"
+            if validated and not compatibility
+            else "not_validated",
             compatibility_blockers=pinned["compatibility_blockers"],
             validation=(
-                "Production Engine validated every generated job and its physical inputs."
+                "The Engine will validate pinned inputs as part of execution."
+                if defer
+                else "Production Engine validated every generated job and its physical inputs."
                 if validated
                 else "Generated job schema; see compatibility blockers for Engine validation."
             ),

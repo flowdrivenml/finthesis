@@ -388,7 +388,12 @@ async def workflow_operation(
             }
         progress("prepare")
         result = await conversion.prepare(
-            paths, source, dry_run=dry, embedded=True, lifecycle=progress
+            paths,
+            source,
+            dry_run=dry,
+            embedded=True,
+            lifecycle=progress,
+            for_execution=action == "run",
         )
         if action == "run" and result["status"] == "generated":
             checkpoint(result)

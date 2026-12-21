@@ -280,7 +280,9 @@ def run_operation(
         else:
             dry_run = getattr(args, "dry_run", False)
             with nullcontext() if dry_run else WorkspaceOwnership(paths):
-                result = asyncio.run(service.prepare(paths, source, dry_run=dry_run))
+                result = asyncio.run(
+                    service.prepare(paths, source, dry_run=dry_run, for_execution=action == "run")
+                )
                 if action == "run" and result["status"] == "generated":
                     checkpoint(result)
                     result = execute_collection(context, args, Path(result["job_path"]))

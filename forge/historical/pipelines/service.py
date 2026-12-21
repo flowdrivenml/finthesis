@@ -816,6 +816,7 @@ class PipelineRun:
             result = await conversion.prepare(
                 self.paths,
                 path,
+                for_execution=True,
                 executable=self.engine(name),
                 embedded=True,
                 runtime_path=self.historical / "convert.toml",
@@ -826,7 +827,7 @@ class PipelineRun:
             if result["status"] == "complete" and result.get("disposition") == "reused":
                 self.finish_conversion(result)
                 return
-            if result.get("compatibility") != "validated":
+            if result.get("compatibility") not in {"validated", "deferred"}:
                 failed_report = Path(result["report_path"])
                 stage["failed_preparation"] = {
                     "report": str(failed_report),
