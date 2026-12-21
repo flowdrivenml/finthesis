@@ -1,3 +1,4 @@
+pub mod canonical_schema;
 pub mod conversion;
 pub mod domain;
 pub mod error;

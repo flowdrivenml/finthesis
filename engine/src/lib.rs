@@ -2,6 +2,7 @@
 pub mod historical;
 pub mod shared;
 pub use historical::job;
+pub use shared::canonical_schema;
 pub use shared::domain::book;
 pub use shared::domain::canonical;
 pub use shared::domain::instrument;
