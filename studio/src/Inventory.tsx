@@ -416,7 +416,7 @@ function Browser({
     ? ["Instruments", "Exchanges"]
     : ["Markets", "Rankings"];
   return (
-    <div className="stack inventory">
+    <div className="stack market-browser">
       <header className="between">
         <h1>{catalogue ? "Catalogue" : "Markets"}</h1>
         <button

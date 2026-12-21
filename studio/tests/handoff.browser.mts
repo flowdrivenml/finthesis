@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { chromium, type Page } from "playwright";
+import { chromium, firefox, type Page } from "playwright";
 
 const start = "1793059200000000001",
   end = "1793059200000000002";
@@ -76,7 +76,9 @@ test(
         }
       }
     }
-    const browser = await chromium.launch();
+    const browser = await (
+      process.env.BROWSER_FAMILY === "firefox" ? firefox : chromium
+    ).launch();
     t.after(() => browser.close());
     const context = await browser.newContext({
       viewport: { width: 1366, height: 880 },
@@ -109,7 +111,27 @@ test(
       const name = "inspect_" + ext;
       const filename = name + "." + ext;
       await dialog.getByLabel("Notebook name").fill(name);
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        "**/research/selections/preview",
+        async (route) => {
+          await pending;
+          await route.continue();
+        },
+        { times: 1 },
+      );
       await button(page, "Review selection").click();
+      try {
+        await dialog.locator("fieldset:disabled").waitFor();
+        assert.ok(await environment.isDisabled());
+        assert.ok(await dialog.getByLabel("Research project").isDisabled());
+        assert.ok(await dialog.getByLabel("Notebook name").isDisabled());
+      } finally {
+        release();
+      }
       await dialog
         .getByText("workspace/research/Liquidity/notebooks/" + filename)
         .waitFor();

@@ -63,3 +63,12 @@ up a project-level `.ruff.toml`, `ruff.toml` or `[tool.ruff]` section in
 `pyproject.toml`. A hand-edited profile is preserved. The editor tests in
 [Forge](../forge/tests/integration/test_studio_editors.py) check these
 preferences, startup failures, session reuse and shutdown isolation.
+
+To repeat the same handoff in Firefox on Linux, run `npx playwright install firefox`
+and `BROWSER_FAMILY=firefox npm run test:browser`. The test delays the preview
+response to verify that the project and notebook controls stay locked until the
+review is ready.
+
+The command menu adapts the [shadcn/ui Command](https://ui.shadcn.com/docs/components/command)
+to the local Radix dialog and Studio theme. Its source license is in
+[`src/ui/LICENSE.md`](src/ui/LICENSE.md).

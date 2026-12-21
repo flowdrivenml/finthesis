@@ -27,7 +27,6 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
   const [editor, setEditor] = useState<Editor>("marimo");
   const draft = useDraft(project, editor);
   const { name, params, template, templates } = draft;
-  const lab = useLab(project, editor);
   const preview = useMutation({
     mutationFn: async () => {
       if (!template) throw new Error("Choose a valid template.");
@@ -47,6 +46,14 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
     },
   });
   const plan = preview.data;
+  const reviewed = plan?.review;
+  // Follow the immutable destination even if a pending project creation completes.
+  const destinationEditor = reviewed?.editor ?? editor;
+  const lab = useLab(
+    reviewed?.project ?? "",
+    destinationEditor,
+    reviewed?.notebook,
+  );
   const confirm = useMutation({
     mutationFn: async (open: boolean) => {
       if (!plan) throw new Error("Review the selection first.");
@@ -59,7 +66,6 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
       return created;
     },
   });
-  const reviewed = plan?.review;
   function choose(id: string) {
     select(id);
     draft.reset();
@@ -104,8 +110,8 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
           <code>{confirm.data.destination}</code>
           <LabStatus lab={lab} />
           <p>
-            Run the setup in {label[editor]} to reopen the reviewed data.
-            Opening a notebook does not execute its cells.
+            Run the setup in {label[destinationEditor]} to reopen the reviewed
+            data. Opening a notebook does not execute its cells.
           </p>
           <button
             disabled={lab.busy}
@@ -121,11 +127,13 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
           <h2>Review notebook</h2>
           <dl className="facts">
             {Object.entries({
-              Project: projects.find((p) => p.id === project)?.name,
+              Project:
+                projects.find((p) => p.id === reviewed.project)?.name ??
+                reviewed.project,
               Environment: reviewed.environment,
               Registry: reviewed.registry,
               Destination: reviewed.destination,
-              Editor: label[editor],
+              Editor: label[destinationEditor],
               Runtime: reviewed.kernel,
               Template: reviewed.template,
               Dependencies: reviewed.dependencies.join(", ") || "None declared",
@@ -147,7 +155,7 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
             className="primary"
             onClick={() => confirm.mutate(true)}
           >
-            Create &amp; open in {label[editor]}
+            Create &amp; open in {label[destinationEditor]}
           </button>
           <div className="between">
             <button
@@ -168,7 +176,7 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
           </div>
         </>
       ) : (
-        <>
+        <fieldset className="stack" disabled={preview.isPending}>
           {streams.length > 1 && (
             <details>
               <summary>
@@ -232,7 +240,7 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
               Review selection
             </button>
           </form>
-        </>
+        </fieldset>
       )}
     </>
   );

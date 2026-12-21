@@ -1,29 +1,29 @@
-.inventory :is(input, textarea, select, form, label, code) {
+.market-browser :is(input, textarea, select, form, label, code) {
   max-width: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.inventory label {
+.market-browser label {
   display: grid;
   gap: 4px;
 }
-.inventory textarea {
+.market-browser textarea {
   padding: 12px;
   background: var(--field);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-.inventory :is(th, td) {
+.market-browser :is(th, td) {
   white-space: nowrap;
 }
-.inventory .table-wrap {
+.market-browser .table-wrap {
   max-height: 52vh;
 }
-.inventory .picked {
+.market-browser .picked {
   background: var(--accent);
 }
-.inventory td button {
+.market-browser td button {
   color: var(--cyan);
 }
 .inventory-facts {

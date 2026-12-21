@@ -12,8 +12,7 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import * as Dialog from "@radix-ui/react-dialog";
-import { Command } from "cmdk";
+import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
 import {
   BookOpen,
   BookText,
@@ -33,7 +32,6 @@ import {
   Stethoscope,
   Sun,
   Workflow,
-  X,
 } from "lucide-react";
 import mark from "../../docs/content/assets/branding/mark.svg";
 import { api, type Context, type Project, type Workspace } from "./api";
@@ -304,44 +302,61 @@ function Studio({ context }: { context: Context }) {
           )}
         </Suspense>
       </main>
-      <Dialog.Root open={palette} onOpenChange={setPalette}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="overlay" />
-          <Dialog.Content className="palette panel">
-            <Dialog.Title className="sr-only">Command palette</Dialog.Title>
-            <Dialog.Description className="sr-only">
-              Find and open a workspace.
-            </Dialog.Description>
-            <Command loop>
-              <div className="row pad">
-                <Search />
-                <Command.Input
-                  className="flex-1"
-                  placeholder="Find a workspace…"
-                />
-                <Dialog.Close aria-label="Close palette">
-                  <X />
-                </Dialog.Close>
-              </div>
-              <Command.List>
-                <Command.Empty className="pad">
-                  No matching workspaces
-                </Command.Empty>
-                {navigation.map(({ group, items }) => (
-                  <Command.Group heading={group} key={group}>
-                    {items.map(({ path, label, Icon }) => (
-                      <Command.Item key={path} onSelect={() => navigate(path)}>
-                        <Icon />
-                        {label}
-                      </Command.Item>
-                    ))}
-                  </Command.Group>
-                ))}
-              </Command.List>
-            </Command>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <CommandDialog open={palette} onOpenChange={setPalette}>
+        {navigation.map(({ group, items }) => (
+          <CommandGroup heading={group} key={group}>
+            {items.map(({ path, label, Icon }) => (
+              <CommandItem key={path} onSelect={() => navigate(path)}>
+                <Icon /> {label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
+        <CommandGroup heading="Prepare historical data">
+          {Object.entries({
+            pipeline: "Review the Bybit quick start",
+            acquisition: "Plan an archive download",
+            import: "Import a local recording",
+            registration: "Register a recording",
+            normalize: "Normalize archives and manage profiles",
+            merge: "Merge event streams",
+            convert: "Configure optional conversion",
+          }).map(([family, action]) => (
+            <CommandItem
+              key={family}
+              keywords={[family]}
+              onSelect={() =>
+                navigate(
+                  "/workflows?family=" +
+                    family +
+                    (family === "pipeline" ? "&recipe=bybit_quickstart" : ""),
+                )
+              }
+            >
+              <Workflow />
+              {action}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+        {projects.data?.length ? (
+          <CommandGroup heading="Open project">
+            {projects.data.map((p) => (
+              <CommandItem
+                key={p.id}
+                value={"project " + p.name}
+                onSelect={() => {
+                  if (project !== p.id) clearSelection();
+                  select(p.id);
+                  navigate("/projects/" + p.id);
+                }}
+              >
+                <FolderOpen />
+                {p.name}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ) : null}
+      </CommandDialog>
     </div>
   );
 }
