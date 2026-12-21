@@ -58,6 +58,12 @@ class Confirmation(BaseModel):
     review: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class Form(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    text: str = Field(max_length=recipes.MAX_BYTES, min_length=1)
+    changes: dict[str, str] = Field(max_length=48)
+
+
 class Edit(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     version: str = Field(pattern=r"^([a-f0-9]{64})?$")
@@ -224,6 +230,10 @@ def router(context: ApplicationContext) -> APIRouter:
     async def source(family: recipes.Family, name: str) -> dict[str, str]:
         result = await disk(recipes.read_source, context.paths, family, name)
         return {"text": result.submitted.decode(), "version": result.digest}
+
+    @routes.post("/workflows/form")
+    async def form(body: Form) -> dict[str, object]:
+        return await disk(recipes.form, body.text, body.changes)
 
     @routes.post("/workflows/{family}/{name}/save")
     async def save(family: recipes.Family, name: str, edit: Edit) -> dict[str, str]:

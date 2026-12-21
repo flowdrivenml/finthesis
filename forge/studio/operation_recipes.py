@@ -4,11 +4,15 @@ import hashlib
 import re
 import tomllib
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, cast
 
+import tomlkit
 from fastapi import HTTPException
 from pydantic import ValidationError
+from tomlkit.exceptions import TOMLKitError
+from tomlkit.items import AoT, InlineTable, Table
 
 from forge.historical.archives.config import AcquisitionConfig
 from forge.historical.archives.templates import ACQUISITION_TEMPLATE
@@ -163,3 +167,73 @@ def save(paths: ProjectPaths, family: Family, name: str, version: str, text: str
     else:
         publish_new(source.path, text)
     return {"name": name, "version": hashlib.sha256(text.encode()).hexdigest()}
+
+
+def form(text: str, changes: dict[str, str]) -> dict[str, object]:
+    """Edit only simple field values. Preserve comments and all other TOML options."""
+    if len(text.encode()) > MAX_BYTES or SENSITIVE.search(text):
+        raise HTTPException(422, "Use a bounded TOML recipe without credentials.")
+    fields: list[dict[str, str]] = []
+    remaining = set(changes)
+
+    def visit(node: Any, prefix: str = "") -> None:
+        if len(fields) >= 48:
+            return
+        if isinstance(node, AoT):
+            for index in range(min(len(node), 48)):
+                visit(node[index], f"{prefix}{index + 1}.")
+        elif isinstance(node, (tomlkit.TOMLDocument, Table, InlineTable)):
+            for name in tuple(cast(dict[str, Any], node)):
+                if not re.fullmatch(r"[a-z][a-z_0-9]*", name):
+                    continue
+                value = node[name]
+                key = prefix + name
+                if isinstance(value, (Table, InlineTable, AoT)):
+                    visit(value, key + ".")
+                elif (
+                    name
+                    in {
+                        "start",
+                        "end",
+                        "start_ns",
+                        "end_ns",
+                        "exchange",
+                        "instrument_type",
+                        "market_category",
+                        "identifier",
+                        "data_type",
+                        "ranking_policy",
+                        "target_quote",
+                        "source_key",
+                        "max_files",
+                    }
+                    and isinstance(value, (str, int, datetime))
+                    and len(fields) < 48
+                ):
+                    if key in changes:
+                        raw = changes[key]
+                        remaining.remove(key)
+                        try:
+                            if isinstance(value, datetime):
+                                edited = datetime.fromisoformat(raw)
+                                if edited.tzinfo is None:
+                                    raise ValueError
+                                node[name] = edited
+                            elif isinstance(value, int):
+                                node[name] = int(raw)
+                            else:
+                                node[name] = raw
+                        except ValueError as error:
+                            raise HTTPException(
+                                422, f"Check the timestamp or number in {key}."
+                            ) from error
+                    fields.append({"key": key, "value": str(node[name])})
+
+    try:
+        document = tomlkit.parse(text)
+        visit(document)
+        if remaining:
+            raise HTTPException(409, "Refresh the form for the current recipe.")
+        return {"text": tomlkit.dumps(document) if changes else text, "fields": fields}
+    except (ValueError, RecursionError, TOMLKitError) as error:
+        raise HTTPException(422, "Check TOML syntax in the source editor.") from error
