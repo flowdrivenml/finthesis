@@ -4,7 +4,7 @@ from forge.historical.profiles.documentation import PROFILE_OVERVIEW
 from forge.shared.documentation import NORMALIZATION_RUNTIME
 
 GROUPS = (
-    ("GETTING STARTED", ("studio", "tui", "init", "doctor")),
+    ("GETTING STARTED", ("studio", "init", "doctor")),
     ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
     ("DATA & MARKETS", ("datasets", "storage", "markets", "catalog")),
     ("RESEARCH", ("research", "template")),
@@ -36,7 +36,6 @@ COMMAND_GROUPS = {
 
 SUMMARIES = {
     "studio": "Open the local browser workspace for historical data and research.",
-    "tui": "Launch the interactive FinThesis workspace.",
     "init": "Initialize storage, market metadata and standard rankings.",
     "doctor": "Check workspace, storage and database readiness.",
     "acquisition": "Discover and download historical market-data archives.",
@@ -164,7 +163,7 @@ EXAMPLES = {
         "ft research notebook liquidity exploration",
         "ft research open liquidity",
     ),
-    "": ("ft tui", "ft doctor", "ft acquisition list", "ft datasets list", "ft pipeline --help"),
+    "": ("ft studio", "ft doctor", "ft acquisition list", "ft datasets list", "ft pipeline --help"),
     "engine": (
         "ft engine status",
         "ft engine runtime normalize",

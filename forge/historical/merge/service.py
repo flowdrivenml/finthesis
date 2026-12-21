@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
-import os
 import shlex
 import shutil
 import time
@@ -19,7 +18,6 @@ from pydantic import Field, model_validator
 
 from forge.historical.engine.managed import checksum, resolve, supervised
 from forge.historical.engine.process import (
-    EngineRunner,
     Lifecycle,
     PreparationObserver,
     check,
@@ -1164,25 +1162,21 @@ def same_inputs(saved: list[dict[str, Any]], selected: list[dict[str, Any]]) -> 
     return True
 
 
-def execute(paths: ProjectPaths, source: Path, *, tui: bool = False) -> dict[str, Any]:
-    return asyncio.run(execute_async(paths, source, tui=tui, standalone=True))
+def execute(paths: ProjectPaths, source: Path) -> dict[str, Any]:
+    return asyncio.run(execute_async(paths, source, standalone=True))
 
 
 async def execute_async(
     paths: ProjectPaths,
     source: Path,
     *,
-    tui: bool = False,
     standalone: bool = False,
-    engine_runner: EngineRunner | None = None,
     execution_directory: Path | None = None,
     historical: Path | None = None,
     executable: Path | None = None,
     lifecycle: Lifecycle = lambda _: None,
 ) -> dict[str, Any]:
     managed_started = time.monotonic()
-    if tui and engine_runner is None and not all(os.isatty(fd) for fd in (0, 1, 2)):
-        raise FinThesisError("--tui requires an interactive terminal.")
     binary = executable or resolve(paths, "merge")
     directory = execution_directory or paths.runs_dir / f"merge-execute-{uuid4().hex}"
     directory.mkdir(parents=True, exist_ok=False)
@@ -1323,12 +1317,9 @@ async def execute_async(
             str(config),
             "--result-file",
             str(engine_result_path),
-            *(["--config-origin", origin] if tui else []),
         ]
-        if engine_runner is not None:
-            code, interrupted = await engine_runner(argv, paths.root, directory, tui)
-        elif standalone:
-            code, interrupted = run_process(argv, paths.root, directory, tui=tui)
+        if standalone:
+            code, interrupted = run_process(argv, paths.root, directory)
         else:
             code, interrupted = await supervise(argv, paths.root, directory)
     except OSError as error:
@@ -1348,7 +1339,7 @@ async def execute_async(
         execution="interrupted" if interrupted else "failed" if code else "complete",
         status="interrupted" if interrupted else "failed",
     )
-    diagnostics = directory / ("engine-tui.log" if tui else "engine-stderr.log")
+    diagnostics = directory / "engine-stderr.log"
     if diagnostics.is_file():
         receipt["engine_diagnostics_path"] = str(diagnostics)
     if engine_result_path.is_file():

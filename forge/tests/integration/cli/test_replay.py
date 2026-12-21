@@ -145,16 +145,16 @@ async def test_failed_or_wrong_engine(workspace: Path) -> None:
 @pytest.mark.asyncio
 @pytest.mark.engine
 async def test_workspace_replay_and_cancellation(workspace: Path) -> None:
-    from forge.tests.unit.tui.workspace import workspace as shell
-    from forge.tui.actions import BY_KEY, Values
-    from forge.tui.controller import document
+    from forge.application.actions import BY_KEY, Values
+    from forge.application.controller import Controller, document
+    from forge.startup.context import build_context
 
-    app = shell(workspace)
-    paths = app.context.paths
+    owner = Controller(build_context(project_root=workspace, testing=True))
+    paths = owner.context.paths
     action = BY_KEY["research replay"]
     sample = ROOT / "engine/src/research/execution/examples/paper.json"
     values: Values = {"target": "paper", "reference": str(sample)}
-    assert action.arguments(values) == ["research", "replay", "paper", str(sample)]
+
     install(paths, "paper", program="exec sleep 60")
     track = process.track_until_exit
     started = asyncio.Event()
@@ -166,16 +166,16 @@ async def test_workspace_replay_and_cancellation(workspace: Path) -> None:
         started.set()
 
     with patch.object(process, "track_until_exit", side_effect=observe_launch):
-        task = app.controller.launch(action, values)
+        task = owner.launch(action, values)
         await asyncio.wait_for(started.wait(), 5)
-        await app.controller.cancel()
+        await owner.cancel()
     assert (await task).state == "interrupted"
     (child,) = tracked
     assert child.returncode is not None
     with pytest.raises(ProcessLookupError):
         os.kill(child.pid, 0)
     install(paths, "paper")
-    result = await app.controller.launch(action, values)
+    result = await owner.launch(action, values)
     assert document(document(result.result).get("report"))["spent"] == 997
 
 

@@ -318,7 +318,7 @@ class ConfigurationDraft:
                             for name in ("VISUAL", "EDITOR")
                             if environ.get(name)
                         ),
-                        "nvim (TUI fallback)",
+                        "nvim (default)",
                     )
                 if path == "presentation.color" and entry["current"] == "auto":
                     effective_source += " · terminal detection and NO_COLOR"

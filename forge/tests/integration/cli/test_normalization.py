@@ -355,31 +355,28 @@ def test_execute_and_prepared_run_share_summary_and_keep_receipt_json(
             {"job_id": 2, "failure": {"message": "Fixture failure"}},
         ],
     }
-    calls: list[tuple[Path, bool, bool, str | None]] = []
+    calls: list[tuple[Path, bool, str | None]] = []
 
     async def prepare(*_: object, **__: object) -> dict[str, object]:
         return {"status": "prepared", "batch_path": str(batch)}
 
     def execute(
-        _: object, source: Path, *, tui: bool, allow_partial: bool, recipe: str | None = None
+        _: object, source: Path, *, allow_partial: bool, recipe: str | None = None
     ) -> dict[str, object]:
-        calls.append((source, tui, allow_partial, recipe))
+        calls.append((source, allow_partial, recipe))
         return dict(receipt)
 
     monkeypatch.setattr("forge.cli.commands.normalization.prepare_batch", prepare)
     monkeypatch.setattr("forge.cli.commands.normalization.execute", execute)
     args = ["--project-root", str(workspace)]
-    assert (
-        main([*args, "normalize", "execute", "source", "--testing", "--tui", "--allow-partial"])
-        == 0
-    )
+    assert main([*args, "normalize", "execute", "source", "--testing", "--allow-partial"]) == 0
     result = capsys.readouterr().out
     assert result.count("FinThesis · Normalization") == 1 and "PARTIAL" in result
     assert "normalize-logical" in result and "normalize-execute-fixture" in result
     assert "Fixture failure" in result and '"schema_version"' not in result
     assert main([*args, "normalize", "run", str(batch), "--testing", "--allow-partial"]) == 0
     assert capsys.readouterr().out == result
-    assert calls == [(batch, True, True, "source"), (batch, False, True, None)]
+    assert calls == [(batch, True, "source"), (batch, True, None)]
     assert (
         main([*args, "--json", "normalize", "run", str(batch), "--testing", "--allow-partial"]) == 0
     )

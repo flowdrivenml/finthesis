@@ -251,9 +251,8 @@ async def test_two_file_ids_share_one_verified_publication(
     assert len(service.publication_selection(selected)) == 1
 
 
-@pytest.mark.parametrize("tui", [False, True])
 def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tui: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     runtime = service.runtime_path(paths)
@@ -291,14 +290,8 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
     def validate(_paths: ProjectPaths, _binary: Path, _source: Path, config: Path) -> None:
         validated.append(config)
 
-    expected_tui = tui
-
-    def process(argv: list[str], _root: Path, directory: Path, *, tui: bool) -> tuple[int, bool]:
-        assert tui == expected_tui
-        if tui:
-            assert Path(argv[argv.index("--config-origin") + 1]) == runtime
-        else:
-            assert "--config-origin" not in argv
+    def process(argv: list[str], _root: Path, directory: Path) -> tuple[int, bool]:
+        assert "--config-origin" not in argv
         config = Path(argv[argv.index("--config") + 1])
         assert config == validated[-1] == directory / runtime.name
         assert config.read_bytes() == original_runtime
@@ -315,19 +308,18 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
         service, "effective_runtime", Mock(return_value={"resources": {"workers": 2}})
     )
     monkeypatch.setattr(service, "run_process", process)
-    monkeypatch.setattr(service.os, "isatty", Mock(return_value=True))
     registration = AsyncMock()
     monkeypatch.setattr(service, "register_verified", registration)
     recipe = service.Recipe(dataset_ids=[3], start_ns=10, end_ns=20, stream_ranks={"stream": 7})
     prepared = service.prepare_job(paths, recipe, "manual", 1, paths.runs_dir / "prepare", [3], {})
     source = Path(prepared["job_path"])
-    receipt = service.execute(paths, source, tui=tui)
+    receipt = service.execute(paths, source)
     assert receipt["configuration_origin"] == str(runtime)
     assert receipt["effective_runtime"]["resources"]["workers"] == 2
     assert receipt["configuration_sha256"] == service.checksum(runtime)
     assert receipt["registration"] == "not_started"
     runtime.write_text("[resources]\nworkers = 4\n")
-    resumed = service.execute(paths, source, tui=tui)
+    resumed = service.execute(paths, source)
     assert resumed["configuration_sha256"] == receipt["configuration_sha256"]
     registration.assert_not_called()
 

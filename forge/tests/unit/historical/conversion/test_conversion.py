@@ -3,7 +3,6 @@
 import asyncio
 import json
 import os
-import shlex
 import shutil
 import subprocess
 from collections.abc import AsyncGenerator
@@ -122,8 +121,6 @@ def test_recipe_cli_rejects_conflicting_arguments_and_legacy(
             "USDT",
         )
     assert error.value.code == 2
-    assert invoke(paths, "run", "x", "--testing", "--tui") == 2
-    assert "incompatible with global --json" in capsys.readouterr().out
     source = paths.normalization_recipe_dir / "legacy.toml"
     source.parent.mkdir(parents=True, exist_ok=True)
     source.write_text("job_id = 12\n")
@@ -743,8 +740,7 @@ async def test_collection_submits_original_single_job_bytes(
     recipe.unlink()
     observed: list[bytes] = []
 
-    def supervise(argv: list[str], *_args: object, tui: bool) -> tuple[int, bool]:
-        assert not tui
+    def supervise(argv: list[str], *_args: object) -> tuple[int, bool]:
         assert argv[1:] == ["--job", argv[2], "--run"]
         document = Path(argv[argv.index("--job") + 1]).read_bytes()
         Job.model_validate_json(document)
@@ -960,43 +956,6 @@ def test_forge_prepared_job_runs_in_real_engine(
     )
     assert validated.returncode == 0, validated.stderr
     assert not output.exists() and not output.with_suffix(".staging").exists()
-
-    if kind == "merge" and (pty_command := shutil.which("script")):
-        # Exercise the live Rust monitor against a disposable job under a real PTY.
-        monitor_job = first_job.model_dump()
-        monitor_job["output"]["dataset_path"] = str(output.with_name("monitor-output"))
-        monitor_path = workspace / "monitor-job.json"
-        monitor_path.write_text(json.dumps(monitor_job))
-        command = shlex.join(
-            [
-                str(binary),
-                "--job",
-                str(monitor_path),
-                "--run",
-                "--tui",
-                "--managed-output",
-            ]
-        )
-        monitored = subprocess.run(
-            [
-                pty_command,
-                "--quiet",
-                "--return",
-                "--command",
-                f"stty rows 38 cols 110; {command}",
-                "/dev/null",
-            ],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            env={**os.environ, "TERM": "xterm"},
-            check=False,
-            timeout=20,
-        )
-        assert monitored.returncode == 0, monitored.stdout[-2000:]
-        assert b"\x1b[?1049h" in monitored.stdout and b"\x1b[?1049l" in monitored.stdout
-        after_monitor = monitored.stdout.rsplit(b"\x1b[?1049l", 1)[-1]
-        assert b"Source publication" not in after_monitor and b"Manifest " not in after_monitor
-        assert (output.with_name("monitor-output") / "manifest.json").is_file()
 
     result = asyncio.run(execution.execute(paths, first_path))
     assert result["status"] == "complete", result

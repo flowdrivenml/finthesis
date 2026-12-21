@@ -602,8 +602,6 @@ identifier = "{isolated_acquisition}"
         (run_one, first, ["trades"]),
         (run_two, second, ["trades", "order_book_l2"]),
     ):
-        from forge.tui.run_views import retained_files
-
         identity = str(result["run_id"])
         assert (
             main(
@@ -612,12 +610,13 @@ identifier = "{isolated_acquisition}"
             == 0
         )
         record = json.loads(capsys.readouterr().out)
-        files = retained_files(result, workspace / "data/runs", record=record)
-        snapshot = next(item for item in files if item.path.name == "submitted.toml")
-        assert snapshot.path.read_bytes() == original
-        assert snapshot.sha256 == hashlib.sha256(original).hexdigest()
-        settings = next(item for item in files if item.path.name == "effective-configuration.json")
-        effective = json.loads(settings.path.read_bytes())
+        snapshot = Path(record["summary"]["recipe_snapshot"])
+        metadata = record["summary"]["recipe_source"]
+        assert snapshot.name == "submitted.toml" and snapshot.read_bytes() == original
+        assert metadata["sha256"] == hashlib.sha256(original).hexdigest()
+        settings = Path(metadata["effective_configuration"])
+        assert settings.name == "effective-configuration.json"
+        effective = json.loads(settings.read_bytes())
         report = json.loads(Path(str(result["report"])).read_bytes())
         assert [item["data_type"] for item in effective["configuration"]["requests"]] == feed_types
         assert [item["request"]["data_type"] for item in report["requests"]] == feed_types

@@ -369,17 +369,11 @@ async def test_stage_views(
 
     from forge.cli.commands.datasets import request_from_args
     from forge.cli.main import build_parser
-    from forge.shared.config.models import AppSettings
-    from forge.startup.context import ApplicationContext
-    from forge.tui.services import datasets as tui_datasets
 
     cli_args = build_parser().parse_args(
         ["datasets", "partitions", "--output-ref", ref, "--testing"]
     )
     assert await query.browse(paths, request_from_args(cli_args)) == inventory
-    console = Console(file=StringIO())
-    context = ApplicationContext(AppSettings(), paths, None, console, console, testing=True)
-    assert await tui_datasets("partitions", {"output_ref": ref}, context) == inventory
 
     converted_timeline_row = next(row for row in converted_timeline if row["variant"] == ref)
     converted_detail = await query.browse(

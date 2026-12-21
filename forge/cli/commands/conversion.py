@@ -99,10 +99,6 @@ def configure(parser: argparse.ArgumentParser) -> None:
                 action="store_true",
                 help="Resolve the preparation plan without writing job artifacts.",
             )
-        if action == "run":
-            child.add_argument(
-                "--tui", action="store_true", help="Open the Engine progress monitor."
-            )
         child.set_defaults(service_handler=run)
 
 
@@ -149,11 +145,6 @@ def dispatch(args: argparse.Namespace, context: ApplicationContext) -> int:
     action = args.convert_action
     if action == "delete":
         return delete_recipe(args, context)
-    if getattr(args, "tui", False):
-        if args.as_json:
-            raise FinThesisError("--tui is incompatible with global --json.")
-        if not interactive():
-            raise FinThesisError("--tui requires an interactive terminal.")
     if action in {"prepare", "run"} and not getattr(args, "dry_run", False):
         reference = args.reference
         resolved = resolve_reference(context.paths, reference)
@@ -178,7 +169,6 @@ def run_operation(
 ) -> int:
     paths = context.paths
     action = args.convert_action
-    tui = getattr(args, "tui", False)
     started = monotonic()
     result: dict[str, Any]
     if action == "list":
@@ -261,7 +251,7 @@ def run_operation(
                 result = service.validate_reference(paths, source)
             elif action == "run":
                 with WorkspaceOwnership(paths):
-                    result = asyncio.run(execute(paths, source, tui=tui))
+                    result = asyncio.run(execute(paths, source))
             else:
                 raise FinThesisError(f"convert {action} requires a conversion TOML recipe.")
         elif action == "validate":
@@ -282,7 +272,7 @@ def run_operation(
                 result = asyncio.run(service.prepare(paths, source, dry_run=dry_run))
                 if action == "run" and result["status"] == "generated":
                     checkpoint(result)
-                    result = asyncio.run(execute(paths, Path(result["job_path"]), tui=tui))
+                    result = asyncio.run(execute(paths, Path(result["job_path"])))
     result = finish_cli(result)
     if warning := result.get("execution_registry_warning"):
         context.error_console.print(str(warning), markup=False)

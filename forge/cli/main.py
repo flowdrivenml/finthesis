@@ -7,7 +7,6 @@ import json
 import sys
 import tomllib
 from collections.abc import Callable, Sequence
-from dataclasses import replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
@@ -125,8 +124,6 @@ def build_parser() -> HelpParser:
     configure_studio(
         commands.add_parser("studio", help="Open FinThesis Studio in a local browser.")
     )
-    tui = commands.add_parser("tui", help="Open the interactive Forge workspace.")
-    add_database_options(tui)
     configure_research(commands.add_parser("research", help="Manage local research projects."))
     configure_template(commands.add_parser("template", help="Manage local notebook templates."))
 
@@ -372,7 +369,7 @@ def main(argv: Sequence[str] | None = None, *, context: ApplicationContext | Non
             parser.error("The command environment differs from the prepared application context.")
     with (
         database_environment(testing=arguments.testing),
-        terminal_spacing(enabled=not arguments.as_json and arguments.command != "tui"),
+        terminal_spacing(enabled=not arguments.as_json),
     ):
         return _dispatch(parser, arguments, context=context)
 
@@ -398,22 +395,6 @@ def _dispatch(
             config_file=arguments.config_file,
             testing=arguments.testing,
         )
-
-        if arguments.command == "tui":
-            if arguments.as_json or not all(
-                stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)
-            ):
-                raise FinThesisError(
-                    "ft tui requires an interactive terminal and is incompatible with --json."
-                )
-            from forge.tui.app import ForgeApp
-
-            app = ForgeApp(context)
-            while (selected_environment := app.run()) in {"testing", "production"}:
-                previous = app
-                app = ForgeApp(replace(previous.context, testing=selected_environment == "testing"))
-                app.initial_area, app.initial_view = previous.area, previous.view
-            return 0
 
         if arguments.service_handler is not None:
             return arguments.service_handler(arguments, context)

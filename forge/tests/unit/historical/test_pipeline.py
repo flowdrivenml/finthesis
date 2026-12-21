@@ -17,7 +17,7 @@ from forge.historical.archives.progress import FileCounts, ProgressSnapshot, Req
 from forge.historical.archives.selection import AcquiredArchive, ArchiveSelection
 from forge.historical.engine.process import supervise
 from forge.historical.normalization.service import write_job
-from forge.historical.pipelines import dashboard, service
+from forge.historical.pipelines import service
 from forge.historical.pipelines.config import load_recipe
 from forge.shared.config.models import AppSettings
 from forge.shared.errors import FinThesisError
@@ -218,10 +218,7 @@ async def test_interrupted_validation_resumes_retained_job_and_ranking(
     planner.assert_awaited_once()
 
 
-@pytest.mark.parametrize("width,height", [(130, 34), (80, 24), (65, 16), (35, 9)])
-def test_dashboard_renders_provisional_acquisition(
-    run: service.PipelineRun, width: int, height: int
-) -> None:
+def test_snapshot_preserves_provisional_acquisition(run: service.PipelineRun) -> None:
     run.report["state"] = "running"
     run.transition("acquire", "discover_and_acquire", "running")
     run.acquisition = ProgressSnapshot(
@@ -238,39 +235,9 @@ def test_dashboard_renders_provisional_acquisition(
         "activity",
         known_total=3,
     )
-    output = io.StringIO()
-    console = Console(file=output, width=width, height=height, color_system=None)
-    console.print(dashboard.render(run.snapshot(), width, height))
-    rendered = output.getvalue()
-    assert "RUNNING" in rendered and "1 / 8 requests finished" in rendered
-    assert "discovery in progress" in rendered and "Ctrl+C" in rendered
-    assert "\x1b" not in rendered
-    if width >= 65:
-        assert "Normalization" in rendered and "Merge" in rendered
-    assert all(len(line) <= width for line in rendered.splitlines())
-
-
-@pytest.mark.asyncio
-async def test_presentation_fallback_preserves_authoritative_result(
-    run: service.PipelineRun,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    result: dict[str, Any] = {"state": "complete", "outputs": [125]}
-
-    async def execute(*, stop: bool) -> dict[str, Any]:
-        await asyncio.sleep(0)
-        return result
-
-    def broken(*_: object) -> None:
-        raise RuntimeError("render failure")
-
-    monkeypatch.setattr(run, "run", execute)
-    monkeypatch.setattr(dashboard.Live, "start", broken)
-    output = io.StringIO()
-    terminal = Console(file=output, force_terminal=True)
-    assert await dashboard.present(run, terminal, tui=True, stop=False) is result
-    assert await dashboard.present(run, terminal, tui=False, stop=False) is result
-    assert "Execution continues in plain mode" in output.getvalue()
+    snapshot = run.snapshot()
+    assert snapshot.acquisition is run.acquisition
+    assert snapshot.state == "running" and snapshot.active_stage == "acquire"
 
 
 @pytest.mark.asyncio

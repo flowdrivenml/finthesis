@@ -78,10 +78,6 @@ def configure(parser: argparse.ArgumentParser) -> None:
                 action="store_true",
                 help="Inspect selection without writing a job, report, or run record.",
             )
-        if action == "run":
-            child.add_argument(
-                "--tui", action="store_true", help="Open the Engine progress monitor."
-            )
         child.set_defaults(service_handler=run)
 
 
@@ -89,8 +85,6 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
     action = args.merge_action
     if action == "list":
         return inventory(context, as_json=args.as_json, sort=args.sort, order=args.order)
-    if args.as_json and getattr(args, "tui", False):
-        raise FinThesisError("--tui is incompatible with global --json.")
     if action == "register":
         with (
             WorkspaceOwnership(context.paths),
@@ -111,7 +105,6 @@ def run_operation(
     action = args.merge_action
     reference = args.reference
     supplied = Path(reference).expanduser()
-    tui = getattr(args, "tui", False)
     result: dict[str, Any]
     if action == "register":
         with nullcontext() if owns_workspace else WorkspaceOwnership(paths):
@@ -199,7 +192,7 @@ def run_operation(
                 submitted = False
             if submitted:
                 with WorkspaceOwnership(paths):
-                    result = service.execute(paths, source, tui=tui)
+                    result = service.execute(paths, source)
             else:
                 if action == "edit":
                     if not explicit:
@@ -250,7 +243,7 @@ def run_operation(
                         )
                         if action == "run" and result["status"] == "prepared":
                             checkpoint(result)
-                            result = service.execute(paths, Path(result["job_path"]), tui=tui)
+                            result = service.execute(paths, Path(result["job_path"]))
     result = finish_cli(result)
     if args.as_json:
         print(json.dumps(result))

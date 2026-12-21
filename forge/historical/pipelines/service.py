@@ -5,14 +5,11 @@ import json
 import os
 import shutil
 import tempfile
-from collections.abc import Awaitable, Callable
-from contextlib import suppress
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
-
-from rich.text import Text
 
 from forge.historical.archives.operation import OperationReport, run_acquisition
 from forge.historical.archives.progress import ProgressSnapshot
@@ -22,8 +19,8 @@ from forge.historical.conversion import recipes as conversion_recipes
 from forge.historical.conversion import service as conversion
 from forge.historical.conversion.evidence import inspect_publication_source
 from forge.historical.conversion.execution import execute as execute_conversion
-from forge.historical.engine.managed import checksum, inventory, resolve
-from forge.historical.engine.process import EngineRunner, PreparationObserver, joined_io, supervise
+from forge.historical.engine.managed import checksum, resolve
+from forge.historical.engine.process import PreparationObserver, joined_io
 from forge.historical.engine.runtime import compose_pipeline
 from forge.historical.merge import service as merge
 from forge.historical.normalization import execution as normalize
@@ -40,14 +37,6 @@ from forge.historical.normalization.batch import (
 from forge.historical.normalization.service import default_output_paths, write_job
 from forge.historical.pipelines.config import PipelineRecipe, load_recipe
 from forge.historical.pipelines.progress import Activity, PipelineSnapshot, StageSnapshot
-from forge.historical.pipelines.terminal import (
-    STAGE_LABELS,
-    EngineRequest,
-    StageWindows,
-    WindowCompletion,
-    WindowLost,
-    WindowUnavailable,
-)
 from forge.orchestration.artifacts import RunArtifacts, retain_bytes
 from forge.orchestration.registry import begin, complete_call, show_index, status_of
 from forge.shared.config.models import AppSettings
@@ -65,7 +54,6 @@ from forge.shared.database.connection import (
 from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation, new_attempt_id, new_run_id, parse_run_id
 from forge.shared.paths import ProjectPaths
-from forge.shared.terminal.acquisition import AcquisitionDisplay
 from forge.startup.context import ApplicationContext
 
 
@@ -180,16 +168,10 @@ class PipelineRun:
         self.recipe = recipe
         self.acquisition: ProgressSnapshot | None = None
         self.interrupting = False
-        self.windows: StageWindows | None = None
-        self.stage_window = False
-        self.window_stage: str | None = None
-        self.window_completion: WindowCompletion | None = None
-        self.window_task: asyncio.Task[dict[str, Any]] | None = None
-        self.acquisition_display: AcquisitionDisplay | None = None
         self.historical = artifacts.root / "historical"
 
     def snapshot(self) -> PipelineSnapshot:
-        report = read(self.artifacts.report) if self.window_stage == "acquire" else self.report
+        report = self.report
         stages: list[StageSnapshot] = []
         for name, stage in report["stages"].items():
             counts = stage.get("result", {}).get("counts", {})
@@ -198,14 +180,6 @@ class PipelineRun:
                 if ("verified_publications" in counts and "requested" in counts)
                 else None
             )
-            terminal = "Closed" if stage.get("terminal_outcome") else None
-            if self.windows and self.window_stage == name:
-                launcher = self.windows.launcher.name
-                terminal = (
-                    f"{launcher} window"
-                    if self.windows.started_stage == name
-                    else f"Opening {launcher}"
-                )
             stages.append(
                 StageSnapshot(
                     name,
@@ -215,7 +189,6 @@ class PipelineRun:
                     stage.get("finished_at"),
                     stage.get("summary", ""),
                     verified,
-                    terminal,
                 )
             )
         return PipelineSnapshot(
@@ -229,7 +202,7 @@ class PipelineRun:
             report["started_at"],
             report.get("finished_at"),
             tuple(stages),
-            self.window_stage or report.get("active_stage"),
+            report.get("active_stage"),
             tuple(
                 Activity(item["stage"], item["phase"], item["state"]) for item in report["recent"]
             ),
@@ -267,10 +240,6 @@ class PipelineRun:
             stage.pop("finished_at", None)
         stage.setdefault("started_at", timestamp)
         stage.update(phase=phase, state=state, **evidence)
-        if self.stage_window and (name != "acquire" or state != "running"):
-            self.context.error_console.print(
-                Text(f"{STAGE_LABELS[name]} · {phase.replace('_', ' ')} · {state}")
-            )
         self.report["active_stage"] = name
         event = {"timestamp": timestamp, "stage": name, "phase": phase, "state": state}
         activity = self.report["recent"]
@@ -309,7 +278,6 @@ class PipelineRun:
                 raise Blocked(f"Profile changed during the snapshot: {source}")
             snapshots[str(target)] = item["sha256"]
         engines: dict[str, Any] = {}
-        installations = {item["target"]: item for item in inventory(self.paths)["targets"]}
         targets = [name for name in self.recipe.stage_order() if name != "acquire"]
         for name in targets:
             source = resolve(self.paths, name)
@@ -322,8 +290,6 @@ class PipelineRun:
             engines[name] = {
                 "path": str(target),
                 "sha256": digest,
-                "monitor_tui": "monitor-tui"
-                in installations[name]["installation"].get("features", []),
             }
         runtime = compose_pipeline(
             self.paths,
@@ -452,8 +418,6 @@ class PipelineRun:
 
     def observe_acquisition(self, snapshot: ProgressSnapshot) -> None:
         self.acquisition = snapshot
-        if self.acquisition_display:
-            self.acquisition_display.update(snapshot)
 
     def save_acquisition_reference(self, child: Path) -> None:
         stage = self.stage("acquire")
@@ -667,8 +631,6 @@ class PipelineRun:
             executable=self.engine(name),
             lifecycle=self.on_engine(name),
             expected_raw=expected,
-            tui=self.stage_monitor(name),
-            engine_runner=self.engine_runner(name),
         )
         return self.finish(name, result)
 
@@ -768,17 +730,12 @@ class PipelineRun:
             historical=self.historical,
             executable=self.engine(name),
             lifecycle=self.on_engine(name),
-            tui=self.stage_monitor(name),
-            engine_runner=self.engine_runner(name),
         )
         if original_intent := result.get("execution_intent_reference"):
             stage["requested_submission_path"] = result["requested_submission_path"]
             stage["execution_intent"] = original_intent
             stage["execution_intent_sha256"] = checksum(Path(original_intent))
         self.finish(name, result)
-
-    def stage_monitor(self, name: str) -> bool:
-        return self.windows is not None and self.report["engines"][name].get("monitor_tui", False)
 
     async def convert(self) -> None:
         name = "convert"
@@ -848,8 +805,6 @@ class PipelineRun:
             self.paths,
             source,
             executable=self.engine(name),
-            tui=self.stage_monitor(name),
-            engine_runner=self.engine_runner(name),
             lifecycle=lambda phase: self.transition(name, phase, "running"),
         )
         self.finish_conversion(result)
@@ -876,149 +831,6 @@ class PipelineRun:
             if result.get("disposition") == "reused"
             else "Verified output indexed",
         )
-
-    async def acquire_with_display(self) -> ArchiveSelection:
-        with AcquisitionDisplay(
-            self.context.error_console,
-            download=True,
-            name=self.report["name"],
-            interval=self.recipe.interval,
-        ) as display:
-            self.acquisition_display = display
-            return await self.acquire()
-
-    async def acquire_stage(self) -> ArchiveSelection:
-        windows = self.windows
-        if windows is None or self.stage("acquire")["state"] == "complete":
-            return await self.acquire()
-        self.window_stage = "acquire"
-        self.report["active_stage"] = "acquire"
-        try:
-            outcome = await windows.dispatch(
-                self.report,
-                self.artifacts.report,
-                "acquire",
-                save=self.save,
-            )
-        except WindowUnavailable as error:
-            if not windows.fallback:
-                raise Blocked(str(error)) from error
-            windows.diagnostic(f"{error} Continuing inline.")
-            self.windows = None
-            outcome = None
-        finally:
-            self.window_stage = None
-            self.report = status(self.paths, self.report["run_id"])
-        if outcome is not None:
-            self.stage("acquire")["terminal_outcome"] = outcome["outcome_path"]
-            self.save()
-            if outcome["state"] == "blocked":
-                raise Blocked(outcome["error"])
-            if outcome["state"] == "interrupted":
-                raise asyncio.CancelledError
-            if outcome["state"] == "failed":
-                raise FinThesisError(outcome["error"])
-            if self.stage("acquire")["state"] != "complete":
-                raise Blocked("The acquisition worker did not retain a complete stage checkpoint.")
-        return await self.acquire()
-
-    def engine_runner(self, name: str) -> EngineRunner | None:
-        windows = self.windows
-        if windows is None:
-            return None
-
-        async def run(argv: list[str], root: Path, directory: Path, tui: bool) -> tuple[int, bool]:
-            self.window_stage = name
-            completion = WindowCompletion(
-                asyncio.get_running_loop().create_future(), asyncio.Event()
-            )
-            self.window_completion = completion
-            request = EngineRequest(
-                argv, str(directory), checksum(directory / "execution-intent.json"), tui
-            )
-            self.window_task = task = asyncio.create_task(
-                windows.dispatch(
-                    self.report,
-                    self.artifacts.report,
-                    name,
-                    save=self.save,
-                    engine=request,
-                    completion=completion,
-                )
-            )
-            try:
-                done, _ = await asyncio.wait(
-                    {completion.result, task}, return_when=asyncio.FIRST_COMPLETED
-                )
-                result = task.result() if task in done else completion.result.result()
-                self.stage(name)["terminal_outcome"] = result["outcome_path"]
-                self.save()
-                return result["exit_code"], result["interrupted"]
-            except WindowUnavailable as error:
-                self.window_task = None
-                self.window_completion = None
-                self.window_stage = None
-                if not windows.fallback:
-                    # The existing engine services release a claim on launch failure.
-                    raise OSError(str(error)) from error
-                windows.diagnostic(f"{error} Continuing inline.")
-                self.windows = None
-                return await supervise(argv, root, directory)
-            except asyncio.CancelledError:
-                task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await task
-                if not completion.result.done():
-                    raise WindowLost(
-                        "Stage interrupted without a retained worker outcome. Resume to reconcile its work claim."
-                    ) from None
-                self.stage(name)["terminal_outcome"] = completion.result.result()["outcome_path"]
-                self.save()
-                return 130, True
-
-        return run
-
-    async def close_stage_window(self) -> None:
-        task, completion = self.window_task, self.window_completion
-        try:
-            if task is None or completion is None or task.cancelled():
-                return
-            completion.release.set()
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                with suppress(WindowUnavailable, WindowLost, asyncio.CancelledError):
-                    await task
-                raise
-            except (WindowUnavailable, WindowLost):
-                # The execution boundary has already checked the worker outcome.
-                pass
-        finally:
-            self.window_task = None
-            self.window_completion = None
-            self.window_stage = None
-
-    async def execute_engine_stage[T](self, name: str, call: Callable[[], Awaitable[T]]) -> T:
-        try:
-            return await call()
-        except BaseException as error:
-            if self.window_stage == name:
-                state = (
-                    "interrupted"
-                    if isinstance(error, (asyncio.CancelledError, KeyboardInterrupt))
-                    else "blocked"
-                    if isinstance(error, (Blocked, DatabaseError))
-                    else "failed"
-                )
-                self.transition(
-                    name,
-                    self.stage(name).get("phase", "execute"),
-                    state,
-                    summary=str(error) or state,
-                )
-            raise
-        finally:
-            await self.close_stage_window()
 
     async def run(self, *, stop: bool = False) -> dict[str, Any]:
         identity = parse_run_id(self.report["run_id"])
@@ -1074,25 +886,20 @@ class PipelineRun:
             for path, digest in self.report["settings_files"].items():
                 retained(Path(path), digest)
             with pinned_registry(identity):
-                selection = await self.acquire_stage()
-                files = await self.execute_engine_stage(
-                    "normalize",
-                    lambda: self.normalize(selection, stop=stop),
-                )
+                selection = await self.acquire()
+                files = await self.normalize(selection, stop=stop)
                 if files is not None:
-                    await self.execute_engine_stage("merge", lambda: self.merge(files))
+                    await self.merge(files)
                     if (
                         self.recipe.convert is not None
                         and self.stage("convert")["state"] != "complete"
                     ):
-                        await self.execute_engine_stage("convert", self.convert)
+                        await self.convert()
             self.report["state"] = "stopped" if stop else "complete"
         except (asyncio.CancelledError, KeyboardInterrupt):
             self.end_error(
                 "interrupted", "Interrupted. Resume this run to reconcile any committed output."
             )
-        except WindowLost as error:
-            self.end_error("interrupted" if self.interrupting else "failed", str(error))
         except (Blocked, ArchiveSelectionError, DatabaseError) as error:
             self.end_error("blocked", str(error))
         except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:

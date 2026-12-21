@@ -277,7 +277,7 @@ def render_normalization_outcome(
 
 
 def render_execution(console: Console, result: dict[str, object]) -> None:
-    """Render the same durable outcome for foreground and TUI invocations."""
+    """Render the same durable outcome for each invocation."""
     operation = str(result.get("operation", "processing")).capitalize()
     status = str(result["status"])
     console.print(f"{operation} · {status}", style="ft.heading", markup=False)

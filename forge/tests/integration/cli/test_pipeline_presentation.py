@@ -165,9 +165,9 @@ def test_run_summary_keeps_processing_and_indexing_separate(
     reference = "b" * 64
 
     async def run_result(
-        run: PipelineRun, _: ApplicationContext, *, tui: bool, stop: bool
+        run: PipelineRun, _: ApplicationContext, *, stop: bool
     ) -> dict[str, object]:
-        assert not tui and not stop and run.windows is None
+        assert not stop
         return {
             **run.report,
             "state": state,
@@ -199,8 +199,6 @@ def test_run_summary_keeps_processing_and_indexing_separate(
                 "run",
                 source.name,
                 "--testing",
-                "--stage-terminal",
-                "inline",
             ]
         )
         == exit_code
