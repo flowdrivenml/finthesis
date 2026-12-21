@@ -1,3 +1,4 @@
+import { OpenMonitor } from "./NativeMonitor";
 import { RunMaintenance } from "./Administration";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -112,6 +113,9 @@ function Monitor({ id, navigate }: { id: string } & Nav) {
               {title(item.environment)} · {stamp(item.started_at)} UTC
             </span>
             <div className="row">
+              {item.active && item.monitored && (
+                <OpenMonitor key={item.id} id={item.id} />
+              )}
               {item.run_id && (
                 <button onClick={() => navigate("/runs/" + item.run_id)}>
                   Run evidence <ChevronRight />
@@ -161,6 +165,11 @@ function Monitor({ id, navigate }: { id: string } & Nav) {
               ))}
             </div>
           ) : null}
+          {item.monitor_warning && (
+            <p className="op-warning" role="status">
+              {item.monitor_warning}
+            </p>
+          )}
           {item.error && (
             <p className="op-warning" role="alert">
               {item.error}

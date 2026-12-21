@@ -106,9 +106,10 @@
   }
   .settings-table thead {
     position: absolute;
-    clip-path: inset(50%);
     width: 1px;
     height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .settings-table tbody tr {
     display: grid;
@@ -132,4 +133,15 @@
 }
 .administration td.mono {
   white-space: nowrap;
+}
+
+.monitor-settings {
+  display: grid;
+  gap: 8px;
+}
+.monitor-settings h2 > svg {
+  color: var(--gold);
+}
+.monitor-settings > .row {
+  column-gap: 24px;
 }

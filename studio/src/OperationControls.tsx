@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useMonitorPreferences } from "./NativeMonitor";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Check } from "lucide-react";
 import { post, type Workspace } from "./api";
@@ -18,6 +20,7 @@ export type Request = {
 type Review = {
   action: string;
   effect: string;
+  monitorable: boolean;
   review: string;
   environment: string;
   registry: string;
@@ -31,6 +34,8 @@ export type Operation = {
   run_id: string | null;
   state: string;
   active: boolean;
+  monitored: boolean;
+  monitor_warning?: string;
   started_at: string;
   finished_at: string | null;
   environment: string;
@@ -83,16 +88,22 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
   const review = useMutation({
     mutationFn: () => post<Review>("/workflows/review", request),
   });
+  const item = review.data;
+  const settings = useMonitorPreferences(!!item?.monitorable);
+  const [override, setOverride] = useState<boolean>();
+  const monitor = override ?? settings.value.monitor;
   const confirm = useMutation({
     mutationFn: (review: string) =>
-      post<Operation>("/workflows/confirm", { review }),
+      post<Operation>("/workflows/confirm", {
+        review,
+        ...(item?.monitorable && monitor ? { ...settings.value, monitor } : {}),
+      }),
     onSuccess: async (op) => {
       query.setQueryData(["operation", op.id], op);
       await query.invalidateQueries({ queryKey: ["operations"] });
       navigate("/runs?operation=" + op.id);
     },
   });
-  const item = review.data;
   const flags = [
     request.stop_after_prepare && "Stop after normalization preparation",
     request.verify_local && "Verify local archives",
@@ -141,9 +152,35 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
             <br />
             SHA-256 · {item.version}
           </div>
+          {item.monitorable && (
+            <>
+              <div className="row">
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={monitor}
+                    disabled={settings.pending || confirm.isPending}
+                    onChange={(event) => setOverride(event.target.checked)}
+                  />
+                  Open native execution monitor
+                </label>
+                {monitor && (
+                  <span className="muted">
+                    {settings.terminal}
+                    {settings.value.hold && " · Stays open after completion"}
+                  </span>
+                )}
+              </div>
+              {settings.error && (
+                <p role="status">
+                  Monitor preferences unavailable. Using defaults for this run.
+                </p>
+              )}
+            </>
+          )}
           <div className="row">
             <button
-              disabled={confirm.isPending}
+              disabled={confirm.isPending || settings.pending}
               className="primary"
               onClick={() => confirm.mutate(item.review)}
             >
@@ -153,6 +190,7 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
             <button
               disabled={confirm.isPending}
               onClick={() => {
+                setOverride(undefined);
                 review.reset();
                 confirm.reset();
               }}

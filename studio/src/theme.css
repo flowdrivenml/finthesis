@@ -111,6 +111,13 @@ select {
   background: var(--field);
   color: var(--title);
 }
+.monitor-settings input[type="checkbox"],
+.op-review input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  min-height: 16px;
+  accent-color: var(--gold);
+}
 input::placeholder {
   color: var(--muted);
 }

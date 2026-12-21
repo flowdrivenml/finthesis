@@ -16,6 +16,7 @@ import {
   StorageMaintenance,
   PhysicalInspector,
 } from "./Administration";
+import { MonitorSettings } from "./NativeMonitor";
 import { SwitchEnvironment } from "./SwitchEnvironment";
 
 type Setting = components["schemas"]["Setting"];
@@ -124,6 +125,7 @@ function Configuration({ context }: Workspace) {
           ),
         )}
       </div>
+      {section === "application" && <MonitorSettings />}
       <p className="muted">
         {section === "application"
           ? "Values reflect the selected file on disk. Restart Studio to use changes. Custom files and editor commands are read-only. To choose another data directory, launch Studio with FINTHESIS_DATA_ROOTS set to approved absolute directories separated by colons."
