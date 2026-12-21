@@ -6,6 +6,10 @@ merged output in a target quote and index the verified result.
 
 Start with the [Quick Start](../getting-started/quickstart.md) to run a minimal Bybit recipe.
 
+```flow
+pipeline
+```
+
 ## Recipe
 
 In **Workflows → Pipeline → New recipe**, enter the UTC interval and add
@@ -182,10 +186,6 @@ interpretation needs to change.
 To inspect an indexed conversion result, follow [Conversion output inspection](conversion.md#6-inspect-the-result).
 
 ## Data flow and identities
-
-```flow
-pipeline
-```
 
 Conversion binds the exact merge from this run using its registry and Engine
 publication IDs, registry UUID, committed interval, and retained fingerprints.
