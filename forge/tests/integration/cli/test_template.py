@@ -363,6 +363,6 @@ def test_managed_template_uses_installed_kernel_without_altering_source(
     spec["language"] = "julia"
     source.write_text(json.dumps(doc))
     templates.create(paths, None, "unsupported", source)
-    with pytest.raises(FinThesisError, match="Python template"):
+    with pytest.raises(FinThesisError, match="Python notebook template"):
         editors.notebook(paths, "trial", "other", "jupyter", "unsupported")
     assert not (notebook.parent / "other.ipynb").exists()

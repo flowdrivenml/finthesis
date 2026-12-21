@@ -325,7 +325,7 @@ def _jupyter(
         language = cast(dict[str, object], meta.get("language_info", {}))
         declared = [str(x).casefold() for x in (kernel.get("language"), language.get("name")) if x]
         if not declared or any(name != "python" for name in declared):
-            raise FinThesisError("Managed notebooks require a Python template.")
+            raise FinThesisError("Choose a Python notebook template for the managed kernel.")
         meta["kernelspec"] = RESEARCH_KERNEL
     if selection is not None:
         display_import = ""
