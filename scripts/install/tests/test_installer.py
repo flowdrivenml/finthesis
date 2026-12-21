@@ -393,6 +393,25 @@ def test_workspace_seeds_missing_runtime_files_only(
     assert "[parquet]" in (config / "convert.toml").read_text()
 
 
+def test_workspace_seeds_missing_rankings_only(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _: "/fixture/editor")
+    policies = workspace / "data/.config/markets/rankings"
+    setup.workspace(workspace)
+    for name in ("volume.toml", "turnover.toml"):
+        assert (policies / name).read_bytes() == (
+            SCRIPTS / "rankings" / name
+        ).read_bytes()
+    (policies / "volume.toml").write_bytes(b"# custom policy")
+    (policies / "turnover.toml").unlink()
+    setup.workspace(workspace)
+    assert (policies / "volume.toml").read_bytes() == b"# custom policy"
+    assert (policies / "turnover.toml").read_bytes() == (
+        SCRIPTS / "rankings/turnover.toml"
+    ).read_bytes()
+
+
 def test_runtime_seed_preserves_migration_guard(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

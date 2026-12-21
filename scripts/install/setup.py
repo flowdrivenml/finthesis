@@ -46,6 +46,10 @@ def workspace(root: Path) -> None:
         if not target.exists():
             template = "publication" if operation in {"merge", "convert"} else operation
             seed(target, (templates / f"{template}.toml").read_bytes())
+    for name in ("volume.toml", "turnover.toml"):
+        target = context.paths.config_dir / "markets/rankings" / name
+        if not target.exists():
+            seed(target, (Path(__file__).parent / "rankings" / name).read_bytes())
     print("  Workspace ready. Forge's editor command resolves on PATH.")
 
 
