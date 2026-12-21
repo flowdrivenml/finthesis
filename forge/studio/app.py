@@ -10,7 +10,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StatusError
@@ -60,7 +60,12 @@ def registry(context: ApplicationContext) -> str | None:
 
 
 def create_app(
-    context: ApplicationContext, session: Session, *, browser: bool, assets: Path = ASSETS
+    context: ApplicationContext,
+    session: Session,
+    *,
+    browser: bool,
+    assets: Path = ASSETS,
+    switch: Callable[[], Awaitable[str]] | None = None,
 ) -> FastAPI:
     info = Context(
         environment="testing" if context.testing else "production",
@@ -117,30 +122,16 @@ def create_app(
         method = request.method
         if headers.getlist("host") != [session.address]:
             return problem(400, "Unexpected Studio host.")
-        if path == "/_start" and method == "POST":
-            if (
-                headers.get("origin", "null") != "null"
-                or headers.get("content-type") != "application/x-www-form-urlencoded"
-            ):
-                return problem(403, "Open the local Studio sign-in file.")
-            if (
-                not headers.get("content-length", "").isdigit()
-                or len(headers["content-length"]) > 3
-            ):
-                return problem(400, "Invalid sign-in request.")
-            credential = session.exchange(await request.body())
-            if credential is None:
-                return problem(403, "Reopen the local Studio sign-in file.")
-            response: Response = RedirectResponse("/", status_code=303)
-            response.set_cookie(
-                session.cookie, credential, httponly=True, samesite="strict", path=API
-            )
+        if path == "/_start":
+            if challenge := await session.authorize(request):
+                return challenge
+            response = session.signed_in(API)
         else:
             if headers.get("origin", session.origin) != session.origin:
                 return problem(403, "Use the Studio window for this workspace.")
             if path.startswith("/api"):
                 if not session.valid(request.cookies.get(session.cookie, "")):
-                    return problem(401, "Open the private sign-in file printed by ft studio.")
+                    return problem(401, "Run ft studio again for a new sign-in link.")
                 if method not in {"GET", "HEAD"}:
                     if (
                         headers.get("origin") != session.origin
@@ -158,6 +149,10 @@ def create_app(
                     if path.startswith(API + "/") and path not in (
                         API + "/context",
                         API + "/diagnostics",
+                        API + "/environment",
+                        API + "/admin/database",
+                        API + "/admin/migrate/preview",
+                        API + "/admin/migrate/confirm",
                     ):
                         if (
                             not info.registry
@@ -193,11 +188,31 @@ def create_app(
     def current() -> Context:
         return info
 
+    @app.get(API + "/editor/{instance}/{key}", include_in_schema=False)
+    async def editor(request: Request, instance: str, key: str) -> Response:
+        # A link must be followed from the authenticated Studio page, never a
+        # different local origin or an embedded frame.
+        if (
+            request.headers.get("sec-fetch-site") != "same-origin"
+            or request.headers.get("sec-fetch-dest") != "document"
+        ):
+            return problem(403, "Open this notebook from Studio.")
+        for server in lab.owned(context):
+            if server.status.instance == instance and info.registry:
+                return await asyncio.to_thread(server.handoff, instance, key, info.registry)
+        return problem(404, "Reopen this notebook from Studio.")
+
+    @app.post(API + "/environment")
+    async def open_environment(target: Literal["production", "testing"]) -> str:
+        if switch is None or target == info.environment:
+            raise FinThesisError("Choose the other environment to open a separate Studio session.")
+        return await switch()
+
     app.include_router(operations.router(context), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
-    app.include_router(lab.router(context, browser=browser), prefix=API)
-    app.include_router(marimo_server.router(context, browser=browser), prefix=API)
+    app.include_router(lab.router(context), prefix=API)
+    app.include_router(marimo_server.router(context), prefix=API)
     app.include_router(system.router(context), prefix=API)
     app.include_router(history.router(context), prefix=API)
     app.include_router(imports.router(context), prefix=API)

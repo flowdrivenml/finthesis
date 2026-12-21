@@ -29,9 +29,10 @@ if TYPE_CHECKING:
 
 
 class MarimoProcess(Process):
-    @property
-    def redirect(self) -> Path:
-        return self.runtime / "open.html"
+    def login(self, client: httpx.Client) -> httpx.Response:
+        return client.post(
+            self.base + "auth/login", data={"password": (self.runtime / "password").read_text()}
+        )
 
     def ready(self) -> bool:
         with suppress(httpx.HTTPError, ValueError):
@@ -98,18 +99,9 @@ class MarimoServer(Server):
         folder = runtime.parent.parent / "settings"
         env = configure(context, project, registry, folder)
         secret = secrets.token_urlsafe(40)
-        # Native password login via an owner-only file keeps secrets out of URLs,
-        # arguments, Studio JSON, history and process output.
         token_file = runtime / "password"
         token_file.write_text(secret)
         token_file.chmod(0o600)
-        redirect = runtime / "open.html"
-        redirect.write_text(
-            '<!doctype html><meta name="referrer" content="no-referrer"><title>FinThesis Research</title>'
-            f'<form method="post" action="{base}auth/login"><input name="password" type="hidden" value="{secret}">'
-            "<button>Open marimo</button></form><script>document.forms[0].submit()</script>"
-        )
-        redirect.chmod(0o600)
         argv.extend(
             [
                 "--token",
@@ -157,12 +149,16 @@ class End(Stop):
 _servers: dict[tuple[int, str, str], MarimoServer] = {}
 
 
+def owned(context: ApplicationContext) -> list[Server]:
+    return [s for (owner, _, _), s in _servers.items() if owner == id(context)]
+
+
 async def shutdown(context: ApplicationContext) -> None:
     owned = [_servers.pop(key) for key in list(_servers) if key[0] == id(context)]
     await asyncio.gather(*(asyncio.to_thread(server.stop) for server in owned))
 
 
-def router(context: ApplicationContext, *, browser: bool) -> APIRouter:
+def router(context: ApplicationContext) -> APIRouter:
     from fastapi import APIRouter
 
     api = APIRouter(prefix="/projects/{project_id}/marimo")
@@ -187,7 +183,7 @@ def router(context: ApplicationContext, *, browser: bool) -> APIRouter:
         key = (id(context), project.id, path)
         server = _servers.pop(key, None) or MarimoServer(project.id, path)
         _servers[key] = server
-        return await asyncio.to_thread(server.open, context, registry, path, browser)
+        return await asyncio.to_thread(server.open, context, registry, path)
 
     @api.get("/sessions")
     async def sessions(project_id: UUID) -> list[Session]:

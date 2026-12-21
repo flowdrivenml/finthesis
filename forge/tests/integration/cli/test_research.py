@@ -49,29 +49,31 @@ def test_interactive_launch(workspace: Path, monkeypatch: pytest.MonkeyPatch) ->
     from forge.studio import lab_install
 
     monkeypatch.setattr(lab_install, "SHARE", workspace / "share")
-    with patch("forge.lab.projects.find_spec") as installed, patch("subprocess.run") as launch:
+    from forge.lab import projects
+    from forge.shared.errors import FinThesisError
+    from forge.startup.context import build_context
+
+    paths = build_context(project_root=workspace).paths
+    with patch("forge.lab.projects.find_spec") as installed:
         assert main(["--json", *args]) == 2
         installed.assert_not_called()
         installed.return_value = None
-        assert main(args) == 2
-        launch.assert_not_called()
+        with pytest.raises(FinThesisError, match="JupyterLab"):
+            projects.lab_command(paths, "liquidity")
         installed.return_value = object()
-        launch.return_value.returncode = 1
-        assert main(args) == 2
-        launch.return_value.returncode = 0
+        selected, argv = projects.lab_command(paths, "liquidity")
+        assert selected.directory == project
+        assert argv == [
+            sys.executable,
+            "-I",
+            "-m",
+            "jupyterlab",
+            "--ServerApp.ip=127.0.0.1",
+            "--ServerApp.root_dir=.",
+        ]
+    with patch("forge.studio.lab.open_cli", return_value=0) as unmanaged:
         assert main(args) == 0
-        launch.assert_called_with(
-            [
-                sys.executable,
-                "-I",
-                "-m",
-                "jupyterlab",
-                "--ServerApp.ip=127.0.0.1",
-                "--ServerApp.root_dir=.",
-            ],
-            cwd=project,
-            check=False,
-        )
+        unmanaged.assert_called_once()
     lab_install.install(workspace / "share")
     with patch("forge.studio.lab.open_cli", return_value=0) as managed:
         assert main(args) == 0

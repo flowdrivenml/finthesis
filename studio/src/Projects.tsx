@@ -8,6 +8,18 @@ import { api, post, type Project, type Workspace } from "./api";
 import { editorFor, label, type Editor, parameters } from "./notebooks";
 import { NotebookFields, useDraft } from "./NotebookFields";
 type Lab = components["schemas"]["Status"];
+export function editorTab() {
+  const tab = window.open("about:blank", "_blank");
+  if (tab) {
+    tab.opener = null;
+    tab.document.title = "FinThesis Research";
+    tab.document.body.style.cssText =
+      "background:#181714;color:#ffce70;font:18px system-ui;padding:3rem";
+    tab.document.body.textContent = "Opening FinThesis Research…";
+  }
+  return tab;
+}
+
 export function useLab(
   project: string,
   editor: Editor = "jupyter",
@@ -32,8 +44,24 @@ export function useLab(
     refetchInterval: 5000,
   });
   const launch = useMutation({
-    mutationFn: (notebook?: string) => post<Lab>(prefix + "open", { notebook }),
-    onSuccess: (value, path) => {
+    mutationFn: async ({
+      notebook,
+      tab,
+    }: {
+      notebook?: string;
+      tab: Window | null;
+    }) => {
+      try {
+        const result = await post<Lab>(prefix + "open", { notebook });
+        if (tab && !tab.closed && result.url) tab.location.replace(result.url);
+        else tab?.close();
+        return result;
+      } catch (error) {
+        tab?.close();
+        throw error;
+      }
+    },
+    onSuccess: (value, { notebook: path }) => {
       client.setQueryData(key, value);
       void client.invalidateQueries({ queryKey: ["sessions", project] });
       if (path && value.state === "ready") {
@@ -64,7 +92,10 @@ export function useLab(
         ? "stopping"
         : (status.data?.state ?? "checking"),
     status: status.data,
-    launch,
+    launch: {
+      mutate: (notebook?: string, tab = editorTab()) =>
+        launch.mutate({ notebook, tab }),
+    },
     stop,
     error: launch.error ?? stop.error ?? status.error,
     busy: launch.isPending || stop.isPending,

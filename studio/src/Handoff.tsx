@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { BookOpen, Check, FlaskConical, X } from "lucide-react";
 import { post, type Workspace } from "./api";
-import { useLab, LabStatus, NewProject } from "./Projects";
+import { useLab, LabStatus, NewProject, editorTab } from "./Projects";
 import type { Row, Selection, Stream } from "./model";
 import { utc } from "./time";
 
@@ -55,16 +55,17 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
     reviewed?.notebook,
   );
   const confirm = useMutation({
-    mutationFn: async (open: boolean) => {
+    mutationFn: async (tab: Window | null | undefined) => {
       if (!plan) throw new Error("Review the selection first.");
       const created = await post<Review>("/research/selections/confirm", {
         ...plan.body,
         digest: plan.review.digest,
       });
       void client.invalidateQueries({ queryKey: ["projects"] });
-      if (open) lab.launch.mutate(created.notebook);
+      if (tab !== undefined) lab.launch.mutate(created.notebook, tab);
       return created;
     },
+    onError: (_, tab) => tab?.close(),
   });
   function choose(id: string) {
     select(id);
@@ -153,7 +154,7 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
           <button
             disabled={confirm.isPending || !!confirm.error}
             className="primary"
-            onClick={() => confirm.mutate(true)}
+            onClick={() => confirm.mutate(editorTab())}
           >
             Create &amp; open in {label[destinationEditor]}
           </button>
@@ -169,7 +170,7 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
             </button>
             <button
               disabled={confirm.isPending || !!confirm.error}
-              onClick={() => confirm.mutate(false)}
+              onClick={() => confirm.mutate(undefined)}
             >
               Create notebook
             </button>
