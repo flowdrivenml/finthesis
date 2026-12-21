@@ -12,17 +12,16 @@ need() { have "$1" || fail "Cannot find $1 on PATH. Install it or make it availa
 
 usage() {
     cat <<'HELP'
-Usage: ./install.sh [--dev] [--dry-run] [--skip-postgres] [--skip-market-init]
+Usage: ./install.sh [--dev] [--dry-run] [--skip-market-init]
   --dev               Install contributor tools and select the testing registry.
   --dry-run           Inspect executable availability and print the plan.
-  --skip-postgres     Use an existing configured connection; still migrate it.
   --skip-market-init  Finish local setup without provider collection or rankings.
   --help              Show this help.
 HELP
 }
 
 print_plan() {
-    for executable in python3 uv rustc cargo nvim git psql; do
+    for executable in python3 uv rustc cargo nvim git; do
         if have "$executable"; then
             printf '  Found %s; will check compatibility.\n' "$executable"
         else
@@ -33,11 +32,7 @@ print_plan() {
     if [[ $mode == dev ]]; then
         printf '  Plan: dev and lab groups, Rust formatting/lint components, isolated Zensical environment.\n'
     fi
-    if "$skip_postgres"; then
-        printf '  Plan: verify the configured %s connection and migrate; skip PostgreSQL packages and provisioning.\n' "$environment"
-    else
-        printf '  Plan: reuse the configured %s connection, or provision a dedicated local role and database; migrate and verify.\n' "$environment"
-    fi
+    printf '  Plan: initialize, migrate and verify the %s SQLite registry in data/database.\n' "$environment"
     if "$skip_market_init"; then
         printf '  Plan: skip market initialization.\n'
     else
@@ -120,11 +115,11 @@ install_forge() {
     mf_path="$install_env/bin/mf"
     install_python="$install_env/bin/python"
     local python
-    if ! python=$(uv python find '>=3.12'); then
-        uv python install 3.12
-        python=$(uv python find '>=3.12')
+    if ! python=$(uv python find '>=3.12') || ! "$python" -c 'import sqlite3,sys; sys.exit(sqlite3.sqlite_version_info < (3,45))'; then
+        uv python install 3.13
+        python=$(uv python find --managed-python 3.13)
     fi
-    "$python" -c 'import sys; assert sys.version_info >= (3, 12)'
+    "$python" -c 'import sys,sqlite3; assert sys.version_info >= (3, 12) and sqlite3.sqlite_version_info >= (3,45)' || fail "Python 3.12+ with SQLite 3.45+ is required."
     local -a groups
     groups=(--no-default-groups)
     if [[ $mode == dev ]]; then
