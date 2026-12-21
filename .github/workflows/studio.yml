@@ -3,9 +3,9 @@ name: Studio
 on:
   push:
     branches: [main]
-    paths: ['forge/**', 'studio/**', 'scripts/studio/**', 'scripts/install/**', 'install.sh', '.github/workflows/studio.yml']
+    paths: ['forge/**', 'engine/**', 'Cargo.*', 'docs/content/examples/notebooks/workflows/**', 'studio/**', 'scripts/studio/**', 'scripts/install/**', 'install.sh', '.github/workflows/studio.yml']
   pull_request:
-    paths: ['forge/**', 'studio/**', 'scripts/studio/**', 'scripts/install/**', 'install.sh', '.github/workflows/studio.yml']
+    paths: ['forge/**', 'engine/**', 'Cargo.*', 'docs/content/examples/notebooks/workflows/**', 'studio/**', 'scripts/studio/**', 'scripts/install/**', 'install.sh', '.github/workflows/studio.yml']
 
 permissions:
   contents: read
@@ -40,13 +40,16 @@ jobs:
           npm run verify --prefix studio
           npm run build --prefix studio/lab-theme
           forge/.venv/bin/python -I -m forge.studio.lab_install
+      - name: Build historical executables for the recording-to-notebook tests
+        run: cargo build --locked --features historical --bin finthesis-normalize --bin finthesis-merge --bin finthesis-convert
       - name: Verify the local API and notebook services
         run: |
-          forge/.venv/bin/ruff check forge/studio
-          forge/.venv/bin/ruff format --check forge/studio
-          forge/.venv/bin/pyright --project forge/pyproject.toml forge/studio
+          forge/.venv/bin/ruff check forge/studio forge/workflows forge/application
+          forge/.venv/bin/ruff format --check forge/studio forge/workflows forge/application
+          forge/.venv/bin/pyright --project forge/pyproject.toml forge/studio forge/workflows forge/application
           forge/.venv/bin/python -m pytest -q forge/tests/integration/test_studio*.py \
-            forge/tests/integration/cli/test_studio_{server,inventory,history,operations,system}.py \
+            forge/tests/integration/cli/test_studio*.py \
+            forge/tests/integration/cli/test_{application_operations,python_workflows,workflow_discovery,workflow_notebooks}.py \
             forge/tests/integration/cli/test_notebook_editors.py
       - name: Reopen reviewed data in both editors
         working-directory: studio

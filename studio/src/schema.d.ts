@@ -123,6 +123,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/composer/rebind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rebind */
+        post: operations["rebind_api_v1_composer_rebind_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/composer/capabilities": {
         parameters: {
             query?: never;
@@ -2725,6 +2742,31 @@ export interface components {
             /** Version */
             version?: string | null;
         };
+        /** Rebind */
+        Rebind: {
+            family: components["schemas"]["Family"];
+            name: components["schemas"]["forge__studio__workflow_library__Name"];
+            /** Version */
+            version: string;
+            /** Keys */
+            keys: string[];
+            /**
+             * Folder
+             * @default inbox
+             */
+            folder: string;
+            /**
+             * Group
+             * @default 0
+             */
+            group: number;
+            /**
+             * Append
+             * @default false
+             */
+            append: boolean;
+            digest?: components["schemas"]["Digest"] | null;
+        };
         /** Recording */
         Recording: {
             /** Key */
@@ -2754,6 +2796,7 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            key?: components["schemas"]["RowKey"] | null;
         };
         /** Refresh */
         Refresh: {
@@ -3540,6 +3583,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["forge__studio__workflow_library__Restore"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rebind_api_v1_composer_rebind_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Rebind"];
             };
         };
         responses: {
