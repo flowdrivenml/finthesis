@@ -1,0 +1,17 @@
+name: Feature request
+description: Propose a research workflow, historical data source or tool improvement.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What task are you trying to complete?
+      description: Describe the current limitation and any workaround.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would a successful result look like?
+      description: A small synthetic example helps. Keep private datasets and credentials out.
+    validations:
+      required: true

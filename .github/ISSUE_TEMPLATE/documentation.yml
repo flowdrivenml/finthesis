@@ -1,0 +1,16 @@
+name: Documentation problem
+description: Flag an incorrect example, broken link or unclear explanation.
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page URL or repository path
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened and what did you expect?
+      description: Identify the heading or command. Remove secrets and private data.
+    validations:
+      required: true
