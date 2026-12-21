@@ -147,6 +147,7 @@ install_forge() {
     if [[ $mode != minimal ]]; then
         "$install_env/bin/jupyter" lab --version
         "$install_python" -I -c 'import fastapi, uvicorn, ipykernel, polars, pyarrow, optuna, pylsp, jupyter_lsp, jupyterlab_code_formatter'
+        "$install_python" -I -c 'import marimo, numpy, scipy, matplotlib, altair, plotly, duckdb'
         "$install_env/bin/ruff" --version
     fi
     if [[ $mode == dev ]]; then
