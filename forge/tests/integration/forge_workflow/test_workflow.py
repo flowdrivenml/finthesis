@@ -329,14 +329,13 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
 
     # Bind the actual registered Normalized stream through the same path as Data.
     from forge.historical.merge import service as merge
-    from forge.tui import data_recipes
-    from forge.tui.resources import Row
+    from forge.workflows import Workflows
 
     async def bind_data_sources() -> None:
-        raw, _, _ = await data_recipes.normalization(paths, local_ids, registry, {})
-        assert {pin.archive_id for pin in ExactRecipe.model_validate(raw).archive_pins} == set(
-            local_ids
-        )
+        ft = Workflows.open(project_root=paths.root, testing=True, registry_id=registry)
+        raw = (await ft.normalization(local_ids)).model
+        assert isinstance(raw, ExactRecipe) and raw == exact
+        assert {pin.archive_id for pin in raw.archive_pins} == set(local_ids)
         async with connection("") as c:
             primary = await (
                 await c.execute(
@@ -349,20 +348,17 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
         assert primary is not None
         file_id, publication_id, engine_id, details = primary
         stream = details["memberships"][0]["stream_id"]
-        row = Row(
-            str(file_id),
-            "BTCUSDT",
-            "Publication",
-            "Registered",
-            {"stream": stream, "primary_files": [file_id], "engine_publication": engine_id},
-            str(publication_id),
-        )
-        draft, review, _ = await data_recipes.merge(paths, (row,), registry, {})
-        configuration = merge.Recipe.model_validate(draft)
+        draft = await ft.merging([publication_id], file_ids=[file_id])
+        configuration = draft.model
+        assert isinstance(configuration, merge.Recipe)
         assert configuration.publication_ids == [publication_id]
         assert configuration.dataset_ids == [file_id] and configuration.file_subset
-        assert stream in review
-        await data_recipes.validate_sources(paths, "merge", draft, registry)
+        selection = await ft.datasets.open(file_id=file_id)
+        assert selection.select(stream_id=stream).identity
+        assert str(engine_id) in json.dumps(
+            await ft.datasets.inspect("show", publication_id=publication_id), default=str
+        )
+        assert (await draft.validate()).status == "valid"
 
     asyncio.run(bind_data_sources())
 
@@ -782,18 +778,16 @@ def test_concurrent_registration_only(isolated: Any) -> None:
     asyncio.run(check())
 
 
-def test_tui_acquisition_normalization_requires_applicable_specification(
+def test_python_acquisition_normalization_requires_applicable_specification(
     isolated: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Acquire through the TUI and publish only after applicable evidence exists."""
+    """Acquire through Python and publish only after applicable evidence exists."""
     import gzip
     from contextlib import redirect_stdout
-    from dataclasses import replace
     from io import StringIO
 
     import httpx
     import polars as pl
-    from textual.widgets import Input, Select
 
     from forge.catalog.models import Instrument, Specification
     from forge.catalog.service import add
@@ -802,14 +796,9 @@ def test_tui_acquisition_normalization_requires_applicable_specification(
     from forge.historical.normalization.recipes import load_configuration
     from forge.orchestration.runs import inspect_run_evidence
     from forge.shared.database.connection import database_environment
-    from forge.startup.context import build_context
+    from forge.shared.presentation import runs
     from forge.tests.integration.cli.test_acquisition_execution import install_http
-    from forge.tui.actions import BY_KEY
-    from forge.tui.app import ForgeApp
-    from forge.tui.inspection import ActionMenu, Inspection
-    from forge.tui.operation_view import OperationView
-    from forge.tui.run_views import project
-    from forge.tui.screens import Confirm, Detail, Form
+    from forge.workflows import Workflows
 
     paths, connection = isolated
     dsn = db_dsn(ROOT)
@@ -882,216 +871,137 @@ scope = { kind = "instrument", identifier = "BTCUSDT" }
         )
 
     asyncio.run(seed())
-    context = replace(build_context(project_root=paths.root, testing=True), paths=paths)
+    ft = Workflows.open(project_root=paths.root, testing=True)
 
     async def interact() -> dict[str, Any]:
-        class Workspace(ForgeApp):
-            CSS_PATH = ROOT / "forge/tui/workspace.tcss"
+        archive_request = ft.acquisition(
+            exchange="bybit",
+            market="spot",
+            instruments=["BTCUSDT"],
+            streams=["trades"],
+            start=start,
+            end=end,
+        )
+        archive_request.export(acquisition_recipe)
+        assert acquisition_recipe.is_file()
+        archive = ft.load("acquisition", "fixture")
+        assert (await archive.validate()).status == "valid"
+        acquired = await archive.run()
+        assert acquired.report["file_counts"]["completed"] == 1, acquired.report
+        assert "execution_registry_warning" not in acquired.report
 
-        app = Workspace(context)
-        app.initial_area, app.initial_view = "Workflows", "Acquisition"
-        async with app.run_test(size=(145, 40)) as pilot:
-
-            async def wait_for(
-                kind: type[Form] | type[Inspection] | type[Confirm] | type[ActionMenu],
-            ) -> None:
-                async with asyncio.timeout(10):
-                    while not isinstance(app.screen, kind) or not app.screen.is_mounted:
-                        if isinstance(app.screen, Detail):
-                            pytest.fail(app.screen.value_text)
-                        await pilot.pause(0.03)
-
-            async def submit(*, name: str | None = None) -> None:
-                await wait_for(Form)
-                if name:
-                    app.screen.query_one("#field-reference", Input).value = name
-                await pilot.pause()
-                assert await pilot.click("#submit")
-                await wait_for(Confirm)
-                await pilot.pause()
-                assert await pilot.click("#confirm")
-                await pilot.pause()
-
-            async def run_action(action: str, recipe: str) -> dict[str, Any]:
-                previous = app.controller.current
-                app.open_action(BY_KEY[action], None, {"reference": recipe})
-                submitted: set[Form | Confirm] = set()
-                async with asyncio.timeout(10):
-                    while app.controller.current is previous:
-                        await pilot.pause(0.05)
-                        screen = app.screen
-                        if isinstance(screen, Detail):
-                            pytest.fail(screen.value_text)
-                        if isinstance(screen, (Form, Confirm)) and screen not in submitted:
-                            button = "#confirm" if isinstance(screen, Confirm) else "#submit"
-                            if screen.query(button) and await pilot.click(button):
-                                submitted.add(screen)
-                assert app.controller.task is not None
-                result = await asyncio.wait_for(asyncio.shield(app.controller.task), timeout=20)
-                assert result.error is None
-                await pilot.pause()
-                while app.screen is not app.root_screen:
-                    await pilot.press("escape")
-                    await pilot.pause()
-                evidence = cast(dict[str, Any], result.result)
-                assert "execution_registry_warning" not in evidence, evidence
-                return evidence
-
-            app.open_action(BY_KEY["acquisition new"])
-            await wait_for(Form)
-            await pilot.pause()
-            form = app.screen
-            assert isinstance(form, Form)
-            for key, value in {
-                "interval--start--date": "2026-11-20",
-                "interval--end--date": "2026-11-21",
-                "requests--0--scope--identifier": "BTCUSDT",
-            }.items():
-                form.query_one(f"#field-{key}", Input).value = value
-            for key, value in {
-                "exchange": "bybit",
-                "instrument_type": "spot",
-                "market_category": "spot",
-                "data_type": "trades",
-                "scope--kind": "instrument",
-            }.items():
-                cast(
-                    Select[str], form.query_one(f"#field-requests--0--{key}", Select)
-                ).value = value
-            await submit(name="fixture")
-            await wait_for(Inspection)
-            await pilot.press("escape")
-            assert acquisition_recipe.is_file()
-            assert (await run_action("acquisition validate", "fixture"))["status"] == "valid"
-            acquired = await run_action("acquisition download", "fixture")
-            assert acquired["file_counts"]["completed"] == 1, acquired
-
-            # The request and its UTC interval survive copying from the acquired
-            # recipe. A date-matched archive can still lack historical evidence.
-            await app.switch("Workflows", "Normalization")
-            app.open_action(BY_KEY["normalize new"], None, {"from_acquisition": "fixture"})
-            await submit(name="from-tui")
-            await wait_for(Inspection)
-            await pilot.press("escape")
-            candidate = paths.normalization_recipe_dir / "from-tui.toml"
-            request = load_configuration(candidate)
-            assert request == load_configuration(known_recipe)
-            assert "version" not in request.model_fields_set
-            assert "ranking_policy" not in request.model_fields_set
-            assert (await run_action("normalize validate", "from-tui"))["status"] == "valid"
-            blocked = await run_action("normalize run", "from-tui")
-            assert blocked["status"] == "blocked" and blocked["failed_stage"] == "Preparation"
-            assert blocked["prepared_job_count"] == 0
-            assert blocked["diagnostic_summary"]["matched_archive_count"] == 1
-            assert "No applicable immutable specification" in json.dumps(blocked)
-            assert "execution_id" not in blocked
-            retained = json.loads(await asyncio.to_thread(Path(blocked["report_path"]).read_bytes))
-            assert retained["failed_stage"] == "Preparation"
-            assert (
-                retained["diagnostic_summary"]["groups"][0]["category"]
-                == "missing_historical_specifications"
+        # Derive a request with the same UTC interval and leave optional fields unset.
+        candidate = paths.normalization_recipe_dir / "from-python.toml"
+        recipe = ft.parse("normalize", archive.to_toml())
+        recipe.export(candidate)
+        request = load_configuration(candidate)
+        assert request == load_configuration(known_recipe)
+        assert "ranking_policy" not in request.model_fields_set
+        loaded = ft.load("normalize", "from-python")
+        assert (await loaded.validate()).status == "valid"
+        failed = await loaded.run()
+        assert failed.status == "blocked" and failed.run_id
+        blocked = failed.report
+        assert "execution_registry_warning" not in blocked
+        assert blocked["status"] == "blocked" and blocked["failed_stage"] == "Preparation"
+        assert blocked["prepared_job_count"] == 0
+        assert blocked["diagnostic_summary"]["matched_archive_count"] == 1
+        assert "No applicable immutable specification" in json.dumps(blocked)
+        assert "execution_id" not in blocked
+        retained = json.loads(await asyncio.to_thread(Path(blocked["report_path"]).read_bytes))
+        assert retained["failed_stage"] == "Preparation"
+        assert (
+            retained["diagnostic_summary"]["groups"][0]["category"]
+            == "missing_historical_specifications"
+        )
+        report = await inspect_run_evidence(
+            paths, blocked["logical_run_id"], action="report", limit=20, editor_targets=True
+        )
+        view = runs.report(report, paths.root, "testing")
+        assert view.status == "blocked"
+        resolution = next(table for table in view.tables if table.title == "Raw archive resolution")
+        assert resolution.records[0][resolution.columns.index("Status")] == "Blocked"
+        assert Path(blocked["report_path"]) in report.report_files.values()
+        assert await ft.runs.report(failed.run_id) == report.evidence
+        cli_output = StringIO()
+        with redirect_stdout(cli_output):
+            assert await asyncio.to_thread(main, [*args, "run", "from-python", "--testing"]) == 1
+        cli_blocked = json.loads(cli_output.getvalue())
+        assert cli_blocked["status"] == "blocked"
+        assert cli_blocked["diagnostic_summary"] == blocked["diagnostic_summary"]
+        archive_id = retained["requests"][0]["matched_archives"][0]["local_id"]
+        assert acquired.archive_ids == (archive_id,)
+        await declare_specification(start, end)
+        bound = (await ft.normalization(acquired)).model
+        assert isinstance(bound, ExactRecipe)
+        assert bound.archive_pins[0].profile_id == profile.stem
+        # Explicitly exercise older recipes without profile pins or policy overrides.
+        legacy = {
+            "registry_id": str(bound.registry_id),
+            "archive_pins": [
+                {"archive_id": pin.archive_id, "selection_sha256": pin.selection_sha256}
+                for pin in bound.archive_pins
+            ],
+        }
+        ft.parse("normalize", dumps(legacy)).export(paths.normalization_recipe_dir / "exact.toml")
+        exact = load_configuration(paths.normalization_recipe_dir / "exact.toml")
+        assert isinstance(exact, ExactRecipe)
+        assert [pin.archive_id for pin in exact.archive_pins] == [archive_id]
+        assert exact.archive_pins[0].profile_id is None
+        assert "ranking_policy" not in exact.model_fields_set
+        ready = ft.load("normalize", "exact")
+        prepared = (await ready.prepare()).require_success().report
+        assert "execution_registry_warning" not in prepared
+        assert prepared["engine_ready"]
+        assert prepared["requests"][0]["selected_archives"][0]["profile"] == profile.stem
+        logs = await inspect_run_evidence(
+            paths, prepared["logical_run_id"], action="logs", limit=20, human=True
+        )
+        assert "validation-stdout.log" in logs.log_files
+        assert any(path.name == "validation-stdout.log" for path in logs.log_files.values())
+        assert "validation-stdout.log" in json.dumps(await ft.runs.logs(prepared["logical_run_id"]))
+        batch = json.loads(await asyncio.to_thread(Path(prepared["batch_path"]).read_bytes))
+        assert batch["schema_version"] == 4
+        assert batch["requested_interval"] == {
+            "start": "2026-11-20T00:00:00Z",
+            "end": "2026-11-21T00:00:00Z",
+        }
+        result = await ready.run()
+        normalized = result.require_success().report
+        assert "execution_registry_warning" not in normalized
+        assert normalized["status"] == "complete", normalized
+        assert normalized.get("disposition") != "reused"
+        (publication,) = normalized["registrations"]
+        assert publication["registration"] == "registered"
+        assert normalized["verification"] == "verified"
+        output = Path(publication["path"])
+        assert output.is_relative_to(paths.datasets_dir / "normalized")
+        rows = await asyncio.to_thread(
+            pl.read_parquet,
+            output,
+            columns=["event_timestamp_ns", "instrument_id", "symbol", "stream_id", "trade_id"],
+        )
+        assert rows.rows() == [
+            (
+                stamp * 1_000_000,
+                batch["instruments"][0]["instrument_id"],
+                "BTCUSDT",
+                "bybit.spot.spot.BTCUSDT.trades",
+                "7",
             )
-            report = await inspect_run_evidence(
-                paths, blocked["logical_run_id"], action="report", limit=20, editor_targets=True
-            )
-            view = project(report, context, "report")
-            assert cast(dict[str, object], view.sections["Summary"])["Status"] == "blocked"
-            (archive_resolution,) = cast(
-                list[dict[str, object]], view.sections["Raw archive resolution"]
-            )
-            assert archive_resolution["Status"] == "Blocked"
-            assert any(target.path == Path(blocked["report_path"]) for target in view.files)
-            cli_output = StringIO()
-            with redirect_stdout(cli_output):
-                assert await asyncio.to_thread(main, [*args, "run", "from-tui", "--testing"]) == 1
-            cli_blocked = json.loads(cli_output.getvalue())
-            assert cli_blocked["status"] == "blocked"
-            assert cli_blocked["diagnostic_summary"] == blocked["diagnostic_summary"]
-            assert app.controller.current is not None
-            assert app.controller.current.state == "blocked"
-            links = app.operation_links(app.controller.current, None, None)
-            assert {
-                "Open report",
-                "Edit recipe",
-                "Review historical specification declaration",
-            } <= links.keys()
-            app.action_operation()
-            await pilot.pause()
-            assert isinstance(app.screen, OperationView)
-            await pilot.press("escape")
-
-            archive_id = retained["requests"][0]["matched_archives"][0]["local_id"]
-            await declare_specification(start, end)
-            await app.switch("Workflows", "Normalization")
-            app.open_action(BY_KEY["normalize new"])
-            await wait_for(ActionMenu)
-            await pilot.pause()
-            assert await pilot.click("#menu-1")
-            await wait_for(Form)
-            app.screen.query_one("#field-archive_ids", Input).value = str(archive_id)
-            await pilot.pause()
-            assert await pilot.click("#submit")
-            await pilot.pause()
-            await submit(name="exact")
-            await wait_for(Inspection)
-            await pilot.press("escape")
-            exact = load_configuration(paths.normalization_recipe_dir / "exact.toml")
-            assert isinstance(exact, ExactRecipe)
-            assert [pin.archive_id for pin in exact.archive_pins] == [archive_id]
-            assert exact.archive_pins[0].profile_id is None
-            assert "ranking_policy" not in exact.model_fields_set
-            prepared = await run_action("normalize prepare", "exact")
-            assert prepared["engine_ready"]
-            assert prepared["requests"][0]["selected_archives"][0]["profile"] == profile.stem
-            logs = await inspect_run_evidence(
-                paths, prepared["logical_run_id"], action="logs", limit=20, human=True
-            )
-            log_view = project(logs, context, "logs")
-            assert "validation-stdout.log" in log_view.log_files
-            assert any(target.path.name == "validation-stdout.log" for target in log_view.files)
-            batch = json.loads(await asyncio.to_thread(Path(prepared["batch_path"]).read_bytes))
-            assert batch["schema_version"] == 4
-            assert batch["requested_interval"] == {
-                "start": "2026-11-20T00:00:00Z",
-                "end": "2026-11-21T00:00:00Z",
-            }
-            normalized = await run_action("normalize run", "exact")
-            assert normalized["status"] == "complete", normalized
-            assert normalized.get("disposition") != "reused"
-            (publication,) = normalized["registrations"]
-            assert publication["registration"] == "registered"
-            assert normalized["verification"] == "verified"
-            output = Path(publication["path"])
-            assert output.is_relative_to(paths.datasets_dir / "normalized")
-            rows = await asyncio.to_thread(
-                pl.read_parquet,
-                output,
-                columns=["event_timestamp_ns", "instrument_id", "symbol", "stream_id", "trade_id"],
-            )
-            assert rows.rows() == [
-                (
-                    stamp * 1_000_000,
-                    batch["instruments"][0]["instrument_id"],
-                    "BTCUSDT",
-                    "bybit.spot.spot.BTCUSDT.trades",
-                    "7",
-                )
-            ]
-            await app.switch("Data", "Normalized")
-            async with asyncio.timeout(5):
-                while not app.state.rows:
-                    await pilot.pause(0.05)
-            assert any("BTCUSDT" in str(row.value) for row in app.state.rows.values())
-            return normalized
+        ]
+        assert (await ft.open_dataset(result)).select(symbol="BTCUSDT").exact_rows == 1
+        assert "BTCUSDT" in json.dumps(await ft.datasets.find(exchange="bybit"), default=str)
+        return normalized
 
     with database_environment(testing=True):
-        tui_result = asyncio.run(interact())
+        python_result = asyncio.run(interact())
     assert main([*args, "validate", "exact"]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "valid"
     assert main([*args, "run", "exact", "--testing"]) == 0
     cli_result = json.loads(capsys.readouterr().out)
     assert cli_result["disposition"] == "reused"
-    assert cli_result["catalogue_dataset_ids"] == tui_result["catalogue_dataset_ids"]
+    assert cli_result["catalogue_dataset_ids"] == python_result["catalogue_dataset_ids"]
 
     outside = paths.normalization_recipe_dir / "outside.toml"
     outside.write_text(request_source.replace("11-21", "11-22").replace("11-20", "11-21"))

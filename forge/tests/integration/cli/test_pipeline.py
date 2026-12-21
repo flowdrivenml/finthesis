@@ -6,8 +6,6 @@ import io
 import json
 import os
 import shutil
-import subprocess
-import sys
 import zipfile
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -20,7 +18,6 @@ import pytest
 
 from forge.catalog.models import Instrument, Specification
 from forge.catalog.service import add
-from forge.cli.commands import pipeline as pipeline_cli
 from forge.cli.main import main
 from forge.historical.archives.models import DiscoveredArchive
 from forge.historical.archives.registry import CachedRemoteArchive, register_remote_archive
@@ -29,21 +26,22 @@ from forge.historical.engine.managed import checksum, resolve
 from forge.historical.merge import service as merge
 from forge.historical.normalization import execution as normalize
 from forge.historical.pipelines.config import load_recipe
-from forge.historical.pipelines.terminal import Window
 from forge.shared.database.connection import database_environment
 from forge.shared.database.testing import testing_connection as registry_connection
 from forge.shared.database.testing import testing_dsn as registry_dsn
 from forge.shared.http.client import open_http_client
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import build_context
-from forge.tui.actions import BY_KEY
+from forge.workflows import Progress, Workflows
 
 from .test_acquisition_execution import ImmediateLimiter, install_http
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
 
-@pytest.mark.parametrize("interface", ["cli", "cli-convert", "cli-auto", "tui", "tui-publications"])
+@pytest.mark.parametrize(
+    "interface", ["cli", "cli-convert", "cli-auto", "python", "python-publications"]
+)
 def test_prepared_stop_resume_and_new_run(
     workspace: Path,
     interface: str,
@@ -71,11 +69,16 @@ def test_prepared_stop_resume_and_new_run(
     convert = automatic or interface == "cli-convert"
     runtime_files = ["normalize.toml", "merge.toml", "pipeline.toml"]
     targets = ["normalize", "merge"]
-    if convert or interface == "tui-publications":
+    if convert or interface == "python-publications":
         runtime_files.append("convert.toml")
         targets.append("convert")
     for name in runtime_files:
-        shutil.copyfile(root.engine_config_dir / name, engine_config / name)
+        shutil.copyfile(
+            root.root
+            / "scripts/install/runtime"
+            / ("publication.toml" if name in {"merge.toml", "convert.toml"} else name),
+            engine_config / name,
+        )
     shutil.copytree(root.engine_config_dir / "normalize", engine_config / "normalize")
     bin_dir = workspace / ".bin"
     bin_dir.mkdir()
@@ -210,73 +213,8 @@ end = {end.isoformat()}
     install_http(monkeypatch, http)
     args = ["--project-root", str(workspace), "--json", "pipeline"]
 
-    fixture_worker = workspace / "fixture-worker.py"
-    if convert or interface == "tui":
-        for filename, data in archives.items():
-            (workspace / filename).write_bytes(data)
-        fixture_worker.write_text(
-            f"""import sys
-from contextlib import asynccontextmanager
-from pathlib import Path
-import httpx
-from forge.historical.archives import operation
-from forge.historical.pipelines.stage_worker import main
-original_client = operation.open_configured_http_client
-
-def http(request):
-    names = {tuple(archives)!r}
-    if prefix := request.url.params.get("prefix"):
-        return httpx.Response(200, text={listings!r}[prefix])
-    if request.url.path.endswith("/"):
-        symbol = request.url.path.rstrip("/").rsplit("/", 1)[-1]
-        available = next(name for name in names if name.startswith(symbol + "-"))
-        return httpx.Response(200, text=f'<pre><a href=../>../</a><a href="{{available}}">archive</a></pre>')
-    name = request.url.path.rsplit("/", 1)[-1]
-    assert name in names
-    data = (Path({str(workspace)!r}) / name).read_bytes()
-    return httpx.Response(200, stream=httpx.ByteStream(data))
-
-@asynccontextmanager
-async def client(settings, **options):
-    async with original_client(settings, transport=httpx.MockTransport(http)) as http_client:
-        yield http_client
-
-operation.open_configured_http_client = client
-raise SystemExit(main(Path(sys.argv[1])))
-"""
-        )
-
-    launched: list[str] = []
-
-    class ProcessTerminal:
-        name = "Fixture terminal"
-
-        async def launch(self, request: Path, *, cwd: Path, title: str) -> Window:
-            stage = title.split(" · ")[1]
-            launched.append(stage)
-            command = (
-                [str(fixture_worker)]
-                if stage == "Acquisition"
-                else ["-m", "forge.historical.pipelines.stage_worker"]
-            )
-            with (workspace / "fixture-window.log").open("ab") as logs:
-                return await asyncio.create_subprocess_exec(
-                    sys.executable,
-                    *command,
-                    str(request),
-                    cwd=cwd,
-                    stdin=subprocess.DEVNULL,
-                    stdout=logs,
-                    stderr=logs,
-                )
-
     def invoke(*command: str) -> tuple[int, dict[str, Any]]:
-        if convert and (command[0] == "resume" or "--stop-after" in command):
-            with monkeypatch.context() as launcher:
-                launcher.setattr(pipeline_cli.Ghostty, "detect", ProcessTerminal)
-                exit_code = main([*args, *command, "--stage-terminal", "window"])
-        else:
-            exit_code = main([*args, *command])
+        exit_code = main([*args, *command])
         output = capsys.readouterr()
         assert not output.err, output.err
         return exit_code, json.loads(output.out)
@@ -364,7 +302,7 @@ raise SystemExit(main(Path(sys.argv[1])))
         return result.local_archive_id
 
     unrelated = asyncio.run(register_unrelated())
-    if interface == "tui-publications":
+    if interface == "python-publications":
         reference_symbol = f"MFR{uuid4().hex[:12].upper()}USDC"
         body_reference = gzip.compress(
             f"id,timestamp,price,volume,side,rpi\n21,{stamp - 100},1.01,3,buy,0\n".encode()
@@ -404,61 +342,30 @@ raise SystemExit(main(Path(sys.argv[1])))
             )
         )
         return
-    from textual.widgets import Input, Select
+    ft = Workflows.open(project_root=workspace, testing=True)
 
-    async def interact(stop: bool) -> dict[str, Any]:
+    async def execute(stop: bool) -> dict[str, Any]:
         from forge.historical.pipelines.progress import PipelineSnapshot
-        from forge.tui.app import ForgeApp
-        from forge.tui.inspection import Inspection
 
-        app = ForgeApp(build_context(project_root=workspace, testing=True))
-        async with app.run_test(size=(105, 28)) as pilot:
-            for key in ("pipeline validate", "pipeline plan"):
-                app.open_action(BY_KEY[key])
-                await pilot.pause()
-                app.screen.query_one("#field-reference", Input).value = "tiny"
-                await pilot.click("#submit")
-                async with asyncio.timeout(20):
-                    while not isinstance(app.screen, Inspection):
-                        await pilot.pause(0.03)
-                operation = app.controller.current
-                assert operation and operation.title == key and operation.error is None
-                await pilot.press("escape")
-            app.open_action(BY_KEY["pipeline run"])
-            await pilot.pause()
-            app.screen.query_one("#field-reference", Input).value = "tiny"
-            cast(Select[str], app.screen.query_one("#field-stage_terminal")).value = "window"
-            if stop:
-                cast(
-                    Select[str], app.screen.query_one("#field-stop_after")
-                ).value = "normalize.prepare"
-            await pilot.click("#submit")
-            await pilot.pause()
-            await pilot.click("#confirm")
-            async with asyncio.timeout(25):
-                while not app.controller.current or app.controller.current.title != "pipeline run":
-                    await pilot.pause(0.03)
-            assert app.controller.task is not None
-            from forge.tui.operation_view import OperationView
+        events: list[Progress] = []
+        request = ft.load("pipeline", "tiny")
+        assert (await request.validate()).status == "valid"
+        preview = await request.plan()
+        assert preview.status == "planned"
+        assert json.loads(json.dumps(preview.report["recipe"], default=str)) == plan["recipe"]
+        operation = await request.run(
+            progress=events.append, stop_after="normalize.prepare" if stop else None
+        )
+        assert any(isinstance(event.snapshot, PipelineSnapshot) for event in events)
+        assert events[-1].run_id == operation.run_id
+        if not stop:
+            operation.require_success()
+            assert operation.publication_ids and operation.file_ids
+            assert (await ft.open_dataset(operation)).select(symbol=symbol).exact_rows == 2
+        return operation.report
 
-            await pilot.pause()
-            if isinstance(app.screen, OperationView):
-                await pilot.click("#op-back")
-            await app.switch("Data", "Raw")
-            assert app.area == "Data" and app.screen is app.root_screen
-            operation = await asyncio.wait_for(asyncio.shield(app.controller.task), timeout=30)
-            assert not operation.error, operation.error
-            assert isinstance(operation.snapshot(), PipelineSnapshot)
-            await pilot.press("ctrl+o")
-            await pilot.pause()
-            assert app.screen is not app.root_screen
-            return cast(dict[str, Any], operation.result)
-
-    if interface == "tui":
-        with monkeypatch.context() as launcher:
-            launcher.setattr(pipeline_cli.Ghostty, "detect", ProcessTerminal)
-            stopped, code = asyncio.run(interact(stop=True)), 0
-        assert "Acquisition" in launched
+    if interface == "python":
+        stopped, code = asyncio.run(execute(True)), 0
     else:
         code, stopped = invoke("run", "tiny", "--testing", "--stop-after", "normalize.prepare")
     assert code == 0, stopped.get("error")
@@ -532,7 +439,14 @@ raise SystemExit(main(Path(sys.argv[1])))
     assert merge_pending["stages"]["normalize"]["execution_intent"] == normalization_intent
     assert merge_pending["stages"]["merge"]["result"]["verification"] == "verified"
     merge_intent = merge_pending["stages"]["merge"]["execution_intent"]
-    code, finished = invoke("resume", run_id, "--testing")
+    if interface == "python":
+        retained = asyncio.run(ft.resume(run_id))
+        assert retained.run_id == run_id
+        finished, code = retained.require_success().report, 0
+        assert asyncio.run(ft.runs.list(operation="pipeline"))[0].status == "completed"
+        assert asyncio.run(ft.runs.report(run_id))
+    else:
+        code, finished = invoke("resume", run_id, "--testing")
     assert code == 0, finished.get("error")
     assert finished["state"] == "complete"
     assert snapshot.read_bytes() == original_recipe and not recipe.exists()
@@ -632,10 +546,8 @@ raise SystemExit(main(Path(sys.argv[1])))
                     assert standalone_job.conversion == pipeline_job.conversion
             code, reused = standalone("run", standalone_report["job_path"], "--testing")
             assert code == 0 and reused["disposition"] == "reused", reused
-        assert launched == ["Acquisition", "Normalization", "Merge", "Conversion"]
         code, resumed = invoke("resume", run_id, "--testing")
         assert code == 0 and resumed["state"] == "complete"
-        assert launched == ["Acquisition", "Normalization", "Merge", "Conversion"]
 
         async def indexed_output() -> None:
             from forge.orchestration.registry import show_index
@@ -664,12 +576,10 @@ raise SystemExit(main(Path(sys.argv[1])))
                 return str(record[0])
 
         assert asyncio.run(parent_identity()) == run_id
-        output = (workspace / "fixture-window.log").read_text()
-        assert "FinThesis · Normalization" in output and "FinThesis · Conversion" in output
-        assert "Forge is checking and recording the output" in output
-
     recipe.write_bytes(original_recipe)
-    shutil.copyfile(root.engine_config_dir / "normalize.toml", engine_config / "normalize.toml")
+    shutil.copyfile(
+        root.root / "scripts/install/runtime/normalize.toml", engine_config / "normalize.toml"
+    )
     with monkeypatch.context() as fixture:
 
         def unexpected_execution(*_args: object, **_kwargs: object) -> None:
@@ -677,9 +587,8 @@ raise SystemExit(main(Path(sys.argv[1])))
 
         fixture.setattr(normalize, "supervise", unexpected_execution)
         fixture.setattr(merge, "supervise", unexpected_execution)
-        if interface == "tui":
-            fixture.setattr(pipeline_cli.Ghostty, "detect", ProcessTerminal)
-            second, code = asyncio.run(interact(stop=False)), 0
+        if interface == "python":
+            second, code = asyncio.run(execute(False)), 0
         else:
             code, second = invoke("run", "tiny", "--testing")
     assert code == 0, second.get("error")
@@ -695,7 +604,9 @@ raise SystemExit(main(Path(sys.argv[1])))
             second_conversion["jobs"][0]["work_key"]
             == stages["convert"]["result"]["jobs"][0]["work_key"]
         )
-    assert sum(path.endswith(name) for path in calls) == (0 if convert or interface == "tui" else 1)
+    assert sorted(Path(path).name for path in calls if Path(path).name in archives) == sorted(
+        archives
+    )
 
     if interface == "cli":
         original = Path(normalization_intent).with_name("submitted-batch.json")
@@ -752,479 +663,121 @@ async def interact_publications(
     reference_symbol: str,
     market_symbol: str,
 ) -> None:
-    """Drive registered inputs through the actual Textual handlers and Engines."""
-    from textual.widgets import Checkbox, DataTable, Input, Select
+    """Run exact standalone operations and compare retained evidence with SQLite."""
+    from forge.datasets import deduplication, explicit_delete
+    from forge.historical.engine.pipeline_runtime import PipelineConfiguration
 
-    from forge.tui.app import ForgeApp
-    from forge.tui.controller import document
-    from forge.tui.inspection import ActionMenu, Inspection
-    from forge.tui.presentation import Results
-    from forge.tui.screens import Confirm, Detail, Form, StreamOrder
+    paths = build_context(project_root=workspace, testing=True).paths
+    config = PipelineConfiguration(paths)
+    baseline = config.snapshot()
+    setting = "normalize.resources.workers"
+    config.apply(
+        config.propose(baseline, config.patch(baseline.data, setting, "1")), acknowledge_risk=True
+    )
+    field = next(item for item in config.fields(config.snapshot()) if item["path"] == setting)
+    assert field["configured"] == field["effective"] == 1
 
-    app = ForgeApp(build_context(project_root=workspace, testing=True))
-    app.initial_area, app.initial_view = "Data", "Raw"
+    ft = Workflows.open(project_root=workspace, testing=True)
+    instruments = await ft.instruments(exchange="bybit", market="spot", search=market_symbol)
+    assert instruments[0].symbol == market_symbol
+    selected = ft.acquisition(
+        exchange="bybit",
+        market="spot",
+        instruments=[market_symbol],
+        streams=["trades"],
+        start="2026-07-09",
+        end="2026-07-10",
+    )
+    assert (await selected.validate()).status == "valid"
+    assert (await selected.plan()).report
 
-    async with app.run_test(size=(145, 40)) as pilot:
+    exact = await ft.normalization(archive_ids)
+    assert (await exact.validate()).status == "valid"
+    prepared = await exact.prepare()
+    assert prepared.report["engine_ready"]
+    assert set(pin[0] for pin in prepared.report["exact_raw_inputs"].values()) == set(archive_ids)
+    normalized = (await ft.execute("normalize", prepared)).require_success()
+    assert all(job["registration"] == "registered" for job in normalized.report["registrations"])
+    assert len(normalized.file_ids) == 2
 
-        async def until(predicate: Any) -> None:
-            async with asyncio.timeout(20):
-                while not predicate():
-                    if isinstance(app.screen, Detail):
-                        pytest.fail(app.screen.value_text)
-                    await pilot.pause(0.05)
-
-        async def choose(label: str) -> None:
-            await pilot.press("f2")
-            await until(lambda: isinstance(app.screen, ActionMenu))
-            menu = app.screen
-            assert isinstance(menu, ActionMenu)
-            await pilot.click(f"#menu-{menu.actions.index(label)}")
-            await pilot.pause()
-
-        async def submit(*, confirm: bool = False, **fields: str) -> None:
-            await until(lambda: isinstance(app.screen, Form) and bool(app.screen.baseline))
-            form = app.screen
-            assert isinstance(form, Form)
-            for key, value in fields.items():
-                form.query_one(f"#field-{key}", Input).value = value
-            await pilot.pause()
-            assert await pilot.click("#submit")
-            await pilot.pause()
-            if confirm:
-                assert not isinstance(app.screen, Form) or not app.screen.issues, (
-                    app.screen.spec.key,
-                    app.screen.issues,
+    async def publication_for(file_id: int) -> int:
+        async with registry_connection(registry_dsn(workspace)) as connection:
+            row = await (
+                await connection.execute(
+                    "SELECT publication_id FROM historical_datasets WHERE id=?", (file_id,)
                 )
-                await until(lambda: isinstance(app.screen, (Confirm, StreamOrder)))
-                if isinstance(app.screen, StreamOrder):
-                    await pilot.click("#order-use")
-                    await until(lambda: isinstance(app.screen, Confirm))
-                await pilot.click("#confirm")
-                await pilot.pause()
+            ).fetchone()
+            assert row
+            return int(row[0])
 
-        async def result(key: str) -> dict[str, Any]:
-            await until(
-                lambda: app.controller.current is not None and app.controller.current.title == key
-            )
-            assert app.controller.task is not None
-            operation = await asyncio.wait_for(asyncio.shield(app.controller.task), timeout=45)
-            assert not operation.error, operation.error
-            value = cast(dict[str, Any], operation.result)
-            assert value.get("status") in {"prepared", "complete", "valid", "generated"}, value
-            return value
+    assert set(normalized.publication_ids) == {
+        await publication_for(identity) for identity in normalized.file_ids
+    }
+    reviewed = await ft.merging(normalized)
+    validated = (await reviewed.validate()).report
+    assert set(validated["recipe"]["publication_ids"]) == set(normalized.publication_ids)
+    assert set(validated["recipe"]["dataset_ids"]) == set(normalized.file_ids)
+    merged = (await ft.execute("merge", await reviewed.prepare())).require_success()
+    assert (
+        merged.report["verification"] == "verified"
+        and merged.report["registration"] == "registered"
+    )
+    assert merged.publication_ids == (await publication_for(merged.file_ids[0]),)
+    assert await ft.datasets.inspect("partitions", publication_id=merged.publication_ids[0])
+    assert (await ft.datasets.inspect("head", file_id=merged.file_ids[0]))["rows"]
+    assert (await ft.datasets.inspect("lineage", file_id=merged.file_ids[0]))["parents"]
 
-        async def open_inventory(view: str, identity: str) -> None:
-            while app.screen != app.root_screen:
-                await pilot.press("escape")
-                await pilot.pause()
-            await app.switch("Data", view)
-            app.state.filter = identity
-            app.request_query()
-            await until(lambda: any(row.reference == identity for row in app.state.rows.values()))
-            index = next(
-                index
-                for index, row in enumerate(app.state.rows.values())
-                if row.reference == identity
-            )
-            table = app.query_one("#results", Results)
-            table.move_cursor(row=index)
-            table.focus()
-            await pilot.press("enter")
-            await until(lambda: isinstance(app.screen, Inspection))
+    async def convert_publication(
+        target: str, external_id: int | None = None, picked: str | None = None
+    ) -> dict[str, Any]:
+        request = await ft.conversion(
+            merged,
+            target=target,
+            max_staleness_ns=60000000000,
+            reference_stream_ids=[picked] if picked else None,
+            reference_publication_id=external_id,
+        )
+        assert (await request.validate()).status == "valid"
+        prepared = await request.prepare()
+        assert prepared.report["compatibility"] == "validated", prepared.report.get(
+            "compatibility_blockers"
+        )
+        if external_id:
+            reference = prepared.report["jobs"][0]["references"][0]
+            assert reference["provider"] == "external" and reference["stream_id"] == picked
+            assert reference["merge_registry_publication_id"] == external_id
+        converted = (await ft.execute("convert", prepared)).require_success()
+        job: dict[str, Any] = converted.report["jobs"][0]
+        assert job["execution"] == "complete"
+        assert job["verification"] == "verified" and job["indexing"] == "complete"
+        assert job["registration"] == "not_available"
+        assert converted.output_refs == (job["work_key"],)
+        assert (await ft.open_dataset(converted)).streams_by_key
+        return job
 
-        from forge.tui.configuration_screen import ConfigurationEditor, FieldEditor
-
-        await app.switch("Configs", "Pipeline")
-        editor = app.query_one(ConfigurationEditor)
-        await until(lambda: bool(editor.visible_fields))
-        editor.query_one("#configuration-search", Input).value = "normalize.resources.workers"
-        await until(lambda: len(editor.visible_fields) == 1)
-        editor.query_one("#configuration-fields", DataTable).focus()
-        await pilot.press("enter")
-        await until(lambda: isinstance(app.screen, FieldEditor))
-        app.screen.query_one("#setting-input", Input).value = "1"
-        await pilot.click("#setting-update")
-        await until(lambda: editor.dirty and not editor.editing)
-        await pilot.click("#apply")
-        await until(lambda: isinstance(app.screen, Confirm))
-        await pilot.click("#confirm")
-        await until(
-            lambda: (
-                not editor.dirty
-                and not editor.loading
-                and any(
-                    field["path"] == "normalize.resources.workers"
-                    and field["configured"] == field["effective"] == 1
-                    for _, field in editor.visible_fields.values()
-                )
-            )
+    identity = await convert_publication("USDT")
+    manifest = json.loads(
+        await asyncio.to_thread(Path(identity["publication"]["manifest"]).read_bytes)
+    )
+    assert manifest["statistics"]["identity"] >= 2
+    reference = await ft.merge(await ft.normalize([reference_archive]))
+    stream = (await ft.open_dataset(reference)).select(symbol=reference_symbol)
+    assert stream.identity
+    external = await convert_publication(
+        "USDC", reference.publication_ids[0], str(stream.identity["stream_id"])
+    )
+    source = Path(external["publication"]["manifest"])
+    manifest = json.loads(await asyncio.to_thread(source.read_bytes))
+    assert manifest["statistics"]["converted"] >= 2
+    with database_environment(testing=True):
+        preview = await explicit_delete.preview(
+            paths, [], [external["work_key"]], [], cascade=False
         )
-
-        # Market handoff uses a real catalogue instrument. Acquisition Plan is the cached preflight.
-        await app.switch("Markets", "Instruments")
-        app.state.filter = market_symbol
-        app.request_query()
-        await until(lambda: any(row.name == market_symbol for row in app.state.rows.values()))
-        market = next(row for row in app.state.rows.values() if row.name == market_symbol)
-        table = app.query_one("#results", Results)
-        table.move_cursor(row=list(app.state.rows).index(market.id))
-        table.focus()
-        from forge.historical.archives.templates import ACQUISITION_TEMPLATE
-
-        directory = app.context.paths.acquisition_config_dir
-        directory.mkdir(parents=True, exist_ok=True)
-        (directory / "market-selected.toml").write_text(
-            ACQUISITION_TEMPLATE.replace("BTCUSDT", market_symbol)
-            .replace('"perpetual"', '"spot"')
-            .replace('"linear"', '"spot"')
-            .replace("2026-09-01", "2026-07-09")
-            .replace("2026-09-02", "2026-07-10")
+        await asyncio.to_thread(deduplication.save_preview, paths, preview)
+        assert await asyncio.to_thread(source.is_file)
+        plan = await asyncio.to_thread(
+            deduplication.load_preview, paths, Path(str(preview["report_path"]))
         )
-        await app.switch("Workflows", "Acquisition")
-        await until(lambda: "market-selected" in app.state.rows)
-        app.query_one("#results", Results).focus()
-        await pilot.press("enter")
-        await until(lambda: isinstance(app.screen, Inspection))
-        await choose("Validate")
-        await result("acquisition validate")
-        await pilot.press("escape")
-        await choose("Plan")
-        await submit()
-        await until(
-            lambda: (
-                app.controller.current is not None
-                and app.controller.current.title == "acquisition plan"
-            )
-        )
-        assert app.controller.task is not None
-        acquisition = await asyncio.shield(app.controller.task)
-        assert acquisition.error is None
-        await until(lambda: isinstance(app.screen, Inspection))
-        await pilot.press("escape")
-        await pilot.press("escape")
-        await app.switch("Data", "Raw")
-
-        def selected_windows() -> dict[str, int]:
-            return {
-                reference: index
-                for index, row in enumerate(app.state.rows.values())
-                for reference in cast(dict[str, Any], row.value)["archives"]
-            }
-
-        await until(
-            lambda: all(f"local:{archive}" in selected_windows() for archive in archive_ids)
-        )
-        table = app.query_one("#results", Results)
-        for index in dict.fromkeys(
-            selected_windows()[f"local:{archive}"] for archive in archive_ids
-        ):
-            table.move_cursor(row=index)
-            table.focus()
-            await pilot.press("space")
-        await app.switch("Workflows", "Normalization")
-        await pilot.pause()
-        assert await pilot.click("#recipe-new")
-        await until(lambda: isinstance(app.screen, ActionMenu))
-        await pilot.click("#menu-1")
-        await submit(archive_ids=",".join(map(str, archive_ids)))
-        await until(lambda: isinstance(app.screen, Form) and bool(app.screen.baseline))
-        form = app.screen
-        assert isinstance(form, Form)
-        for field in form.spec.fields:
-            if field.kind == "choice":
-                cast(Select[str], form.query_one(f"#field-{field.key}")).value = field.choices[1]
-        await submit(confirm=True, reference="exact-archive")
-        await until(lambda: isinstance(app.screen, Inspection))
-        await choose("Validate")
-        assert (await result("normalize validate"))["status"] == "valid"
-        await pilot.press("escape")
-        await choose("Prepare")
-        await submit(confirm=True)
-        prepared = await result("normalize prepare")
-        assert prepared["engine_ready"]
-        assert set(pin[0] for pin in prepared["exact_raw_inputs"].values()) == set(archive_ids)
-        await pilot.press("escape")
-        app.open_action(BY_KEY["normalize run"], None, {"reference": prepared["batch_path"]})
-        await submit(confirm=True)
-        normalized = await result("normalize run")
-        registered_files = [job["catalogue_dataset_id"] for job in normalized["registrations"]]
-        assert len(registered_files) == 2
-        assert all(job["registration"] == "registered" for job in normalized["registrations"])
-
-        async def publication_for(file_id: Any) -> str:
-            async with registry_connection(registry_dsn(workspace)) as connection:
-                row = await (
-                    await connection.execute(
-                        "SELECT publication_id FROM historical_datasets WHERE id=?", (file_id,)
-                    )
-                ).fetchone()
-            assert row is not None
-            return str(row[0])
-
-        normal_ids = [await publication_for(file_id) for file_id in registered_files]
-        await open_inventory("Normalized", normal_ids[0])
-        await pilot.press("escape")
-        table = app.query_one("#results", Results)
-        for identity in normal_ids:
-            app.query_one("#filter", Input).value = identity
-            await until(
-                lambda expected=identity: any(
-                    row.reference == expected for row in app.state.rows.values()
-                )
-            )
-            table.move_cursor(
-                row=next(
-                    index
-                    for index, row in enumerate(app.state.rows.values())
-                    if row.reference == identity
-                )
-            )
-            table.focus()
-            await pilot.press("space")
-        await app.switch("Workflows", "Merge")
-        await pilot.click("#recipe-new")
-        await until(lambda: isinstance(app.screen, ActionMenu))
-        await pilot.click("#menu-0")
-        await submit(
-            confirm=True, reference="exact-publication", publication_ids=",".join(normal_ids)
-        )
-        await until(
-            lambda: isinstance(app.screen, Inspection) and app.screen.heading == "Recipe saved"
-        )
-        await choose("Validate")
-        validated = await result("merge validate")
-        assert validated["recipe"]["publication_ids"] == [int(identity) for identity in normal_ids]
-        assert validated["recipe"]["dataset_ids"] == registered_files
-        await pilot.press("escape")
-        await choose("Prepare")
-        await submit(confirm=True)
-        prepared_merge = await result("merge prepare")
-        await pilot.press("escape")
-        app.open_action(BY_KEY["merge run"], None, {"reference": prepared_merge["job_path"]})
-        await submit(confirm=True)
-        merged = await result("merge run")
-        assert merged["verification"] == "verified" and merged["registration"] == "registered"
-        merge_id = await publication_for(next(iter(merged["catalogue_dataset_ids"].values())))
-
-        await open_inventory("Merged", merge_id)
-        assert isinstance(app.screen, Inspection)
-        await pilot.click(f"#section-{tuple(app.screen.sections).index('Files')}")
-        table = cast(DataTable[object], app.screen.query_one(DataTable))
-        table.focus()
-        await pilot.press("enter")
-        await until(
-            lambda: (
-                isinstance(app.screen, Inspection) and app.screen.heading.startswith("Primary file")
-            )
-        )
-        await choose("Copy primary-file ID")
-        await until(lambda: isinstance(app.screen, Detail))
-        await pilot.press("ctrl+y")
-        assert app.clipboard == str(next(iter(merged["catalogue_dataset_ids"].values())))
-        await pilot.press("escape")
-        await choose("Physical partitions")
-        await until(
-            lambda: (
-                isinstance(app.screen, Inspection) and app.screen.heading == "Physical partitions"
-            )
-        )
-        app.screen.query_one(DataTable).focus()
-        await pilot.press("enter")
-        await until(
-            lambda: isinstance(app.screen, Inspection) and "Query preview…" in app.screen.links
-        )
-        await choose("Query preview…")
-        await submit()
-        await until(
-            lambda: isinstance(app.screen, Inspection) and app.screen.heading == "datasets head"
-        )
-        assert app.screen.items or document(app.screen.evidence).get("rows")
-        for _ in range(3):
-            await pilot.press("escape")
-            await pilot.pause()
-        assert isinstance(app.screen, Inspection) and app.screen.heading.startswith("Primary file")
-        await choose("File lineage")
-        await submit()
-        await until(
-            lambda: isinstance(app.screen, Inspection) and app.screen.heading == "datasets lineage"
-        )
-        assert document(app.screen.evidence).get("parents")
-        await pilot.press("escape")
-
-        async def convert_publication(
-            name: str, quote: str, external_id: str = ""
-        ) -> dict[str, Any]:
-            while app.screen != app.root_screen:
-                await pilot.press("escape")
-                await pilot.pause()
-            await app.switch("Workflows", "Conversion")
-            app.open_action(
-                BY_KEY["convert new"], None, {"route": "publication", "source": merge_id}
-            )
-            await submit(reference=name, quote=quote)
-            await until(
-                lambda: isinstance(app.screen, Form) and app.screen.spec.key == "New · Convert"
-            )
-            await submit(confirm=True)
-            await until(lambda: isinstance(app.screen, Inspection))
-            picked: str | None = None
-            if external_id:
-                await choose("Browse external trade references…")
-                await submit(search=reference_symbol)
-                await until(
-                    lambda: (
-                        isinstance(app.screen, Form)
-                        and app.screen.preset.get("search") == reference_symbol
-                    )
-                )
-                form = app.screen
-                assert isinstance(form, Form)
-                options = next(
-                    field.choices for field in form.spec.fields if field.key == "publication"
-                )
-                option = next(
-                    entry for entry in options if entry.startswith(f"Registry {external_id} ·")
-                )
-                cast(Select[str], form.query_one("#field-publication")).value = option
-                await submit()
-                await until(
-                    lambda: (
-                        isinstance(app.screen, Form)
-                        and app.screen.spec.key.startswith("Trade streams")
-                    )
-                )
-                form = app.screen
-                assert isinstance(form, Form)
-                picked = form.spec.fields[0].label
-                form.query_one("#field-stream-0", Checkbox).value = True
-                await submit()
-                await until(
-                    lambda: (
-                        isinstance(app.screen, Form)
-                        and "Edit conversion policy" in app.screen.spec.key
-                    )
-                )
-                options_form = app.screen
-                assert isinstance(options_form, Form)
-                assert options_form.preset["reference_mode"] == "manual"
-                assert options_form.preset["reference_publication_id"] == int(external_id)
-                assert options_form.preset["reference_stream_ids"] == picked
-                await submit(confirm=True)
-                await until(
-                    lambda: (
-                        isinstance(app.screen, Inspection)
-                        and app.screen.heading == "Conversion recipe updated"
-                    )
-                )
-            await choose("Validate")
-            await result("convert validate")
-            await pilot.press("escape")
-            await choose("Prepare")
-            await submit(confirm=True)
-            prepared = await result("convert prepare")
-            assert prepared["compatibility"] == "validated", prepared.get("compatibility_blockers")
-            if external_id:
-                reference = prepared["jobs"][0]["references"][0]
-                assert reference["provider"] == "external"
-                assert reference["stream_id"] == picked
-                assert reference["merge_registry_publication_id"] == int(external_id)
-            await pilot.press("escape")
-            app.open_action(BY_KEY["convert run"], None, {"reference": prepared["job_path"]})
-            await submit(confirm=True)
-            converted = await result("convert run")
-            output = converted["jobs"][0]
-            assert output["execution"] == "complete"
-            assert output["verification"] == "verified" and output["indexing"] == "complete"
-            assert output["registration"] == "not_available"
-            return output
-
-        identity = await convert_publication("identity-conversion", "USDT")
-        manifest = json.loads(
-            await asyncio.to_thread(Path(identity["publication"]["manifest"]).read_bytes)
-        )
-        assert manifest["statistics"]["identity"] >= 2
-        await open_inventory("Converted", identity["work_key"])
-        assert isinstance(app.screen, Inspection)
-        assert document(app.screen.sections["Summary"])["indexing"] == "complete"
-        await choose("Open producing run")
-        await until(lambda: isinstance(app.screen, Inspection))
-        assert app.screen.heading == (
-            f"Conversion Report · {Path(identity['result_path']).parent.name}"
-        )
-        await choose(f"Open conversion output {identity['work_key']}")
-        await until(
-            lambda: (
-                isinstance(app.screen, Inspection)
-                and app.screen.heading == f"Conversion output {identity['work_key']}"
-            )
-        )
-        assert document(app.screen.sections["Summary"])["verification"] == "verified"
-
-        from forge.historical.normalization.batch import inspect_exact_archives, prepare_batch
-        from forge.historical.normalization.config import ExactRecipe
-
-        paths = app.context.paths
-        with database_environment(testing=True):
-            registry, archives = await inspect_exact_archives(paths, (reference_archive,))
-            reference_recipe = ExactRecipe.model_validate(
-                {
-                    "registry_id": registry,
-                    "archive_pins": [
-                        {
-                            "archive_id": reference_archive,
-                            "selection_sha256": archives[0]["selection_sha256"],
-                        }
-                    ],
-                }
-            )
-            prepared_ref = await prepare_batch(paths, reference_recipe, supervised_validation=True)
-            assert prepared_ref["engine_ready"], prepared_ref
-            reference_result = await normalize.execute_async(
-                paths, Path(str(prepared_ref["batch_path"]))
-            )
-            reference_file = reference_result["registrations"][0]["catalogue_dataset_id"]
-            reference_normal_id = await publication_for(reference_file)
-            merge_recipe, _ = await merge.publication_recipe(paths, [int(reference_normal_id)])
-            ref_prepared_merge = await merge.prepare_async(
-                paths, merge_recipe, "external-reference"
-            )
-            reference_merged = await merge.execute_async(
-                paths, Path(ref_prepared_merge["job_path"])
-            )
-            assert reference_merged["registration"] == "registered"
-        external_id = await publication_for(
-            next(iter(reference_merged["catalogue_dataset_ids"].values()))
-        )
-        external = await convert_publication("external-conversion", "USDC", external_id)
-        manifest = json.loads(
-            await asyncio.to_thread(Path(external["publication"]["manifest"]).read_bytes)
-        )
-        assert manifest["statistics"]["converted"] >= 2
-        await open_inventory("Converted", external["work_key"])
-        assert isinstance(app.screen, Inspection)
-        assert document(app.screen.sections["Summary"])["target_quote"] == "USDC"
-        await choose("Preview output deletion…")
-        await until(
-            lambda: (
-                isinstance(app.screen, Inspection)
-                and app.screen.heading == "Testing publication deletion plan"
-            )
-        )
-        await choose("Apply reviewed deletion…")
-        await until(lambda: isinstance(app.screen, Confirm))
-        await pilot.press("escape")
-        assert await asyncio.to_thread(Path(external["publication"]["manifest"]).is_file)
-        await choose("Apply reviewed deletion…")
-        await until(lambda: isinstance(app.screen, Confirm))
-        await pilot.click("#confirm")
-        await until(
-            lambda: (
-                app.controller.current is not None
-                and app.controller.current.title == "datasets delete"
-            )
-        )
-        assert app.controller.task is not None
-        deletion = await asyncio.shield(app.controller.task)
-        assert deletion.error is None
-        assert document(deletion.result)["removed_conversion_refs"] == [external["work_key"]]
-        assert not await asyncio.to_thread(Path(external["publication"]["manifest"]).exists)
+        deleted = await explicit_delete.apply(paths, plan)
+        assert deleted["removed_conversion_refs"] == [external["work_key"]]
+        assert not await asyncio.to_thread(source.exists)
