@@ -1,0 +1,220 @@
+.explorer {
+  display: grid;
+  grid-template-columns: var(--rail) 20px minmax(0, 1fr);
+  align-items: start;
+}
+.inventory {
+  max-height: 62vh;
+  overflow: auto;
+}
+.inventory button {
+  display: grid;
+  gap: 3px;
+  justify-content: stretch;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  background: transparent;
+  padding: 12px 16px;
+}
+.inventory button[aria-pressed="true"] {
+  box-shadow: inset 3px 0 var(--gold);
+  background: var(--accent);
+}
+.inventory span {
+  font-weight: 450;
+  font-size: 13px;
+  color: var(--muted);
+}
+.inventory strong {
+  font-family: var(--mono);
+}
+.resizer {
+  cursor: col-resize;
+  touch-action: none;
+  align-self: stretch;
+}
+.resizer:hover {
+  background: linear-gradient(
+    90deg,
+    transparent 45%,
+    var(--line) 45% 55%,
+    transparent 55%
+  );
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 15px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tabs button[aria-pressed="true"] {
+  color: var(--gold);
+  box-shadow: inset 0 -2px var(--gold);
+}
+.subject {
+  font: 500 27px var(--serif);
+  letter-spacing: -0.02em;
+}
+.coverage {
+  background: var(--field);
+}
+.plot {
+  width: 100%;
+  margin: 8px 0;
+}
+.coverage details {
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+}
+.coverage form,
+.filter-fields {
+  align-items: end;
+}
+.coverage label,
+.inspector label,
+.filter-fields label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  min-width: 0;
+}
+.coverage label:not(:first-child) {
+  flex: 1 1 190px;
+}
+.coverage label input {
+  font: 12px var(--mono);
+  padding: 6px;
+}
+.filter-fields:not([hidden]) {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+.filter-fields label {
+  text-transform: capitalize;
+  flex: 1 1 155px;
+}
+.brush {
+  position: relative;
+  height: 22px;
+  margin-bottom: 8px;
+}
+.brush input {
+  position: absolute;
+  width: 100%;
+  height: 4px;
+  min-height: 0;
+  top: 8px;
+  pointer-events: none;
+  appearance: none;
+  border: 0;
+  background: var(--line);
+  padding: 0;
+}
+.brush input::-webkit-slider-thumb {
+  pointer-events: all;
+  appearance: none;
+  width: 13px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--gold);
+  cursor: ew-resize;
+}
+.brush input::-moz-range-thumb {
+  pointer-events: all;
+  width: 13px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--gold);
+  cursor: ew-resize;
+}
+.preview {
+  max-height: 400px;
+  background: var(--field);
+}
+.preview td,
+.preview th {
+  text-align: right;
+  white-space: nowrap;
+}
+.preview pre {
+  width: 290px;
+  white-space: pre-wrap;
+  text-align: left;
+}
+.inspector {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 21;
+  padding: 22px;
+  width: min(470px, 100%);
+  background: var(--side);
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.inspector form {
+  margin-top: 8px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 28%) minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--muted);
+}
+.lineage {
+  height: 320px;
+  background: var(--field);
+  --xy-node-background: var(--panel);
+  --xy-node-color: var(--text);
+  --xy-node-border: 1px solid var(--cyan);
+}
+@media (max-width: 980px) {
+  .explorer {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .resizer {
+    display: none;
+  }
+  .inventory {
+    display: flex;
+    overflow: auto;
+  }
+  .inventory button {
+    min-width: 200px;
+    max-width: 235px;
+  }
+  .explorer aside > .pad {
+    padding: 9px 14px;
+  }
+  .tabs button {
+    padding: 9px;
+  }
+  .inventory button[aria-pressed="true"] {
+    box-shadow: inset 0 2px var(--gold);
+  }
+}
