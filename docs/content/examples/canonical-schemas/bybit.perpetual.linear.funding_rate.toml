@@ -1,0 +1,31 @@
+# Provider A: CSV with a header row and Bybit field names.
+schema_version = 2
+kind = "canonical_profile"
+id = "bybit.perpetual.linear.funding_rate"
+format_code = "bybit-funding-rate-v1"
+exchange = "bybit"
+instrument_type = "perpetual"
+market_category = "linear"
+
+[source]
+container = "plain"
+format = "csv"
+header = true
+ordering = "chronological"
+
+[normalization]
+target = "custom"
+canonical_schema = "funding_rate@1"
+timestamp_encoding = "milliseconds"
+null_values = ["", "NULL"]
+trim = true
+
+[normalization.mapping]
+event_timestamp_ns = "fundingTime"
+funding_rate = "fundingRate"
+mark_price = "markPrice"
+index_price = "indexPrice"
+
+[normalization.mapping.next_funding_timestamp_ns]
+source = "nextFundingTime"
+encoding = "milliseconds"

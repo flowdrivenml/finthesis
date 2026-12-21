@@ -1,0 +1,33 @@
+# Positional CSV columns without a header row; the quantity unit is a
+# constant because this provider always reports contracts.
+schema_version = 2
+kind = "canonical_profile"
+id = "bybit.perpetual.linear.open_interest"
+format_code = "bybit-open-interest-v1"
+exchange = "bybit"
+instrument_type = "perpetual"
+market_category = "linear"
+
+[source]
+container = "plain"
+format = "csv"
+header = false
+delimiter = ","
+ordering = "chronological"
+
+[normalization]
+target = "custom"
+canonical_schema = "open_interest@1"
+timestamp_encoding = "milliseconds"
+null_values = [""]
+trim = true
+
+[normalization.mapping]
+event_timestamp_ns = { position = 0 }
+open_interest = { position = 1 }
+
+[normalization.mapping.open_interest_value]
+position = 2
+
+[normalization.mapping.quantity_unit]
+constant = "contracts"

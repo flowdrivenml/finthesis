@@ -1,0 +1,35 @@
+# JSONL liquidations: side values are translated, quantities use an exact
+# decimal multiplier and the native identifier is optional.
+schema_version = 2
+kind = "canonical_profile"
+id = "bybit.perpetual.linear.liquidation"
+format_code = "bybit-liquidation-v1"
+exchange = "bybit"
+instrument_type = "perpetual"
+market_category = "linear"
+
+[source]
+container = "plain"
+format = "jsonl"
+ordering = "chronological"
+
+[normalization]
+target = "custom"
+canonical_schema = "liquidation@1"
+timestamp_encoding = "milliseconds"
+null_values = ["", "null"]
+trim = true
+
+[normalization.mapping]
+event_timestamp_ns = "ts"
+execution_price = "price"
+liquidation_identifier = "id"
+
+[normalization.mapping.side]
+source = "side"
+conversion = "map"
+values = { Buy = "buy", Sell = "sell", BUY = "buy", SELL = "sell" }
+
+[normalization.mapping.quantity]
+source = "qty_contracts"
+multiplier = "0.01"

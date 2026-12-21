@@ -1,0 +1,31 @@
+# Provider B: JSONL with different field names and ISO timestamps for the
+# next funding time. It targets the same canonical funding_rate@1 schema.
+schema_version = 2
+kind = "canonical_profile"
+id = "binance.perpetual.linear.funding_rate"
+format_code = "binance-funding-rate-v1"
+exchange = "binance"
+instrument_type = "perpetual"
+market_category = "linear"
+
+[source]
+container = "plain"
+format = "jsonl"
+ordering = "chronological"
+
+[normalization]
+target = "custom"
+canonical_schema = "funding_rate@1"
+timestamp_encoding = "milliseconds"
+null_values = ["", "NULL"]
+trim = true
+
+[normalization.mapping]
+event_timestamp_ns = "eventTime"
+funding_rate = "fundingRate"
+mark_price = "markPrice"
+index_price = "indexPrice"
+
+[normalization.mapping.next_funding_timestamp_ns]
+source = "nextFundingTime"
+encoding = "iso8601_nanoseconds"
