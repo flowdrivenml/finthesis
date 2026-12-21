@@ -1,4 +1,4 @@
-import type { components } from "./schema";
+import type { components, paths } from "./schema";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -10,7 +10,8 @@ import { utc } from "./time";
 
 import { type Editor, label, parameters } from "./notebooks";
 import { NotebookFields, useDraft } from "./NotebookFields";
-type Review = components["schemas"]["Review"];
+type Review =
+  paths["/api/v1/research/selections/preview"]["post"]["responses"][200]["content"]["application/json"];
 type Props = {
   workspace: Workspace;
   selection: Selection;
@@ -30,7 +31,7 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
   const preview = useMutation({
     mutationFn: async () => {
       if (!template) throw new Error("Choose a valid template.");
-      const body = {
+      const body: components["schemas"]["Proposal"] = {
         ...selection,
         ...(additional.length ? { additional_streams: additional } : {}),
         project,
