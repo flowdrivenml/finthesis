@@ -109,6 +109,8 @@ ratatui = {
   optional = true
 }
 crossterm = {
+  # The poll-based Unix backend returns on PTY EOF after an emulator closes.
+  features = ["use-dev-tty"],
   version = "0.29",
   optional = true
 }

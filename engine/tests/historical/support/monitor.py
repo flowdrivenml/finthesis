@@ -86,6 +86,74 @@ def run(args, expected, *, on_screen=None, release=None, cancel=False):
         os.close(slave)
 
 
+def observer(binary, directory, action):
+    """The viewer must exit even if its owner survives the terminal emulator."""
+    status = {
+        "operation": "pipeline",
+        "stage": "normalize",
+        "state": "running",
+        "owner": os.getpid(),
+        "inline": action == "cancel",
+        "hold": True,
+        "message": "",
+    }
+    (directory / "status.json").write_text(json.dumps(status))
+    master, slave = pty.openpty()
+    termios.tcsetwinsize(slave, (34, 111))
+    original = termios.tcgetattr(slave)
+    child = subprocess.Popen(
+        [binary, "--observe", directory],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        start_new_session=True,
+        env={**os.environ, "TERM": "xterm-256color"},
+    )
+
+    def wait_for(predicate):
+        deadline = time.monotonic() + 4
+        while not predicate():
+            assert time.monotonic() < deadline and child.poll() is None, action
+            if select.select([master], [], [], 0.02)[0]:
+                os.read(master, 65536)
+
+    try:
+        wait_for(
+            lambda: (
+                (directory / "ready").read_text().strip() == str(child.pid)
+                if (directory / "ready").exists()
+                else False
+            )
+        )
+        termios.tcsetwinsize(slave, (18, 67))
+        wait_for(
+            lambda: (
+                (directory / "size").exists()
+                and (directory / "size").read_text() == "67 16"
+            )
+        )
+        if action == "hangup":
+            # Kill no processes. Dropping the PTY master alone must suffice.
+            os.close(master)
+            master = -1
+        else:
+            if action == "detach":
+                os.write(master, b"d")
+                wait_for(lambda: (directory / "navigation").exists())
+            os.write(master, b"q" if action == "detach" else b"\x03")
+        code = child.wait(timeout=3)
+        if master != -1:
+            assert code == 0 and termios.tcgetattr(slave) == original
+        assert (directory / "cancel").exists() == (action == "cancel")
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=3)
+        if master != -1:
+            os.close(master)
+        os.close(slave)
+
+
 mode, *command = sys.argv[1:]
 if mode.startswith("detached"):
     with tempfile.TemporaryDirectory() as channel:
@@ -113,6 +181,9 @@ if mode.startswith("detached"):
         text = "".join(frame["palette"][i]["symbol"] or " " for i in frame["indices"])
         assert "Ctrl+C" not in text and "Backspace" in text, text
         assert mode.split("-", 1)[1].upper() in text, text
+        if mode == "detached-complete":
+            for action in ("detach", "hangup", "external-control-c", "cancel"):
+                observer(command[0], root, action)
     sys.exit(0)
 
 if mode in {"normalization", "merge", "cancel"}:
