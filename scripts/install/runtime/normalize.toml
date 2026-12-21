@@ -1,0 +1,32 @@
+schema_version = 1
+
+[resources]
+workers = 2
+memory_budget_bytes = 8589934592
+scratch_path = "data/.work/normalize"
+scratch_budget_bytes = 17179869184
+
+[resources.parquet]
+row_group_target_bytes = 67108864
+file_target_bytes = 536870912
+
+[integrity_policy.parse_failure]
+action = "fail"
+
+[integrity_policy.invalid_record]
+action = "fail"
+
+[integrity_policy.sequence_gap]
+action = "fail"
+
+[integrity_policy.timestamp_regression]
+action = "fail"
+
+[integrity_policy.missing_snapshot]
+action = "fail"
+
+[integrity_policy.invalid_book]
+action = "fail"
+
+[integrity_policy.transformation_failure]
+action = "fail"

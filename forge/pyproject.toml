@@ -52,12 +52,12 @@ lab = [
 # Editable installs therefore need the repository root on the import path.
 [tool.hatch.build]
 dev-mode-dirs = [".."]
+artifacts = ["/studio/assets/**", "/studio/labextension/**"]
 
 
 # Explicitly select application packages.
 # Tests, helper scripts, and project configuration are not wheel contents.
 [tool.hatch.build.targets.wheel]
-artifacts = ["/studio/assets/**"]
 only-include = [
   "__init__.py",
   "startup",

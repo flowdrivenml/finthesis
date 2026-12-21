@@ -15,18 +15,22 @@ from forge.shared.terminal.editor import editor_command
 from forge.startup.context import build_context
 
 
+def seed(path: Path, contents: bytes) -> None:
+    """Publish a complete file exclusively, preserving user and concurrent writes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent) as temporary:
+        temporary.write(contents)
+        temporary.flush()
+        try:
+            os.link(temporary.name, path)
+        except FileExistsError:
+            pass
+
+
 def workspace(root: Path) -> None:
     context = build_context(project_root=root)
     if context.settings_file is None:
-        path = context.paths.settings_file
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=path.parent, mode="w") as temporary:
-            temporary.write('[presentation]\neditor = "nvim"\n')
-            temporary.flush()
-            try:
-                os.link(temporary.name, path)
-            except FileExistsError:
-                pass
+        seed(context.paths.settings_file, b'[presentation]\neditor = "nvim"\n')
         context = build_context(project_root=root)
     editor = editor_command(context.settings.presentation.editor)
     if shutil.which(editor[0]) is None:
@@ -35,17 +39,25 @@ def workspace(root: Path) -> None:
             "in the existing application configuration."
         )
     context.paths.ensure_application_directories()
+    templates = Path(__file__).parent / "runtime"
+    # Resolve before creating files to preserve the legacy migration guard.
+    for operation in ("normalize", "merge", "convert", "pipeline"):
+        target = context.paths.runtime_config(operation)
+        if not target.exists():
+            template = "publication" if operation in {"merge", "convert"} else operation
+            seed(target, (templates / f"{template}.toml").read_bytes())
     print("  Workspace ready. Forge's editor command resolves on PATH.")
 
 
-def _owned_launcher(root: Path, link: Path) -> bool:
+def _owned_launcher(root: Path, link: Path, *, legacy: bool = False) -> bool:
     """Match only the direct absolute symlinks written by this checkout."""
+    modes = ("runtime", "dev") if legacy else ("runtime", "dev", "minimal")
     return link.is_symlink() and link.readlink() in {
-        root / ".install" / group / "bin" / link.name for group in ("runtime", "dev")
+        root / ".install" / group / "bin" / link.name for group in modes
     }
 
 
-def launchers(root: Path, mode: str | None) -> None:
+def launchers(root: Path, mode: str, *, check_only: bool = False) -> None:
     directory = Path.home() / ".local/bin"
     links = (directory / "ft", directory / "finthesis")
     # Check both destinations before writing either one, including dangling links.
@@ -55,7 +67,16 @@ def launchers(root: Path, mode: str | None) -> None:
                 f"Existing executable {link} belongs to another installation. "
                 "Move it yourself or use this checkout's .install environment directly."
             )
-    if mode is None:
+        if (
+            mode == "minimal"
+            and _owned_launcher(root, link)
+            and link.readlink().parent.parent.name != "minimal"
+        ):
+            raise FinThesisError(
+                "Keep the existing Studio launchers. Use .install/minimal/bin/ft directly "
+                "or run ./install.sh without --minimal."
+            )
+    if check_only:
         return
     directory.mkdir(parents=True, exist_ok=True)
     for link in links:
@@ -71,7 +92,7 @@ def launchers(root: Path, mode: str | None) -> None:
     # removed their targets during sync, so don't dereference them.
     for name in ("mf", "marketforge"):
         obsolete = directory / name
-        if _owned_launcher(root, obsolete):
+        if _owned_launcher(root, obsolete, legacy=True):
             obsolete.unlink()
 
 
@@ -177,8 +198,14 @@ def main() -> int:
                 )
                 else 1
             )
+        elif action in {"launchers", "check-launchers"} and arguments[1] in {
+            "runtime",
+            "dev",
+            "minimal",
+        }:
+            launchers(root, arguments[1], check_only=action == "check-launchers")
         else:
-            launchers(root, arguments[1] if action == "launchers" else None)
+            raise FinThesisError("Unknown installer action or profile.")
     except FinThesisError as error:
         print(str(error), file=sys.stderr)
         return 1
