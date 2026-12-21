@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import shutil
 import sqlite3
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -27,6 +29,10 @@ def bash(source: str, *args: str) -> subprocess.CompletedProcess[str]:
         check=False,
         timeout=20,
     )
+
+
+def available_editor(command: str) -> str:
+    return "/fixture/editor"
 
 
 def executable(path: Path, body: str) -> None:
@@ -236,7 +242,7 @@ def test_workspace_and_launcher_reuse(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _: "/fixture/editor")
+    monkeypatch.setattr(shutil, "which", available_editor)
     setup.workspace(workspace)
     target = workspace / USER_CONFIG / "general.toml"
     assert not target.exists()
@@ -253,7 +259,7 @@ def test_workspace_and_launcher_reuse(
     assert raw.read_bytes() == b"preserve"
     assert target.read_bytes() == operator_config
     profile = tmp_path / "profile"
-    monkeypatch.setattr(Path, "home", classmethod(lambda _: profile))
+    monkeypatch.setenv("HOME", str(profile))
     setup.launchers(workspace, "runtime")
     setup.launchers(workspace, "dev")
     launcher = profile / ".local/bin/ft"
@@ -323,6 +329,14 @@ def test_market_initialization_results(
         assert "Local installation and migrations completed" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "report", ["[]", '{"status":"complete","rankings":[null]}', '{"stages":17}']
+)
+def test_invalid_market_report(monkeypatch: pytest.MonkeyPatch, report: str) -> None:
+    monkeypatch.setattr(sys, "stdin", io.StringIO(report))
+    assert setup.initialization() == "Failed (no usable initialization report)"
+
+
 def test_market_initialization_record_is_scoped(workspace: Path) -> None:
     (workspace / ".install").mkdir()
     record = setup.initialization_record
@@ -381,7 +395,7 @@ def test_minimal_upgrade_without_accidental_downgrade(
 def test_workspace_seeds_missing_runtime_files_only(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _: "/fixture/editor")
+    monkeypatch.setattr(shutil, "which", available_editor)
     config = workspace / "data/.config/engine"
     config.mkdir(parents=True)
     custom = config / "merge.toml"
@@ -396,7 +410,7 @@ def test_workspace_seeds_missing_runtime_files_only(
 def test_workspace_seeds_missing_rankings_only(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _: "/fixture/editor")
+    monkeypatch.setattr(shutil, "which", available_editor)
     policies = workspace / "data/.config/markets/rankings"
     setup.workspace(workspace)
     for name in ("volume.toml", "turnover.toml"):
@@ -415,7 +429,7 @@ def test_workspace_seeds_missing_rankings_only(
 def test_runtime_seed_preserves_migration_guard(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _: "/fixture/editor")
+    monkeypatch.setattr(shutil, "which", available_editor)
     legacy = workspace / "data/.config/historical/general.toml"
     legacy.parent.mkdir(parents=True)
     legacy.write_bytes(b"# previous runtime")
@@ -426,7 +440,6 @@ def test_runtime_seed_preserves_migration_guard(
 
 
 def test_studio_build_rejects_bad_toolchain(workspace: Path, tmp_path: Path) -> None:
-    import sys
 
     (workspace / ".install").mkdir()
     result = bash(

@@ -10,6 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from forge.markets.models import MarketDataError, array, obj
 from forge.shared.errors import FinThesisError
 from forge.shared.terminal.editor import editor_command
 from forge.startup.context import build_context
@@ -149,12 +150,14 @@ def initialization_record(
 
 def initialization() -> str:
     try:
-        value = json.load(sys.stdin)
-    except ValueError:
+        value = obj(json.load(sys.stdin))
+        stages = [obj(row) for row in array(value.get("stages", []))]
+        rankings = [obj(row) for row in array(value.get("rankings", []))]
+    except (ValueError, MarketDataError):
         return "Failed (no usable initialization report)"
-    state = value.get("status") if isinstance(value, dict) else None
-    if isinstance(value, dict) and state != "complete":
-        for item in value.get("stages", []):
+    state = value.get("status")
+    if state != "complete":
+        for item in stages:
             stage = item.get("stage")
             status = item.get("status")
             if stage in (
@@ -165,7 +168,7 @@ def initialization() -> str:
                 "rankings",
             ) and status in ("failed", "partial", "cancelled"):
                 print(f"  {stage}: {status}", file=sys.stderr)
-        for item in value.get("rankings", []):
+        for item in rankings:
             if item.get("policy") in ("turnover", "volume") and item.get("status") in (
                 "failed",
                 "partial",
@@ -173,7 +176,10 @@ def initialization() -> str:
             ):
                 print(f"  {item['policy']} ranking: {item['status']}", file=sys.stderr)
     return (
-        state if state in ("complete", "partial", "cancelled", "failed") else "Failed"
+        state
+        if isinstance(state, str)
+        and state in ("complete", "partial", "cancelled", "failed")
+        else "Failed"
     )
 
 
