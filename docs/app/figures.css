@@ -1,0 +1,474 @@
+.graph,
+.coverage,
+.specialized {
+  container-type: inline-size;
+  margin: 1.75rem 0;
+  background: var(--sidebar);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: 400 1rem/1.45 var(--font-sans);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+:is(.graph, .specialized, .coverage) figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--heading);
+  font-weight: 600;
+}
+.graph figcaption strong {
+  margin-right: auto;
+}
+.graph figcaption button,
+.graph summary,
+.graph a,
+.specialized summary {
+  color: var(--gold);
+  font-weight: 600;
+}
+.graph a:hover,
+.graph summary:hover,
+.graph figcaption button:hover {
+  text-decoration: underline;
+}
+.graph .takeaway,
+.graph details,
+.specialized details,
+.graph .node-info,
+.stage-info,
+.event-sample {
+  padding: 0.85rem 1rem;
+}
+.graph .takeaway {
+  color: var(--quiet);
+}
+.graph details,
+.graph .node-info,
+.stage-info,
+.specialized details {
+  border-top: 1px solid var(--line);
+}
+.graph li,
+.node-info p {
+  margin-top: 0.45rem;
+}
+.graph label,
+.graph [data-role] {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.graph label {
+  padding: 0 1rem 0.85rem;
+  color: var(--ink);
+}
+.graph select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.4rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--strong);
+  border-radius: 4px;
+}
+.graph svg {
+  flex-shrink: 0;
+}
+.graph [data-role] svg {
+  color: var(--accent);
+}
+.graph [data-role="acquisition"],
+.graph [data-role="registry"],
+.graph [data-role="evidence"] {
+  --accent: var(--blue);
+}
+.graph [data-role="source"],
+.graph [data-role="research"] {
+  --accent: var(--cyan);
+}
+.graph [data-role="decision"],
+.graph [data-role="conversion"],
+.graph [data-role="optional"],
+.graph [data-role="recovery"] {
+  --accent: var(--orange);
+}
+.graph [data-role="normalization"],
+.graph [data-role="processing"] {
+  --accent: var(--lavender);
+}
+.graph [data-role="merge"],
+.graph [data-role="verification"],
+.graph [data-role="publication"] {
+  --accent: var(--mint);
+}
+.graph [data-role="configuration"] {
+  --accent: var(--gold);
+}
+.graph [data-role="failure"] {
+  --accent: var(--coral);
+}
+.stage-strip,
+.figure-lanes,
+.figure-steps > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  padding: 0 1rem 1rem;
+}
+.figure-lanes > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.figure-lanes strong {
+  margin-bottom: 0.2rem;
+  color: var(--heading);
+}
+.graph button[data-role],
+.graph .react-flow__node [data-role] {
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--accent);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  font-size: 0.94rem;
+  line-height: 1.35;
+  padding: 0.62rem;
+  border-radius: 5px;
+}
+.graph button[data-role]:is(:hover, [aria-pressed="true"]),
+.graph .react-flow__node.chosen [data-role] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+}
+.graph button[data-role][aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--accent);
+}
+.graph button[data-role="optional"],
+.graph .react-flow__node.optional [data-role] {
+  border: 2px dashed var(--orange);
+}
+.stage-strip button[data-role] {
+  display: block;
+  position: relative;
+  align-content: start;
+  padding: 0.8rem;
+}
+.stage-strip span {
+  font: 500 0.84rem var(--font-mono);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.stage-strip strong {
+  display: block;
+  font: 550 1.4rem var(--font-serif);
+  margin: 0.42rem 0;
+  color: var(--accent);
+}
+.stage-strip button:not(:last-child)::after,
+.figure-steps button:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  inset: auto -0.9rem 50% auto;
+  transform: translateY(50%);
+  background: var(--sidebar);
+  color: var(--quiet);
+  font-size: 1.08rem;
+  z-index: 1;
+}
+.figure-steps button {
+  position: relative;
+  flex-direction: column;
+}
+.conversion-preview input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--orange);
+}
+.stage-info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.32rem 1rem;
+  margin: 0.5rem 0;
+}
+.stage-info dt {
+  color: var(--quiet);
+}
+.event-sample > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.7rem 0;
+}
+.event-sample span {
+  min-width: 4rem;
+}
+.event-sample b[data-role] {
+  font: 500 0.92rem var(--font-mono);
+  color: var(--accent);
+  padding: 0.38rem;
+  background: var(--paper);
+  border-bottom: 2px solid currentColor;
+}
+.graph:fullscreen {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.graph:fullscreen .canvas {
+  flex: 1;
+  min-height: 220px;
+}
+.graph .react-flow__node {
+  cursor: zoom-in;
+  border: none;
+  background: none;
+  padding: 0;
+  box-shadow: none;
+}
+.graph .react-flow__node [data-role] {
+  width: 100%;
+  height: 100%;
+  font: 500 16px/1.18 var(--font-sans);
+  border-color: var(--accent);
+}
+.graph .react-flow__node.decision [data-role] {
+  border-radius: 26px;
+}
+.graph .react-flow__node.chosen [data-role] {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.graph .react-flow__handle {
+  opacity: 0;
+}
+.graph .react-flow__edge-path {
+  stroke: var(--quiet);
+  stroke-width: 1.8;
+}
+.graph
+  .react-flow__edge:is(.optional, .recovery, .retry)
+  path.react-flow__edge-path {
+  stroke: var(--orange);
+  stroke-dasharray: 6 4;
+}
+.graph .react-flow__edge.metadata path.react-flow__edge-path {
+  stroke: var(--blue);
+  stroke-dasharray: 2 3;
+}
+.graph .react-flow__edge.failure path.react-flow__edge-path {
+  stroke: var(--coral);
+  stroke-dasharray: 10 3 2 3;
+}
+.graph .react-flow__edge.dependency path.react-flow__edge-path {
+  stroke: var(--lavender);
+  stroke-dasharray: 4 4;
+}
+.graph .react-flow__edge.lineage path.react-flow__edge-path {
+  stroke: var(--mint);
+  stroke-width: 2.5;
+}
+.graph .unrelated {
+  opacity: 0.33;
+}
+.graph .react-flow__edge-textbg {
+  fill: var(--sidebar);
+  fill-opacity: 1;
+}
+.graph .react-flow__edge-text {
+  fill: var(--ink);
+  font: 14px var(--font-sans);
+}
+.graph .react-flow__controls-button {
+  background: var(--surface);
+  border-color: var(--strong);
+  color: var(--gold);
+}
+.specialized > div,
+.specialized pre {
+  overflow: auto;
+  padding: 1rem;
+}
+.specialized svg {
+  max-width: none !important;
+  margin: auto;
+}
+.specialized svg :is(rect.actor, .stateGroup rect, .node rect) {
+  fill: var(--surface) !important;
+  stroke: var(--blue) !important;
+}
+.specialized svg :is(text, tspan, .messageText, .labelText) {
+  fill: var(--heading) !important;
+}
+.specialized svg :is(.messageLine0, .messageLine1) {
+  stroke: var(--cyan) !important;
+}
+.specialized svg .nodeLabel {
+  color: var(--ink) !important;
+}
+.coverage > :not(figcaption) {
+  margin: 1rem;
+}
+.coverage strong {
+  display: block;
+}
+.coverage .days,
+.coverage .tracks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.22rem;
+}
+.coverage :is(.days, .tracks) b {
+  font-weight: 550;
+  text-align: center;
+  padding: 0.5rem 0;
+  background: var(--surface);
+}
+.coverage .days b {
+  border-top: 3px solid var(--cyan);
+  color: var(--cyan);
+}
+.coverage .tracks {
+  grid-template-columns: 1.5fr repeat(3, minmax(0, 1fr));
+  align-items: center;
+}
+.coverage .tracks .missing {
+  border: 1px dashed var(--coral);
+  color: var(--coral);
+}
+.coverage .interval-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--cyan);
+}
+.interval-ends span:last-child {
+  text-align: right;
+}
+.coverage time {
+  font: 500 0.9rem var(--font-mono);
+}
+@container (width < 620px) {
+  .stage-strip,
+  .figure-lanes,
+  .figure-steps > div {
+    grid-auto-flow: row;
+    gap: 1rem;
+  }
+  .stage-strip button:not(:last-child)::after,
+  .figure-steps button:not(:last-child)::after {
+    content: "↓";
+    inset: auto 50% -0.95rem auto;
+    transform: translateX(50%);
+  }
+  .stage-strip button[data-role],
+  .figure-steps button[data-role] {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0.62rem;
+  }
+  .stage-strip strong {
+    margin: 0;
+    font-size: 1.2rem;
+  }
+  .graph:not(:fullscreen) .canvas {
+    max-height: 430px;
+  }
+  .coverage .tracks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    font-size: 0.92rem;
+  }
+  .coverage .tracks span {
+    grid-column: 1/-1;
+    margin-top: 0.35rem;
+  }
+}
+.specialized
+  svg
+  .node:is(
+    [data-id="Failed"],
+    [data-id="DurabilityError"],
+    [data-id="SynchronizationFailed"]
+  )
+  rect {
+  stroke: var(--coral) !important;
+  stroke-dasharray: 5 3;
+}
+.specialized svg .node:is([data-id="Complete"], [data-id="Registered"]) rect {
+  stroke: var(--mint) !important;
+  stroke-width: 2;
+}
+.figure-branches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+.figure-branches > div {
+  display: grid;
+  gap: 0.45rem;
+  border-left: 1px solid var(--strong);
+  padding-left: 1rem;
+}
+.figure-branches [data-role] {
+  flex-wrap: wrap;
+}
+.figure-branches b {
+  color: var(--accent);
+}
+.figure-steps button[data-role] {
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .graph button[data-role],
+  .graph .react-flow__node {
+    transition:
+      background-color 0.15s,
+      opacity 0.15s,
+      border-color 0.15s;
+  }
+}
+.figure-decisions {
+  display: grid;
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+.figure-decisions :is(strong, span) {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.figure-decisions strong svg {
+  color: var(--orange);
+}
+.figure-decisions > div > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-top: 0.55rem;
+  gap: 0.6rem;
+}
+.figure-decisions button[data-role] {
+  display: block;
+  align-content: start;
+}
+.figure-decisions span {
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+@container (width < 560px) {
+  .figure-decisions > div > div {
+    grid-auto-flow: row;
+  }
+}

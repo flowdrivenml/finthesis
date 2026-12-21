@@ -19,6 +19,14 @@ Chronological output orders compatible events by timestamp, with stream rank for
 
 For example, a depth initialization at timestamp 220 precedes a dependent update at timestamp 210 in native sequence. Causal output can write the initialization first and the update second. Sorting those rows by timestamp would apply the update before state existed. Other available streams can interleave by timestamp and rank without removing this dependency. This is why the physical timeline sequence is the replay order.
 
+Add a trade at 215 in a second stream. In this illustrative causal merge, all timestamps use nanoseconds relative to the same origin.
+
+| Replay step | Available depth event | Available trade | Next output |
+| --- | --- | --- | --- |
+| 1 | Initialize at 220 | Trade at 215 | Trade at **215** |
+| 2 | Initialize at 220 | — | Initialize at **220** |
+| 3 | Update at 210 | — | Update at **210** |
+
 Ranks are resolved during preparation and shared by parts of the same stream under the supported contract. They can be overridden in merge recipes. A rank gives a deterministic priority, independent of market importance or a claim that one equal-time observation occurred earlier in the world.
 
 ## Context and boundaries

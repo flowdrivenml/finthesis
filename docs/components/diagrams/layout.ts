@@ -1,13 +1,13 @@
 import { Graph, layout, type Point } from "@dagrejs/dagre";
 import { MarkerType, type Node, type Edge } from "@xyflow/react";
-import type { Diagram } from "./definitions";
+import { connections, type Diagram } from "./definitions";
 
 export type RoutedEdge = Edge<{ points: Point[]; x: number; y: number }>;
-const width = 184,
-  height = 64;
+const width = 204,
+  height = 76;
 export function arrange(diagram: Diagram) {
   const graph = new Graph().setGraph({
-    rankdir: "TB",
+    rankdir: diagram.direction ?? "TB",
     nodesep: 30,
     ranksep: 38,
     edgesep: 18,
@@ -23,41 +23,43 @@ export function arrange(diagram: Diagram) {
     });
   }
   layout(graph);
-  const nodes: Node[] = Object.entries(diagram.nodes).map(([id, label]) => {
-    const { x, y } = graph.node(id);
-    const kind = label.endsWith("?")
-      ? "decision"
-      : !graph.inEdges(id)?.length
-        ? "input"
-        : !graph.outEdges(id)?.length
-          ? "output"
-          : "process";
-    return {
-      id,
-      data: { label },
-      ariaLabel: label,
-      className: kind,
-      position: { x: x - width / 2, y: y - height / 2 },
-      style: { width, height },
-    };
-  });
-  const edges: RoutedEdge[] = diagram.edges.map(([source, target, label]) => ({
-    id: source + "-" + target,
-    source,
-    target,
-    label,
-    type: "route",
-    data: graph.edge(source, target),
-    ariaLabel: [diagram.nodes[source], label, diagram.nodes[target]]
-      .filter(Boolean)
-      .join(" → "),
-    markerEnd: {
-      type: MarkerType.ArrowClosed,
-      color: "var(--gold)",
-      width: 16,
-      height: 16,
+  const nodes: Node[] = Object.entries(diagram.nodes).map(
+    ([id, [role, label]]) => {
+      const { x, y } = graph.node(id);
+      return {
+        id,
+        data: { label, role },
+        ariaLabel: label,
+        className: role,
+        position: { x: x - width / 2, y: y - height / 2 },
+        style: { width, height },
+      };
     },
-  }));
+  );
+  const edges: RoutedEdge[] = diagram.edges.map(
+    ([source, target, label, kind = "processing"]) => ({
+      id: source + "-" + target,
+      source,
+      target,
+      label,
+      type: "route",
+      className: kind,
+      data: graph.edge(source, target),
+      ariaLabel: [
+        diagram.nodes[source][1],
+        label ?? kind,
+        diagram.nodes[target][1],
+      ]
+        .filter(Boolean)
+        .join(" → "),
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color: `var(--${connections[kind]})`,
+        width: 16,
+        height: 16,
+      },
+    }),
+  );
   return {
     nodes,
     edges,

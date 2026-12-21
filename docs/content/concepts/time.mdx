@@ -19,6 +19,21 @@ Use timezone-aware bounds. The provider defines its archive-day boundary, which 
 
 ## Half-open requests and observed bounds
 
+<figure className="coverage not-prose">
+  <figcaption>Bybit Quick Start · October 2026 · UTC</figcaption>
+  <div className="interval-ends"><span>● Start included<br/>27 Oct 00:00</span><span>End excluded ○<br/>30 Oct 00:00</span></div>
+  <div className="days"><b>27 Oct</b><b>28 Oct</b><b>29 Oct</b></div>
+  <p>The requested interval runs from <time>2026-10-27T00:00:00Z</time> up to <time>2026-10-30T00:00:00Z</time>.</p>
+  <strong>Illustrative evidence · hypothetical daily archives</strong>
+  <div className="tracks">
+    <span>Nominal archives</span><b>27</b><b>28</b><b>29</b>
+    <span>Available input</span><b>Present</b><b className="missing">Missing</b><b>Present</b>
+    <span>Observed event time</span><b>08:10</b><b>Unknown</b><b>18:02</b>
+    <span>Source capture time</span><b>08:11</b><b>Unknown</b><b>18:04</b>
+  </div>
+  <p>Here the inventory establishes a missing file on the 28th. The two observed events alone cannot establish that gap or prove continuous coverage on either side. A capture clock is available only when the source supplies one.</p>
+</figure>
+
 For an event-time filter with lower bound $a$ and upper bound $b$, let $t_i$ be the event timestamp of observation $e_i$. Express all three times in the same units on the same clock. The selected population is
 
 $$

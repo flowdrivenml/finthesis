@@ -37,15 +37,35 @@ export function Specialized({ definition }: { definition: string }) {
     };
   }, [id, definition, ready, resolvedTheme]);
   return (
-    <figure className="specialized not-prose" tabIndex={0}>
-      <Script
-        src="/finthesis/assets/mermaid.min.js"
-        onReady={() => setReady(true)}
-      />
-      {svg ? (
-        <div dangerouslySetInnerHTML={{ __html: svg }} />
-      ) : (
-        <pre>{definition}</pre>
+    <figure
+      className="specialized not-prose"
+      aria-label={
+        definition.startsWith("sequenceDiagram")
+          ? "Sequence diagram"
+          : "State transitions"
+      }
+    >
+      <figcaption>
+        {definition.startsWith("sequenceDiagram")
+          ? "Messages in time order"
+          : "State transitions"}
+      </figcaption>
+      <div tabIndex={0} role="region" aria-label="Scrollable diagram">
+        <Script
+          src="/finthesis/assets/mermaid.min.js"
+          onReady={() => setReady(true)}
+        />
+        {svg ? (
+          <div dangerouslySetInnerHTML={{ __html: svg }} />
+        ) : (
+          <pre>{definition}</pre>
+        )}
+      </div>
+      {svg && (
+        <details>
+          <summary>Read diagram source</summary>
+          <pre>{definition}</pre>
+        </details>
       )}
     </figure>
   );
