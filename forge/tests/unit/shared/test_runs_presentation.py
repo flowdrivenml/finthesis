@@ -431,7 +431,18 @@ def test_conversion_receipts_are_scoped_to_latest_attempt_and_verified_registry(
     assert any("different registry" in note for note in view.diagnostics)
 
 
-def test_convert_counters_are_read_from_pinned_manifest_only(tmp_path: Path) -> None:
+def test_convert_counters_are_read_from_pinned_manifest_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from forge.historical.engine import fingerprints
+    from forge.shared.errors import FinThesisError
+
+    def check(_paths: object, pins: dict[Path, str]) -> None:
+        assert set(pins) == {path}
+        if pins[path] != sha256(path.read_bytes()).hexdigest():
+            raise FinThesisError("Changed manifest")
+
+    monkeypatch.setattr(fingerprints, "verify", check)
     path = tmp_path / "101" / "manifest.json"
     path.parent.mkdir()
     payload = json.dumps(

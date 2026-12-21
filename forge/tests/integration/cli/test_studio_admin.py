@@ -197,6 +197,7 @@ async def test_run_retirement(
     assert execution.outcome.is_file() == preserve
 
 
+@pytest.mark.usefixtures("engine_fingerprints")
 async def test_conversion_deletion(client: httpx.AsyncClient, context: ApplicationContext) -> None:
     paths = context.paths
     migrate_database(testing=False, project_root=paths.root)

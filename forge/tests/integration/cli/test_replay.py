@@ -7,6 +7,7 @@ import os
 import shutil
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -36,9 +37,14 @@ def install(paths: ProjectPaths, name: str, *, program: str | None = None) -> Pa
         if not source.exists():
             pytest.skip(f"Requires a local debug build of {target.binary}")
         shutil.copy2(source, path)
-    (paths.bin_dir / "manifest.json").write_text(
-        json.dumps({"schema_version": 1, "targets": {name: {"sha256": managed.checksum(path)}}})
+    manifest = paths.bin_dir / "manifest.json"
+    document: dict[str, Any] = (
+        json.loads(manifest.read_text())
+        if manifest.exists()
+        else {"schema_version": 1, "targets": {}}
     )
+    document["targets"][name] = {"sha256": managed.checksum(path)}
+    manifest.write_text(json.dumps(document))
     return path
 
 

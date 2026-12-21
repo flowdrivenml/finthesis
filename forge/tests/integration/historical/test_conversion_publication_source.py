@@ -69,7 +69,7 @@ async def test_exact_publication_binding_and_eligibility(
         "verified": True,
         "operation": "merge",
         "publication_checksums_sha256": checksum(root / "publication-checksums.json"),
-        "file_summaries": [entry],
+        "file_summaries": [{**entry, "summary_version": 1, "lineage": [], "memberships": []}],
         "file_memberships": {primary.name: []},
         "manifest": manifest,
         "path": str(root),

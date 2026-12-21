@@ -42,13 +42,11 @@ def manifest_evidence(
 
         pins = publication["fingerprints"]
         try:
-            verify(
-                ProjectPaths.resolve(),
-                {
-                    path: pins["manifest.json"],
-                    path.parent / "execution.json": pins["execution.json"],
-                },
-            )
+            # Early run reports retained only the manifest fingerprint.
+            selected = {path: pins["manifest.json"]}
+            if "execution.json" in pins:
+                selected[path.parent / "execution.json"] = pins["execution.json"]
+            verify(ProjectPaths.resolve(), selected)
         except FinThesisError as error:
             raise ValueError("Converted manifest differs from its indexed fingerprint.") from error
     with path.open("rb") as stream:
