@@ -180,13 +180,15 @@ print(catalog.overview())
 ### Registry access
 
 ```python
-await market.find_registered(*, testing=False, **filters) -> dict[str, Any]
+await market.find_registered(*, testing: bool | None = None, **filters) -> dict[str, Any]
 await market.open_registered(*, publication_id: int | None = None,
                              file_id: int | None = None, output_ref: str | None = None,
-                             testing: bool = False) -> Dataset
+                             testing: bool | None = None) -> Dataset
 ```
 
-These asynchronous methods require a configured SQLite registry. The default selects production. Browse returns a metadata page containing `publications`, `offset`, `limit`, and `has_more`. Available filters include `operation`, `exchange`, `instrument` (native symbol), `instrument_type`, `market_category`, `data_type`, `start`, `end`, `status`, `target_quote`, and `search`. Registry time bounds are integer Unix nanoseconds. Use `sort` and `order` as described in the [CLI reference](../reference/cli/datasets.md). The page defaults to 50 entries with offset zero.
+These asynchronous methods require a configured SQLite registry. When you omit `testing`, a managed notebook uses the registry and environment selected at launch. A conflicting environment or changed registry identity stops the lookup. Standalone Python uses production by default.
+
+Browse returns a metadata page containing `publications`, `offset`, `limit`, and `has_more`. Available filters include `operation`, `exchange`, `instrument` (native symbol), `instrument_type`, `market_category`, `data_type`, `start`, `end`, `status`, `target_quote`, and `search`. Registry time bounds are integer Unix nanoseconds. Use `sort` and `order` as described in the [CLI reference](../reference/cli/datasets.md). The page defaults to 50 entries with offset zero.
 
 Opening requires exactly one identity. A publication or indexed conversion can resolve several physical files. A primary-file ID selects one file. An invalid identity combination, unavailable record, missing file, or inconsistent evidence can raise a Forge error. A connection or credential failure also prevents browsing or opening. Use the environment that produced the reference. For a complete example, see [registry discovery](discovery.md#browse-a-registry).
 

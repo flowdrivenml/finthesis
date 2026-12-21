@@ -51,11 +51,11 @@ The TUI publication inspection shows the manifest location. Use the parent direc
 
 ## Browse a registry
 
-The asynchronous registry methods require access to the selected SQLite registry. `find_registered()` lists publications and indexed conversions using registry metadata. A file within a publication has a separate registry primary-file dataset ID. In Jupyter use top-level `await`. A synchronous script can call a coroutine through `asyncio.run()`.
+The asynchronous registry methods require access to the selected SQLite registry. `find_registered()` lists publications and indexed conversions using registry metadata. A file within a publication has a separate registry primary-file dataset ID. In Jupyter use top-level `await`. In marimo put these calls in an async cell. A synchronous script can call a coroutine through `asyncio.run()`.
 
 ```pycon
 >>> page = await market.find_registered(
-...     testing=False, operation="merge", exchange="bybit",
+...     operation="merge", exchange="bybit",
 ...     instrument="BTCUSDT", limit=10,
 ... )
 >>> display(page["publications"])
@@ -63,7 +63,7 @@ The asynchronous registry methods require access to the selected SQLite registry
 >>> publication = await market.open_registered(publication_id=publication_id)
 ```
 
-For a registered primary file, pass `file_id=int(...)` using the ID from publication inspection. For an indexed conversion, pass `output_ref=...` with the full work reference from the pipeline or registry entry. Use exactly one identity and pass `testing=True` consistently when browsing and opening testing records.
+For a registered primary file, pass `file_id=int(...)` using the ID from publication inspection. For an indexed conversion, pass `output_ref=...` with the full work reference from the pipeline or registry entry. Use exactly one identity. In a managed session, omit `testing` to stay in the registry selected at launch. In a standalone script, production is the default. Pass `testing=True` to both calls to use Testing. The same numeric ID can name different objects in the two registries.
 
 | Reference | Meaning | How to open |
 | --- | --- | --- |

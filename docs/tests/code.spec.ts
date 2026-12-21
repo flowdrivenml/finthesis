@@ -119,7 +119,7 @@ test("copy excludes Python console prompts", async ({ page, context }) => {
   await expect(panel.getByText("Copied", { exact: true })).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain(
-    "page = await market.find_registered(\n    testing=False,",
+    'page = await market.find_registered(\n    operation="merge", exchange="bybit",',
   );
   expect(copied).not.toMatch(/^(>>>|\.\.\.)/m);
 });
