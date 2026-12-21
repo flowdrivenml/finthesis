@@ -277,7 +277,7 @@ def infer(
         if method == "reference_contract_inferred"
         else None,
         "assumption": "Project policy permits projecting the selected stored specification over the operational applicability interval. This is not an observation of historical validity.",
-        "provenance": "PostgreSQL retained catalogue/specification observation; no network inference.",
+        "provenance": "SQLite retained catalogue/specification observation; no network inference.",
     }
     for key in ECONOMIC_FIELDS:
         if isinstance(result.get(key), Decimal):

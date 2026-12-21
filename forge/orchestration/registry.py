@@ -14,10 +14,6 @@ from pathlib import Path
 from typing import Any, LiteralString, cast
 from uuid import UUID
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-from psycopg.types.json import Jsonb
-
 from forge.historical.normalization.service import write_job
 from forge.orchestration.run_summary import mapping, when
 from forge.orchestration.run_visibility import marker
@@ -31,6 +27,7 @@ from forge.shared.database.connection import (
     registry_id,
     require_registry,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.identity import (
     PIPELINE_STAGES,
@@ -367,7 +364,7 @@ class Execution:
             summary["recipe_snapshot"] = metadata.get(
                 "snapshot", str(self.outcome.with_name("recipe.toml"))
             )
-        # Reserve room for PostgreSQL's JSONB representation and retain
+        # Reserve room for serialized JSON and retain
         # essential status and provenance before optional result details.
         priority = ("domain_status", "recipe_source", "recipe_snapshot", "stages", "stage_order")
         indexed_summary: dict[str, object] = {}
@@ -488,9 +485,9 @@ async def begin(
         if resume and run_id.operation is None and evidence is not None:
             # Legacy pipelines may be adopted only with an explicit verified retained identity.
             await connection.execute(
-                """INSERT INTO historical.execution_runs
+                """INSERT INTO historical_execution_runs
                    (run_id,operation,action,recipe,recipe_source,database_purpose,database_id,started_at,status,artifact_root)
-                   VALUES (%s,%s,'run',%s,%s,%s,%s,%s,'pending',%s) ON CONFLICT DO NOTHING""",
+                   VALUES (?,?,'run',?,?,?,?,?,'pending',?) ON CONFLICT DO NOTHING""",
                 (
                     str(run_id),
                     operation,
@@ -504,9 +501,9 @@ async def begin(
             )
         if not resume:
             await connection.execute(
-                """INSERT INTO historical.execution_runs
+                """INSERT INTO historical_execution_runs
                    (run_id,operation,action,recipe,recipe_source,database_purpose,database_id,parent_run_id,started_at,status,artifact_root)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'pending',%s)""",
+                   VALUES (?,?,?,?,?,?,?,?,?,'pending',?)""",
                 (
                     str(run_id),
                     operation,
@@ -521,8 +518,8 @@ async def begin(
                 ),
             )
         cursor = await connection.execute(
-            """SELECT operation, database_purpose, database_id::text, artifact_root, parent_run_id
-               FROM historical.execution_runs WHERE run_id=%s FOR UPDATE""",
+            """SELECT operation, database_purpose, CAST(database_id AS TEXT), artifact_root, parent_run_id
+               FROM historical_execution_runs WHERE run_id=?""",
             (str(run_id),),
         )
         indexed = await cursor.fetchone()
@@ -540,10 +537,10 @@ async def begin(
                 "This run has an explicit deletion marker; inspect its cleanup receipt."
             )
         cursor = await connection.execute(
-            """INSERT INTO historical.execution_attempts
+            """INSERT INTO historical_execution_attempts
                (attempt_id,run_id,number,action,started_at,status,outcome_path)
-               SELECT %s,%s,COALESCE(max(number),0)+1,%s,%s,'running',%s
-               FROM historical.execution_attempts WHERE run_id=%s RETURNING number""",
+               SELECT ?,?,COALESCE(max(number),0)+1,?,?,'running',?
+               FROM historical_execution_attempts WHERE run_id=? RETURNING number""",
             (
                 attempt,
                 str(run_id),
@@ -579,9 +576,9 @@ async def begin(
         except OSError as error:
             raise MarketForgeError(f"Could not retain execution intent for {run_id}.") from error
         await connection.execute(
-            """UPDATE historical.execution_runs SET status='running', finished_at=NULL,
-               report_path=NULL, summary='{}'::jsonb, error_summary=NULL,
-               updated_at=clock_timestamp() WHERE run_id=%s""",
+            """UPDATE historical_execution_runs SET status='running', finished_at=NULL,
+               report_path=NULL, summary='{}', error_summary=NULL,
+               updated_at=utc_now() WHERE run_id=?""",
             (str(run_id),),
         )
     execution = Execution(
@@ -648,16 +645,15 @@ async def finalize(
         refs.append((stage, kind, reference))
     async with connection.transaction():
         cursor = await connection.execute(
-            """SELECT a.status,a.outcome_path,r.operation,r.database_id::text,r.database_purpose,
+            """SELECT a.status,a.outcome_path,r.operation,CAST(r.database_id AS TEXT),r.database_purpose,
                       a.finished_at,a.report_path,a.error_summary
-               FROM historical.execution_attempts a JOIN historical.execution_runs r USING(run_id)
-               WHERE a.run_id=%s AND a.attempt_id=%s AND a.number=%s
+               FROM historical_execution_attempts a JOIN historical_execution_runs r USING(run_id)
+               WHERE a.run_id=? AND a.attempt_id=? AND a.number=?
                  AND NOT EXISTS (
-                     SELECT 1 FROM historical.execution_run_deletions d
+                     SELECT 1 FROM historical_execution_run_deletions d
                      WHERE d.database_id=r.database_id AND d.run_id=r.run_id AND d.mode='full'
                  )
-               """
-            + (" FOR UPDATE OF a,r" if apply else ""),
+               """,
             (outcome["run_id"], outcome["attempt_id"], outcome["number"]),
         )
         row = await cursor.fetchone()
@@ -673,7 +669,7 @@ async def finalize(
             if row[0] != status or row[5:] != evidence:
                 raise MarketForgeError("Conflicting terminal outcome for an execution attempt.")
             cursor = await connection.execute(
-                "SELECT stage,kind,reference FROM historical.execution_resources WHERE attempt_id=%s",
+                "SELECT stage,kind,reference FROM historical_execution_resources WHERE attempt_id=?",
                 (outcome["attempt_id"],),
             )
             if not set(refs).issubset(await cursor.fetchall()):
@@ -682,22 +678,28 @@ async def finalize(
         if not apply:
             return True
         await connection.execute(
-            """UPDATE historical.execution_attempts SET status=%s, finished_at=%s,
-               report_path=%s,error_summary=%s WHERE attempt_id=%s""",
+            """UPDATE historical_execution_attempts SET status=?, finished_at=?,
+               report_path=?,error_summary=? WHERE attempt_id=?""",
             (status, *evidence, outcome["attempt_id"]),
         )
         if refs:
             async with connection.cursor() as cursor:
                 await cursor.executemany(
-                    """INSERT INTO historical.execution_resources (attempt_id,stage,kind,reference)
-                       VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
+                    """INSERT INTO historical_execution_resources (attempt_id,stage,kind,reference)
+                       VALUES (?,?,?,?) ON CONFLICT DO NOTHING""",
                     [(outcome["attempt_id"], *ref) for ref in refs],
                 )
         await connection.execute(
-            """UPDATE historical.execution_runs r SET status=%s,finished_at=%s,report_path=%s,
-                 error_summary=%s,summary=%s,updated_at=clock_timestamp()
-               WHERE r.run_id=%s AND %s=(SELECT max(number) FROM historical.execution_attempts WHERE run_id=r.run_id)""",
-            (status, *evidence, Jsonb(outcome["summary"]), outcome["run_id"], outcome["number"]),
+            """UPDATE historical_execution_runs AS r SET status=?,finished_at=?,report_path=?,
+                 error_summary=?,summary=?,updated_at=utc_now()
+               WHERE r.run_id=? AND ?=(SELECT max(number) FROM historical_execution_attempts WHERE run_id=r.run_id)""",
+            (
+                status,
+                *evidence,
+                json_text(outcome["summary"]),
+                outcome["run_id"],
+                outcome["number"],
+            ),
         )
 
     return True
@@ -732,20 +734,20 @@ async def list_index(
         raise MarketForgeError("Run pages require limit 1..1000 and offset 0..100000.")
     ordering = RUNS.resolve(sort, order)
     clauses: list[LiteralString] = [
-        "database_id=%s",
-        "database_purpose=%s",
-        "NOT EXISTS (SELECT 1 FROM historical.execution_run_deletions d "
-        "WHERE d.database_id=historical.execution_runs.database_id "
-        "AND d.run_id=historical.execution_runs.run_id)",
+        "database_id=?",
+        "database_purpose=?",
+        "NOT EXISTS (SELECT 1 FROM historical_execution_run_deletions d "
+        "WHERE d.database_id=historical_execution_runs.database_id "
+        "AND d.run_id=historical_execution_runs.run_id)",
     ]
     values: list[object] = []
     for clause, value in (
-        ("operation=%s", operation),
-        ("action=%s", action),
-        ("status=%s", status),
-        ("recipe=%s", recipe),
-        ("started_at >= %s", start),
-        ("started_at < %s", end),
+        ("operation=?", operation),
+        ("action=?", action),
+        ("status=?", status),
+        ("recipe=?", recipe),
+        ("started_at >= ?", start),
+        ("started_at < ?", end),
     ):
         if value is not None:
             parsed = when(value) if clause.startswith("started_at") else value
@@ -757,7 +759,7 @@ async def list_index(
             values.append(parsed)
     if search and (term := search.strip()):
         clauses.append(
-            "position(lower(%s) in lower(concat_ws(' ', run_id, operation, action, recipe, status))) > 0"
+            "instr(lower(concat_ws(' ', run_id, operation, action, recipe, status)),lower(?)) > 0"
         )
         values.append(term)
     async with (
@@ -765,11 +767,11 @@ async def list_index(
         connection.cursor(row_factory=dict_row) as cursor,
     ):
         await cursor.execute(
-            "SELECT * FROM historical.execution_runs WHERE "
+            "SELECT * FROM historical_execution_runs WHERE "
             + " AND ".join(clauses)
             + " ORDER BY "
             + ordering.sql()
-            + " LIMIT %s OFFSET %s",
+            + " LIMIT ? OFFSET ?",
             (registry, database_purpose(), *values, limit + 1, offset),
         )
         records = await cursor.fetchall()
@@ -787,20 +789,18 @@ async def workspace_runs(paths: ProjectPaths) -> list[dict[str, Any]]:
         connection_for(paths) as (connection, registry),
         connection.cursor(row_factory=dict_row) as cursor,
     ):
-        await connection.execute("SET statement_timeout = '5s'")
         await cursor.execute(
             """
             WITH eligible AS NOT MATERIALIZED (
-                SELECT r.* FROM historical.execution_runs r
-                WHERE r.database_id=%s AND r.database_purpose=%s AND NOT EXISTS (
-                    SELECT 1 FROM historical.execution_run_deletions d
+                SELECT r.* FROM historical_execution_runs r
+                WHERE r.database_id=? AND r.database_purpose=? AND NOT EXISTS (
+                    SELECT 1 FROM historical_execution_run_deletions d
                     WHERE d.database_id=r.database_id AND d.run_id=r.run_id
                 )
             ), recent AS (
                 SELECT * FROM eligible ORDER BY started_at DESC,run_id LIMIT 8
             ), latest AS (
-                SELECT DISTINCT ON (operation) * FROM eligible
-                ORDER BY operation,coalesce(finished_at,started_at) DESC,run_id
+                SELECT * FROM eligible e WHERE run_id=(SELECT run_id FROM eligible f WHERE f.operation=e.operation ORDER BY coalesce(f.finished_at,f.started_at) DESC,run_id LIMIT 1)
             )
             SELECT * FROM recent UNION ALL
                 SELECT * FROM latest WHERE NOT EXISTS (
@@ -827,28 +827,28 @@ async def show_index(paths: ProjectPaths, reference: str) -> dict[str, Any] | No
         connection.cursor(row_factory=dict_row) as cursor,
     ):
         await cursor.execute(
-            """SELECT * FROM historical.execution_runs WHERE run_id=%s AND database_id=%s
-               AND database_purpose=%s""",
+            """SELECT * FROM historical_execution_runs WHERE run_id=? AND database_id=?
+               AND database_purpose=?""",
             (reference, registry, database_purpose()),
         )
         record = await cursor.fetchone()
         if record is None:
             return None
         await cursor.execute(
-            """SELECT * FROM historical.execution_attempts WHERE run_id=%s ORDER BY number LIMIT 1001""",
+            """SELECT * FROM historical_execution_attempts WHERE run_id=? ORDER BY number LIMIT 1001""",
             (reference,),
         )
         attempts = await cursor.fetchall()
         await cursor.execute(
-            """SELECT a.number,x.stage,x.kind,x.reference FROM historical.execution_resources x
-               JOIN historical.execution_attempts a USING(attempt_id) WHERE a.run_id=%s
+            """SELECT a.number,x.stage,x.kind,x.reference FROM historical_execution_resources x
+               JOIN historical_execution_attempts a USING(attempt_id) WHERE a.run_id=?
                ORDER BY a.number,x.stage,x.kind,x.reference LIMIT 4097""",
             (reference,),
         )
         resources = await cursor.fetchall()
         await cursor.execute(
-            """SELECT run_id,operation,action,status FROM historical.execution_runs
-               WHERE parent_run_id=%s AND database_id=%s AND database_purpose=%s
+            """SELECT run_id,operation,action,status FROM historical_execution_runs
+               WHERE parent_run_id=? AND database_id=? AND database_purpose=?
                ORDER BY started_at,run_id LIMIT 1000""",
             (reference, registry, database_purpose()),
         )
@@ -892,11 +892,11 @@ async def begin_operation(
     if action == "register" and source.is_file():
         async with connection_for(paths) as (connection, registry):
             cursor = await connection.execute(
-                """SELECT DISTINCT r.run_id FROM historical.execution_runs r
-                   JOIN historical.execution_attempts a USING(run_id)
-                   JOIN historical.execution_resources x USING(attempt_id)
-                   WHERE r.operation=%s AND r.database_id=%s AND r.database_purpose=%s
-                   AND x.kind='report' AND x.reference=%s LIMIT 2""",
+                """SELECT DISTINCT r.run_id FROM historical_execution_runs r
+                   JOIN historical_execution_attempts a USING(run_id)
+                   JOIN historical_execution_resources x USING(attempt_id)
+                   WHERE r.operation=? AND r.database_id=? AND r.database_purpose=?
+                   AND x.kind='report' AND x.reference=? LIMIT 2""",
                 (operation, registry, database_purpose(), str(source.resolve())),
             )
             matches = await cursor.fetchall()

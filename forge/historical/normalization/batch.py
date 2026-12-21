@@ -13,9 +13,6 @@ from pathlib import Path
 from typing import Any, Literal, LiteralString, cast
 from uuid import uuid4
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.historical.archives.config import AcquisitionConfig
 from forge.historical.archives.selection import (
     ArchiveSelection,
@@ -59,6 +56,7 @@ from forge.shared.database.connection import (
     registry_id,
     require_registry,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.storage.coverage import CoverageGroup
@@ -125,18 +123,18 @@ async def used_ids(c: AsyncConnection[TupleRow], paths: ProjectPaths) -> set[int
     used: set[int] = set()
     checks: tuple[tuple[LiteralString, str], ...] = (
         (
-            "SELECT operation_details->>'engine_dataset_id' FROM historical.datasets "
-            "WHERE operation_details->>'engine_dataset_id' ~ '^[0-9]+$'",
-            "historical.datasets",
+            "SELECT operation_details->>'engine_dataset_id' FROM historical_datasets "
+            "WHERE operation_details->>'engine_dataset_id' REGEXP '^[0-9]+$'",
+            "historical_datasets",
         ),
         (
-            "SELECT engine_dataset_id FROM historical.dataset_publications WHERE engine_dataset_id ~ '^[0-9]+$'",
-            "historical.dataset_publications",
+            "SELECT engine_dataset_id FROM historical_dataset_publications WHERE engine_dataset_id REGEXP '^[0-9]+$'",
+            "historical_dataset_publications",
         ),
-        ("SELECT id FROM historical.jobs", "historical.jobs"),
+        ("SELECT id FROM historical_jobs", "historical_jobs"),
     )
     for query, table in checks:
-        cur = await c.execute("SELECT to_regclass(%s)", (table,))
+        cur = await c.execute("SELECT name FROM sqlite_schema WHERE name=?", (table,))
         row = await cur.fetchone()
         if row and row[0] is not None:
             cur = await c.execute(query)
@@ -625,8 +623,7 @@ async def resolve_exact_archive(
 async def inspect_exact_archives(
     paths: ProjectPaths, archive_ids: tuple[int, ...]
 ) -> tuple[str, list[dict[str, object]]]:
-    async with database_connection(database_dsn(paths.root)) as c, c.transaction():
-        await c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+    async with database_connection(database_dsn(paths.root)) as c, c.transaction(readonly=True):
         registry = await registry_id(c)
         fingerprints = await profile_fingerprints(paths, None, None)
         results: list[dict[str, object]] = []
@@ -836,8 +833,7 @@ async def prepare_batch(
 ) -> dict[str, object]:
     dsn = database_dsn(paths.root)
     async with database_connection(dsn) as c:
-        async with c.transaction():
-            await c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        async with c.transaction(readonly=True):
             if isinstance(recipe, ExactRecipe):
                 plan = await plan_manual_batch(
                     c, paths, recipe, profile_root=historical, executable=executable

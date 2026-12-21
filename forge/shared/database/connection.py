@@ -1,18 +1,15 @@
 """Resolve and verify the database selected for a Forge operation."""
 
+import sqlite3
 from collections.abc import AsyncGenerator, Generator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from uuid import UUID
 
-import psycopg
-from psycopg import AsyncConnection
-from psycopg.conninfo import conninfo_to_dict
-from psycopg.rows import TupleRow
-
-from forge.shared.database.credentials import DatabaseCredentialsError, resolve_database_dsn
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
+from forge.shared.paths import resolve_project_root
 
 TEST_DATABASE_NAME = "marketforge_test"
 _testing: ContextVar[bool] = ContextVar("database_testing", default=False)
@@ -48,28 +45,26 @@ def pinned_registry(identity: str | None) -> Generator[None]:
 
 
 def database_dsn(root: Path | None = None, *, testing: bool | None = None) -> str:
-    try:
-        return resolve_database_dsn(
-            testing=is_testing() if testing is None else testing, project_root=root
-        )
-    except DatabaseCredentialsError as error:
-        raise DatabaseError(str(error)) from None
+    testing = is_testing() if testing is None else testing
+    name = TEST_DATABASE_NAME if testing else "marketforge"
+    return str(registry_directory(root) / (name + ".sqlite3"))
+
+
+def registry_directory(root: Path | None) -> Path:
+    return resolve_project_root(root) / "data" / "database"
 
 
 def expected_database(dsn: str, *, testing: bool) -> str:
-    purpose = "testing" if testing else "production"
-    try:
-        name = conninfo_to_dict(dsn).get("dbname")
-    except (psycopg.Error, ValueError):
-        raise DatabaseError(f"Invalid {purpose} PostgreSQL credentials.") from None
-    if testing and name != TEST_DATABASE_NAME:
-        raise DatabaseError("TEST_DATABASE_KEY must explicitly select marketforge_test.")
-    if not testing and (not isinstance(name, str) or not name or name == TEST_DATABASE_NAME):
-        raise DatabaseError(
-            "PRODUCTION_DATABASE_KEY must explicitly select a production database "
-            "distinct from marketforge_test."
-        )
-    assert isinstance(name, str)
+    name = TEST_DATABASE_NAME if testing else "marketforge"
+    path = Path(dsn)
+    if (
+        not path.is_absolute()
+        or path.name != name + ".sqlite3"
+        or path.is_symlink()
+        or path.parent.is_symlink()
+        or (path.exists() and (not path.is_file() or path.stat().st_nlink != 1))
+    ):
+        raise DatabaseError(f"Expected a dedicated SQLite file named {name}.sqlite3.")
     return name
 
 
@@ -86,30 +81,25 @@ async def database_connection(
 ) -> AsyncGenerator[AsyncConnection[TupleRow], None]:
     """Verify the actual database and retained identity before allowing registry access."""
     testing = is_testing() if testing is None else testing
-    purpose = "testing" if testing else "production"
-    name = expected_database(dsn, testing=testing)
+    expected_database(dsn, testing=testing)
+    from forge.shared.database.migrations import require_current
+    from forge.shared.database.sqlite import open_registry_file
+
     try:
-        async with await AsyncConnection.connect(
-            dsn, autocommit=True, connect_timeout=10
-        ) as connection:
-            cursor = await connection.execute("SELECT current_database()")
-            if await cursor.fetchone() != (name,):
-                raise DatabaseError(
-                    f"Connected database differs from the configured {purpose} database."
-                )
-            cursor = await connection.execute(
-                "SELECT database_id, purpose FROM forge_meta.database_identity WHERE singleton"
-            )
-            identity = verify_identity(await cursor.fetchone(), testing=testing)
+        async with open_registry_file(Path(dsn)) as connection:
+            try:
+                identity = await connection.run(require_current, connection.raw, testing)
+            except ValueError as error:
+                raise DatabaseError("Invalid SQLite registry metadata.") from error
             if (pinned := _registry.get()) is not None and str(identity) != pinned:
                 raise DatabaseError(
                     "This operation requires the original verified database identity."
                 )
             yield connection
-    except psycopg.Error:
+    except sqlite3.Error as error:
         raise DatabaseError(
-            f"{purpose.capitalize()} PostgreSQL operation failed; verify access and Forge migrations."
-        ) from None
+            "SQLite operation failed. Verify access and Forge migrations."
+        ) from error
 
 
 def database_purpose() -> str:
@@ -122,7 +112,7 @@ def database_flag() -> str:
 
 async def registry_id(connection: AsyncConnection[TupleRow]) -> str:
     cursor = await connection.execute(
-        "SELECT database_id, purpose FROM forge_meta.database_identity WHERE singleton"
+        "SELECT database_id, purpose FROM forge_meta_database_identity WHERE singleton"
     )
     return str(verify_identity(await cursor.fetchone(), testing=is_testing()))
 

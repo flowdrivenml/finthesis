@@ -53,7 +53,7 @@ def archive_identity(v: Values) -> int | None:
         return None
     identity = int(ref.removeprefix("local:"))
     if not 0 < identity < 2**63:
-        raise MarketForgeError("Local archive ID must be a positive PostgreSQL bigint.")
+        raise MarketForgeError("Local archive ID must be a positive 64-bit integer.")
     return identity
 
 
@@ -87,8 +87,7 @@ async def storage(action: str, v: Values, context: ApplicationContext) -> object
                 status=selected.status,
                 origin=selected.origin,
             )
-        async with connection.transaction():
-            await connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        async with connection.transaction(readonly=True):
             if action == "coverage":
                 return await browsing.coverage(
                     connection, paths.raw_dir, selected, include_gaps=bool(v.get("gaps"))
@@ -116,9 +115,8 @@ async def review_cleanup(
     cleanup.validate_selection(action, selected, identity, overlap)
     async with (
         database_connection(database_dsn(paths.root)) as connection,
-        connection.transaction(),
+        connection.transaction(readonly=True),
     ):
-        await connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         plan = await cleanup.preview(
             connection,
             paths,

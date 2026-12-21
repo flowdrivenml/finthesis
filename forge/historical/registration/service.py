@@ -9,10 +9,6 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-from psycopg.types.json import Jsonb
-
 from forge.catalog.service import instrument
 from forge.historical.archives.storage.acquire import root_key
 from forge.historical.archives.storage.files import contained, disk
@@ -37,6 +33,7 @@ from forge.shared.database.connection import (
     database_purpose,
     registry_id,
 )
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.identity import RunOperation
 from forge.shared.paths import ProjectPaths
@@ -148,9 +145,9 @@ async def preflight(
                 else None,
             )
             cur = await c.execute(
-                """SELECT venue_code,scope_json,data_type,start_at,end_at FROM historical.raw_objects o
-                JOIN historical.raw_sources s ON s.id=o.raw_source_id
-                WHERE s.source_key=%s AND o.source_object_key=%s AND o.acquisition_method='local_copy'""",
+                """SELECT venue_code,scope_json,data_type,start_at,end_at FROM historical_raw_objects o
+                JOIN historical_raw_sources s ON s.id=o.raw_source_id
+                WHERE s.source_key=? AND o.source_object_key=? AND o.acquisition_method='local_copy'""",
                 (recipe.source.key, item.reference),
             )
             prior = await cur.fetchone()
@@ -230,9 +227,9 @@ async def _apply(paths: ProjectPaths, source: Path, *, planning: bool) -> dict[s
                 )
                 relative = f"registered/{run_id}/{group_index}/{item_index}/{safe_name}"
                 cur = await c.execute(
-                    """SELECT l.id,l.relative_path,l.bytes_written,l.sha256 FROM historical.local_archives l
-                JOIN historical.raw_objects o ON o.id=l.raw_object_id JOIN historical.raw_sources s ON s.id=o.raw_source_id
-                WHERE s.source_key=%s AND o.source_object_key=%s AND l.sha256=%s AND l.storage_root_key=%s
+                    """SELECT l.id,l.relative_path,l.bytes_written,l.sha256 FROM historical_local_archives l
+                JOIN historical_raw_objects o ON o.id=l.raw_object_id JOIN historical_raw_sources s ON s.id=o.raw_source_id
+                WHERE s.source_key=? AND o.source_object_key=? AND l.sha256=? AND l.storage_root_key=?
                 AND l.status='complete' ORDER BY l.id DESC LIMIT 1""",
                     (recipe.source.key, item.reference, digest, root_key(paths.raw_dir)),
                 )
@@ -258,7 +255,7 @@ async def _apply(paths: ProjectPaths, source: Path, *, planning: bool) -> dict[s
         write_job(operation / "resolved-intent.json", result)
         if planning:
             cur = await c.execute(
-                "SELECT count(*) FROM historical.raw_objects WHERE raw_source_id IN (SELECT id FROM historical.raw_sources WHERE source_key=%s)",
+                "SELECT count(*) FROM historical_raw_objects WHERE raw_source_id IN (SELECT id FROM historical_raw_sources WHERE source_key=?)",
                 (recipe.source.key,),
             )
             row = await cur.fetchone()
@@ -274,12 +271,12 @@ async def _apply(paths: ProjectPaths, source: Path, *, planning: bool) -> dict[s
         # Reserve source provenance before copying bytes.
         async with c.transaction():
             cur = await c.execute(
-                """INSERT INTO historical.raw_sources(source_key,source_kind,root_uri,provider,product,provenance)
-            VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT(source_key) DO UPDATE SET
+                """INSERT INTO historical_raw_sources(source_key,source_kind,root_uri,provider,product,provenance)
+            VALUES(?,?,?,?,?,?) ON CONFLICT(source_key) DO UPDATE SET
             provider=EXCLUDED.provider, product=EXCLUDED.product, provenance=EXCLUDED.provenance
-            WHERE raw_sources.source_kind=EXCLUDED.source_kind AND raw_sources.root_uri=EXCLUDED.root_uri
-            AND ((raw_sources.provider IS NULL AND raw_sources.product IS NULL AND raw_sources.provenance='{}'::jsonb)
-              OR (raw_sources.provider,raw_sources.product,raw_sources.provenance)=(EXCLUDED.provider,EXCLUDED.product,EXCLUDED.provenance))
+            WHERE historical_raw_sources.source_kind=EXCLUDED.source_kind AND historical_raw_sources.root_uri=EXCLUDED.root_uri
+            AND ((historical_raw_sources.provider IS NULL AND historical_raw_sources.product IS NULL AND historical_raw_sources.provenance='{}')
+              OR (historical_raw_sources.provider,historical_raw_sources.product,historical_raw_sources.provenance)=(EXCLUDED.provider,EXCLUDED.product,EXCLUDED.provenance))
             RETURNING id""",
                 (
                     recipe.source.key,
@@ -287,7 +284,7 @@ async def _apply(paths: ProjectPaths, source: Path, *, planning: bool) -> dict[s
                     configs[0].root,
                     recipe.source.provider,
                     recipe.source.product,
-                    Jsonb({"declaration": recipe.source.provenance}),
+                    json_text({"declaration": recipe.source.provenance}),
                 ),
             )
             if await cur.fetchone() is None:
@@ -322,8 +319,8 @@ async def _apply(paths: ProjectPaths, source: Path, *, planning: bool) -> dict[s
         result["status"] = "registered"
         async with c.transaction():
             await c.execute(
-                "INSERT INTO historical.registrations(id,environment,recipe_sha256,evidence) VALUES(%s,%s,%s,%s)",
-                (run_id, result["environment"], result["recipe_sha256"], Jsonb(result)),
+                "INSERT INTO historical_registrations(id,environment,recipe_sha256,evidence) VALUES(?,?,?,?)",
+                (run_id, result["environment"], result["recipe_sha256"], json_text(result)),
             )
     result["report_path"] = str(operation / "result.json")
     write_job(operation / "result.json", result)

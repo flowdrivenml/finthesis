@@ -8,8 +8,6 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
-from psycopg.types.json import Jsonb
-
 from forge.datasets import legacy_storage, publication_cleanup
 from forge.historical.engine.managed import checksum
 from forge.historical.engine.work import VERSION, identity, normalize_key
@@ -27,6 +25,7 @@ from forge.shared.database.connection import (
     require_registry,
     selected_registry_id,
 )
+from forge.shared.database.sqlite import json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
@@ -357,29 +356,28 @@ async def inventory(paths: ProjectPaths, operation: str, *, apply: bool) -> dict
     async with database_connection(database_dsn(paths.root)) as connection:
         registry = await registry_id(connection)
         saved = await connection.execute(
-            "SELECT publication_id,canonical_id,state FROM historical.publication_supersessions"
+            "SELECT publication_id,canonical_id,state FROM historical_publication_supersessions"
         )
         aliases = {row[0]: (row[1], row[2]) for row in await saved.fetchall()}
         indexed_work = await connection.execute(
-            """SELECT work_key,result->>'path' FROM historical.resolved_work
-               WHERE registry_id=%s AND result IS NOT NULL""",
+            """SELECT work_key,result->>'path' FROM historical_resolved_work
+               WHERE registry_id=? AND result IS NOT NULL""",
             (registry,),
         )
         index_paths = dict(await indexed_work.fetchall())
         cursor = await connection.execute(
             """SELECT p.id,p.operation,p.engine_dataset_id,p.instrument_namespace,p.storage_root,
-                      p.evidence->'execution',p.evidence->'inventory_sha256',p.evidence->'raw_sha256',
-                      jsonb_agg(jsonb_build_object('id',d.id,'primary',d.primary_file,
+                      p.evidence->'execution' AS "execution [JSON_TEXT]",p.evidence->'inventory_sha256' AS "inventory_sha256 [JSON_TEXT]",p.evidence->'raw_sha256' AS "raw_sha256 [JSON_TEXT]",
+                      json_group_array(json_object('id',d.id,'primary',d.primary_file,
                                 'path',d.storage_path,'sha256',d.file_sha256,
-                                'dependants', ARRAY(
-                                    SELECT parent.id FROM historical.dataset_inputs i
-                                    JOIN historical.datasets parent ON parent.id=i.dataset_id
+                                'dependants', (
+                                    SELECT json_group_array(parent.id ORDER BY parent.id) FROM historical_dataset_inputs i
+                                    JOIN historical_datasets parent ON parent.id=i.dataset_id
                                     WHERE i.input_dataset_id=d.id AND parent.status<>'superseded'
-                                    ORDER BY parent.id
-                                )) ORDER BY d.id)
-               FROM historical.dataset_publications p
-               JOIN historical.datasets d ON d.publication_id=p.id
-               WHERE p.operation = ANY(%s) AND d.status='complete' AND d.primary_file IS NOT NULL
+                                )) ORDER BY d.id) AS "files [JSON_TEXT]"
+               FROM historical_dataset_publications p
+               JOIN historical_datasets d ON d.publication_id=p.id
+               WHERE p.operation  IN (SELECT value FROM json_each(?)) AND d.status='complete' AND d.primary_file IS NOT NULL
                GROUP BY p.id ORDER BY p.id""",
             (["normalize", "merge", "convert"] if operation == "all" else [operation],),
         )
@@ -414,8 +412,8 @@ async def inventory(paths: ProjectPaths, operation: str, *, apply: bool) -> dict
                 }
             )
         indexed = await connection.execute(
-            """SELECT work_key,owner,evidence,result IS NOT NULL FROM historical.resolved_work
-               WHERE registry_id=%s AND operation='convert' ORDER BY created_at""",
+            """SELECT work_key,owner,evidence,result IS NOT NULL FROM historical_resolved_work
+               WHERE registry_id=? AND operation='convert' ORDER BY created_at""",
             (registry,),
         )
         converted_index = [
@@ -650,13 +648,13 @@ async def backfill(
         async with connection.transaction():
             for item in candidates:
                 await connection.execute(
-                    """INSERT INTO historical.publication_work_evidence(publication_id,work_key,evidence)
-                       VALUES (%s,%s,%s)
+                    """INSERT INTO historical_publication_work_evidence(publication_id,work_key,evidence)
+                       VALUES (?,?,?)
                        ON CONFLICT (publication_id) DO NOTHING""",
                     (
                         item["publication_id"],
                         item["work_key"],
-                        Jsonb(
+                        json_text(
                             {
                                 "version": VERSION,
                                 "verification": item["verification"],
@@ -679,22 +677,22 @@ async def backfill(
                 )
             ):
                 await connection.execute(
-                    """INSERT INTO historical.resolved_work(registry_id,operation,work_key,owner,evidence,result)
-                   VALUES (%s,%s,%s,%s,%s,%s)
+                    """INSERT INTO historical_resolved_work(registry_id,operation,work_key,owner,evidence,result)
+                   VALUES (?,?,?,?,?,?)
                    ON CONFLICT DO NOTHING""",
                     (
                         registry,
                         op,
                         equivalent_key,
                         result["execution_id"],
-                        Jsonb(
+                        json_text(
                             {
                                 "path": result["path"],
                                 "report_path": canonical["evidence_source"],
                                 "source": "historical_reconstruction",
                             }
                         ),
-                        Jsonb(result),
+                        json_text(result),
                     ),
                 )
 
@@ -711,7 +709,7 @@ async def foreign_clearance(
     if not managed:
         if not is_testing() or not force_plan or not force_plan.get("legacy_ownership"):
             raise MarketForgeError("Other registry identity and references could not be verified.")
-        from psycopg import Error
+        from sqlite3 import Error
 
         reviewed = force_plan["legacy_ownership"]
         try:
@@ -736,7 +734,7 @@ async def foreign_clearance(
                 yield
         except Error as error:
             raise MarketForgeError(
-                f"Could not lock or verify the legacy production catalogue (SQLSTATE {error.sqlstate or 'unavailable'})."
+                f"Could not lock or verify the legacy production catalogue (SQLite {error.sqlite_errorname or 'unavailable'})."
             ) from None
         return
 
@@ -744,10 +742,6 @@ async def foreign_clearance(
     with database_environment(testing=other_testing), pinned_registry(managed):
         async with database_connection(database_dsn(paths.root)) as other:
             async with other.transaction():
-                await other.execute(
-                    """LOCK TABLE historical.dataset_publications, historical.datasets,
-                       historical.resolved_work, historical.execution_runs IN SHARE MODE"""
-                )
                 foreign = await publication_cleanup.referenced_paths(
                     other, root, include_lineage=force_plan is not None
                 )
@@ -763,7 +757,7 @@ async def foreign_clearance(
                         f"Other registry references the publication: {foreign[0]}"
                     )
                 active = await other.execute(
-                    "SELECT 1 FROM historical.execution_runs WHERE status IN ('pending','running') LIMIT 1"
+                    "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
                 )
                 if await active.fetchone():
                     raise MarketForgeError("Other registry has an active historical run.")
@@ -802,7 +796,7 @@ async def guarded_removal(
                 f"Selected registry also references this directory: {aliases[0]}"
             )
         active = await local.execute(
-            "SELECT 1 FROM historical.execution_runs WHERE status IN ('pending','running') LIMIT 1"
+            "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
         )
         if await active.fetchone():
             raise MarketForgeError("Selected registry has an active historical run.")
@@ -855,9 +849,9 @@ async def guarded_removal(
                 raise MarketForgeError("Retained publication manifest changed during removal.")
         if output_ref := target.get("output_ref"):
             await local.execute(
-                """UPDATE historical.converted_output_deletions
-                   SET state='removed',removed_at=clock_timestamp()
-                   WHERE registry_id=%s AND work_key=%s AND cleanup_id=%s AND state='retiring'""",
+                """UPDATE historical_converted_output_deletions
+                   SET state='removed',removed_at=utc_now()
+                   WHERE registry_id=? AND work_key=? AND cleanup_id=? AND state='retiring'""",
                 (report["registry_id"], output_ref, cleanup_id),
             )
         else:
@@ -898,9 +892,9 @@ async def apply_inventory(
     errors = (MarketForgeError, OSError, ValueError, KeyError, TypeError)
     async with database_connection(database_dsn(paths.root)) as connection:
         pending = await connection.execute(
-            """SELECT s.cleanup_id,s.evidence FROM historical.publication_supersessions s
-               JOIN historical.dataset_publications p ON p.id=s.publication_id
-               WHERE s.state='retiring' AND NOT (s.evidence ? 'force_plan') AND (%s='all' OR p.operation=%s)""",
+            """SELECT s.cleanup_id,s.evidence FROM historical_publication_supersessions s
+               JOIN historical_dataset_publications p ON p.id=s.publication_id
+               WHERE s.state='retiring' AND NOT (json_type(s.evidence,'$.force_plan') IS NOT NULL) AND (?='all' OR p.operation=?)""",
             (operation, operation),
         )
         for previous_id, evidence in await pending.fetchall():
@@ -992,8 +986,8 @@ async def apply_inventory(
                 )
                 async with database_connection(database_dsn(paths.root)) as connection:
                     row = await connection.execute(
-                        """SELECT 1 FROM historical.publication_supersessions
-                           WHERE publication_id=%s AND cleanup_id=%s AND state='retiring'""",
+                        """SELECT 1 FROM historical_publication_supersessions
+                           WHERE publication_id=? AND cleanup_id=? AND state='retiring'""",
                         (target_id, cleanup_id),
                     )
                     if await row.fetchone():
@@ -1050,14 +1044,14 @@ async def inspect_supersession(paths: ProjectPaths, publication: int) -> dict[st
     async with database_connection(database_dsn(paths.root)) as connection:
         cursor = await connection.execute(
             """SELECT canonical_id,state,cleanup_id,evidence,created_at,removed_at
-               FROM historical.publication_supersessions WHERE publication_id=%s""",
+               FROM historical_publication_supersessions WHERE publication_id=?""",
             (publication,),
         )
         record = await cursor.fetchone()
         if record is None:
             cursor = await connection.execute(
                 """SELECT source_publication_id,cleanup_id,evidence,invalidated_at
-                   FROM historical.publication_invalidations WHERE publication_id=%s""",
+                   FROM historical_publication_invalidations WHERE publication_id=?""",
                 (publication,),
             )
             invalidation = await cursor.fetchone()

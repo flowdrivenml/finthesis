@@ -7,14 +7,13 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from psycopg.types.json import Jsonb
-
 from forge.shared.database.connection import (
     database_connection,
     database_dsn,
     is_testing,
     pinned_registry,
 )
+from forge.shared.database.sqlite import json_text
 from forge.shared.errors import MarketForgeError
 
 VERSION = 1
@@ -127,8 +126,8 @@ class WorkIndex:
         with pinned_registry(self.registry):
             async with database_connection(database_dsn(self.root)) as connection:
                 cursor = await connection.execute(
-                    """SELECT work_key,owner,evidence,result FROM historical.resolved_work
-                       WHERE registry_id=%s AND operation=%s AND work_key=ANY(%s)""",
+                    """SELECT work_key,owner,evidence,result FROM historical_resolved_work
+                       WHERE registry_id=? AND operation=? AND work_key IN (SELECT value FROM json_each(?))""",
                     (self.registry, self.operation, list(keys)),
                 )
                 return {
@@ -146,26 +145,26 @@ class WorkIndex:
                     for key, evidence in sorted(candidates.items()):
                         inserted = await connection.execute(
                             """
-                            INSERT INTO historical.resolved_work
+                            INSERT INTO historical_resolved_work
                                 (registry_id, operation, work_key, owner, evidence)
-                            VALUES (%s,%s,%s,%s,%s)
+                            VALUES (?,?,?,?,?)
                             ON CONFLICT DO NOTHING RETURNING owner
                             """,
-                            (self.registry, self.operation, key, self.owner, Jsonb(evidence)),
+                            (self.registry, self.operation, key, self.owner, json_text(evidence)),
                         )
                         if await inserted.fetchone() is not None:
                             if is_testing() and (path := evidence.get("path")):
                                 retired = await connection.execute(
-                                    """SELECT 1 FROM historical.publication_supersessions s
-                                       JOIN historical.dataset_publications p ON p.id=s.publication_id
-                                       WHERE s.canonical_id IS NULL AND p.storage_root=%s
+                                    """SELECT 1 FROM historical_publication_supersessions s
+                                       JOIN historical_dataset_publications p ON p.id=s.publication_id
+                                       WHERE s.canonical_id IS NULL AND p.storage_root=?
                                        UNION ALL
-                                       SELECT 1 FROM historical.converted_output_deletions
-                                       WHERE registry_id=%s AND (
-                                         evidence#>>'{target,path}'=%s OR EXISTS (
-                                           SELECT 1 FROM jsonb_array_elements(
-                                             COALESCE(evidence->'prior_deletions','[]'::jsonb)) prior
-                                           WHERE prior#>>'{evidence,target,path}'=%s
+                                       SELECT 1 FROM historical_converted_output_deletions
+                                       WHERE registry_id=? AND (
+                                         evidence->>'$.target.path'=? OR EXISTS (
+                                           SELECT 1 FROM json_each(
+                                             COALESCE(evidence->'prior_deletions','[]')) prior
+                                           WHERE prior.value->>'$.evidence.target.path'=?
                                          )
                                        ) LIMIT 1""",
                                     (path, self.registry, path, path),
@@ -176,8 +175,8 @@ class WorkIndex:
                                     )
                             continue
                         cursor = await connection.execute(
-                            """SELECT owner,evidence,result FROM historical.resolved_work
-                               WHERE registry_id=%s AND operation=%s AND work_key=%s FOR UPDATE""",
+                            """SELECT owner,evidence,result FROM historical_resolved_work
+                               WHERE registry_id=? AND operation=? AND work_key=?""",
                             (self.registry, self.operation, key),
                         )
                         row = await cursor.fetchone()
@@ -209,10 +208,10 @@ class WorkIndex:
         with pinned_registry(self.registry):
             async with database_connection(database_dsn(self.root)) as connection:
                 cursor = await connection.execute(
-                    """UPDATE historical.resolved_work SET result=%s
-                       WHERE registry_id=%s AND operation=%s AND work_key=%s
-                         AND owner=%s AND result IS NULL""",
-                    (Jsonb(result), self.registry, self.operation, key, self.owner),
+                    """UPDATE historical_resolved_work SET result=?
+                       WHERE registry_id=? AND operation=? AND work_key=?
+                         AND owner=? AND result IS NULL""",
+                    (json_text(result), self.registry, self.operation, key, self.owner),
                 )
                 if cursor.rowcount != 1 and not recovery:
                     raise MarketForgeError("Resolved work ownership changed before completion.")
@@ -225,9 +224,9 @@ class WorkIndex:
         with pinned_registry(self.registry):
             async with database_connection(database_dsn(self.root)) as connection:
                 await connection.execute(
-                    """DELETE FROM historical.resolved_work
-                       WHERE registry_id=%s AND operation=%s AND work_key=ANY(%s)
-                         AND owner=%s AND result IS NULL""",
+                    """DELETE FROM historical_resolved_work
+                       WHERE registry_id=? AND operation=? AND work_key IN (SELECT value FROM json_each(?))
+                         AND owner=? AND result IS NULL""",
                     (self.registry, self.operation, keys, self.owner),
                 )
 
@@ -240,9 +239,9 @@ class WorkIndex:
             async with database_connection(database_dsn(self.root)) as connection:
                 cursor = await connection.execute(
                     """SELECT d.storage_path,d.id,d.primary_file,d.file_sha256
-                       FROM historical.datasets d
-                       JOIN historical.dataset_publications p ON p.id=d.publication_id
-                       WHERE p.id=%s AND p.storage_root=%s AND p.operation=%s
+                       FROM historical_datasets d
+                       JOIN historical_dataset_publications p ON p.id=d.publication_id
+                       WHERE p.id=? AND p.storage_root=? AND p.operation=?
                          AND d.status='complete' AND d.primary_file IS NOT NULL""",
                     (publication["publication_id"], path, self.operation),
                 )

@@ -9,9 +9,6 @@ from dataclasses import asdict
 from pathlib import Path
 from uuid import uuid4
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.historical.archives.storage.acquire import complete, reuse_registered, root_key
 from forge.historical.archives.storage.files import CHUNK_SIZE, disk, publish
 from forge.historical.imports.models import FrozenInput, ImportConfig, ImportError, freeze_inputs
@@ -20,6 +17,7 @@ from forge.orchestration.artifacts import RunArtifacts
 from forge.orchestration.registry import begin, complete_call, current_execution, retain_recipe
 from forge.shared.async_work import bounded_map
 from forge.shared.database.connection import database_connection
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.identity import RunOperation, parse_run_id
 from forge.shared.paths import ProjectPaths
 
@@ -58,8 +56,8 @@ async def import_file(
     identity = config.identity
     async with c.transaction():
         cur = await c.execute(
-            """SELECT i.id FROM catalog.instruments i JOIN catalog.exchanges e ON e.id=i.exchange_id
-            WHERE e.code=%s AND i.market_category=%s AND i.instrument_type=%s AND i.symbol=%s""",
+            """SELECT i.id FROM catalog_instruments i JOIN catalog_exchanges e ON e.id=i.exchange_id
+            WHERE e.code=? AND i.market_category=? AND i.instrument_type=? AND i.symbol=?""",
             (
                 identity.exchange,
                 identity.market_category,
@@ -71,9 +69,9 @@ async def import_file(
         if instrument is None and config.specifications is None:
             raise ImportError("Unknown instrument requires explicit historical specifications.")
         cur = await c.execute(
-            """INSERT INTO historical.raw_sources(source_key,source_kind,root_uri)
-            VALUES(%s,%s,%s) ON CONFLICT(source_key) DO UPDATE SET source_key=EXCLUDED.source_key
-            WHERE raw_sources.root_uri=EXCLUDED.root_uri AND raw_sources.source_kind=EXCLUDED.source_kind RETURNING id""",
+            """INSERT INTO historical_raw_sources(source_key,source_kind,root_uri)
+            VALUES(?,?,?) ON CONFLICT(source_key) DO UPDATE SET source_key=EXCLUDED.source_key
+            WHERE historical_raw_sources.root_uri=EXCLUDED.root_uri AND historical_raw_sources.source_kind=EXCLUDED.source_kind RETURNING id""",
             (config.source_key, config.source_kind, normalized_root),
         )
         row = await cur.fetchone()
@@ -89,15 +87,15 @@ async def import_file(
         )
         declared = config.interval
         object_cursor = await c.execute(
-            """INSERT INTO historical.raw_objects(acquisition_method,raw_source_id,venue_code,scope_key,scope_json,data_type,source_object_key,filename,start_at,end_at,remote_status)
-            VALUES('local_copy',%s,%s,%s,%s,%s,%s,%s,%s,%s,'unknown')
+            """INSERT INTO historical_raw_objects(acquisition_method,raw_source_id,venue_code,scope_key,scope_json,data_type,source_object_key,filename,start_at,end_at,remote_status)
+            VALUES('local_copy',?,?,?,?,?,?,?,?,?,'unknown')
             ON CONFLICT(raw_source_id,source_object_key) WHERE acquisition_method='local_copy'
-            DO UPDATE SET start_at=COALESCE(raw_objects.start_at,EXCLUDED.start_at),
-                end_at=COALESCE(raw_objects.end_at,EXCLUDED.end_at)
-            WHERE raw_objects.scope_json=EXCLUDED.scope_json AND raw_objects.data_type=EXCLUDED.data_type
-              AND raw_objects.venue_code=EXCLUDED.venue_code
-              AND (raw_objects.start_at IS NULL OR EXCLUDED.start_at IS NULL OR
-                (raw_objects.start_at,raw_objects.end_at)=(EXCLUDED.start_at,EXCLUDED.end_at))
+            DO UPDATE SET start_at=COALESCE(historical_raw_objects.start_at,EXCLUDED.start_at),
+                end_at=COALESCE(historical_raw_objects.end_at,EXCLUDED.end_at)
+            WHERE historical_raw_objects.scope_json=EXCLUDED.scope_json AND historical_raw_objects.data_type=EXCLUDED.data_type
+              AND historical_raw_objects.venue_code=EXCLUDED.venue_code
+              AND (historical_raw_objects.start_at IS NULL OR EXCLUDED.start_at IS NULL OR
+                (historical_raw_objects.start_at,historical_raw_objects.end_at)=(EXCLUDED.start_at,EXCLUDED.end_at))
             RETURNING id""",
             (
                 source_id,
@@ -123,15 +121,15 @@ async def import_file(
             raise ImportError("Source object conflicts with its registered identity/content.")
         raw_object_id = object_row[0]
         cur = await c.execute(
-            """INSERT INTO historical.raw_interpretations
+            """INSERT INTO historical_raw_interpretations
             (raw_object_id,external_source_id,source_object_key,sha256,bytes_expected,instrument_id,identity_json,specifications_json,data_type,
              declared_start_at,declared_end_at,format_profile,normalization_readiness,import_provenance,binding_fingerprint)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(external_source_id,source_object_key,sha256,binding_fingerprint) DO UPDATE SET source_object_key=EXCLUDED.source_object_key
-            WHERE raw_interpretations.identity_json=EXCLUDED.identity_json AND raw_interpretations.data_type=EXCLUDED.data_type
-              AND raw_interpretations.declared_start_at IS NOT DISTINCT FROM EXCLUDED.declared_start_at
-              AND raw_interpretations.declared_end_at IS NOT DISTINCT FROM EXCLUDED.declared_end_at
-              AND raw_interpretations.specifications_json IS NOT DISTINCT FROM EXCLUDED.specifications_json
+            WHERE historical_raw_interpretations.identity_json=EXCLUDED.identity_json AND historical_raw_interpretations.data_type=EXCLUDED.data_type
+              AND historical_raw_interpretations.declared_start_at IS NOT DISTINCT FROM EXCLUDED.declared_start_at
+              AND historical_raw_interpretations.declared_end_at IS NOT DISTINCT FROM EXCLUDED.declared_end_at
+              AND historical_raw_interpretations.specifications_json IS NOT DISTINCT FROM EXCLUDED.specifications_json
             RETURNING id,normalization_readiness""",
             (
                 raw_object_id,
@@ -181,8 +179,8 @@ async def import_file(
     # A new interpretation can reuse immutable verified physical bytes from the
     # same source object. Bindings are appended; downstream evidence is untouched.
     cur = await c.execute(
-        """SELECT external_archive_id FROM historical.local_archives
-        WHERE raw_object_id=%s AND sha256=%s AND storage_root_key=%s AND status='complete' ORDER BY id DESC LIMIT 1""",
+        """SELECT external_archive_id FROM historical_local_archives
+        WHERE raw_object_id=? AND sha256=? AND storage_root_key=? AND status='complete' ORDER BY id DESC LIMIT 1""",
         (raw_object_id, checksum, root_key(raw_root)),
     )
     previous = await cur.fetchone()
@@ -191,7 +189,7 @@ async def import_file(
     if existing is not None:
         async with c.transaction():
             await c.execute(
-                "INSERT INTO historical.raw_bindings(local_archive_id,interpretation_id) VALUES(%s,%s) ON CONFLICT DO NOTHING",
+                "INSERT INTO historical_raw_bindings(local_archive_id,interpretation_id) VALUES(?,?) ON CONFLICT DO NOTHING",
                 (existing.local_archive_id, external_id),
             )
         return {**asdict(existing), "input": item.reference, "normalization_readiness": readiness}
@@ -205,8 +203,8 @@ async def import_file(
     await disk(final.parent.mkdir, parents=True, exist_ok=False)
     async with c.transaction():
         cur = await c.execute(
-            """INSERT INTO historical.local_archives(external_archive_id,storage_root_key,relative_path,status,bytes_written,sha256)
-            VALUES(%s,%s,%s,'downloading',%s,%s) RETURNING id""",
+            """INSERT INTO historical_local_archives(external_archive_id,storage_root_key,relative_path,status,bytes_written,sha256)
+            VALUES(?,?,?,'downloading',?,?) RETURNING id""",
             (external_id, root_key(raw_root), relative, item.size, checksum),
         )
         row = await cur.fetchone()
@@ -214,7 +212,7 @@ async def import_file(
             raise ImportError("Could not reserve managed copy.")
         local_id: int = row[0]
         await c.execute(
-            "INSERT INTO historical.raw_bindings(local_archive_id,interpretation_id) VALUES(%s,%s) ON CONFLICT DO NOTHING",
+            "INSERT INTO historical_raw_bindings(local_archive_id,interpretation_id) VALUES(?,?) ON CONFLICT DO NOTHING",
             (local_id, external_id),
         )
     published = False
@@ -262,7 +260,7 @@ async def import_file(
             # its expected bytes before publication, never trusts filename alone.
             await disk(partial.unlink, missing_ok=True)
             await c.execute(
-                "UPDATE historical.local_archives SET status='failed' WHERE id=%s", (local_id,)
+                "UPDATE historical_local_archives SET status='failed' WHERE id=?", (local_id,)
             )
         raise
 

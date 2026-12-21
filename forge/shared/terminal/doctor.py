@@ -43,12 +43,6 @@ def category_summary(category: Category, checks: list[Check]) -> str:
             if working
             else "Managed installations require attention"
         )
-    if category == "PostgreSQL Tools":
-        return (
-            "Available · " + ", ".join(check.label for check in checks if check.status == "passed")
-            if passed
-            else "Backup and restore tools missing"
-        )
     if category == "Environment":
         return (
             " · ".join(
@@ -70,14 +64,14 @@ def category_summary(category: Category, checks: list[Check]) -> str:
             " · ".join(
                 passed[key]
                 for key in (
-                    "database.connection",
+                    "database.file",
                     "database.identity",
                     "database.registry",
                     "database.migrations",
                 )
                 if key in passed
             )
-            or "PostgreSQL readiness could not be established"
+            or "SQLite readiness could not be established"
         )
     return (
         " · ".join(

@@ -160,9 +160,8 @@ async def rank_candidates(
     keys = {stream_id: ranking_keys(candidates[stream_id]) for stream_id in sorted(relevant)}
     async with (
         database_connection(database_dsn(paths.root)) as connection,
-        connection.transaction(),
+        connection.transaction(readonly=True),
     ):
-        await connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         header, rows, status = await turnover_evidence(
             connection,
             name,

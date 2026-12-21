@@ -11,8 +11,6 @@ from pathlib import Path
 from typing import NotRequired, TypedDict, cast
 
 import httpx
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, class_row
 
 from forge.historical.archives.config import AcquisitionConfig, ArchiveRequest
 from forge.historical.archives.discovery import DiscoveryResult, discover, scan_archives
@@ -48,6 +46,7 @@ from forge.orchestration.registry import (
 )
 from forge.shared.async_work import bounded_map
 from forge.shared.database.connection import DatabaseError, database_connection
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row
 from forge.shared.errors import MarketForgeError
 from forge.shared.http.client import HttpClient
 from forge.shared.http.configured import open_configured_http_client
@@ -229,9 +228,9 @@ async def _download_scan(
                             """SELECT a.id, a.source_object_key, a.filename,
                             a.start_at, a.end_at, a.download_url, a.url_expires_at,
                             a.source_etag, a.source_last_modified
-                            FROM historical.remote_archives a
-                            JOIN historical.discovery_scan_archives m ON m.remote_archive_id=a.id
-                            WHERE m.scan_id=%s AND a.id=%s""",
+                            FROM historical_remote_archives a
+                            JOIN historical_discovery_scan_archives m ON m.remote_archive_id=a.id
+                            WHERE m.scan_id=? AND a.id=?""",
                             (refreshed.scan_id, item.id),
                         )
                         updated = await cursor.fetchone()
@@ -414,8 +413,8 @@ async def verify_retained(
 ) -> None:
     cursor = await connection.execute(
         """SELECT relative_path,sha256,bytes_written,source_etag,source_last_modified
-        FROM historical.local_archives WHERE id=%s AND remote_archive_id=%s
-        AND storage_root_key=%s AND status='complete'""",
+        FROM historical_local_archives WHERE id=? AND remote_archive_id=?
+        AND storage_root_key=? AND status='complete'""",
         (prior.local_archive_id, prior.remote_archive_id, root_key(root)),
     )
     row = await cursor.fetchone()
@@ -648,11 +647,11 @@ async def _run_acquisition(
                 previous = completed_scopes[slot]
                 if pinned_scan is not None:
                     cursor = await connection.execute(
-                        """SELECT s.archives_found FROM historical.discovery_scans s
-                        JOIN catalog.exchanges e ON e.id=s.exchange_id
-                        WHERE s.id=%s AND e.code=%s AND s.scope_key=%s AND s.data_type=%s
+                        """SELECT s.archives_found FROM historical_discovery_scans s
+                        JOIN catalog_exchanges e ON e.id=s.exchange_id
+                        WHERE s.id=? AND e.code=? AND s.scope_key=? AND s.data_type=?
                         AND s.status IN ('complete','partial')
-                        AND s.searched_start_at<=%s AND s.searched_end_at>=%s""",
+                        AND s.searched_start_at<=? AND s.searched_end_at>=?""",
                         (
                             pinned_scan,
                             *key,
@@ -686,11 +685,18 @@ async def _run_acquisition(
                     completed_scopes[slot] = (key, scan)
             archives_found = scan.archives_found
             cursor = await connection.execute(
-                """SELECT min(a.start_at), max(a.end_at),
-                COALESCE(tstzrange(%s, %s, '[)') <@ range_agg(tstzrange(a.start_at, a.end_at, '[)')), FALSE), count(*)
-                FROM historical.remote_archives a
-                JOIN historical.discovery_scan_archives m ON m.remote_archive_id=a.id
-                WHERE m.scan_id=%s AND a.start_at < %s AND a.end_at > %s""",
+                """WITH requested(lo,hi) AS (VALUES (?,?)), intervals AS (
+                    SELECT a.start_at,a.end_at,
+                        max(a.end_at) OVER (ORDER BY a.start_at,a.end_at,a.id
+                            ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS previous_end
+                    FROM historical_remote_archives a
+                    JOIN historical_discovery_scan_archives m ON m.remote_archive_id=a.id
+                    WHERE m.scan_id=? AND a.start_at < ? AND a.end_at > ?
+                )
+                SELECT min(start_at) AS 'first [UTC_TEXT]',max(end_at) AS 'last [UTC_TEXT]',
+                    min(start_at)<=lo AND max(end_at)>=hi
+                    AND count(*) FILTER (WHERE start_at>previous_end)=0,count(*)
+                FROM intervals CROSS JOIN requested""",
                 (
                     configuration.interval.start,
                     configuration.interval.end,

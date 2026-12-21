@@ -4,11 +4,9 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import LiteralString
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-
 from forge.historical.archives.storage.acquire import root_key
 from forge.markets.filters import symbol_pattern
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.sorting import SortOrder
 from forge.storage.models import StorageFilters
 from forge.storage.sorting import ARCHIVES, GROUP_FIELDS
@@ -29,89 +27,86 @@ WITH identities AS (
    CASE WHEN r.id IS NOT NULL THEN r.scope_json->>'scope_kind' ELSE COALESCE(a.identity_json->>'scope_kind','instrument') END AS scope_kind,
    COALESCE(r.scope_json->>'scope_identifier',a.identity_json->>'scope_identifier',a.identity_json->>'symbol') AS scope_identifier,
    COALESCE(r.data_type,a.data_type) AS data_type,
-   CASE WHEN r.id IS NOT NULL THEN r.start_at ELSE a.declared_start_at END AS start_at,
-   CASE WHEN r.id IS NOT NULL THEN r.end_at ELSE a.declared_end_at END AS end_at,
-   CASE WHEN r.scope_json ? 'source_feed' THEN r.scope_json->>'source_feed'
+   coalesce(r.start_at,a.declared_start_at) AS start_at,
+   coalesce(r.end_at,a.declared_end_at) AS end_at,
+   CASE WHEN json_type(r.scope_json,'$.source_feed') IS NOT NULL THEN r.scope_json->>'source_feed'
         ELSE COALESCE(native.feed, a.identity_json->>'source_feed') END AS feed,
-   CASE WHEN r.scope_json ? 'source_feed' THEN 'registered_source_feed'
+   CASE WHEN json_type(r.scope_json,'$.source_feed') IS NOT NULL THEN 'registered_source_feed'
         WHEN native.feed IS NOT NULL THEN native.evidence
-        WHEN a.identity_json ? 'source_feed' THEN 'external_identity' ELSE 'unknown_or_not_applicable' END AS feed_source,
+        WHEN json_type(a.identity_json,'$.source_feed') IS NOT NULL THEN 'external_identity' ELSE 'unknown_or_not_applicable' END AS feed_source,
    COALESCE(r.source_object_key,a.source_object_key) AS source_object_key,
    r.source_etag AS registered_source_etag,r.source_last_modified AS registered_source_last_modified
- FROM historical.local_archives l
- LEFT JOIN historical.raw_objects o ON o.id=l.raw_object_id
- LEFT JOIN historical.raw_sources provider ON provider.id=o.raw_source_id
- LEFT JOIN historical.remote_archives r ON r.id=l.remote_archive_id
- LEFT JOIN catalog.exchanges e ON e.id=r.exchange_id
- LEFT JOIN LATERAL (
-   SELECT 'incremental' AS feed, 'canonical_gate_incremental_default' AS evidence
-   WHERE e.code='gateio' AND r.data_type='order_book_l2'
-   UNION ALL
-   SELECT 'snapshot', 'canonical_bitget_snapshot_product'
-   WHERE e.code='bitget' AND r.data_type='order_book_l2'
+ FROM historical_local_archives l
+ LEFT JOIN historical_raw_objects o ON o.id=l.raw_object_id
+ LEFT JOIN historical_raw_sources provider ON provider.id=o.raw_source_id
+ LEFT JOIN historical_remote_archives r ON r.id=l.remote_archive_id
+ LEFT JOIN catalog_exchanges e ON e.id=r.exchange_id
+ LEFT JOIN (
+ SELECT 'gateio' AS code,'incremental' AS feed,'canonical_gate_incremental_default' AS evidence
+ UNION ALL SELECT 'bitget','snapshot','canonical_bitget_snapshot_product'
+ ) native ON native.code=e.code AND ((e.code='gateio' AND r.data_type='order_book_l2'
+  ) OR (e.code='bitget' AND r.data_type='order_book_l2'
      AND provider.source_key='marketforge.exchange.bitget'
      AND ((r.scope_json->>'instrument_type'='spot'
-           AND r.source_object_key ~ '^history/order_book_l2/.+_1_[0-9]{8}[.]zip$')
+           AND r.source_object_key REGEXP '^history/order_book_l2/.+_1_[0-9]{8}[.]zip$')
        OR (r.scope_json->>'instrument_type'='perpetual'
-           AND r.source_object_key ~ '^history/order_book_l2/.+_3_[0-9]{8}[.]zip$'))
- ) native ON true
- LEFT JOIN LATERAL (
-   SELECT b.interpretation_id FROM historical.raw_bindings b
-   JOIN historical.external_archives interpretation ON interpretation.id=b.interpretation_id
+           AND r.source_object_key REGEXP '^history/order_book_l2/.+_3_[0-9]{8}[.]zip$'))
+))
+ LEFT JOIN historical_external_archives a ON a.id=COALESCE((   SELECT b.interpretation_id FROM historical_raw_bindings b
+   JOIN historical_external_archives interpretation ON interpretation.id=b.interpretation_id
    WHERE b.local_archive_id=l.id
-   ORDER BY (interpretation.import_provenance#>>'{binding,readiness,normalization_handoff}' IS NOT DISTINCT FROM 'ready') DESC, b.id DESC
+   ORDER BY (interpretation.import_provenance->>'$.binding.readiness.normalization_handoff' IS NOT DISTINCT FROM 'ready') DESC, b.id DESC
    LIMIT 1
- ) binding ON true
- LEFT JOIN historical.external_archives a ON a.id=COALESCE(binding.interpretation_id,l.external_archive_id)
- LEFT JOIN historical.external_sources s ON s.id=a.external_source_id
- WHERE l.storage_root_key=%(root)s
+),l.external_archive_id)
+ LEFT JOIN historical_external_sources s ON s.id=a.external_source_id
+ WHERE l.storage_root_key=:root
 ), enriched AS (
  SELECT d.*,
    COALESCE(NULLIF(d.specifications_json->>'base_asset',''),assets.base_asset) AS base_asset,
    COALESCE(NULLIF(d.specifications_json->>'quote_asset',''),assets.quote_asset) AS quote_asset,
-   assets.candidate_count,
+   coalesce(assets.candidate_count,0) AS candidate_count,
    CASE WHEN d.specifications_json->>'base_asset' IS NOT NULL THEN 'external_historical_specification'
         WHEN assets.base_asset IS NOT NULL THEN 'catalogue' ELSE 'unknown_or_ambiguous' END AS base_asset_source,
    CASE WHEN d.specifications_json->>'quote_asset' IS NOT NULL THEN 'external_historical_specification'
         WHEN assets.quote_asset IS NOT NULL THEN 'catalogue' ELSE 'unknown_or_ambiguous' END AS quote_asset_source
  FROM identities d
- LEFT JOIN LATERAL (
-   SELECT count(*) AS candidate_count,
+ LEFT JOIN (
+   SELECT d.id,count(*) AS candidate_count,
       CASE WHEN count(DISTINCT lower(i.base_asset))=1 THEN min(i.base_asset) END AS base_asset,
       CASE WHEN count(DISTINCT lower(i.quote_asset))=1 THEN min(i.quote_asset) END AS quote_asset
-   FROM catalog.instruments i JOIN catalog.exchanges ex ON ex.id=i.exchange_id
+   FROM identities d JOIN catalog_instruments i JOIN catalog_exchanges ex ON ex.id=i.exchange_id
    WHERE ex.code=d.exchange AND i.instrument_type=d.instrument_type AND i.market_category=d.market_category
      AND ((d.scope_kind='instrument' AND i.symbol=d.scope_identifier)
        OR (d.scope_kind='base_coin' AND i.base_asset=d.scope_identifier)
        OR (d.scope_kind='family' AND
-          (SELECT raw.raw_json->>'instFamily' FROM catalog.instrument_api_raw raw
+          (SELECT raw.raw_json->>'instFamily' FROM catalog_instrument_api_raw raw
            WHERE raw.instrument_id=i.id ORDER BY raw.fetched_at DESC,raw.id DESC LIMIT 1)=d.scope_identifier))
- ) assets ON true
+ GROUP BY d.id) assets ON assets.id=d.id
 ), selected AS (
  SELECT * FROM enriched
- WHERE (%(exchange)s::text IS NULL OR exchange=%(exchange)s)
-   AND (%(market)s::text IS NULL OR market_category=%(market)s)
-   AND (%(instrument_type)s::text IS NULL OR instrument_type=%(instrument_type)s)
-   AND (%(instrument)s::text IS NULL OR scope_identifier=%(instrument)s)
-   AND (%(scope_kind)s::text IS NULL OR scope_kind=%(scope_kind)s)
-   AND (%(search)s::text IS NULL OR id::text=%(search)s
-       OR strpos(lower(concat_ws(' ', relative_path, scope_identifier, exchange)),lower(%(search)s))>0)
-   AND (%(pattern)s::text IS NULL OR scope_identifier ILIKE %(pattern)s ESCAPE '!')
-   AND (%(base_asset)s::text IS NULL OR lower(base_asset)=lower(%(base_asset)s))
-   AND (%(quote_asset)s::text IS NULL OR lower(quote_asset)=lower(%(quote_asset)s))
-   AND (%(data_type)s::text IS NULL OR data_type=%(data_type)s)
-   AND (%(feed)s::text IS NULL OR feed=%(feed)s OR (%(feed)s='unknown' AND feed IS NULL))
-   AND (%(origin)s::text IS NULL OR origin=%(origin)s)
-   AND (%(raw_source_key)s::text IS NULL OR raw_source_key=%(raw_source_key)s)
-   AND (%(status)s::text IS NULL OR status=%(status)s)
-   AND (%(archive_id)s::bigint IS NULL OR id=%(archive_id)s)
+ WHERE (:exchange IS NULL OR exchange=:exchange)
+   AND (:market IS NULL OR market_category=:market)
+   AND (:instrument_type IS NULL OR instrument_type=:instrument_type)
+   AND (:instrument IS NULL OR scope_identifier=:instrument)
+   AND (:scope_kind IS NULL OR scope_kind=:scope_kind)
+   AND (:search IS NULL OR CAST(id AS TEXT)=:search
+       OR instr(lower(concat_ws(' ', relative_path, scope_identifier, exchange)),lower(:search))>0)
+   AND (:pattern IS NULL OR scope_identifier LIKE :pattern ESCAPE '!')
+   AND (:base_asset IS NULL OR lower(base_asset)=lower(:base_asset))
+   AND (:quote_asset IS NULL OR lower(quote_asset)=lower(:quote_asset))
+   AND (:data_type IS NULL OR data_type=:data_type)
+   AND (:feed IS NULL OR feed=:feed OR (:feed='unknown' AND feed IS NULL))
+   AND (:origin IS NULL OR origin=:origin)
+   AND (:raw_source_key IS NULL OR raw_source_key=:raw_source_key)
+   AND (:status IS NULL OR status=:status)
+   AND (:archive_id IS NULL OR id=:archive_id)
 ), matching AS (
  SELECT * FROM selected WHERE
-   (%(start)s::timestamptz IS NULL AND %(end)s::timestamptz IS NULL)
-   OR (%(include_unusable)s AND (start_at IS NULL OR end_at IS NULL OR start_at>=end_at))
+   (:start IS NULL AND :end IS NULL)
+   OR (:include_unusable AND (start_at IS NULL OR end_at IS NULL OR start_at>=end_at))
    OR (start_at IS NOT NULL AND end_at IS NOT NULL AND start_at<end_at
-       AND (%(start)s::timestamptz IS NULL OR CASE WHEN %(containment)s THEN start_at>=%(start)s ELSE end_at>%(start)s END)
-       AND (%(end)s::timestamptz IS NULL OR CASE WHEN %(containment)s THEN end_at<=%(end)s ELSE start_at<%(end)s END))
+       AND (:start IS NULL OR CASE WHEN :containment THEN start_at>=:start ELSE end_at>:start END)
+       AND (:end IS NULL OR CASE WHEN :containment THEN end_at<=:end ELSE start_at<:end END))
 )
 """
 
@@ -160,9 +155,9 @@ async def page(c: AsyncConnection[TupleRow], params: dict[str, object]) -> list[
     async with c.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             REGISTRY
-            + "SELECT * FROM matching ORDER BY "
+            + "SELECT *,start_at AS 'start_at [UTC_TEXT]',end_at AS 'end_at [UTC_TEXT]' FROM matching ORDER BY "
             + order.sql()
-            + " LIMIT %(limit)s OFFSET %(offset)s",
+            + " LIMIT :limit OFFSET :offset",
             params,
         )
         return list(await cur.fetchall())
@@ -176,7 +171,7 @@ async def coverage_rows(
     keys = ", ".join(GROUP_FIELDS)
     join = " AND ".join("m." + key + " IS NOT DISTINCT FROM p." + key for key in GROUP_FIELDS)
     async with c.cursor(row_factory=dict_row) as cur:
-        async for row in cur.stream(
+        await cur.execute(
             REGISTRY
             + ", grouped AS (SELECT "
             + keys
@@ -190,13 +185,14 @@ async def coverage_rows(
             + order.sql()
             + ") AS position FROM grouped ORDER BY "
             + order.sql()
-            + """ LIMIT %(limit)s OFFSET %(offset)s)
-              SELECT total, m.* FROM (SELECT count(*) AS total FROM grouped) t
+            + """ LIMIT :limit OFFSET :offset)
+              SELECT total, m.*,m.start_at AS 'start_at [UTC_TEXT]',m.end_at AS 'end_at [UTC_TEXT]' FROM (SELECT count(*) AS total FROM grouped) t
               LEFT JOIN page p ON true LEFT JOIN matching m ON """
             + join
             + " ORDER BY p.position,m.id",
             params,
-        ):
+        )
+        async for row in cur:
             yield row
 
 
@@ -205,7 +201,8 @@ async def scan(
 ) -> list[dict[str, object]]:
     async with c.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            REGISTRY + "SELECT * FROM matching WHERE id>%(after)s ORDER BY id LIMIT 1000",
+            REGISTRY
+            + "SELECT *,start_at AS 'start_at [UTC_TEXT]',end_at AS 'end_at [UTC_TEXT]' FROM matching WHERE id>:after ORDER BY id LIMIT 1000",
             {**params, "after": after},
         )
         return list(await cur.fetchall())

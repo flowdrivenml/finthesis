@@ -18,15 +18,15 @@ SEGMENTS = """
 , timeline_evidence AS (
     SELECT operation,ref,publication_id,engine_dataset_id,symbol,status,integrity,requested,id,
            CASE WHEN lo<=hi THEN lo END AS lo, CASE WHEN lo<=hi THEN hi END AS hi,
-           jsonb_build_array(operation,instrument_namespace,unresolved_namespace_output,
+           json_array(operation,instrument_namespace,unresolved_namespace_output,
                exchange,instrument_id,instrument_type,market_category,data_type,target_quote,
-               variant,representation,stream_id) AS identity
+               variant,json(representation),stream_id) AS identity
     FROM observations WHERE exchange IS NOT NULL AND exchange <> '' AND instrument_id <> ''
 ), spans AS (
     SELECT DISTINCT identity,ref,publication_id,engine_dataset_id,symbol,lo,hi,status,integrity,requested,id
     FROM timeline_evidence
-    WHERE (%(timeline_identity)s::text IS NULL OR
-           encode(sha256(convert_to(identity::text,'UTF8')),'hex')=%(timeline_identity)s)
+    WHERE (:timeline_identity IS NULL OR
+           sha256_hex(identity)=:timeline_identity)
 ), sweep AS (
     SELECT *, max(hi) OVER (
         PARTITION BY identity, (lo IS NULL OR hi IS NULL)
@@ -51,11 +51,11 @@ SEGMENTS = """
     SELECT identity,segment,max(symbol) AS symbol,
            min(lo) AS start_timestamp_ns,max(hi) AS end_timestamp_ns,
            count(*) AS publication_count,coalesce(max(publication_id),0) AS watermark,
-           sum(matching_primary_files)::bigint AS matching_primary_files,
+           sum(matching_primary_files) AS matching_primary_files,
            CASE WHEN count(DISTINCT status)=1 THEN min(status) ELSE 'mixed' END AS status,
            CASE WHEN count(DISTINCT integrity)=1 THEN min(integrity) ELSE 'mixed' END AS integrity,
-           bool_or((%(timeline_publication)s::bigint IS NULL OR publication_id=%(timeline_publication)s)
-               AND (%(timeline_engine)s::text IS NULL OR engine_dataset_id=%(timeline_engine)s)) AS selected
+           max((:timeline_publication IS NULL OR publication_id=:timeline_publication)
+               AND (:timeline_engine IS NULL OR engine_dataset_id=:timeline_engine)) AS selected
     FROM contributors GROUP BY identity,segment
 ), with_neighbors AS (
     SELECT *, lag(end_timestamp_ns) OVER (PARTITION BY identity ORDER BY segment) AS prior_observed_end_ns
@@ -64,25 +64,24 @@ SEGMENTS = """
     SELECT *,identity->>0 AS operation,identity->>3 AS exchange,identity->>4 AS instrument_id
     FROM with_neighbors
     WHERE selected
-      AND (%(timeline_identity)s::text IS NULL OR
-           start_timestamp_ns IS NOT DISTINCT FROM %(timeline_lo)s::bigint
-           AND end_timestamp_ns IS NOT DISTINCT FROM %(timeline_hi)s::bigint)
+      AND (:timeline_identity IS NULL OR
+           start_timestamp_ns IS NOT DISTINCT FROM :timeline_lo
+           AND end_timestamp_ns IS NOT DISTINCT FROM :timeline_hi)
 ), selected_page AS (
     SELECT *, row_number() OVER (ORDER BY {order}) AS position
-    FROM inventory ORDER BY {order} LIMIT %(limit)s OFFSET %(offset)s
+    FROM inventory ORDER BY {order} LIMIT :limit OFFSET :offset
 ), page AS (
-    SELECT p.*, refs.publications, encode(sha256(convert_to(p.identity::text,'UTF8')),'hex') AS identity_key
-    FROM selected_page p
-    CROSS JOIN LATERAL (
-        SELECT jsonb_agg(jsonb_build_object(
+    SELECT p.*, (
+        SELECT json_group_array(json_object(
             'registry_publication_id',c.publication_id,'engine_publication_id',c.engine_dataset_id,
             'output_ref',CASE WHEN c.publication_id IS NULL THEN c.ref END,
             'start_timestamp_ns',c.lo,'end_timestamp_ns',c.hi,
-            'requested_interval',c.requested,'status',c.status,'integrity',c.integrity,
+            'requested_interval',json(c.requested),'status',c.status,'integrity',c.integrity,
             'matching_primary_files',CASE WHEN c.publication_id IS NOT NULL THEN c.matching_primary_files END
         ) ORDER BY c.publication_id NULLS LAST,c.ref) AS publications
         FROM contributors c WHERE (c.identity,c.segment)=(p.identity,p.segment)
-    ) refs
+    ) AS publications, sha256_hex(p.identity) AS identity_key
+    FROM selected_page p
 ), timeline_totals AS (
     SELECT count(DISTINCT i.identity) AS identities,
            count(*) FILTER (WHERE i.segment<>0) AS observed_segments,

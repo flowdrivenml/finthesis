@@ -7,13 +7,12 @@ from collections.abc import Mapping
 from typing import Any, Literal, cast
 from uuid import UUID, uuid4
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.lab import Research
 from forge.lab.optimization import Selection
 from forge.lab.tracking import inspect, verify_snapshot
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 
 type Connection = AsyncConnection[TupleRow]
 
@@ -40,8 +39,8 @@ async def results(
     if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 100:
         raise ValueError("Invalid result page.")
     cursor = await connection.execute(
-        """SELECT result_id, project_id, run_id, registered_at, digest FROM research.results
-        WHERE project_id = %s ORDER BY registered_at DESC, result_id LIMIT %s OFFSET %s""",
+        """SELECT result_id, project_id, run_id, registered_at, digest FROM research_results
+        WHERE project_id = ? ORDER BY registered_at DESC, result_id LIMIT ? OFFSET ?""",
         (project_id, limit, offset),
     )
     return [_summary(row) for row in await cursor.fetchall()]
@@ -109,7 +108,7 @@ def _decode(record: dict[str, Any], raw: bytes) -> dict[str, Any]:
 async def detail(connection: Connection, result_id: UUID) -> dict[str, Any]:
     cursor = await connection.execute(
         """SELECT result_id, project_id, run_id, registered_at, digest, payload
-        FROM research.results WHERE result_id = %s""",
+        FROM research_results WHERE result_id = ?""",
         (result_id,),
     )
     row = await cursor.fetchone()
@@ -183,7 +182,7 @@ async def register(
 
     async def existing() -> dict[str, Any] | None:
         cursor = await connection.execute(
-            "SELECT result_id FROM research.results WHERE project_id=%s AND run_id=%s",
+            "SELECT result_id FROM research_results WHERE project_id=? AND run_id=?",
             (project_id, run_id),
         )
         row = await cursor.fetchone()
@@ -209,12 +208,12 @@ async def register(
     identity = hashlib.sha256(payload).hexdigest()
     async with connection.transaction():
         await connection.execute(
-            "INSERT INTO research.projects(project_id) VALUES (%s) ON CONFLICT DO NOTHING",
+            "INSERT INTO research_projects(project_id) VALUES (?) ON CONFLICT DO NOTHING",
             (project_id,),
         )
         await connection.execute(
-            """INSERT INTO research.results(result_id, project_id, run_id, payload, digest)
-            VALUES (%s,%s,%s,%s,%s) ON CONFLICT (project_id,run_id) DO NOTHING""",
+            """INSERT INTO research_results(result_id, project_id, run_id, payload, digest)
+            VALUES (?,?,?,?,?) ON CONFLICT (project_id,run_id) DO NOTHING""",
             (uuid4(), project_id, run_id, payload, identity),
         )
         saved = await existing()

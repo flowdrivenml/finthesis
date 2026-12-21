@@ -7,9 +7,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
-
 from forge.orchestration.inspection import MANAGED_RUN, read_managed_report
 from forge.orchestration.registry import (
     bounded_summary,
@@ -21,6 +18,7 @@ from forge.orchestration.registry import (
 from forge.orchestration.run_summary import when
 from forge.orchestration.run_visibility import hidden_names, marker
 from forge.shared.database.connection import database_purpose
+from forge.shared.database.sqlite import dict_row, json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.identity import RunOperation, parse_run_id
 from forge.shared.paths import ProjectPaths
@@ -141,7 +139,7 @@ async def index_legacy(
                 continue
             report_path = report.get("resolved_report") if managed else str(path / "report.json")
             cursor = await connection.execute(
-                "SELECT operation,database_id::text,database_purpose,artifact_root FROM historical.execution_runs WHERE run_id=%s",
+                "SELECT operation,CAST(database_id AS TEXT),database_purpose,artifact_root FROM historical_execution_runs WHERE run_id=?",
                 (name,),
             )
             existing = await cursor.fetchone()
@@ -157,9 +155,9 @@ async def index_legacy(
             item["status"] = "eligible"
             if apply:
                 inserted = await connection.execute(
-                    """INSERT INTO historical.execution_runs
+                    """INSERT INTO historical_execution_runs
                        (run_id,operation,action,recipe,database_purpose,database_id,started_at,finished_at,status,summary,artifact_root,report_path)
-                       VALUES (%s,%s,'legacy',%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
+                       VALUES (?,?,'legacy',?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING""",
                     (
                         name,
                         operation,
@@ -169,7 +167,7 @@ async def index_legacy(
                         started,
                         finished,
                         status_of(report, "legacy"),
-                        Jsonb(bounded_summary(report)),
+                        json_text(bounded_summary(report)),
                         str(path),
                         report_path,
                     ),
@@ -249,22 +247,22 @@ async def reconcile(
             await cursor.execute(
                 """SELECT a.attempt_id,a.number,a.status,a.outcome_path,a.report_path,
                           r.run_id,r.artifact_root,r.operation,r.report_path AS run_report
-                   FROM historical.execution_attempts a JOIN historical.execution_runs r USING(run_id)
-                   WHERE r.database_id=%s AND r.database_purpose=%s
-                   AND left(r.artifact_root,length(%s))=%s
+                   FROM historical_execution_attempts a JOIN historical_execution_runs r USING(run_id)
+                   WHERE r.database_id=? AND r.database_purpose=?
+                   AND substr(r.artifact_root,1,length(?))=?
                    AND NOT EXISTS (
-                      SELECT 1 FROM historical.execution_run_deletions d
+                      SELECT 1 FROM historical_execution_run_deletions d
                       WHERE d.database_id=r.database_id AND d.run_id=r.run_id AND d.mode='full'
                    )
-                   AND (%s::text IS NULL OR r.run_id=%s)
-                   AND ((%s::text IS NOT NULL AND
-                       a.number=(SELECT max(last.number) FROM historical.execution_attempts last
+                   AND (? IS NULL OR r.run_id=?)
+                   AND ((? IS NOT NULL AND
+                       a.number=(SELECT max(last.number) FROM historical_execution_attempts last
                                  WHERE last.run_id=r.run_id)) OR
-                       (%s::text IS NULL AND (a.status='running' OR (
+                       (? IS NULL AND (a.status='running' OR (
                        r.report_path IS NULL AND a.report_path IS NOT NULL AND
-                       a.number=(SELECT max(last.number) FROM historical.execution_attempts last
+                       a.number=(SELECT max(last.number) FROM historical_execution_attempts last
                                  WHERE last.run_id=r.run_id)))))
-                   ORDER BY a.started_at,a.attempt_id LIMIT %s OFFSET %s""",
+                   ORDER BY a.started_at,a.attempt_id LIMIT ? OFFSET ?""",
                 (
                     registry,
                     database_purpose(),
@@ -338,9 +336,9 @@ async def reconcile(
                     await finalize(connection, outcome, source, apply=apply)
                 if apply and restore_pointer:
                     await connection.execute(
-                        """UPDATE historical.execution_runs r SET report_path=%s,updated_at=clock_timestamp()
-                               WHERE run_id=%s AND report_path IS NULL AND
-                               %s=(SELECT max(number) FROM historical.execution_attempts WHERE run_id=r.run_id)""",
+                        """UPDATE historical_execution_runs AS r SET report_path=?,updated_at=utc_now()
+                               WHERE run_id=? AND report_path IS NULL AND
+                               ?=(SELECT max(number) FROM historical_execution_attempts WHERE run_id=r.run_id)""",
                         (report, identity, attempt["number"]),
                     )
                 item["status"] = (
@@ -367,7 +365,7 @@ async def reconcile(
             if identity.operation is None:
                 continue
             cursor = await connection.execute(
-                "SELECT 1 FROM historical.execution_runs WHERE run_id=%s AND database_id=%s",
+                "SELECT 1 FROM historical_execution_runs WHERE run_id=? AND database_id=?",
                 (path.name, registry),
             )
             if await cursor.fetchone() is None:

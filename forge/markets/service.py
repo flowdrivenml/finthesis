@@ -6,8 +6,6 @@ from contextlib import AsyncExitStack
 from datetime import UTC, datetime
 
 import httpx
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
 
 from forge.historical.archives.operation import failure_message
 from forge.markets.capabilities import COLLECTION_VERSION, EXCHANGES, MARKETS, resolve_scopes
@@ -25,6 +23,7 @@ from forge.markets.repository import (
 from forge.shared.async_work import bounded_map
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.connection import database_connection
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.http.configured import open_configured_http_client
 
 __all__ = ["EXCHANGES", "MARKETS", "collect"]
@@ -63,9 +62,9 @@ async def collect(
     }
     async with database_connection(dsn) as c:
         cur = await c.execute(
-            "INSERT INTO catalog.instrument_syncs(scope_json,status,source_outcomes) VALUES(%s,'running',%s) RETURNING id"
+            "INSERT INTO catalog_instrument_syncs(scope_json,status,source_outcomes) VALUES(?,'running',?) RETURNING id"
             if metadata
-            else "INSERT INTO catalog.metric_refreshes(scope_json,status,source_outcomes) VALUES(%s,'running',%s) RETURNING id",
+            else "INSERT INTO catalog_metric_refreshes(scope_json,status,source_outcomes) VALUES(?,'running',?) RETURNING id",
             (json_value(scope), json_value(outcomes)),
         )
         row = await cur.fetchone()
@@ -96,9 +95,9 @@ async def collect(
         c: AsyncConnection[TupleRow], index: int, value: dict[str, object] | None = None
     ) -> None:
         await c.execute(
-            "UPDATE catalog.instrument_syncs SET source_outcomes=jsonb_set(source_outcomes,ARRAY[%s::text],%s) WHERE id=%s"
+            "UPDATE catalog_instrument_syncs SET source_outcomes=json_set(source_outcomes,'$['||?||']',json(?)) WHERE id=?"
             if metadata
-            else "UPDATE catalog.metric_refreshes SET source_outcomes=jsonb_set(source_outcomes,ARRAY[%s::text],%s) WHERE id=%s",
+            else "UPDATE catalog_metric_refreshes SET source_outcomes=json_set(source_outcomes,'$['||?||']',json(?)) WHERE id=?",
             (str(index), json_value(value if value is not None else outcomes[index]), refresh),
         )
 
@@ -164,9 +163,9 @@ async def collect(
                                 notify()
                         else:
                             cur = await c.execute(
-                                """SELECT id FROM catalog.instrument_syncs WHERE status IN ('complete','partial','cancelled')
-                                AND scope_json->>'collection_version'=%s AND (scope_json->>'symbol' IS NULL OR scope_json->>'symbol'=%s)
-                                AND EXISTS(SELECT 1 FROM jsonb_array_elements(source_outcomes) s WHERE s->>'exchange'=%s AND s->>'market'=%s AND s->>'status'='complete')
+                                """SELECT id FROM catalog_instrument_syncs WHERE status IN ('complete','partial','cancelled')
+                                AND scope_json->>'collection_version'=? AND (scope_json->>'symbol' IS NULL OR scope_json->>'symbol'=?)
+                                AND EXISTS(SELECT 1 FROM json_each(source_outcomes) s WHERE s.value->>'exchange'=? AND s.value->>'market'=? AND s.value->>'status'='complete')
                                 ORDER BY completed_at DESC,id DESC LIMIT 1""",
                                 (COLLECTION_VERSION, symbol, e, m),
                             )
@@ -309,9 +308,9 @@ async def collect(
                 o["status"] = "cancelled"
         async with database_connection(dsn) as c:
             await c.execute(
-                "UPDATE catalog.instrument_syncs SET status='failed',completed_at=now(),source_outcomes=%s WHERE id=%s"
+                "UPDATE catalog_instrument_syncs SET status='failed',completed_at=utc_now(),source_outcomes=? WHERE id=?"
                 if metadata
-                else "UPDATE catalog.metric_refreshes SET status='failed',completed_at=now(),source_outcomes=%s WHERE id=%s",
+                else "UPDATE catalog_metric_refreshes SET status='failed',completed_at=utc_now(),source_outcomes=? WHERE id=?",
                 (json_value(outcomes), refresh),
             )
         raise
@@ -328,9 +327,9 @@ async def collect(
     )
     async with database_connection(dsn) as c:
         await c.execute(
-            "UPDATE catalog.instrument_syncs SET status=%s,completed_at=now(),source_outcomes=%s WHERE id=%s"
+            "UPDATE catalog_instrument_syncs SET status=?,completed_at=utc_now(),source_outcomes=? WHERE id=?"
             if metadata
-            else "UPDATE catalog.metric_refreshes SET status=%s,completed_at=now(),source_outcomes=%s WHERE id=%s",
+            else "UPDATE catalog_metric_refreshes SET status=?,completed_at=utc_now(),source_outcomes=? WHERE id=?",
             (status, json_value(outcomes), refresh),
         )
     notify()

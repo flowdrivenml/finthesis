@@ -5,13 +5,10 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Any, LiteralString, cast
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-from psycopg.types.json import Jsonb
-
 from forge.datasets import timelines
 from forge.datasets.converted import indexed_outputs
 from forge.shared.database.connection import database_purpose, registry_id
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
 from forge.shared.errors import MarketForgeError
 
 if TYPE_CHECKING:
@@ -21,95 +18,110 @@ if TYPE_CHECKING:
 # membership is known at output scope, not at individual converted file scope.
 BASE = """
 , units AS MATERIALIZED (
-    SELECT CASE WHEN %(timeline)s THEN jsonb_build_object('integrity',f.summary->'integrity')
-                ELSE to_jsonb(f) END AS obj, f.id, f.publication_id, f.publication_id::text AS ref,
+    SELECT CASE WHEN :timeline THEN json_object('integrity',f.summary->'integrity')
+                ELSE json_object('id',f.id,
+                'operation',f.operation,
+                'data_type',f.data_type,
+                'storage_path',f.storage_path,
+                'primary_file',f.primary_file,
+                'file_sha256',f.file_sha256,
+                'status',f.status,
+                'storage_format',f.storage_format,
+                'start_timestamp_ns',f.start_timestamp_ns,
+                'end_timestamp_ns',f.end_timestamp_ns,
+                'summary',json(f.summary),
+                'publication_id',f.publication_id,
+                'engine_dataset_id',f.engine_dataset_id,
+                'instrument_namespace',f.instrument_namespace,
+                'storage_root',f.storage_root,
+                'manifest_path',f.manifest_path,
+                'manifest_sha256',f.manifest_sha256,
+                'engine_job_id',f.engine_job_id,
+                'canonical_publication_id',f.canonical_publication_id,
+                'supersession_state',f.supersession_state) END AS obj, f.id, f.publication_id, CAST(f.publication_id AS TEXT) AS ref,
            f.engine_dataset_id, f.operation, f.instrument_namespace AS namespace,
            f.status, f.data_type, f.start_timestamp_ns AS lo, f.end_timestamp_ns AS hi,
-           NULL::text AS target_quote,
-           CASE WHEN f.summary->>'size_bytes' ~ '^[0-9]+$'
-                THEN (f.summary->>'size_bytes')::numeric END AS bytes,
-           1::bigint AS file_count,
-           CASE WHEN f.summary->>'size_bytes' ~ '^[0-9]+$' THEN 0 ELSE 1 END AS unknown_sizes,
+           CAST(NULL AS TEXT) AS target_quote,
+           CASE WHEN f.summary->>'size_bytes' REGEXP '^[0-9]+$'
+                THEN (f.summary->>'size_bytes') END AS bytes,
+           1 AS file_count,
+           CASE WHEN f.summary->>'size_bytes' REGEXP '^[0-9]+$' THEN 0 ELSE 1 END AS unknown_sizes,
            f.summary->'memberships' AS members, f.parent_namespaces,
            f.representation, f.requested
     FROM registered f
-    WHERE %(inspect)s OR %(status)s='superseded'
-        OR (NOT %(timeline)s AND %(status)s::text IS NOT NULL)
+    WHERE :inspect OR :status='superseded'
+        OR (NOT :timeline AND :status IS NOT NULL)
         OR (f.status <> 'superseded' AND f.canonical_publication_id IS NULL)
     UNION ALL
-    SELECT x, NULL, NULL, x->>'output_ref', x->>'engine_dataset_id', 'convert',
-           x->>'instrument_namespace', x->>'status', x->>'data_type',
-           (x->>'start_timestamp_ns')::bigint, (x->>'end_timestamp_ns')::bigint,
-           x->>'target_quote', files.bytes, files.count, files.unknown_sizes,
-           x#>'{summary,memberships}', NULL::jsonb, x->'representation', NULL::jsonb
-    FROM jsonb_array_elements(%(converted)s) x
-    CROSS JOIN LATERAL (
-        SELECT count(*) AS count, sum((f->>'size_bytes')::numeric) AS bytes,
-               count(*) - count(f->>'size_bytes') AS unknown_sizes
-        FROM jsonb_array_elements(x->'files') f
-    ) files
+    SELECT x.value, NULL, NULL, x.value->>'output_ref', x.value->>'engine_dataset_id', 'convert',
+           x.value->>'instrument_namespace', x.value->>'status', x.value->>'data_type',
+           (x.value->>'start_timestamp_ns'), (x.value->>'end_timestamp_ns'),
+           x.value->>'target_quote', (SELECT sum(f.value->>'size_bytes') FROM json_each(x.value,'$.files') f),
+           json_array_length(x.value,'$.files'), (SELECT count(*) FROM json_each(x.value,'$.files') f WHERE f.value->>'size_bytes' IS NULL),
+           x.value->'$.summary.memberships', NULL, x.value->'representation', NULL
+    FROM json_each(:converted) x
+
 ), eligible AS MATERIALIZED (
-    SELECT * FROM units u WHERE (%(operation)s::text IS NULL OR operation=%(operation)s)
-      AND (%(status)s::text IS NOT NULL AND status=%(status)s
-           OR %(status)s::text IS NULL AND (%(inspect)s OR status='complete'))
-      AND (%(publication_id)s::bigint IS NULL OR publication_id=%(publication_id)s)
-      AND (%(engine_publication)s::text IS NULL OR engine_dataset_id=%(engine_publication)s)
-      AND (%(output_ref)s::text IS NULL OR operation='convert' AND ref=%(output_ref)s)
-      AND (%(target_quote)s::text IS NULL OR target_quote=%(target_quote)s)
-      AND (%(start)s::bigint IS NULL OR hi >= %(start)s)
-      AND (%(end)s::bigint IS NULL OR lo < %(end)s)
+    SELECT * FROM units u WHERE (:operation IS NULL OR operation=:operation)
+      AND (:status IS NOT NULL AND status=:status
+           OR :status IS NULL AND (:inspect OR status='complete'))
+      AND (:publication_id IS NULL OR publication_id=:publication_id)
+      AND (:engine_publication IS NULL OR engine_dataset_id=:engine_publication)
+      AND (:output_ref IS NULL OR operation='convert' AND ref=:output_ref)
+      AND (:target_quote IS NULL OR target_quote=:target_quote)
+      AND (:start IS NULL OR hi >= :start)
+      AND (:end IS NULL OR lo < :end)
+), expanded AS (
+    SELECT u.operation,u.ref,u.id,member.value AS m,
+           CASE COALESCE(member.value->>'kind', member.value->>'data_type',u.data_type)
+               WHEN 'trade' THEN 'trade' WHEN 'trades' THEN 'trade'
+               WHEN 'l2' THEN 'l2' WHEN 'depth' THEN 'l2'
+               WHEN 'order_book_l2' THEN 'l2' END AS kind,
+           COALESCE(member.value->>'observed_start_ns',member.value->>'start_timestamp_ns') AS first_ns,
+           COALESCE(member.value->>'observed_end_ns',member.value->>'end_timestamp_ns') AS last_ns
+    FROM eligible u CROSS JOIN json_each(CASE WHEN json_type(u.members)='array' THEN u.members ELSE '[]' END) member
+), selected AS (
+    SELECT u.operation,u.ref,u.id,
+           json_group_array(json_set(entry.m,'$.kind',entry.kind)) AS members,
+           max(entry.kind='trade') AS trades, max(entry.kind='l2') AS depth
+    FROM eligible u JOIN expanded entry ON (entry.operation,entry.ref,entry.id) IS (u.operation,u.ref,u.id)
+        WHERE (:exchange IS NULL OR lower(entry.m->>'exchange')=lower(:exchange))
+          AND (:instrument IS NULL OR lower(entry.m->>'symbol')=lower(:instrument)
+               OR CAST(entry.m->>'instrument_id' AS TEXT)=:instrument)
+          AND (:instrument_type IS NULL OR entry.m->>'instrument_type'=:instrument_type)
+          AND (:market_category IS NULL OR entry.m->>'market_category'=:market_category)
+          AND (:kind IS NULL OR :combined_publication OR entry.kind=:kind
+               OR :kind='trade_l2' AND u.data_type='trade_l2')
+          AND (:start IS NULL OR entry.last_ns >= :start)
+          AND (:end IS NULL OR entry.first_ns < :end)
+          AND (u.operation <> 'convert' OR
+               (u.lo IS NULL OR entry.last_ns IS NULL OR entry.last_ns >= u.lo)
+               AND (u.hi IS NULL OR entry.first_ns IS NULL OR entry.first_ns <= u.hi))
+          AND (:pattern IS NULL OR u.ref LIKE :pattern ESCAPE '\\'
+               OR u.engine_dataset_id LIKE :pattern ESCAPE '\\' OR CAST(u.id AS TEXT) LIKE :pattern ESCAPE '\\'
+               OR entry.m->>'symbol' LIKE :pattern ESCAPE '\\' OR entry.m->>'exchange' LIKE :pattern ESCAPE '\\'
+               OR entry.m->>'stream_id' LIKE :pattern ESCAPE '\\' OR u.target_quote LIKE :pattern ESCAPE '\\')
+    GROUP BY u.operation,u.ref,u.id
 ), matched AS MATERIALIZED (
     SELECT u.*, selected.members AS matched_members,
            coalesce(selected.trades,u.data_type IN ('trade','trade_l2')) AS matches_trades,
            coalesce(selected.depth,u.data_type IN ('l2','trade_l2')) AS matches_depth
-    FROM eligible u
-    CROSS JOIN LATERAL (
-        SELECT jsonb_agg(entry.m || jsonb_build_object('kind', entry.kind)) AS members,
-               bool_or(entry.kind='trade') AS trades, bool_or(entry.kind='l2') AS depth
-        FROM (
-            SELECT member.m,
-                   CASE COALESCE(member.m->>'kind', member.m->>'data_type',u.data_type)
-                       WHEN 'trade' THEN 'trade' WHEN 'trades' THEN 'trade'
-                       WHEN 'l2' THEN 'l2' WHEN 'depth' THEN 'l2'
-                       WHEN 'order_book_l2' THEN 'l2' END AS kind,
-                   COALESCE(member.m->>'observed_start_ns',member.m->>'start_timestamp_ns') AS first_ns,
-                   COALESCE(member.m->>'observed_end_ns',member.m->>'end_timestamp_ns') AS last_ns
-            FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(u.members)='array' THEN u.members ELSE '[]'::jsonb END
-            ) member(m)
-        ) entry
-        WHERE (%(exchange)s::text IS NULL OR lower(entry.m->>'exchange')=lower(%(exchange)s))
-          AND (%(instrument)s::text IS NULL OR lower(entry.m->>'symbol')=lower(%(instrument)s)
-               OR entry.m->>'instrument_id'=%(instrument)s)
-          AND (%(instrument_type)s::text IS NULL OR entry.m->>'instrument_type'=%(instrument_type)s)
-          AND (%(market_category)s::text IS NULL OR entry.m->>'market_category'=%(market_category)s)
-          AND (%(kind)s::text IS NULL OR %(combined_publication)s OR entry.kind=%(kind)s
-               OR %(kind)s='trade_l2' AND u.data_type='trade_l2')
-          AND (%(start)s::bigint IS NULL OR entry.last_ns::bigint >= %(start)s)
-          AND (%(end)s::bigint IS NULL OR entry.first_ns::bigint < %(end)s)
-          AND (u.operation <> 'convert' OR
-               (u.lo IS NULL OR entry.last_ns IS NULL OR entry.last_ns::bigint >= u.lo)
-               AND (u.hi IS NULL OR entry.first_ns IS NULL OR entry.first_ns::bigint <= u.hi))
-          AND (%(pattern)s::text IS NULL OR u.ref ILIKE %(pattern)s
-               OR u.engine_dataset_id ILIKE %(pattern)s OR u.id::text ILIKE %(pattern)s
-               OR entry.m->>'symbol' ILIKE %(pattern)s OR entry.m->>'exchange' ILIKE %(pattern)s
-               OR entry.m->>'stream_id' ILIKE %(pattern)s OR u.target_quote ILIKE %(pattern)s)
-    ) selected
+    FROM eligible u LEFT JOIN selected ON (selected.operation,selected.ref,selected.id) IS (u.operation,u.ref,u.id)
     WHERE selected.members IS NOT NULL OR (
-        (jsonb_typeof(u.members) IS DISTINCT FROM 'array' OR u.members='[]'::jsonb)
-        AND %(exchange)s::text IS NULL AND %(instrument)s::text IS NULL
-        AND %(instrument_type)s::text IS NULL AND %(market_category)s::text IS NULL
-        AND (%(kind)s::text IS NULL OR %(combined_publication)s OR %(kind)s=u.data_type)
-        AND (%(pattern)s::text IS NULL OR u.ref ILIKE %(pattern)s
-             OR u.engine_dataset_id ILIKE %(pattern)s OR u.id::text ILIKE %(pattern)s
-             OR u.target_quote ILIKE %(pattern)s)
+        (json_type(u.members) IS DISTINCT FROM 'array' OR u.members='[]')
+        AND :exchange IS NULL AND :instrument IS NULL
+        AND :instrument_type IS NULL AND :market_category IS NULL
+        AND (:kind IS NULL OR :combined_publication OR :kind=u.data_type)
+        AND (:pattern IS NULL OR u.ref LIKE :pattern ESCAPE '\\'
+             OR u.engine_dataset_id LIKE :pattern ESCAPE '\\' OR CAST(u.id AS TEXT) LIKE :pattern ESCAPE '\\'
+             OR u.target_quote LIKE :pattern ESCAPE '\\')
     )
 ), output_matches AS (
-    SELECT operation,ref,sum(file_count)::bigint AS matching_file_count
+    SELECT operation,ref,sum(file_count) AS matching_file_count
     FROM matched GROUP BY operation, ref
-    HAVING NOT %(combined_publication)s OR bool_or(matches_trades) AND bool_or(matches_depth)
+    HAVING NOT :combined_publication OR max(matches_trades) AND max(matches_depth)
 ), stage_totals AS (
-    SELECT operation,count(*) AS publications,sum(matching_file_count)::bigint AS files
+    SELECT operation,count(*) AS publications,sum(matching_file_count) AS files
     FROM output_matches GROUP BY operation
 )
 """
@@ -121,39 +133,39 @@ PUBLICATIONS = """
            min(u.target_quote) AS target_quote, min(u.lo) AS start_timestamp_ns,
            max(u.hi) AS end_timestamp_ns, sum(u.bytes) AS known_bytes,
            CASE WHEN sum(u.unknown_sizes)=0 THEN sum(u.bytes) END AS size_bytes,
-           sum(u.unknown_sizes)::bigint AS unknown_size_files,
-           sum(u.file_count)::bigint AS file_count,
+           sum(u.unknown_sizes) AS unknown_size_files,
+           sum(u.file_count) AS file_count,
            CASE WHEN count(DISTINCT u.status)=1 THEN min(u.status) ELSE 'mixed' END AS status,
-           CASE WHEN count(DISTINCT coalesce(u.obj#>>'{summary,integrity}',u.obj->>'integrity','unknown'))=1
-                THEN min(coalesce(u.obj#>>'{summary,integrity}',u.obj->>'integrity','unknown'))
+           CASE WHEN count(DISTINCT coalesce(u.obj->>'$.summary.integrity',u.obj->>'integrity','unknown'))=1
+                THEN min(coalesce(u.obj->>'$.summary.integrity',u.obj->>'integrity','unknown'))
                 ELSE 'mixed' END AS integrity,
-           CASE WHEN bool_or(u.data_type IN ('trade','trade_l2'))
-                  AND bool_or(u.data_type IN ('l2','trade_l2')) THEN 'trade_l2'
+           CASE WHEN max(u.data_type IN ('trade','trade_l2'))
+                  AND max(u.data_type IN ('l2','trade_l2')) THEN 'trade_l2'
                 WHEN count(DISTINCT u.data_type)=1 THEN min(u.data_type) END AS data_type,
            min(a.matching_file_count) AS matching_file_count,
-           count(*) FILTER (WHERE jsonb_typeof(u.members) IS DISTINCT FROM 'array'
-                            OR u.members='[]'::jsonb) AS units_without_membership,
+           count(*) FILTER (WHERE json_type(u.members) IS DISTINCT FROM 'array'
+                            OR u.members='[]') AS units_without_membership,
            min(u.obj->>'manifest_path') AS manifest_path,
            min(u.obj->>'manifest_sha256') AS manifest_sha256,
            min(u.obj->>'storage_root') AS storage_root,
            min(u.obj->>'registration') AS registration,
-           (jsonb_agg(u.obj->'engine_job_id')->0) AS engine_job_id,
+           (json_group_array(u.obj->'engine_job_id')->0) AS engine_job_id,
            min(u.obj->>'verification') AS verification,
-           min((u.obj->>'canonical_publication_id')::bigint) AS canonical_publication_id,
+           min((u.obj->>'canonical_publication_id')) AS canonical_publication_id,
            min(u.obj->>'supersession_state') AS supersession_state
     FROM units u JOIN output_matches a USING(operation,ref)
     GROUP BY u.operation,u.ref
 ), selected_page AS (
     SELECT *, row_number() OVER (ORDER BY {order}) AS position
-    FROM inventory ORDER BY {order} LIMIT %(limit)s OFFSET %(offset)s
+    FROM inventory ORDER BY {order} LIMIT :limit OFFSET :offset
 ), page AS (
     SELECT p.*, CASE WHEN p.operation='convert' THEN p.ref END AS output_ref,
-           (SELECT jsonb_agg(DISTINCT member ORDER BY member) FROM units u
-                CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(u.members)='array'
-                    THEN u.members ELSE '[]'::jsonb END) member
+           (SELECT json_group_array(DISTINCT json(member.value) ORDER BY member.value) FROM units u
+                CROSS JOIN json_each(CASE WHEN json_type(u.members)='array'
+                    THEN u.members ELSE '[]' END) member
                 WHERE (u.operation,u.ref)=(p.operation,p.ref)) AS memberships,
-           (SELECT jsonb_agg(DISTINCT member ORDER BY member) FROM matched m
-                CROSS JOIN LATERAL jsonb_array_elements(m.matched_members) member
+           (SELECT json_group_array(DISTINCT json(member.value) ORDER BY member.value) FROM matched m
+                CROSS JOIN json_each(m.matched_members) member
                 WHERE (m.operation,m.ref)=(p.operation,p.ref)) AS matching_memberships
     FROM selected_page p
 )
@@ -162,48 +174,45 @@ PUBLICATIONS = """
 FILES = """
 , inventory AS (
     SELECT m.id,m.operation,m.ref,m.publication_id,m.obj,m.target_quote,m.lo AS start_timestamp_ns,m.hi AS end_timestamp_ns,
-           m.bytes AS size_bytes,m.matched_members AS matching_memberships,NULL::integer AS part
+           m.bytes AS size_bytes,m.matched_members AS matching_memberships,NULL AS part
     FROM matched m WHERE m.id IS NOT NULL
     UNION ALL
     SELECT NULL,m.operation,m.ref,NULL,
-           (m.obj-'files') || jsonb_build_object('size_bytes',f->'size_bytes','rows',f->'rows',
-               'part',f->'part','storage_path',f->'storage_path','primary_file',f->'path',
-               'start_timestamp_ns',NULL,'end_timestamp_ns',NULL),
-           m.target_quote,NULL::bigint,NULL::bigint,(f->>'size_bytes')::numeric,m.matched_members,(f->>'part')::integer
-    FROM matched m CROSS JOIN LATERAL jsonb_array_elements(m.obj->'files') f
+           json_set(json_remove(m.obj,'$.files'),'$.size_bytes',f.value->'size_bytes','$.rows',f.value->'rows',
+               '$.part',f.value->'part','$.storage_path',f.value->'storage_path','$.primary_file',f.value->'path',
+               '$.start_timestamp_ns',NULL,'$.end_timestamp_ns',NULL),
+           m.target_quote,NULL,NULL,(f.value->>'size_bytes'),m.matched_members,(f.value->>'part')
+    FROM matched m CROSS JOIN json_each(m.obj->'files') f
     WHERE m.operation='convert'
 ), page AS (
     SELECT *, row_number() OVER (ORDER BY {order}) AS position
-    FROM inventory ORDER BY {order} LIMIT %(limit)s OFFSET %(offset)s
+    FROM inventory ORDER BY {order} LIMIT :limit OFFSET :offset
 )
 """
 
 OBSERVATIONS = """
 , observations AS (
     SELECT u.operation,u.ref,u.id,u.publication_id,u.engine_dataset_id,u.status,
-           coalesce(u.obj#>>'{summary,integrity}',u.obj->>'integrity','unknown') AS integrity,
-           u.requested,u.representation,m->>'stream_id' AS stream_id,CASE WHEN u.operation='merge' THEN u.parent_namespaces->>(m->>'source_publication_id')
+           coalesce(u.obj->>'$.summary.integrity',u.obj->>'integrity','unknown') AS integrity,
+           u.requested,u.representation,m.value->>'stream_id' AS stream_id,CASE WHEN u.operation='merge' THEN u.parent_namespaces->>(m.value->>'source_publication_id')
                 ELSE u.namespace END AS instrument_namespace,
            CASE WHEN u.operation='merge' AND
-                u.parent_namespaces->>(m->>'source_publication_id') IS NULL
+                u.parent_namespaces->>(m.value->>'source_publication_id') IS NULL
                 THEN u.ref END AS unresolved_namespace_output,
            u.target_quote,
            CASE WHEN u.operation='convert' THEN u.ref END AS variant,
-           m->>'exchange' AS exchange,m->>'symbol' AS symbol,m->>'instrument_id' AS instrument_id,
-           m->>'instrument_type' AS instrument_type,m->>'market_category' AS market_category,
-           m->>'kind' AS data_type,
+           m.value->>'exchange' AS exchange,m.value->>'symbol' AS symbol,m.value->>'instrument_id' AS instrument_id,
+           m.value->>'instrument_type' AS instrument_type,m.value->>'market_category' AS market_category,
+           m.value->>'kind' AS data_type,
            CASE WHEN u.operation='convert'
-                THEN CASE WHEN member_bounds.first_ns IS NOT NULL THEN greatest(member_bounds.first_ns,u.lo) END
-                ELSE member_bounds.first_ns END AS lo,
+                THEN CASE WHEN coalesce(m.value->>'observed_start_ns',m.value->>'start_timestamp_ns') IS NOT NULL THEN max(coalesce(m.value->>'observed_start_ns',m.value->>'start_timestamp_ns'),u.lo) END
+                ELSE coalesce(m.value->>'observed_start_ns',m.value->>'start_timestamp_ns') END AS lo,
            CASE WHEN u.operation='convert'
-                THEN CASE WHEN member_bounds.last_ns IS NOT NULL THEN least(member_bounds.last_ns,u.hi) END
-                ELSE member_bounds.last_ns END AS hi
-    FROM matched u CROSS JOIN LATERAL jsonb_array_elements(u.matched_members) m
-    CROSS JOIN LATERAL (
-        SELECT coalesce(m->>'observed_start_ns',m->>'start_timestamp_ns')::bigint AS first_ns,
-               coalesce(m->>'observed_end_ns',m->>'end_timestamp_ns')::bigint AS last_ns
-    ) member_bounds
-    WHERE m->>'kind' IS NOT NULL AND m->>'instrument_id' IS NOT NULL 
+                THEN CASE WHEN coalesce(m.value->>'observed_end_ns',m.value->>'end_timestamp_ns') IS NOT NULL THEN min(coalesce(m.value->>'observed_end_ns',m.value->>'end_timestamp_ns'),u.hi) END
+                ELSE coalesce(m.value->>'observed_end_ns',m.value->>'end_timestamp_ns') END AS hi
+    FROM matched u CROSS JOIN json_each(u.matched_members) m
+
+    WHERE m.value->>'kind' IS NOT NULL AND m.value->>'instrument_id' IS NOT NULL
 )
 """
 
@@ -218,7 +227,7 @@ COVERAGE = """
 ), page AS (
     SELECT *, row_number() OVER (ORDER BY {order}) AS position
     FROM inventory ORDER BY {order}
-        LIMIT %(limit)s OFFSET %(offset)s
+        LIMIT :limit OFFSET :offset
 )
 """
 
@@ -256,6 +265,70 @@ async def page(
         "files": FILES,
         "publications": PUBLICATIONS,
     }
+    page_object = {
+        "files": """json_object('obj',json(p.obj),
+                'matching_memberships',json(p.matching_memberships))""",
+        "publications": """json_object('operation',p.operation,
+                'ref',p.ref,
+                'publication_id',p.publication_id,
+                'engine_dataset_id',p.engine_dataset_id,
+                'instrument_namespace',p.instrument_namespace,
+                'target_quote',p.target_quote,
+                'start_timestamp_ns',p.start_timestamp_ns,
+                'end_timestamp_ns',p.end_timestamp_ns,
+                'known_bytes',p.known_bytes,
+                'size_bytes',p.size_bytes,
+                'unknown_size_files',p.unknown_size_files,
+                'file_count',p.file_count,
+                'status',p.status,
+                'integrity',p.integrity,
+                'data_type',p.data_type,
+                'matching_file_count',p.matching_file_count,
+                'units_without_membership',p.units_without_membership,
+                'manifest_path',p.manifest_path,
+                'manifest_sha256',p.manifest_sha256,
+                'storage_root',p.storage_root,
+                'registration',p.registration,
+                'engine_job_id',json(p.engine_job_id),
+                'verification',p.verification,
+                'canonical_publication_id',p.canonical_publication_id,
+                'supersession_state',p.supersession_state,
+                'output_ref',p.output_ref,
+                'memberships',json(p.memberships),
+                'matching_memberships',json(p.matching_memberships))""",
+        "coverage": """json_object('operation',p.operation,
+                'instrument_namespace',p.instrument_namespace,
+                'unresolved_namespace_output',p.unresolved_namespace_output,
+                'target_quote',p.target_quote,
+                'variant',p.variant,
+                'exchange',p.exchange,
+                'instrument_id',p.instrument_id,
+                'symbol',p.symbol,
+                'instrument_type',p.instrument_type,
+                'market_category',p.market_category,
+                'data_type',p.data_type,
+                'start_timestamp_ns',p.start_timestamp_ns,
+                'end_timestamp_ns',p.end_timestamp_ns,
+                'supporting_files',p.supporting_files,
+                'supporting_outputs',p.supporting_outputs)""",
+        "timelines": """json_object('identity',json(p.identity),
+                'segment',p.segment,
+                'symbol',p.symbol,
+                'start_timestamp_ns',p.start_timestamp_ns,
+                'end_timestamp_ns',p.end_timestamp_ns,
+                'publication_count',p.publication_count,
+                'watermark',p.watermark,
+                'matching_primary_files',p.matching_primary_files,
+                'status',p.status,
+                'integrity',p.integrity,
+                'selected',p.selected,
+                'prior_observed_end_ns',p.prior_observed_end_ns,
+                'operation',p.operation,
+                'exchange',p.exchange,
+                'instrument_id',p.instrument_id,
+                'publications',json(p.publications),
+                'identity_key',p.identity_key)""",
+    }[view]
     fragment = fragments[view].replace("{order}", order)
     pattern = (
         "%" + args.search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -264,15 +337,21 @@ async def page(
     )
     thin_columns: LiteralString = (
         "d.id,d.operation,d.data_type,d.status,d.start_timestamp_ns,d.end_timestamp_ns,"
-        "jsonb_build_object('integrity',d.operation_details->'integrity',"
+        "json_object('integrity',d.operation_details->'integrity',"
         "'memberships',d.operation_details->'memberships') AS summary,"
-        "p.id AS publication_id,p.engine_dataset_id,p.instrument_namespace"
+        "p.id AS publication_id,p.engine_dataset_id,p.instrument_namespace,"
+        "NULL AS storage_path,NULL AS primary_file,NULL AS file_sha256,NULL AS storage_format,"
+        "NULL AS storage_root,NULL AS manifest_path,NULL AS manifest_sha256,NULL AS engine_job_id"
     )
     statistics: LiteralString = (
-        ", (SELECT to_jsonb(t) FROM timeline_totals t) AS timeline_counts,"
+        """, (SELECT json_object('identities',t.identities,
+                'observed_segments',t.observed_segments,
+                'unknown_segments',t.unknown_segments,
+                'multi_publication_segments',t.multi_publication_segments,
+                'observed_separations',t.observed_separations) FROM timeline_totals t) AS 'timeline_counts [JSON_TEXT]',"""
         " (SELECT count(*) FROM contributing_outputs) AS matching_publications,"
-        " (SELECT jsonb_object_agg(operation,n) FROM (SELECT operation,count(*) n"
-        " FROM contributing_outputs GROUP BY operation) s) AS timeline_stages"
+        " (SELECT json_group_object(operation,n) FROM (SELECT operation,count(*) n"
+        " FROM contributing_outputs GROUP BY operation) s) AS 'timeline_stages [JSON_TEXT]'"
         if is_timeline
         else ""
     )
@@ -281,48 +360,50 @@ async def page(
             "WITH registered AS (SELECT "
             + (thin_columns if is_timeline else COLUMNS)
             + """,
-                namespaces.items AS parent_namespaces,
-                CASE WHEN %(timeline)s THEN jsonb_build_array(
-                    p.evidence#>>'{manifest,protocol_version}',
-                    p.evidence#>>'{manifest,physical_schema_version}',
-                    p.evidence#>>'{manifest,timeline_ordering}',
-                    p.evidence#>>'{manifest,processing_quality,timestamp_ordering}'
+                                 (
+                    SELECT json_group_object(parent.value->>'engine_id',parent.value->>'namespace') AS items
+                    FROM json_each(CASE WHEN d.operation='merge'
+                        AND json_type(p.evidence->'merge_inputs')='array'
+                        THEN p.evidence->'merge_inputs' ELSE '[]' END) parent
+                    WHERE parent.value->>'engine_id' IS NOT NULL
+                ) AS parent_namespaces,
+                CASE WHEN :timeline THEN json_array(
+                    p.evidence->>'$.manifest.protocol_version',
+                    p.evidence->>'$.manifest.physical_schema_version',
+                    p.evidence->>'$.manifest.timeline_ordering',
+                    p.evidence->>'$.manifest.processing_quality.timestamp_ordering'
                 ) END AS representation,
-                CASE WHEN %(timeline)s AND d.operation='merge'
-                     THEN p.evidence#>'{manifest,time_range}' END AS requested,
+                CASE WHEN :timeline AND d.operation='merge'
+                     THEN p.evidence->'$.manifest.time_range' END AS requested,
                 supersession.canonical_id AS canonical_publication_id,
                 supersession.state AS supersession_state
-                FROM historical.datasets d JOIN historical.dataset_publications p
+                FROM historical_datasets d JOIN historical_dataset_publications p
                 ON d.publication_id=p.id
-                LEFT JOIN historical.publication_supersessions supersession
+                LEFT JOIN historical_publication_supersessions supersession
                     ON supersession.publication_id=p.id
-                LEFT JOIN LATERAL (
-                    SELECT jsonb_object_agg(parent->>'engine_id',parent->>'namespace') AS items
-                    FROM jsonb_array_elements(CASE WHEN d.operation='merge'
-                        AND jsonb_typeof(p.evidence->'merge_inputs')='array'
-                        THEN p.evidence->'merge_inputs' ELSE '[]'::jsonb END) parent
-                    WHERE parent->>'engine_id' IS NOT NULL
-                ) namespaces ON true
+
                 WHERE d.primary_file IS NOT NULL
-                  AND (%(operation)s::text IS NULL OR d.operation=%(operation)s)
-                  AND (%(publication_id)s::bigint IS NULL OR p.id=%(publication_id)s)
-                  AND (%(engine_publication)s::text IS NULL OR p.engine_dataset_id=%(engine_publication)s)
-                  AND %(output_ref)s::text IS NULL AND %(target_quote)s::text IS NULL
-                  AND (%(watermark)s::bigint IS NULL OR p.id<=%(watermark)s)
+                  AND (:operation IS NULL OR d.operation=:operation)
+                  AND (:publication_id IS NULL OR p.id=:publication_id)
+                  AND (:engine_publication IS NULL OR p.engine_dataset_id=:engine_publication)
+                  AND :output_ref IS NULL AND :target_quote IS NULL
+                  AND (:watermark IS NULL OR p.id<=:watermark)
             )"""
             + BASE
             + fragment
             + """
             SELECT (SELECT count(*) FROM inventory) AS total,
-                   (SELECT jsonb_agg(to_jsonb(p)-'position' ORDER BY position) FROM page p) AS items,
-                   (SELECT jsonb_object_agg(operation,to_jsonb(s)-'operation') FROM stage_totals s)
-                       AS stages
+                   (SELECT json_group_array("""
+            + page_object
+            + """ ORDER BY position) FROM page p) AS 'items [JSON_TEXT]',
+                   (SELECT json_group_object(operation,json_object('publications',s.publications,'files',s.files)) FROM stage_totals s)
+                       AS 'stages [JSON_TEXT]'
             """
             + statistics,
             {
                 **asdict(args),
                 "inspect": inspect,
-                "converted": Jsonb(
+                "converted": json_text(
                     [{k: v for k, v in item.items() if k != "indexed_result"} for item in converted]
                 ),
                 "kind": DATA_TYPES.get(args.data_type or ""),

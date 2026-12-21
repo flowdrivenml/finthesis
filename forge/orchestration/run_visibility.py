@@ -5,10 +5,8 @@ import os
 from pathlib import Path
 from typing import Any
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-
 from forge.shared.database.connection import database_purpose, registry_id
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.storage.cleanup_plans import write_document
@@ -71,10 +69,10 @@ async def marker(
     async with connection.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
             """SELECT run_id,operation,mode,state,original_status,receipt_path,parent_run_id
-               FROM historical.execution_run_deletions
-               WHERE database_id=%s AND database_purpose=%s
-                 AND (run_id=%s OR %s=ANY(artifact_roots))
-               ORDER BY (run_id=%s) DESC, created_at DESC LIMIT 1""",
+               FROM historical_execution_run_deletions
+               WHERE database_id=? AND database_purpose=?
+                 AND (run_id=? OR ? IN (SELECT value FROM json_each(artifact_roots)))
+               ORDER BY (run_id=?) DESC, created_at DESC LIMIT 1""",
             (registry, database_purpose(), reference, alias, reference),
         )
         return await cursor.fetchone()

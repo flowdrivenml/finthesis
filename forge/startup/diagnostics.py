@@ -1,7 +1,6 @@
 """Read-only readiness observations for the selected workspace."""
 
 import os
-import shutil
 import stat
 import sys
 from collections import Counter
@@ -20,13 +19,12 @@ from forge.startup.context import load_workspace_settings
 
 Status = Literal["passed", "warning", "failed", "unknown"]
 Readiness = Literal["ready", "ready_with_warnings", "not_ready", "indeterminate"]
-Category = Literal["Environment", "Database", "Rust Engines", "Storage", "PostgreSQL Tools"]
+Category = Literal["Environment", "Database", "Rust Engines", "Storage"]
 CATEGORIES: tuple[Category, ...] = (
     "Environment",
     "Database",
     "Rust Engines",
     "Storage",
-    "PostgreSQL Tools",
 )
 STATUSES: tuple[Status, ...] = ("passed", "warning", "failed", "unknown")
 LOW_CAPACITY = 1024**3
@@ -93,7 +91,7 @@ def database_checks(
         f"{inspect}\nReview and apply approved migrations.\n{command} database migrate --{purpose}"
     )
     labels = {
-        "connection": "Connection",
+        "file": "SQLite file",
         "identity": "Database identity",
         "registry": "Forge registry",
         "schemas": "Required schemas",
@@ -122,7 +120,7 @@ def database_checks(
         )
 
     if root is None:
-        record("connection", "unknown", "Workspace unresolved")
+        record("file", "unknown", "Workspace unresolved")
         return list(checks.values()), legacy
 
     failure: DatabaseInspectionError | None = None
@@ -132,8 +130,14 @@ def database_checks(
         failure = error
         result = error.status
 
-    if failure is None or failure.connected:
-        record("connection", "passed", "Connected to PostgreSQL")
+    if failure is None or failure.stage != "file":
+        record(
+            "file",
+            "passed",
+            "Registry file readable"
+            if result and result.initialized
+            else "Registry file requires initialization",
+        )
     if result is not None:
         legacy.update(
             database=f"verified {result.database} / {result.purpose}"
@@ -159,9 +163,7 @@ def database_checks(
                 "registry",
                 "failed",
                 "Not initialized",
-                "Existing Forge schemas require provisioning review."
-                if failure is None and not clean
-                else None,
+                "Existing Forge schemas require review." if failure is None and not clean else None,
                 migrate if clean else inspect,
             )
 
@@ -202,10 +204,9 @@ def database_checks(
                 )
 
     if failure is not None:
-        name = "connection" if failure.stage == "credentials" else failure.stage
+        name = failure.stage
         observed = {
-            "credentials": "Credentials missing or invalid",
-            "connection": "Connection unavailable",
+            "file": "Registry file inaccessible",
             "identity": "Could not verify database identity",
             "registry": "Could not verify registry metadata",
             "schemas": "Could not inspect required schemas",
@@ -486,22 +487,7 @@ def doctor(
     storage, storage_fields = storage_checks(data_root)
     if any(check.id == "storage.root" for check in checks):
         storage = storage[1:]
-    tools = {tool: shutil.which(tool) is not None for tool in ("pg_dump", "pg_restore")}
     checks.extend(database + engines + storage)
-    for tool, available in tools.items():
-        checks.append(
-            Check(
-                f"postgres_tools.{tool}",
-                "PostgreSQL Tools",
-                tool,
-                "passed" if available else "warning",
-                "Available" if available else "Missing",
-                action=None
-                if available
-                else "Install compatible PostgreSQL client tools for registry backup and restore.",
-                required=False,
-            )
-        )
     return DiagnosticReport(
         checked_at,
         "testing" if testing else "production",
@@ -513,7 +499,6 @@ def doctor(
             "python_ready": python_ready,
             **database_fields,
             **storage_fields,
-            "postgres_tools": tools,
             "engine_readiness": engine_fields,
         },
     )

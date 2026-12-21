@@ -1,26 +1,27 @@
 """Read-only inspection of the selected database migration state."""
 
+import sqlite3
+from contextlib import closing
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
-
-import psycopg
-from psycopg.rows import class_row
 
 from forge.shared.database.connection import (
     DatabaseError,
     database_dsn,
     expected_database,
     is_testing,
-    verify_identity,
 )
 from forge.shared.database.migrations import (
     MIGRATED_SCHEMAS,
-    AppliedMigration,
     MigrationError,
+    history,
+    identity_of,
     load_migrations,
+    missing_objects,
     validate_history,
 )
+from forge.shared.database.sqlite import open_database
 
 REQUIRED_SCHEMAS = ("forge_meta", *MIGRATED_SCHEMAS)
 
@@ -38,7 +39,7 @@ class DatabaseStatus:
     missing_schemas: tuple[str, ...] = ()
 
 
-InspectionStage = Literal["credentials", "connection", "identity", "registry", "history", "schemas"]
+InspectionStage = Literal["file", "identity", "registry", "history", "schemas"]
 
 
 class DatabaseInspectionError(MigrationError):
@@ -49,12 +50,10 @@ class DatabaseInspectionError(MigrationError):
         message: str,
         stage: InspectionStage,
         *,
-        connected: bool = False,
         status: DatabaseStatus | None = None,
     ) -> None:
         super().__init__(message)
         self.stage = stage
-        self.connected = connected
         self.status = status
 
 
@@ -67,91 +66,53 @@ def inspect_database(
         dsn = database_dsn(project_root, testing=testing)
         name = expected_database(dsn, testing=testing)
     except DatabaseError as error:
-        raise DatabaseInspectionError(str(error), "credentials") from None
+        raise DatabaseInspectionError(str(error), "file") from None
 
-    stage: InspectionStage = "connection"
-    connected = False
+    stage: InspectionStage = "file"
     status: DatabaseStatus | None = None
     try:
-        with psycopg.connect(dsn, autocommit=True, connect_timeout=10) as connection:
-            connected = True
+        migrations = load_migrations()
+        status = DatabaseStatus(
+            name, False, None, None, (), tuple(m.version for m in migrations), REQUIRED_SCHEMAS
+        )
+        if not Path(dsn).exists():
+            return status
+        with closing(open_database(Path(dsn), mode="ro")) as db:
+            db.execute("BEGIN")
+            stage = "registry"
+            objects = {row[0] for row in db.execute("SELECT name FROM sqlite_schema")}
+            if not objects:
+                return status
+            if not {"forge_meta_database_identity", "forge_meta_schema_migrations"} <= objects:
+                raise DatabaseError("Incomplete migration metadata.")
             stage = "identity"
-            with connection.transaction():
-                connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-                connection.execute("SET LOCAL statement_timeout = '5s'")
-                connection.execute("SET LOCAL lock_timeout = '5s'")
-
-                if connection.execute("SELECT current_database()").fetchone() != (name,):
-                    raise MigrationError("Connected database differs from the configured database.")
-
-                stage = "registry"
-                metadata = connection.execute("""
-                    SELECT
-                        to_regclass('forge_meta.database_identity') IS NOT NULL,
-                        to_regclass('forge_meta.schema_migrations') IS NOT NULL
-                    """).fetchone()
-                if metadata == (False, False):
-                    status = DatabaseStatus(name, False, None, None, (), ())
-                elif metadata == (True, True):
-                    stage = "identity"
-                    identity_row = connection.execute("""
-                        SELECT database_id, purpose
-                        FROM forge_meta.database_identity
-                        WHERE singleton = TRUE
-                        """).fetchone()
-                    identity = verify_identity(identity_row, testing=testing)
-                    purpose = "testing" if testing else "production"
-                    status = DatabaseStatus(name, True, str(identity), purpose, (), ())
-                else:
-                    raise MigrationError("Forge migration metadata is incomplete.")
-
-                stage = "schemas"
-                rows = connection.execute(
-                    "SELECT nspname FROM pg_namespace WHERE nspname = ANY(%s)",
-                    (list(REQUIRED_SCHEMAS),),
-                ).fetchall()
-                present = {row[0] for row in rows}
-                status = replace(
-                    status,
-                    missing_schemas=tuple(
-                        schema for schema in REQUIRED_SCHEMAS if schema not in present
-                    ),
-                )
-
-                stage = "history"
-                try:
-                    migrations = load_migrations()
-                except (OSError, UnicodeError):
-                    raise MigrationError("Could not read local migration files.") from None
-                applied: tuple[AppliedMigration, ...] = ()
-                if status.initialized:
-                    with connection.cursor(row_factory=class_row(AppliedMigration)) as cursor:
-                        cursor.execute("""
-                            SELECT version, name, checksum
-                            FROM forge_meta.schema_migrations
-                            WHERE stream = 'core'
-                            ORDER BY version
-                            """)
-                        applied = tuple(cursor.fetchall())
-                    validate_history(migrations, applied)
-                return replace(
-                    status,
-                    applied=tuple(item.version for item in applied),
-                    pending=tuple(item.version for item in migrations[len(applied) :]),
-                )
-
-    except (MigrationError, DatabaseError) as error:
+            identity = identity_of(db, testing)
+            status = replace(
+                status,
+                initialized=True,
+                database_id=str(identity),
+                purpose="testing" if testing else "production",
+            )
+            stage = "history"
+            applied = history(db)
+            if not applied:
+                raise MigrationError("Registry history is missing.")
+            validate_history(migrations, applied)
+            stage = "schemas"
+            if db.execute("PRAGMA foreign_key_check").fetchone():
+                raise DatabaseError("Registry contains inconsistent references.")
+            return replace(
+                status,
+                applied=tuple(m.version for m in applied),
+                pending=status.pending[len(applied) :],
+                missing_schemas=missing_objects(db, migrations),
+            )
+    except (MigrationError, DatabaseError, sqlite3.Error, OSError, ValueError) as error:
         raise DatabaseInspectionError(
-            str(error), stage, connected=connected, status=status
-        ) from None
-    except psycopg.Error as error:
-        if isinstance(error, (psycopg.errors.ConnectionTimeout, psycopg.errors.QueryCanceled)):
-            message = "PostgreSQL inspection timed out."
-        elif not connected:
-            message = "Could not connect to the selected PostgreSQL database."
-        else:
-            message = "PostgreSQL could not complete this inspection step."
-        raise DatabaseInspectionError(message, stage, connected=connected, status=status) from None
+            "SQLite registry inspection failed during " + stage + ".",
+            stage,
+            status=status if status and status.initialized else None,
+        ) from error
 
 
 def inspect_testing_database(*, project_root: Path | None = None) -> DatabaseStatus:
@@ -159,7 +120,7 @@ def inspect_testing_database(*, project_root: Path | None = None) -> DatabaseSta
 
 
 def require_initialized_production(project_root: Path) -> None:
-    """Production initialization uses an explicitly provisioned current registry."""
+    """Production initialization uses an explicitly migrated current registry."""
     result = inspect_database(project_root=project_root, testing=False)
     if not result.initialized or result.pending or result.missing_schemas:
         raise MigrationError(

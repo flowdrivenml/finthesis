@@ -5,10 +5,8 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-
 from forge.markets.ranking.policy import RankingPolicy
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 
 
 async def turnover_evidence(
@@ -24,17 +22,17 @@ async def turnover_evidence(
     async with connection.cursor(row_factory=dict_row) as cursor:
         if snapshot is None:
             await cursor.execute(
-                """SELECT id FROM ranking.snapshots
-                WHERE policy_name=%s AND status='published'
+                """SELECT id FROM ranking_snapshots
+                WHERE policy_name=? AND status='published'
                   AND policy_json->>'metric'='turnover_24h'
-                  AND published_at <= %s AND created_at <= %s
+                  AND published_at <= ? AND created_at <= ?
                 ORDER BY published_at DESC, id DESC LIMIT 1""",
                 (name, cutoff, cutoff),
             )
             row = await cursor.fetchone()
             if row is None:
                 await cursor.execute(
-                    """SELECT * FROM ranking.snapshots WHERE policy_name=%s AND status='published'
+                    """SELECT * FROM ranking_snapshots WHERE policy_name=? AND status='published'
                     ORDER BY created_at DESC,id DESC LIMIT 1""",
                     (name,),
                 )
@@ -64,8 +62,8 @@ async def turnover_evidence(
                 )
             snapshot = row["id"]
         await cursor.execute(
-            """SELECT * FROM ranking.snapshots
-            WHERE id=%s AND policy_name=%s AND status='published'""",
+            """SELECT * FROM ranking_snapshots
+            WHERE id=? AND policy_name=? AND status='published'""",
             (snapshot, name),
         )
         header = await cursor.fetchone()
@@ -97,10 +95,10 @@ async def turnover_evidence(
                       r.native_turnover,r.native_unit,o.source_observed_at,o.fetched_at,
                       o.window_start,o.window_end,o.turnover_estimated,
                       x.evidence_json AS conversion_evidence
-            FROM ranking.entries r
-            LEFT JOIN catalog.metric_observations o ON o.id=r.observation_id
-            LEFT JOIN ranking.conversions x ON x.id=r.conversion_id
-            WHERE r.snapshot_id=%s AND r.instrument_reference=ANY(%s::text[])
+            FROM ranking_entries r
+            LEFT JOIN catalog_metric_observations o ON o.id=r.observation_id
+            LEFT JOIN ranking_conversions x ON x.id=r.conversion_id
+            WHERE r.snapshot_id=? AND r.instrument_reference IN (SELECT value FROM json_each(?))
             ORDER BY r.instrument_reference""",
             (snapshot, references),
         )

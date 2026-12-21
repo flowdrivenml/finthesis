@@ -155,7 +155,7 @@ def local_identity(reference: str | None) -> int | None:
             "Archive reference must be a local registry ID (local:536 or 536)."
         ) from None
     if not 1 <= identity <= 2**63 - 1:
-        raise MarketForgeError("Local archive ID must be a positive PostgreSQL bigint.")
+        raise MarketForgeError("Local archive ID must be a positive 64-bit integer.")
     return identity
 
 
@@ -187,10 +187,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
 
     async def execute() -> dict[str, object]:
         async with database_connection(database_dsn(context.paths.root)) as connection:
-            async with connection.transaction():
-                await connection.execute(
-                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
-                )
+            async with connection.transaction(readonly=True):
                 if options.storage_action == "coverage":
                     return await coverage(
                         connection, context.paths.raw_dir, selected, include_gaps=options.gaps

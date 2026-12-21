@@ -5,13 +5,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-
 from forge.historical.archives.storage.files import disk
 from forge.historical.metadata.policy import NAMESPACE, POLICY_VERSION, select_evidence, valid_spec
 from forge.historical.metadata.service import covers
 from forge.historical.profiles.service import catalogue, discover, discover_at, validate_catalogue
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
@@ -52,9 +50,9 @@ async def specification(
     async with c.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
             """SELECT a.instrument_id,s.id,s.definition,s.evidence_kind,s.fingerprint,s.policy_version
-            FROM historical.instrument_authority a JOIN historical.specification_evidence s
+            FROM historical_instrument_authority a JOIN historical_specification_evidence s
             ON s.namespace=a.namespace AND s.instrument_id=a.instrument_id
-            WHERE a.namespace=%s AND a.identity_key=%s ORDER BY s.id""",
+            WHERE a.namespace=? AND a.identity_key=? ORDER BY s.id""",
             (NAMESPACE, key),
         )
         candidates = list(await cursor.fetchall())
@@ -116,8 +114,8 @@ async def family(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     async with c.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
-            """SELECT definition,profile_fingerprint FROM historical.archive_identity_evidence
-        WHERE local_archive_id=%s AND input_sha256=%s AND policy_version=%s ORDER BY id DESC LIMIT 1""",
+            """SELECT definition,profile_fingerprint FROM historical_archive_identity_evidence
+        WHERE local_archive_id=? AND input_sha256=? AND policy_version=? ORDER BY id DESC LIMIT 1""",
             (row["id"], row["sha256"], POLICY_VERSION),
         )
         cache = await cursor.fetchone()
@@ -140,10 +138,10 @@ async def family(
         )
     async with c.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
-            """SELECT DISTINCT a.identity_key FROM historical.family_membership_evidence m
-         JOIN historical.family_authority f ON f.id=m.family_id AND f.namespace=m.namespace
-         JOIN historical.instrument_authority a ON a.namespace=m.namespace AND a.instrument_id=m.instrument_id
-         WHERE f.namespace=%s AND f.exchange=%s AND f.instrument_type=%s AND f.market_category=%s AND f.identifier=%s""",
+            """SELECT DISTINCT a.identity_key FROM historical_family_membership_evidence m
+         JOIN historical_family_authority f ON f.id=m.family_id AND f.namespace=m.namespace
+         JOIN historical_instrument_authority a ON a.namespace=m.namespace AND a.instrument_id=m.instrument_id
+         WHERE f.namespace=? AND f.exchange=? AND f.instrument_type=? AND f.market_category=? AND f.identifier=?""",
             (
                 NAMESPACE,
                 row["exchange"],

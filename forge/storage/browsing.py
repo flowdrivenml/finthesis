@@ -2,10 +2,8 @@
 
 from pathlib import Path
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow
-
 from forge.historical.archives.storage.files import contained
+from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import MarketForgeError
 from forge.storage.coverage import CoverageGroup
 from forge.storage.models import StorageFilters, interval

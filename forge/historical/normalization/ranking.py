@@ -5,15 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-
 from forge.markets.models import array, obj
 from forge.markets.ranking.policy import load_policy
 from forge.markets.ranking.service import find_latest_snapshot
 from forge.markets.ranking.workflow import refresh_and_publish
 from forge.shared.config.library import resolve_config_file
 from forge.shared.config.models import HttpSettings
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import MarketForgeError
 
 
@@ -91,7 +89,7 @@ async def ensure_ranking(
             ) from exc
     async with c.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
-            "SELECT created_at,partial_universe,policy_json->>'metric' AS metric FROM ranking.snapshots WHERE id=%s AND status='published'",
+            "SELECT created_at,partial_universe,policy_json->>'metric' AS metric FROM ranking_snapshots WHERE id=? AND status='published'",
             (snapshot,),
         )
         header = await cursor.fetchone()
@@ -118,8 +116,8 @@ async def positions_for(c: AsyncConnection[TupleRow], snapshot: UUID | None) -> 
         return {}
     cursor = await c.execute(
         """SELECT e.instrument_id,e.position
-        FROM ranking.entries e JOIN ranking.snapshots s ON s.id=e.snapshot_id
-        WHERE e.snapshot_id=%s AND e.position IS NOT NULL
+        FROM ranking_entries e JOIN ranking_snapshots s ON s.id=e.snapshot_id
+        WHERE e.snapshot_id=? AND e.position IS NOT NULL
           AND COALESCE(s.policy_json->>'metric', 'turnover_24h')='turnover_24h'""",
         (snapshot,),
     )

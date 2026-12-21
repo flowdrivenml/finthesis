@@ -193,10 +193,10 @@ async def require_live_prepared_inputs(paths: ProjectPaths, registry: str, ids: 
     with pinned_registry(registry):
         async with database_connection(database_dsn(paths.root)) as connection:
             cursor = await connection.execute(
-                """SELECT publication_id FROM historical.publication_invalidations
-                   WHERE publication_id=ANY(%s)
-                   UNION SELECT publication_id FROM historical.publication_supersessions
-                   WHERE publication_id=ANY(%s) AND state IN ('retiring','removed')""",
+                """SELECT publication_id FROM historical_publication_invalidations
+                   WHERE publication_id IN (SELECT value FROM json_each(?))
+                   UNION SELECT publication_id FROM historical_publication_supersessions
+                   WHERE publication_id IN (SELECT value FROM json_each(?)) AND state IN ('retiring','removed')""",
                 (sorted(ids), sorted(ids)),
             )
             invalid = [row[0] for row in await cursor.fetchall()]
@@ -297,11 +297,8 @@ async def execute(
         with pinned_registry(document["registry_id"]):
             async with (
                 database_connection(database_dsn(paths.root)) as connection,
-                connection.transaction(),
+                connection.transaction(readonly=True),
             ):
-                await connection.execute(
-                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
-                )
                 publication = await resolve_binding(connection, direct, check_files=True)
         if len(prepared) != 1 or any(
             pinned["registry_publication_id"] != publication.id

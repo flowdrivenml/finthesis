@@ -252,6 +252,10 @@ class ProcessControl:
                 if self._state is not None:
                     self._state.children.discard(self.child_running)
 
+    @property
+    def cancelled(self) -> bool:
+        return self._signal is not None
+
     def child_running(self) -> bool:
         with self._lock:
             return self._child is not None and self._child.returncode is None

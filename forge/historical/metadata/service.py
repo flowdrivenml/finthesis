@@ -1,4 +1,4 @@
-"""Idempotent metadata enrichment from retained PostgreSQL evidence and raw identities."""
+"""Idempotent metadata enrichment from retained SQLite evidence and raw identities."""
 
 from __future__ import annotations
 
@@ -7,10 +7,6 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
-
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-from psycopg.types.json import Jsonb
 
 from forge.historical.archives.storage.files import disk
 from forge.historical.metadata.discovery import discover
@@ -30,6 +26,7 @@ from forge.historical.metadata.policy import (
 from forge.historical.normalization.service import write_job
 from forge.historical.profiles.service import validate_catalogue
 from forge.shared.database.connection import database_connection, database_purpose
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 from forge.storage.models import StorageFilters
@@ -38,18 +35,16 @@ from forge.storage.registry import parameters, scan
 CATALOGUE = """SELECT i.*,e.code AS exchange,s.quantity_type,s.contract_value,s.contract_value_asset,
  s.tick_size,s.qty_step,s.min_qty,s.max_qty,s.min_notional,s.fetched_at AS observed_at,
  raw.id AS api_id,raw.raw_json AS raw,raw.id AS observation_order
- FROM catalog.instruments i JOIN catalog.exchanges e ON e.id=i.exchange_id
- LEFT JOIN catalog.instrument_specs s ON s.instrument_id=i.id
- LEFT JOIN LATERAL(SELECT id,raw_json FROM catalog.instrument_api_raw WHERE instrument_id=i.id ORDER BY fetched_at DESC,id DESC LIMIT 1) raw ON true ORDER BY i.id"""
+ FROM catalog_instruments i JOIN catalog_exchanges e ON e.id=i.exchange_id
+ LEFT JOIN catalog_instrument_specs s ON s.instrument_id=i.id
+ LEFT JOIN catalog_instrument_api_raw raw ON raw.id=(SELECT id FROM catalog_instrument_api_raw WHERE instrument_id=i.id ORDER BY fetched_at DESC,id DESC LIMIT 1) ORDER BY i.id"""
 
 
 def serial(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str, allow_nan=False))
 
 
-async def records(
-    c: AsyncConnection[TupleRow], query: str, args: Any = None
-) -> list[dict[str, Any]]:
+async def records(c: AsyncConnection[TupleRow], query: str, args: Any = ()) -> list[dict[str, Any]]:
     from typing import LiteralString, cast
 
     async with c.cursor(row_factory=dict_row) as cursor:
@@ -70,7 +65,7 @@ async def bulk(c: AsyncConnection[TupleRow], statement: str, rows: list[dict[str
     for offset in range(0, len(rows), 500):
         async with c.transaction():
             await c.execute(
-                cast(LiteralString, statement), (Jsonb(serial(rows[offset : offset + 500])),)
+                cast(LiteralString, statement), (json_text(serial(rows[offset : offset + 500])),)
             )
 
 
@@ -90,14 +85,14 @@ async def ensure_authority(
     ]
     await bulk(
         c,
-        """INSERT INTO historical.instrument_authority(namespace,identity_key,definition)
-      SELECT namespace,identity_key,definition FROM jsonb_to_recordset(%s) AS x(namespace text,identity_key text,definition jsonb)
+        """INSERT INTO historical_instrument_authority(namespace,identity_key,definition)
+      SELECT value->>'namespace',value->>'identity_key',value->>'definition' FROM json_each(?) WHERE true
       ON CONFLICT(namespace,identity_key) DO NOTHING""",
         values,
     )
     found = await records(
         c,
-        "SELECT instrument_id,identity_key,definition FROM historical.instrument_authority WHERE namespace=%s",
+        "SELECT instrument_id,identity_key,definition FROM historical_instrument_authority WHERE namespace=?",
         (NAMESPACE,),
     )
     expected = {value["identity_key"]: value["definition"] for value in values}
@@ -131,7 +126,7 @@ async def load_evidence(c: AsyncConnection[TupleRow]) -> dict[int, list[dict[str
     result: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for row in await records(
         c,
-        "SELECT * FROM historical.specification_evidence WHERE namespace=%s ORDER BY id",
+        "SELECT * FROM historical_specification_evidence WHERE namespace=? ORDER BY id",
         (NAMESPACE,),
     ):
         result[row["instrument_id"]].append(row)
@@ -255,22 +250,22 @@ async def enrich(
                 )
     await bulk(
         c,
-        """INSERT INTO historical.family_authority(namespace,exchange,instrument_type,market_category,identifier)
-     SELECT namespace,exchange,instrument_type,market_category,identifier FROM jsonb_to_recordset(%s) AS x(namespace text,exchange text,instrument_type text,market_category text,identifier text)
+        """INSERT INTO historical_family_authority(namespace,exchange,instrument_type,market_category,identifier)
+     SELECT value->>'namespace',value->>'exchange',value->>'instrument_type',value->>'market_category',value->>'identifier' FROM json_each(?) WHERE true
      ON CONFLICT DO NOTHING""",
         family_rows,
     )
     family_ids: dict[tuple[str, ...], int] = {
         (r["exchange"], r["instrument_type"], r["market_category"], r["identifier"]): r["id"]
         for r in await records(
-            c, "SELECT * FROM historical.family_authority WHERE namespace=%s", (NAMESPACE,)
+            c, "SELECT * FROM historical_family_authority WHERE namespace=?", (NAMESPACE,)
         )
     }
     cached = {
         (r["local_archive_id"], r["input_sha256"], r["profile_fingerprint"]): r
         for r in await records(
             c,
-            "SELECT * FROM historical.archive_identity_evidence WHERE policy_version=%s",
+            "SELECT * FROM historical_archive_identity_evidence WHERE policy_version=?",
             (POLICY_VERSION,),
         )
     }
@@ -353,9 +348,9 @@ async def enrich(
                 )
             async with c.transaction():
                 await c.execute(
-                    """INSERT INTO historical.archive_identity_evidence(local_archive_id,input_sha256,profile_fingerprint,policy_version,definition)
-                 VALUES(%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
-                    (*cache_key, POLICY_VERSION, Jsonb(serial(result))),
+                    """INSERT INTO historical_archive_identity_evidence(local_archive_id,input_sha256,profile_fingerprint,policy_version,definition)
+                 VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING""",
+                    (*cache_key, POLICY_VERSION, json_text(serial(result))),
                 )
             discoveries[row["id"]] = result
             for symbol in result["symbols"]:
@@ -418,8 +413,8 @@ async def enrich(
         )
     await bulk(
         c,
-        """INSERT INTO historical.specification_evidence(namespace,instrument_id,fingerprint,definition,evidence_kind,policy_version,source_instrument_id,source_observation_id,source_observed_at)
-     SELECT namespace,instrument_id,fingerprint,definition,evidence_kind,policy_version,source_instrument_id,source_observation_id,source_observed_at FROM jsonb_to_recordset(%s) AS x(namespace text,instrument_id bigint,fingerprint text,definition jsonb,evidence_kind text,policy_version text,source_instrument_id bigint,source_observation_id bigint,source_observed_at timestamptz)
+        """INSERT INTO historical_specification_evidence(namespace,instrument_id,fingerprint,definition,evidence_kind,policy_version,source_instrument_id,source_observation_id,source_observed_at)
+     SELECT value->>'namespace',value->>'instrument_id',value->>'fingerprint',value->>'definition',value->>'evidence_kind',value->>'policy_version',value->>'source_instrument_id',value->>'source_observation_id',value->>'source_observed_at' FROM json_each(?) WHERE true
      ON CONFLICT(namespace,instrument_id,fingerprint) DO NOTHING""",
         spec_rows,
     )
@@ -492,8 +487,8 @@ async def enrich(
             )
     await bulk(
         c,
-        """INSERT INTO historical.family_membership_evidence(family_id,namespace,instrument_id,method,fingerprint,definition)
-     SELECT family_id,namespace,instrument_id,method,fingerprint,definition FROM jsonb_to_recordset(%s) AS x(family_id bigint,namespace text,instrument_id bigint,method text,fingerprint text,definition jsonb) ON CONFLICT DO NOTHING""",
+        """INSERT INTO historical_family_membership_evidence(family_id,namespace,instrument_id,method,fingerprint,definition)
+     SELECT value->>'family_id',value->>'namespace',value->>'instrument_id',value->>'method',value->>'fingerprint',value->>'definition' FROM json_each(?) WHERE true ON CONFLICT DO NOTHING""",
         membership,
     )
     # Evaluate actual persisted evidence for each retained raw interval.
@@ -607,8 +602,8 @@ async def enrich(
     }
     async with c.transaction():
         await c.execute(
-            "INSERT INTO historical.metadata_enrichment_runs(id,environment,policy_version,report) VALUES(%s,%s,%s,%s)",
-            (run_id, report["environment"], POLICY_VERSION, Jsonb(serial(report))),
+            "INSERT INTO historical_metadata_enrichment_runs(id,environment,policy_version,report) VALUES(?,?,?,?)",
+            (run_id, report["environment"], POLICY_VERSION, json_text(serial(report))),
         )
     write_job(operation / "enrichment-report.json", report)
     return report
@@ -616,10 +611,10 @@ async def enrich(
 
 async def enrich_registry(dsn: str, paths: ProjectPaths) -> dict[str, Any]:
     async with database_connection(dsn) as c:
-        cur = await c.execute("SELECT pg_try_advisory_lock(556823701490)")
-        if await cur.fetchone() != (True,):
-            raise MarketForgeError("Another historical metadata enrichment operation is active.")
         try:
-            return await enrich(c, paths)
-        finally:
-            await c.execute("SELECT pg_advisory_unlock(556823701490)")
+            async with c.file_lock("enrichment", wait=False):
+                return await enrich(c, paths)
+        except BlockingIOError:
+            raise MarketForgeError(
+                "Another historical metadata enrichment operation is active."
+            ) from None

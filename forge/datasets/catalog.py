@@ -396,11 +396,8 @@ class MarketData:
         with database_environment(testing=testing):
             async with (
                 database_connection(database_dsn(self.paths.root)) as connection,
-                connection.transaction(),
+                connection.transaction(readonly=True),
             ):
-                await connection.execute(
-                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
-                )
                 return await open_registered(
                     connection,
                     DatasetRequest(

@@ -7,14 +7,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, LiteralString
 
-from psycopg import AsyncConnection
-from psycopg.rows import TupleRow, dict_row
-
 from forge.historical.archives.storage.acquire import root_key
 from forge.historical.merge.discovery import (
     contributing_tasks,
 )
 from forge.shared.database.connection import database_flag
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import MarketForgeError
 from forge.shared.paths import ProjectPaths
 
@@ -58,8 +56,8 @@ async def publications(
         found = await rows(
             connection,
             """
-            SELECT id,publication_id FROM historical.datasets
-            WHERE id=ANY(%s) AND operation='merge' AND status='complete'
+            SELECT id,publication_id FROM historical_datasets
+            WHERE id IN (SELECT value FROM json_each(?)) AND operation='merge' AND status='complete'
               AND primary_file IS NOT NULL AND storage_format='parquet'
         """,
             (file_ids,),
@@ -74,16 +72,16 @@ async def publications(
         connection,
         """
         SELECT p.id,p.engine_dataset_id,p.instrument_namespace,p.storage_root,p.manifest_path,p.evidence
-        FROM historical.dataset_publications p
-        WHERE p.operation='merge' AND (%s::bigint[] IS NULL OR p.id=ANY(%s))
-          AND EXISTS (SELECT 1 FROM historical.datasets f
+        FROM historical_dataset_publications p
+        WHERE p.operation='merge' AND (? IS NULL OR p.id IN (SELECT value FROM json_each(?)))
+          AND EXISTS (SELECT 1 FROM historical_datasets f
               WHERE f.publication_id=p.id AND f.status='complete')
-          AND (%s::bigint[] IS NOT NULL OR NOT EXISTS (
-              SELECT 1 FROM historical.publication_supersessions s WHERE s.publication_id=p.id))
-          AND (%s::bigint IS NULL OR EXISTS (
-            SELECT 1 FROM historical.datasets d
+          AND (? IS NOT NULL OR NOT EXISTS (
+              SELECT 1 FROM historical_publication_supersessions s WHERE s.publication_id=p.id))
+          AND (? IS NULL OR EXISTS (
+            SELECT 1 FROM historical_datasets d
             WHERE d.publication_id=p.id AND d.status='complete'
-              AND d.start_timestamp_ns < %s AND d.end_timestamp_ns >= %s
+              AND d.start_timestamp_ns < ? AND d.end_timestamp_ns >= ?
           ))
         ORDER BY p.id
     """,
@@ -126,10 +124,10 @@ async def selectable_publication(connection: Connection, publication_id: int) ->
         connection,
         """
         SELECT p.operation, s.state AS supersession, i.publication_id AS invalidation
-        FROM historical.dataset_publications p
-        LEFT JOIN historical.publication_supersessions s ON s.publication_id=p.id
-        LEFT JOIN historical.publication_invalidations i ON i.publication_id=p.id
-        WHERE p.id=%s
+        FROM historical_dataset_publications p
+        LEFT JOIN historical_publication_supersessions s ON s.publication_id=p.id
+        LEFT JOIN historical_publication_invalidations i ON i.publication_id=p.id
+        WHERE p.id=?
         """,
         (publication_id,),
     )
@@ -162,8 +160,8 @@ async def parents(connection: Connection, pub: Publication) -> list[dict[str, An
         """
         SELECT d.id,d.primary_file,d.operation_details AS summary,p.id AS publication_id,
                p.engine_dataset_id,p.instrument_namespace,p.evidence,p.storage_root,d.file_sha256
-        FROM historical.datasets d JOIN historical.dataset_publications p ON p.id=d.publication_id
-        WHERE d.id=ANY(%s) AND d.operation='normalize' AND p.operation='normalize'
+        FROM historical_datasets d JOIN historical_dataset_publications p ON p.id=d.publication_id
+        WHERE d.id IN (SELECT value FROM json_each(?)) AND d.operation='normalize' AND p.operation='normalize'
           AND d.status='complete' AND d.storage_format='parquet'
     """,
         (ids,),
@@ -191,11 +189,11 @@ async def raw_for_files(
         SELECT i.dataset_id,i.local_archive_id,i.input_sha256,l.relative_path,
                o.id AS raw_object_id,o.venue_code,o.scope_key,o.scope_json,o.data_type,
                o.start_at,o.end_at,s.source_key
-        FROM historical.dataset_raw_inputs i
-        JOIN historical.local_archives l ON l.id=i.local_archive_id
-        JOIN historical.raw_objects o ON o.id=l.raw_object_id
-        LEFT JOIN historical.raw_sources s ON s.id=o.raw_source_id
-        WHERE i.dataset_id=ANY(%s) AND l.storage_root_key=%s
+        FROM historical_dataset_raw_inputs i
+        JOIN historical_local_archives l ON l.id=i.local_archive_id
+        JOIN historical_raw_objects o ON o.id=l.raw_object_id
+        LEFT JOIN historical_raw_sources s ON s.id=o.raw_source_id
+        WHERE i.dataset_id IN (SELECT value FROM json_each(?)) AND l.storage_root_key=?
           AND l.status='complete' AND l.sha256=i.input_sha256
         ORDER BY i.dataset_id,i.local_archive_id
     """,
