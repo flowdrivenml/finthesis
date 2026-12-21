@@ -1,17 +1,35 @@
 """Managed merge selection and preparation tests with no processing subprocess."""
 
 import json
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from pydantic import ValidationError
 
 from forge.historical.merge import service
+from forge.markets.models import array, obj
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
+
+type RegistryRow = tuple[
+    int,
+    str,
+    str,
+    str,
+    dict[str, list[dict[str, str]]],
+    int,
+    int,
+    str,
+    str,
+    str,
+    str,
+    str | None,
+    int,
+]
 
 
 def test_recipe_and_coverage() -> None:
@@ -63,8 +81,8 @@ async def test_selection_uses_registry_order_and_paths(
     expected: str | None,
 ) -> None:
     paths = ProjectPaths(tmp_path, tmp_path / "data")
-    evidence: dict[str, Any] = {}
-    records = []
+    evidence: dict[str, dict[str, object]] = {}
+    records: list[RegistryRow] = []
     for db_id in (4, 7):
         engine_id = 20 if mode == "collision" else db_id + 40
         namespace = str(db_id) if mode == "namespace" else "namespace"
@@ -129,26 +147,18 @@ async def test_selection_uses_registry_order_and_paths(
         }
 
     @asynccontextmanager
-    async def connect(_: str) -> Any:
-        yield type(
-            "Connection",
-            (),
-            {
-                "execute": AsyncMock(
-                    return_value=type(
-                        "Cursor",
-                        (),
-                        {
-                            "fetchall": AsyncMock(return_value=records),
-                        },
-                    )()
-                ),
-            },
-        )()
+    async def connect(_: str) -> AsyncGenerator[Mock]:
+        cursor = Mock(fetchall=AsyncMock(return_value=records))
+        yield Mock(execute=AsyncMock(return_value=cursor))
 
-    monkeypatch.setattr(service, "database_dsn", lambda root: "fixture")
+    def verify(
+        _paths: ProjectPaths, source: Path, *, selected_files: set[str]
+    ) -> dict[str, object]:
+        return evidence[str(source)]
+
+    monkeypatch.setattr(service, "database_dsn", Mock(return_value="fixture"))
     monkeypatch.setattr(service, "database_connection", connect)
-    monkeypatch.setattr(service, "verify", lambda paths, source, **kwargs: evidence[str(source)])
+    monkeypatch.setattr(service, "verify", verify)
     if expected:
         with pytest.raises(FinThesisError, match=expected):
             await service.select_inputs(paths, ids=[7, 4])
@@ -181,7 +191,7 @@ async def test_two_file_ids_share_one_verified_publication(
     (root / directory).mkdir(parents=True)
     for name in names:
         (root / name).touch()
-    records = [
+    records: list[RegistryRow] = [
         (
             i,
             str(root / name),
@@ -199,13 +209,13 @@ async def test_two_file_ids_share_one_verified_publication(
         )
         for i, name in enumerate(names[:2], 1)
     ]
-    cursor = type("Cursor", (), {"fetchall": AsyncMock(return_value=records)})()
 
     @asynccontextmanager
-    async def connect(_: str) -> Any:
-        yield type("Connection", (), {"execute": AsyncMock(return_value=cursor)})()
+    async def connect(_: str) -> AsyncGenerator[Mock]:
+        cursor = Mock(fetchall=AsyncMock(return_value=records))
+        yield Mock(execute=AsyncMock(return_value=cursor))
 
-    verification_calls = []
+    verification_calls: list[Path] = []
 
     def verify(_paths: ProjectPaths, source: Path, *, selected_files: set[str]) -> dict[str, Any]:
         assert selected_files == set(names[:2])
@@ -233,7 +243,7 @@ async def test_two_file_ids_share_one_verified_publication(
         }
 
     monkeypatch.setattr(service, "database_connection", connect)
-    monkeypatch.setattr(service, "database_dsn", lambda root: "fixture")
+    monkeypatch.setattr(service, "database_dsn", Mock(return_value="fixture"))
     monkeypatch.setattr(service, "verify", verify)
     selected = await service.select_inputs(paths, ids=[2, 1])
     assert verification_calls == [root]
@@ -252,7 +262,7 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
     runtime.write_bytes(original_runtime)
     binary = tmp_path / "finthesis-merge"
     binary.touch()
-    selected = {
+    selected: dict[str, object] = {
         "database_id": 3,
         "engine_id": 20,
         "stream_id": "stream",
@@ -268,20 +278,22 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
         "memberships": [{"stream_id": "stream"}],
     }
 
-    async def select(_paths: ProjectPaths, *, ids=None, job=None):
+    async def select(
+        _paths: ProjectPaths, *, ids: list[int] | None = None, job: dict[str, object] | None = None
+    ) -> list[dict[str, object]]:
         item = dict(selected)
         if job:
-            item["stream_rank"] = job["inputs"][0]["stream_rank"]
+            item["stream_rank"] = obj(array(job["inputs"])[0])["stream_rank"]
         return [item]
 
-    validated = []
+    validated: list[Path] = []
 
-    def validate(_paths, _binary, _source, config):
+    def validate(_paths: ProjectPaths, _binary: Path, _source: Path, config: Path) -> None:
         validated.append(config)
 
     expected_tui = tui
 
-    def process(argv, _root, directory, *, tui):
+    def process(argv: list[str], _root: Path, directory: Path, *, tui: bool) -> tuple[int, bool]:
         assert tui == expected_tui
         if tui:
             assert Path(argv[argv.index("--config-origin") + 1]) == runtime
@@ -292,16 +304,18 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
         assert config.read_bytes() == original_runtime
         return 1, False
 
-    monkeypatch.setattr(service, "resolve", lambda *_: binary)
+    monkeypatch.setattr(service, "resolve", Mock(return_value=binary))
     monkeypatch.setattr(service, "select_inputs", select)
     monkeypatch.setattr(service, "selected_registry_id", AsyncMock(return_value="registry-fixture"))
     monkeypatch.setattr(service.WorkIndex, "peek", AsyncMock(return_value={}))
     monkeypatch.setattr(service.WorkIndex, "acquire", AsyncMock(return_value={}))
     monkeypatch.setattr(service.WorkIndex, "release", AsyncMock())
     monkeypatch.setattr(service, "validate_job", validate)
-    monkeypatch.setattr(service, "effective_runtime", lambda *_: {"resources": {"workers": 2}})
+    monkeypatch.setattr(
+        service, "effective_runtime", Mock(return_value={"resources": {"workers": 2}})
+    )
     monkeypatch.setattr(service, "run_process", process)
-    monkeypatch.setattr(service.os, "isatty", lambda _: True)
+    monkeypatch.setattr(service.os, "isatty", Mock(return_value=True))
     registration = AsyncMock()
     monkeypatch.setattr(service, "register_verified", registration)
     recipe = service.Recipe(dataset_ids=[3], start_ns=10, end_ns=20, stream_ranks={"stream": 7})
