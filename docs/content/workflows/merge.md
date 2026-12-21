@@ -6,11 +6,15 @@ Merge builds one ordered timeline from registered normalized trade and order-boo
 
 ## 1. Find normalized inputs
 
+Following the Quick Start? It already runs Merge in the default registry. Use the [parent pipeline report](inspection/runs.md#find-the-resulting-dataset) to locate its output.
+
+This separate walkthrough uses **Testing** throughout. First complete the Bybit trades recipe `my_dataset` from the [normalization guide](normalization/index.md) in that registry. List its registered primary files.
+
 ```bash
-mf datasets list --operation normalize --status complete --testing
+mf datasets list --operation normalize --status complete --view files --testing
 ```
 
-Start with the Bybit trades normalization recipe named `my_dataset` from the [normalization guide](normalization/index.md). Complete that workflow and use the same testing registry here. Production is the default for registry-backed commands. This example explicitly uses testing throughout. Install the [managed merge Engine](../reference/cli/engine.md) if needed, then validate its base runtime.
+Install the [managed merge Engine](../reference/cli/engine.md) if needed, then validate its base runtime.
 
 ```bash
 mf merge config validate

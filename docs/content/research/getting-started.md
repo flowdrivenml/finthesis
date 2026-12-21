@@ -1,6 +1,8 @@
 # Getting started with Python
 
-Start with an existing publication, such as the merge from the [Quick Start](../getting-started/quickstart.md). From the checkout, install the locked research dependencies and start JupyterLab:
+Open the [Quick Start](../getting-started/quickstart.md) merge and preview the first matching trades. If you have no publication yet, use the same environment for the [synthetic notebook](notebooks.md#try-synthetic-data).
+
+From the checkout, install the locked research dependencies and start JupyterLab.
 
 ```bash
 uv sync --project forge --locked --no-default-groups --group lab
@@ -25,7 +27,7 @@ matches = market.discover(metadata_only=True).find(
 display(matches.summary())
 ```
 
-Match the listing to the publication from your run. If needed, open **Data → Merged** in Forge and inspect the corresponding publication's manifest path. Use the directory containing that manifest.
+The listing describes files discovered on disk. Match the market, operation and manifest path to the publication from [Datasets](../workflows/inspection/datasets.md#open-the-quick-start-publication). A registry number alone does not select a directory. If needed, open **Data → Merged** in Forge and inspect the corresponding publication's manifest path. Use the directory containing that manifest.
 
 ```python
 publication = market.open(input("Merged publication directory: ").strip())

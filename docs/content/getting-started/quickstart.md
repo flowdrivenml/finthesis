@@ -1,5 +1,7 @@
 # Quick Start
 
+Build a merged Parquet publication from three UTC days of Bybit BTCUSDT linear perpetual trades and Level 2 order book updates. You need network access and free disk space. To explore the reader without downloading archives, [try synthetic data](../research/notebooks.md#try-synthetic-data).
+
 <a id="1-install-marketforge"></a>
 
 ## 1. Install FinThesis
@@ -12,15 +14,45 @@ cd finthesis
 
 Continue after installation and market initialization succeed. See the [installation guide](installation.md) for supported platforms and setup.
 
+Stay in the checkout and use the **default registry** throughout. The testing registry has separate records, even when numeric IDs coincide.
+
 ## 2. Run your first pipeline
+
+Check the included [recipe](../examples/bybit/pipeline.toml) locally before downloading anything.
+
+```bash
+mf pipeline validate bybit_quickstart
+```
+
+The validation command reports the following stages for the bundled recipe.
+
+```output
+Stage         State   Duration Result
+Acquisition   ENABLED —        2 acquisition requests
+Normalization ENABLED —        Ranking policy turnover
+Merge         ENABLED —        Timeline selected from inputs
+```
+
+Validation checks the recipe structure. The run contacts the provider and writes managed files.
 
 ```bash
 mf pipeline run bybit_quickstart
 ```
 
-The included recipe acquires October 27–29, 2026 UTC trades and L2 order-book depth for the Bybit BTCUSDT linear perpetual, normalizes the records, and publishes a merged dataset. Runtime and storage depend on archive sizes, network availability, and local hardware. [Download the recipe](../examples/bybit/pipeline.toml) or see [pipeline troubleshooting](../workflows/pipeline.md#troubleshooting).
+Forge requests October 27–29, 2026 UTC. The end boundary, midnight UTC on October 30, is exclusive. Runtime and storage depend on archive sizes, network availability and local hardware.
+
+On success, save the **Run ID** and **Merge registry publication** from the summary. Merge is the final stage. Conversion is optional and absent from this recipe. The event data lives in Parquet files. SQLite records the publication and its primary files. If processing stops, [inspect the run](../workflows/inspection/runs.md) and check [pipeline troubleshooting](../workflows/pipeline.md#troubleshooting) before retrying.
 
 ## 3. Explore your data
+
+Replace `PUBLICATION_ID` with the numeric Merge registry publication ID. Confirm that the publication covers the requested market and contains trades and depth.
+
+```bash
+mf datasets show --publication-id PUBLICATION_ID
+mf datasets streams --publication-id PUBLICATION_ID
+```
+
+Continue to [Datasets](../workflows/inspection/datasets.md) for a file preview, or open the terminal workspace.
 
 ```bash
 mf tui

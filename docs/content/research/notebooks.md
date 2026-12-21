@@ -1,6 +1,6 @@
 # Jupyter notebooks
 
-Launch JupyterLab from the [research environment](getting-started.md). Download a notebook, save it inside your FinThesis checkout, and open it with that environment's kernel. Each notebook uses existing data and asks you to select the exact publication or file to read.
+Launch JupyterLab from the [research environment](getting-started.md). Download a notebook, save it inside your FinThesis checkout, and open it with that environment's kernel. The three notebooks in this table use existing data and ask you to select the exact publication or file to read.
 
 | Notebook | Existing input | What it demonstrates |
 | --- | --- | --- |
@@ -8,7 +8,30 @@ Launch JupyterLab from the [research environment](getting-started.md). Download 
 | [Merged trades and depth](../examples/notebooks/merged.ipynb) | A combined merge such as the Bybit Quick Start output | Inspect logical streams, filter events, preview one partition, and use a projected lazy scan |
 | [Converted valuations](../examples/notebooks/converted.ipynb) | A committed converted publication | Find outputs by quote currency, inspect valuation evidence, and preview exact values |
 
-If you prefer an example with tiny synthetic files, use the existing [dataset inspection notebook](../examples/notebooks/dataset_inspection.ipynb) and save the adjacent [fixture builder](../examples/notebooks/dataset_fixtures.py) in the same directory. That notebook creates temporary fixtures. The three notebooks above read existing FinThesis datasets.
+## Try synthetic data
+
+Explore a merged file without a registry, Engine build or exchange download. The example creates temporary Parquet files with synthetic Binance ETHUSDT trades and OKX BTC depth. These records are independent of the Bybit Quick Start.
+
+1. From the checkout, [install the locked Lab dependencies and start JupyterLab](getting-started.md).
+2. Open `docs/content/examples/notebooks/dataset_inspection.ipynb` in the Lab kernel. If downloading separately, save the [dataset inspection notebook](../examples/notebooks/dataset_inspection.ipynb) and [fixture builder](../examples/notebooks/dataset_fixtures.py) together in one directory inside the checkout.
+3. Run the cells in order. The first builds the temporary files. The next cells filter the catalogue and select the Binance trade stream from the combined file.
+
+The notebook’s projected Polars query applies a lower time bound one nanosecond after the first synthetic event. This is the result captured from the bundled fixture.
+
+```output
+shape: (1, 2)
+┌─────────────────────┬─────────┐
+│ event_timestamp_ns  ┆ symbol  │
+│ ---                 ┆ ---     │
+│ i64                 ┆ str     │
+╞═════════════════════╪═════════╡
+│ 1793059200000000003 ┆ ETHUSDT │
+└─────────────────────┴─────────┘
+```
+
+![JupyterLab showing two synthetic trades and a filtered Polars result with event_timestamp_ns and symbol](../assets/screens/notebook.png)
+
+*The combined file contains three physical rows. The stream selection returns two trades. Compare their nanosecond timestamps with the single ETHUSDT row that survives the time filter.*
 
 For integer nanosecond bounds, Decimal256, and projected scans, see [Arrow and Polars](arrow-polars.md). For the available selectors and reader options, see the [Python API reference](python-api.md).
 
