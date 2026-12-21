@@ -90,6 +90,8 @@ class Cursor:
     async def fetchall(self) -> list[dict[str, object]]:
         if "archive_identity_evidence" in self.query:
             return []
+        if "s.id AS evidence_id" in self.query:
+            return [{"evidence_id": 1, "fingerprint": "a" * 64, "kind": "historical_declaration"}]
         if "specification_evidence" in self.query:
             instrument = (
                 self.connection.instruments[0]
@@ -376,6 +378,8 @@ archive_member="second.csv"
         AsyncMock(return_value="registry-fixture"),
     )
     monkeypatch.setattr("forge.cli.commands.normalization.cli_execution", unindexed_execution)
+    readiness = AsyncMock(return_value={})
+    monkeypatch.setattr("forge.historical.normalization.batch.prerequisites", readiness)
     monkeypatch.setattr("forge.historical.normalization.batch.database_connection", connect)
 
     def dsn(root: Path) -> str:
@@ -397,7 +401,9 @@ archive_member="second.csv"
     with patch("subprocess.Popen", side_effect=AssertionError("Engine must not execute")):
         assert main([*args, "--dry-run"]) == 0
         assert not paths.runs_dir.exists()
+        readiness.assert_not_awaited()
         assert main(args) == 0
+        readiness.assert_awaited_once()
     result = obj(json.loads(capsys.readouterr().out.splitlines()[-1]))
     batch = obj(json.loads(Path(str(result["batch_path"])).read_text()))
     job = obj(array(batch["jobs"])[0])
@@ -479,11 +485,13 @@ end=2026-10-28T00:00:00Z
         AsyncMock(return_value="registry-fixture"),
     )
     monkeypatch.setattr("forge.cli.commands.normalization.cli_execution", unindexed_execution)
+    readiness = AsyncMock(return_value={})
+    monkeypatch.setattr("forge.historical.normalization.batch.prerequisites", readiness)
     monkeypatch.setattr("forge.historical.normalization.batch.database_connection", connect)
     monkeypatch.setattr("forge.historical.normalization.batch.database_dsn", dsn)
     # Preparation reads persisted ranking evidence without refreshing it.
     monkeypatch.setattr("forge.historical.normalization.batch.used_ids", occupied)
-    monkeypatch.setattr("forge.historical.normalization.batch.scan", scan)
+    monkeypatch.setattr("forge.historical.normalization.prerequisites.scan", scan)
     args = [
         "--project-root",
         str(tmp_path),
@@ -497,7 +505,9 @@ end=2026-10-28T00:00:00Z
         assert main([*args, "--dry-run"]) == (1 if family else 0)
         dry = obj(json.loads(capsys.readouterr().out))
         assert not paths.runs_dir.exists()
+        readiness.assert_not_awaited()
         assert main(args) == (1 if family else 0)
+        readiness.assert_awaited_once()
     result = obj(json.loads(capsys.readouterr().out))
     assert dry["job_summaries"] == result["job_summaries"]
     assert rankings == []  # Preparation never creates or refreshes rankings.
@@ -815,7 +825,7 @@ async def test_family_selection_tracks_each_archive_population(
         def cursor(self, *, row_factory: object) -> Cursor:
             return FamilyCursor(self)
 
-    async def specification(
+    def specification(
         c: object, key: str, row: object
     ) -> tuple[int, dict[str, str], dict[str, str]]:
         if key == keys[unlisted]:
@@ -832,7 +842,7 @@ async def test_family_selection_tracks_each_archive_population(
             {"kind": "catalogue_inferred"},
         )
 
-    monkeypatch.setattr("forge.historical.metadata.resolution.specification", specification)
+    monkeypatch.setattr("forge.historical.metadata.resolution.select_specification", specification)
 
     def discover_profiles(paths: ProjectPaths) -> list[dict[str, str]]:
         return []

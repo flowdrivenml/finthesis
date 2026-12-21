@@ -49,7 +49,7 @@ from forge.shared.database.connection import DatabaseError, database_connection
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row
 from forge.shared.errors import FinThesisError
 from forge.shared.http.client import HttpClient
-from forge.shared.http.configured import open_configured_http_client
+from forge.shared.http.configured import OfflineError, open_configured_http_client
 from forge.shared.identity import RunId, RunOperation, parse_run_id
 from forge.startup.context import ApplicationContext
 
@@ -62,7 +62,7 @@ def failure_message(error: Exception) -> str:
         return f"HTTP {error.response.status_code}; verify upstream access or refresh archive locations."
     if isinstance(error, httpx.TransportError):
         return "HTTP transport failed; retry after checking connectivity."
-    if isinstance(error, (DiscoveryError, ArchiveFileError, DatabaseError)):
+    if isinstance(error, (DiscoveryError, ArchiveFileError, DatabaseError, OfflineError)):
         return str(error)
     return f"{type(error).__name__}; inspect configuration, database access, and upstream compatibility."
 

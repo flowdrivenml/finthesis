@@ -24,6 +24,7 @@ from forge.historical.engine.process import Lifecycle, check, joined_io, supervi
 from forge.historical.engine.runtime import inspect_runtime
 from forge.historical.engine.work import READY_MESSAGE, WorkIndex, normalize_key
 from forge.historical.normalization.datasets import pin_raw_inputs, register_verified, verify
+from forge.historical.normalization.provenance import record_job_inputs
 from forge.historical.normalization.service import write_job
 from forge.historical.profiles.service import discover, discover_at
 from forge.shared import compatibility
@@ -263,6 +264,7 @@ async def execute_async(
         "recipe": recipe,
         "allow_partial": allow_partial,
         "source_sha256_by_job": pinned_raw,
+        **{key: evidence[key] for key in ("prerequisites", "specifications") if key in evidence},
         "requested_sha256": requested_sha,
         "work_keys": keys,
         "reused_outputs": ready,
@@ -573,6 +575,7 @@ async def finish_async(
                     committed_job, paths, binary, document, submitted, receipt["submitted_sha256"]
                 )
             )
+            record_job_inputs(evidence, receipt)
             evidence["expected_raw_sha256"] = receipt["source_sha256_by_job"][str(job["job_id"])]
             manifest = evidence["manifest"]
             for key in (
@@ -698,6 +701,7 @@ async def recover(
             output = paths.root / job["output"]["dataset_path"]
             if output.exists() or output.is_symlink():
                 evidence = committed_job(paths, binary, document, job, intent["submitted_sha256"])
+                record_job_inputs(evidence, intent)
                 evidence["expected_raw_sha256"] = intent["source_sha256_by_job"][str(job["job_id"])]
                 verified.append(evidence)
         return verified

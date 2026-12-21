@@ -34,6 +34,7 @@ from forge.historical.normalization.batch import (
 from forge.historical.normalization.batch import (
     validate_candidate as validate_normalization_candidate,
 )
+from forge.historical.normalization.prerequisites import catalogue_for_acquisition
 from forge.historical.normalization.service import default_output_paths, write_job
 from forge.historical.pipelines.config import PipelineRecipe, load_recipe
 from forge.historical.pipelines.progress import Activity, PipelineSnapshot, StageSnapshot
@@ -167,6 +168,7 @@ class PipelineRun:
         self.report = report
         self.recipe = recipe
         self.acquisition: ProgressSnapshot | None = None
+        self.catalogue: dict[str, object] | None = None
         self.interrupting = False
         self.historical = artifacts.root / "historical"
 
@@ -369,14 +371,21 @@ class PipelineRun:
 
     async def acquire(self) -> ArchiveSelection:
         stage = self.stage("acquire")
+        self.catalogue = None
         if stage["state"] != "complete":
             prior = None
             if stage.get("child_report"):
                 prior_path = retained(Path(stage["child_report"]), stage["child_report_sha256"])
                 prior = cast(OperationReport, read(prior_path))
             self.new_attempt("acquire").mkdir(parents=True)
-            self.transition("acquire", "discover_and_acquire", "running")
+            self.transition("acquire", "market_catalogue", "running")
             try:
+                self.catalogue = await catalogue_for_acquisition(
+                    self.paths, self.context.settings.http, self.recipe.acquisition()
+                )
+                stage["catalogue"] = self.catalogue
+                stage["attempts"][-1]["catalogue"] = self.catalogue
+                self.transition("acquire", "discover_and_acquire", "running")
                 result = await run_acquisition(
                     self.context,
                     self.recipe.acquisition(),
@@ -570,16 +579,36 @@ class PipelineRun:
                     self.paths,
                     self.recipe.normalization(),
                     pinned=selection,
+                    http=self.context.settings.http,
+                    catalogue=self.catalogue,
                     allocation_seed=self.report["run_id"],
                     historical=self.historical,
                     executable=self.engine(name),
                     lifecycle=self.on_engine(name),
                     on_candidate=self.on_candidate(name),
                 )
+            for key in ("prerequisites", "specifications", "diagnostic_summary"):
+                if key in result:
+                    stage[key] = result[key]
             if result["status"] != "prepared" or not result["engine_ready"]:
                 stage["child_report"] = result["report_path"]
+                stage.setdefault("blocked_preparations", []).append(
+                    {
+                        "report": result["report_path"],
+                        "report_sha256": checksum(Path(str(result["report_path"]))),
+                    }
+                )
+                reason = next(
+                    (
+                        blocker["reason"]
+                        for request in cast(list[dict[str, Any]], result.get("requests", []))
+                        for blocker in request.get("blockers", [])
+                        if blocker.get("reason")
+                    ),
+                    "Review archive coverage and Engine validation.",
+                )
                 raise Blocked(
-                    f"Normalization preparation is incomplete; inspect {result['report_path']}."
+                    f"Normalization preparation is incomplete. {reason} Inspect {result['report_path']}."
                 )
             self.save_preparation(stage, result, "batch_path")
             self.transition(

@@ -151,7 +151,7 @@ async def test_content_jobs_ranks_feeds_diagnostics_and_single_file(
 
     monkeypatch.setattr("forge.historical.normalization.batch.ranking_positions", ranking)
     monkeypatch.setattr("forge.historical.normalization.batch.used_ids", occupied)
-    monkeypatch.setattr("forge.historical.normalization.batch.scan", scan)
+    monkeypatch.setattr("forge.historical.normalization.prerequisites.scan", scan)
     monkeypatch.setattr("forge.historical.normalization.batch.resolve_archive", resolve)
     rows[0].update(
         raw_source_key="marketforge.exchange.bybit",

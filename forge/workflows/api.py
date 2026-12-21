@@ -13,6 +13,7 @@ from forge.historical.conversion.evidence import inspect_publication_source
 from forge.historical.merge.config import TimelineOrdering
 from forge.historical.merge.service import publication_recipe
 from forge.historical.normalization.batch import inspect_exact_archives
+from forge.historical.normalization.prerequisites import prerequisites
 from forge.markets import repository
 from forge.markets.models import Exchange
 from forge.markets.models import Market as ProviderMarket
@@ -270,14 +271,24 @@ class Workflows:
     async def normalization(
         self, raw: Result | Sequence[int], *, ranking_policy: str = "turnover"
     ) -> Recipe:
-        """Bind exact managed archive IDs and their current profile fingerprints."""
-        async with self._session.scope():
+        """Bind exact managed archive IDs and fingerprints without collecting metadata."""
+        return await self._normalization(raw, ranking_policy, execute=False)
+
+    async def _normalization(
+        self, raw: Result | Sequence[int], ranking_policy: str, *, execute: bool
+    ) -> Recipe:
+        async with self._session.scope(write=execute, action="normalize"):
             if isinstance(raw, Result):
                 self._session.check_result(raw)
                 raw = raw.archive_ids
             if not raw or any(type(value) is not int or value <= 0 for value in raw):
                 raise WorkflowError("Select positive local archive IDs.")
-            identity, entries = await inspect_exact_archives(self._session.paths, tuple(raw))
+            ids = tuple(raw)
+            if execute:
+                # The exact selection fingerprint includes the immutable specification.
+                # Establish its evidence before binding a freshly downloaded archive.
+                await prerequisites(self._session.paths, self._session.context.settings.http, ids)
+            identity, entries = await inspect_exact_archives(self._session.paths, ids)
             return self.recipe(
                 ExactRecipe.model_validate(
                     {
@@ -298,7 +309,7 @@ class Workflows:
         progress: Observer = None,
     ) -> Result:
         """Run normalization and register its verified primary files."""
-        return await (await self.normalization(raw, ranking_policy=ranking_policy)).run(
+        return await (await self._normalization(raw, ranking_policy, execute=True)).run(
             progress=progress
         )
 

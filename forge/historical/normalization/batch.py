@@ -37,12 +37,17 @@ from forge.historical.normalization.config import (
     ExactArchive,
     ExactRecipe,
     NormalizationRecipe,
-    NormalizationSource,
     PreparationRequest,
 )
 from forge.historical.normalization.contract import preparation_document
 from forge.historical.normalization.diagnostics import summarize
 from forge.historical.normalization.mapping import ResolvedArchive, resolve_archive
+from forge.historical.normalization.prerequisites import (
+    archive_filters,
+    matching_archives,
+    prerequisites,
+)
+from forge.historical.normalization.provenance import specifications
 from forge.historical.normalization.ranking import RankingSelection, positions_for
 from forge.historical.normalization.resolution import require
 from forge.historical.normalization.service import default_output_paths, output_paths, write_job
@@ -227,32 +232,12 @@ async def plan_batch(
     requests: list[dict[str, object]] = []
     blocked = False
     for index, request in enumerate(recipe.requests, 1):
-        source_key = request.source_key if isinstance(request, NormalizationSource) else None
-        filters = StorageFilters(
-            exchange=request.exchange,
-            market=request.market_category,
-            instrument_type=request.instrument_type,
-            instrument=request.scope.identifier,
-            scope_kind=request.scope.kind,
-            data_type=request.data_type,
-            status="complete",
-            origin="external" if source_key else None,
-            raw_source_key=source_key,
-            feed=(request.source_options.feed if request.source_options else "incremental")
-            if request.exchange == "gateio" and request.data_type == "order_book_l2"
-            else None,
-            start=recipe.interval.start,
-            end=recipe.interval.end,
-        )
-        rows: list[dict[str, object]] = []
+        rows: list[dict[str, object]]
+        filters = archive_filters(request, recipe.interval)
         if pinned is None:
-            after = 0
-            while page := await scan(
-                c, parameters(paths.raw_dir, filters, include_unusable=True), after
-            ):
-                rows.extend(page)
-                after = max(int(str(row["id"])) for row in page)
+            rows = await matching_archives(c, paths, filters)
         else:
+            rows = []
             wanted = {
                 pin.local_archive_id: pin
                 for pin in pinned.archives
@@ -544,7 +529,7 @@ def build_plan(
         },
         "archive_content_resolution": "Family selections use persisted archive identity evidence. Rust resolves concrete archive bindings and decodes the sources.",
         "family_rank_semantics": "Ranks identify requested source streams; engine expansion must define concrete stream ranks.",
-        "identifiers": "Collision-checked, unreserved testing identifiers; no database registration.",
+        "identifiers": "Collision-checked, unreserved identifiers. Publications register after verification.",
         "engine_binary_available": executable.is_file() and os.access(executable, os.X_OK),
         "engine_ready": False,
         "engine_compatibility": {
@@ -750,9 +735,9 @@ async def plan_manual_batch(
                     "stream_id": stream,
                     "metadata_warnings": resolved.warnings,
                     "identity_resolution": resolved.identity_resolution,
+                    "registered_input": asdict(resolved.selection) if resolved.selection else None,
                     **(
                         {
-                            "registered_input": asdict(resolved.selection),
                             "profile": profile,
                             "profile_selection": "explicit"
                             if selection.profile_id
@@ -824,6 +809,7 @@ async def prepare_batch(
     dry_run: bool = False,
     recipe_source: Path | None = None,
     http: HttpSettings | None = None,
+    catalogue: dict[str, object] | None = None,
     pinned: ArchiveSelection | None = None,
     allocation_seed: str = "",
     historical: Path | None = None,
@@ -833,6 +819,21 @@ async def prepare_batch(
     supervised_validation: bool = False,
 ) -> dict[str, object]:
     dsn = database_dsn(paths.root)
+    readiness = {}
+    # Exact pins already include the resolved immutable specification. Recheck
+    # the fingerprint below without trying to replace reviewed metadata.
+    if not dry_run and http is not None and not isinstance(recipe, ExactRecipe):
+        lifecycle("historical_specifications")
+        readiness = await prerequisites(
+            paths,
+            http,
+            recipe,
+            pinned=pinned,
+            catalogue=catalogue,
+            profile_root=historical,
+            executable=executable,
+        )
+        lifecycle("prepare")
     async with database_connection(dsn) as c:
         async with c.transaction(readonly=True):
             if isinstance(recipe, ExactRecipe):
@@ -853,6 +854,9 @@ async def prepare_batch(
                     profile_root=historical,
                     executable=executable,
                 )
+            plan.report["specifications"] = await specifications(
+                c, cast(list[dict[str, Any]], plan.report.get("requests", []))
+            )
         report = cast(dict[str, object], json.loads(json.dumps(plan.report, default=str)))
         if not dry_run:
             from forge.orchestration.registry import recipe_evidence
@@ -860,6 +864,8 @@ async def prepare_batch(
             if recipe_snapshot := recipe_evidence():
                 report["recipe_evidence"] = recipe_snapshot
         report["dry_run"] = dry_run
+        if readiness:
+            report["prerequisites"] = readiness
         if report.get("status") == "prepared" and pinned is None:
             from forge.historical.engine.managed import resolve
             from forge.historical.normalization.execution import add_reused, preview_reuse
@@ -898,6 +904,7 @@ async def prepare_batch(
                             if recipe_source
                             else None,
                             "requests": report["requests"],
+                            "specifications": report["specifications"],
                             "ranking_policy": report["ranking_policy"],
                             "engine_execution_skipped": True,
                             "normalization": "not_started",
@@ -908,6 +915,8 @@ async def prepare_batch(
                             "reused_outputs": ready,
                             "reuse_plan": states,
                         }
+                        if readiness:
+                            result["prerequisites"] = readiness
                         add_reused(result, ready)
                         result["report_path"] = str(plan.run / "reuse-result.json")
                         write_job(Path(result["report_path"]), result)

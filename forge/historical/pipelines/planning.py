@@ -4,11 +4,11 @@ from pathlib import Path
 from typing import Any
 
 from forge.historical.engine.runtime import runtime_report
+from forge.historical.normalization.prerequisites import archive_filters
 from forge.historical.pipelines.config import PipelineRecipe
 from forge.shared.database.connection import database_connection, database_dsn, database_purpose
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
-from forge.storage.models import StorageFilters
 from forge.storage.registry import counts, parameters
 
 
@@ -16,8 +16,8 @@ async def plan(paths: ProjectPaths, recipe: PipelineRecipe, source: Path) -> dic
     blockers: list[str] = []
     inventory: list[dict[str, Any]] = []
     stages = {
-        "acquire": "Discovery and local verification deferred until run.",
-        "normalize": "Exact archive selection, ranking and jobs deferred until acquisition.",
+        "acquire": "Missing market metadata, discovery and local verification deferred until run.",
+        "normalize": "Historical specifications for the exact archive selection, ranking and jobs deferred until acquisition.",
         "merge": "Primary-file identities and merge job deferred until normalization registration.",
     }
     if recipe.convert is not None:
@@ -38,21 +38,8 @@ async def plan(paths: ProjectPaths, recipe: PipelineRecipe, source: Path) -> dic
             connection.transaction(readonly=True),
         ):
             for request in recipe.requests:
-                options = request.source_options
-                filters = StorageFilters(
-                    exchange=request.exchange,
-                    market=request.market_category,
-                    instrument_type=request.instrument_type,
-                    instrument=request.scope.identifier,
-                    scope_kind=request.scope.kind,
-                    data_type=request.data_type,
-                    status="complete",
-                    origin="remote",
-                    start=recipe.interval.start,
-                    end=recipe.interval.end,
-                    feed=(options.feed if options else "incremental")
-                    if request.exchange == "gateio" and request.data_type == "order_book_l2"
-                    else None,
+                filters = archive_filters(request, recipe.interval).model_copy(
+                    update={"origin": "remote"}
                 )
                 evidence = await counts(connection, parameters(paths.raw_dir, filters))
                 inventory.append(

@@ -12,6 +12,7 @@ from forge.historical.normalization.resolution import positive_decimal, require
 from forge.historical.normalization.selection import RegisteredInput
 from forge.markets.models import array, obj
 from forge.shared import compatibility
+from forge.shared.database.connection import database_flag
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -222,7 +223,10 @@ async def resolve_archive(
     if kind == "instrument":
         require(
             len(instruments) == 1,
-            f"Expected one concrete catalogue instrument; found {len(instruments)}.",
+            f"Expected one concrete catalogue instrument; found {len(instruments)} for "
+            f"{row['exchange']}/{row['instrument_type']}/{row['market_category']}/{row['scope_identifier']}. "
+            f"Check the provider and instrument identity, then retry with catalogue access "
+            f"in the same registry ({database_flag()}).",
         )
         instrument = dict(instruments[0])
         instrument_id = int(instrument["id"])

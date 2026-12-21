@@ -1,14 +1,29 @@
 """Construct shared HTTP clients from validated application settings."""
 
+import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
 
 from forge.shared.config.models import HttpSettings
+from forge.shared.errors import FinThesisError
 from forge.shared.http.client import HttpClient, open_http_client
 from forge.shared.http.rate_limit import RequestRateLimiter
 from forge.shared.http.retry import RetryPolicy
+
+
+class OfflineError(FinThesisError):
+    """The operation requires provider access and no local substitute is available."""
+
+
+def offline() -> bool:
+    return os.environ.get("FINTHESIS_OFFLINE") == "1"
+
+
+class _Offline(httpx.AsyncBaseTransport):
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        raise OfflineError("Provider access disabled. Unset FINTHESIS_OFFLINE=1 and retry.")
 
 
 def resolve_http_settings(
@@ -44,6 +59,8 @@ async def open_configured_http_client(
         requests_per_second=requests_per_second,
     )
 
+    if offline():
+        transport = _Offline()
     async with open_http_client(
         limiter=RequestRateLimiter(resolved.requests_per_second),
         max_concurrent=resolved.max_concurrent,

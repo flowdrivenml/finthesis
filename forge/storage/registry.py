@@ -15,9 +15,11 @@ from forge.storage.sorting import ARCHIVES, GROUP_FIELDS
 # Gate's canonical registry intentionally omits source_feed for incremental depth;
 # archive_scope_document adds it only for snapshot depth. Bitget's canonical
 # depth product keys identify the snapshot-only workbooks used by BITGET-B1.
+# Limit identities before resolving catalogue assets. An exact normalization
+# selection should never aggregate unrelated local copies and their instruments.
 REGISTRY: LiteralString = (
     """
-WITH identities AS (
+WITH registered AS (
  SELECT l.*, o.raw_source_id,o.acquisition_method,provider.source_key AS raw_source_key,provider.provider,provider.product,provider.provenance AS source_provenance, CASE WHEN l.external_archive_id IS NULL THEN 'remote' ELSE 'external' END AS origin,
    r.filename, a.source_object_key AS external_object, a.normalization_readiness,a.identity_json,
    r.scope_json,r.source_metadata,a.specifications_json,a.import_provenance,a.format_profile,
@@ -64,6 +66,22 @@ WITH identities AS (
 ),l.external_archive_id)
  LEFT JOIN historical_external_sources s ON s.id=a.external_source_id
  WHERE l.storage_root_key=:root
+), identities AS (
+ SELECT * FROM registered
+ WHERE (:exchange IS NULL OR exchange=:exchange)
+   AND (:market IS NULL OR market_category=:market)
+   AND (:instrument_type IS NULL OR instrument_type=:instrument_type)
+   AND (:instrument IS NULL OR scope_identifier=:instrument)
+   AND (:scope_kind IS NULL OR scope_kind=:scope_kind)
+   AND (:search IS NULL OR CAST(id AS TEXT)=:search
+       OR instr(lower(concat_ws(' ', relative_path, scope_identifier, exchange)),lower(:search))>0)
+   AND (:pattern IS NULL OR scope_identifier LIKE :pattern ESCAPE '!')
+   AND (:data_type IS NULL OR data_type=:data_type)
+   AND (:feed IS NULL OR feed=:feed OR (:feed='unknown' AND feed IS NULL))
+   AND (:origin IS NULL OR origin=:origin)
+   AND (:raw_source_key IS NULL OR raw_source_key=:raw_source_key)
+   AND (:status IS NULL OR status=:status)
+   AND (:archive_id IS NULL OR id=:archive_id)
 ), enriched AS (
  SELECT d.*,
    COALESCE(NULLIF(d.specifications_json->>'base_asset',''),assets.base_asset) AS base_asset,
@@ -88,22 +106,8 @@ WITH identities AS (
  GROUP BY d.id) assets ON assets.id=d.id
 ), selected AS (
  SELECT * FROM enriched
- WHERE (:exchange IS NULL OR exchange=:exchange)
-   AND (:market IS NULL OR market_category=:market)
-   AND (:instrument_type IS NULL OR instrument_type=:instrument_type)
-   AND (:instrument IS NULL OR scope_identifier=:instrument)
-   AND (:scope_kind IS NULL OR scope_kind=:scope_kind)
-   AND (:search IS NULL OR CAST(id AS TEXT)=:search
-       OR instr(lower(concat_ws(' ', relative_path, scope_identifier, exchange)),lower(:search))>0)
-   AND (:pattern IS NULL OR scope_identifier LIKE :pattern ESCAPE '!')
-   AND (:base_asset IS NULL OR lower(base_asset)=lower(:base_asset))
+ WHERE (:base_asset IS NULL OR lower(base_asset)=lower(:base_asset))
    AND (:quote_asset IS NULL OR lower(quote_asset)=lower(:quote_asset))
-   AND (:data_type IS NULL OR data_type=:data_type)
-   AND (:feed IS NULL OR feed=:feed OR (:feed='unknown' AND feed IS NULL))
-   AND (:origin IS NULL OR origin=:origin)
-   AND (:raw_source_key IS NULL OR raw_source_key=:raw_source_key)
-   AND (:status IS NULL OR status=:status)
-   AND (:archive_id IS NULL OR id=:archive_id)
 ), matching AS (
  SELECT * FROM selected WHERE
    (:start IS NULL AND :end IS NULL)
