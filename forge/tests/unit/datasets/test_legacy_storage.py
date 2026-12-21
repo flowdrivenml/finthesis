@@ -56,8 +56,9 @@ def test_missing_or_nonstandard_paths_do_not_qualify_for_risk_acknowledgement(
 def test_review_includes_only_exact_committed_legacy_sidecars(tmp_path: Path) -> None:
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     root = paths.datasets_dir / "normalized" / "5"
-    stream = {"stream_id": "fixture", "directory": "streams/fixture/trades", "sources": []}
-    sidecar = root / stream["directory"] / "sources.json"
+    directory = "streams/fixture/trades"
+    stream: dict[str, object] = {"stream_id": "fixture", "directory": directory, "sources": []}
+    sidecar = root / directory / "sources.json"
     sidecar.parent.mkdir(parents=True)
     sidecar.write_text(json.dumps(stream))
     (root / "manifest.json").write_text(json.dumps({"streams": [stream]}))

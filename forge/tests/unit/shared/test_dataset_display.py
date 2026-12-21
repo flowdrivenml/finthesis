@@ -1,16 +1,20 @@
 """Controlled-width tests for the dataset inspection presentation."""
 
+import argparse
 import json
 from io import StringIO
-from types import SimpleNamespace
+from pathlib import Path
+from typing import Literal
 
 import pytest
 
 from forge.cli.commands import datasets
 from forge.datasets.query import DatasetRequest
-from forge.shared.config.models import PresentationSettings
+from forge.shared.config.models import AppSettings, PresentationSettings
+from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.console import create_console
-from forge.shared.terminal.dataset_browse import render_browse
+from forge.shared.terminal.dataset_browse import Row, render_browse
+from forge.startup.context import ApplicationContext
 
 START = 1793059200123456789
 END = START + 3_000_000_000
@@ -21,7 +25,13 @@ class Terminal(StringIO):
         return True
 
 
-def member(symbol="BTCUSDT", exchange="bybit", start=START, end=END, stream_id="depth"):
+def member(
+    symbol: str = "BTCUSDT",
+    exchange: str = "bybit",
+    start: int = START,
+    end: int = END,
+    stream_id: str = "depth",
+) -> dict[str, str | int]:
     return {
         "exchange": exchange,
         "symbol": symbol,
@@ -34,7 +44,14 @@ def member(symbol="BTCUSDT", exchange="bybit", start=START, end=END, stream_id="
     }
 
 
-def row(identity, *, publication="101", integrity="clean", members=None, **metadata):
+def row(
+    identity: int,
+    *,
+    publication: str = "101",
+    integrity: str = "clean",
+    members: list[dict[str, str | int]] | None = None,
+    **metadata: object,
+) -> Row:
     summary = {"rows": 9_419_550, "size_bytes": 108_404_168, **metadata}
     return {
         "id": identity,
@@ -55,7 +72,7 @@ def row(identity, *, publication="101", integrity="clean", members=None, **metad
     }
 
 
-def page(*rows):
+def page(*rows: Row) -> Row:
     return {
         "datasets": list(rows),
         "offset": 0,
@@ -71,7 +88,7 @@ def page(*rows):
 
 
 @pytest.mark.parametrize("width", [80, 120, 160])
-def test_precise_file_bounds_keep_integer_nanoseconds(width):
+def test_precise_file_bounds_keep_integer_nanoseconds(width: int) -> None:
     output = StringIO()
     console = create_console(stream=output)
     console.width = width
@@ -92,21 +109,32 @@ def test_precise_file_bounds_keep_integer_nanoseconds(width):
         ("always", False, True, "dumb"),
     ],
 )
-def test_cli_plain_output_contract(monkeypatch, capsys, color, as_json, tty, term):
+def test_cli_plain_output_contract(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    color: Literal["always", "never"],
+    as_json: bool,
+    tty: bool,
+    term: str,
+) -> None:
     monkeypatch.setenv("TERM", term)
     monkeypatch.setenv("COLORTERM", "truecolor")
     output = Terminal() if tty else StringIO()
     settings = PresentationSettings(color=color)
-    context = SimpleNamespace(
-        paths=None,
+    context = ApplicationContext(
+        paths=ProjectPaths(tmp_path, tmp_path / "data"),
         console=create_console(settings, stream=output),
-        settings=SimpleNamespace(presentation=settings),
+        error_console=create_console(settings, stderr=True),
+        settings=AppSettings(presentation=settings),
+        settings_file=None,
+        testing=True,
     )
-    args = SimpleNamespace(
+    args = argparse.Namespace(
         as_json=as_json, dataset_action="list", view="files", wide=False, precise=True
     )
 
-    async def browse(*_, detailed):
+    async def browse(_paths: ProjectPaths, _args: DatasetRequest, *, detailed: bool) -> Row:
         return page(row(98761))
 
     monkeypatch.setattr(datasets, "browse", browse)
