@@ -12,3 +12,6 @@ for (const font of ['jetbrains-mono', 'source-sans-3', 'source-serif-4']) {
   copyFileSync('node_modules/@fontsource-variable/' + font + '/LICENSE',
     '../../forge/studio/labextension/' + font + '-LICENSE');
 }
+// marimo serves custom styles inline, so keep the Latin face addressable by name.
+copyFileSync('node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
+  '../../forge/studio/labextension/jetbrains-mono.woff2');
