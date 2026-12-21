@@ -13,12 +13,15 @@ CONTENT = {
     "order_book_l2": "depth",
     "combined": "combined",
     "trade_l2": "combined",
+    "custom": "custom",
 }
 
 
 def content(value: str) -> str:
     if value not in CONTENT:
-        raise ValueError(f"Unknown data type {value!r}; use trades, depth or combined.")
+        raise ValueError(
+            f"Unknown data type {value!r}; use trades, depth, combined or custom."
+        )
     return CONTENT[value]
 
 
