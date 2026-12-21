@@ -20,8 +20,8 @@ Commands below follow `ft normalize`. `NAME` is a managed recipe name with an op
 | `validate` | `NAME_OR_TOML` | No | Check TOML and recipe constraints. |
 | `delete` | `NAME [--apply [--force]]` | No | Preview or unlink a managed recipe. |
 | `prepare` | `NAME_OR_TOML [--dry-run] [--from-acquisition SOURCE]` | Yes | Resolve registered inputs. A persisted plan writes artifacts and validates executable plans with Rust. |
-| `execute` | `NAME_OR_TOML [--dry-run] [--allow-partial]` | Yes | Prepare, execute, verify, and register. Dry run stops at planning. |
-| `run` | `REFERENCE [--allow-partial]` | Yes | Execute a recipe or submit prepared batch JSON. |
+| `execute` | `NAME_OR_TOML [--dry-run] [--tui] [--allow-partial]` | Yes | Prepare, execute, verify, and register. Dry run stops at planning. |
+| `run` | `REFERENCE [--tui] [--allow-partial]` | Yes | Execute a recipe or submit prepared batch JSON. |
 | `register` | `REFERENCE` | Yes | Verify committed output and register its primary files. |
 | `config` | `show\|get\|schema\|validate\|set\|unset\|edit` | No | Inspect, validate, or change the Engine runtime. |
 | `profiles` | Subcommand and arguments | Varies | Inspect, author, compile, or install normalization profiles. |
@@ -100,6 +100,15 @@ external recording checks its existing registration.
 `prepare NAME --from-acquisition SOURCE` first creates a managed copy and opens the editor, then prepares the saved recipe. Even with `--dry-run`, this shortcut still creates and edits that recipe. Use a new managed name for this mode.
 
 ## Execution
+
+<a id="use-the-terminal-processing-interface"></a>
+<a id="run-with-the-tui"></a>
+<a id="what-does-the-tui-show"></a>
+<a id="why-does-progress-sometimes-appear-to-pause"></a>
+<a id="can-i-use-tui-and-json-together"></a>
+<a id="-tui"></a>
+
+Use `--tui` with `run` or `execute` in an interactive terminal to follow the [native execution monitor](engine.md#native-execution-monitor). A source can finish before its job publishes any files. Check the execution report for verification and registration. Omit the flag for `--dry-run` and `--json`.
 
 ### `ft normalize execute`
 

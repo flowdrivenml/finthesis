@@ -47,7 +47,16 @@ uv run --project forge --locked ft engine build normalize
 uv run --project forge --locked ft engine status
 ```
 
-Use `merge` or `convert` as the explicit target when that stage changes. The default managed build selects normalization. Forge builds approved release targets with the `historical` feature and installs independent copies under `.bin/`. Cargo's own build output is separate. A direct Cargo test or build leaves Forge's installed executable as it was. `engine status` reports the installed checksum and recorded revision. Compare that revision to the code you intend to exercise, and rebuild after relevant edits. A verified checksum establishes installation integrity. Recorded revision and dirty state are limited source provenance. [Managed Engine implementation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py) · [Engine CLI](../reference/cli/engine.md)
+Use `merge` or `convert` as the explicit target when that stage changes. The default managed build selects normalization. Forge builds approved release targets with `historical,monitor-tui` and installs independent copies under `.bin/`. Cargo's own build output is separate. A direct Cargo test or build leaves Forge's installed executable as it was. `engine status` reports the installed checksum and recorded revision. Compare that revision to the code you intend to exercise, and rebuild after relevant edits. A verified checksum establishes installation integrity. Recorded revision and dirty state are limited source provenance. [Managed Engine implementation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py) · [Engine CLI](../reference/cli/engine.md)
+
+For a headless development build without terminal rendering, run Cargo directly. This example selects the merge binary. Use `finthesis-normalize` or `finthesis-convert` to check the other targets.
+
+```bash
+cargo build --locked --manifest-path engine/Cargo.toml --no-default-features \
+  --features historical --bin finthesis-merge
+```
+
+To include the [native execution monitor](../reference/cli/engine.md#native-execution-monitor), use `--features historical,monitor-tui`. Leave direct builds in Cargo’s target directory. Use the managed build commands above to refresh the installation and its manifest.
 
 ## Local research data
 

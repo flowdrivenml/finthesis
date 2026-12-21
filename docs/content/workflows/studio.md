@@ -105,6 +105,14 @@ If a stage fails, inspect the report and diagnostics before retrying. A pipeline
 
 For local inputs, [bind recordings](acquisition/external-data.md#bind-local-recordings-in-studio) before planning an import or registration. For later analysis, [inspect project studies, local snapshots and registered results](../research/studies.md#inspect-history-in-studio).
 
+## Watch execution in a terminal
+
+In **Configuration → Application → Native execution monitor**, choose whether to **Open by default** for supported runs. The default is off. Select **System default**, **Ghostty** or **Konsole** as the preferred terminal. To leave the final summary visible, enable **Keep terminal open after completion**. Studio saves these settings for the current checkout and registry choice.
+
+When reviewing normalization, merge, conversion or a pipeline, set **Open native execution monitor** for that run. A separate terminal follows the computation. If the desktop has no supported terminal, follow progress in **Background activity**. Check the operation before retrying.
+
+Press `q` or Ctrl+C in the monitor window to detach. To return to an active monitored operation, choose **Open monitor**. To cancel the work itself, use Studio. See [monitor controls and outcomes](../reference/cli/engine.md#detach-or-cancel) for the differences between terminal, Python and browser sessions.
+
 ## Inspect local settings and storage
 
 **Diagnostics** shows the environment and managed Engine status. In **Configuration**, compare an effective value with its source. Select an editable field, review the proposed change and apply it. Reset is available for eligible explicit settings and can restore an inherited pipeline value. If the file changed during review, refresh and check the new values before trying again.

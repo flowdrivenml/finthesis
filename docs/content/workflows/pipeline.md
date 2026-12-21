@@ -134,6 +134,8 @@ before starting any new processing.
 
 ## Progress and reports
 
+In an interactive terminal, add `--tui` to `ft pipeline run` or `ft pipeline resume` to watch the [native execution monitor](../reference/cli/engine.md#native-execution-monitor). It follows normalization, merge and conversion as they execute. A resumed run can skip already completed stages. Leave off the flag when stopping at preparation, redirecting output or using `--json`.
+
 Press Ctrl+C to request cancellation in the CLI. Forge uses the retained result to
 decide whether the work completed. If the outcome is uncertain, the pipeline
 stops and retains its evidence for reconciliation. Resume the same run to

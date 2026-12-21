@@ -30,6 +30,22 @@ result = await recipe.run(progress=latest.append)
 
 For the reviewed workflow from Studio, choose **View Python** on a saved recipe. Check the registry, TOML and requested operation before creating a notebook. This reproduces a workflow. To investigate an existing result, choose **Use in Research** from Datasets instead. It retains the reviewed streams and interval and reopens them without running the pipeline.
 
+## Open a native monitor
+
+On a local desktop, pass `monitor="terminal"` when you want to inspect Rust processing in a separate terminal window. The notebook keeps control of the task. This example starts a reviewed pipeline in JupyterLab. Run it **in place of** the execution cell above. In marimo, keep the button guard and change just the `recipe.run(...)` call.
+
+```python
+from collections import deque
+
+latest = deque(maxlen=1)
+result = await recipe.run(monitor="terminal", progress=latest.append)
+print(result.status, result.run_id, result.warnings)
+```
+
+The monitor runs on the computer executing Python. Press `q` or Ctrl+C in that window to detach. To stop the computation, cancel the owning Python task and await cleanup. If the viewer cannot start, the task can continue. Check `result.warnings`, progress or [retained evidence](#inspect-and-recover) before retrying.
+
+Use `await ft.resume(run_id, monitor="terminal")` to watch remaining work when resuming an interrupted pipeline. To [monitor a standalone operation](api.md#execute-and-inspect), pass the same keyword on execution. Keep the default `monitor=None` for headless work.
+
 ## Cancel a task
 
 For a long operation in a script or JupyterLab, keep its task handle. The following example asks a pipeline to stop after preparing normalization.

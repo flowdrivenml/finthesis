@@ -24,6 +24,12 @@ Open **Configuration → Application**. The default managed file supports edits 
 
 To offer a limited set of existing storage directories in Studio, start it with `FINTHESIS_DATA_ROOTS` set to their absolute paths separated by colons. Use trusted directories without symlinks. Check the basename and directory identity before reviewing `storage.data_root`. Applying the change does not move files or rewrite paths in retained evidence. Restart Studio and verify `ft config show` before processing new inputs.
 
+## Execution monitoring
+
+The CLI [native execution monitor](../cli/engine.md#native-execution-monitor) requires `presentation.mode = "progress"`. Request it explicitly with `--tui` on a supported command.
+
+[Studio’s monitor preferences](../../workflows/studio.md#watch-execution-in-a-terminal) are saved separately in its private per-user state directory. Each checkout has separate testing and production preferences. They do not change the command line, workflow recipes, Python defaults or Engine runtime TOML.
+
 ## Inspect effective values
 
 The terminal view shows each effective setting and its source. JSON retains the existing settings fields and adds `setting_sources`, keyed by dotted field name. A null source means a built-in default.

@@ -35,6 +35,8 @@ All calls in this table use `await`. Use `progress=callback` on execution to obs
 | `ft.runs.list()`, `ft.runs.show(run_id)`, `ft.runs.logs(run_id)`, `ft.runs.report(run_id)` | Inspect history without restarting work |
 | `ft.resume(run_id)`, `ft.register(family, evidence)` | Resume a pipeline or recover standalone registration |
 
+The keyword `monitor` defaults to `None`. Pass `monitor="terminal"` to open a [separate native monitor](execution.md#open-a-native-monitor) for processing. Supported calls include `recipe.run()` for normalization, merge, conversion and complete pipelines, plus `ft.normalize()`, `ft.merge()`, `ft.convert()`, `ft.execute()` and `ft.resume()`. Omit the keyword for source acquisition, planning, preparation and `stop_after="normalize.prepare"`. A progress callback can still receive events while the monitor is open.
+
 `Result` exposes `status`, `run_id`, `archive_ids`, `publication_ids`, `file_ids`, `output_refs`, `prepared_path`, `warnings`, `blockers` and the operation-specific `report`. Inspect `result.stage("merge")` for a retained stage result. `require_success()` returns the accepted result or raises `WorkflowError`. This exception can carry `action` and `run_id`. A stopped pipeline may have prepared work without a research output.
 
 ## Discovery and research

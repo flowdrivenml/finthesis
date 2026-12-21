@@ -637,7 +637,7 @@ work. It waits for the thread before releasing ownership, even if a
 deadline and a user cancellation overlap. A failed write still raises
 its original error.
 
-Execution paths are not completely uniform: standalone interactive processing and conversion also use the existing synchronous process runner. Inspect the caller before changing cancellation or terminal behavior.
+Some standalone commands use the synchronous process runner. For `--tui`, `forge/cli/monitor.py` binds a [native observer](studio.md#native-monitor-lifecycle) to the supervised execution task. Check which path the caller uses before changing cancellation or terminal behavior.
 
 When adding a new Engine operation, establish its target, input contract, validation, execution outcome, artifact verification, and registration behavior explicitly.
 

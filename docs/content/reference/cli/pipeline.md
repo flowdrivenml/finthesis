@@ -31,7 +31,7 @@ ft pipeline plan [-h] [--testing | --production] NAME
 
 ```text
 ft pipeline run [-h] [--testing | --production]
-                [--stop-after {normalize.prepare}]
+                [--stop-after {normalize.prepare}] [--tui]
                 NAME
 ```
 
@@ -40,18 +40,19 @@ ft pipeline run [-h] [--testing | --production]
 | `NAME` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `--stop-after` | Optional. Accepted `normalize.prepare`. |
+| `--tui` | Show the [native execution monitor](engine.md#native-execution-monitor). Requires an interactive terminal. Incompatible with `--stop-after` and `--json`. |
 
 ### `ft pipeline resume`
 
 ```text
-ft pipeline resume [-h] [--testing | --production]
-                   RUN_ID
+ft pipeline resume [-h] [--testing | --production] [--tui] RUN_ID
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `RUN_ID` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
+| `--tui` | Request the monitor for remaining Engine work on this resume. Requires an interactive terminal. Incompatible with `--json`. |
 
 ### `ft pipeline status`
 

@@ -75,13 +75,14 @@ ft convert prepare [-h] [--testing | --production] [--dry-run] reference
 ### `ft convert run`
 
 ```text
-ft convert run [-h] [--testing | --production] reference
+ft convert run [-h] [--testing | --production] [--tui] reference
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `reference` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
+| `--tui` | Show the [native execution monitor](engine.md#native-execution-monitor) in an interactive terminal. Off by default. Incompatible with `--json`. |
 
 ## Command inputs and effects
 

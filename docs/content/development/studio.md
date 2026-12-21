@@ -13,6 +13,14 @@ Studio opens on **Home**. The **Research** group also contains **Notebooks**, **
 5. `forge.lab.environments` resolves the interpreter from the notebook override or project assignment. `forge/studio/marimo_server.py` and `forge/studio/lab.py` manage the editor processes. Verify the selected Python executable inside the notebook as well as the server configuration.
 6. The managed editor owns the live Python state. Reuse an existing matching session and stop only processes started by the relevant owner. Keep persistent credentials and private settings out of API responses and access logs.
 
+## Native monitor lifecycle
+
+[Studio monitor settings](../workflows/studio.md#watch-execution-in-a-terminal) belong to the local user and checkout, with independent choices for testing and production. Keep the preference separate from recipes, prepared jobs and execution fingerprints. The server accepts a fixed set of terminal choices.
+
+1. The operation owner asks `forge/historical/engine/monitor.py` to start an observer. The CLI uses the current terminal. Python and Studio request a separate process through a supported desktop launcher.
+2. Forge passes a private temporary directory to the relevant Engine execution. At each sample, Rust renders a bounded frame and atomically replaces the previous one. The observer reads the latest frame. Frame files are temporary display data. Verification and recovery use the usual reports and receipts.
+3. Closing the external monitor leaves the operation running. Studio can reopen an active view for its own monitored operation. A held summary is local to the session. Use the controller to cancel work, then inspect the retained outcome.
+
 <a id="supported-actions"></a>
 
 ## Workspace parity
@@ -40,6 +48,7 @@ A Studio operation uses the same service as its CLI or [Python](../python/index.
 | Projects | Initial notebook, project environment, dataset handoff and workflow reproduction | Check UUIDs after [migration](../research/migration.md). Try a duplicate destination, an expired preview and reopening both formats without running a job. |
 | Evidence | Snapshots, studies, trials and registered result comparison | Check project scope and distinguish missing evidence from empty results. |
 | Replay | Projects → Templates and local replay | Submit a versioned local workload. Compare the receipt with the CLI. |
+| Native monitor | Default preference, per-run override, hold and reopen | Detach during a job, reopen and check that only one computation ran. Compare a missing-terminal warning with the actual retained outcome. |
 | Settings and Engine | Configuration drafts, runtime inspection, inventory, managed builds and diagnostics | Reject stale edits and verify checksums after a build. |
 | Registry | Identity, migrations, backup and guarded restore | Restore only into a new disposable database. Check UUID and migration history. |
 

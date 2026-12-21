@@ -62,6 +62,20 @@ Cargo's name filter can select zero tests and still exit successfully. Confirm t
 
 There is no checked-in CI workflow defining an additional required matrix in this checkout. Repository guidance calls for the applicable formatting, lint/type, and focused verification checks. Run opt-in network or recorded workloads deliberately. A marker or feature gate alone does not imply that an ignored case will run.
 
+## Test execution monitoring
+
+Use the [headless build](setup.md#build-the-executable-forge-will-use) for ordinary processing checks. For the [native monitor](../reference/cli/engine.md#native-execution-monitor), test the renderer separately from the CLI, Python and Studio adapters. The following commands run without a desktop session.
+
+```bash
+cargo test --locked --manifest-path engine/Cargo.toml --no-default-features \
+  --features historical,monitor-tui --lib tui::
+uv run --project forge --locked --group dev --group studio pytest -c forge/pyproject.toml \
+  forge/tests/integration/cli/test_processing_monitors.py \
+  forge/tests/integration/cli/test_studio_monitor_preferences.py
+```
+
+After building Studio, run `node --test tests/monitor.browser.mts` from `studio/` for the preference and reattachment flows. These tests can run without a terminal window. For a live check, run a processing job in a disposable testing registry. Detach with `q`, check that the original run finishes and compare its output with ordinary execution. Separately test an inline cancellation and a detached [Studio monitor](studio.md#native-monitor-lifecycle). Use the operation report to distinguish cancellation from an already committed result.
+
 ## Testing database and artifacts
 
 Registry operations can write real files. Follow the [testing registry setup](setup.md#set-up-the-testing-registry-when-needed) and inspect each fixture’s paths and cleanup policy. Use only a verified testing identity.
