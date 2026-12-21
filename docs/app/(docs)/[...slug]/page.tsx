@@ -37,8 +37,8 @@ export default async function Page(props: Props) {
           <a href="https://github.com/flowdrivenml/finthesis/tree/ddceaea9">
             ddceaea9
           </a>
-          . They are retained for evidence only and do not describe the current
-          FinThesis workflow.
+          . Old product names and commands are preserved as historical evidence.
+          Use <code>ft --help</code> for current FinThesis commands.
         </Callout>
       )}
       <DocsBody>

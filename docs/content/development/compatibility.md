@@ -14,6 +14,12 @@ Review a change by following the contract from its producer to each consumer. Ke
 
 Use the [prepared contracts](../reference/data-formats/prepared.md), [profile reference](../workflows/normalization/author-profile.md), [publication formats](../reference/data-formats/publications.md) and [Python API](../research/python-api.md) for exact schemas and supported versions. The Python discovery gate accepts normalized protocol versions 3, 4 and 5, and separate merge contracts including protocol 1 with chronological physical schema 1 or causal physical schema 2. The discovery gate also has a protocol-2 merge branch for timeline schema 1. That branch establishes the reader's version check, with further inventory and identity checks following it. Conversion job acceptance and Python publication discovery are separate boundaries. Current Python discovery recognizes normalization and merge manifests, and converted output is verified by conversion orchestration.
 
+## Preserve stored identities during upgrades
+
+New commands use `ft` or `finthesis`. The distribution is `finthesis` and Python imports remain under `forge`. Update shell profiles, scripts and environment overrides, including `FINTHESIS_PROJECT_ROOT`. Do not edit historical notebooks, reports or manifests to change their spelling.
+
+The compatibility boundary in `forge/shared/compatibility.py` covers [prior filenames](../maintenance/database.md#identify-the-registry-before-upgrading), retained Engine names, provider identities and versioned namespaces. For example, the [instrument namespace](../reference/data-formats/prepared-normalization.md#why-is-a-namespace-necessary) participates in identity checks. Stored `marketforge_source` and `marketforge_submission_sha256` fields can participate in provenance and fingerprint checks. Preserve the baseline SQL migration and its checksum. A display-name change cannot authorize a change to an immutable record.
+
 ## Follow the change across versions
 
 1. Identify the existing data or document that must still work. Keep a representative prior-format fixture and one for the new format.
