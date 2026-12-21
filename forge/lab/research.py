@@ -4,7 +4,7 @@ import os
 import stat
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Self
 from uuid import UUID
@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
 from forge.datasets import Dataset, MarketData, Stream
+from forge.datasets.catalog import ManagedRegistry
 from forge.datasets.metadata import bounds
 from forge.lab import projects
 from forge.shared.paths import ProjectPaths
@@ -150,6 +151,9 @@ class Research:
     configuration: Mapping[str, Any]
     notebook: Path | None
     notebook_metadata: Mapping[str, Any] | None
+    _registry: ManagedRegistry | None = field(
+        default_factory=ManagedRegistry.current, init=False, repr=False
+    )
 
     @property
     def directory(self) -> Path:
@@ -168,17 +172,21 @@ class Research:
         data_root: Path | None = None,
         notebook: str | None = None,
     ) -> Self:
+        pinned = os.environ.get("FINTHESIS_RESEARCH_DATA_ROOT")
         if root is None and data_root is None:
             from forge.startup.context import build_context
 
             config = os.environ.get("FINTHESIS_RESEARCH_CONFIG")
             paths = build_context(config_file=Path(config) if config else None).paths
-            pinned = os.environ.get("FINTHESIS_RESEARCH_DATA_ROOT")
-            if pinned and paths.data_root != Path(pinned):
-                raise ValueError("Research storage settings changed. Restart the managed server.")
         else:
+            if pinned and data_root is None:
+                data_root = Path(pinned)
             paths = ProjectPaths.resolve(root=root, data_root=data_root)
+        if pinned and paths.data_root != Path(pinned):
+            raise ValueError("Research storage settings changed. Restart the managed server.")
         project = projects.resolve(paths, selector)
+        if os.environ.get("FINTHESIS_RESEARCH_PROJECT", project.id) != project.id:
+            raise ValueError("Open this notebook in its original research project.")
         metadata = _metadata(project, notebook) if notebook is not None else None
         path = project.directory / "notebooks" / notebook if notebook is not None else None
         return cls(project, paths, projects.configuration(project), path, metadata)
@@ -189,7 +197,10 @@ class Research:
 
     @property
     def market(self) -> MarketData:
-        return MarketData(root=self.paths.root, data_root=self.paths.data_root)
+        market = MarketData(root=self.paths.root, data_root=self.paths.data_root)
+        if market.managed_registry != self._registry:
+            raise ValueError("Managed research registry changed. Restart the notebook server.")
+        return market
 
     def select(self, path: str | Path, request: StreamRequest) -> ResearchRows:
         scope = StreamRequest.model_validate(request)
@@ -207,7 +218,13 @@ class Research:
     ) -> dict[str, Any]:
         """Register a previously published snapshot on an explicitly verified connection."""
         from forge.lab.tracking.registry import register
+        from forge.shared.database.connection import database_environment, registry_id
 
+        binding = self.market.managed_registry
+        if binding is not None:
+            with database_environment(testing=binding.testing):
+                if await registry_id(connection) != binding.identity:
+                    raise ValueError("The connection belongs to another research registry.")
         return await register(
             connection,
             self,
@@ -229,6 +246,9 @@ class Research:
 async def open_source(market: MarketData, ref: RegisteredSource) -> Dataset:
     from forge.shared.database.connection import pinned_registry
 
+    binding = market.managed_registry
+    if binding and binding.context != f"{ref.environment}:{ref.registry}":
+        raise ValueError("Open this input in the reviewed registry and environment.")
     with pinned_registry(str(ref.registry)):
         dataset = await market.open_registered(
             testing=ref.environment == "testing",

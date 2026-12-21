@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Literal, cast
+from uuid import UUID
 
 from forge.shared.paths import ProjectPaths
 from forge.shared.sorting import SortField, SortSpec, ordered
@@ -341,13 +343,64 @@ class DatasetCatalog:
         return catalog(self)
 
 
+@dataclass(frozen=True, slots=True)
+class ManagedRegistry:
+    """Registry identity inherited by a managed notebook process."""
+
+    testing: bool
+    identity: str
+
+    @property
+    def context(self) -> str:
+        return ("testing:" if self.testing else "production:") + self.identity
+
+    @classmethod
+    def current(cls) -> ManagedRegistry | None:
+        raw = os.environ.get("FINTHESIS_RESEARCH_REGISTRY")
+        if raw is None and "FINTHESIS_RESEARCH_PROJECT" not in os.environ:
+            return None
+        purpose, _, identity = (raw or "").partition(":")
+        try:
+            if purpose not in {"testing", "production"} or str(UUID(identity)) != identity:
+                raise ValueError
+        except ValueError as exc:
+            raise ValueError(
+                "Invalid managed research registry. Restart the notebook server."
+            ) from exc
+        return cls(purpose == "testing", identity)
+
+
 class MarketData:
     """Read-only entry point for filesystem discovery and supplied registry summaries."""
 
     def __init__(self, *, root: str | Path | None = None, data_root: str | Path | None = None):
+        self._registry = ManagedRegistry.current()
+        if self._registry is not None and data_root is None:
+            data_root = os.environ.get("FINTHESIS_RESEARCH_DATA_ROOT")
         self.paths = ProjectPaths.resolve(
             root=Path(root) if root else None, data_root=Path(data_root) if data_root else None
         )
+
+    @property
+    def managed_registry(self) -> ManagedRegistry | None:
+        if self._registry != ManagedRegistry.current():
+            raise ValueError("Managed research registry changed. Restart the notebook server.")
+        return self._registry
+
+    @contextmanager
+    def _registry_scope(self, testing: bool | None) -> Generator[None, None, None]:
+        from forge.shared.database.connection import database_environment, pinned_registry
+
+        binding = self.managed_registry
+        if binding is None:
+            # Keep any explicit caller pin, including a reviewed registered source.
+            with database_environment(testing=False if testing is None else testing):
+                yield
+            return
+        if testing is not None and testing is not binding.testing:
+            raise ValueError("Open the notebook in the requested registry environment.")
+        with database_environment(testing=binding.testing), pinned_registry(binding.identity):
+            yield
 
     def open(
         self,
@@ -368,14 +421,13 @@ class MarketData:
     async def find_registered(
         self,
         *,
-        testing: bool = False,
+        testing: bool | None = None,
         **filters: Any,
     ) -> dict[str, Any]:
         """Browse a registry publication page without reading Parquet footers."""
         from forge.datasets.query import DatasetRequest, browse
-        from forge.shared.database.connection import database_environment
 
-        with database_environment(testing=testing):
+        with self._registry_scope(testing):
             return await browse(self.paths, DatasetRequest("find", view="publications", **filters))
 
     async def open_registered(
@@ -384,16 +436,15 @@ class MarketData:
         publication_id: int | None = None,
         file_id: int | None = None,
         output_ref: str | None = None,
-        testing: bool = False,
+        testing: bool | None = None,
     ) -> Dataset:
         from forge.datasets.query import DatasetRequest, open_registered
         from forge.shared.database.connection import (
             database_connection,
             database_dsn,
-            database_environment,
         )
 
-        with database_environment(testing=testing):
+        with self._registry_scope(testing):
             async with (
                 database_connection(database_dsn(self.paths.root)) as connection,
                 connection.transaction(readonly=True),
@@ -417,6 +468,9 @@ class MarketData:
         """Refresh filesystem metadata. Supplied file summaries are optional and read-only."""
         if scope not in {"committed", "tests", "all"}:
             raise ValueError("scope must be 'committed', 'tests', or 'all'")
+        binding = self.managed_registry
+        if registry_context and binding and registry_context != binding.context:
+            raise ValueError("File summaries belong to another registry.")
         registry: dict[Path, Mapping[str, Any]] = {}
         for row in registry_records:
             if not registry_context:
