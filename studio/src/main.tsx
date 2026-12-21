@@ -91,7 +91,7 @@ function current() {
 function Studio({ context }: { context: Context }) {
   const scope = context.environment + ":" + context.registry;
   const [path, setPath] = useState(current);
-  const [project, select] = useState(
+  const [project, setProject] = useState(
     () => sessionStorage.getItem("project:" + scope) ?? "",
   );
   const projects = useQuery({
@@ -149,9 +149,28 @@ function Studio({ context }: { context: Context }) {
       removeEventListener("keydown", shortcut);
     };
   }, []);
+  function select(next: string) {
+    if (next === project) return;
+    // The handoff can choose a destination project without losing its source.
+    if (page !== "datasets") clearSelection();
+    setProject(next);
+  }
+  function clearSelection() {
+    const prefix = "explorer:" + scope + ":";
+    for (const key of Object.keys(sessionStorage)) {
+      if (
+        key.startsWith(prefix) &&
+        (key.endsWith("stream") || key.endsWith("bounds"))
+      )
+        sessionStorage.removeItem(key);
+    }
+  }
   function switchProject(next: string) {
+    if (page === "datasets") clearSelection();
     select(next);
-    if (page === "datasets" || page === "projects") navigate("/" + page);
+    if (page === "datasets") navigate("/datasets");
+    if (page === "projects" || page === "notebooks")
+      navigate("/" + page + (next ? "/" + next : ""));
   }
   return (
     <div

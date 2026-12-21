@@ -73,6 +73,15 @@ export function NotebookFields({
             change({});
           }}
         >
+          {!template && (
+            <option>
+              {!project
+                ? "Choose a project first"
+                : draft.templates.isLoading
+                  ? "Loading templates…"
+                  : "No available templates"}
+            </option>
+          )}
           {list.map((t) => (
             <option key={t.reference}>{t.reference}</option>
           ))}
@@ -91,7 +100,7 @@ export function NotebookFields({
       {Object.entries(template?.parameters ?? {}).map(([key, p]) => {
         const props = {
           value: params[key] ?? "",
-          required: p.required && p.default === null,
+          required: p.required && p.default == null,
           onChange: (
             e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
           ) => change({ ...params, [key]: e.target.value }),
@@ -99,14 +108,15 @@ export function NotebookFields({
         return (
           <label key={key}>
             {key} · {p.type}
-            {p.type === "boolean" || p.allowed.length ? (
+            {p.type === "boolean" || p.allowed?.length ? (
               <select {...props}>
                 <option value="">{String(p.default ?? "Select")}</option>
-                {(p.type === "boolean" ? ["true", "false"] : p.allowed).map(
-                  (v) => (
-                    <option key={v}>{v}</option>
-                  ),
-                )}
+                {(p.type === "boolean"
+                  ? ["true", "false"]
+                  : (p.allowed ?? [])
+                ).map((v) => (
+                  <option key={String(v)}>{String(v)}</option>
+                ))}
               </select>
             ) : (
               <input

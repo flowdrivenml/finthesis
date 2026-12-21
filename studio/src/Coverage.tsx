@@ -4,7 +4,7 @@ import { ScatterChart } from "echarts/charts";
 import { GridComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import type { Bounds, Detail } from "./model";
-import { interval, utc } from "./time";
+import { asNs, interval, utc } from "./time";
 use([ScatterChart, GridComponent, SVGRenderer]);
 export default function Coverage({
   detail,
@@ -49,6 +49,16 @@ export default function Coverage({
   const offset = (v: string) =>
     Number(((BigInt(v) - min) * 10000n) / (max - min));
   const from = (v: string) => String(min + (BigInt(v) * (max - min)) / 10000n);
+  function handle(value: string, fallback: number) {
+    try {
+      const stamp = asNs(value);
+      return stamp ? Math.min(10000, Math.max(0, offset(stamp))) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  const left = handle(a, 0),
+    right = handle(b, 10000);
   useEffect(() => {
     if (!ref.current) return;
     const chart = init(ref.current, undefined, { renderer: "svg" });
@@ -126,16 +136,41 @@ export default function Coverage({
           ● Start　◆ End　·　Internal gaps unknown
         </span>
       </div>
-      <div
-        ref={ref}
-        aria-hidden="true"
-        className="plot"
-        style={{ height: tracks.length * 30 + 16 }}
-      />
+      <div className="relative">
+        <div aria-hidden="true" className="range-track">
+          <div
+            style={{
+              marginLeft: left / 100 + "%",
+              width: Math.max(0, right - left) / 100 + "%",
+            }}
+          />
+        </div>
+        <div
+          ref={ref}
+          aria-hidden="true"
+          className="plot"
+          style={{ height: tracks.length * 30 + 16 }}
+        />
+      </div>
+      {!!values.length && (
+        <div className="brush">
+          {[a, b].map((v, i) => (
+            <input
+              key={i}
+              type="range"
+              min="0"
+              max="10000"
+              aria-label={i ? "Brush end" : "Brush start"}
+              value={handle(v, i ? 10000 : 0)}
+              onChange={(e) => (i ? end : start)(from(e.target.value))}
+            />
+          ))}
+        </div>
+      )}
       {!!values.length && (
         <div className="between mono text-xs">
           <span>{utc(String(min))}</span>
-          <span>{utc(String(max - 1n))}</span>
+          <span>{utc(String(max))}</span>
         </div>
       )}
       <details>
@@ -149,21 +184,6 @@ export default function Coverage({
           </div>
         ))}
       </details>
-      {!!values.length && (
-        <div className="brush">
-          {[a, b].map((v, i) => (
-            <input
-              key={i}
-              type="range"
-              min="0"
-              max="10000"
-              aria-label={i ? "Brush end" : "Brush start"}
-              value={/^-?\d+$/.test(v) ? offset(v) : i ? 10000 : 0}
-              onChange={(e) => (i ? end : start)(from(e.target.value))}
-            />
-          ))}
-        </div>
-      )}
       <form
         className="row"
         onSubmit={(e) => {
@@ -178,7 +198,10 @@ export default function Coverage({
       >
         <label>
           Clock
-          <select value={clock} onChange={(e) => setClock(e.target.value)}>
+          <select
+            value={clock}
+            onChange={(e) => setClock(e.target.value as Bounds["time_field"])}
+          >
             <option value="event_timestamp_ns">Event</option>
             <option value="system_timestamp_ns">System</option>
           </select>

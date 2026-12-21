@@ -1,35 +1,25 @@
+import type { components } from "./schema";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { BookOpen, Check, FlaskConical, X } from "lucide-react";
 import { post, type Workspace } from "./api";
 import { useLab, LabStatus, NewProject } from "./Projects";
-import type { Selection, Stream } from "./model";
+import type { Row, Selection, Stream } from "./model";
 import { utc } from "./time";
 
 import { type Editor, label, parameters } from "./notebooks";
 import { NotebookFields, useDraft } from "./NotebookFields";
-type Review = Pick<Selection, "start" | "end" | "time_field"> & {
-  digest: string;
-  project: string;
-  notebook: string;
-  destination: string;
-  template: string;
-  parameters: Record<string, unknown>;
-  inputs: string[];
-  dependencies: string[];
-  kernel: string;
-  environment: string;
-  registry: string;
-};
+type Review = components["schemas"]["Review"];
 type Props = {
   workspace: Workspace;
   selection: Selection;
+  row: Row;
   stream: Stream;
   streams: Stream[];
 };
 
-function Wizard({ workspace, selection, stream, streams }: Props) {
+function Wizard({ workspace, selection, stream, streams, row }: Props) {
   const { project, select, projects } = workspace;
   const client = useQueryClient();
   const [additional, include] = useState<string[]>([]);
@@ -77,7 +67,7 @@ function Wizard({ workspace, selection, stream, streams }: Props) {
     <>
       <div className="panel pad">
         <div className="eyebrow">
-          {stream.exchange} · {stream.kind}
+          {row.stage} · {stream.exchange} · {stream.kind}
         </div>
         <h2 className="mt-1">
           {stream.symbol ?? stream.stream_id}{" "}
@@ -88,6 +78,12 @@ function Wizard({ workspace, selection, stream, streams }: Props) {
           </span>
         </h2>
         <div className="mono mt-3">
+          {row.output_ref
+            ? "Output " + row.output_ref + " · " + row.target_quote
+            : row.publication
+              ? "Publication " + row.publication
+              : row.key}
+          <br />
           {selection.time_field}
           <br />
           {selection.start ? "≥ " + utc(selection.start) : "No lower bound"}
@@ -178,7 +174,7 @@ function Wizard({ workspace, selection, stream, streams }: Props) {
                 Include additional streams · {additional.length} selected
               </summary>
               <p className="muted">
-                The same applied bounds and clock will be used for each stream.
+                Up to seven more streams can share these bounds and clock.
               </p>
               {streams
                 .filter((s) => s.key !== stream.key)
@@ -186,6 +182,9 @@ function Wizard({ workspace, selection, stream, streams }: Props) {
                   <label key={s.key} className="row">
                     <input
                       type="checkbox"
+                      disabled={
+                        additional.length >= 7 && !additional.includes(s.key)
+                      }
                       checked={additional.includes(s.key)}
                       onChange={(e) =>
                         include(

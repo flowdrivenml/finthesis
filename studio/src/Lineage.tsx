@@ -1,4 +1,10 @@
-import { ReactFlow, Controls, Background, MarkerType } from "@xyflow/react";
+import {
+  ReactFlow,
+  Controls,
+  Background,
+  MarkerType,
+  Position,
+} from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useState } from "react";
 import type { Detail } from "./model";
@@ -10,12 +16,16 @@ export default function Lineage({ detail }: { detail: Detail }) {
   const target = detail.lineage.find((i) => i.label === "Engine publication");
   const nodes = source.map((item, index) => ({
     id: String(index),
+    sourcePosition: Position.Right,
+    targetPosition: Position.Left,
     position: { x: 0, y: index * 86 },
     data: { label: item.label + " " + item.value },
   }));
   if (target)
     nodes.push({
       id: "target",
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
       position: { x: 320, y: Math.max(0, source.length - 1) * 43 },
       data: { label: target.label + " " + target.value },
     });
