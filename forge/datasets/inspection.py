@@ -10,9 +10,7 @@ o.start_at,o.end_at"""
 RAW_JOINS = """
 LEFT JOIN historical_local_archives a ON a.id=links.id
 LEFT JOIN historical_raw_objects o ON o.id=a.raw_object_id"""
-DATASET_FIELDS = (
-    """links.id,d.primary_file,d.data_type,d.operation_details->'memberships' AS memberships"""
-)
+DATASET_FIELDS = """links.id,d.primary_file,d.data_type,d.operation_details->'memberships' AS 'memberships [JSON_TEXT]'"""
 
 
 async def contribution_counts(cur: AsyncCursor[DictRow], dataset_id: int) -> dict[str, int]:

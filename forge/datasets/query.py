@@ -135,6 +135,42 @@ class DatasetRequest:
     stream_id: str | None = None
 
 
+async def publication_specifications(
+    connection: AsyncConnection[TupleRow], row: dict[str, Any]
+) -> tuple[dict[str, Any], ...]:
+    """Read retained normalization evidence, never today's catalogue.
+
+    Converted outputs bind a merged publication. A merged publication in
+    turn records exact normalized primary files. Physical-only opens and
+    older registrations can legitimately lack this registry evidence.
+    """
+    identity = row.get("publication_id") or row.get("indexed_result", {}).get("input", {}).get(
+        "registry_publication_id"
+    )
+    if not identity:
+        return ()
+    cursor = await connection.execute(
+        """WITH sources AS (
+               SELECT ? AS publication_id
+               UNION
+               SELECT parent.publication_id
+               FROM historical_datasets child
+               JOIN historical_dataset_inputs i ON i.dataset_id=child.id
+               JOIN historical_datasets parent ON parent.id=i.input_dataset_id
+               WHERE child.publication_id=?
+           )
+           SELECT p.id,p.evidence->'specifications' AS "specifications [JSON_TEXT]"
+           FROM sources s JOIN historical_dataset_publications p ON p.id=s.publication_id
+           WHERE p.operation='normalize' ORDER BY p.id""",
+        (identity, identity),
+    )
+    return tuple(
+        {**entry, "source_publication_id": source}
+        for source, entries in await cursor.fetchall()
+        for entry in (entries or list[dict[str, Any]]())
+    )
+
+
 async def open_registered(
     connection: AsyncConnection[TupleRow],
     args: DatasetRequest,
@@ -204,6 +240,8 @@ async def open_registered(
         records = {Path(r["storage_path"]): {**r, "registry_context": context} for r in rows}
         expected = set(records)
 
+    specifications = await publication_specifications(connection, row)
+
     def read() -> Dataset:
         if not root.is_absolute() or root.resolve() != root:
             raise ValueError(f"Unsafe publication directory: {root}")
@@ -231,6 +269,7 @@ async def open_registered(
         return replace(
             result,
             registry_context=context,
+            specifications=specifications,
             output_ref=args.output_ref,
             instrument_namespace=row.get("instrument_namespace"),
         )
@@ -475,14 +514,16 @@ async def browse(
                     f"No active file dataset {args.id}. Aggregate IDs require migration."
                 )
             if action == "lineage":
+                specs = await publication_specifications(c, row)
                 if detailed:
-                    return await terminal_lineage(
+                    result = await terminal_lineage(
                         cur,
                         row,
                         publication=args.publication is True,
                         checksums=args.checksums,
                         limit=args.limit,
                     )
+                    return {**result, "registry_specifications": specs}
                 await cur.execute(
                     """SELECT local_archive_id,input_sha256 FROM historical_dataset_raw_inputs
                     WHERE dataset_id=? ORDER BY local_archive_id""",
@@ -507,6 +548,7 @@ async def browse(
                         "dataset_inputs": dataset_contributions,
                     },
                     "publication_selection": await cur.fetchone(),
+                    "registry_specifications": specs,
                 }
             if action == "show":
                 keys = (
@@ -521,6 +563,7 @@ async def browse(
                 return {
                     "file": {k: v for k, v in row.items() if k not in keys},
                     "publication": {k: row[k] for k in keys},
+                    "registry_specifications": await publication_specifications(c, row),
                     **({"counts": await contribution_counts(cur, args.id)} if detailed else {}),
                 }
             if action == "streams":
@@ -643,6 +686,12 @@ async def browse_projection(
             raise FinThesisError("The indexed conversion manifest is unavailable or invalid.")
         if not outputs:
             raise FinThesisError("No indexed conversion output matches this reference.")
+        if action in {"show", "lineage"}:
+            result = await inspect_converted(outputs[0], args, detailed=detailed)
+            return {
+                **result,
+                "registry_specifications": await publication_specifications(c, outputs[0]),
+            }
         return await inspect_converted(outputs[0], args, detailed=detailed)
     if action in {"show", "streams"} and args.publication_id is not None:
         selection = replace(args, view="publications", limit=1)
@@ -659,7 +708,13 @@ async def browse_projection(
                 ),
             }
         files = await views.page(c, replace(args, view="files"), inspect=True)
-        return {"publication": publication, "files": files}
+        return {
+            "publication": publication,
+            "files": files,
+            "registry_specifications": await publication_specifications(
+                c, {"publication_id": args.publication_id}
+            ),
+        }
     raise FinThesisError("An explicit dataset view or inspection reference is required.")
 
 

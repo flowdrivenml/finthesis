@@ -252,6 +252,7 @@ export function Composer({
   pending,
 }: Props) {
   const [view, setView] = useState("");
+  const [resolve, setResolve] = useState(false);
   const compose = useMutation({
     mutationFn: ({
       path,
@@ -284,6 +285,7 @@ export function Composer({
   const showExact = family === "merge" || (family === "normalize" && testing);
   function switchView(name: string) {
     compose.reset();
+    setResolve(false);
     setView(view === name ? "" : name);
   }
   if (
@@ -385,19 +387,35 @@ export function Composer({
             Replacement creates a new configuration from the selected inputs.
             Review the exact identifiers, interval and settings in the draft.
           </p>
+          {family === "normalize" && (
+            <label>
+              <input
+                type="checkbox"
+                checked={resolve}
+                onChange={(event) => setResolve(event.target.checked)}
+              />
+              Resolve missing specifications when adding archives
+              <small className="muted">
+                This can contact the selected provider and record evidence in
+                this registry.
+              </small>
+            </label>
+          )}
           <Picker
             view={family === "normalize" ? "Raw" : "Normalized"}
             scope={scope}
             canAppend={exact.length > 0}
             derived={!!form.derivedSource}
-            onApply={(keys, _, mode) =>
+            onApply={(keys, _, mode) => {
+              setResolve(false);
               apply("inputs", {
                 keys,
+                resolve_specifications: family === "normalize" && resolve,
                 whole: mode === "whole",
                 derived: mode === "derived",
                 append: mode === "append",
-              })
-            }
+              });
+            }}
           />
         </>
       )}

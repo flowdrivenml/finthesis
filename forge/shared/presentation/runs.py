@@ -914,6 +914,56 @@ ARTIFACT_FIELDS = (
 )
 
 
+def historical_inputs(document: Document) -> tuple[TableView, ...]:
+    """The registry purpose and the immutable instrument namespace are independent."""
+    stage = mapping(mapping(document.get("stages")).get("normalize")) or document
+    readiness = mapping(stage.get("prerequisites"))
+    catalogue = mapping(readiness.get("catalogue"))
+    if not catalogue:
+        catalogue = mapping(
+            mapping(mapping(document.get("stages")).get("acquire")).get("catalogue")
+        )
+    scopes = [
+        (
+            scalar(item.get("exchange")),
+            scalar(item.get("market")),
+            scalar(item.get("identifier")),
+            label(item.get("decision")),
+            scalar(item.get("diagnostic")) or "—",
+        )
+        for item in rows(catalogue.get("scopes"))
+    ]
+    tables: tuple[TableView, ...] = ()
+    if scopes:
+        tables += (
+            table(
+                "Market catalogue",
+                ("Exchange", "Market", "Scope", "Decision", "Diagnostic"),
+                scopes,
+            ),
+        )
+    evidence = [
+        (
+            scalar(item.get("identity_key")),
+            label(item.get("kind")),
+            scalar(item.get("evidence_id")),
+            scalar(item.get("valid_from")) or "—",
+            scalar(item.get("valid_to")) or "—",
+            scalar(item.get("reference_instrument")) or "—",
+        )
+        for item in rows(stage.get("specifications"))
+    ]
+    if evidence:
+        tables += (
+            table(
+                "Historical specifications",
+                ("Instrument", "Evidence", "ID", "From", "Until", "Reference"),
+                evidence,
+            ),
+        )
+    return tables
+
+
 def report(inspection: RunInspection, root: Path, environment: str) -> ReportView:
     document = inspection.evidence
     record = inspection.record or {}
@@ -1000,6 +1050,7 @@ def report(inspection: RunInspection, root: Path, environment: str) -> ReportVie
                 view_facts, inputs, outputs, tables, notices = normalized(
                     document, action, environment, recipe
                 )
+                tables += historical_inputs(document)
                 states = view_facts or states
                 if (
                     action == "prepare"
@@ -1038,7 +1089,7 @@ def report(inspection: RunInspection, root: Path, environment: str) -> ReportVie
                 inputs, outputs, tables, notices = conversion(source, saved)
                 diagnostics += notices
             elif operation == "pipeline" and "stages" in document:
-                tables = pipeline(document, root)
+                tables = pipeline(document, root) + historical_inputs(document)
             elif (
                 action == "validate" or "validation" in document or state in {"valid", "validated"}
             ):

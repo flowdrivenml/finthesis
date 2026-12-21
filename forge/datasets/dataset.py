@@ -209,6 +209,7 @@ class Dataset(Rows):
     output_ref: str | None = None
     target_quote: str | None = None
     manifest_sha256: str | None = None
+    specifications: tuple[dict[str, Any], ...] = ()
 
     @property
     def files(self) -> tuple[Path, ...]:
@@ -428,6 +429,11 @@ class Dataset(Rows):
             "input_datasets": manifest.get("input_datasets"),
             "source_tasks": manifest.get("source_tasks"),
             "source_inventory": manifest.get("source_inventory"),
+            **(
+                {"registry_specifications": list(self.specifications)}
+                if self.specifications
+                else {}
+            ),
         }
 
     def depth(self, **filters: Any) -> Stream:

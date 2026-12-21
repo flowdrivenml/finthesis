@@ -283,6 +283,24 @@ def _describe(ds: Dataset, groups: tuple[handoff.Group, ...], row: Row) -> Detai
     if ds.instrument_namespace == LEGACY_SAMPLE:
         row.synthetic = True
     evidence = ds.lineage()
+    for item in ds.specifications[:100]:
+        reference = item.get("reference_instrument")
+        detail.lineage.append(
+            Entry(
+                label="Specification · " + str(item["kind"]).replace("_", " "),
+                value=(
+                    f"{item['identity_key']} · evidence {item['evidence_id']} · normalized publication "
+                    f"{item['source_publication_id']} · {item['fingerprint']}"
+                    + (f" · reference {reference}" if reference else "")
+                ),
+            )
+        )
+    if len(ds.specifications) > 100:
+        detail.lineage.append(
+            Entry(
+                label="More specifications", value="Inspect complete evidence in Dataset.lineage()."
+            )
+        )
     inputs: list[RawRow] = evidence.get("input_datasets") or []
     for item in inputs[:100]:
         if item.get("dataset_id") is not None:

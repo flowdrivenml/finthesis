@@ -72,6 +72,15 @@ function Explorer({
   scope: string;
 }) {
   const { row, streams } = detail;
+  const evidence = [
+    ...new Set(
+      detail.lineage.flatMap(({ label }) =>
+        label.startsWith("Specification · ")
+          ? [label.slice("Specification · ".length)]
+          : [],
+      ),
+    ),
+  ];
   const [stream, choose] = useSaved(scope + "stream", "");
   const selected =
     streams.find((s) => s.key === stream) ??
@@ -137,6 +146,20 @@ function Explorer({
           </button>
         )}
       </div>
+      {!!evidence.length && (
+        <div className="row">
+          <span className="muted">Historical specifications</span>
+          {evidence.map((kind) => (
+            <button
+              key={kind}
+              title="Inspect specification evidence in Lineage"
+              onClick={() => view("Lineage")}
+            >
+              {kind}
+            </button>
+          ))}
+        </div>
+      )}
       {!!streams.length && (
         <div className="row">
           <label htmlFor="stream">Stream</label>

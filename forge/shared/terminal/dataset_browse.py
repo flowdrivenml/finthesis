@@ -364,6 +364,22 @@ def render_detail(
         elif request.id is not None:
             facts.insert(1, ("File ID", str(request.id)))
         summary(console, facts)
+    if specs := result.get("registry_specifications"):
+        section(console, "Historical specifications · source publications")
+        summary(
+            console,
+            [
+                (
+                    str(entry["identity_key"]),
+                    f"{entry['kind'].replace('_', ' ')} · evidence {entry['evidence_id']} · publication {entry['source_publication_id']}",
+                )
+                for entry in specs[: request.limit]
+            ],
+        )
+        if len(specs) > request.limit:
+            console.print(
+                Text(f"First {request.limit} of {len(specs)} bindings. Use --json for all.")
+            )
     if item and action == "show" and request.id is not None:
         saved, publication = file_summary(item), result["publication"]
         facts = [

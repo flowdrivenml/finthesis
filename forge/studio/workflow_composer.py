@@ -19,8 +19,10 @@ from forge.historical.merge import service as merge
 from forge.historical.merge.config import DerivedRecipe, Selection
 from forge.historical.normalization.batch import inspect_exact_archives
 from forge.historical.normalization.config import ExactArchive, ExactRecipe, NormalizationRecipe
+from forge.historical.normalization.prerequisites import prerequisites
 from forge.shared.config.toml import append_entry, dumps
-from forge.shared.database.connection import selected_registry_id
+from forge.shared.database.connection import pinned_registry, selected_registry_id
+from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
 from forge.studio import datasets, workflow_bindings
 from forge.studio import operation_recipes as recipes
@@ -48,6 +50,7 @@ class Inputs(Draft):
     remove: int | None = Field(default=None, ge=0)
     whole: bool = False
     derived: bool = False
+    resolve_specifications: bool = False
 
 
 class References(Draft):
@@ -172,7 +175,11 @@ async def normalization(
         ids.extend(int(str(item).removeprefix("local:")) for item in raw["archives"])
     if not ids:
         raise HTTPException(422, "Keep at least one archive.")
-    current, evidence = await inspect_exact_archives(context.paths, tuple(dict.fromkeys(ids)))
+    selected = tuple(dict.fromkeys(ids))
+    if body.resolve_specifications and body.keys:
+        with WorkspaceOwnership(context.paths), pinned_registry(registry):
+            await prerequisites(context.paths, context.settings.http, selected)
+    current, evidence = await inspect_exact_archives(context.paths, selected)
     if current != registry:
         raise HTTPException(409, "Refresh the registry before binding archives.")
     for item in evidence:
