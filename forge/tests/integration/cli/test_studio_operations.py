@@ -334,3 +334,30 @@ async def test_conversion_binds_managed_recipe_only(client: httpx.AsyncClient) -
     recipe = (await client.get("/workflows/convert/usd")).raise_for_status().json()
     assert created["version"] in recipe["text"]
     assert 'target_quote = "USD"' in recipe["text"]
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_scan_respects_record_limit(
+    client: httpx.AsyncClient, context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from forge.orchestration.run_diagnostics import DiagnosticPage, DiagnosticReader
+    from forge.shared.presentation.run_diagnostics import Diagnostic, EvidenceSource
+
+    item = await begin(context.paths, RunOperation.MERGE, "run", recipe="example")
+    await item.finish({"status": "failed"})
+    source = EvidenceSource(context.paths.runs_dir / "engine-stderr.log", item.id, "merge")
+    calls = 0
+
+    async def load(reader: DiagnosticReader) -> DiagnosticPage:
+        nonlocal calls
+        calls += 1
+        return DiagnosticPage(
+            (Diagnostic("info", f"part {calls} token=redact", source),), (), (), True
+        )
+
+    monkeypatch.setattr(DiagnosticReader, "load", load)
+    result = (
+        (await client.get(f"/runs/{item.id}?view=diagnostics&limit=2")).raise_for_status().json()
+    )
+    assert calls == 2 and len(result["entries"]) == 2 and result["more"]
+    assert result["entries"][1]["message"] == "part 2 token=[redacted]"

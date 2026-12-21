@@ -97,6 +97,14 @@ def router(context: ApplicationContext) -> APIRouter:
             reader = await disk(DiagnosticReader, paths, inspection, purpose=environment)
             try:
                 page = await reader.load()
+                # Replay a bounded prefix. No file handles survive navigation and a
+                # refresh always rechecks registry authority and retained evidence.
+                loaded = list(page.entries)
+                for _ in range(16):
+                    if not page.more or len(loaded) >= limit:
+                        break
+                    page = await reader.load()
+                    loaded.extend(page.entries)
                 entries = [
                     {
                         "severity": item.severity,
@@ -106,12 +114,12 @@ def router(context: ApplicationContext) -> APIRouter:
                         "line": item.line,
                         "resolution": runs.safe_text(explain(item).resolution)[:1024],
                     }
-                    for item in page.entries
+                    for item in loaded[:limit]
                 ]
                 return {
                     "entries": entries,
                     "notices": [runs.safe_text(note) for note in page.notices],
-                    "more": page.more,
+                    "more": page.more or len(loaded) > limit,
                     "stages": [asdict(s) for s in page.stages],
                 }
             finally:
