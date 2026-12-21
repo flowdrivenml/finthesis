@@ -78,7 +78,7 @@ def test_bad_names(paths: ProjectPaths, name: str) -> None:
 def test_linked_parents_and_existing_content(paths: ProjectPaths) -> None:
     outside = paths.data_root
     outside.mkdir()
-    link = paths.root / "workspace"
+    link = paths.root / "research"
     link.symlink_to(outside)
     with pytest.raises(OSError):
         projects.initialize(paths, "trial")

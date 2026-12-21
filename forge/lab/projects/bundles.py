@@ -45,7 +45,7 @@ class Preview:
 
 
 def _root(paths: ProjectPaths) -> Path:
-    return paths.root / "workspace/templates" / _CATEGORY
+    return paths.root / "research/templates/projects"
 
 
 def validate(item: Bundle) -> dict[str, bytes]:
@@ -201,10 +201,10 @@ def generate(
     inputs: dict[str, object],
     confirm: str | None = None,
 ) -> Preview:
-    projects.validate_name(name)
+    projects.validate_project_name(name)
     item = templates.resolve(inventory(paths), reference)
     params = item.descriptor.resolve(inputs)
-    directory = paths.root / "workspace/research" / name
+    directory = projects.root(paths) / name
     if any(p.name == name for p in projects.discover(paths).projects) or os.path.lexists(directory):
         raise FinThesisError("Project destination already exists.")
     provenance = dict(template=item.reference, fingerprint=item.fingerprint, parameters=params)

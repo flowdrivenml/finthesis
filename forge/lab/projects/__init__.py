@@ -99,7 +99,7 @@ def _descriptor(directory: Path, fd: int) -> tuple[Project, dict[str, Any]]:
             project = _Identity.model_validate(document.get("project"))
         except (ValueError, RecursionError) as error:
             raise FinThesisError("Invalid project.toml descriptor.") from error
-    _validate(project.name)
+    validate_project_name(project.name)
     return Project(str(project.id), project.name, directory), document
 
 
@@ -141,24 +141,30 @@ def notebooks(project: Project, *, include_python: bool = False) -> tuple[str, .
         )
 
 
-def _root(paths: ProjectPaths) -> Path:
-    return paths.root / "workspace/research"
+def validate_project_name(name: str) -> None:
+    _validate(name)
+    if name.casefold() == "templates":
+        raise FinThesisError("The templates directory is reserved for shared research templates.")
+
+
+def root(paths: ProjectPaths) -> Path:
+    return paths.root / "research"
 
 
 def discover(paths: ProjectPaths, *, limit: int | None = None) -> Inventory:
     """List direct managed children, retaining conflicts for diagnosis."""
-    root = _root(paths)
+    base = root(paths)
     projects: list[Project] = []
     issues: list[Issue] = []
     with ExitStack() as stack:
         try:
-            fd = _directory(stack, root)
+            fd = _directory(stack, base)
         except FileNotFoundError:
             return Inventory((), ())
         for name in _names(fd, limit):
-            if re.fullmatch(r"\.[0-9a-f-]{36}\.tmp", name):
+            if name.casefold() == "templates" or name.startswith("."):
                 continue
-            directory = root / name
+            directory = base / name
             try:
                 mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
                 if stat.S_ISLNK(mode):
@@ -208,13 +214,13 @@ def descriptor(project: Project) -> str:
 
 
 def initialize(paths: ProjectPaths, name: str) -> Project:
-    _validate(name)
+    validate_project_name(name)
     if any(p.name == name for p in discover(paths).projects):
         raise FinThesisError("Project name already exists.")
-    project = Project(str(uuid4()), name, _root(paths) / name)
+    project = Project(str(uuid4()), name, root(paths) / name)
     text = descriptor(project)
     with ExitStack() as stack:
-        parent = _directory(stack, _root(paths), create=True)
+        parent = _directory(stack, root(paths), create=True)
         os.mkdir(name, dir_fd=parent)
         fd = _directory(stack, project.directory)
         try:

@@ -100,7 +100,7 @@ def plain_descriptor(name: str) -> Descriptor:
 
 
 def _workspace(paths: ProjectPaths) -> Path:
-    return paths.root / "workspace/templates" / _CATEGORY
+    return paths.root / "research/templates/notebooks"
 
 
 def inventory(

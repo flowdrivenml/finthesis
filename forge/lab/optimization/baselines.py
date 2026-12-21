@@ -79,7 +79,7 @@ def create(project: Research, study: StudyDefinition) -> str:
         for directory in (
             project.experiments,
             project.experiments.parent,
-            project.paths.root / "workspace",
+            project.paths.root / "research",
         ):
             os.fsync(projects.open_directory(stack, directory))
         if not files.occupied(parent, name):

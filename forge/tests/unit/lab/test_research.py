@@ -51,7 +51,7 @@ def test_local_project(
     assert p.project == Research.discover(root=root).projects[0]
     assert p.configuration["project"]["id"] == p.project.id == identity
     assert p.market.paths == workspace
-    assert p.experiments == root / "workspace/experiments" / identity
+    assert p.experiments == root / "research/.experiments" / identity
     assert not p.experiments.parent.exists()
     moved = p.directory.rename(p.directory.with_name("relocated"))
     for cwd in (root, moved, moved / "notebooks"):

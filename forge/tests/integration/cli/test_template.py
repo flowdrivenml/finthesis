@@ -67,7 +67,7 @@ def example(paths: ProjectPaths) -> Path:
 
 def managed(paths: ProjectPaths) -> Path:
     source = example(paths)
-    directory = paths.root / "workspace/templates/research/notebooks/two"
+    directory = paths.root / "research/templates/notebooks/two"
     (directory / "files").mkdir(parents=True)
     (directory / "template.toml").write_text(DESCRIPTOR)
     source.rename(directory / "files/input.ipynb")
@@ -250,7 +250,7 @@ def test_reject_unsafe_source(paths: ProjectPaths) -> None:
     source.write_text('{"cells":[],"cells":[],"metadata":{},"nbformat":4,"nbformat_minor":5}')
     with pytest.raises(FinThesisError, match="Invalid notebook"):
         templates.create(paths, None, "duplicate", source)
-    assert not (paths.root / "workspace/templates").exists()
+    assert not (paths.root / "research/templates").exists()
 
 
 def test_reject_project_bound_setup(paths: ProjectPaths) -> None:
@@ -262,8 +262,8 @@ def test_reject_project_bound_setup(paths: ProjectPaths) -> None:
     original = source.read_bytes()
     with pytest.raises(FinThesisError, match="forge-data"):
         templates.create(paths, None, "unsafe", source)
-    assert source.read_bytes() == original and not (paths.root / "workspace/templates").exists()
-    root = paths.root / "workspace/templates/research/notebooks"
+    assert source.read_bytes() == original and not (paths.root / "research/templates").exists()
+    root = paths.root / "research/templates/notebooks"
     root.mkdir(parents=True)
     (root / "unsafe.ipynb").write_bytes(original)
     item = resolve(templates.inventory(paths, None), "unsafe")
@@ -323,7 +323,7 @@ minimum_schema = 1
 def test_import_capacity(paths: ProjectPaths) -> None:
     pytest.importorskip("nbformat")
     source = example(paths)
-    root = paths.root / "workspace/templates/research/notebooks"
+    root = paths.root / "research/templates/notebooks"
     root.mkdir(parents=True)
     for i in range(256):
         (root / f".reserved-{i}").touch()

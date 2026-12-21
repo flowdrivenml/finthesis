@@ -14,7 +14,7 @@ def test_research_notebooks(workspace: Path, monkeypatch: pytest.MonkeyPatch) ->
     create = ["research", "notebook", "liquidity"]
     assert main([*create, "legacy"]) == 0
     assert main([*create, "exploration", "--editor", "marimo"]) == 0
-    folder = workspace / "workspace/research/liquidity/notebooks"
+    folder = workspace / "research/liquidity/notebooks"
     assert (folder / "legacy.ipynb").is_file()
     native = folder / "exploration.py"
     assert native.is_file()

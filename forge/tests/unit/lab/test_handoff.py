@@ -186,7 +186,7 @@ async def test_conversion_and_templates(lab: Research) -> None:
     converted = replace(
         merged, operation="convert", registry_context=CONTEXT, output_ref=OUTPUT, target_quote="EUR"
     )
-    folder = lab.paths.root / "workspace/templates/research/notebooks/source"
+    folder = lab.paths.root / "research/templates/notebooks/source"
     (folder / "files").mkdir(parents=True)
     spec = folder / "template.toml"
     header = """schema_version=1

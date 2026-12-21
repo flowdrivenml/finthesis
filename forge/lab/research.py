@@ -161,7 +161,7 @@ class Research:
 
     @property
     def experiments(self) -> Path:
-        return self.paths.root / "workspace/experiments" / self.project.id
+        return self.paths.root / "research/.experiments" / self.project.id
 
     @classmethod
     def open(

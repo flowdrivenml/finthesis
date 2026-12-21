@@ -183,15 +183,9 @@ handoff.md
 # Local Jupyter checkpoint files
 .ipynb_checkpoints/
 
-# Keep local research outputs private after migrating tracked notebooks.
-/workspace/research/outputs/
-
-# Local Lab snapshots contain user-selected experiment artifacts.
-/workspace/experiments/*/runs/
-
-# Local optimizer storage and deployment rehearsals may contain private inputs.
-/workspace/experiments/*/studies/*/optuna/
-/workspace/deployments/
+# Private research projects, templates, studies, and legacy upgrade inputs.
+/research/
+/workspace/
 
 # Local Studio builds and managed research extension
 /forge/studio/assets/

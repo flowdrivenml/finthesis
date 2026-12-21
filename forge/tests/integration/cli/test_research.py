@@ -28,7 +28,7 @@ def test_project_commands(workspace: Path, capsys: pytest.CaptureFixture[str]) -
     assert json.loads(capsys.readouterr().out)["project"] == project
     assert main([*args, "notebook", "liquidity", "exploration"]) == 0
     path = Path(json.loads(capsys.readouterr().out)["notebook"])
-    assert path == workspace / "workspace/research/liquidity/notebooks/exploration.ipynb"
+    assert path == workspace / "research/liquidity/notebooks/exploration.ipynb"
     assert path.is_file()
     assert main([*args, "init", "liquidity"]) == 2
     output = capsys.readouterr()
@@ -42,7 +42,7 @@ def test_interactive_launch(workspace: Path, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(workspace))
     assert main(["research", "init", "liquidity"]) == 0
     assert main(["research", "notebook", "liquidity", "exploration"]) == 0
-    project = workspace / "workspace/research/liquidity"
+    project = workspace / "research/liquidity"
     item = project / "notebooks/exploration.ipynb"
     before = item.read_bytes()
     args = ["research", "open", "liquidity"]

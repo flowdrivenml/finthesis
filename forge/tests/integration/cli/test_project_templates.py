@@ -62,7 +62,10 @@ def test_import_project(workspace: Path, capsys: pytest.CaptureFixture[str]) -> 
         pytest.raises(KeyboardInterrupt),
     ):
         bundles.generate(*args, preview.preview)
-    assert list(preview.directory.parent.iterdir()) == [original.directory]
+    assert set(preview.directory.parent.iterdir()) == {
+        original.directory,
+        paths.root / "research/templates",
+    }
     source = template / "files/src/helper.py"
     source.write_text("different")
     with pytest.raises(FinThesisError, match="Stale"):
@@ -94,7 +97,7 @@ def test_refuse_project_files(workspace: Path) -> None:
     (workspace / "README.md").symlink_to(workspace / "forge/pyproject.toml")
     with pytest.raises(OSError):
         bundles.create(paths, "unsafe", workspace, ["README.md"])
-    assert not (workspace / "workspace/templates").exists()
+    assert not (workspace / "research/templates").exists()
 
 
 @pytest.mark.parametrize("stem", ["-bad", "n" * 97, "expanded"])
@@ -117,7 +120,7 @@ def test_unreadable_bundle(workspace: Path, stem: str) -> None:
     with pytest.raises(FinThesisError):
         bundles.create(paths, "invalid", project.directory, [name])
     assert source.read_bytes() == raw and bundles.inventory(paths) == before
-    assert not (workspace / "workspace/templates/research/projects/invalid").exists()
+    assert not (workspace / "research/templates/projects/invalid").exists()
     malformed = before[0].model_copy(update={"sources": {name: raw}})
     with pytest.raises(FinThesisError):
         bundles.validate(malformed)
@@ -126,7 +129,7 @@ def test_unreadable_bundle(workspace: Path, stem: str) -> None:
         pytest.raises(FinThesisError),
     ):
         bundles.generate(paths, "copy", "baseline", {})
-    assert not (workspace / "workspace/research/copy").exists()
+    assert not (workspace / "research/copy").exists()
 
 
 def test_bundle_logical_conflict_and_capacity(workspace: Path) -> None:
