@@ -271,7 +271,7 @@ An external observation at exactly the source timestamp is therefore not eligibl
 
 Internal reference eligibility additionally follows the reference-key ordering enforced by evaluation and validation. A same-timestamp internal observation can precede a later event by its key; that differs from the external cursor’s strict timestamp rule.[^external-references][^reference-validation]
 
-```mermaid
+```mermaid Reference observations advance alongside source events
 sequenceDiagram
     participant L as Source loop
     participant A as Reference alignment

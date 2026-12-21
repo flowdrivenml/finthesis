@@ -91,7 +91,7 @@ npm run verify
 npm run dev
 ```
 
-Open [the local preview](http://localhost:3000/finthesis/) while the development server runs. The production build writes the static export to `docs/out/`. See the [documentation contributor guide](https://github.com/flowdrivenml/finthesis/blob/main/docs/README.md) for navigation, diagrams, validation and publication.
+Open the local preview at `http://localhost:3000/finthesis/` while the development server runs. The production build writes the static export to `docs/out/`. See the [documentation contributor guide](https://github.com/flowdrivenml/finthesis/blob/main/docs/README.md) for navigation, diagrams, validation and publication.
 
 The commands in this handbook work without a clipboard helper. If your shell has `cpout`, use it separately for human-readable output. In Bash or Zsh, enable `set -o pipefail` before piping a check so the check's failure reaches the shell. Keep interactive commands and machine-consumed output in their original form.
 

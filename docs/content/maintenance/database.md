@@ -1,36 +1,27 @@
 # Manage database backups and restores
 
-Use the workspace registry and its retained artifacts together when preparing or exercising a recovery.
+Create a consistent SQLite copy and check that you can restore it to a new, disposable destination. Keep the corresponding raw archives, Parquet files and manifests alongside your recovery plan.
+
+> [!IMPORTANT]
+> Backup and restore support the testing registry only. The backup includes registry metadata and a configuration snapshot. Preserve the referenced market data separately.
 
 ## Back up and restore the registry
 
 ### Create a Database Backup
 
-FinThesis provides:
+Choose a new directory outside the managed configuration, raw data and dataset roots. Replace `BACKUP_DIR` with that path.
 
 ```text
 mf database backup BACKUP_DIR --testing
 ```
 
-`BACKUP_DIR` is the destination directory for the new backup.
-
-For example:
+For example, from a writable directory outside those roots, run
 
 ```bash
 mf database backup ./metadata-backup --testing
 ```
 
-This creates a backup under:
-
-```text
-./metadata-backup/
-```
-
-The destination must be a new directory.
-
-Choose a location outside FinThesis's managed configuration, raw-data, and dataset roots.
-
-Do not use an existing directory containing unrelated files.
+The command writes to `./metadata-backup/`. Keep any existing backups intact and choose another name if this path already exists.
 
 ### What files are created?
 
@@ -53,13 +44,7 @@ Forge uses SQLite’s online backup API to copy the testing registry. The copy m
 
 ### `configuration/`
 
-This contains a snapshot of the managed TOML configuration files included in the backup.
-
-It helps preserve the configuration associated with the backed-up registry state.
-
-However, restoring the database does not automatically activate these configuration files.
-
-They remain available for deliberate review.
+The snapshot preserves the managed TOML files associated with the registry. Review them before use. Restoring a registry leaves your active configuration in place.
 
 ### `manifest.json`
 
@@ -75,21 +60,11 @@ Run `mf database status --testing` and check the workspace with [Doctor](../refe
 
 ### Does backup modify the source database?
 
-The backup operation reads the registry and writes backup files to the selected destination.
-
-It does not perform a schema migration or replace the source database.
-
-However, it creates real filesystem artifacts, so the destination must be chosen carefully.
+Backup reads the source registry and writes a new set of files. It leaves the source schema and database in place.
 
 ### What happens if backup is interrupted?
 
-An interrupted backup may leave an incomplete destination directory.
-
-Do not treat that directory as a successful backup.
-
-Review the operation result and the retained files.
-
-For a clean retry, use a new destination rather than assuming an incomplete directory can safely be overwritten.
+Treat a partial directory as incomplete. Review the operation result and retained files, then use a new destination for a clean retry.
 
 ---
 
@@ -97,30 +72,7 @@ For a clean retry, use a new destination rather than assuming an incomplete dire
 
 ### Backing Up the Complete FinThesis Workspace
 
-A database backup protects the registry.
-
-However, a complete FinThesis recovery may also require its managed filesystem artifacts.
-
-This matters because the registry contains references to files that exist outside SQLite.
-
-For example:
-
-```text
-SQLite Registry
-        |
-        v
-Registered Dataset
-        |
-        v
-Filesystem Path
-        |
-        v
-Canonical Parquet File
-```
-
-If the Parquet file is missing, restoring the registry record alone does not recreate the dataset.
-
-Similarly, restoring a raw archive registration does not recreate the archive bytes.
+A SQLite record points to a file on disk. Follow a [registered publication](../concepts/data-model.mdx) from its registry entry to its primary-file records and the corresponding Parquet paths. Restoring the registry restores those references. To query the events again, restore the files at the matching paths. The same rule applies to managed raw copies.
 
 ### What should be preserved?
 

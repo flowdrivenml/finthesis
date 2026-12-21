@@ -6,12 +6,12 @@ Use `./mf-dev` to preview a task, assign work and have an independent reviewer c
 
 Start at the repository root on a POSIX system with Git, Python 3.12 or newer and Pydantic 2. The [launcher](https://github.com/flowdrivenml/finthesis/blob/main/mf-dev) uses `forge/.venv/bin/python` if executable, otherwise `python3` on `PATH`. If needed, use the [Forge development environment](setup.md#install-the-toolchains) to supply those dependencies. No model, account or provider CLI is needed for either command.
 
+<CodeTabs labels={["Preview", "JSON excerpt"]}>
+
 ```bash
 ./mf-dev --help
 ./mf-dev run --batch 14 --dry-run --config .agents/orchestrator/example.toml
 ```
-
-Find `remaining` in the JSON. This excerpt shows why the historical archived replay assignment cannot start with the [example policy](https://github.com/flowdrivenml/finthesis/blob/main/.agents/orchestrator/example.toml).
 
 ```json
 {
@@ -26,6 +26,10 @@ Find `remaining` in the JSON. This excerpt shows why the historical archived rep
   }
 }
 ```
+
+</CodeTabs>
+
+Find `remaining` in the JSON. This excerpt shows why the historical archived replay assignment cannot start with the [example policy](https://github.com/flowdrivenml/finthesis/blob/main/.agents/orchestrator/example.toml).
 
 The example configures providers and run limits but grants no write paths. Each remaining ID maps to its blockers. An empty list means the scheduler sees no blocker for that ID. Review the manifest's scope, acceptance criteria, dependencies, design sections and routes against the Markdown. The parser can miss requirements expressed in prose.
 

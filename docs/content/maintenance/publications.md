@@ -12,6 +12,9 @@ Use this reference after [inspecting the run](../workflows/inspection/runs.md) o
 | Datasets migrate-registration | Write eligible file registrations unless `--dry-run` is supplied |
 | Datasets refresh-summary | Rewrite the recorded summary for one file |
 
+> [!WARNING]
+> Review the registry, affected IDs and file paths before applying a deletion plan. A testing registry can still refer to real files.
+
 ## Recover run index metadata
 
 Legacy indexing anchors older report directories to the selected registry. It checks the supported identity and operation, matching registry UUID and environment, and valid retained start and finish timing when available. Canonical Forge run directories are outside legacy indexing. A matching existing entry is reported as indexed. A managed retained running intent without conclusive liveness evidence is left for review.

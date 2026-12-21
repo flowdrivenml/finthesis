@@ -28,7 +28,7 @@ The last command serves [the production export](http://127.0.0.1:4173/finthesis/
 1. Place a UTF-8 `.mdx` or `.md` file under `content/` with one plain `# Title`. Use `##` and `###` for the table of contents. Use relative source links such as `[Time](../concepts/time.mdx)`. Directory indexes resolve to the directory URL. The root index is the introduction at `/introduction/`. The landing page lives in `app/page.tsx`.
 2. Add the route once to `navigation.json`, without a leading slash or extension. Order determines sidebar and adjacent pages. The Archive group carries a historical notice and is excluded from search. Add old-to-new route pairs in `redirects.json` when moving material. Redirects preserve queries and hashes. Retain the equivalent destination anchors.
 3. Use Markdown for prose, fenced code, tables, footnotes and canonical references. MDX additionally supports Fumadocs components such as `<Callout type="warn" title="…">`, native `<details>` and `<Diagram name="architecture" />`. Keep essential warnings visible. Use dollar delimiters for inline mathematics and double dollars on separate lines for display equations. KaTeX renders at build time.
-4. Define ordinary directed graphs in `components/diagrams/definitions.ts`. Use node IDs and directed tuples, with an optional relationship label. A fenced block with language `flow` and the diagram key on its own line works in both formats. Use `mermaid` fences for sequences or states. Verify keyboard focus, reset, full screen and narrow layouts. Keep graph definitions consistent with source code and surrounding explanations.
+4. Define ordinary directed graphs in `components/diagrams/definitions.ts`. Give each node ID a `[role, label]` pair. Choose a view and caption, then connect nodes with `[source, target, label?, kind?]` tuples. A fenced block with language `flow` and the diagram key on its own line works in both formats. Use `mermaid` fences for sequences or states. Verify keyboard focus, reset, full screen and narrow layouts. Keep graph definitions consistent with source code and surrounding explanations.
 
 ### Stable contracts
 
@@ -39,3 +39,13 @@ Forge reads `content/reference/configuration/*.md` and `<a id="setting-…"></a>
 ## Publication
 
 The [Documentation workflow](../.github/workflows/docs.yml) publishes authorized changes from `main` through the Pages artifact and supports manual dispatch from that branch. Select **GitHub Actions** as the Pages source. The build jobs require a clean install, current generated schema and passing checks. After deployment, verify the run SHA and open the public URL. Use `DOCS_ORIGIN=https://flowdrivenml.github.io npm test` from the matching revision to exercise production. Do not edit `gh-pages` or publish generated output through Git.
+
+## Authoring technical examples
+
+The server renders code once with Shiki. Keep the language on the fence. Use `bash` for runnable commands, `syntax` for a command pattern, `output` for captured terminal text and `pycon` for Python prompts. Use inline backticks for a single path. Add optional fence metadata after the language, for example `toml title="pipeline.toml" description="Requested UTC interval" {2-3} numbers wrap`. Long examples expand in place. In MDX, wrap adjacent fences in `<CodeTabs labels={["First", "Second"]}>` and close with `</CodeTabs>`.
+
+Use `bash registry` only for supported read-only Runs and Datasets examples. Write the default command. The page selector adds the testing argument to each selected command. Check both choices with the CLI before extending the allowlist. Keep changes to persistent state outside this selector.
+
+Markdown supports GitHub alerts such as `> [!WARNING]` followed by quoted prose. MDX callouts also support `tip`, `important`, `error`, `success`, `prerequisite`, `compatibility`, `example` and `research`. For screenshots, use a Markdown image under `assets/screens/` followed by an italic caption. Identify the fixture and the next action. Check the enlarged view for private paths or identifiers.
+
+Navigation uses short labels from `lib/source.ts` where the title would repeat the group or crowd the sidebar. The introductory paragraph supplies the default sharing description. Check section search against the exported anchor when editing headings. The sitemap omits archived routes and redirects.

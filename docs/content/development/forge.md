@@ -403,7 +403,7 @@ Avoid adding a second Python implementation of normalization semantics merely to
 
 Normalization connects most of Forge’s historical components.
 
-```mermaid
+```mermaid Forge prepares a normalization job and verifies the Engine result
 sequenceDiagram
     participant CLI as CLI handler
     participant Forge as Normalization services

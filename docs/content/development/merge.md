@@ -551,7 +551,7 @@ The unified executor creates fresh sibling staging with separate logical and phy
 
 Logical references are written first. Physical materialization writes into a separate timeline. Both stages must complete their validation before publication preparation.
 
-```mermaid
+```mermaid Merge validates the timeline before publishing and synchronizing the directory
 stateDiagram-v2
     direction TB
 

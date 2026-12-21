@@ -4,6 +4,8 @@
 
 Normalization converts acquired or registered historical archives into canonical trade and order-book datasets. FinThesis resolves the registered files, applies source-format profiles, runs the Rust Engine, and verifies and registers the resulting Parquet files.
 
+[Follow one CSV trade](../../concepts/normalization.md#read-one-trade) from its four source fields to a canonical observation.
+
 | Input or result | Role |
 | --- | --- |
 | Raw archive | Preserves the original bytes selected through acquisition or external registration. |

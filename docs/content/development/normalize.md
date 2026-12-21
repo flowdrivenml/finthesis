@@ -688,7 +688,7 @@ Do not assume that every successful normalization run writes the same manifest v
 
 ### Publication boundary
 
-```mermaid
+```mermaid Normalization can fail before or after a publication becomes visible
 stateDiagram-v2
     state "Fresh staging directory" as Staging
     state "Validated publication artifacts" as Validated

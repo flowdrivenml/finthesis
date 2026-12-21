@@ -2,6 +2,23 @@
 
 Normalization turns source-shaped records into canonical trade and depth streams. Its inputs are selected registered raw copies and members, an applicable source profile, instrument specifications, and the prepared job's runtime and ordering evidence.
 
+## Read one trade
+
+The [synthetic AAPL recording](../examples/catalogue/synthetic-trades.csv) contains one headerless row. Its [trade profile](../examples/catalogue/example_exchange.equity.equity.trades.toml) assigns a meaning to each position.
+
+```csv title="synthetic-trades.csv"
+1730125800000000000,233.62,10,B
+```
+
+| Source field | Interpretation | Canonical value |
+| --- | --- | --- |
+| 1 · timestamp | Unix nanoseconds | `event_timestamp_ns = 1730125800000000000` |
+| 2 · price | Exact decimal | `price = 233.62` |
+| 3 · size | Base quantity in shares | `quantity_base = 10` |
+| 4 · side | Map the aggressor code `B` | `side = "buy"` |
+
+These are selected fields. The [complete example](../examples/catalogue/index.md) also declares the venue and instrument, which the CSV row alone cannot identify.
+
 ## From records to canonical observations
 
 1. **Resolve interpretation.** Bind each task to the physical input, profile, instrument namespace and applicable specification. A provider product or family can require multiple concrete streams.

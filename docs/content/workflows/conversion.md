@@ -4,6 +4,9 @@ Use Conversion to value historical trades and order-book changes in a target quo
 
 ## Before you start
 
+> [!IMPORTANT]
+> Publishing a converted output currently requires Linux for the [atomic directory rename](../development/convert.md). The Bybit Quick Start ends at Merge in the default registry. This separate walkthrough requires a merge in the testing registry.
+
 Set up a [workspace and registry](../getting-started/installation.md) and install the managed converter with `mf engine build convert`. Use the same registry for discovery, preparation, execution, and inspection. This walkthrough uses testing and an existing verified Bybit BTCUSDT perpetual, linear, combined trades-and-depth merge. If you need that upstream output, follow [Merge normalized data](merge.md).
 
 ## 1. Choose a source publication

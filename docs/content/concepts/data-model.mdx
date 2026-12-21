@@ -1,6 +1,8 @@
 # The historical data model
 
-FinThesis records both physical data and the relationships needed to interpret it. A source object can have a verified local copy, a processing job can read several inputs, and a publication can contain many primary files. Registry records connect published files to their identities and evidence.
+Market events live in Parquet files. SQLite records which normalized and merged publications are registered and which primary files belong to each one. An Engine job can read several inputs, and a publication can contain many files. Select an object to trace those relationships.
+
+<Diagram name="publication" />
 
 ## From a provider to managed raw bytes
 
@@ -28,8 +30,6 @@ Discovering a Bybit BTCUSDT archive establishes that the provider offered an obj
 | Resolved instrument and specification | Namespace-qualified identity and the applicable economic evidence used to interpret records, including quantity units or contract value where required. |
 
 ## From canonical data to a registered output
-
-<Diagram name="publication" />
 
 | Object | What it represents |
 | --- | --- |

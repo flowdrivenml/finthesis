@@ -1,6 +1,14 @@
-# Interactive Forge workspace
+<a id="interactive-forge-workspace"></a>
 
-```text
+# Forge workspace commands
+
+```bash
+mf tui
+```
+
+Use the testing registry only when you intend to inspect or change that separate environment.
+
+```bash
 mf tui --testing
 ```
 

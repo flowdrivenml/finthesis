@@ -19,6 +19,11 @@ The historical pipeline runs Acquisition, Normalization, and Merge with an optio
 
 The historical Engine is also called Lab. Its public Rust imports and Cargo feature retain the name `historical`. Canonical financial definitions remain in `engine/src/shared/`. See the [archived verification notes](archive-testing.md) for historical execution experiments.
 
+<Callout type="compatibility" title="Registry and file access">
+  The Python reader can open a committed directory without a registry.
+  To inspect registration or recover a run, select the SQLite registry that recorded the operation.
+</Callout>
+
 ## Stage window boundary
 
 <Diagram name="windows" />
@@ -56,7 +61,7 @@ For Bybit BTC perpetual data, acquisition locates files for the venue, instrumen
 
 ## Publication state
 
-```mermaid
+```mermaid Engine commit precedes verification and registration in Forge
 stateDiagram-v2
     [*] --> Staged: write output
     Staged --> Failed: checks fail
