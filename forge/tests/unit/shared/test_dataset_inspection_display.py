@@ -1,16 +1,20 @@
 """Terminal contract tests for file inspection without processing or a database."""
 
+import argparse
 import json
 from decimal import Decimal
 from io import StringIO
-from types import SimpleNamespace
+from pathlib import Path
 
 import pytest
 
 from forge.cli.commands import datasets
-from forge.datasets.query import preview_columns
+from forge.datasets.query import DatasetRequest, preview_columns
+from forge.shared.config.models import AppSettings
+from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.console import create_console
-from forge.shared.terminal.datasets import render_inspection
+from forge.shared.terminal.datasets import Row, render_inspection
+from forge.startup.context import ApplicationContext
 
 START = 1793059200123456789
 LONG = "BTC-" + "X" * 110
@@ -26,7 +30,7 @@ MEMBER = {
 
 
 @pytest.fixture
-def file():
+def file() -> Row:
     return {
         "id": 715,
         "data_type": "trade",
@@ -49,7 +53,7 @@ def file():
 
 
 @pytest.mark.parametrize("width", [80, 100, 120, 160])
-def test_search_and_details_preserve_membership_and_timestamps(width, file):
+def test_search_and_details_preserve_membership_and_timestamps(width: int, file: Row) -> None:
     output = StringIO()
     console = create_console(stream=output)
     console.width = width
@@ -80,8 +84,8 @@ def test_search_and_details_preserve_membership_and_timestamps(width, file):
     assert "/private/" not in text and file["file_sha256"] not in text and "…" not in text
 
 
-def test_scoped_lineage(file):
-    result = {
+def test_scoped_lineage(file: Row) -> None:
+    result: Row = {
         "file": file,
         "counts": {"raw": 3, "datasets": 0},
         "limit": 1,
@@ -119,7 +123,7 @@ def test_scoped_lineage(file):
         ("l2", "order_count", 2, "ORDERS"),
     ],
 )
-def test_schema_and_preview(file, kind, field, value, label):
+def test_schema_and_preview(file: Row, kind: str, field: str, value: str | int, label: str) -> None:
     file["data_type"] = kind
     cols = ["event_timestamp_ns", "side", "price", "quantity_base", "trade_id", "order_count"]
     projection = preview_columns(file, cols)
@@ -137,7 +141,7 @@ def test_schema_and_preview(file, kind, field, value, label):
         },
     )
     assert "decimal256(76, 28)" in output.getvalue()
-    result = {
+    result: Row = {
         "id": 715,
         "file": file,
         "rows": [
@@ -161,19 +165,24 @@ def test_schema_and_preview(file, kind, field, value, label):
     assert "price" in output.getvalue() and label not in output.getvalue()
 
 
-def test_json_bypasses_the_renderer(monkeypatch, capsys):
-    expected = {"id": 715, "rows": [{"event_timestamp_ns": START, "price": Decimal("12.300")}]}
+def test_json_bypasses_the_renderer(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    expected: Row = {"id": 715, "rows": [{"event_timestamp_ns": START, "price": Decimal("12.300")}]}
 
-    async def browse(*_, detailed):
+    async def browse(_paths: ProjectPaths, _args: DatasetRequest, *, detailed: bool) -> Row:
         return expected
 
     monkeypatch.setattr(datasets, "browse", browse)
-    assert (
-        datasets.run(
-            SimpleNamespace(as_json=True, dataset_action="head"), SimpleNamespace(paths=None)
-        )
-        == 0
+    context = ApplicationContext(
+        paths=ProjectPaths(tmp_path, tmp_path / "data"),
+        console=create_console(),
+        error_console=create_console(stderr=True),
+        settings=AppSettings(),
+        settings_file=None,
+        testing=True,
     )
+    assert datasets.run(argparse.Namespace(as_json=True, dataset_action="head"), context) == 0
     raw = capsys.readouterr().out
     assert "\x1b" not in raw
     assert json.loads(raw) == {
@@ -182,9 +191,9 @@ def test_json_bypasses_the_renderer(monkeypatch, capsys):
     }
 
 
-def test_inspection_uses_the_interactive_theme(file, monkeypatch):
+def test_inspection_uses_the_interactive_theme(file: Row, monkeypatch: pytest.MonkeyPatch) -> None:
     class Terminal(StringIO):
-        def isatty(self):
+        def isatty(self) -> bool:
             return True
 
     monkeypatch.delenv("NO_COLOR", raising=False)
