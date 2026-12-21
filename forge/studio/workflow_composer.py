@@ -47,6 +47,7 @@ class Inputs(Draft):
     append: bool = False
     remove: int | None = Field(default=None, ge=0)
     whole: bool = False
+    derived: bool = False
 
 
 class References(Draft):
@@ -139,6 +140,8 @@ def derive(context: ApplicationContext, body: Saved) -> dict[str, str]:
         return draft("normalize", source)
     if body.family != "normalize":
         raise HTTPException(422, "Select an acquisition or normalization recipe.")
+    if "requests" not in tomllib.loads(source):
+        raise HTTPException(422, "For an exact preparation choose registered normalized inputs.")
     recipe = NormalizationRecipe.model_validate(tomllib.loads(source))
     derived = DerivedRecipe(
         version=1, interval=recipe.interval, selection=Selection(source=body.name)
@@ -194,6 +197,26 @@ async def normalization(
         }
     )
     return draft("normalize", dumps(recipe.model_dump(mode="json", exclude_none=True)))
+
+
+async def approvals(
+    context: ApplicationContext, body: Inputs, registry: str, original: dict[str, Any]
+) -> dict[str, str]:
+    """Restrict discovery without changing the upstream recipe or its interval."""
+    if body.append or body.whole or body.remove is not None or "selection" not in original:
+        raise HTTPException(422, "Choose a source-derived merge recipe.")
+    doc: Any = tomlkit.parse(body.text)
+    selected: list[int] = []
+    for key in body.keys:
+        row, _, current = await datasets.lookup(context, key)
+        if row.stage != "Normalized" or current != registry or not row.publication:
+            raise HTTPException(409, "Choose current normalized publications.")
+        selected.append(int(row.publication))
+    if selected:
+        doc["selection"]["publication_ids"] = list(dict.fromkeys(selected))
+    else:
+        doc["selection"].pop("publication_ids", None)
+    return draft("merge", tomlkit.dumps(doc))
 
 
 async def merging(
@@ -289,11 +312,16 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @routes.post("/inputs")
     async def inputs(body: Inputs) -> dict[str, str]:
-        if body.family not in ("normalize", "merge") or (not body.keys and body.remove is None):
+        derived = body.derived and body.family == "merge"
+        if body.family not in ("normalize", "merge") or (
+            not derived and not body.keys and body.remove is None
+        ):
             raise HTTPException(422, "Choose raw or normalized inputs.")
         registry = await selected_registry_id(context.paths.root)
         await disk(recipes.validate_edit, body.family, body.text)
         original = tomllib.loads(body.text)
+        if derived:
+            return await approvals(context, body, registry, original)
         method = normalization if body.family == "normalize" else merging
         return await method(context, body, registry, original)
 

@@ -14,8 +14,10 @@ from pydantic import Field
 from forge.datasets.query import DatasetRequest, browse
 from forge.historical.archives.storage.files import disk
 from forge.historical.authoring import recipe_writer, replace_reviewed
+from forge.historical.conversion.discovery import discover
 from forge.historical.conversion.evidence import inspect_publication_source
-from forge.historical.conversion.registry import require_external_reference_mode
+from forge.historical.conversion.planning import references
+from forge.historical.conversion.recipes import PublicationSource, Recipe
 from forge.historical.imports.models import ImportConfig, freeze_inputs
 from forge.historical.registration import models as registration
 from forge.historical.registration import service
@@ -35,6 +37,7 @@ class Rebind(Saved):
     folder: str = "inbox"
     group: int = Field(default=0, ge=0)
     append: bool = False
+    replace_interval: bool = False
     digest: imports.Digest | None = None
 
 
@@ -49,6 +52,27 @@ async def publication(context: ApplicationContext, key: str) -> int:
     return int(row.publication)
 
 
+async def check_external(context: ApplicationContext, data: dict[str, Any]) -> None:
+    recipe = Recipe.model_validate(data)
+    if not isinstance(recipe.source, PublicationSource):
+        return
+    try:
+        found = await discover(context.paths, recipe, recipe.source)
+        if found["blockers"] or not found["sources"]:
+            raise HTTPException(
+                422, "Resolve the source publication blockers before changing references."
+            )
+        if recipe.selection_policy(recipe.version).mode == "manual":
+            references(
+                found["sources"][0], found["external_reference"], recipe.reference_stream_ids
+            )
+    except FinThesisError as exc:
+        raise HTTPException(
+            422,
+            "Choose a distinct trade-only publication with eligible observed streams in the source instrument namespace.",
+        ) from exc
+
+
 async def check_reference(
     context: ApplicationContext, text: str, key: str, external: str | None, streams: list[str]
 ) -> None:
@@ -61,17 +85,17 @@ async def check_reference(
         if int(external) != identity or identity == original:
             raise HTTPException(409, "The external publication changed.")
         if original:
-            if source.get("registry_id") != await selected_registry_id(context.paths.root):
-                raise HTTPException(409, "This conversion source belongs to a different registry.")
-            info = await browse(context.paths, DatasetRequest("show", publication_id=original))
-            require_external_reference_mode(str(info["publication"]["data_type"]))
+            await check_external(context, data)
+            return
     elif original != identity:
         raise HTTPException(409, "Review the reference publication again.")
     available = await browse(context.paths, DatasetRequest("streams", publication_id=identity))
+    if external and available["file"].get("data_type") not in {"trade", "trades"}:
+        raise HTTPException(409, "External references require a trade-only publication.")
     choices = {
         item["stream_id"]
         for item in available["streams"]
-        if item.get("kind") in {"trade", "trades"}
+        if item.get("kind") in {"trade", "trades"} and isinstance(item.get("stream_id"), str)
     }
     if not choices or not set(streams) <= choices:
         raise HTTPException(409, "Select eligible trade streams from this publication.")
@@ -89,6 +113,10 @@ async def convert(
         raise HTTPException(409, "Choose a publication-bound conversion in the original registry.")
     if str(identity) == str(doc["source"].get("registry_publication_id")):
         raise HTTPException(409, "The recipe already uses this publication.")
+    if not body.replace_interval and doc["interval"].unwrap() != binding.interval.model_dump():
+        raise HTTPException(
+            409, "The committed interval differs. Review whether to replace it too."
+        )
     # Publication conversion always covers the complete committed interval.
     # Reference streams may belong to the old publication; validate before saving.
     doc["source"] = binding.model_dump(mode="json")
@@ -96,8 +124,7 @@ async def convert(
     if reference := doc.get("reference_publication_id"):
         if identity == reference:
             raise HTTPException(422, "Clear the external reference before selecting it as source.")
-        info = await browse(context.paths, DatasetRequest("show", publication_id=identity))
-        require_external_reference_mode(str(info["publication"]["data_type"]))
+        await check_external(context, doc.unwrap())
     elif doc.get("reference_stream_ids"):
         await check_reference(
             context, tomlkit.dumps(doc), body.keys[0], None, list(doc["reference_stream_ids"])
