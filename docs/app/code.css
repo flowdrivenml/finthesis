@@ -1,0 +1,180 @@
+figure.example {
+  --shiki-foreground: var(--heading);
+  --shiki-token-constant: var(--orange);
+  --shiki-token-comment: var(--quiet);
+  --shiki-token-keyword: var(--lavender);
+  --shiki-token-function: var(--cyan);
+  --shiki-token-parameter: var(--blue);
+  --shiki-token-link: var(--blue);
+  --shiki-token-string: var(--mint);
+  --shiki-token-string-expression: var(--mint);
+  --shiki-token-punctuation: var(--ink);
+  --shiki-token-inserted: var(--mint);
+  --shiki-token-deleted: var(--coral);
+  --shiki-token-changed: var(--gold);
+  --placeholder: color-mix(in srgb, var(--orange) 76%, var(--heading));
+  background: var(--code-bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin: 1.1em 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--shiki-foreground);
+  font: 0.9rem/1.5 var(--font-sans);
+}
+.example figcaption,
+.code-tools,
+.example button,
+.example fieldset,
+.example label {
+  display: flex;
+  align-items: center;
+}
+.example figcaption {
+  background: color-mix(in srgb, var(--code-bg), var(--ink) 4%);
+  border-bottom: 1px solid var(--line);
+  color: var(--quiet);
+  flex-wrap: wrap;
+  padding: 5px 10px 5px 18px;
+  gap: 3px 14px;
+}
+.example figcaption strong {
+  font: 600 0.75rem/1.8 var(--font-mono);
+  color: var(--cyan);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+.example .filename {
+  font: 0.82rem var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.code-description {
+  flex-basis: 100%;
+  padding-bottom: 5px;
+}
+.code-tools {
+  margin-left: auto;
+  gap: 6px;
+}
+.example button,
+.example label {
+  min-height: 32px;
+  padding: 4px 7px;
+  gap: 6px;
+  color: var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: 550;
+}
+.example button:hover,
+.example button[aria-pressed="true"],
+.example label:has(:checked) {
+  color: var(--gold);
+  background: var(--surface);
+}
+.example fieldset {
+  margin: 0;
+  padding: 0;
+  gap: 2px;
+  min-width: 0;
+}
+.example input {
+  accent-color: var(--gold);
+}
+.example pre {
+  overflow: auto;
+  margin: 0;
+  padding: 15px 19px;
+  font: 0.9rem/1.7 var(--font-mono);
+  color: inherit;
+  background: none;
+  white-space: pre;
+  overflow-wrap: normal;
+  tab-size: 4;
+}
+.example pre:focus-visible {
+  outline-offset: -3px;
+}
+.example pre[data-short="true"] {
+  max-height: 23rem;
+}
+.example pre[data-wrap="true"] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.example pre code {
+  font: inherit;
+  color: inherit;
+  white-space: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  counter-reset: row;
+}
+.example code[data-numbers="true"] .line::before {
+  counter-increment: row;
+  content: counter(row);
+  color: var(--quiet);
+  display: inline-block;
+  width: 3.5ch;
+  margin-right: 1.5ch;
+  text-align: right;
+  user-select: none;
+}
+.example .line[data-highlight="true"] {
+  background: color-mix(in srgb, var(--blue) 17%, transparent);
+}
+.example .line[data-change="+"] {
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
+}
+.example .line[data-change="-"] {
+  background: color-mix(in srgb, var(--coral) 12%, transparent);
+}
+.example .expand {
+  width: 100%;
+  justify-content: center;
+  border-top: 1px solid var(--line);
+  font-size: 0.95rem;
+  color: var(--cyan);
+}
+.prose .technical-note {
+  background: color-mix(in srgb, var(--callout-color) 6%, var(--paper));
+  border-color: color-mix(in srgb, var(--callout-color) 40%, var(--paper));
+  font-size: 1rem;
+  line-height: 1.55;
+  border-radius: 6px;
+}
+.technical-note > div:last-child > p:first-child {
+  color: var(--callout-color);
+  font-weight: 650;
+}
+.technical-note > div:last-child > div {
+  color: var(--ink);
+}
+.file-ref {
+  margin: 1em 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .example pre {
+    padding: 13px;
+    font-size: 0.86rem;
+  }
+  .example figcaption {
+    padding: 5px 8px;
+    gap: 2px 6px;
+  }
+  .example fieldset {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+.code-tabs [role="tabpanel"] {
+  padding: 0;
+}
+.code-tabs [role="tabpanel"] > figure.example {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+}

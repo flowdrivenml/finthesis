@@ -15,6 +15,9 @@ import Link from "next/link";
 import { resolveLink } from "@/lib/source";
 import { diagrams } from "./diagrams/definitions";
 import { Graph } from "./diagrams/graph";
+import { Example } from "./example";
+import { Callout } from "./callout";
+import { CodeTabs, RegistryScope } from "./code-controls";
 import { Specialized } from "./diagrams/specialized";
 
 function Diagram({ name }: { name: string }) {
@@ -24,11 +27,25 @@ function Diagram({ name }: { name: string }) {
 
 function Pre({ children }: { children?: ReactNode }) {
   const child = Children.toArray(children)[0];
-  if (isValidElement<{ className?: string; children: string }>(child)) {
+  if (
+    isValidElement<{
+      className?: string;
+      children: string;
+      "data-meta"?: string;
+    }>(child)
+  ) {
     const { className, children: text } = child.props;
     if (className === "language-flow") return <Diagram name={text.trim()} />;
     if (className === "language-mermaid")
       return <Specialized definition={text} />;
+    if (typeof text === "string")
+      return (
+        <Example
+          language={className?.replace(/^language-/, "") ?? "text"}
+          source={text.replace(/\n$/, "")}
+          meta={child.props["data-meta"]}
+        />
+      );
   }
   return <defaults.pre>{children}</defaults.pre>;
 }
@@ -63,6 +80,8 @@ export async function renderPage(file: string) {
         return index + ids.length;
       });
       visit(tree, "element", (node) => {
+        if (node.tagName === "code" && node.data?.meta)
+          node.properties["data-meta"] = String(node.data.meta);
         if (!/^h[1-6]$/.test(node.tagName) || node.properties.id) return;
         const title = toString(node);
         const stem = title
@@ -93,6 +112,8 @@ export async function renderPage(file: string) {
   const components: MDXComponents = {
     ...defaults,
     Diagram,
+    CodeTabs,
+    Callout,
     pre: Pre,
     img: ({ src, ...props }) => (
       <img {...props} src={resolveLink(file, String(src))} />
@@ -106,5 +127,12 @@ export async function renderPage(file: string) {
       return <a {...props} href={href} />;
     },
   };
-  return { toc, body: <Content components={components} /> };
+  return {
+    toc,
+    body: (
+      <RegistryScope key={file}>
+        <Content components={components} />
+      </RegistryScope>
+    ),
+  };
 }
