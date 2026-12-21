@@ -229,3 +229,108 @@ async def test_form_comments_and_exact_values(client: httpx.AsyncClient) -> None
         json={"text": TEMPLATES["merge"], "changes": {"start_ns": "1727683200000000001"}},
     )
     assert "start_ns = 1727683200000000001" in merge.raise_for_status().json()["text"]
+
+
+@pytest.mark.asyncio
+async def test_missing_merge_inputs_preserve_evidence(client: httpx.AsyncClient) -> None:
+    created = (
+        (
+            await client.post(
+                "/workflows/merge/example/save", json={"text": TEMPLATES["merge"], "version": ""}
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    token = (
+        (
+            await client.post(
+                "/workflows/review",
+                json={
+                    "family": "merge",
+                    "reference": "example",
+                    "version": created["version"],
+                    "action": "prepare",
+                },
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    started = (
+        (await client.post("/workflows/confirm", json={"review": token["review"]}))
+        .raise_for_status()
+        .json()
+    )
+    result = await settled(client, started["id"])
+    assert result["state"] in {"blocked", "failed"}, result
+    run = result["run_id"]
+    assert run.startswith("merge-")
+    detail = (await client.get("/runs/" + run)).raise_for_status().json()
+    assert detail["run"]["action"] == "Prepare"
+    assert detail["attempts"]["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_registration_review_pins_a_single_retained_intent(
+    client: httpx.AsyncClient, context: ApplicationContext
+) -> None:
+    item = await begin(context.paths, RunOperation.MERGE, "run", recipe="example")
+    identity = "merge-execute-123"
+    await item.finish(
+        {
+            "status": "complete",
+            "execution": "complete",
+            "verification": "verified",
+            "registration": "pending",
+            "execution_id": identity,
+        }
+    )
+    target = context.paths.runs_dir / identity / "execution-intent.json"
+    target.parent.mkdir(parents=True)
+    target.write_text("{}")
+    token = (
+        (
+            await client.post(
+                "/workflows/review",
+                json={"family": "merge", "reference": item.id, "action": "register"},
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    target.write_text('{"changed":true}')
+    assert (
+        await client.post("/workflows/confirm", json={"review": token["review"]})
+    ).status_code == 409
+    assert (await client.get("/operations")).json()["operations"] == []
+
+
+@pytest.mark.asyncio
+async def test_conversion_binds_managed_recipe_only(client: httpx.AsyncClient) -> None:
+    created = (
+        (
+            await client.post(
+                "/workflows/merge/example/save", json={"text": TEMPLATES["merge"], "version": ""}
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    body = {
+        "name": "usd",
+        "kind": "merge",
+        "reference": "example",
+        "version": created["version"],
+        "target": "USD",
+    }
+    endpoint = "/workflows/convert/create"
+    assert (
+        await client.post(endpoint, json={**body, "reference": "../example"})
+    ).status_code == 422
+    assert (await client.post(endpoint, json={**body, "version": "0" * 64})).status_code == 409
+    assert (await client.post(endpoint, json=body)).raise_for_status().json() == {"name": "usd"}
+    assert (await client.post(endpoint, json=body)).status_code == 409
+    recipe = (await client.get("/workflows/convert/usd")).raise_for_status().json()
+    assert created["version"] in recipe["text"]
+    assert 'target_quote = "USD"' in recipe["text"]
