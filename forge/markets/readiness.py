@@ -6,9 +6,11 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
+from forge.historical.metadata.scope import EnrichmentScope
 from forge.historical.metadata.service import enrich_registry
 from forge.markets.capabilities import COLLECTION_VERSION, SCOPES, resolve_scopes
 from forge.markets.models import Exchange, Market
+from forge.markets.prerequisites import ensure_catalogue as ensure_catalogue
 from forge.markets.progress import ProgressCallback
 from forge.markets.ranking.workflow import reason
 from forge.markets.service import collect
@@ -33,7 +35,9 @@ class ScopeStatus:
     statistics_error: str | None
 
 
-async def _status(c: AsyncConnection[TupleRow]) -> tuple[ScopeStatus, ...]:
+async def _status(
+    c: AsyncConnection[TupleRow], requested: tuple[tuple[Exchange, Market], ...] = SCOPES
+) -> tuple[ScopeStatus, ...]:
     # Only complete scope-wide certifications count. A newer failed refresh
     # should remain visible without discarding the previous successful timestamp.
     cursor = await c.execute(
@@ -53,6 +57,7 @@ async def _status(c: AsyncConnection[TupleRow]) -> tuple[ScopeStatus, ...]:
                    overall IN ('complete','partial','cancelled') AND
                      j.value->>'status'='complete' certified
             FROM attempts, json_each(source_outcomes) j
+            WHERE (j.value->>'exchange',j.value->>'market') IN (SELECT value->>0,value->>1 FROM json_each(?))
         ), recent AS (
             SELECT *,row_number() OVER (PARTITION BY kind,venue,market ORDER BY batch DESC) n,
                    max(batch) FILTER (WHERE certified) OVER (PARTITION BY kind,venue,market) last_ok
@@ -68,7 +73,7 @@ async def _status(c: AsyncConnection[TupleRow]) -> tuple[ScopeStatus, ...]:
             ) END
         FROM recent WHERE n=1 OR batch=last_ok
         """,
-        (COLLECTION_VERSION, COLLECTION_VERSION),
+        (COLLECTION_VERSION, COLLECTION_VERSION, requested),
     )
     latest: dict[tuple[str, str, str], tuple[str, str | None]] = {}
     successful: dict[tuple[str, str, str], tuple[datetime, int]] = {}
@@ -97,7 +102,7 @@ async def _status(c: AsyncConnection[TupleRow]) -> tuple[ScopeStatus, ...]:
 
     result: list[ScopeStatus] = []
     now = datetime.now(UTC)
-    for exchange, market in SCOPES:
+    for exchange, market in requested:
         key = ("metadata", exchange, market)
         stats = ("statistics", exchange, market)
         state, error = latest.get(key, ("missing", None))
@@ -143,6 +148,7 @@ async def ensure_metadata(
     exchanges: list[Exchange] | None = None,
     markets: list[Market] | None = None,
     paths: ProjectPaths | None = None,
+    symbols: tuple[str, ...] = (),
     force: bool = False,
     stage: Callable[[str], None] | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
@@ -156,7 +162,7 @@ async def ensure_metadata(
     requested = resolve_scopes(exchanges, markets)
     async with database_connection(dsn) as c:
         identity = await registry_id(c)
-        statuses = () if force else await _status(c)
+        statuses = () if force else await _status(c, requested)
     fresh: frozenset[tuple[Exchange, Market]] = frozenset(
         (s.exchange, s.market)
         for s in statuses
@@ -177,7 +183,9 @@ async def ensure_metadata(
             if stage:
                 stage("Historical metadata")
             try:
-                enrichment = await enrich_registry(dsn, paths)
+                enrichment = await enrich_registry(
+                    dsn, paths, scope=EnrichmentScope(markets=requested, symbols=symbols)
+                )
             except Exception as error:
                 enrichment = {"status": "failed", "error": reason(error)}
             result["historical_metadata"] = enrichment

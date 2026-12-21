@@ -18,6 +18,8 @@ def discover(
     reference: dict[str, Any],
     family_id: int,
     operation: Path,
+    profile_root: Path | None = None,
+    executable: Path | None = None,
 ) -> dict[str, Any]:
     path = contained(paths.raw_dir, row["relative_path"])
     before = path.stat()
@@ -89,7 +91,14 @@ def discover(
     }
     write_job(source, batch)
     result = supervised(
-        [str(resolve(paths)), "--resolve-batch", str(source), "--project-root", str(paths.root)],
+        [
+            str(executable or resolve(paths)),
+            "--resolve-batch",
+            str(source),
+            "--project-root",
+            str(paths.root),
+            *(["--profiles-root", str(profile_root)] if profile_root is not None else []),
+        ],
         cwd=paths.root,
         timeout=180,
     )

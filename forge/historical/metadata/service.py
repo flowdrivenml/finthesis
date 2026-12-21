@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -23,177 +23,103 @@ from forge.historical.metadata.policy import (
     select_evidence,
     valid_spec,
 )
+from forge.historical.metadata.repository import (
+    bulk,
+    ensure_authority,
+    ensure_families,
+    load_evidence,
+    serial,
+)
+from forge.historical.metadata.repository import covers as covers
+from forge.historical.metadata.scope import EnrichmentScope, Record, archives, records, request
+from forge.historical.metadata.scope import catalogue as selected_catalogue
+from forge.historical.metadata.scope import references as dependencies
 from forge.historical.normalization.service import write_job
 from forge.historical.profiles.service import validate_catalogue
 from forge.shared.database.connection import database_connection, database_purpose
-from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
+from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
-from forge.storage.models import StorageFilters
-from forge.storage.registry import parameters, scan
-
-CATALOGUE = """SELECT i.*,e.code AS exchange,s.quantity_type,s.contract_value,s.contract_value_asset,
- s.tick_size,s.qty_step,s.min_qty,s.max_qty,s.min_notional,s.fetched_at AS observed_at,
- raw.id AS api_id,raw.raw_json AS raw,raw.id AS observation_order
- FROM catalog_instruments i JOIN catalog_exchanges e ON e.id=i.exchange_id
- LEFT JOIN catalog_instrument_specs s ON s.instrument_id=i.id
- LEFT JOIN catalog_instrument_api_raw raw ON raw.id=(SELECT id FROM catalog_instrument_api_raw WHERE instrument_id=i.id ORDER BY fetched_at DESC,id DESC LIMIT 1) ORDER BY i.id"""
-
-
-def serial(value: Any) -> Any:
-    return json.loads(json.dumps(value, default=str, allow_nan=False))
-
-
-async def records(c: AsyncConnection[TupleRow], query: str, args: Any = ()) -> list[dict[str, Any]]:
-    from typing import LiteralString, cast
-
-    async with c.cursor(row_factory=dict_row) as cursor:
-        await cursor.execute(cast(LiteralString, query), args)
-        result: list[dict[str, Any]] = []
-        while page := await cursor.fetchmany(500):
-            result.extend(page)
-            if len(result) > 200000:
-                raise FinThesisError(
-                    "Historical metadata inventory exceeds 200000 records; narrow the supported catalogue."
-                )
-        return result
-
-
-async def bulk(c: AsyncConnection[TupleRow], statement: str, rows: list[dict[str, Any]]) -> None:
-    from typing import LiteralString, cast
-
-    for offset in range(0, len(rows), 500):
-        async with c.transaction():
-            await c.execute(
-                cast(LiteralString, statement), (json_text(serial(rows[offset : offset + 500])),)
-            )
-
-
-async def ensure_authority(
-    c: AsyncConnection[TupleRow], rows: list[dict[str, Any]]
-) -> dict[str, int]:
-    values: list[dict[str, Any]] = [
-        {
-            "namespace": NAMESPACE,
-            "identity_key": identity_key(row),
-            "definition": {
-                key: row[key]
-                for key in ("exchange", "instrument_type", "market_category", "symbol")
-            },
-        }
-        for row in rows
-    ]
-    await bulk(
-        c,
-        """INSERT INTO historical_instrument_authority(namespace,identity_key,definition)
-      SELECT value->>'namespace',value->>'identity_key',value->>'definition' FROM json_each(?) WHERE true
-      ON CONFLICT(namespace,identity_key) DO NOTHING""",
-        values,
-    )
-    found = await records(
-        c,
-        "SELECT instrument_id,identity_key,definition FROM historical_instrument_authority WHERE namespace=?",
-        (NAMESPACE,),
-    )
-    expected = {value["identity_key"]: value["definition"] for value in values}
-    for row in found:
-        if row["identity_key"] in expected and any(
-            row["definition"].get(k) != v for k, v in expected[row["identity_key"]].items()
-        ):
-            raise FinThesisError(
-                f"Canonical authority definition conflicts with identity {row['identity_key']}."
-            )
-    return {row["identity_key"]: row["instrument_id"] for row in found}
-
-
-def covers(row: dict[str, Any], start: datetime | None, end: datetime | None) -> bool:
-    d = row["definition"]
-    inferred = row.get("evidence_kind") in {"catalogue_inferred", "reference_contract_inferred"}
-    a = d.get("assumed_applicable_from") if inferred else d.get("valid_from")
-    b = d.get("assumed_applicable_to") if inferred else d.get("valid_to")
-    if (
-        (not inferred and (a is None or b is None))
-        or (start is not None and a is None)
-        or (end is not None and b is None)
-    ):
-        return False
-    return (
-        a is None or start is None or datetime.fromisoformat(a.replace("Z", "+00:00")) <= start
-    ) and (b is None or end is None or datetime.fromisoformat(b.replace("Z", "+00:00")) >= end)
-
-
-async def load_evidence(c: AsyncConnection[TupleRow]) -> dict[int, list[dict[str, Any]]]:
-    result: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    for row in await records(
-        c,
-        "SELECT * FROM historical_specification_evidence WHERE namespace=? ORDER BY id",
-        (NAMESPACE,),
-    ):
-        result[row["instrument_id"]].append(row)
-    return result
 
 
 async def enrich(
-    c: AsyncConnection[TupleRow], paths: ProjectPaths, *, discover_archives: bool = True
+    c: AsyncConnection[TupleRow],
+    paths: ProjectPaths,
+    *,
+    discover_archives: bool = True,
+    scope: EnrichmentScope | None = None,
+    profile_root: Path | None = None,
+    executable: Path | None = None,
 ) -> dict[str, Any]:
     run_id = "metadata-enrichment-" + uuid4().hex
     operation = paths.runs_dir / run_id
     operation.mkdir(parents=True, exist_ok=False)
-    catalogue = await records(c, CATALOGUE)
+    raw = await archives(c, paths, scope)
+    requested = {request(r) for r in raw}
+    catalogue = await selected_catalogue(c, requested if scope is not None else None)
+    dependency_rows = await dependencies(c, catalogue, requested) if scope is not None else []
     identities = await ensure_authority(c, catalogue)
-    raw: list[dict[str, Any]] = []
-    after = 0
-    while page := await scan(
-        c, parameters(paths.raw_dir, StorageFilters(status="complete", origin="remote")), after
-    ):
-        raw.extend(page)
-        if len(raw) > 200000:
-            raise FinThesisError("Historical raw metadata inventory exceeds 200000 records.")
-        after = int(str(page[-1]["id"]))
-    start = min((row["start_at"] for row in raw if row.get("start_at") is not None), default=None)
-    end = max((row["end_at"] for row in raw if row.get("end_at") is not None), default=None)
-    start_text = start.astimezone(UTC).isoformat() if start else None
-    end_text = end.astimezone(UTC).isoformat() if end else None
-    evidence = await load_evidence(c)
+    evidence = await load_evidence(c, list(identities.values()))
     by_key = {identity_key(row): row for row in catalogue}
-    references: dict[tuple[Any, ...], list[dict[str, Any]]] = defaultdict(list)
-    for row in catalogue:
+
+    # Never extend one instrument's inferred applicability with another's dates.
+    intervals: dict[str, tuple[datetime, datetime]] = {}
+    for archive in raw:
+        lo, hi = archive["start_at"], archive["end_at"]
+        if lo is None or hi is None:
+            continue
+        exchange, kind, market, mode, symbol = request(archive)
+        if (exchange, kind) == ("bitget", "spot") and "/" in symbol:
+            symbol = symbol.upper()
+        name = "/".join((exchange, kind, market, symbol))
+        previous = intervals.get(name, (lo, hi))
+        intervals[name] = (min(lo, previous[0]), max(hi, previous[1]))
+
+    def interval(row: Record) -> tuple[datetime | None, datetime | None]:
+        key = identity_key(row)
+        if key in intervals:
+            return intervals[key]
+        if row["exchange"] == "bitget" and row["instrument_type"] == "spot":
+            pair = f"{row['base_asset']}/{row['quote_asset']}".upper()
+            return intervals.get("/".join(("bitget", "spot", "spot", pair)), (None, None))
+        family = native_family(row)
+        if family:
+            return intervals.get(
+                "/".join((row["exchange"], row["instrument_type"], row["market_category"], family)),
+                (None, None),
+            )
+        return None, None
+
+    def bounds(row: Record) -> tuple[str | None, str | None]:
+        start, end = interval(row)
+        if start is None or end is None:
+            return None, None
+        return start.astimezone(UTC).isoformat(), end.astimezone(UTC).isoformat()
+
+    def reference_key(row: Record) -> tuple[Any, ...]:
+        return tuple(
+            row.get(k)
+            for k in (
+                "exchange",
+                "instrument_type",
+                "market_category",
+                "base_asset",
+                "quote_asset",
+                "settlement_asset",
+            )
+        )
+
+    references: dict[tuple[Any, ...], list[Record]] = defaultdict(list)
+    for row in catalogue + dependency_rows:
         if (
             row.get("base_asset") == "BTC"
             and row["instrument_type"] in {"future", "option"}
             and not valid_spec(row)
         ):
-            references[
-                tuple(
-                    row.get(k)
-                    for k in (
-                        "exchange",
-                        "instrument_type",
-                        "market_category",
-                        "base_asset",
-                        "quote_asset",
-                        "settlement_asset",
-                    )
-                )
-            ].append(row)
-
-    def refs(row: dict[str, Any]) -> list[dict[str, Any]]:
-        return references.get(
-            tuple(
-                row.get(k)
-                for k in (
-                    "exchange",
-                    "instrument_type",
-                    "market_category",
-                    "base_asset",
-                    "quote_asset",
-                    "settlement_asset",
-                )
-            ),
-            [],
-        )
+            references[reference_key(row)].append(row)
 
     def resolve(row: dict[str, Any]) -> dict[str, Any]:
+        start, end = interval(row)
         explicit = [
             e
             for e in evidence.get(identities.get(identity_key(row), -1), [])
@@ -208,7 +134,30 @@ async def enrich(
                 "missing_fields": ["unambiguous_historical_evidence"],
                 "reason": str(error),
             }
-        return selected["definition"] if selected else infer(row, refs(row), start_text, end_text)
+        if selected:
+            return {**selected["definition"], "inference_method": selected["evidence_kind"]}
+        inferred = infer(row, references.get(reference_key(row), []), *bounds(row))
+        # A previously inferred revision can cover a smaller request. Reuse
+        # only when the same policy and source facts still justify it.
+        retained = select_evidence(
+            [e for e in evidence.get(identities[identity_key(row)], []) if covers(e, start, end)]
+        )
+        if retained and not valid_spec(retained["definition"]):
+            if inferred["inference_method"] == "unresolved":
+                return retained["definition"]
+            prior = retained["definition"]
+            prior_bounds = {
+                k: prior.get(k)
+                for k in (
+                    "assumed_applicable_from",
+                    "assumed_applicable_to",
+                    "valid_from",
+                    "valid_to",
+                )
+            }
+            if evidence_fingerprint({**inferred, **prior_bounds}) == retained["fingerprint"]:
+                return prior
+        return inferred
 
     resolutions = {key: resolve(row) for key, row in by_key.items()}
     families: dict[tuple[str, ...], list[dict[str, Any]]] = defaultdict(list)
@@ -218,65 +167,52 @@ async def enrich(
             families[
                 (row["exchange"], row["instrument_type"], row["market_category"], family)
             ].append(row)
-    family_rows = [
-        {
-            "namespace": NAMESPACE,
-            "exchange": key[0],
-            "instrument_type": key[1],
-            "market_category": key[2],
-            "identifier": key[3],
-        }
-        for key in sorted(families)
-    ]
-    # Retain source-declared families even when the current catalogue is incomplete.
-    for row in raw:
-        if row["scope_kind"] == "family":
-            key = (
-                row["exchange"],
-                row["instrument_type"],
-                row["market_category"],
-                row["scope_identifier"],
-            )
-            if key not in families:
-                families[key] = []
-                family_rows.append(
-                    {
-                        "namespace": NAMESPACE,
-                        "exchange": key[0],
-                        "instrument_type": key[1],
-                        "market_category": key[2],
-                        "identifier": key[3],
-                    }
-                )
-    await bulk(
-        c,
-        """INSERT INTO historical_family_authority(namespace,exchange,instrument_type,market_category,identifier)
-     SELECT value->>'namespace',value->>'exchange',value->>'instrument_type',value->>'market_category',value->>'identifier' FROM json_each(?) WHERE true
-     ON CONFLICT DO NOTHING""",
-        family_rows,
-    )
-    family_ids: dict[tuple[str, ...], int] = {
-        (r["exchange"], r["instrument_type"], r["market_category"], r["identifier"]): r["id"]
-        for r in await records(
-            c, "SELECT * FROM historical_family_authority WHERE namespace=?", (NAMESPACE,)
-        )
-    }
-    cached = {
-        (r["local_archive_id"], r["input_sha256"], r["profile_fingerprint"]): r
-        for r in await records(
-            c,
-            "SELECT * FROM historical_archive_identity_evidence WHERE policy_version=?",
-            (POLICY_VERSION,),
-        )
-    }
+    family_archives = [r for r in raw if r["scope_kind"] == "family"]
+    for exchange, kind, market, mode, symbol in requested:
+        if mode == "family":
+            families.setdefault((exchange, kind, market, symbol), [])
+    family_ids = await ensure_families(c, sorted(families))
     profile_map: dict[str, Any] = {}
-    if discover_archives and any(row["scope_kind"] == "family" for row in raw):
-        validated = await disk(validate_catalogue, paths, paths.engine_config_dir / "normalize")
+    if discover_archives and family_archives:
+        validated = await disk(
+            validate_catalogue,
+            paths,
+            profile_root or paths.engine_config_dir / "normalize",
+            executable,
+        )
         profile_map = {p["id"]: p for p in validated["profiles"]}
+
+    def profile_id_for(archive: Record) -> str:
+        return ".".join(
+            (*request(archive)[:3], "trades" if archive["data_type"] == "trades" else "depth")
+        )
+
+    cache_keys = [
+        (r["id"], r["sha256"], profile_map[profile_id_for(r)]["fingerprint"])
+        for r in family_archives
+        if profile_id_for(r) in profile_map
+    ]
+    cached = (
+        {
+            r["local_archive_id"]: r["definition"]
+            for r in await records(
+                c,
+                """SELECT a.local_archive_id,a.definition FROM json_each(?) k
+            CROSS JOIN historical_archive_identity_evidence a
+            WHERE a.local_archive_id=k.value->>0 AND a.input_sha256=k.value->>1
+              AND a.profile_fingerprint=k.value->>2 AND a.policy_version=?""",
+                (cache_keys, POLICY_VERSION),
+            )
+        }
+        if cache_keys
+        else {}
+    )
+    new_discoveries: list[Record] = []
     discoveries: dict[int, dict[str, Any]] = {}
     blockers: list[dict[str, Any]] = []
     decoded = 0
     reused = 0
+    discovered_targets: list[Record] = []
     for row in raw:
         if row.get("start_at") is None or row.get("end_at") is None:
             blockers.append({"local_id": row["id"], "missing_fields": ["declared_raw_interval"]})
@@ -289,7 +225,7 @@ async def enrich(
             row["market_category"],
             row["scope_identifier"],
         )
-        profile_id = ".".join((*key[:3], "trades" if row["data_type"] == "trades" else "depth"))
+        profile_id = profile_id_for(row)
         profile = profile_map.get(profile_id)
         if not profile:
             blockers.append(
@@ -300,12 +236,11 @@ async def enrich(
                 }
             )
             continue
-        cache_key = (row["id"], row["sha256"], profile["fingerprint"])
         members = families[key]
         result: dict[str, Any]
         try:
-            if cache_key in cached:
-                result = cached[cache_key]["definition"]
+            if row["id"] in cached:
+                result = cached[row["id"]]
                 reused += 1
             elif row["instrument_type"] == "perpetual":
                 # Production adapter validates this exact source identity convention.
@@ -340,17 +275,23 @@ async def enrich(
                     key=lambda m: (-int(m.get("observation_order") or 0), identity_key(m))
                 )
                 ref = {**candidates[0], **resolutions[identity_key(candidates[0])]}
-                result = await disk(discover, paths, row, ref, family_ids[key], operation)
+                result = await disk(
+                    discover, paths, row, ref, family_ids[key], operation, profile_root, executable
+                )
                 decoded += 1
             else:
                 raise FinThesisError(
                     "Option family metadata is supported, but archive identity discovery requires a compatible installed Rust option profile and contract."
                 )
-            async with c.transaction():
-                await c.execute(
-                    """INSERT INTO historical_archive_identity_evidence(local_archive_id,input_sha256,profile_fingerprint,policy_version,definition)
-                 VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING""",
-                    (*cache_key, POLICY_VERSION, json_text(serial(result))),
+            if row["id"] not in cached:
+                new_discoveries.append(
+                    {
+                        "id": row["id"],
+                        "sha256": row["sha256"],
+                        "profile": profile["fingerprint"],
+                        "policy": POLICY_VERSION,
+                        "definition": result,
+                    }
                 )
             discoveries[row["id"]] = result
             for symbol in result["symbols"]:
@@ -389,20 +330,38 @@ async def enrich(
                         "identity_origin": "archive_derived",
                     }
                     by_key[target_key] = target
-                    identities.update(await ensure_authority(c, [target]))
-                    resolutions[target_key] = resolve(target)
+                    discovered_targets.append(target)
         except (FinThesisError, ValueError, OSError) as error:
             blockers.append({"local_id": row["id"], "reason": str(error)})
+    await bulk(
+        c,
+        """INSERT INTO historical_archive_identity_evidence
+        (local_archive_id,input_sha256,profile_fingerprint,policy_version,definition)
+        SELECT value->>'id',value->>'sha256',value->>'profile',value->>'policy',value->>'definition'
+        FROM json_each(?) WHERE true ON CONFLICT DO NOTHING""",
+        new_discoveries,
+    )
+    if discovered_targets:
+        added = await ensure_authority(c, discovered_targets)
+        identities.update(added)
+        evidence.update(await load_evidence(c, list(added.values())))
+        resolutions.update({identity_key(t): resolve(t) for t in discovered_targets})
     spec_rows: list[dict[str, Any]] = []
     for key, definition in resolutions.items():
         method = definition.get("inference_method")
         if method not in {"catalogue_inferred", "reference_contract_inferred"}:
             continue
+        revision = evidence_fingerprint(definition)
+        if any(
+            e["definition"] is definition or e["fingerprint"] == revision
+            for e in evidence.get(identities[key], [])
+        ):
+            continue
         spec_rows.append(
             {
                 "namespace": NAMESPACE,
                 "instrument_id": identities[key],
-                "fingerprint": evidence_fingerprint(definition),
+                "fingerprint": revision,
                 "definition": definition,
                 "evidence_kind": method,
                 "policy_version": definition["policy_version"],
@@ -421,6 +380,7 @@ async def enrich(
     membership: list[dict[str, Any]] = []
     for key, members in families.items():
         for member in members:
+            start_text, end_text = bounds(member)
             definition = {
                 "identity_key": identity_key(member),
                 "method": "catalogue_inferred",
@@ -485,14 +445,39 @@ async def enrich(
                     "definition": definition,
                 }
             )
+    if membership:
+        prior_membership = {
+            (r["family_id"], r["instrument_id"], r["fingerprint"])
+            for r in await records(
+                c,
+                """SELECT m.family_id,m.instrument_id,m.fingerprint
+                FROM json_each(?) k CROSS JOIN historical_family_membership_evidence m
+                WHERE m.family_id=k.value->>0 AND m.instrument_id=k.value->>1 AND m.fingerprint=k.value->>2""",
+                ([(r["family_id"], r["instrument_id"], r["fingerprint"]) for r in membership],),
+            )
+        }
+        missing_membership = [
+            m
+            for m in membership
+            if (m["family_id"], m["instrument_id"], m["fingerprint"]) not in prior_membership
+        ]
+    else:
+        missing_membership = []
     await bulk(
         c,
         """INSERT INTO historical_family_membership_evidence(family_id,namespace,instrument_id,method,fingerprint,definition)
      SELECT value->>'family_id',value->>'namespace',value->>'instrument_id',value->>'method',value->>'fingerprint',value->>'definition' FROM json_each(?) WHERE true ON CONFLICT DO NOTHING""",
-        membership,
+        missing_membership,
     )
     # Evaluate actual persisted evidence for each retained raw interval.
-    persisted = await load_evidence(c)
+    persisted = evidence
+    if spec_rows:
+        persisted.update(await load_evidence(c, [s["instrument_id"] for s in spec_rows]))
+    pairs: dict[str, list[str]] = defaultdict(list)
+    for k, item in by_key.items():
+        if item["exchange"] == "bitget" and item["instrument_type"] == "spot":
+            pairs[f"{item['base_asset']}/{item['quote_asset']}".upper()].append(k)
+    blocked_ids = {b["local_id"] for b in blockers}
     eligible = 0
     for row in raw:
         if row["scope_kind"] == "family":
@@ -519,18 +504,18 @@ async def enrich(
                 and row["exchange"] == "bitget"
                 and row["instrument_type"] == "spot"
             ):
-                matches = [
-                    k
-                    for k, v in by_key.items()
-                    if v["exchange"] == "bitget"
-                    and v["instrument_type"] == "spot"
-                    and f"{v['base_asset']}/{v['quote_asset']}".upper()
-                    == row["scope_identifier"].upper()
-                ]
+                matches = pairs[row["scope_identifier"].upper()]
                 key = matches[0] if len(matches) == 1 else key
             keys = [key]
+            if key not in by_key:
+                resolutions.setdefault(
+                    key,
+                    {"inference_method": "unresolved", "missing_fields": ["catalogue_identity"]},
+                )
         ready = bool(keys) and row.get("start_at") is not None and row.get("end_at") is not None
         for key in keys:
+            if key not in by_key:
+                ready = False
             try:
                 chosen = select_evidence(
                     [
@@ -545,7 +530,7 @@ async def enrich(
                 ready = False
         if ready:
             eligible += 1
-        elif not any(b.get("local_id") == row["id"] for b in blockers):
+        elif row["id"] not in blocked_ids:
             blockers.append(
                 {
                     "local_id": row["id"],
@@ -579,6 +564,8 @@ async def enrich(
         "policy_version": POLICY_VERSION,
         "status": "complete" if eligible == len(raw) else "partial",
         "concrete_instruments": dict(counts),
+        "catalogue_examined": len(catalogue) + len(dependency_rows),
+        "new_specifications": len(spec_rows),
         "instrument_families": {
             "discovered": len(family_ids),
             "members_resolved": len({(m["family_id"], m["instrument_id"]) for m in membership}),
@@ -609,11 +596,26 @@ async def enrich(
     return report
 
 
-async def enrich_registry(dsn: str, paths: ProjectPaths) -> dict[str, Any]:
+async def enrich_registry(
+    dsn: str,
+    paths: ProjectPaths,
+    *,
+    scope: EnrichmentScope | None = None,
+    archive_ids: tuple[int, ...] | None = None,
+    profile_root: Path | None = None,
+    executable: Path | None = None,
+) -> dict[str, Any]:
+    """Append eligible revisions. An empty ID selection can never request a full rebuild."""
+    if archive_ids is not None:
+        if scope is not None:
+            raise FinThesisError("Choose either local archive IDs or a metadata scope.")
+        scope = EnrichmentScope(archive_ids=archive_ids)
     async with database_connection(dsn) as c:
         try:
             async with c.file_lock("enrichment", wait=False):
-                return await enrich(c, paths)
+                return await enrich(
+                    c, paths, scope=scope, profile_root=profile_root, executable=executable
+                )
         except BlockingIOError:
             raise FinThesisError(
                 "Another historical metadata enrichment operation is active."

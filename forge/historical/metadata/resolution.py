@@ -3,12 +3,14 @@
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
+from shlex import join
 from typing import Any
 
 from forge.historical.archives.storage.files import disk
 from forge.historical.metadata.policy import NAMESPACE, POLICY_VERSION, select_evidence, valid_spec
-from forge.historical.metadata.service import covers
+from forge.historical.metadata.repository import covers
 from forge.historical.profiles.service import catalogue, discover, discover_at, validate_catalogue
+from forge.shared.database.connection import database_flag
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -39,6 +41,33 @@ async def profile_fingerprints(
     return await disk(compiled_profiles, paths, signature, root, executable)
 
 
+def remediation(row: dict[str, Any], key: str | None = None) -> str:
+    exchange, _, market, symbol = (
+        key.split("/", 3)
+        if key
+        else (
+            row["exchange"],
+            row["instrument_type"],
+            row["market_category"],
+            row["scope_identifier"],
+        )
+    )
+    return join(
+        [
+            "ft",
+            "init",
+            "--exchange",
+            exchange,
+            "--market",
+            market,
+            "--symbol",
+            row.get("scope_identifier") or symbol,
+            "--missing",
+            database_flag(),
+        ]
+    )
+
+
 async def specification(
     c: AsyncConnection[TupleRow],
     key: str,
@@ -56,6 +85,19 @@ async def specification(
             (NAMESPACE, key),
         )
         candidates = list(await cursor.fetchall())
+    return select_specification(
+        candidates, key, row, declared_only=declared_only, required_fingerprint=required_fingerprint
+    )
+
+
+def select_specification(
+    candidates: list[dict[str, Any]],
+    key: str,
+    row: dict[str, Any],
+    *,
+    declared_only: bool = False,
+    required_fingerprint: str | None = None,
+) -> tuple[int, dict[str, Any], dict[str, Any]]:
     accepted = [
         r
         for r in candidates
@@ -79,7 +121,7 @@ async def specification(
                 "Register evidence covering the full archive interval with ft catalog specs add."
             )
         raise FinThesisError(
-            f"No applicable immutable specification for {key}; run ft init --testing to enrich retained catalogue evidence, or declare missing historical evidence. Current values require explicit inference provenance."
+            f"No applicable immutable specification for {key}; run {remediation(row, key)} to enrich retained catalogue evidence, or declare missing historical evidence. Current values require explicit inference provenance."
         )
     missing = valid_spec(chosen["definition"])
     if missing:
@@ -112,16 +154,15 @@ async def family(
     profile_root: Path | None = None,
     executable: Path | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    lookup = """SELECT definition,profile_fingerprint FROM historical_archive_identity_evidence
+        WHERE local_archive_id=? AND input_sha256=? AND policy_version=?"""
+    params = (row["id"], row["sha256"], POLICY_VERSION)
     async with c.cursor(row_factory=dict_row) as cursor:
-        await cursor.execute(
-            """SELECT definition,profile_fingerprint FROM historical_archive_identity_evidence
-        WHERE local_archive_id=? AND input_sha256=? AND policy_version=? ORDER BY id DESC LIMIT 1""",
-            (row["id"], row["sha256"], POLICY_VERSION),
-        )
+        await cursor.execute(lookup + " ORDER BY id DESC LIMIT 1", params)
         cache = await cursor.fetchone()
     if cache is None:
         raise FinThesisError(
-            "Historical family archive identities unresolved; run ft init --testing. Current catalogue membership alone does not establish historical completeness."
+            f"Historical family archive identities unresolved. Run {remediation(row)}. Current catalogue membership alone does not establish historical completeness."
         )
     fingerprints = await profile_fingerprints(paths, profile_root, executable)
     profile_id = ".".join(
@@ -133,9 +174,16 @@ async def family(
         )
     )
     if fingerprints.get(profile_id) != cache["profile_fingerprint"]:
-        raise FinThesisError(
-            "Family profile interpretation changed; rerun ft init --testing for identity discovery."
-        )
+        # A retained pipeline can pin an older profile than the latest discovery.
+        async with c.cursor(row_factory=dict_row) as cursor:
+            await cursor.execute(
+                lookup + " AND profile_fingerprint=?", (*params, fingerprints.get(profile_id))
+            )
+            cache = await cursor.fetchone()
+        if cache is None:
+            raise FinThesisError(
+                f"Family profile interpretation changed. Run {remediation(row)} for identity discovery."
+            )
     async with c.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
             """SELECT DISTINCT a.identity_key FROM historical_family_membership_evidence m
@@ -155,17 +203,29 @@ async def family(
     instruments: list[dict[str, Any]] = []
     evidence: list[dict[str, Any]] = []
     observed = sorted(set(discovery["symbols"]))
+    prefix = "/".join((row["exchange"], row["instrument_type"], row["market_category"])) + "/"
+    candidates: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    async with c.cursor(row_factory=dict_row) as cursor:
+        await cursor.execute(
+            """SELECT a.identity_key,a.instrument_id,s.id,s.definition,s.evidence_kind,s.fingerprint,s.policy_version
+            FROM historical_instrument_authority a JOIN historical_specification_evidence s
+            ON s.namespace=a.namespace AND s.instrument_id=a.instrument_id
+            WHERE a.namespace=? AND a.identity_key IN (SELECT value FROM json_each(?))""",
+            (NAMESPACE, [prefix + symbol for symbol in observed]),
+        )
+        for item in await cursor.fetchall():
+            candidates[item["identity_key"]].append(item)
     member_locations: dict[str, set[str | None]] = defaultdict(set)
     for binding in discovery.get("members", []):
         member_locations[binding["symbol"]].add(binding.get("archive_member"))
     unresolved: dict[str, str] = {}
     supported = 0
     for symbol in observed:
-        key = "/".join((row["exchange"], row["instrument_type"], row["market_category"], symbol))
+        key = prefix + symbol
         try:
             if key not in membership:
                 raise FinThesisError(f"Missing persisted canonical membership evidence for {key}.")
-            canonical, spec, provenance = await specification(c, key, row)
+            canonical, spec, provenance = select_specification(candidates[key], key, row)
             supported += 1
             if len(member_locations[symbol]) > 1:
                 raise FinThesisError(

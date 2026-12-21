@@ -34,6 +34,11 @@ def configure(parser: argparse.ArgumentParser) -> None:
         help="Synchronize this market and enrich local historical metadata (repeatable).",
     )
     parser.add_argument(
+        "--symbol",
+        action="append",
+        help="Limit local historical enrichment to this native archive identifier (repeatable). Providers may return the whole selected market.",
+    )
+    parser.add_argument(
         "--missing",
         action="store_true",
         help="Reuse catalogue scopes up to 24 hours old and enrich local historical metadata. Omit statistics and rankings.",
@@ -47,7 +52,11 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     stages: list[dict[str, object]] = []
     value: dict[str, object]
     active_stage = "directories"
-    scoped = bool(arguments.market or arguments.exchange or arguments.missing)
+    scoped = bool(arguments.market or arguments.exchange or arguments.missing or arguments.symbol)
+    if arguments.symbol and not (arguments.market and arguments.exchange):
+        from forge.shared.errors import FinThesisError
+
+        raise FinThesisError("Choose --exchange and --market with --symbol.")
     display = MarketCollectionDisplay(
         context.error_console, silent=arguments.silent or arguments.as_json
     )
@@ -68,6 +77,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             context.settings.http,
             exchanges=arguments.exchange,
             markets=arguments.market,
+            symbols=tuple(arguments.symbol or []),
             progress=display.update,
             stage=stage,
             paths=context.paths,
