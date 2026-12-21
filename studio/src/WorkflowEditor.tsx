@@ -1,3 +1,4 @@
+import Profiles from "./Profiles";
 import Imports from "./Imports";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -549,6 +550,7 @@ export function Workflows(props: Workspace) {
         ))}
       </div>
       <ErrorNotice error={inventory.error || file.error || market.error} />
+      {family === "normalize" && <Profiles context={context} />}
       {(family === "import" || family === "registration") && (
         <Imports key={family} {...props} />
       )}
