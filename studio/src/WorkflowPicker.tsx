@@ -31,10 +31,11 @@ type Props = {
   onApply: (
     keys: string[],
     requests: Request[],
-    mode: "append" | "replace" | "whole",
+    mode: "append" | "replace" | "whole" | "derived",
   ) => void;
   canAppend?: boolean;
   single?: boolean;
+  derived?: boolean;
 };
 type Page = { rows: (Market | Row)[]; more: boolean };
 
@@ -124,6 +125,7 @@ export function Picker({
   onApply,
   canAppend = false,
   single = false,
+  derived = false,
 }: Props) {
   const key = scope + "/" + view;
   const [selected, update] = useState<Item[]>(() => baskets.get(key) ?? []);
@@ -191,7 +193,7 @@ export function Picker({
   function remove(item: Item) {
     save(selected.filter((i) => i.key !== item.key));
   }
-  function apply(mode: "append" | "replace" | "whole") {
+  function apply(mode: "append" | "replace" | "whole" | "derived") {
     const keys = selected.map((item) => item.key);
     onApply(
       single ? [selected[0].row?.publication ?? "", selected[0].key] : keys,
@@ -278,6 +280,11 @@ export function Picker({
             ))}
           </div>
           <div className="row">
+            {derived && (
+              <button className="primary" onClick={() => apply("derived")}>
+                Approve selected publications
+              </button>
+            )}
             {canAppend && (
               <button className="primary" onClick={() => apply("append")}>
                 <Plus />

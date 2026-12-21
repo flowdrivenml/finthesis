@@ -98,11 +98,14 @@ export async function workflows(page: Page) {
     page.once("dialog", (dialog) => dialog.accept());
     const stop = button("Stop " + label);
     const [shutdown] = await Promise.all([
-      page.waitForResponse((response) => response.url().endsWith("/stop")),
+      // Managed editors can spend 15 seconds shutting down their kernels.
+      page.waitForResponse((response) => response.url().endsWith("/stop"), {
+        timeout: 30000,
+      }),
       stop.click(),
     ]);
     assert.ok(shutdown.ok());
-    assert.equal(await shutdown.finished(), null);
+    assert.equal((await shutdown.json()).state, "stopped");
     await stop.waitFor({ state: "detached" });
     await button("Create another").click();
   }
@@ -153,4 +156,21 @@ export async function workflows(page: Page) {
   const saved = await toml.inputValue();
   assert.match(saved, /early.csv/);
   assert.match(saved, /late.csv/);
+
+  await button("Normalize").click();
+  await page.getByLabel("Managed recipe").selectOption("");
+  await page.getByLabel("New recipe name").fill("single");
+  await button("Save recipe").click();
+  await page.waitForURL(/recipe=single/);
+  await button("Merge").click();
+  await page.getByLabel("Managed recipe").selectOption("");
+  await page.getByLabel("New recipe name").fill("derived");
+  await button("From recipe").click();
+  await page.getByLabel("Normalization recipe").selectOption("single");
+  await button("Replace draft from recipe").click();
+  await button("Normalized inputs").click();
+  await page.getByText("From single.toml", { exact: true }).waitFor();
+  assert.match(await toml.inputValue(), /source = "single"/);
+  await button("Save recipe").click();
+  await page.waitForURL(/recipe=derived/);
 }
