@@ -48,9 +48,8 @@ recipes keep their existing defaults.
 Use an initialized registry with current migrations. The commands below use
 the testing registry. Omit `--testing` to use the default production registry.
 Install the managed normalize and merge engines and use the operation runtime
-files, pipeline runtime, and normalization profiles. The catalogue must supply
-instrument identity and applicable historical specifications for the requested archives.
-Forge reads its ordinary application and HTTP configuration.
+files, pipeline runtime and normalization profiles. A fresh registry can start
+this pipeline directly. You do not need to initialize every exchange or publish rankings.
 
 ```bash
 set -o pipefail
@@ -68,6 +67,18 @@ Local archive readiness is confirmed on run.
 ```bash
 ft pipeline run bybit_spot --testing
 ```
+
+The run checks the requested instruments and interval against the selected
+registry. It reuses applicable local metadata and requests missing catalogue
+information only from the relevant provider markets. A provider may return its
+entire market. After acquisition, Forge resolves historical evidence for the
+selected managed copies and checks each full archive interval. A current tick
+size used under the inference policy remains labelled as inferred.
+
+Set `FINTHESIS_OFFLINE=1` before starting the process to prevent provider
+requests. The run can reuse retained listings, verified copies and local
+observations. Missing required inputs still block processing. Local metadata
+resolution can write evidence in offline mode.
 
 Forge runs processing stages sequentially to preserve their configured engine
 budgets. Acquisition uses the usual HTTP concurrency and source rate limits.
@@ -202,7 +213,19 @@ four-stage resources. Installation or database administrators can check
 
 ## Troubleshooting
 
-On a fresh registry, normalization can report `No applicable immutable specification` after acquisition succeeds. Refresh the relevant [market scope](../reference/cli/maintenance.md#initialize-one-market) in the original environment before retrying. For the Bybit linear example, use `ft init --exchange bybit --market linear --missing` and add `--testing` only for a testing run. Initialization can use the registered archive intervals to establish applicable specification evidence, and the pipeline can reuse the raw files.
+If acquisition completed and normalization is blocked, open **Runs → Report**.
+**Market catalogue** identifies reused, fetched and unresolved scopes.
+**Historical specifications** identifies the evidence selected for each
+instrument. Check the original registry before retrying. The instrument
+namespace in a file is a stable identity shared across installations. The
+registry UUID and environment in the report identify where the run belongs.
+
+Restore provider access or [declare applicable historical evidence](catalogue/specifications.md)
+when the instrument or interval remains unresolved. Resume the original run
+to recheck prerequisites against its retained archive selection. Completed
+acquisition stays complete. For an explicit [market refresh](../reference/cli/maintenance.md#initialize-one-market)
+of the Quick Start scope, use `ft init --exchange bybit --market linear --symbol BTCUSDT --missing`
+and add `--testing` for a testing run.
 
 | Observation | What to inspect or do |
 | --- | --- |

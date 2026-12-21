@@ -74,7 +74,7 @@ Validation checks TOML syntax, required fields, and local recipe constraints. Us
 ft normalize prepare my_dataset --testing --dry-run
 ```
 
-Check the selected archives, job, task and stream counts, ranking resolution, and any input, specification, profile, or coverage diagnostics. A dry run showing `prepared` means Forge resolved the plan. The displayed artifact paths are prospective, and compiled batch validation happens during persisted preparation. Resolve blockers before continuing. If an archive appears among the matches but is missing from the selected inputs, look for its local archive ID in the blockers. Nominal archive intervals describe file boundaries and leave event-level completeness unknown.
+Check the selected archives, job, task and stream counts, ranking resolution, and any input, specification, profile, or coverage diagnostics. A dry run showing `prepared` means Forge resolved the plan. The displayed artifact paths are prospective, and compiled batch validation happens during persisted preparation. A dry run can show missing metadata that persisted preparation will attempt to resolve. If an archive appears among the matches but is missing from the selected inputs, look for its local archive ID in the blockers. Nominal archive intervals describe file boundaries and leave event-level completeness unknown.
 
 <a id="run-and-verify"></a>
 
@@ -111,7 +111,22 @@ Use [manual batch submission](../../reference/data-formats/prepared-normalizatio
 | Rust validation or execution failed | Preparation diagnostics or retained execution report. |
 | Output committed but registration failed | Retained execution intent and [registration recovery](../../reference/cli/normalize.md#registration-and-recovery). |
 
-A recipe can validate and match complete raw archives while preparation is blocked. Acquiring newer dates does not extend the applicability of previously retained instrument specifications. For testing archives that fall outside the retained evidence window, use the existing initialization workflow (`ft init --testing`) to refresh catalogue enrichment from retained observations, or register applicable historical evidence through [catalogue specifications](../catalogue/specifications.md). Prepare again and check the resulting evidence before running.
+Validation and dry runs leave metadata unchanged. Persisted preparation of a
+request-based recipe resolves missing catalogue information for the selected
+provider markets and checks the applicable specifications for the full
+archive intervals. With `FINTHESIS_OFFLINE=1`, it can use local observations
+only. A new archive can require additional evidence even for an instrument
+you processed yesterday. External recordings retain the specification and
+profile bound at registration.
+
+In Studio’s testing registry, open **Normalize → Raw archives** and select
+**Resolve missing specifications when adding archives** before adding fresh
+copies to an exact selection. Binding an exact recipe records fingerprints.
+If an existing pin disagrees with current evidence, review a new selection.
+
+If preparation still lacks evidence, check the selected exchange, market
+and symbol in the report. Restore provider access or [register a historical
+specification](../catalogue/specifications.md) covering the missing interval.
 
 If **Run** is blocked at preparation, open the retained report in **Runs**. It shows the matched and selected inputs, prepared job counts, and the archive-specific diagnostic. An Engine batch validation failure has its own stage.
 

@@ -83,4 +83,20 @@ for batch in trades.batches(batch_size=1024, input_rows=20_000):
     break
 ```
 
+To review the historical assumptions preserved at registration, inspect the
+source publication evidence. Earlier publications and filesystem-only
+handles can lack this registry information.
+
+```python
+for item in publication.lineage().get("registry_specifications", ()):
+    print(item["identity_key"], item["kind"], item["evidence_id"])
+```
+
+`historically_verified` and `historical_declaration` distinguish verified
+evidence from declarations. `catalogue_inferred` and
+`reference_contract_inferred` identify assumptions from a catalogue
+observation or a compatible reference contract. Inspect `valid_from`,
+`valid_to`, `reference_instrument` and `fingerprint` before comparing
+research results. An unresolved specification blocks the affected input.
+
 Keep Decimal256 values in Arrow for exact arithmetic. Only project compatible columns into Polars. Check [coverage](../concepts/time.mdx) independently of a successful read. See [Arrow and Polars](../research/arrow-polars.md).

@@ -12,7 +12,7 @@ Import public names from `forge.workflows`. Use `Workflows.open(project_root=Non
 | `ft.pipeline().acquire(...)` | Acquisition inputs with `include`, `acquisition` and `normalize` |
 | `inputs.normalize().merge()` | A pipeline that ends at Merge. Append `.convert(...)` for valuation |
 | `ft.acquisition(...)` | A standalone acquisition recipe |
-| `await ft.normalization(raw)` | Exact archive bindings for normalization |
+| `await ft.normalization(raw)` | Read-only exact archive binding. Requires applicable evidence. Use `await ft.normalize(raw)` for automatic resolution and processing. |
 | `await ft.merging(normalized, file_ids=ids)` | A merge recipe for selected normalized files |
 | `await ft.conversion(merged, target=quote, max_staleness_ns=age)` | A conversion bound to one merged publication |
 

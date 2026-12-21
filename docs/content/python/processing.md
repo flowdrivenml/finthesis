@@ -40,10 +40,17 @@ Export uses a new file. Use `ft.load("pipeline", "bybit_quickstart")` for a mana
 Use `raw` from [acquisition](sources.md#download-one-instrument) or pass a sequence of positive local archive IDs. The exact recipe pins the selected archive identities and profiles.
 
 ```python
-normalization = await ft.normalization(raw)
-normalized = (await normalization.run()).require_success()
+normalized = (await ft.normalize(raw)).require_success()
 print(normalized.publication_ids, normalized.file_ids)
 ```
+
+`ft.normalize(raw)` resolves missing catalogue and historical evidence for
+the selected remote archives before it binds the exact recipe. For a
+read-only binding when evidence is already available, use
+`normalization = await ft.normalization(raw)`. You can then review
+`normalization.to_toml()` and run `await normalization.run()` explicitly.
+Set `FINTHESIS_OFFLINE=1` before launching Python or Studio to restrict
+acquisition and metadata collection to local evidence.
 
 This leaves registered normalized files available for research. To merge the complete result, use `merged = (await ft.merge(normalized)).require_success()`. For a subset, inspect stream membership and choose primary files that belong to those publications.
 

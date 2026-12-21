@@ -90,6 +90,13 @@ ft normalize prepare my_dataset --testing
 
 A dry run resolves registry and local-file evidence and previews job, task and stream counts. It can use the Engine to check an external source's profile fingerprint. It skips Rust batch validation and returns prospective batch and report locations. Persisted preparation writes the batch and report and, for a `prepared` plan, runs the production Rust batch validator. A saved `partial` plan is diagnostic and cannot be submitted. See [preparation results](../data-formats/prepared-normalization.md#preparation-status).
 
+Persisted preparation of a request-based recipe resolves catalogue and
+historical prerequisites for matching remote archives. It may contact the
+relevant provider and append registry evidence. `FINTHESIS_OFFLINE=1`
+restricts this to retained observations. A dry run performs neither step.
+Exact archive recipes recheck the selected fingerprints. Preparing an
+external recording checks its existing registration.
+
 `prepare NAME --from-acquisition SOURCE` first creates a managed copy and opens the editor, then prepares the saved recipe. Even with `--dry-run`, this shortcut still creates and edits that recipe. Use a new managed name for this mode.
 
 ## Execution

@@ -71,6 +71,19 @@ ft pipeline status [-h] RUN_ID
 - `status` reads the retained report and returns zero when it can read it, even for an interrupted or failed run. Inspect the report's state. `run` and `resume` return 1 for `failed`, 2 for `blocked`, 130 for `interrupted`, and 0 for successful or deliberately stopped runs.
 - Global JSON returns the report object.
 
+`run` checks the requested catalogue scopes before archive discovery. It
+then resolves historical evidence against the acquired local IDs. On
+`resume`, a completed acquisition supplies its original selection. If
+preparation was blocked, Forge retries metadata resolution before creating
+the batch. Set `FINTHESIS_OFFLINE=1` to prevent provider requests.
+
+In the JSON report, inspect `stages.acquire.catalogue` for the first
+catalogue check and `stages.normalize.prerequisites` for the decisions at
+preparation. `stages.normalize.specifications` lists the selected evidence
+IDs, fingerprints and kinds. A policy inference carries an assumption
+about historical applicability. Verification of a Parquet publication
+does not independently verify historical contract terms.
+
 For the persisted run, stage, phase and receipt relationships, see [Forge preparation and run evidence](../data-formats/prepared-forge.md).
 
 ## Recipe inventory and creation
