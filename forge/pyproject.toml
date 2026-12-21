@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 
 [project]
-name = "marketforge"
+name = "finthesis"
 version = "0.1.0"
 description = "Historical market-data acquisition and Rust engine orchestration."
 requires-python = ">=3.12"
@@ -22,8 +22,8 @@ dependencies = [
 
 
 [project.scripts]
-marketforge = "forge.cli.main:main"
-mf = "forge.cli.main:main"
+finthesis = "forge.cli.main:main"
+ft = "forge.cli.main:main"
 
 
 [dependency-groups]

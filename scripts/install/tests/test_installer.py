@@ -11,7 +11,7 @@ import pytest
 
 from forge.shared.database.migrations import migrate_database
 from forge.shared.database.status import inspect_database
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from scripts.install import provision, setup
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -179,7 +179,7 @@ def test_tool_bootstrap_only_when_missing(tmp_path: Path, installed: bool) -> No
 @pytest.mark.parametrize("python_found", [True, False])
 def test_python_resolution_and_locked_sync(tmp_path: Path, python_found: bool) -> None:
     executable(tmp_path / "python", "exit 0")
-    executable(tmp_path / "mf", 'echo "marketforge 0.1.0"')
+    executable(tmp_path / "ft", 'echo "finthesis 0.1.0"')
     result = bash(
         """
         source "$1/common.sh"
@@ -190,7 +190,7 @@ def test_python_resolution_and_locked_sync(tmp_path: Path, python_found: bool) -
                 "python find >=3.12") if [[ $found == true || -f "$fixture/installed" ]]; then echo "$fixture/python"; else return 1; fi ;;
                 "python install 3.13") touch "$fixture/installed" ;;
                 "python find --managed-python 3.13") [[ -f "$fixture/installed" ]] && echo "$fixture/python" ;;
-                sync*) printf '%s\\n' "$*"; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; cp "$fixture/mf" "$UV_PROJECT_ENVIRONMENT/bin/mf" ;;
+                sync*) printf '%s\\n' "$*"; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; cp "$fixture/ft" "$UV_PROJECT_ENVIRONMENT/bin/ft" ;;
             esac
         }
         install_forge
@@ -210,7 +210,7 @@ def test_sqlite_stage_stops_on_failure(code: int) -> None:
     result = bash(
         """
         root=$1; source "$root/database.sh"
-        environment=testing; install_python=database_helper; mf_path=mf; state=$2
+        environment=testing; install_python=database_helper; ft_path=ft; state=$2
         database_helper() { [[ $2 == migrate && $4 == testing ]] || exit 2; echo fixture; return "$state"; }
         ensure_database
         echo "$registry_identity"
@@ -234,7 +234,7 @@ def test_workspace_and_launcher_reuse(
     target.parent.mkdir(parents=True, exist_ok=True)
     operator_config = b"unmanaged prototype settings"
     target.write_bytes(operator_config)
-    config = workspace / "data/.config/forge/marketforge.toml"
+    config = workspace / "data/.config/forge/finthesis.toml"
     assert 'editor = "nvim"' in config.read_text()
     config.write_text('[presentation]\neditor = "custom-editor"\n')
     raw = workspace / "data/raw/user-record"
@@ -247,11 +247,11 @@ def test_workspace_and_launcher_reuse(
     monkeypatch.setattr(Path, "home", classmethod(lambda _: profile))
     setup.launchers(workspace, "runtime")
     setup.launchers(workspace, "dev")
-    launcher = profile / ".local/bin/mf"
-    assert launcher.readlink() == workspace / ".install/runtime/bin/mf"
+    launcher = profile / ".local/bin/ft"
+    assert launcher.readlink() == workspace / ".install/dev/bin/ft"
     launcher.unlink()
     launcher.write_text("unrelated")
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         setup.launchers(workspace, "dev")
     assert launcher.read_text() == "unrelated"
 
@@ -259,7 +259,7 @@ def test_workspace_and_launcher_reuse(
 @pytest.mark.parametrize("testing", [True, False])
 def test_sqlite_initialization_and_reuse(workspace: Path, testing: bool) -> None:
     assert not provision.preflight(workspace, testing).initialized
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         provision.preflight(workspace, testing, ready=True)
     migrate_database(project_root=workspace, testing=testing)
     state = provision.preflight(workspace, testing, ready=True)
@@ -273,11 +273,11 @@ def test_sqlite_initialization_and_reuse(workspace: Path, testing: bool) -> None
 def test_reject_foreign_file(workspace: Path) -> None:
     directory = workspace / "data/database"
     directory.mkdir(parents=True)
-    with sqlite3.connect(directory / "marketforge.sqlite3") as db:
+    with sqlite3.connect(directory / "finthesis.sqlite3") as db:
         db.execute("CREATE TABLE unrelated(id INTEGER)")
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         provision.preflight(workspace, False)
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         migrate_database(project_root=workspace, testing=False)
 
 
@@ -292,7 +292,7 @@ def test_market_initialization_results(
         """
         source "$1/common.sh"
         root=$1; mode=runtime; environment=production
-        install_python=fixture; mf_path=mf; registry_identity=fixture
+        install_python=fixture; ft_path=ft; registry_identity=fixture
         state=$2; cli_status=$3
         fixture() {
             case "$2" in
@@ -322,3 +322,34 @@ def test_market_initialization_record_is_scoped(workspace: Path) -> None:
     assert record(workspace, "testing", "registry:16", write=False)
     assert not record(workspace, "testing", "registry:17", write=False)
     assert not record(workspace, "production", "registry:16", write=False)
+
+
+def test_launcher_upgrade(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    directory = tmp_path / ".local/bin"
+    directory.mkdir(parents=True)
+    original = directory / "mf"
+    original.symlink_to(workspace / ".install/runtime/bin/mf")
+    other = directory / "marketforge"
+    other.symlink_to(tmp_path / "another checkout/.install/dev/bin/marketforge")
+    conflict = directory / "finthesis"
+    conflict.write_bytes(b"personal")
+    with pytest.raises(FinThesisError):
+        setup.launchers(workspace, "runtime")
+    assert original.is_symlink() and not (directory / "ft").is_symlink()
+    assert conflict.read_bytes() == b"personal"
+    conflict.unlink()
+    setup.launchers(workspace, None)
+    assert original.is_symlink()
+    setup.launchers(workspace, "runtime")
+    assert not original.is_symlink()
+    assert other.is_symlink()
+    original.write_bytes(b"personal")
+    setup.launchers(workspace, "runtime")
+    assert original.read_bytes() == b"personal"
+    for name in ("ft", "finthesis"):
+        assert (
+            directory / name
+        ).readlink() == workspace / ".install/runtime/bin" / name
