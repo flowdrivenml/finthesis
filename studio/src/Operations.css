@@ -168,3 +168,15 @@
     padding: 12px;
   }
 }
+.op-profile-fields {
+  display: grid;
+  gap: 14px;
+  max-height: 380px;
+  overflow: auto;
+  padding: 5px;
+}
+.op-profile-fields details {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: pre-line;
+}
