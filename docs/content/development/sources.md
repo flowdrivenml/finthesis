@@ -22,7 +22,7 @@ Use a profile when the representation is already supported and the change can be
 3. Exercise both compiler validation and execution. With a current managed normalizer and installed profiles, run the schema and catalogue check on the Bybit linear perpetual trade profile from the checkout root.
 
     ```bash
-    uv run --project forge --locked mf normalize profiles validate bybit.perpetual.linear.trades
+    uv run --project forge --locked ft normalize profiles validate bybit.perpetual.linear.trades
     ```
 
     For a candidate file, use `validate --file PATH` in place of the installed ID. Forge builds a temporary catalogue containing the candidate and runs the normalizer's production profile validation. This check makes no registry changes.

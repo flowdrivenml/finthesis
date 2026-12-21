@@ -274,10 +274,10 @@ Resume uses the retained files. A prior pipeline snapshot with a shared
 `general.toml` remains readable through its retained report and executables.
 
 ```bash
-mf engine runtime normalize
-mf engine runtime merge
-mf engine runtime convert
-mf --json engine runtime pipeline
+ft engine runtime normalize
+ft engine runtime merge
+ft engine runtime convert
+ft --json engine runtime pipeline
 ```
 
 Runtime inspection requires the matching managed Engine builds and does not open

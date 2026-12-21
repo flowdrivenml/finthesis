@@ -5,11 +5,11 @@
 ## Quick start
 
 ```bash
-mf merge config show
-mf merge config show --section resources
-mf merge config get resources.workers
-mf merge config schema --field resources.memory_limit_mb
-mf merge config validate
+ft merge config show
+ft merge config show --section resources
+ft merge config get resources.workers
+ft merge config schema --field resources.memory_limit_mb
+ft merge config validate
 ```
 
 Use `show --all` for every field and `schema` for the whole installed Rust schema. Detailed views distinguish configured values, loader defaults and effective values for the **base runtime**. These commands use local files and the managed Engine. See the [CLI reference](../cli/merge.md#engine-runtime-configuration) for all flags and global JSON.
@@ -21,7 +21,7 @@ The Engine validates syntax, the runtime version, known fields, types, ranges an
 Forge resolves the base file from the workspace root, independent of the data root. The direct Rust merger accepts `--config PATH` with relative paths resolved from its `--project-root`. For read-only validation of a candidate from the workspace, the direct Engine accepts exactly one path:
 
 ```bash
-.bin/marketforge-merge --runtime-settings ./candidate.toml
+.bin/finthesis-merge --runtime-settings ./candidate.toml
 ```
 
 A base file is required. Current schema-1 files use the fields below. The loader rejects unknown fields. Retained legacy `general.toml` has a distinct compatibility path and is not the current authoring format.
@@ -67,13 +67,13 @@ The causal path builds one forward logical timeline and uses contiguous sequence
 ## Preview, apply, and edit
 
 ```bash
-mf merge config set resources.workers 2
-mf merge config set resources.workers 2 --apply
-mf merge config set resources.memory_limit_mb 4GiB
-mf merge config unset resources.max_open_files
-mf merge config unset resources.max_open_files --apply
-mf merge config edit
-mf merge config validate
+ft merge config set resources.workers 2
+ft merge config set resources.workers 2 --apply
+ft merge config set resources.memory_limit_mb 4GiB
+ft merge config unset resources.max_open_files
+ft merge config unset resources.max_open_files --apply
+ft merge config edit
+ft merge config validate
 ```
 
 `set` and `unset` preview by default. Bare size values mean whole MiB for merge size fields. Case-sensitive `KiB`, `MiB`, `GiB`, and `TiB` are accepted when they convert exactly to whole MiB, including exact fractions such as `1.5GiB`. The TOML stores integers. Unset only optional leaves. Unsetting the partition multiplier removes its now-empty table.
@@ -87,15 +87,15 @@ An example of candidate rejection is a file target below the row-group target. R
 ## Managed Engine troubleshooting
 
 ```bash
-mf engine status
-mf engine build merge
-mf merge config schema
-mf merge config validate
+ft engine status
+ft engine build merge
+ft merge config schema
+ft merge config validate
 ```
 
 Use the [managed build](../cli/engine.md) from the Forge workspace. It installs the executable and updates the managed binary inventory under `.bin/`. A Cargo build in another output directory leaves that inventory unchanged.
 
-- **Schema inspection fails.** Check which executable Forge resolves and whether the managed inventory and capabilities match the checkout. `mf engine runtime merge` may still inspect effective settings on a binary that supports runtime inspection but predates schema export.
+- **Schema inspection fails.** Check which executable Forge resolves and whether the managed inventory and capabilities match the checkout. `ft engine runtime merge` may still inspect effective settings on a binary that supports runtime inspection but predates schema export.
 - **The Engine rejects the whole `[parquet]` table.** The current dedicated schema requires it. Check for an older generic loader and rebuild the managed binary before changing the TOML.
 - **The installed schema is current and validation names a field or relationship.** Correct the type, range, or cross-field relationship in the base runtime. For example, the file target must be at least the row-group target.
 - **Only a retained job fails.** Inspect its preparation report, runtime snapshot and executable checksum. Base validation checks the current base TOML. Prepare a new job to use the current binary and runtime together when the old pins cannot be satisfied.

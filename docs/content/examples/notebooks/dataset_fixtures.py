@@ -6,10 +6,10 @@ from pathlib import Path
 from typing import Any
 
 from forge.datasets.parquet import arrow_modules
+from forge.historical.metadata.policy import NAMESPACE
 
 START = 1793059200000000001
 PRICE = Decimal("3456.1234567890123456789012345678")
-NAMESPACE = "marketforge:testing:historical:v1"
 ID_BASE = 2**53 + 10
 
 

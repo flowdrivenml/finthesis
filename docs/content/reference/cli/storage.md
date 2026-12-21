@@ -7,10 +7,10 @@ Browse, verify, reconcile and clean up managed raw copies. [Workflow and prerequ
 
 ## Synopsis and arguments
 
-### `mf storage coverage`
+### `ft storage coverage`
 
 ```text
-mf storage coverage [-h] [--testing | --production] [--base-asset BASE_ASSET]
+ft storage coverage [-h] [--testing | --production] [--base-asset BASE_ASSET]
                                     [--quote-asset QUOTE_ASSET]
                                     [--match MATCH] [--exchange EXCHANGE]
                                     [--market {spot,linear,inverse,option,equity}]
@@ -44,10 +44,10 @@ mf storage coverage [-h] [--testing | --production] [--base-asset BASE_ASSET]
 | `--offset` | Default `==SUPPRESS==`.  Integer. Zero-based result offset (default 0). |
 | `--gaps` | Optional. Show missing half-open UTC intervals. |
 
-### `mf storage list`
+### `ft storage list`
 
 ```text
-mf storage list [-h] [--testing | --production] [--base-asset BASE_ASSET]
+ft storage list [-h] [--testing | --production] [--base-asset BASE_ASSET]
                                 [--quote-asset QUOTE_ASSET] [--match MATCH]
                                 [--exchange EXCHANGE]
                                 [--market {spot,linear,inverse,option,equity}]
@@ -84,10 +84,10 @@ mf storage list [-h] [--testing | --production] [--base-asset BASE_ASSET]
 | `--wide` | Optional. Include registered filenames; full paths/checksums remain in show and JSON. |
 | `--archive` | Default `==SUPPRESS==`. |
 
-### `mf storage show`
+### `ft storage show`
 
 ```text
-mf storage show [-h] [--testing | --production] archive_reference
+ft storage show [-h] [--testing | --production] archive_reference
 ```
 
 | Argument or option | Parser contract |
@@ -95,10 +95,10 @@ mf storage show [-h] [--testing | --production] archive_reference
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `archive_reference` | Required. Local registry ID: local:536 or 536. |
 
-### `mf storage verify`
+### `ft storage verify`
 
 ```text
-mf storage verify [-h] [--testing | --production] [--archive ARCHIVE_REFERENCE]
+ft storage verify [-h] [--testing | --production] [--archive ARCHIVE_REFERENCE]
                                   [--limit LIMIT] [--status STATUS]
                                   [--origin {remote,external}]
 ```
@@ -111,10 +111,10 @@ mf storage verify [-h] [--testing | --production] [--archive ARCHIVE_REFERENCE]
 | `--status` | Default `==SUPPRESS==`. |
 | `--origin` | Default `==SUPPRESS==`.  Accepted `remote`, `external`. |
 
-### `mf storage reconcile`
+### `ft storage reconcile`
 
 ```text
-mf storage reconcile [-h] [--testing | --production]
+ft storage reconcile [-h] [--testing | --production]
                                      [--archive ARCHIVE_REFERENCE]
                                      [--limit LIMIT] [--status STATUS]
                                      [--origin {remote,external}]
@@ -128,10 +128,10 @@ mf storage reconcile [-h] [--testing | --production]
 | `--status` | Default `==SUPPRESS==`. |
 | `--origin` | Default `==SUPPRESS==`.  Accepted `remote`, `external`. |
 
-### `mf storage prune`
+### `ft storage prune`
 
 ```text
-mf storage prune [-h] [--testing | --production] [--base-asset BASE_ASSET]
+ft storage prune [-h] [--testing | --production] [--base-asset BASE_ASSET]
                                  [--quote-asset QUOTE_ASSET] [--match MATCH]
                                  [--exchange EXCHANGE]
                                  [--market {spot,linear,inverse,option,equity}]
@@ -171,10 +171,10 @@ mf storage prune [-h] [--testing | --production] [--base-asset BASE_ASSET]
 | `--all` | Optional. Show and review every selected target. Pagination never narrows target selection. |
 | `--archive` | Default `==SUPPRESS==`. |
 
-### `mf storage delete`
+### `ft storage delete`
 
 ```text
-mf storage delete [-h] [--testing | --production] [--base-asset BASE_ASSET]
+ft storage delete [-h] [--testing | --production] [--base-asset BASE_ASSET]
                                   [--quote-asset QUOTE_ASSET] [--match MATCH]
                                   [--exchange EXCHANGE]
                                   [--market {spot,linear,inverse,option,equity}]
@@ -236,7 +236,7 @@ FinThesis provides **coverage inspection** to help with this.
 Use:
 
 ```bash
-mf storage coverage \
+ft storage coverage \
     --testing \
     --exchange bybit \
     --instrument BTCUSDT \
@@ -280,7 +280,7 @@ FinThesis can identify the gap between the registered intervals.
 Use:
 
 ```bash
-mf storage coverage \
+ft storage coverage \
     --testing \
     --exchange bybit \
     --instrument BTCUSDT \
@@ -299,7 +299,7 @@ You can restrict the coverage inspection to a historical interval.
 For example:
 
 ```bash
-mf storage coverage \
+ft storage coverage \
     --testing \
     --exchange bybit \
     --instrument BTCUSDT \
@@ -348,8 +348,8 @@ Keep these three ideas separate:
 
 | Question | Where to check |
 |---|---|
-| Do I have registered archives for this period? | `mf storage coverage` |
-| Are the local file bytes still intact? | `mf storage verify` |
+| Do I have registered archives for this period? | `ft storage coverage` |
+| Are the local file bytes still intact? | `ft storage verify` |
 | Does the data contain valid, complete market events? | Normalization and relevant integrity evidence |
 
 A collection can have no nominal coverage gaps while still containing incomplete market data.
@@ -383,7 +383,7 @@ If a file was accepted yesterday and deleted manually today, its registry status
 To list completed archives:
 
 ```bash
-mf storage list \
+ft storage list \
     --testing \
     --status complete
 ```
@@ -391,7 +391,7 @@ mf storage list \
 To find failed records:
 
 ```bash
-mf storage list \
+ft storage list \
     --testing \
     --status failed
 ```
@@ -399,7 +399,7 @@ mf storage list \
 To inspect missing files:
 
 ```bash
-mf storage list \
+ft storage list \
     --testing \
     --status missing
 ```

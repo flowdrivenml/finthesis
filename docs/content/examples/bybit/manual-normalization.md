@@ -9,8 +9,8 @@ From the checkout, run `./install.sh --dev --skip-market-init` to set up the man
 The installed profiles must match this venue and contract. Validate them before downloading:
 
 ```bash
-mf normalize profiles validate bybit.perpetual.linear.trades
-mf normalize profiles validate bybit.perpetual.linear.depth
+ft normalize profiles validate bybit.perpetual.linear.trades
+ft normalize profiles validate bybit.perpetual.linear.depth
 ```
 
 The catalogue identifies this instrument as `bybit.perpetual.linear.BTCUSDT`. The acquisition recipe uses the native symbol with separate venue, instrument type and market category fields. It requests `trades` and `order_book_l2`; the Engine depth profile ends in `.depth`.
@@ -35,8 +35,8 @@ cmp "$recipe" "$library/$name.toml"
 If `cmp` reports a difference, choose an unused name and repeat the copy before proceeding.
 
 ```bash
-mf acquisition map "$name" --testing
-mf acquisition plan "$name" --testing --cache-only
+ft acquisition map "$name" --testing
+ft acquisition plan "$name" --testing --cache-only
 ```
 
 Map contacts Bybit for discovery and records the result without downloading archive bodies. The plan reads registered discovery and local inventory. Check that the two requests resolve to the expected candidates before downloading:
@@ -47,13 +47,13 @@ Map contacts Bybit for discovery and records the result without downloading arch
 | L2 depth | `2026-10-27_BTCUSDT_ob200.data.zip` |
 
 ```bash
-mf acquisition download "$name" --testing
-mf storage list --testing --exchange bybit --instrument-type perpetual \
+ft acquisition download "$name" --testing
+ft storage list --testing --exchange bybit --instrument-type perpetual \
   --market linear --instrument BTCUSDT --status complete --wide \
   --start 2026-10-27T00:00:00Z --end 2026-10-28T00:00:00Z
 ```
 
-Download registers verified managed copies. Check for both filenames in storage. Use a returned local ID with `mf storage show LOCAL_ID --testing` to inspect the managed path and checksum. The [historical acquisition guide](../../workflows/acquisition/historical-data.md) explains discovery and retries. The [storage guide](../../workflows/acquisition/managing-acquisitions.md) explains local records and verification.
+Download registers verified managed copies. Check for both filenames in storage. Use a returned local ID with `ft storage show LOCAL_ID --testing` to inspect the managed path and checksum. The [historical acquisition guide](../../workflows/acquisition/historical-data.md) explains discovery and retries. The [storage guide](../../workflows/acquisition/managing-acquisitions.md) explains local records and verification.
 
 <a id="resolve-metadata-and-prepare"></a>
 
@@ -62,9 +62,9 @@ Download registers verified managed copies. Check for both filenames in storage.
 Preparation needs a catalogue entry and instrument specification evidence applicable to the selected archives. A fresh, dedicated testing workspace can use Forge initialization after acquisition so enrichment can consider the newly registered files:
 
 ```bash
-mf --json init --testing > bybit-init.json
-mf markets show bybit.linear.BTCUSDT --testing
-mf catalog specs show bybit.perpetual.linear.BTCUSDT --testing
+ft --json init --testing > bybit-init.json
+ft markets show bybit.linear.BTCUSDT --testing
+ft catalog specs show bybit.perpetual.linear.BTCUSDT --testing
 ```
 
 Initialization collects market metadata from providers, attempts historical metadata enrichment, and publishes standard rankings. Review the recorded stages even if ranking fails after catalogue collection. Use [catalogue declarations](../../workflows/catalogue/specifications.md) if you have verified historical terms to register. An inferred applicability decision is a reproducible policy decision. It does not establish that the exchange’s terms were historically verified. Read [identity and historical applicability](../../concepts/identity.md) for that distinction.
@@ -74,13 +74,13 @@ Initialization collects market metadata from providers, attempts historical meta
 ## Prepare and run normalization
 
 ```bash
-mf normalize prepare "$recipe" --testing --dry-run
+ft normalize prepare "$recipe" --testing --dry-run
 ```
 
 Look for a prepared plan with separate trades and depth jobs. Resolve any reported blockers before execution. The dry run previews the plan and prospective paths. The execution command prepares and validates its own batch.
 
 ```bash
-mf --json normalize execute "$recipe" --testing > bybit-result.json
+ft --json normalize execute "$recipe" --testing > bybit-result.json
 ```
 
 Forge retains the submitted batch and execution evidence. A complete result with `verification = "verified"` and `registration = "registered"` records the verified normalized publications and their registered file IDs. Use those IDs in the same database environment.
@@ -103,11 +103,11 @@ for item in result["registrations"]:
     print(item["catalogue_dataset_id"])
 PY
 while IFS= read -r id; do
-  mf datasets show "$id" --testing
-  mf datasets schema "$id" --testing
-  mf datasets head "$id" --testing --limit 3 --precise
-  mf datasets streams "$id" --testing
-  mf datasets verify "$id" --testing
+  ft datasets show "$id" --testing
+  ft datasets schema "$id" --testing
+  ft datasets head "$id" --testing --limit 3 --precise
+  ft datasets streams "$id" --testing
+  ft datasets verify "$id" --testing
 done < bybit-file-ids.txt
 ```
 

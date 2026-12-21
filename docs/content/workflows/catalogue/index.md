@@ -5,8 +5,8 @@ Register the execution venue, its instrument, applicable historical specificatio
 Use the testing database and install the managed Rust validator first.
 
 ```bash
-mf database migrate --testing
-mf engine build normalize
+ft database migrate --testing
+ft engine build normalize
 ```
 
 Catalogue registration requires no API adapter, market statistics, or ranking snapshot. Initialization collects only the venues and scopes that have API adapters. A provider such as Databento distributes data, while the venue is the explicit execution identity. Publisher and provider details belong in source provenance. Source-native instrument IDs are scoped to their publisher and source and are independent of SQLite IDs.

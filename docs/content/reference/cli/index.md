@@ -2,7 +2,7 @@
 
 [Collection sorting](sorting.md) lists the supported fields, aliases, and defaults for each browsing command.
 
-`mf` and `marketforge` use the same parser. Run `mf` or `mf --help` to browse the
+`ft` and `finthesis` use the same parser. Run `ft` or `ft --help` to browse the
 command groups. Follow a family into its nested commands, then use `-h` or
 `--help` at the action you want. Action help shows operands, choices, required
 flags, defaults and mutually exclusive options from the installed parser.
@@ -16,10 +16,10 @@ flags, defaults and mutually exclusive options from the installed parser.
 | Operations & System | [Runs](runs.md) · [Engine](engine.md) · [Database and configuration](maintenance.md) · [Run and dataset maintenance](../../maintenance/publications.md) |
 
 ```bash
-mf --help
-mf acquisition import -h
-mf markets rank --help
-mf normalize prepare --help
+ft --help
+ft acquisition import -h
+ft markets rank --help
+ft normalize prepare --help
 ```
 
 Help works outside a workspace and exits before command execution. It uses the
@@ -36,17 +36,17 @@ disable color.
 
 | Option | Behavior |
 | --- | --- |
-| `-h`, `--help` | Show help for the parser at that position and exit. Running `mf` by itself prints root help. |
+| `-h`, `--help` | Show help for the parser at that position and exit. Running `ft` by itself prints root help. |
 | `--version` | Print the installed Forge package version and exit. |
-| `--project-root PATH` | Select a checkout containing `forge/pyproject.toml` and `engine/`. The default is `MARKETFORGE_PROJECT_ROOT` if set, then the nearest enclosing checkout. |
-| `--config PATH` | Select an application TOML file relative to the caller's working directory. The workspace default is `data/.config/forge/marketforge.toml`. A missing workspace default uses built-in settings. An explicit missing file is an error. |
+| `--project-root PATH` | Select a checkout containing `forge/pyproject.toml` and `engine/`. The default is `FINTHESIS_PROJECT_ROOT` if set, then the nearest enclosing checkout. |
+| `--config PATH` | Select an application TOML file relative to the caller's working directory. The workspace default is `data/.config/forge/finthesis.toml`. A missing workspace default uses built-in settings. An explicit missing file is an error. |
 | `--json` | Print the command result as JSON on stdout where supported. CLI-handled errors are JSON on stderr. Argparse usage errors retain standard usage text. |
 
 Put root flags before the command. Put action flags after their command path, except where a reference explicitly documents inherited options.
 
 ```bash
-mf --project-root . --json config show
-mf --json datasets list --testing --limit 10
+ft --project-root . --json config show
+ft --json datasets list --testing --limit 10
 ```
 
 ## Database environments
@@ -57,9 +57,9 @@ an explicit selection show it in their usage. Some maintenance actions are
 restricted to testing.
 
 ```bash
-mf database status
-mf database status --testing
-mf database status --production
+ft database status
+ft database status --testing
+ft database status --production
 ```
 
 ## Conventions

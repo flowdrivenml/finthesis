@@ -6,25 +6,25 @@ Plan, build and inspect Forge-managed executables. [Workflow and prerequisites](
 
 | Target | Binary installed in `.bin/` | Default build | Features | Smoke check |
 | --- | --- | --- | --- | --- |
-| `normalize` | `marketforge-normalize` | Yes | `historical,monitor-tui` | Help advertises `--batch` |
-| `merge` | `marketforge-merge` | Explicit target | `historical,monitor-tui` | Help advertises `--validate-job` |
-| `convert` | `marketforge-convert` | Explicit target | `historical,monitor-tui` | Help advertises `--job` |
+| `normalize` | `finthesis-normalize` | Yes | `historical,monitor-tui` | Help advertises `--batch` |
+| `merge` | `finthesis-merge` | Explicit target | `historical,monitor-tui` | Help advertises `--validate-job` |
+| `convert` | `finthesis-convert` | Explicit target | `historical,monitor-tui` | Help advertises `--job` |
 
 A build uses the locked Cargo release profile on Linux or macOS and installs a separate checksum-pinned copy. A dry run reports the proposed command, compiler, destination and missing prerequisites without invoking Cargo or rustc. The `--target <rustc-host>` placeholder is resolved at build time. `--offline` uses cached dependencies and `--jobs` requires a positive integer. See [the target registry](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py).
 
 ## Synopsis and arguments
 
-### `mf engine status`
+### `ft engine status`
 
 ```text
-mf engine status [-h]
+ft engine status [-h]
 ```
 
-### `mf engine runtime`
+### `ft engine runtime`
 
 ```bash
-mf engine runtime --help
-mf --json engine runtime pipeline
+ft engine runtime --help
+ft --json engine runtime pipeline
 ```
 
 Choose one operation. Output includes the effective settings and the source
@@ -32,10 +32,10 @@ path. Pipeline output includes the stage settings and source TOML hashes.
 This command uses the managed binaries and works without a database connection.
 [Runtime schema and inheritance](../runtime.md)
 
-### `mf engine build`
+### `ft engine build`
 
 ```text
-mf engine build [-h] [--dry-run] [--offline] [--jobs JOBS]
+ft engine build [-h] [--dry-run] [--offline] [--jobs JOBS]
                                 [target]
 ```
 
@@ -54,8 +54,8 @@ For the historical normalizer, the approved build configuration includes:
 
 | Setting | Value |
 |---|---|
-| Cargo package | `marketforge-engine` |
-| Cargo binary | `marketforge-normalize` |
+| Cargo package | `finthesis-engine` |
+| Cargo binary | `finthesis-normalize` |
 | Build profile | Release |
 | Default Cargo features | Disabled |
 | Approved features | `historical`, `monitor-tui` |
@@ -165,18 +165,18 @@ Manually copying an executable into `.bin/` bypasses the managed installation pr
 
 The copied file may not match the recorded build information.
 
-This can cause `mf engine status` to report a checksum or metadata problem.
+This can cause `ft engine status` to report a checksum or metadata problem.
 
 Use:
 
 ```bash
-mf engine build normalize
+ft engine build normalize
 ```
 
 or:
 
 ```bash
-mf engine build merge
+ft engine build merge
 ```
 
 to create supported managed installations.
@@ -263,7 +263,7 @@ After building an engine, you should verify that FinThesis recognizes the instal
 Use:
 
 ```bash
-mf engine status
+ft engine status
 ```
 
 This command inspects the managed Engine installation state.
@@ -304,7 +304,7 @@ The exact status fields should be read from the command's output.
 
 No.
 
-**`mf engine status` is a read-only inspection command.**
+**`ft engine status` is a read-only inspection command.**
 
 It does not execute the installed Engine binary.
 
@@ -327,8 +327,8 @@ It inspects the managed installation in the project workspace.
 A normal sequence is:
 
 ```bash
-mf engine build normalize
-mf engine status
+ft engine build normalize
+ft engine status
 ```
 
 Confirm that the normalizer appears as a verified managed installation.
@@ -375,18 +375,18 @@ Editing the Rust source afterward does not modify the installed executable.
 If you change Rust code used by the normalizer, rebuild it:
 
 ```bash
-mf engine build normalize
+ft engine build normalize
 ```
 
 If you change code used by the merger, rebuild that target:
 
 ```bash
-mf engine build merge
+ft engine build merge
 ```
 
 The managed builder compiles and installs a new executable using the supported build configuration.
 
-### Does `mf engine status` detect every source change?
+### Does `ft engine status` detect every source change?
 
 No.
 
@@ -487,7 +487,7 @@ FinThesis is designed to detect these situations.
 Run:
 
 ```bash
-mf engine status
+ft engine status
 ```
 
 Review the reported state of the affected target.
@@ -510,13 +510,13 @@ Common conditions include:
 For the normalizer:
 
 ```bash
-mf engine build normalize
+ft engine build normalize
 ```
 
 For the merger:
 
 ```bash
-mf engine build merge
+ft engine build merge
 ```
 
 The managed builder creates a new executable and installation record.
@@ -526,7 +526,7 @@ The managed builder creates a new executable and installation record.
 Run:
 
 ```bash
-mf engine status
+ft engine status
 ```
 
 Confirm that the affected target is now verified.
@@ -598,7 +598,7 @@ Inspect the Cargo error.
 If you intentionally require an offline build, use:
 
 ```bash
-mf engine build normalize --offline
+ft engine build normalize --offline
 ```
 
 However, this succeeds only when the required dependencies are already available locally.
@@ -630,13 +630,13 @@ Do not remove `--locked` from the managed build simply to hide an unresolved rep
 Try a smaller job count:
 
 ```bash
-mf engine build normalize --jobs 2
+ft engine build normalize --jobs 2
 ```
 
 Or:
 
 ```bash
-mf engine build normalize --jobs 1
+ft engine build normalize --jobs 1
 ```
 
 Reducing parallel compiler jobs can lower memory pressure.
@@ -683,19 +683,19 @@ Do not assume that successful Cargo compilation alone means the managed installa
 Inspect:
 
 ```bash
-mf engine status
+ft engine status
 ```
 
 If the normalizer is missing, build it:
 
 ```bash
-mf engine build normalize
+ft engine build normalize
 ```
 
 For the merger:
 
 ```bash
-mf engine build merge
+ft engine build merge
 ```
 
 ### Engine status reports a checksum mismatch
@@ -707,7 +707,7 @@ Rebuild the affected target using the managed builder.
 For example:
 
 ```bash
-mf engine build normalize
+ft engine build normalize
 ```
 
 Then check the installation again.

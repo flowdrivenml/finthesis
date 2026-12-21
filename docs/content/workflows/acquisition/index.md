@@ -9,13 +9,13 @@ Start with [the historical-data workflow](historical-data.md), use the [supporte
 ## Prerequisites
 
 Install Forge using the [installation guide](../../getting-started/installation.md) and run commands from the repository root. Registry-backed commands default to production. Pass `--testing` for the
-dedicated `marketforge_test` database with a verified testing identity.
+dedicated `finthesis_test` database with a verified testing identity.
 
-Check the [SQLite registry](../../getting-started/installation.md#select-a-sqlite-registry) with `mf database status --testing`. Use `mf doctor --testing` to inspect workspace prerequisites. Neither command downloads archives.
+Check the [SQLite registry](../../getting-started/installation.md#select-a-sqlite-registry) with `ft database status --testing`. Use `ft doctor --testing` to inspect workspace prerequisites. Neither command downloads archives.
 
-If the provisioned testing database needs pending migrations, the explicit `mf database migrate --testing` command applies them and writes schema/identity state. Coordinate schema migration with other testing database users.
+If the provisioned testing database needs pending migrations, the explicit `ft database migrate --testing` command applies them and writes schema/identity state. Coordinate schema migration with other testing database users.
 
-Application settings default to `data/.config/forge/marketforge.toml`. Raw copies live beneath the configured data root's `raw/`; recipes remain in the workspace's `data/.config/workflows/data_engineering/acquisition/`. A different storage root does not relocate the recipe library. Configuration, database access, writable storage and internet access are distinct prerequisites.
+Application settings default to `data/.config/forge/finthesis.toml`. Raw copies live beneath the configured data root's `raw/`; recipes remain in the workspace's `data/.config/workflows/data_engineering/acquisition/`. A different storage root does not relocate the recipe library. Configuration, database access, writable storage and internet access are distinct prerequisites.
 
 ## Understand command effects
 

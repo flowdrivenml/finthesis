@@ -57,7 +57,7 @@ export async function GET() {
           }
           if (node.type === "element" && node.tagName === "code") {
             for (const [command] of toString(node).matchAll(
-              /^mf [\w-]+(?: [a-z][\w-]*)*/gm,
+              /^(?:ft|finthesis) [\w-]+(?: [a-z][\w-]*)*/gm,
             ))
               current.commands.push(command);
           }

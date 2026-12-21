@@ -48,7 +48,7 @@ export function isShell(language: string) {
 }
 
 // Work on complete TextMate tokens, never raw HTML. Only an actual command
-// named mf starts a command group. Leave quoted strings and substitutions
+// named ft or finthesis starts a command group. Leave quoted strings and substitutions
 // to the shell grammar, including when a command spans lines.
 function decorateCommands(lines: ThemedToken[][]) {
   let words = 0,
@@ -57,7 +57,7 @@ function decorateCommands(lines: ThemedToken[][]) {
     for (const [index, token] of line.entries()) {
       const { content, color } = token;
       if (color === "var(--shiki-token-function)") {
-        active = content === "mf";
+        active = content === "ft" || content === "finthesis";
         words = 0;
         if (active) token.color = "var(--gold)";
       } else if (active && color === "var(--shiki-token-string)") {
@@ -112,7 +112,7 @@ export function testingCommands(source: string) {
     .map((line) => {
       if (!line.trim()) return line;
       if (
-        !/^mf (--json )?(runs (list|show|logs|report)|datasets (list|show|streams|schema|head|lineage|verify|timeline show))\b[\w .-]*$/.test(
+        !/^(?:ft|finthesis) (--json )?(runs (list|show|logs|report)|datasets (list|show|streams|schema|head|lineage|verify|timeline show))\b[\w .-]*$/.test(
           line,
         ) ||
         /--(testing|production)\b/.test(line)

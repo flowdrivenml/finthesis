@@ -12,10 +12,10 @@ untrusted code first. In the example, `starter` is a directory containing
 a README and a helper module. Choose a new destination name.
 
 ```bash
-mf template create starter --from ./starter --include README.md --include src/helper.py
-mf template validate starter
-mf --json research init copy --template starter --preview
-mf research init copy --template starter --confirm DIGEST
+ft template create starter --from ./starter --include README.md --include src/helper.py
+ft template validate starter
+ft --json research init copy --template starter --preview
+ft research init copy --template starter --confirm DIGEST
 ```
 
 Replace `DIGEST` with the preview's `preview` field after checking the
@@ -38,7 +38,7 @@ Remove project-specific Forge Data setup cells before
 import. Review the copied code before running it.
 
 In the TUI, open **Lab → Projects** or **Lab → Notebooks** and create
-an item. Supply a reference from `mf template list` and optional parameters
+an item. Supply a reference from `ft template list` and optional parameters
 as a JSON object. Check the preview before choosing **Create**. Leave the
 template field empty for ordinary creation.
 
@@ -87,8 +87,8 @@ Close the writer before inspecting history. Substitute the retained study
 UUID and digest in the last command.
 
 ```bash
-mf --json research studies liquidity
-mf --json research trials liquidity STUDY_UUID --digest DIGEST --limit 2 --offset 2
+ft --json research studies liquidity
+ft --json research trials liquidity STUDY_UUID --digest DIGEST --limit 2 --offset 2
 ```
 
 Listings use a default page size of 25, with a maximum of 100. Follow
@@ -168,7 +168,7 @@ Comparisons flag missing registration counts in `missing_evidence`.
 An identical retry returns the same registered identity and observation,
 even after later trials. Conflicting
 evidence for the same project and run is rejected. Artifact files remain
-local. `mf research snapshots liquidity RUN_UUID` verifies local files.
+local. `ft research snapshots liquidity RUN_UUID` verifies local files.
 The local snapshot keeps its original unregistered label after registration.
 CLI inspection masks credential-like field names in text and JSON. This
 changes only the display. Never save credentials in a snapshot.
@@ -180,9 +180,9 @@ Substitute result UUIDs from the testing registry. Use `--offset` and
 The CLI defaults to production for registry commands.
 
 ```bash
-mf --json research results liquidity --testing
-mf --json research result RESULT_UUID --testing
-mf --json research compare RESULT_UUID OTHER_UUID --testing
+ft --json research results liquidity --testing
+ft --json research result RESULT_UUID --testing
+ft --json research compare RESULT_UUID OTHER_UUID --testing
 ```
 
 When you start in Lab, the first successful Results page pins the verified

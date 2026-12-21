@@ -6,7 +6,7 @@ The project focuses on historical market data, market microstructure, financial 
 
 ## Project restructuring
 
-FinThesis was previously called MarketForge. Live market connectivity, static trading instance composition, execution infrastructure and deployment moved to [Latensia](https://github.com/flowdrivenml/latensia). FinThesis retains the offline components needed by the research examples.
+Live market connectivity, static trading instance composition, execution infrastructure and deployment moved to [Latensia](https://github.com/flowdrivenml/latensia). FinThesis retains the offline components needed by the research examples.
 
 On `main`, the installer initializes local SQLite registries. Parquet remains the primary storage format for historical events. The [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) explains registry selection. Initializing SQLite does **not** import previous PostgreSQL registrations. Keep the original registry and its corresponding files together.
 

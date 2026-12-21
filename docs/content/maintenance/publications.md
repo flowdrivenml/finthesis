@@ -22,15 +22,15 @@ Legacy indexing anchors older report directories to the selected registry. It ch
 Reconciliation inspects eligible attempts, their exact run and attempt IDs, artifact roots and outcome files. It checks report containment and verifies a retained report fingerprint when supplied. A successful apply finalizes registry metadata from that outcome. It leaves Engine execution, dataset files and publication registration to the corresponding operation. Unindexed local evidence requires review.
 
 ```bash
-mf runs index-legacy --testing --dry-run --limit 25
-mf runs reconcile --testing --dry-run --limit 25
+ft runs index-legacy --testing --dry-run --limit 25
+ft runs reconcile --testing --dry-run --limit 25
 ```
 
 Both commands preview without registry writes by default. Use the same `--limit`, `--offset` and environment when reviewing subsequent pages. Re-run the reviewed scope with `--apply` in place of `--dry-run` to authorize metadata writes. The scope is evaluated again at apply time. Reconciliation pages indexed attempts and local candidates independently, so a combined result can exceed the requested limit. Runs maintenance has no saved-plan argument.
 
 ```bash
-mf runs index-legacy --testing --apply --limit 25
-mf runs reconcile --testing --apply --limit 25
+ft runs index-legacy --testing --apply --limit 25
+ft runs reconcile --testing --apply --limit 25
 ```
 
 | Decision | What it means |
@@ -48,17 +48,17 @@ For a verified committed dataset with incomplete registration, use the original 
 
 ## Remove retained runs
 
-Copy the exact Forge run ID from `mf runs list`. Preview an unused failed run in the testing registry before removing it.
+Copy the exact Forge run ID from `ft runs list`. Preview an unused failed run in the testing registry before removing it.
 
 ```bash
-mf runs delete RUN_ID --testing
+ft runs delete RUN_ID --testing
 ```
 
 Review the affected attempts, removable files, retained paths and blockers. If discovery, registration recovery, pipeline resume or completed-work reuse still needs the evidence, use `--history-only` to hide the entry and keep that evidence. This frees no storage. Published datasets, raw archives, recipes and runtime settings remain available in either mode.
 
 ```bash
-mf runs delete RUN_ID --testing --history-only
-mf runs delete --testing --apply --plan "PLAN_PATH"
+ft runs delete RUN_ID --testing --history-only
+ft runs delete --testing --apply --plan "PLAN_PATH"
 ```
 
 Replace `PLAN_PATH` with the path from the preview you want to apply. A preview leaves history and target files unchanged. For descendant selection, blockers and interrupted cleanup, see the [run deletion reference](../reference/cli/runs.md#delete-runs).
@@ -66,7 +66,7 @@ Replace `PLAN_PATH` with the path from the preview you want to apply. A preview 
 ## Deduplicate equivalent publications
 
 ```bash
-mf datasets deduplicate --testing --operation merge
+ft datasets deduplicate --testing --operation merge
 ```
 
 Ordinary deduplication reviews registered normalized and merged candidates against retained work, committed files and physical evidence. It distinguishes proven work equivalence from physical similarity with insufficient semantic evidence. A verified canonical survivor can remain selectable while an equivalent redundant publication is recorded as retained or removed, depending on the dependency and ownership checks. Ordinary apply can also backfill supported reuse evidence. The `convert` operation scope audits indexed outputs and unresolved historical conversion directories. Use explicit deletion to remove an eligible indexed conversion by exact work reference.
@@ -74,7 +74,7 @@ Ordinary deduplication reviews registered normalized and merged candidates again
 The preview writes a review report. Prefer applying that saved plan with the same registry and operation. Ordinary apply also accepts `--apply` without `--plan`; in that form it builds its candidate inventory at apply time. Apply rechecks candidate and canonical evidence and can resume an ordinary retirement already in progress.
 
 ```bash
-mf datasets deduplicate --testing --operation merge --apply --plan PLAN
+ft datasets deduplicate --testing --operation merge --apply --plan PLAN
 ```
 
 A protected redundant output can remain physically present while being omitted from default selection. Review decisions and blockers before interpreting a registry retirement as freed storage. Keep the reports for later audit.
@@ -84,8 +84,8 @@ A protected redundant output can remain physically present while being omitted f
 Force is an explicit **testing-only** cascade review of proven equivalent candidates. It preserves the verified canonical output, evaluates downstream dependencies and can invalidate dependent testing publications when the approved target is removed. Dependent files remain unless a separate operation explicitly removes them. Unindexed or prepared references, active runs, protected survivors and ownership conflicts can block the action.
 
 ```bash
-mf datasets deduplicate --testing --operation merge --force
-mf datasets deduplicate --testing --operation merge --force --apply --plan PLAN
+ft datasets deduplicate --testing --operation merge --force
+ft datasets deduplicate --testing --operation merge --force --apply --plan PLAN
 ```
 
 Use the exact saved force preview. Apply revalidates the reviewed targets, inventory and dependency graph. A changed registry, plan, or reviewed artifact can block the operation. Production force cleanup is prohibited.
@@ -95,10 +95,10 @@ Use the exact saved force preview. Apply revalidates the reviewed targets, inven
 This operation intentionally discards selected testing outputs without making an equivalence claim. A preview takes one or more exact registry publication IDs or indexed conversion work keys. Repeat each selector to add targets. Repeat `--retain-publication-id` to require named, distinct registry survivors to verify. `--cascade` previews invalidation of dependent testing publications while their files remain. Existing dependents can block a preview without that policy.
 
 ```bash
-mf datasets delete --testing --publication-id PUBLICATION_ID --retain-publication-id SURVIVOR_ID
-mf datasets delete --testing --output-ref OUTPUT_REF
-mf datasets delete --testing --publication-id PUBLICATION_ID --cascade
-mf datasets delete --testing --apply --plan PLAN
+ft datasets delete --testing --publication-id PUBLICATION_ID --retain-publication-id SURVIVOR_ID
+ft datasets delete --testing --output-ref OUTPUT_REF
+ft datasets delete --testing --publication-id PUBLICATION_ID --cascade
+ft datasets delete --testing --apply --plan PLAN
 ```
 
 Review the saved preview’s targets, survivors, dependencies, blockers and storage ownership. Apply requires explicit `--testing` and the exact reviewed plan. Target selectors, survivor selectors and `--cascade` belong to the preview. Apply takes these from the saved plan and rechecks registry and physical evidence. A partial or interrupted cleanup can leave a journaled retirement for review. Use the original plan when the retained journal requires it.
@@ -110,8 +110,8 @@ Testing and production can reference shared physical roots, including legacy loc
 An exact reviewed force or deletion plan can include a target eligible only with legacy-risk acknowledgement. This occurs when legacy production references cannot be anchored sufficiently to establish path ownership under the fallback evidence. Adding the acknowledgement can break unresolved historical production references. It does not override a known foreign reference, registry identity requirements, managed-root checks, dependency checks, or other ownership and physical safety blockers. Use it only after reviewing that reported risk.
 
 ```bash
-mf datasets deduplicate --testing --operation merge --force --apply --plan PLAN --accept-unverified-legacy-references
-mf datasets delete --testing --apply --plan PLAN --accept-unverified-legacy-references
+ft datasets deduplicate --testing --operation merge --force --apply --plan PLAN --accept-unverified-legacy-references
+ft datasets delete --testing --apply --plan PLAN --accept-unverified-legacy-references
 ```
 
 ### Interpret the cleanup result
@@ -128,8 +128,8 @@ mf datasets delete --testing --apply --plan PLAN --accept-unverified-legacy-refe
 ## Inspect supersession and deletion history
 
 ```bash
-mf datasets supersession PUBLICATION_ID --testing
-mf datasets supersession --output-ref OUTPUT_REF --testing
+ft datasets supersession PUBLICATION_ID --testing
+ft datasets supersession --output-ref OUTPUT_REF --testing
 ```
 
 Registered history can record `retained` for a redundant publication still kept, `retiring` for an unfinished retirement, `removed` for a journaled physical removal, or `invalidated` for an affected downstream registration. A supersession can name a canonical replacement. Explicit deletion can leave a tombstone without one. An invalidation identifies the source retired by cleanup. Deleted indexed conversions have their own deletion history, keyed by work reference. No matching history produces an error.
@@ -139,8 +139,8 @@ Historical IDs, run reports and lineage can outlive the files. Inspect the histo
 ## Migrate or refresh registrations
 
 ```bash
-mf datasets migrate-registration --testing --all --dry-run
-mf datasets refresh-summary FILE_ID --testing
+ft datasets migrate-registration --testing --all --dry-run
+ft datasets refresh-summary FILE_ID --testing
 ```
 
 Migration inspects eligible legacy aggregate registrations and retained evidence for the selected registry. It supports verified normalization aggregates. Legacy merge aggregates are reported as conflicts when their historical input evidence cannot be resolved by this migration. `--all` is required and there is no single-ID selector. Omitting `--dry-run` writes eligible primary-file registrations. The migration retains the association to the old aggregate ID. Conflicts require review and are reported separately. Inspect the legacy ID with `show` for replacement file IDs after migration. Summary refresh rewrites a selected file’s recorded summary from existing evidence. It cannot repair a damaged file. For explicit recovery of lost file registrations, use the [normalization](../reference/cli/normalize.md#registration-and-recovery) or [merge](../reference/cli/merge.md#registration-and-recovery) registration command.

@@ -27,7 +27,7 @@ test("search resolves every public section to an exported anchor", async ({
       "blocked merge",
       /^\/workflows\/inspection\/runs\/#investigate-a-blocked-merge$/,
     ],
-    ["mf runs report", /^\/(reference\/cli|workflows\/inspection)\/runs\/#/],
+    ["ft runs report", /^\/(reference\/cli|workflows\/inspection)\/runs\/#/],
     ["bybit_quickstart", /^\/getting-started\/quickstart\/#/],
     ["registration recovery", /#registration-and-recovery$/],
     [

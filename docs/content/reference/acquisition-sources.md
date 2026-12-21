@@ -1,6 +1,6 @@
 # Supported historical sources
 
-Use `mf acquisition sources` to see which combinations the installed archive adapters accept. Use `mf --json acquisition sources` for the same capability rows in JSON. These are historical archive routes. Availability depends on the exact scope, date, and upstream response. Use the [acquisition guide](../workflows/acquisition/historical-data.md) to map a recipe.
+Use `ft acquisition sources` to see which combinations the installed archive adapters accept. Use `ft --json acquisition sources` for the same capability rows in JSON. These are historical archive routes. Availability depends on the exact scope, date, and upstream response. Use the [acquisition guide](../workflows/acquisition/historical-data.md) to map a recipe.
 
 | Exchange ID | Instrument type | Market category | Trades | L2 depth | Scope kind |
 | --- | --- | --- | --- | --- | --- |

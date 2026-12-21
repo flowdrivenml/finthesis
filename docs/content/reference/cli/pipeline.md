@@ -1,25 +1,25 @@
 # Pipeline commands
 
-Use `mf pipeline list --sort name --order desc` to browse managed recipes by name in reverse order. See [collection sorting](sorting.md).
+Use `ft pipeline list --sort name --order desc` to browse managed recipes by name in reverse order. See [collection sorting](sorting.md).
 
 Apply one historical recipe through acquisition, normalization, merge, and optional conversion. Plan and validate before starting. Use the [pipeline workflow](../../workflows/pipeline.md) for acquisition and reconciliation prerequisites and the [recipe contract](../configuration/pipeline.md) for accepted settings.
 
 ## Synopsis and arguments
 
-### `mf pipeline validate`
+### `ft pipeline validate`
 
 ```text
-mf pipeline validate [-h] NAME
+ft pipeline validate [-h] NAME
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `NAME` | Required. |
 
-### `mf pipeline plan`
+### `ft pipeline plan`
 
 ```text
-mf pipeline plan [-h] [--testing | --production] NAME
+ft pipeline plan [-h] [--testing | --production] NAME
 ```
 
 | Argument or option | Parser contract |
@@ -27,10 +27,10 @@ mf pipeline plan [-h] [--testing | --production] NAME
 | `NAME` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 
-### `mf pipeline run`
+### `ft pipeline run`
 
 ```text
-mf pipeline run [-h] [--testing | --production] [--tui]
+ft pipeline run [-h] [--testing | --production] [--tui]
                 [--stage-terminal {auto,window,inline}]
                 [--stop-after {normalize.prepare}]
                                 NAME
@@ -44,10 +44,10 @@ mf pipeline run [-h] [--testing | --production] [--tui]
 | `--stage-terminal` | `auto` (default), `window`, or `inline`. See modes below. |
 | `--stop-after` | Optional. Accepted `normalize.prepare`. |
 
-### `mf pipeline resume`
+### `ft pipeline resume`
 
 ```text
-mf pipeline resume [-h] [--testing | --production] [--tui]
+ft pipeline resume [-h] [--testing | --production] [--tui]
                    [--stage-terminal {auto,window,inline}] RUN_ID
 ```
 
@@ -58,10 +58,10 @@ mf pipeline resume [-h] [--testing | --production] [--tui]
 | `--tui` | Show the parent pipeline dashboard. Default off in inline mode. |
 | `--stage-terminal` | `auto` (default), `window`, or `inline`. See modes below. |
 
-### `mf pipeline status`
+### `ft pipeline status`
 
 ```text
-mf pipeline status [-h] RUN_ID
+ft pipeline status [-h] RUN_ID
 ```
 
 | Argument or option | Parser contract |
@@ -92,8 +92,8 @@ For the persisted run, stage, phase and receipt relationships, see [Forge prepar
 
 | Command | Arguments and options | Effect and result |
 | --- | --- | --- |
-| `mf pipeline list [--sort name] [--order asc\|desc]` | No positional arguments. Name sort and ascending order are the defaults | Reads managed recipes locally. Human output shows stage count, request count, interval, conversion target and structural validity. JSON preserves `schema_version` and the ordered `recipes` name list. An empty library returns zero |
-| `mf pipeline new NAME` | Required managed name, with optional `.toml` suffix | Creates a starter recipe and refuses an existing destination. JSON returns `status: "draft_created"` and `path` |
+| `ft pipeline list [--sort name] [--order asc\|desc]` | No positional arguments. Name sort and ascending order are the defaults | Reads managed recipes locally. Human output shows stage count, request count, interval, conversion target and structural validity. JSON preserves `schema_version` and the ordered `recipes` name list. An empty library returns zero |
+| `ft pipeline new NAME` | Required managed name, with optional `.toml` suffix | Creates a starter recipe and refuses an existing destination. JSON returns `status: "draft_created"` and `path` |
 
 Use a name made of letters, digits, underscores or hyphens, starting with a
 letter or digit. Recipe commands accept a managed basename with or without
@@ -104,13 +104,13 @@ and registry UUID for an optional index lookup. JSON status returns the
 retained report without that extra lookup.
 
 ```bash
-mf pipeline new example
-mf pipeline list --order desc
-mf pipeline validate example.toml
-mf pipeline plan example --testing
-mf pipeline run example --testing --stage-terminal inline
-mf pipeline status RUN_ID
-mf pipeline resume RUN_ID --testing --stage-terminal inline
+ft pipeline new example
+ft pipeline list --order desc
+ft pipeline validate example.toml
+ft pipeline plan example --testing
+ft pipeline run example --testing --stage-terminal inline
+ft pipeline status RUN_ID
+ft pipeline resume RUN_ID --testing --stage-terminal inline
 ```
 
 Local validation success returns zero and confirms the declared structure,
@@ -124,8 +124,8 @@ A completed run needs no further stage work on resume. When the summary
 reports an incomplete run-history index, use exact metadata reconciliation.
 
 ```bash
-mf runs reconcile --run-id RUN_ID --testing
-mf runs reconcile --run-id RUN_ID --testing --apply
+ft runs reconcile --run-id RUN_ID --testing
+ft runs reconcile --run-id RUN_ID --testing --apply
 ```
 
 The selector reviews the latest indexed attempt of that run in the selected

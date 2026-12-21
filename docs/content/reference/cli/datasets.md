@@ -6,14 +6,14 @@ Browse normalized and merged registry publications and converted outputs from th
 
 | Command | Terminal default | Explicit views |
 | --- | --- | --- |
-| `mf datasets list` | One row per evidenced timeline segment | `timelines`, `publications`, `files` |
-| `mf datasets find` | One row per matching publication or indexed output | `publications`, `files` |
-| `mf datasets coverage` | One row per grouped observed extent | `coverage`, `files` |
+| `ft datasets list` | One row per evidenced timeline segment | `timelines`, `publications`, `files` |
+| `ft datasets find` | One row per matching publication or indexed output | `publications`, `files` |
+| `ft datasets coverage` | One row per grouped observed extent | `coverage`, `files` |
 
 ```bash
-mf datasets list --testing --view timelines --sort start
-mf datasets find --testing --search BTCUSDT --view publications
-mf datasets coverage --testing --operation merge --data-type depth
+ft datasets list --testing --view timelines --sort start
+ft datasets find --testing --search BTCUSDT --view publications
+ft datasets coverage --testing --operation merge --data-type depth
 ```
 
 All three commands read retained summaries. Filtering and grouping precede paging. `--limit` defaults to 50 and accepts 1–1,000. `--offset` is nonnegative and defaults to zero. The page unit is the selected view. Publication rows summarize whole outputs, including bounded membership previews, primary-file counts, recorded size and recorded state or integrity. A membership filter can match only part of an output. File rows show registered primaries or numbered converted parts. Their recorded row counts describe stored rows. See the [publication formats](../data-formats/publications.md) for partition and physical-row definitions.
@@ -54,7 +54,7 @@ Within one identity, the timeline joins overlapping observed spans, including sp
 Coverage aggregates observed endpoints and counts distinct supporting registry files and outputs. It can report a single extent across disjoint spans. Use timelines to inspect the separate spans and their contributors. Neither view attributes whole mixed-file row or byte counts to every instrument.
 
 ```bash
-mf datasets timeline show TIMELINE_REFERENCE --testing --precise
+ft datasets timeline show TIMELINE_REFERENCE --testing --precise
 ```
 
 Use the versioned reference from `list --wide` or explicit timeline JSON. It identifies the selected registry, segment and contributing evidence. Pagination and sorting preserve its identity. It can resolve the original contributors after later outputs extend a timeline. Changed or no longer selectable evidence can require a fresh reference. The command returns contributing publications and their recorded bounds. See [Dataset identifiers](../../concepts/identity.md#inspection-identifiers).
@@ -73,12 +73,12 @@ Use the versioned reference from `list --wide` or explicit timeline JSON. It ide
 A positional identifier always identifies a registry primary file. A registered publication’s inspection includes a bounded file list. Page the full inventory with `list --view files --publication-id`. For conversion, copy the full lowercase 64-character work key. Part numbers are one-based positions in the recorded output inventory, and the key and part together identify a file.
 
 ```bash
-mf datasets show --publication-id PUBLICATION_ID --testing
-mf datasets streams --publication-id PUBLICATION_ID --testing
-mf datasets lineage FILE_ID --testing --publication --checksums
-mf datasets schema FILE_ID --testing
-mf datasets head FILE_ID --testing --limit 5 --column event_timestamp_ns --precise
-mf datasets verify FILE_ID --testing
+ft datasets show --publication-id PUBLICATION_ID --testing
+ft datasets streams --publication-id PUBLICATION_ID --testing
+ft datasets lineage FILE_ID --testing --publication --checksums
+ft datasets schema FILE_ID --testing
+ft datasets head FILE_ID --testing --limit 5 --column event_timestamp_ns --precise
+ft datasets verify FILE_ID --testing
 ```
 
 Head defaults to 10 rows and accepts 1–1,000. The terminal uses a bounded column projection unless `--wide` or explicit columns are supplied. JSON defaults to all stored columns unless columns are selected. Exact decimal values in JSON are strings and timestamp fields remain integer nanoseconds. Preserve those integers in downstream code. Converted previews retain original and target schema fields, such as `price` and `price_target`.
@@ -92,20 +92,20 @@ Registered lineage distinguishes direct raw archive and upstream primary-file li
 Registered verification checks the selected primary file and its shared manifest against their fingerprints. It leaves the remaining files outside the check. There is no registry publication-wide selector for this command. Indexed conversion verification checks the retained fingerprint inventory, or the selected part plus manifest when `--part` is present. Checks are read-only and can fail on missing, changed or unsafe paths. Recorded completion, recorded processing integrity, fresh fingerprint verification and historical completeness are separate properties.
 
 ```bash
-mf datasets show --output-ref OUTPUT_REF --testing
-mf datasets schema --output-ref OUTPUT_REF --part 1 --testing
-mf datasets verify --output-ref OUTPUT_REF --part 1 --testing
+ft datasets show --output-ref OUTPUT_REF --testing
+ft datasets schema --output-ref OUTPUT_REF --part 1 --testing
+ft datasets verify --output-ref OUTPUT_REF --part 1 --testing
 ```
 
 ## Registered metadata maintenance
 
 | Command | Syntax and effect |
 | --- | --- |
-| `deduplicate` | `mf datasets deduplicate --testing` saves a preview. Accepts `--operation normalize\|merge\|convert\|all`, `--apply`, `--plan PLAN`, `--force`, and `--accept-unverified-legacy-references` subject to the [cleanup rules](../../maintenance/publications.md#deduplicate-equivalent-publications). |
-| `delete` | `mf datasets delete --testing --publication-id PUBLICATION_ID` saves a preview. Accepts repeatable `--publication-id`, `--output-ref`, and `--retain-publication-id`, and `--cascade` during preview. Apply takes `--apply --plan PLAN` and the conditional legacy-risk acknowledgement. [Testing-only deletion](../../maintenance/publications.md#delete-explicit-testing-outputs) |
-| `supersession` | `mf datasets supersession PUBLICATION_ID --testing` reads a retirement or invalidation record. Use `--output-ref OUTPUT_REF` instead of the positional ID for a deleted testing conversion. |
-| `migrate-registration` | `mf datasets migrate-registration --testing --all --dry-run` previews migration. Omitting `--dry-run` applies it. |
-| `refresh-summary` | `mf datasets refresh-summary FILE_ID --testing` rewrites the stored inspection summary from retained publication evidence. |
+| `deduplicate` | `ft datasets deduplicate --testing` saves a preview. Accepts `--operation normalize\|merge\|convert\|all`, `--apply`, `--plan PLAN`, `--force`, and `--accept-unverified-legacy-references` subject to the [cleanup rules](../../maintenance/publications.md#deduplicate-equivalent-publications). |
+| `delete` | `ft datasets delete --testing --publication-id PUBLICATION_ID` saves a preview. Accepts repeatable `--publication-id`, `--output-ref`, and `--retain-publication-id`, and `--cascade` during preview. Apply takes `--apply --plan PLAN` and the conditional legacy-risk acknowledgement. [Testing-only deletion](../../maintenance/publications.md#delete-explicit-testing-outputs) |
+| `supersession` | `ft datasets supersession PUBLICATION_ID --testing` reads a retirement or invalidation record. Use `--output-ref OUTPUT_REF` instead of the positional ID for a deleted testing conversion. |
+| `migrate-registration` | `ft datasets migrate-registration --testing --all --dry-run` previews migration. Omitting `--dry-run` applies it. |
+| `refresh-summary` | `ft datasets refresh-summary FILE_ID --testing` rewrites the stored inspection summary from retained publication evidence. |
 
 ### Migrate existing registrations
 
@@ -117,8 +117,8 @@ Migration reads and validates retained publication evidence to expand eligible l
 ## JSON results
 
 ```bash
-mf --json datasets list --testing --limit 10
-mf --json datasets list --testing --view timelines --limit 10
+ft --json datasets list --testing --limit 10
+ft --json datasets list --testing --view timelines --limit 10
 ```
 
 JSON `list`, `find` and `coverage` without an explicit view retain the registered-file page with `datasets`, `limit`, `offset`, and `interval_semantics`. Specify a view for conversion, newer reference filters, text search. Legacy pages keep the historical file filtering behavior and accept file sort fields.
@@ -144,7 +144,7 @@ Dataset browsing uses the shared theme. Redirected dataset output is plain text.
 ## Physical partitions and row groups
 
 ```text
-mf datasets partitions (FILE_ID | --publication-id ID | --output-ref REF)
+ft datasets partitions (FILE_ID | --publication-id ID | --output-ref REF)
                        [--partition LOCATOR] [--row-groups] [--limit N] [--offset N]
                        [--testing | --production]
 ```

@@ -13,9 +13,9 @@ The Rust Engine reads this configuration to admit processing work, bound interme
 ## Quick start
 
 ```bash
-mf normalize config show
-mf normalize config validate
-mf normalize config schema
+ft normalize config show
+ft normalize config validate
+ft normalize config schema
 ```
 
 These commands use the locally installed managed normalization Engine. Schema-based operations need a build with the runtime schema capability. `validate` checks the complete TOML through the production Rust runtime loader. The schema explorer describes the current Engine build and shows whether settings are effective in the current configuration. See [what validation checks](#11-validation-and-safe-modification).
@@ -23,17 +23,17 @@ These commands use the locally installed managed normalization Engine. Schema-ba
 ### Inspect individual settings
 
 ```bash
-mf normalize config get resources.workers
-mf normalize config show --section resources
-mf normalize config show --all
-mf normalize config schema --field reconciliation.depth.overlap_policy
+ft normalize config get resources.workers
+ft normalize config show --section resources
+ft normalize config show --all
+ft normalize config schema --field reconciliation.depth.overlap_policy
 ```
 
 Use a dotted TOML leaf path with `get`, `set`, `unset`, or `schema --field`. Use a canonical table name with `show --section`, including nested sections such as `resources.parquet`, `integrity_policy`, and `reconciliation.depth`. The compact overview groups related settings for readability. Detailed views separate the configured value, the Engine-resolved value, and the default. An inactive value can still be present in the file and must still pass the loader's checks.
 
-For automation, use global `mf --json normalize config …`. Output contains native numbers and booleans and a versioned result object.
+For automation, use global `ft --json normalize config …`. Output contains native numbers and booleans and a versioned result object.
 
-For a read-only report on older managed builds that expose runtime settings but lack the schema interface, use `mf engine runtime normalize`. See [Engine runtime commands](../cli/engine.md) and the [normalization CLI syntax](../cli/normalize.md#engine-runtime-configuration).
+For a read-only report on older managed builds that expose runtime settings but lack the schema interface, use `ft engine runtime normalize`. See [Engine runtime commands](../cli/engine.md) and the [normalization CLI syntax](../cli/normalize.md#engine-runtime-configuration).
 
 ## Configuration file and resolution
 
@@ -248,18 +248,18 @@ Runtime validation checks UTF-8 TOML syntax, the schema version, recognized fiel
 The direct loader can validate a complete candidate in a separate file. Replace `PATH_TO_CANDIDATE.toml` with your draft's path.
 
 ```bash
-.bin/marketforge-normalize --runtime-settings PATH_TO_CANDIDATE.toml --project-root .
+.bin/finthesis-normalize --runtime-settings PATH_TO_CANDIDATE.toml --project-root .
 ```
 
-If Forge reports that the managed Engine is absent, invalid or too old for runtime-schema inspection, use [`mf engine build normalize`](../cli/engine.md). A successful config validation depends on the Rust loader actually running.
+If Forge reports that the managed Engine is absent, invalid or too old for runtime-schema inspection, use [`ft engine build normalize`](../cli/engine.md). A successful config validation depends on the Rust loader actually running.
 
 ### Preview and apply
 
 ```bash
-mf normalize config set resources.workers 12
-mf normalize config set resources.workers 12 --apply
-mf normalize config set resources.memory_budget_bytes 48GiB
-mf normalize config unset integrity_policy.parse_failure.max_count
+ft normalize config set resources.workers 12
+ft normalize config set resources.workers 12 --apply
+ft normalize config set resources.memory_budget_bytes 48GiB
+ft normalize config unset integrity_policy.parse_failure.max_count
 ```
 
 `set` and `unset` preview by default. `--apply` rechecks the source file and validates the complete candidate again with Rust before atomic replacement. Forge checks the original file identity, contents and parent directory before saving. The edit round-trips TOML so unrelated settings and comments are preserved. `unset` removes only optional leaf settings. An omitted setting uses its Rust default when it has one. Otherwise the setting is absent.
@@ -271,7 +271,7 @@ Integrity-critical changes require `--acknowledge-risk` with `--apply`. The Rust
 ### Edit the complete configuration
 
 ```bash
-mf normalize config edit
+ft normalize config edit
 ```
 
 The command opens a private draft in the configured editor, with Neovim as the default. It requires a terminal. Review the changes and type `apply` to save. Integrity-critical edits require typing `apply and acknowledge risk`. A validation failure or declined confirmation keeps the draft and displays its path. The managed file must be a regular, single-link file, and the management commands refuse symlink targets and directories.
@@ -394,7 +394,7 @@ max_regression_ms = 2
 | Degrade rule rejected | Supply at least one count, rate or window threshold. A configured window needs both fields. |
 | Reconciliation appears inactive | Check the chosen overlap policy, source identity proof and whether the paths contain applicable overlap. |
 | Timestamp policy rejected | Check policy-specific positive bounds, the reorder-window relationship, and the required true depth flags. |
-| Rust Engine unavailable | Install or rebuild with `mf engine build normalize`. |
+| Rust Engine unavailable | Install or rebuild with `ft engine build normalize`. |
 | Configuration changed concurrently | Inspect the current file again and build a fresh candidate. |
 | Setting appears to have no effect | Compare current effective settings with the preparation and execution copies and the publication's `processing-runtime.json`. Check activation and the evidence in [dataset verification](../../workflows/inspection/datasets.md#verifying-datasets). |
 

@@ -1,13 +1,13 @@
 # Conversion commands
 
-Manage conversion recipes and submit quote-conversion jobs for verified merge publications. Run `mf convert --help` or `mf convert config --help` for the command groups. Each group requires a subcommand. [Workflow and prerequisites](../../workflows/conversion.md) · [Shared CLI behavior](index.md)
+Manage conversion recipes and submit quote-conversion jobs for verified merge publications. Run `ft convert --help` or `ft convert config --help` for the command groups. Each group requires a subcommand. [Workflow and prerequisites](../../workflows/conversion.md) · [Shared CLI behavior](index.md)
 
 
 ## Inspect and maintain recipes
 
 Commands in this section use the local managed library and accept no environment flag. See [collection sorting](sorting.md) for sort behavior. `REFERENCE` can be a managed name or explicit TOML path. `NAME` for deletion is a managed name with an optional `.toml` suffix.
 
-| Syntax after `mf convert` | Effects and output |
+| Syntax after `ft convert` | Effects and output |
 | --- | --- |
 | `list [--sort name] [--order asc\|desc]` | Reads managed recipes in name order (ascending by default). Shows the binding state and records inspection diagnostics for invalid entries. Global `--json` returns a versioned `recipes` array. |
 | `show REFERENCE` | Reads and presents source binding, interval, selectors, policy, resources and reference selection. JSON returns the recipe inspection document. A malformed recipe carries diagnostics and exits 1. A changed upstream binding is displayed as stale and fails local validation. |
@@ -15,18 +15,18 @@ Commands in this section use the local managed library and accept no environment
 | `delete NAME [--apply [--force]]` | Previews by default. Apply removes the managed recipe after checking live references. Force requires apply and permits breaking the reported references. Human output lists affected references or unreadable recipes, and JSON returns the versioned deletion result. A blocked apply exits 1. Historical data and retained evidence are outside the operation. |
 
 ```bash
-mf convert list --order desc
-mf --json convert show getting_started_usdt
-mf convert edit getting_started_usdt
-mf convert delete getting_started_usdt
+ft convert list --order desc
+ft --json convert show getting_started_usdt
+ft convert edit getting_started_usdt
+ft convert delete getting_started_usdt
 ```
 
 ## Synopsis and arguments
 
-### `mf convert new`
+### `ft convert new`
 
 ```text
-mf convert new NAME (--from-merge SOURCE | --from-normalize SOURCE |
+ft convert new NAME (--from-merge SOURCE | --from-normalize SOURCE |
                      --from-acquisition SOURCE | --from-publication MERGED_PUBLICATION_ID)
                     --target-quote CURRENCY [--testing | --production]
 ```
@@ -41,30 +41,30 @@ mf convert new NAME (--from-merge SOURCE | --from-normalize SOURCE |
 | `--target-quote CURRENCY` | Required uppercase ASCII alphanumeric currency code, such as `USDT`. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. Publication lookup uses this registry. |
 
-Supply exactly one source option. The first two commands below are alternatives for the same destination name. Replace `MERGED_PUBLICATION_ID` with the registry publication ID shown by `mf datasets list --testing --view publications --operation merge`. Engine IDs, primary-file IDs, job or run IDs, recipe names, and paths identify other artifacts.
+Supply exactly one source option. The first two commands below are alternatives for the same destination name. Replace `MERGED_PUBLICATION_ID` with the registry publication ID shown by `ft datasets list --testing --view publications --operation merge`. Engine IDs, primary-file IDs, job or run IDs, recipe names, and paths identify other artifacts.
 
 ```bash
-mf convert new getting_started_usdt --from-merge getting_started --target-quote USDT --testing
-mf convert new getting_started_usdt --from-normalize getting_started --target-quote USDT --testing
-mf convert new merged_usdt --from-publication MERGED_PUBLICATION_ID --target-quote USDT --testing
+ft convert new getting_started_usdt --from-merge getting_started --target-quote USDT --testing
+ft convert new getting_started_usdt --from-normalize getting_started --target-quote USDT --testing
+ft convert new merged_usdt --from-publication MERGED_PUBLICATION_ID --target-quote USDT --testing
 ```
 
 Recipe-based creation fingerprints the source TOML locally. Publication-based creation reads the selected registry and checks the merge’s committed metadata before writing the recipe. Missing, incompatible, superseded, retired, or invalidated publications stop creation. To choose a replacement, supply its ID explicitly. Physical verification and reference resolution happen during preparation. Creation leaves processing and execution readiness for later.
 
-### `mf convert validate`
+### `ft convert validate`
 
 ```text
-mf convert validate [-h] reference
+ft convert validate [-h] reference
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `reference` | Required. |
 
-### `mf convert prepare`
+### `ft convert prepare`
 
 ```text
-mf convert prepare [-h] [--testing | --production] [--dry-run] reference
+ft convert prepare [-h] [--testing | --production] [--dry-run] reference
 ```
 
 | Argument or option | Parser contract |
@@ -73,10 +73,10 @@ mf convert prepare [-h] [--testing | --production] [--dry-run] reference
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `--dry-run` | Default `false`. |
 
-### `mf convert run`
+### `ft convert run`
 
 ```text
-mf convert run [-h] [--testing | --production] [--tui] reference
+ft convert run [-h] [--testing | --production] [--tui] reference
 ```
 
 | Argument or option | Parser contract |
@@ -109,7 +109,7 @@ The report identifies requested and effective publication scope, the upstream re
 
 Commands below operate on the local [base runtime](../configuration/conversion-runtime.md) with the managed converter. They accept no registry flag. Fields use dotted paths, and size fields also accept exact binary sizes such as `1GiB`. Global `--json` returns a versioned configuration report with action, status, path, field or change details as applicable and diagnostics on errors. The editor requires a terminal and rejects JSON mode.
 
-| Syntax after `mf convert config` | Effect and human result |
+| Syntax after `ft convert config` | Effect and human result |
 | --- | --- |
 | `show [--all \| --section SECTION]` | Read the base file and display configured and effective settings. Choose one expanded view, or omit both for the summary. |
 | `get FIELD` | Read one supported setting with its configured value, effective value and default. |
@@ -119,16 +119,16 @@ Commands below operate on the local [base runtime](../configuration/conversion-r
 | `unset FIELD [--apply] [--acknowledge-risk]` | Preview or apply removing an optional field so its loader default is used. Required and immutable fields are rejected. |
 | `edit` | Edit a private copy, validate it and review the diff. Type `apply` at the terminal to save an ordinary change. |
 
-`--acknowledge-risk` requires `--apply` and is reserved for integrity-critical changes. The converter schema currently contains ordinary and resource-sensitive fields. Missing runtime files, incompatible binaries, unknown paths, invalid values and conflicts produce diagnostics. Rebuild an incompatible managed binary with `mf engine build convert`.
+`--acknowledge-risk` requires `--apply` and is reserved for integrity-critical changes. The converter schema currently contains ordinary and resource-sensitive fields. Missing runtime files, incompatible binaries, unknown paths, invalid values and conflicts produce diagnostics. Rebuild an incompatible managed binary with `ft engine build convert`.
 
 ```bash
-mf convert config show --section parquet
-mf convert config get resources.max_open_files
-mf convert config schema --field parquet.compression_level
-mf convert config validate
-mf convert config set resources.memory_limit_mb 1GiB
-mf convert config unset parquet.compression_level
-mf convert config edit
+ft convert config show --section parquet
+ft convert config get resources.max_open_files
+ft convert config schema --field parquet.compression_level
+ft convert config validate
+ft convert config set resources.memory_limit_mb 1GiB
+ft convert config unset parquet.compression_level
+ft convert config edit
 ```
 
 ## Execution and inspection
@@ -136,9 +136,9 @@ mf convert config edit
 For a noninteractive run, omitting `--tui` is the default. Interactive monitoring requires an attached terminal and a managed converter with structured result handoff. The human report identifies job outcomes, available publication evidence and the indexed output reference. JSON includes per-job results and `not_attempted_job_ids`. See [execution and reuse](../../concepts/conversion.md#execution-and-reuse) for disposition and recovery.
 
 ```bash
-mf convert validate getting_started_usdt
-mf --json convert prepare getting_started_usdt --testing --dry-run
-mf convert run PATH_TO_CONVERT_JSON --testing
+ft convert validate getting_started_usdt
+ft --json convert prepare getting_started_usdt --testing --dry-run
+ft convert run PATH_TO_CONVERT_JSON --testing
 ```
 
 [Conversion workflow](../../workflows/conversion.md) · [Recipe fields](../configuration/conversion.md) · [Prepared job](../data-formats/prepared-conversion.md) · [Converted formats](../data-formats/publication-converted.md)

@@ -7,9 +7,9 @@ Storage is the catalogue of locally managed raw copies. Use it after [historical
 Choose the registry that managed the data and use a local archive ID returned by the list command.
 
 ```bash
-mf storage list --testing --exchange bybit --instrument BTCUSDT --wide
-mf storage show LOCAL_ID --testing
-mf storage coverage --testing --exchange bybit --instrument BTCUSDT --data-type trades --gaps
+ft storage list --testing --exchange bybit --instrument BTCUSDT --wide
+ft storage show LOCAL_ID --testing
+ft storage coverage --testing --exchange bybit --instrument BTCUSDT --data-type trades --gaps
 ```
 
 Review the copy state and path before inspecting the raw file. Coverage uses nominal archive intervals. Use [time and coverage](../concepts/time.mdx) to interpret gaps and distinguish nominal availability from observed events.

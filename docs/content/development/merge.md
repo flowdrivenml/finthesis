@@ -635,7 +635,7 @@ A disconnected progress consumer does not make processing fail.
 
 Progress metrics also retain separate units. Inputs verified, logical events, materialized events, reconstruction observations, and canonical rows are different quantities. Completing a progress phase does not substitute for output validation or publication.
 
-When progress reporting is disabled, the unified executor can emit stage timings when `MARKETFORGE_PROFILE` is set. Those timings help locate expensive phases; they do not replace output verification.[^progress][^executor]
+When progress reporting is disabled, the unified executor can emit stage timings when `FINTHESIS_PROFILE` is set. Those timings help locate expensive phases; they do not replace output verification.[^progress][^executor]
 
 ## Extending merge
 

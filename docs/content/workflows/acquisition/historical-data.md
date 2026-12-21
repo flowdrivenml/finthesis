@@ -20,8 +20,8 @@ instrument or data kind. Validation checks the adapter's supported request
 combinations. **Map** discovers whether the historical archives are available.
 
 ```bash
-mf acquisition new september
-mf acquisition edit september
+ft acquisition new september
+ft acquisition edit september
 ```
 
 `new` creates a TOML recipe in the workspace acquisition library and refuses to overwrite an existing file. `edit` opens that file in your editor and checks its structure when the editor exits successfully.
@@ -43,12 +43,12 @@ data_type = "trades"
 scope = { kind = "instrument", identifier = "BTCUSDT" }
 ```
 
-Choose combinations with `mf acquisition sources` or the [supported historical sources](../../reference/acquisition-sources.md). See the [configuration reference](../../reference/configuration/acquisition.md) for every recipe field.
+Choose combinations with `ft acquisition sources` or the [supported historical sources](../../reference/acquisition-sources.md). See the [configuration reference](../../reference/configuration/acquisition.md) for every recipe field.
 
 ## 2. Validate
 
 ```bash
-mf acquisition validate september
+ft acquisition validate september
 ```
 
 Validation reads the saved TOML and checks fields, types, and interval order. A structurally valid recipe can still specify an unsupported source combination or a date with no published files. Mapping evaluates the combination and checks for archives.
@@ -56,7 +56,7 @@ Validation reads the saved TOML and checks fields, types, and interval order. A 
 ## 3. Discover archives
 
 ```bash
-mf acquisition map september --testing
+ft acquisition map september --testing
 ```
 
 Mapping finds archive identities and records their nominal time intervals without downloading archive bodies. The request table distinguishes cached discovery from discovery performed during this run. A successful search can be empty. Unsupported requests and discovery failures have separate outcomes. Use the run ID or report path in the summary to inspect every request.
@@ -64,7 +64,7 @@ Mapping finds archive identities and records their nominal time intervals withou
 ## 4. Download
 
 ```bash
-mf acquisition download september --testing
+ft acquisition download september --testing
 ```
 
 Download uses fresh discovery when available and discovers archives as needed. It verifies the size and SHA-256 of matching local copies before reusing them. New upstream revisions get separate immutable managed copies. Acquisition retrieves whole archives that overlap your interval, so a file may contain records beyond the requested dates.
@@ -72,9 +72,9 @@ Download uses fresh discovery when available and discovers archives as needed. I
 ## 5. Inspect
 
 ```bash
-mf storage list --testing --exchange bybit --instrument BTCUSDT --data-type trades
-mf runs list --testing --operation acquisition --limit 10
-mf runs report RUN_ID --testing
+ft storage list --testing --exchange bybit --instrument BTCUSDT --data-type trades
+ft runs list --testing --operation acquisition --limit 10
+ft runs report RUN_ID --testing
 ```
 
 Storage shows registered files. Use the run ID from the acquisition summary to inspect discovery and file outcomes. Nominal archive intervals describe the advertised file boundaries. Event-level completeness remains unknown even when those intervals span the entire request.
@@ -83,7 +83,7 @@ Storage shows registered files. Use the run ID from the acquisition summary to i
 
 | Goal | Command or option |
 | --- | --- |
-| Inspect fresh cached discovery | `mf acquisition plan september --testing --cache-only` |
+| Inspect fresh cached discovery | `ft acquisition plan september --testing --cache-only` |
 | Hash a bounded sample of registered files locally | Add `--verify-local` to the cache-only plan. |
 | Check discovery again | Add `--refresh` to `map` or `download`. |
 | Lower HTTP request pacing | Add `--requests-per-second 0.5` to `map` or `download`. |

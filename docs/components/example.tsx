@@ -24,7 +24,7 @@ export async function Example({
 }) {
   const { attributes, rest } = parseCodeBlockAttributes(meta);
   const shell = isShell(language);
-  const syntax = language === "text" && /^mf /.test(source);
+  const syntax = language === "text" && /^(?:ft|finthesis) /.test(source);
   if (language === "text" && !meta && /^[\w./<>-]+$/.test(source))
     return (
       <div className="file-ref">

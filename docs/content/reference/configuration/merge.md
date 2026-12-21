@@ -11,7 +11,7 @@ The managed recipe library is `data/.config/workflows/data_engineering/merge/`. 
 
 ## Explicit registered file IDs
 
-Use this form when you know the normalized primary files, including outputs from a legacy archive-ID normalization request. Get real file IDs from normalization results or `mf datasets list --operation normalize --testing`. Replace the illustrative `1` and `2` with IDs from your selected registry, in precedence order.
+Use this form when you know the normalized primary files, including outputs from a legacy archive-ID normalization request. Get real file IDs from normalization results or `ft datasets list --operation normalize --testing`. Replace the illustrative `1` and `2` with IDs from your selected registry, in precedence order.
 
 ```toml
 dataset_ids = [1, 2]
@@ -52,7 +52,7 @@ source = "my_dataset"
 | `selection.instruments` | Optional nonempty string array | Restrict to canonical `exchange.instrument_type.market_category.symbol` identities, for example `["bybit.spot.spot.BTCUSDT"]`. |
 | `selection.instrument_types` | Optional nonempty string array of `spot`, `perpetual`, `future`, `option`, `equity` | Restrict instrument types, for example `["spot"]`. |
 | `selection.market_categories` | Optional nonempty string array of `spot`, `linear`, `inverse`, `option`, `equity` | Restrict market categories, for example `["linear"]`. |
-| `selection.publication_ids` | Optional nonempty array of unique positive signed 64-bit integers | Approve matching registry **publication** IDs. Read IDs from discovery or `mf --json datasets show FILE_ID --testing` under `publication.publication_id`. |
+| `selection.publication_ids` | Optional nonempty array of unique positive signed 64-bit integers | Approve matching registry **publication** IDs. Read IDs from discovery or `ft --json datasets show FILE_ID --testing` under `publication.publication_id`. |
 
 Omitted filters impose no additional restriction. Filters intersect on matching stream membership. Forge uses resolved source tasks for family and base-coin membership, including registered source keys and matching Gate.io L2 feed. A file with an overlapping unapproved stream can block the selection.
 

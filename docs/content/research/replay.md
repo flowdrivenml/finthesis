@@ -7,9 +7,9 @@ have no route to a venue. Run from a FinThesis checkout with a populated
 Cargo cache. Install each engine once outside your trial loop.
 
 ```bash
-mf engine build spectra --offline --jobs 1
-mf engine build paper --offline --jobs 1
-mf engine status
+ft engine build spectra --offline --jobs 1
+ft engine build paper --offline --jobs 1
+ft engine status
 ```
 
 The default historical targets are unchanged. Forge verifies the installed
@@ -37,7 +37,7 @@ Save this as `ticks.json`. The two individual trades have prices 0.10 and
 ```
 
 ```bash
-mf --json research replay spectra ticks.json
+ft --json research replay spectra ticks.json
 ```
 
 The bar becomes available at 2 ns. Volume is 5, signed delta is 1 and
@@ -78,7 +78,7 @@ Narrow the interval if the input or output exceeds the capture limit.
 ## Inspect a simulated order
 
 ```bash
-mf --json research replay paper engine/src/research/execution/examples/paper.json
+ft --json research replay paper engine/src/research/execution/examples/paper.json
 ```
 
 The [replay check](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/integration/cli/test_replay.py) verifies the result. The example buys 10 units for 997 before fees, with a fee numerator of

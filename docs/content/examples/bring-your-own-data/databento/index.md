@@ -20,18 +20,18 @@ wc -l .recordings/AAPL_{trades,orderbook_L2}.jsonl
 head -n 1 .recordings/AAPL_trades.jsonl | python -m json.tool
 head -n 1 .recordings/AAPL_orderbook_L2.jsonl | python -m json.tool
 
-mf database migrate --testing
-mf engine build normalize
-mf catalog exchange add --from "$examples/exchange.toml" --testing
-mf catalog instrument add --from "$examples/instrument.toml" --testing
-mf catalog specs add --from verified-aapl-specs.toml --testing
+ft database migrate --testing
+ft engine build normalize
+ft catalog exchange add --from "$examples/exchange.toml" --testing
+ft catalog instrument add --from "$examples/instrument.toml" --testing
+ft catalog specs add --from verified-aapl-specs.toml --testing
 for kind in trades depth; do
     profile="xnas.equity.equity.$kind"
-    mf normalize profiles validate --file "$examples/$profile.toml"
-    mf normalize profiles add "$profile" --from "$examples/$profile.toml" --testing
+    ft normalize profiles validate --file "$examples/$profile.toml"
+    ft normalize profiles add "$profile" --from "$examples/$profile.toml" --testing
 done
-mf acquisition register plan "$examples/registration.toml" --testing
-mf acquisition register run "$examples/registration.toml" --testing
+ft acquisition register plan "$examples/registration.toml" --testing
+ft acquisition register run "$examples/registration.toml" --testing
 ```
 
 ## Prepare and publish
@@ -39,7 +39,7 @@ mf acquisition register run "$examples/registration.toml" --testing
 The [normalization recipe](normalization.toml) selects the registered source and requests one job per canonical data type. Only the standalone trade file feeds the trade job. The MBP-10 trade messages contribute book observations to the depth job. Their event time, native instrument ID, sequence, price, size, and side match the standalone trades as a multiset.
 
 ```bash
-mf --json normalize run "$examples/normalization.toml" --testing > byod-result.json
+ft --json normalize run "$examples/normalization.toml" --testing > byod-result.json
 ```
 
 ## Inspect the output
@@ -47,9 +47,9 @@ mf --json normalize run "$examples/normalization.toml" --testing > byod-result.j
 The run report maps each primary Parquet file to its SQLite ID under `catalogue_dataset_ids`. Inspect file-local row counts, timestamps and membership with:
 
 ```bash
-mf datasets list --testing --exchange xnas --instrument AAPL
-mf datasets show FILE_ID --testing
-mf datasets head FILE_ID --testing --limit 10
+ft datasets list --testing --exchange xnas --instrument AAPL
+ft datasets show FILE_ID --testing
+ft datasets head FILE_ID --testing --limit 10
 ```
 
 The depth publication retains its indexed observation and boundary metadata in the shared manifest. The observed envelope alone does not establish sequence continuity.
@@ -57,6 +57,6 @@ The depth publication retains its indexed observation and boundary metadata in t
 To rerun the full verification against every raw trade and reconstructed depth state, including the overlap check, use the test below. It uses a disposable testing registry and retains isolated artifacts under `data/tests/historical/normalize/`.
 
 ```bash
-MARKETFORGE_FORGE_INTEGRATION=1 python -m pytest \
+FINTHESIS_FORGE_INTEGRATION=1 python -m pytest \
   forge/tests/integration/forge_workflow/test_workflow.py -k databento
 ```

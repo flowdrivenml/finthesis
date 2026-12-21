@@ -1,6 +1,6 @@
 # Application settings
 
-Forge reads an explicit global `--config PATH` relative to the caller's directory, or the workspace's default `data/.config/forge/marketforge.toml`. If the default is absent, Forge uses built-in settings. A legacy default without its migrated counterpart produces a migration diagnostic. An explicit missing path is an error. Select the workspace with `--project-root`, then `MARKETFORGE_PROJECT_ROOT`, then discovery from the current directory. A workspace has `forge/pyproject.toml` and `engine/`. Storage path values are resolved from the workspace. The recipe libraries continue to live under its configuration directory.
+Forge reads an explicit global `--config PATH` relative to the caller's directory, or the workspace's default `data/.config/forge/finthesis.toml`. Upgrades recognize the previous filename in the same directory. If both names are present, resolve the conflict before continuing. If the default is absent, Forge uses built-in settings. A legacy default without its migrated counterpart produces a migration diagnostic. An explicit missing path is an error. Select the workspace with `--project-root`, then `FINTHESIS_PROJECT_ROOT`, then discovery from the current directory. A workspace has `forge/pyproject.toml` and `engine/`. Storage path values are resolved from the workspace. The recipe libraries continue to live under its configuration directory.
 
 ## Fields and defaults
 
@@ -27,8 +27,8 @@ Open **Configs → General** to edit and review the selected application file. T
 The terminal view shows each effective setting and its source. JSON retains the existing settings fields and adds `setting_sources`, keyed by dotted field name. A null source means a built-in default.
 
 ```bash
-mf config show
-mf --json config show
+ft config show
+ft --json config show
 ```
 
 Provider-specific rate limits can further constrain HTTP work. Registry files follow [workspace and environment selection](../../getting-started/installation.md#select-a-sqlite-registry). Engine resources use [historical runtime settings](../runtime.md). [Settings model](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/config/models.py) · [Path resolver](https://github.com/flowdrivenml/finthesis/blob/main/forge/shared/paths.py)
