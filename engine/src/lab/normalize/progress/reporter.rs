@@ -329,7 +329,7 @@ impl ProgressState {
     }
 
     /// At most one pending lifecycle outcome per known identity. Counters and
-    /// phases never enter this queue. Keep each drain bounded.
+    /// phases never enter this queue. Bound each frame's work independently.
     pub fn has_pending_events(&self) -> bool {
         !self.pending.lock().unwrap().is_empty()
     }
@@ -339,6 +339,31 @@ impl ProgressState {
             .filter_map(|_| pending.pop_first().map(|(_, e)| e))
             .collect()
     }
+    #[cfg(feature = "monitor-tui")]
+    pub(crate) fn dashboard_overview_phase(
+        &self,
+        active: &std::collections::BTreeSet<ProgressTaskId>,
+        jobs: &std::collections::BTreeSet<u64>,
+    ) -> Option<(&'static str, Duration)> {
+        let phases = self.phases.lock().unwrap();
+        let units: std::collections::BTreeSet<_> = phases
+            .keys()
+            .filter_map(|(job, task, unit)| {
+                task.filter(|task| active.contains(&ProgressTaskId::new(*job, *task)))
+                    .map(|_| (*job, unit.as_str()))
+            })
+            .collect();
+        phases
+            .iter()
+            .filter(|((job, task, unit), _)| match task {
+                Some(task) => active.contains(&ProgressTaskId::new(*job, *task)),
+                None if unit.is_empty() => jobs.contains(job),
+                None => units.contains(&(*job, unit.as_str())),
+            })
+            .max_by_key(|(_, (_, start, _))| *start)
+            .map(|(_, (phase, start, _))| (*phase, start.elapsed()))
+    }
+
     pub fn register_task(&self, id: ProgressTaskId) -> Arc<TaskProgressCounters> {
         let mut tasks = self.tasks.lock().unwrap();
 

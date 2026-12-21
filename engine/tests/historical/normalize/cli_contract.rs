@@ -394,3 +394,67 @@ fn forge_renders_retained_normalization_results() {
         run.finish(&Ok(())).unwrap();
     }
 }
+
+#[cfg(feature = "monitor-tui")]
+#[test]
+fn normalization_monitor_preserves_result_file_for_success_partial_failure_and_cancel() {
+    for mode in [
+        "normalization",
+        "cancel",
+        "detached-complete",
+        "detached-failed",
+    ] {
+        let (mut run, batch) = fixture(mode == "detached-failed");
+        if mode == "cancel" {
+            let mut gzip = flate2::write::GzEncoder::new(
+                fs::File::create(&batch.jobs[0].tasks[0].input_path).unwrap(),
+                flate2::Compression::fast(),
+            );
+            gzip.write_all(b"id,timestamp,price,volume,side,rpi\n")
+                .unwrap();
+            for id in 0..100_000 {
+                writeln!(gzip, "{id},{},200,3,buy,0", 1250 + id).unwrap();
+            }
+            gzip.finish().unwrap();
+        }
+        let receipt = run.path.join("engine-result.json");
+        let mut command = Command::new("python3");
+        command
+            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/historical/support/monitor.py"))
+            .arg(mode)
+            .arg(env!("CARGO_BIN_EXE_finthesis-normalize"))
+            .arg("--project-root")
+            .arg(support::root())
+            .arg("--config")
+            .arg(run.path.join("runtime.toml"))
+            .args(["--batch", &batch_path(&run), "--result-file"])
+            .arg(&receipt);
+        if mode != "normalization" {
+            command.arg("--managed-output");
+        }
+        let output = command.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{mode}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let response: Value = serde_json::from_slice(&fs::read(receipt).unwrap()).unwrap();
+        assert_eq!(response["kind"], "normalization_result");
+        assert_eq!(response["run_id"], batch.run_id);
+        if mode != "cancel" {
+            assert_eq!(response["jobs"][0]["job_id"], 9007199254740993_u64);
+            assert_eq!(response["jobs"][0]["events_written"], 1);
+            assert!(Path::new(response["jobs"][0]["manifest_path"].as_str().unwrap()).is_file());
+        }
+        if mode == "detached-failed" {
+            assert_eq!(
+                response["summary"],
+                json!({"jobs_total":2,"jobs_complete":1,"jobs_failed":1,"jobs_not_reported":0})
+            );
+            assert!(
+                Path::new(response["jobs"][1]["failure_report_path"].as_str().unwrap()).is_file()
+            );
+        }
+        run.finish(&Ok(())).unwrap();
+    }
+}

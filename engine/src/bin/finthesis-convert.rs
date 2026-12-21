@@ -8,6 +8,9 @@ use finthesis_engine::historical::convert::output::{
 use finthesis_engine::historical::convert::progress::{
     ConversionOutcome, ConversionPhase, ConversionProgressReporter,
 };
+#[cfg(feature = "monitor-tui")]
+use std::cell::Cell;
+use std::io::IsTerminal;
 use std::{
     env, fs,
     io::Write,
@@ -34,6 +37,22 @@ use {
     finthesis_engine::historical::merge::UnifiedMergeMode,
 };
 
+#[cfg(feature = "monitor-tui")]
+thread_local! {
+    static QUIET: Cell<bool> = const { Cell::new(false) };
+}
+
+#[cfg(not(feature = "monitor-tui"))]
+use std::println as conversion_println;
+#[cfg(feature = "monitor-tui")]
+macro_rules! conversion_println {
+    ($($arg:tt)*) => {
+        if !QUIET.get() {
+            println!($($arg)*);
+        }
+    };
+}
+
 // -----------------------------------------------------------------------------
 // CLI modes
 // -----------------------------------------------------------------------------
@@ -50,6 +69,9 @@ struct Args {
     job: PathBuf,
     mode: ExecutionMode,
     workers: Option<usize>,
+    tui: bool,
+    #[cfg(feature = "monitor-tui")]
+    managed_output: bool,
     validation_plan: Option<PathBuf>,
 }
 
@@ -218,7 +240,7 @@ fn execute_conversion_with_progress(
                 )
                 .map_err(|error| error.to_string())?;
             }
-            println!(
+            conversion_println!(
                 "Validated job {} · {:?} · {} streams · {} references · {} physical rows",
                 job.job_id,
                 source_manifest.mode,
@@ -239,7 +261,7 @@ fn execute_conversion_with_progress(
                     })
                     .collect::<Vec<_>>()
                     .join(", ");
-                println!("  {}  {}", stream.source.stream_id, routes);
+                conversion_println!("  {}  {}", stream.source.stream_id, routes);
             }
             return Ok(());
         }
@@ -264,12 +286,12 @@ fn execute_conversion_with_progress(
             .check_interrupted()
             .map_err(|error| error.to_string())?;
         if mode == ExecutionMode::Materialize {
-            println!("Status           : MATERIALIZED (UNPUBLISHED)");
-            println!(
+            conversion_println!("Status           : MATERIALIZED (UNPUBLISHED)");
+            conversion_println!(
                 "Receipt          : {}",
                 staging.join("execution.json").display()
             );
-            println!("Runtime          : {}", provenance.display());
+            conversion_println!("Runtime          : {}", provenance.display());
         } else {
             let pinned = fs::read(&provenance)
                 .map_err(|error| format!("cannot read staged conversion runtime: {error}"))?;
@@ -306,22 +328,57 @@ fn run() -> Result<(), String> {
     let source_manifest = load_source_manifest(&job.input_merge)?;
     let output = job.output.dataset_path.clone();
     let staging = output.with_extension("staging");
-    println!();
-    println!("{}", "=".repeat(80));
-    println!("FINTHESIS — PHYSICAL CONVERSION");
-    println!("{}", "=".repeat(80));
+    #[cfg(feature = "monitor-tui")]
+    if finthesis_engine::tui::frames::enabled() && args.validation_plan.is_none() {
+        return run_conversion_tui(
+            job,
+            source_manifest,
+            staging,
+            runtime,
+            args.mode,
+            args.managed_output,
+        );
+    }
+    if args.tui {
+        if !std::io::stdin().is_terminal() || !std::io::stdout().is_terminal() {
+            return Err("dashboard error: --tui requires an interactive terminal".to_owned());
+        }
 
-    println!("Job             : {}", job_path.display());
-    println!("Mode            : {:?}", args.mode);
-    println!("Input           : {}", job.input_merge.display());
-    println!("Output          : {}", output.display());
-    println!("Staging         : {}", staging.display());
-    println!("Physical rows     : {}", source_manifest.events_written);
-    println!(
+        #[cfg(feature = "monitor-tui")]
+        {
+            return run_conversion_tui(
+                job,
+                source_manifest,
+                staging,
+                runtime,
+                args.mode,
+                args.managed_output,
+            );
+        }
+
+        #[cfg(not(feature = "monitor-tui"))]
+        {
+            return Err("--tui requires the monitor-tui feature".to_owned());
+        }
+    }
+    #[cfg(feature = "monitor-tui")]
+    QUIET.set(args.managed_output);
+    conversion_println!();
+    conversion_println!("{}", "=".repeat(80));
+    conversion_println!("FINTHESIS — PHYSICAL CONVERSION");
+    conversion_println!("{}", "=".repeat(80));
+
+    conversion_println!("Job             : {}", job_path.display());
+    conversion_println!("Mode            : {:?}", args.mode);
+    conversion_println!("Input           : {}", job.input_merge.display());
+    conversion_println!("Output          : {}", output.display());
+    conversion_println!("Staging         : {}", staging.display());
+    conversion_println!("Physical rows     : {}", source_manifest.events_written);
+    conversion_println!(
         "Market events     : {}",
         source_manifest.events_written - source_manifest.reconstruction_events
     );
-    println!(
+    conversion_println!(
         "Reconstruction   : {}",
         source_manifest.reconstruction_events
     );
@@ -335,6 +392,244 @@ fn run() -> Result<(), String> {
         args.validation_plan.as_deref(),
     )
 }
+#[cfg(feature = "monitor-tui")]
+fn run_conversion_tui(
+    job: ConvertJob,
+    source_manifest: PhysicalMergeManifest,
+    staging: PathBuf,
+    runtime: ConversionRuntime,
+    mode: ExecutionMode,
+    managed_output: bool,
+) -> Result<(), String> {
+    use std::sync::mpsc;
+
+    use finthesis_engine::tui::conversion::ConversionDashboardContext;
+    let (sender, receiver) = mpsc::channel();
+    let reporter = ConversionProgressReporter::new(sender);
+    let progress_state = reporter.state();
+    let context = ConversionDashboardContext {
+        operation: match mode {
+            ExecutionMode::Validate => "Validate",
+            ExecutionMode::Materialize => "Materialize",
+            ExecutionMode::Publish => "Publish",
+            ExecutionMode::Run => "Run",
+        },
+        mode: source_manifest.mode,
+        target_quote: job.conversion.target_quote.clone(),
+        instruments: job
+            .source
+            .streams
+            .iter()
+            .map(|stream| (&stream.instrument_namespace, stream.instrument_id))
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        streams: source_manifest.streams.len(),
+        reconstruction_rows: source_manifest.reconstruction_events,
+        trade_events: source_manifest.trade_events,
+        depth_events: source_manifest.depth_events,
+        requested_workers: runtime.workers,
+        details: vec![
+            format!(
+                "Job {} · Source publication {}",
+                job.job_id, source_manifest.job_id
+            ),
+            format!("Staging {}", staging.display()),
+            format!(
+                "Parquet {} MiB row groups · {} MiB files · Zstd {}",
+                runtime.parquet.row_group_target_mb,
+                runtime.parquet.file_target_mb,
+                runtime.parquet.compression_level
+            ),
+            format!(
+                "{} hops · {} ns staleness · {:?} path policy",
+                job.conversion.max_hops,
+                job.conversion.max_staleness_ns,
+                job.conversion.path_policy
+            ),
+            format!(
+                "External reference {}",
+                job.external_reference
+                    .as_ref()
+                    .map_or("—".to_owned(), |source| source.merge_job_id.to_string())
+            ),
+            format!("Input {}", job.input_merge.display()),
+            format!("Output {}", job.output.dataset_path.display()),
+            format!(
+                "{} market events · {} reconstruction rows",
+                source_manifest.events_written - source_manifest.reconstruction_events,
+                source_manifest.reconstruction_events
+            ),
+            format!(
+                "Target {} · References {}",
+                job.conversion.target_quote,
+                job.conversion
+                    .references
+                    .iter()
+                    .map(|reference| format!(
+                        "{} {} {:?}",
+                        reference.exchange, reference.symbol, reference.instrument_kind
+                    ))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            format!(
+                "{} requested workers · configured caps {} workers, {} MB, {} open files",
+                runtime.workers,
+                job.resources.workers,
+                job.resources.memory_limit_mb,
+                job.resources.max_open_files
+            ),
+        ],
+        expected_rows: source_manifest.events_written,
+    };
+    if finthesis_engine::tui::frames::enabled() {
+        return finthesis_engine::tui::conversion::observe_conversion(
+            receiver,
+            progress_state,
+            context,
+            || {
+                QUIET.set(managed_output);
+                execute_conversion_with_progress(&job, &staging, &runtime, mode, &reporter, None)
+            },
+        );
+    }
+    let source_id = job.source.merge_job_id;
+    let output = job.output.dataset_path.clone();
+    let staged = staging.clone();
+    let start = Instant::now();
+    let (result, terminal) = join_dashboard_execution(
+        &progress_state,
+        move || {
+            QUIET.set(true);
+            execute_conversion_with_progress(&job, &staging, &runtime, mode, &reporter, None)
+        },
+        |start| {
+            finthesis_engine::tui::conversion::execute_conversion_with_tui(
+                receiver,
+                progress_state.clone(),
+                context,
+                start,
+            )
+        },
+    );
+    if result.is_ok() && !managed_output {
+        println!("Source publication {source_id}");
+        match mode {
+            ExecutionMode::Validate => {
+                println!("VALIDATED · {:.2}s", start.elapsed().as_secs_f64())
+            }
+            ExecutionMode::Materialize => print_dashboard_summary(
+                ConversionOutcome::Materialized,
+                &staged,
+                start,
+                &progress_state,
+            ),
+            ExecutionMode::Run | ExecutionMode::Publish => print_dashboard_summary(
+                ConversionOutcome::Published,
+                &output,
+                start,
+                &progress_state,
+            ),
+        }
+    } else if result.is_err() && staged.is_dir() {
+        eprintln!("Conversion staging {}", staged.display());
+    }
+    if let Err(error) = terminal {
+        if result
+            .as_ref()
+            .is_err_and(|error| error == "conversion interrupted")
+        {
+            return Err(format!(
+                "dashboard error: {error}; conversion interrupted before completion"
+            ));
+        }
+        eprintln!("Conversion dashboard error: {error}");
+    }
+    result
+}
+
+#[cfg(feature = "monitor-tui")]
+fn print_dashboard_summary(
+    outcome: ConversionOutcome,
+    directory: &Path,
+    start: Instant,
+    progress: &finthesis_engine::historical::convert::progress::ConversionProgressState,
+) {
+    println!(
+        "{} · {:.2}s",
+        outcome.label(),
+        start.elapsed().as_secs_f64()
+    );
+    if outcome == ConversionOutcome::Published {
+        println!("Dataset {}", directory.display());
+        println!("Manifest {}", directory.join("manifest.json").display());
+    } else {
+        println!("Staging {}", directory.display());
+    }
+    if let Ok(receipt) = ConversionExecutionReceipt::load(directory) {
+        println!(
+            "{} rows · {} identity · {} converted · {} unavailable · {} skipped · {} finalized files · {} row groups",
+            receipt.events_written,
+            receipt.identity_events,
+            receipt.converted_events,
+            receipt.unavailable_events,
+            receipt.skipped_events,
+            receipt.files_written,
+            receipt.row_groups_written,
+        );
+    }
+    let snapshots = progress.snapshots();
+    if let Some(total) =
+        finthesis_engine::historical::convert::progress::ConversionProgress::checked_sum(
+            snapshots.values(),
+        )
+        && total.failures.iter().any(|&count| count > 0)
+    {
+        println!(
+            "Unavailable rows · missing {} · stale {} · future {} · identity mismatch {} · arithmetic {} · no path {}",
+            total.failures[0],
+            total.failures[1],
+            total.failures[2],
+            total.failures[3],
+            total.failures[4],
+            total.failures[5]
+        );
+    }
+    println!("Receipt {}", directory.join("execution.json").display());
+    println!(
+        "Runtime {}",
+        directory.join("conversion-runtime.json").display()
+    );
+}
+
+#[cfg(feature = "monitor-tui")]
+fn join_dashboard_execution(
+    progress: &finthesis_engine::historical::convert::progress::ConversionProgressState,
+    work: impl FnOnce() -> Result<(), String> + Send,
+    dashboard: impl FnOnce(std::sync::mpsc::Sender<()>) -> std::io::Result<()>,
+) -> (Result<(), String>, std::io::Result<()>) {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    std::thread::scope(|scope| {
+        let (start, ready) = std::sync::mpsc::channel();
+        let execution = scope.spawn(move || {
+            ready
+                .recv()
+                .map_err(|_| "conversion interrupted".to_owned())?;
+            work()
+        });
+        let terminal = catch_unwind(AssertUnwindSafe(|| dashboard(start)))
+            .unwrap_or_else(|_| Err(std::io::Error::other("conversion renderer panicked")));
+        if terminal.is_err() {
+            progress.interrupt();
+        }
+        let result = execution
+            .join()
+            .unwrap_or_else(|_| Err("conversion execution thread panicked".to_owned()));
+        (result, terminal)
+    })
+}
+
 // -----------------------------------------------------------------------------
 // Materialization
 // -----------------------------------------------------------------------------
@@ -414,8 +709,8 @@ fn materialize_trades_with_reporter(
 
         reporter.phase_completed(ConversionPhase::PartitionPlanning);
 
-        println!("Requested workers : {}", workers);
-        println!("Partitions        : {}", partitions.partitions.len());
+        conversion_println!("Requested workers : {}", workers);
+        conversion_println!("Partitions        : {}", partitions.partitions.len());
 
         let prepass_start = Instant::now();
 
@@ -433,7 +728,7 @@ fn materialize_trades_with_reporter(
 
         reporter.phase_completed(ConversionPhase::ReferencePrepass);
 
-        println!(
+        conversion_println!(
             "Reference prepass : {:.3} s",
             prepass_start.elapsed().as_secs_f64()
         );
@@ -451,7 +746,7 @@ fn materialize_trades_with_reporter(
         )
         .map_err(|error| error.to_string())?;
 
-        println!("Workers used      : {}", result.workers_used);
+        conversion_println!("Workers used      : {}", result.workers_used);
 
         result.metrics
     };
@@ -467,33 +762,33 @@ fn materialize_trades_with_reporter(
     reporter.phase_completed(ConversionPhase::ExecutionReceipt);
     let elapsed = start.elapsed().as_secs_f64();
 
-    println!();
-    println!("{}", "=".repeat(80));
-    println!("CONVERSION MATERIALIZATION SUMMARY");
-    println!("{}", "=".repeat(80));
+    conversion_println!();
+    conversion_println!("{}", "=".repeat(80));
+    conversion_println!("CONVERSION MATERIALIZATION SUMMARY");
+    conversion_println!("{}", "=".repeat(80));
 
-    println!("Events read      : {}", metrics.events_read);
-    println!("Events written   : {}", metrics.events_written);
-    println!("Identity         : {}", metrics.identity_events);
-    println!("Converted        : {}", metrics.converted_events);
-    println!("Unavailable      : {}", metrics.unavailable_events);
-    println!("Reference updates: {}", metrics.reference_updates);
-    println!("Files            : {}", metrics.files_written);
-    println!("Row groups       : {}", metrics.row_groups_written);
-    println!("Elapsed          : {:.3} s", elapsed);
+    conversion_println!("Events read      : {}", metrics.events_read);
+    conversion_println!("Events written   : {}", metrics.events_written);
+    conversion_println!("Identity         : {}", metrics.identity_events);
+    conversion_println!("Converted        : {}", metrics.converted_events);
+    conversion_println!("Unavailable      : {}", metrics.unavailable_events);
+    conversion_println!("Reference updates: {}", metrics.reference_updates);
+    conversion_println!("Files            : {}", metrics.files_written);
+    conversion_println!("Row groups       : {}", metrics.row_groups_written);
+    conversion_println!("Elapsed          : {:.3} s", elapsed);
 
     if elapsed > 0.0 {
-        println!(
+        conversion_println!(
             "Throughput       : {:.0} events/s",
             metrics.events_written as f64 / elapsed
         );
     }
 
-    println!(
+    conversion_println!(
         "Receipt          : {}",
         staging.join("execution.json").display()
     );
-    println!("Status           : MATERIALIZED — NOT COMMITTED");
+    conversion_println!("Status           : MATERIALIZED — NOT COMMITTED");
 
     Ok(())
 }
@@ -549,8 +844,8 @@ fn materialize_depth_with_reporter(
                 .map_err(|error| error.to_string())?;
 
         reporter.phase_completed(ConversionPhase::PartitionPlanning);
-        println!("Requested workers : {}", workers);
-        println!("Partitions        : {}", partitions.partitions.len());
+        conversion_println!("Requested workers : {}", workers);
+        conversion_println!("Partitions        : {}", partitions.partitions.len());
 
         let prepass_start = Instant::now();
 
@@ -569,7 +864,7 @@ fn materialize_depth_with_reporter(
 
         reporter.phase_completed(ConversionPhase::ReferencePrepass);
 
-        println!(
+        conversion_println!(
             "Reference prepass : {:.3} s",
             prepass_start.elapsed().as_secs_f64()
         );
@@ -588,7 +883,7 @@ fn materialize_depth_with_reporter(
         )
         .map_err(|error| error.to_string())?;
 
-        println!("Workers used      : {}", result.workers_used);
+        conversion_println!("Workers used      : {}", result.workers_used);
 
         result.metrics
     };
@@ -603,26 +898,26 @@ fn materialize_depth_with_reporter(
     reporter.phase_completed(ConversionPhase::ExecutionReceipt);
     let elapsed = start.elapsed().as_secs_f64();
 
-    println!();
-    println!("{}", "=".repeat(80));
-    println!("DEPTH CONVERSION MATERIALIZATION SUMMARY");
-    println!("{}", "=".repeat(80));
+    conversion_println!();
+    conversion_println!("{}", "=".repeat(80));
+    conversion_println!("DEPTH CONVERSION MATERIALIZATION SUMMARY");
+    conversion_println!("{}", "=".repeat(80));
 
-    println!("Events read       : {}", metrics.events_read);
-    println!("Events written    : {}", metrics.events_written);
-    println!("Depth levels      : {}", metrics.levels_read);
-    println!("Identity          : {}", metrics.identity_events);
-    println!("Converted         : {}", metrics.converted_events);
-    println!("Unavailable       : {}", metrics.unavailable_events);
-    println!("Converted levels  : {}", metrics.levels_converted);
-    println!("Unavailable levels: {}", metrics.levels_unavailable);
-    println!("Reference updates : {}", metrics.reference_updates);
-    println!("Files             : {}", metrics.files_written);
-    println!("Row groups        : {}", metrics.row_groups_written);
-    println!("Elapsed           : {:.3} s", elapsed);
+    conversion_println!("Events read       : {}", metrics.events_read);
+    conversion_println!("Events written    : {}", metrics.events_written);
+    conversion_println!("Depth levels      : {}", metrics.levels_read);
+    conversion_println!("Identity          : {}", metrics.identity_events);
+    conversion_println!("Converted         : {}", metrics.converted_events);
+    conversion_println!("Unavailable       : {}", metrics.unavailable_events);
+    conversion_println!("Converted levels  : {}", metrics.levels_converted);
+    conversion_println!("Unavailable levels: {}", metrics.levels_unavailable);
+    conversion_println!("Reference updates : {}", metrics.reference_updates);
+    conversion_println!("Files             : {}", metrics.files_written);
+    conversion_println!("Row groups        : {}", metrics.row_groups_written);
+    conversion_println!("Elapsed           : {:.3} s", elapsed);
 
     if elapsed > 0.0 {
-        println!(
+        conversion_println!(
             "Throughput        : {:.0} events/s",
             metrics.events_written as f64 / elapsed
         );
@@ -683,28 +978,28 @@ fn publish_with_reporter(
 }
 
 fn print_publication(result: &ConversionPublication, elapsed: f64) {
-    println!();
-    println!("{}", "=".repeat(80));
-    println!("CONVERSION PUBLICATION SUMMARY");
-    println!("{}", "=".repeat(80));
+    conversion_println!();
+    conversion_println!("{}", "=".repeat(80));
+    conversion_println!("CONVERSION PUBLICATION SUMMARY");
+    conversion_println!("{}", "=".repeat(80));
 
-    println!("Dataset          : {}", result.dataset_path.display());
-    println!("Manifest         : {}", result.manifest_path.display());
-    println!(
+    conversion_println!("Dataset          : {}", result.dataset_path.display());
+    conversion_println!("Manifest         : {}", result.manifest_path.display());
+    conversion_println!(
         "Receipt          : {}",
         result.dataset_path.join("execution.json").display()
     );
-    println!(
+    conversion_println!(
         "Runtime          : {}",
         result
             .dataset_path
             .join("conversion-runtime.json")
             .display()
     );
-    println!("Events           : {}", result.events_written);
-    println!("Files            : {}", result.files_written);
-    println!("Validation time  : {:.3} s", elapsed);
-    println!("Status           : PUBLISHED");
+    conversion_println!("Events           : {}", result.events_written);
+    conversion_println!("Files            : {}", result.files_written);
+    conversion_println!("Validation time  : {:.3} s", elapsed);
+    conversion_println!("Status           : PUBLISHED");
 }
 
 // -----------------------------------------------------------------------------
@@ -732,6 +1027,9 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
     let mut job = None;
     let mut mode = None;
     let mut workers = None;
+    let mut tui = false;
+    #[cfg(feature = "monitor-tui")]
+    let mut managed_output = false;
     let mut validation_plan = None;
     while let Some(argument) = args.next() {
         match argument.as_str() {
@@ -752,6 +1050,11 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             "--job" => {
                 job = Some(PathBuf::from(args.next().ok_or("missing --job value")?));
             }
+            #[cfg(feature = "monitor-tui")]
+            "--managed-output" => managed_output = true,
+            "--tui" => {
+                tui = true;
+            }
             "--materialize" => {
                 set_mode(&mut mode, ExecutionMode::Materialize)?;
             }
@@ -765,10 +1068,15 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
             }
 
             "--help" | "-h" => {
-                println!(
+                conversion_println!(
                     "Usage: finthesis-convert --job PATH \
                      [--validate | --materialize | --publish | --run] \
-                     [--workers N] [--validation-plan PATH]\n       finthesis-convert --runtime-settings PATH | --runtime-schema"
+                     [--workers N]{} [--validation-plan PATH]\n       finthesis-convert --runtime-settings PATH | --runtime-schema",
+                    if cfg!(feature = "monitor-tui") {
+                        " [--tui] [--managed-output]"
+                    } else {
+                        ""
+                    }
                 );
 
                 std::process::exit(0);
@@ -797,13 +1105,16 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Args, String> {
         }
     }
 
-    if validation_plan.is_some() && mode != Some(ExecutionMode::Validate) {
-        return Err("--validation-plan requires --validate".to_owned());
+    if validation_plan.is_some() && (mode != Some(ExecutionMode::Validate) || tui) {
+        return Err("--validation-plan requires noninteractive --validate".to_owned());
     }
     Ok(Args {
         job: job.ok_or("missing required --job argument")?,
         mode: mode.unwrap_or(ExecutionMode::Run),
         workers,
+        tui,
+        #[cfg(feature = "monitor-tui")]
+        managed_output,
         validation_plan,
     })
 }
@@ -870,8 +1181,8 @@ fn materialize_combined_with_reporter(
     .map_err(|error| error.to_string())?;
 
     reporter.phase_completed(ConversionPhase::PartitionPlanning);
-    println!("Requested workers : {}", workers);
-    println!("Partitions        : {}", partitions.partitions.len());
+    conversion_println!("Requested workers : {}", workers);
+    conversion_println!("Partitions        : {}", partitions.partitions.len());
 
     // ---------------------------------------------------------------------
     // Build historical reference checkpoints
@@ -895,7 +1206,7 @@ fn materialize_combined_with_reporter(
 
     reporter.phase_completed(ConversionPhase::ReferencePrepass);
 
-    println!(
+    conversion_println!(
         "Reference prepass : {:.3} s",
         prepass_start.elapsed().as_secs_f64()
     );
@@ -944,37 +1255,37 @@ fn materialize_combined_with_reporter(
     let metrics = &result.metrics;
     let elapsed = start.elapsed().as_secs_f64();
 
-    println!();
-    println!("{}", "=".repeat(80));
-    println!("COMBINED CONVERSION MATERIALIZATION SUMMARY");
-    println!("{}", "=".repeat(80));
+    conversion_println!();
+    conversion_println!("{}", "=".repeat(80));
+    conversion_println!("COMBINED CONVERSION MATERIALIZATION SUMMARY");
+    conversion_println!("{}", "=".repeat(80));
 
-    println!("Events read       : {}", metrics.events_read);
-    println!("Events written    : {}", metrics.events_written);
+    conversion_println!("Events read       : {}", metrics.events_read);
+    conversion_println!("Events written    : {}", metrics.events_written);
 
-    println!("Trades            : {}", metrics.trade_events);
-    println!("Depth             : {}", metrics.depth_events);
-    println!("Depth levels      : {}", metrics.depth_levels_read);
+    conversion_println!("Trades            : {}", metrics.trade_events);
+    conversion_println!("Depth             : {}", metrics.depth_events);
+    conversion_println!("Depth levels      : {}", metrics.depth_levels_read);
 
-    println!("Identity          : {}", metrics.identity_events);
-    println!("Converted         : {}", metrics.converted_events);
-    println!("Unavailable       : {}", metrics.unavailable_events);
+    conversion_println!("Identity          : {}", metrics.identity_events);
+    conversion_println!("Converted         : {}", metrics.converted_events);
+    conversion_println!("Unavailable       : {}", metrics.unavailable_events);
 
-    println!("Converted levels  : {}", metrics.depth_levels_converted);
-    println!("Unavailable levels: {}", metrics.depth_levels_unavailable);
+    conversion_println!("Converted levels  : {}", metrics.depth_levels_converted);
+    conversion_println!("Unavailable levels: {}", metrics.depth_levels_unavailable);
 
-    println!("Internal refs     : {}", metrics.internal_reference_updates);
-    println!("External refs     : {}", metrics.external_reference_updates);
+    conversion_println!("Internal refs     : {}", metrics.internal_reference_updates);
+    conversion_println!("External refs     : {}", metrics.external_reference_updates);
 
-    println!("Workers used      : {}", result.workers_used);
-    println!("Files             : {}", metrics.files_written);
-    println!("Row groups        : {}", metrics.row_groups_written);
-    println!("Skipped           : {}", metrics.skipped_events);
-    println!("Skipped levels    : {}", metrics.depth_levels_skipped);
-    println!("Elapsed           : {:.3} s", elapsed);
+    conversion_println!("Workers used      : {}", result.workers_used);
+    conversion_println!("Files             : {}", metrics.files_written);
+    conversion_println!("Row groups        : {}", metrics.row_groups_written);
+    conversion_println!("Skipped           : {}", metrics.skipped_events);
+    conversion_println!("Skipped levels    : {}", metrics.depth_levels_skipped);
+    conversion_println!("Elapsed           : {:.3} s", elapsed);
 
     if elapsed > 0.0 {
-        println!(
+        conversion_println!(
             "Throughput        : {:.0} events/s",
             metrics.events_written as f64 / elapsed
         );
@@ -1157,5 +1468,58 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[cfg(feature = "monitor-tui")]
+    #[test]
+    fn renderer_failure_cancels_and_joins_the_worker() {
+        use std::sync::{
+            atomic::{AtomicBool, Ordering},
+            mpsc,
+        };
+        let progress = ConversionProgressReporter::disabled().state();
+        let (entered, wait_entered) = mpsc::channel();
+        let joined = AtomicBool::new(false);
+        let (result, renderer) = join_dashboard_execution(
+            &progress,
+            || {
+                entered.send(()).unwrap();
+                while !progress.is_interrupted() {
+                    std::thread::yield_now();
+                }
+                joined.store(true, Ordering::Release);
+                Err("conversion interrupted".into())
+            },
+            |start| {
+                start.send(()).unwrap();
+                wait_entered.recv().unwrap();
+                Err(std::io::Error::other("renderer error"))
+            },
+        );
+        assert!(joined.load(Ordering::Acquire));
+        assert_eq!(result.unwrap_err(), "conversion interrupted");
+        assert_eq!(renderer.unwrap_err().to_string(), "renderer error");
+    }
+
+    #[cfg(feature = "monitor-tui")]
+    #[test]
+    fn channel_disconnect_propagates_worker_panic() {
+        let (sender, receiver) = std::sync::mpsc::channel::<()>();
+        let progress = ConversionProgressReporter::disabled().state();
+        let (result, renderer) = join_dashboard_execution(
+            &progress,
+            move || {
+                let _owned = sender;
+                panic!("test worker panic");
+            },
+            |start| {
+                start.send(()).unwrap();
+                assert!(receiver.recv().is_err());
+                Err(std::io::Error::other("channel disconnected"))
+            },
+        );
+        assert!(progress.is_interrupted());
+        assert_eq!(result.unwrap_err(), "conversion execution thread panicked");
+        assert_eq!(renderer.unwrap_err().to_string(), "channel disconnected");
     }
 }

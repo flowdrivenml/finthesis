@@ -27,6 +27,10 @@ parquet = [
     "dep:arrow-schema",
     "dep:parquet"
 ]
+monitor-tui = [
+    "dep:ratatui",
+    "dep:crossterm"
+]
 arrow-select = [
    "dep:arrow-select"
 ]
@@ -99,6 +103,15 @@ rustix = {
   optional = true
 }
 num-integer = "0.1"
+ratatui = {
+  features = ["serde"],
+  version = "0.30",
+  optional = true
+}
+crossterm = {
+  version = "0.29",
+  optional = true
+}
 toml = {
   version = "1.1.8",
   optional = true

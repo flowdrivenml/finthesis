@@ -27,6 +27,8 @@ pub mod formats {
         };
     }
 }
+#[cfg(feature = "monitor-tui")]
+pub mod tui;
 #[cfg(feature = "historical")]
 pub use historical::normalize as process;
 #[cfg(any(feature = "historical", feature = "parquet"))]

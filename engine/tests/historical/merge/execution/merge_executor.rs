@@ -22,6 +22,8 @@ fn cli_preserves_publication_evidence() {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let python = std::env::var_os("FINTHESIS_FORGE_TEST_PYTHON");
     let mut modes = vec!["standalone"];
+    #[cfg(feature = "monitor-tui")]
+    modes.extend(["merge", "detached-committed"]);
     if python.is_some() {
         modes.extend(["forge", "forge-json", "forge-recover", "forge-prepare"]);
     }
@@ -37,9 +39,19 @@ fn cli_preserves_publication_evidence() {
         ).unwrap();
 
         let binary = env!("CARGO_BIN_EXE_finthesis-merge");
-        if mode == "standalone" {
+        if matches!(mode, "standalone" | "merge" | "detached-committed") {
             let receipt = root.path().join("engine-result.json");
-            let result = Command::new(binary)
+            let mut command = if mode == "standalone" {
+                Command::new(binary)
+            } else {
+                let mut driver = Command::new("python3");
+                driver
+                    .arg(project.join("engine/tests/historical/support/monitor.py"))
+                    .arg(mode)
+                    .arg(binary);
+                driver
+            };
+            let result = command
                 .current_dir(project)
                 .arg("--config")
                 .arg(&runtime)

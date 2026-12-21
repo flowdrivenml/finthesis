@@ -44,8 +44,17 @@ pub fn execute_processing_session_with_progress(
     config: &ProcessingConfig,
     reporter: &ProgressReporter,
 ) -> Result<ProcessingSessionResult> {
-    // Execute the existing processing session.
-    let result = execute_processing_session_inner(jobs, config, reporter, &mut |_| {});
+    execute_processing_session_reporting_with_progress(jobs, config, reporter, &mut |_| {})
+}
+
+/// Monitor progress while preserving definitive job results on partial failure.
+pub fn execute_processing_session_reporting_with_progress(
+    jobs: &[ProcessingJob],
+    config: &ProcessingConfig,
+    reporter: &ProgressReporter,
+    on_result: &mut dyn FnMut(&ProcessingResult),
+) -> Result<ProcessingSessionResult> {
+    let result = execute_processing_session_inner(jobs, config, reporter, on_result);
 
     // Determine whether every job completed successfully.
     let success = result.as_ref().is_ok_and(|session| {

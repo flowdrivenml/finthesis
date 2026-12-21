@@ -940,3 +940,72 @@ fn export_conversion_fixture() {
     let _ = root.keep();
     println!("Prepared conversion fixture: {}", path.display());
 }
+
+#[cfg(feature = "monitor-tui")]
+#[test]
+fn dashboard_pty_restores_terminal_and_matches_plain_cli() {
+    use std::process::Command;
+
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let cwd = tempfile::tempdir().unwrap();
+    let mut job = canonical_job();
+    job.input_merge = root.join("source");
+    job.output.dataset_path = root.join("dashboard");
+    let dashboard = job.output.dataset_path.clone();
+    let source = market::create(&job.input_merge, UnifiedMergeMode::Combined, true);
+    job.source = market::prepared_binding(&job.input_merge, &source);
+    job.parquet = market::parquet();
+    job.resources.workers = 2;
+    market::remove_preparation_inputs(&source);
+    let job_file = root.join("job.json");
+    fs::write(&job_file, serde_json::to_vec(&job).unwrap()).unwrap();
+    let binary = env!("CARGO_BIN_EXE_finthesis-convert");
+    let pty = Command::new("python3")
+        .current_dir(cwd.path())
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/historical/support/monitor.py"))
+        .arg("conversion")
+        .arg(binary)
+        .arg(&job_file)
+        .output()
+        .unwrap();
+    assert!(
+        pty.status.success(),
+        "{}",
+        String::from_utf8_lossy(&pty.stderr)
+    );
+
+    job.output.dataset_path = root.join("detached");
+    fs::write(&job_file, serde_json::to_vec(&job).unwrap()).unwrap();
+    let detached = Command::new("python3")
+        .current_dir(cwd.path())
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/historical/support/monitor.py"))
+        .arg("detached-published")
+        .arg(binary)
+        .arg("--job")
+        .arg(&job_file)
+        .args(["--run", "--managed-output"])
+        .output()
+        .unwrap();
+    assert!(detached.status.success(), "{detached:?}");
+    assert_eq!(compare_datasets(&dashboard, &job.output.dataset_path), 12);
+
+    job.output.dataset_path = root.join("plain");
+    job.resources.workers = 2;
+    fs::write(&job_file, serde_json::to_vec(&job).unwrap()).unwrap();
+    let plain = Command::new(binary)
+        .current_dir(cwd.path())
+        .arg("--job")
+        .arg(job_file)
+        .arg("--workers")
+        .arg("2")
+        .arg("--run")
+        .output()
+        .unwrap();
+    assert!(
+        plain.status.success(),
+        "{}",
+        String::from_utf8_lossy(&plain.stderr)
+    );
+    assert_eq!(compare_datasets(&dashboard, &job.output.dataset_path), 12);
+}

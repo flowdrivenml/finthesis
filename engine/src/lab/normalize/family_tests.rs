@@ -118,7 +118,7 @@ fn all_never_hides_encountered_missing_or_unsupported_metadata() {
 }
 #[test]
 fn changing_monthly_population_is_routed_once_with_per_source_absence() {
-    let (job, routed, temp) = route_sources(
+    let (job, routed, _temp) = route_sources(
         support::batch(),
         &["BTC-USD_UM-261030\n", "BTC-USD_UM-261225\n"],
     );
