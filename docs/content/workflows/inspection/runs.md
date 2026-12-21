@@ -16,6 +16,8 @@ ft runs list --operation pipeline --recipe bybit_quickstart --limit 5
 
 Match the start time and recipe to your invocation. Copy the full **Run ID**, including the `pipeline-` prefix, into each `RUN_ID` placeholder. Duration appears when both timestamps are recorded.
 
+In [Studio](../studio.md#review-a-workflow), use **Runs** to inspect indexed history. A Studio operation ID refers to work owned by the current server. Use the persisted **Run ID** for later CLI inspection when one is available. Review **Report**, **Diagnostics** and **Logs** separately. If a bounded view omits evidence, inspect the retained source in the terminal workspace.
+
 If you see `No runs match these filters.`, check the checkout and registry first. Broaden the search to recent operations, or look for a standalone normalization run.
 
 ```bash registry

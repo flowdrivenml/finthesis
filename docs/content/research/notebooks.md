@@ -38,7 +38,7 @@ For integer nanosecond bounds, Decimal256, and projected scans, see [Arrow and P
 ## Open a project
 
 After [creating a project](getting-started.md#start-a-local-research-project),
-open it in [Studio](../workflows/studio.md) for managed project settings. To run a separate server from the terminal with the standard installation, use
+open it in [Studio](../workflows/studio.md) or start a managed project session from the terminal with the standard installation.
 
 ```bash
 ft research open liquidity
@@ -50,12 +50,18 @@ URLs private. Open `notebooks/exploration.ipynb` and choose **FinThesis Research
 empty code cell. Creation runs no code. If launch fails, the notebook
 remains available to retry in an environment with JupyterLab installed.
 
+With only the manual `lab` dependency group installed, the basic command opens JupyterLab directly. Select the Python kernel in that environment. Explicit managed editor options require the full installation.
+
 The interactive command uses the terminal for the server session. Use `ft research open liquidity --notebook exploration.ipynb` to open that file in the managed environment, or [convert a copy](marimo.md#convert-a-copy) for marimo.
 Use `--json` for non-interactive commands, including [study history and registered results](studies.md).
 
 ## Work in FinThesis Research
 
 In Studio, open a project with **Open Lab** or [create a notebook from a selected dataset](../workflows/studio.md#create-and-open-a-notebook). The server starts at the project directory. Verify **FinThesis Research** in the kernel selector. The managed environment includes PyArrow, Polars and Optuna. Notebook trust and explicit cell execution still apply.
+
+![JupyterLab running the FinThesis Research kernel with a reviewed ETHUSDT stream and one matching instrument ID](../assets/screens/lab-stream.webp)
+
+*After explicit execution, the setup cell reopened the synthetic trade stream. The next cell returned one instrument ID. The original [instrument namespace](../reference/data-formats/prepared-normalization.md#why-is-a-namespace-necessary) remains part of its identity.*
 
 Try the editor in a scratch code cell.
 

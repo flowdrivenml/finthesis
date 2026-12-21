@@ -84,7 +84,7 @@ test("follow Studio to both research editors without changing registries", async
   await page.getByRole("link", { name: "FinThesis Studio" }).click();
   await expect(page.locator("pre").first()).toHaveText("ft studio");
   await expect(page.locator("table").first()).toContainText(
-    "1793059200000000003",
+    "1793059200000000002",
   );
   await page.getByRole("link", { name: "marimo", exact: true }).click();
   await expect(page.locator("pre").first()).toContainText("--editor marimo");

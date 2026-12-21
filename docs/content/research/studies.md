@@ -5,6 +5,18 @@ history and saved snapshots live in the workspace. Registered results live
 in a selected SQLite registry. Only registration and registered reads
 in this workflow require a database.
 
+## Inspect history in Studio
+
+Select the project in [Studio](../workflows/studio.md) and match its UUID. Choose the view according to where the evidence lives.
+
+| View | What it checks |
+| --- | --- |
+| Studies → View trials | Reads the selected definition and an inactive study’s persisted trial history. Close the writer first. A declaration alone contains no trials. |
+| Results → Local snapshots | Lists local manifests. Select **Verify files** to check retained artifacts and inspect changes in external evidence. |
+| Results → Registered | Reads results from the displayed registry. Choose **Inspect** for one record or **Set baseline** on one and **Compare** on another in the same project. |
+
+History pages show up to 25 entries. Check the next page and any scan warnings before treating a result as absent. Matching metrics alone cannot establish that inputs and evaluation settings agree. Compare the recorded definitions and missing evidence separately. Inspection leaves studies inactive and never registers a snapshot.
+
 ## Start from a reviewed project
 
 To reuse selected project files, review their contents for secrets and

@@ -33,16 +33,24 @@ For the synthetic example, open **Streams** and choose **Select stream** beside 
 | Bound | UTC | Unix nanoseconds |
 | --- | --- | ---: |
 | Start, included | `2026-10-27 00:00:00.000000001Z` | `1793059200000000001` |
-| End, excluded | `2026-10-27 00:00:00.000000003Z` | `1793059200000000003` |
+| End, excluded | `2026-10-27 00:00:00.000000002Z` | `1793059200000000002` |
 
-Choose **Apply to selection** and check the applied bounds. Open **Preview**. Only the first trade qualifies. The middle event belongs to the OKX depth stream and the second Binance trade is exactly at the exclusive end. Use **Raw timestamps** to compare the values. The [temporary notebook](../research/notebooks.md#try-synthetic-data) deliberately selects the other trade.
+Choose **Apply to selection** and check the applied bounds. Open **Preview**. Only the first trade qualifies. The OKX depth event occurs at the exclusive end and the second Binance trade follows it. Use **Raw timestamps** to compare the values. The [temporary notebook](../research/notebooks.md#try-synthetic-data) deliberately selects the other trade.
+
+![FinThesis Studio showing the ETHUSDT stream, requested and recorded time bounds, and a one-nanosecond selection](../assets/screens/studio-dataset.webp)
+
+*The disposable testing registry contains a synthetic publication. Only the first trade falls between the handles. The endpoints alone tell us nothing about internal gaps.*
 
 For the Bybit example, use the requested window from `2026-10-27 00:00:00Z` up to `2026-10-30 00:00:00Z`. Use [system time](../concepts/time.mdx) only when the question concerns that clock. A bounded preview reads a physical prefix and returns up to 50 matches. An empty preview can mean the first matching event falls later in the file. Neither the preview nor the observed endpoints prove uninterrupted coverage.
 
 ## Create and open a notebook
 
+![Use in Research panel for the liquidity project with marimo, the exploration template and the selected event interval](../assets/screens/studio-review.webp)
+
+*Check the instrument and timestamps above the project selector. Changing the template leaves the selected interval in place.*
+
 1. Choose **Use in Research**. Keep just the selected stream for this example. For a comparison you can **Include additional streams** under the same clock and interval. Select a project or create `liquidity`. Creating a project writes its descriptor immediately under `workspace/research/`.
-2. Keep **marimo** as the notebook environment and choose the `exploration` template. To create a Jupyter notebook instead, select **JupyterLab** and its `exploration` template. Enter `first_trade` as a new notebook name without the extension. Review any template parameters and choose **Review selection**.
+2. Keep **marimo** as the notebook environment and choose the `exploration` template. To create a Jupyter notebook instead, select **JupyterLab** and its `exploration` template. Enter `trade_flow` as a new notebook name without the extension. Review any template parameters and choose **Review selection**.
 3. Check the project, registry, stream, clock, bounds, ordered files, editor, runtime and destination. The preview creates no notebook. If an input changes, return to the selection and preview again.
 4. Choose **Create & open in marimo** or **Create & open in JupyterLab**. To defer the editor launch, use **Create notebook** instead. Confirmation rechecks the reviewed inputs and writes the notebook exclusively. Existing files are preserved.
 5. Read the setup cell before running it. Creation and opening execute no cells. In [marimo](../research/marimo.md), run the setup and the bounded preview. In JupyterLab, choose **FinThesis Research**, press Shift+Enter to run setup and try this in a fresh cell for the single-file example.
@@ -62,6 +70,8 @@ Compare the event time with your preview. The notebook refers to the reviewed in
 Select **Run** and check the download and storage implications before confirming. To inspect prepared inputs before Engine execution, use the stop-after-preparation option. Open **Runs** to follow the current operation. After a cancellation, wait for cleanup to finish. A retained run marked running cannot establish that an external process is still alive.
 
 If a stage fails, inspect the report and diagnostics before retrying. A pipeline stage can retain Engine evidence without a separate child run. For registration recovery, check the exact execution intent and original registry. See [Inspect a run](inspection/runs.md) for the corresponding CLI commands.
+
+For local inputs, [bind recordings](acquisition/external-data.md#bind-local-recordings-in-studio) before planning an import or registration. For later analysis, [inspect project studies, local snapshots and registered results](../research/studies.md#inspect-history-in-studio).
 
 ## Inspect local settings and storage
 

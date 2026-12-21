@@ -20,6 +20,8 @@ New commands use `ft` or `finthesis`. The distribution is `finthesis` and Python
 
 The compatibility boundary in `forge/shared/compatibility.py` covers [prior filenames](../maintenance/database.md#identify-the-registry-before-upgrading), retained Engine names, provider identities and versioned namespaces. For example, the [instrument namespace](../reference/data-formats/prepared-normalization.md#why-is-a-namespace-necessary) participates in identity checks. Stored `marketforge_source` and `marketforge_submission_sha256` fields can participate in provenance and fingerprint checks. Preserve the baseline SQL migration and its checksum. A display-name change cannot authorize a change to an immutable record.
 
+Existing `.ipynb` notebooks can also name `marketforge-research` in kernelspec metadata. The managed Jupyter server resolves that historical name privately for the session. New notebooks use `finthesis-research`. Opening an old notebook requires no metadata rewrite or global kernel alias.
+
 ## Follow the change across versions
 
 1. Identify the existing data or document that must still work. Keep a representative prior-format fixture and one for the new format.

@@ -22,7 +22,11 @@ Open the `exploration` notebook created from the synthetic Binance stream in Stu
 1. Run the sampling cell and check the number of members and rows. The sample reads up to eight file members. For each member it takes at most 128 matches from the first 4,096 input rows.
 2. Run the controls and table. Choose **trades** under **Event**. The instrument and nanosecond filters apply to this in-memory sample. Changing a filter cannot expand the reviewed interval.
 3. Run the summary and chart. For the one-trade window in the walkthrough, only that trade contributes. Select **depth** instead and run the stale filter cell. No depth events qualify in the selected trade stream.
-4. To compare two streams, return to **Use in Research**, expand **Include additional streams** and select the OKX depth stream in a new selection. Check both identities and their shared bounds before creating the comparison notebook.
+4. To compare two streams, return to Studio and extend the exclusive end to `1793059200000000004` so the interval includes all three events. Apply the change. Open **Use in Research**, expand **Include additional streams** and select the OKX depth stream. Check both identities and their shared bounds before creating the comparison notebook.
+
+![Managed marimo editor with the instrument and event controls, applied nanosecond interval and one synthetic Binance trade](../assets/screens/marimo-preview.webp)
+
+*The table retains the full instrument identifier and the exact event time. The controls filter the sample that the notebook already loaded.*
 
 Running a changed cell marks dependent cells stale under the managed lazy setting. Run a summary when you need the updated value. Its stale prerequisites can run too. Check the [marimo runtime settings](https://docs.marimo.io/guides/configuration/runtime_configuration/) before enabling automatic reactivity. Keep downloads, processing, expensive scans and registry writes outside reactive cells.
 
@@ -46,7 +50,7 @@ Start data templates from **Use in Research**. A standalone notebook without rev
 
 The managed editor listens on loopback with authentication. Opening the editor leaves cells idle. Use the private redirect printed by Studio if automatic opening fails. Save before stopping the session. Reopen through **Notebooks** to edit the same file. Run the setup again to restore its Python state.
 
-The managed defaults enable autosave, Python completion and signature hints. Use Ruff diagnostics and formatting when reviewing changes. Inspect the dependency graph and variables before rerunning a cell. FinThesis keeps managed preferences separate from your personal marimo configuration and disables external AI assistance by default.
+The managed defaults enable autosave after 2.5 seconds, Python completion and signature hints. When the checkout is under a temporary location such as `/tmp` on Linux or `/var/folders` on macOS, marimo can require **Save As**. Choose a durable location and verify the saved file before closing. Use Ruff diagnostics and formatting when reviewing changes. Inspect the dependency graph and variables before rerunning a cell. FinThesis keeps managed preferences separate from your personal marimo configuration and disables external AI assistance by default.
 
 ## Use both editors
 

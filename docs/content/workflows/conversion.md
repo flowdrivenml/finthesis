@@ -20,6 +20,8 @@ ft datasets show --publication-id PUBLICATION_ID --testing
 
 Replace `PUBLICATION_ID` with the positive numeric **registry publication ID**. File IDs, Engine publication IDs, Forge run IDs, recipe names, and paths refer to different objects. Check the layout, instrument and coverage. Conversion operates on full committed publications, including any reconstruction context.
 
+For a browser workflow, start `ft studio --testing`, then choose **Workflows → Convert → New recipe**. Set **Source type** to **Publication** for the exact merged publication above. Alternatively select a managed merge, normalization or acquisition recipe. Choose a new name and **Create conversion recipe**. Check the target currency and reference data before preparing the conversion. Saving a recipe leaves the upstream data unchanged.
+
 ## 2. Create and inspect a recipe
 
 In **Workflows → Conversion → New recipe**, choose the publication route to

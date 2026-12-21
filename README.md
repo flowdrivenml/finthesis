@@ -28,6 +28,10 @@ ft studio
 
 [FinThesis Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/) opens in your browser. Choose **Try synthetic data** to register three example events locally. Select a stream and UTC interval, then choose **Use in Research** to create a [marimo notebook](https://flowdrivenml.github.io/finthesis/research/marimo/) or open a project in [JupyterLab](https://flowdrivenml.github.io/finthesis/research/notebooks/). Review the generated cells before running them.
 
+![Studio showing the synthetic ETHUSDT stream and an exact event interval in a testing registry](docs/content/assets/screens/studio-dataset.webp)
+
+*The Studio explorer with a disposable testing registry. Select an interval to preview one stream before opening a notebook. The commands below use the default production registry.*
+
 Keep Studio running and use a second terminal for the commands below. Save notebooks before pressing Ctrl+C to stop Studio and its managed sessions. Use `ft studio doctor` to check the installation. For just the command line, terminal workspace and Engine, install with `./install.sh --minimal`.
 
 Continue once market initialization succeeds. If the shell cannot find `ft`, add `~/.local/bin` to your path. See the [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) for dependencies and recovery.

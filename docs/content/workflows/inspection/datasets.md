@@ -19,6 +19,8 @@ Check for the Bybit BTCUSDT linear perpetual, trades and L2 depth. Compare the o
 
 *This separate example uses synthetic Binance spot trades in the testing registry. Use **Registry publication id** for the CLI and open **Files** to find individual file IDs.*
 
+For a browser view, find this ID in [Studio’s dataset explorer](../studio.md#choose-a-publication). Use **Streams** to inspect the individual members and **Time coverage** to set a preview interval. Check **Schema**, **Partitions** and **Lineage** before using the selection for research.
+
 ## Find an instrument and period
 
 ```bash registry
