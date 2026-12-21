@@ -1,0 +1,212 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import { chromium, type Page } from "playwright";
+
+const start = "1793059200000000001",
+  end = "1793059200000000002";
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+async function select(page: Page) {
+  await button(page, "Try synthetic data").click();
+  await page.locator("#stream").waitFor();
+  await button(page, "Filters").click();
+  await page.getByLabel("Event kind").selectOption("trades");
+  await button(page, "Apply filters").click();
+  await page
+    .locator(".inventory button")
+    .filter({ hasText: "Publication 1" })
+    .click();
+  await page.locator("#stream").selectOption({ index: 1 });
+  await page.getByLabel("Start · inclusive").fill(start);
+  await page.getByLabel("End · exclusive").fill(end);
+  await button(page, "Apply to selection").click();
+  await page.getByText("1 physical row · at most 50 returned").waitFor();
+  await page.getByText("9007199254741002", { exact: true }).waitFor();
+  const region = page.getByRole("region", { name: "Preview rows" });
+  await region.evaluate((el) => {
+    el.scrollLeft = 70;
+  });
+  assert.equal(await region.evaluate((el) => el.scrollLeft), 70);
+}
+
+test(
+  "review exact synthetic data, create and reopen both notebook formats",
+  { timeout: 180000 },
+  async (t) => {
+    const home = await mkdtemp(join(tmpdir(), "finthesis-studio-"));
+    const root = join(home, "empty checkout");
+    const server = spawn(
+      process.env.PYTHON || "../forge/.venv/bin/python",
+      ["tests/fixture.py"],
+      {
+        env: {
+          HOME: home,
+          PATH: process.env.PATH,
+          PYTHONPATH: resolve(".."),
+          FINTHESIS_PROJECT_ROOT: root,
+        },
+        stdio: ["ignore", "pipe", "inherit"],
+      },
+    );
+    const exit = once(server, "exit");
+    t.after(async () => {
+      server.kill("SIGINT");
+      await exit;
+      await rm(home, { recursive: true, force: true });
+    });
+    const output = createInterface({ input: server.stdout })[
+      Symbol.asyncIterator
+    ]();
+    async function redirect(prefix: string) {
+      for (;;) {
+        const { value, done } = await output.next();
+        assert.ok(!done, "Studio stopped unexpectedly");
+        if (value.startsWith(prefix)) {
+          const path = value.slice(prefix.length);
+          assert.ok(path.startsWith(home + "/"));
+          return pathToFileURL(path).href;
+        }
+      }
+    }
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const context = await browser.newContext({
+      viewport: { width: 1366, height: 880 },
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.name));
+    page.on("response", (response) => {
+      if (response.status() >= 400)
+        errors.push(new URL(response.url()).pathname + " " + response.status());
+    });
+    await page.goto(await redirect("Open this private file in your browser: "));
+    await select(page);
+    const source = page.url();
+    const dialog = page.getByRole("dialog");
+    for (const [editor, serverName, ext] of [
+      ["marimo", "marimo", "py"],
+      ["JupyterLab", "lab", "ipynb"],
+    ]) {
+      await button(page, "Use in Research").click();
+      const environment = dialog.getByLabel("Notebook environment");
+      assert.equal(await environment.inputValue(), "marimo");
+      if (editor === "marimo") {
+        await dialog.getByLabel("Project name").fill("Liquidity");
+        await button(page, "Create project").click();
+      } else {
+        await environment.selectOption("jupyter");
+      }
+      const name = "inspect_" + ext;
+      const filename = name + "." + ext;
+      await dialog.getByLabel("Notebook name").fill(name);
+      await button(page, "Review selection").click();
+      await dialog
+        .getByText("workspace/research/Liquidity/notebooks/" + filename)
+        .waitFor();
+      assert.match(
+        await dialog.innerText(),
+        /00:00:00\.000000001Z\s+< 2026-10-27 00:00:00\.000000002Z/,
+      );
+      const opened = () =>
+        page.waitForResponse(
+          (r) => r.url().endsWith("/" + serverName + "/open"),
+          { timeout: 60000 },
+        );
+      const first = opened();
+      await button(page, "Create & open in " + editor).click();
+      const initial = await (await first).json();
+      assert.equal(initial.state, "ready");
+      assert.ok(initial.instance);
+      const notebook = await page.context().newPage();
+      await notebook.goto(
+        await redirect("Open this private " + editor + " redirect locally: "),
+      );
+      if (ext === "py") {
+        await notebook.getByText("import marimo as mo").first().waitFor();
+        assert.equal(await notebook.title(), filename);
+      } else {
+        await notebook
+          .locator(".jp-Notebook")
+          .getByText("_forge_reopen", { exact: false })
+          .first()
+          .waitFor();
+        await notebook
+          .getByText("FinThesis Research", { exact: true })
+          .first()
+          .waitFor();
+        assert.ok(new URL(notebook.url()).pathname.endsWith("/" + filename));
+      }
+      await notebook.close();
+      const again = opened();
+      await button(page, "Open existing notebook").click();
+      assert.equal((await (await again).json()).instance, initial.instance);
+      const file = await readFile(
+        join(root, "workspace/research/Liquidity/notebooks", filename),
+        "utf8",
+      );
+      assert.ok(file.includes(start) && file.includes(end));
+      if (ext === "ipynb") {
+        for (const cell of JSON.parse(file).cells.filter(
+          (c: { cell_type: string }) => c.cell_type === "code",
+        )) {
+          assert.equal(cell.execution_count, null);
+          assert.deepEqual(cell.outputs, []);
+        }
+      }
+      await button(page, "Close review").click();
+      await page.reload();
+      await page.getByRole("region", { name: "Preview rows" }).waitFor();
+      assert.equal(page.url(), source);
+      assert.equal(await page.getByLabel("Event kind").inputValue(), "trades");
+      assert.equal(
+        await page.getByLabel("Start · inclusive").inputValue(),
+        start,
+      );
+      assert.equal(await page.getByLabel("End · exclusive").inputValue(), end);
+      assert.equal(
+        await page
+          .getByRole("region", { name: "Preview rows" })
+          .evaluate((el) => el.scrollLeft),
+        70,
+      );
+      assert.equal(
+        await page.locator("header select option:checked").innerText(),
+        "Liquidity",
+      );
+      console.log(
+        editor,
+        "created, opened, reused one managed instance and restored Studio selection",
+      );
+    }
+    await page.keyboard.press("Control+k");
+    await page.getByRole("dialog").getByRole("combobox").fill("Notebooks");
+    await page.keyboard.press("Enter");
+    await page.getByText("Recent notebooks").waitFor();
+    for (const editor of ["marimo", "Lab"]) {
+      page.once("dialog", (d) => d.accept());
+      const stop = button(page, "Stop " + editor);
+      await stop.click();
+      await stop.waitFor({ state: "detached" });
+    }
+    await page.goBack();
+    await page.getByRole("region", { name: "Preview rows" }).waitFor();
+    await page.getByLabel("Research project").selectOption("");
+    await page
+      .locator(".inventory button")
+      .filter({ hasText: "Publication 1" })
+      .click();
+    assert.equal(await page.locator("#stream").inputValue(), "");
+    assert.equal(await page.getByLabel("Start · inclusive").inputValue(), "");
+    assert.deepEqual(errors, []);
+  },
+);

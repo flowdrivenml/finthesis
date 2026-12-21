@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { editorFor, parameters } from "../src/notebooks.ts";
+import { editorFor, parameters, type Template } from "../src/notebooks.ts";
 test("registered notebook filenames determine the editor on reopen", () => {
   assert.equal(editorFor("notebooks/explore.py"), "marimo");
   assert.equal(editorFor("notebooks/legacy.ipynb"), "jupyter");
 });
 test("template controls preserve scalar types and reject unsafe integers", () => {
   const field = {
-    type: "integer",
+    type: "integer" as const,
     required: true,
     default: null,
     allowed: [],
@@ -15,7 +15,7 @@ test("template controls preserve scalar types and reject unsafe integers", () =>
     maximum: null,
     description: "",
   };
-  const template = {
+  const template: Template = {
     reference: "test",
     dependencies: [],
     parameters: { rows: field, flag: { ...field, type: "boolean" } },
