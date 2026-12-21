@@ -95,6 +95,10 @@ To end a session, save all notebooks and confirm **Stop marimo** for the active 
 
 ## Diagnose and repair
 
+![Studio Diagnostics in an isolated Testing workspace showing the Engine binaries, marimo, JupyterLab and the managed Python tools](../assets/screens/studio-diagnostics.webp)
+
+*Open Diagnostics to check the registry and installed components. A ready kernel entry confirms configuration. The smoke test below starts the kernel and runs a disposable notebook.*
+
 ```bash
 ft studio doctor
 ```
