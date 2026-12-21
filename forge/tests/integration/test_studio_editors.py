@@ -50,8 +50,8 @@ async def test_project_editors(
     context, project = workspace
     registry = await selected_registry_id(context.paths.root)
     app = FastAPI()
-    app.include_router(marimo_server.router(context, browser=True))
-    app.include_router(lab.router(context, browser=True))
+    app.include_router(marimo_server.router(context))
+    app.include_router(lab.router(context))
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
     try:
         async with client:
@@ -66,21 +66,36 @@ async def test_project_editors(
                         client.post(route + "/open", json=payload),
                         client.post(route + "/open", json=payload),
                     )
-                    launch.assert_called_once()
-                    assert launch.call_args.args[0].startswith("file://")
+                    launch.assert_not_called()
                 state = first.raise_for_status().json()
                 assert state["state"] == "ready" and state["instance"]
-                assert state["url"].startswith("http://127.0.0.1:")
+                assert state["url"].startswith("/api/v1/editor/" + state["instance"])
                 assert "?" not in state["url"]
                 assert state["instance"] == second.raise_for_status().json()["instance"]
                 # Even an equivalent checkout configuration is a different Studio owner.
-                other = create_app(replace(context), Session(context.paths.root, 0), browser=False)
+                other = create_app(replace(context), Session(0), browser=False)
                 async with other.router.lifespan_context(other):
                     pass
                 response = await client.get(route + "/status")
                 assert response.json()["state"] == "ready"
+                owner = next(
+                    s for s in lab.owned(context) if s.status.instance == state["instance"]
+                )
+                key = state["url"].rsplit("/", 1)[1]
+                with pytest.raises(FinThesisError, match="changed"):
+                    owner.handoff(state["instance"], key, "wrong")
+                signed = await asyncio.to_thread(owner.handoff, state["instance"], key, registry)
+                assert signed.status_code == 303
+                assert "httponly" in signed.headers["set-cookie"].lower()
+                assert "token=" not in signed.headers["location"]
                 async with httpx.AsyncClient(trust_env=False) as guest:
-                    assert (await guest.get(state["url"])).status_code in {302, 303, 307, 401, 403}
+                    assert (await guest.get(signed.headers["location"])).status_code in {
+                        302,
+                        303,
+                        307,
+                        401,
+                        403,
+                    }
                 base = profile(context, project, registry)
                 if editor == "marimo":
                     sessions = (await client.get(route + "/sessions")).json()
@@ -88,7 +103,7 @@ async def test_project_editors(
                     (password,) = (base / "marimo").glob("*/runtime-*/password")
                     assert stat.S_IMODE(password.stat().st_mode) == 0o600
                     assert password.read_text() not in first.text + second.text
-                    assert stat.S_IMODE((password.parent / "open.html").stat().st_mode) == 0o600
+                    assert not (password.parent / "open.html").exists()
                 assert (
                     await client.post(route + "/stop", json={"confirm": False})
                 ).status_code == 422
@@ -147,17 +162,17 @@ def test_retry_and_ownership(
     try:
         with patch("forge.studio.marimo_server.find_spec", return_value=None):
             with pytest.raises(FinThesisError, match="install"):
-                owner.open(context, "registry", path, False)
+                owner.open(context, "registry", path)
             assert owner.inspect().state == "failed"
-        initial = owner.open(context, "registry", path, False)
+        initial = owner.open(context, "registry", path)
         with patch("forge.studio.marimo_server.find_spec", return_value=None):
             with pytest.raises(FinThesisError, match="install"):
-                owner.open(context, "registry", path, False)
+                owner.open(context, "registry", path)
             assert owner.inspect() == initial
         with pytest.raises(OwnershipConflictError):
-            contender.open(context, "registry", path, False)
+            contender.open(context, "registry", path)
         with pytest.raises(FinThesisError, match="ownership"):
-            owner.open(context, "another registry", path, False)
+            owner.open(context, "another registry", path)
         assert owner.inspect() == initial
         assert owner.process
         runtime = owner.process.runtime
@@ -165,7 +180,7 @@ def test_retry_and_ownership(
         owner.process.child.wait(timeout=15)
         assert owner.inspect().state == "failed"
         assert not runtime.exists()
-        retry = owner.open(context, "registry", path, False)
+        retry = owner.open(context, "registry", path)
         assert retry.state == "ready" and retry.instance != initial.instance
     finally:
         owner.stop()

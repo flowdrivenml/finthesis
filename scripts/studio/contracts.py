@@ -23,9 +23,7 @@ def main() -> None:
         (root / "forge").mkdir()
         (root / "forge/pyproject.toml").touch()
         (root / "engine").mkdir()
-        app = create_app(
-            build_context(project_root=root), Session(root, 0), browser=False
-        )
+        app = create_app(build_context(project_root=root), Session(0), browser=False)
         schema = root / "api.json"
         schema.write_text(json.dumps(app.openapi()))
         output = root / "schema.d.ts"

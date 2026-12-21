@@ -13,7 +13,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--no-browser",
         action="store_true",
-        help="Print the local sign-in file without opening a browser.",
+        help="Print a one-use, two-minute local link without opening a browser.",
     )
     parser.add_argument(
         "--port", type=int, help="Require this loopback port. Omit for automatic selection."

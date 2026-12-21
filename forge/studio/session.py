@@ -1,18 +1,22 @@
-"""Local browser entrance via a private, rotating one-use form."""
+"""Short-lived loopback authorization shared by Studio and foreground editors."""
 
 import hashlib
 import os
 import secrets
 import stat
+import sys
+import time
+import webbrowser
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, Response
 
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
 
 def private_directory(context: ApplicationContext) -> Path:
-    # One owner per checkout and registry environment, including alternate settings.
     key = hashlib.sha256(f"{context.paths.root}:{context.testing}".encode()).hexdigest()[:24]
     folder = Path.home() / ".local/state/finthesis/studio" / key
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -22,35 +26,82 @@ def private_directory(context: ApplicationContext) -> Path:
     return folder
 
 
+def open_or_print(url: str, *, browser: bool) -> None:
+    desktop = sys.platform == "darwin" or any(
+        os.getenv(key) for key in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER")
+    )
+    if browser and desktop:
+        print("Opening your browser…", flush=True)
+        try:
+            if webbrowser.open(url, new=2):
+                return
+        except (OSError, webbrowser.Error):
+            pass
+        print("The desktop URL handler is unavailable. Use the link below.")
+    print("Open once (valid for 2 minutes): " + url, flush=True)
+
+
 class Session:
-    def __init__(self, directory: Path, port: int):
+    def __init__(self, port: int):
         self.address = f"127.0.0.1:{port}"
         self.origin = f"http://{self.address}"
-        self.entrance = directory / "open.html"
         self.cookie = f"finthesis-{port}"
         self._session = secrets.token_urlsafe(32)
-        self._challenge = ""
+        self._tickets: dict[bytes, float] = {}
 
-    def issue(self) -> None:
-        """Only the locally opened form knows the sign-in value, never a URL."""
-        challenge = secrets.token_urlsafe(32)
-        with NamedTemporaryFile("w", dir=self.entrance.parent, delete=False) as file:
-            file.write(f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<title>Open FinThesis Studio</title><meta name="referrer" content="no-referrer">
-<form method="post" action="{self.origin}/_start">
-<input type="hidden" name="access" value="{challenge}">
-<button>Open FinThesis Studio</button></form>
-<script>document.forms[0].submit()</script></html>""")
-        Path(file.name).replace(self.entrance)
-        self._challenge = challenge
+    def issue(self) -> str:
+        """Keep the ticket out of the request URL and referrers."""
+        now = time.monotonic()
+        self._tickets = {k: v for k, v in self._tickets.items() if v > now}
+        if len(self._tickets) >= 16:
+            del self._tickets[next(iter(self._tickets))]
+        ticket = secrets.token_urlsafe(32)
+        self._tickets[b"access=" + ticket.encode()] = now + 120
+        return self.origin + "/_start#" + ticket
 
-    def exchange(self, body: bytes) -> str | None:
-        if not self._challenge or not secrets.compare_digest(
-            body, b"access=" + self._challenge.encode()
-        ):
-            return None
-        self.issue()
-        return self._session
+    def exchange(self, body: bytes) -> bool:
+        return self._tickets.pop(body, 0) > time.monotonic()
+
+    def signed_in(self, path: str) -> Response:
+        response = Response(status_code=204)
+        response.set_cookie(self.cookie, self._session, httponly=True, samesite="strict", path=path)
+        return response
 
     def valid(self, value: str) -> bool:
         return secrets.compare_digest(value.encode(), self._session.encode())
+
+    async def authorize(self, request: Request) -> Response | None:
+        """Consume once on this event loop before setting any login cookie."""
+        headers = request.headers
+        if headers.getlist("host") != [self.address]:
+            return Response(status_code=400)
+        if request.method == "GET":
+            nonce = secrets.token_urlsafe(24)
+            return HTMLResponse(
+                f"""<!doctype html><html lang="en"><meta charset="utf-8">
+<title>FinThesis</title><meta name="referrer" content="no-referrer">
+<p>Signing in…</p><script nonce="{nonce}">
+const ticket = location.hash.slice(1);
+history.replaceState(null, "", "/_start");
+fetch("/_start", {{ method:"POST", body: new URLSearchParams({{access: ticket}}) }})
+.then(response => {{
+ if (!response.ok) throw Error();
+ location.replace(response.headers.get("Location") || "/");
+}}).catch(() => document.querySelector("p").textContent =
+ "This sign-in link expired or was already used. Run the launch command again.");
+</script></html>""",
+                headers={
+                    "Cache-Control": "no-store",
+                    "Referrer-Policy": "no-referrer",
+                    "Content-Security-Policy": f"default-src 'none'; script-src 'nonce-{nonce}'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+                },
+            )
+        if (
+            request.method != "POST"
+            or headers.getlist("origin") != [self.origin]
+            or headers.get("content-type", "").split(";")[0] != "application/x-www-form-urlencoded"
+            or headers.get("content-length") != "50"  # access= followed by 43 URL-safe characters
+            or not self.exchange(await request.body())
+        ):
+            return Response(status_code=403)
+        return None

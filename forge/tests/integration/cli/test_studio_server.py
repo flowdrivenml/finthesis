@@ -1,8 +1,10 @@
 """Private local sign-in and client/registry boundaries."""
 
-import re
+import asyncio
 import socket
+from contextlib import suppress
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -19,21 +21,30 @@ async def test_studio_local_session(workspace: Path, tmp_path: Path) -> None:
     from forge.studio.app import create_app
     from forge.studio.session import Session
 
-    session = Session(tmp_path, 49991)
-    session.issue()
-    entrance = session.entrance
-    assert entrance.stat().st_mode & 0o777 == 0o600
-    form = entrance.read_text()
-    value = re.findall('name="access" value="([^"]+)"', form)[0]
+    session = Session(49991)
+    value = session.issue().split("#")[1]
     app = create_app(build_context(project_root=workspace, testing=True), session, browser=False)
     transport = httpx.ASGITransport(app=app)
     url = "/api/v1/context"
     async with httpx.AsyncClient(transport=transport, base_url=session.origin) as client:
         assert (await client.get(url)).status_code == 401
-        result = await client.post("/_start", data={"access": value}, headers={"origin": "null"})
-        assert result.status_code == 303 and "HttpOnly" in result.headers["set-cookie"]
-        assert entrance.read_text() != form
-        assert (await client.post("/_start", data={"access": value})).status_code == 403
+        page = await client.get("/_start")
+        assert "history.replaceState" in page.text and value not in page.text
+        assert "no-store" in page.headers["cache-control"]
+        assert "frame-ancestors 'none'" in page.headers["content-security-policy"]
+        assert not (tmp_path / "open.html").exists()
+        for origin in ("null", "https://example.com", ""):
+            rejected = await client.post(
+                "/_start", data={"access": value}, headers={"origin": origin}
+            )
+            assert rejected.status_code == 403
+        headers = {"origin": session.origin}
+        result = await client.post("/_start", data={"access": value}, headers=headers)
+        assert result.status_code == 204 and "HttpOnly" in result.headers["set-cookie"]
+        assert "SameSite=strict" in result.headers["set-cookie"]
+        assert (
+            await client.post("/_start", data={"access": value}, headers=headers)
+        ).status_code == 403
         assert (await client.get(url, headers={"host": "unrelated.local"})).status_code == 400
         assert (await client.get(url, headers={"origin": "https://example.org"})).status_code == 403
         assert (await client.get(url)).json()["environment"] == "testing"
@@ -67,3 +78,87 @@ async def test_resources(workspace: Path, tmp_path: Path, monkeypatch: pytest.Mo
         sock.bind(("127.0.0.1", 0))
         with pytest.raises(FinThesisError, match="Port unavailable"):
             await server.serve(context, port=sock.getsockname()[1], browser=False)
+
+
+async def test_ticket_expiry_and_desktop_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pytest.importorskip("fastapi")
+    from unittest.mock import patch
+
+    from forge.studio import session
+
+    monkeypatch.setenv("DISPLAY", ":test")
+    owner = session.Session(49991)
+    url = owner.issue()
+    with patch("webbrowser.open", return_value=True) as handler:
+        session.open_or_print(url, browser=True)
+        handler.assert_called_once_with(url, new=2)
+        assert url not in capsys.readouterr().out
+    with patch("webbrowser.open", side_effect=OSError):
+        session.open_or_print(url, browser=True)
+        assert url in capsys.readouterr().out
+    with patch("forge.studio.session.time.monotonic", return_value=float("inf")):
+        assert not owner.exchange(b"access=" + urlsplit(url).fragment.encode())
+
+
+async def test_reopen_and_switch(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("fastapi")
+    from forge.studio import server
+    from forge.studio.session import private_directory
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    (tmp_path / "index.html").touch()
+    monkeypatch.setattr(server, "ASSETS", tmp_path)
+    context = build_context(project_root=workspace, testing=True)
+    pointer = private_directory(context) / "control"
+    pointer.write_text("stale")
+    launches: list[str] = []
+
+    def launch(url: str, *, browser: bool) -> None:
+        launches.append(url)
+
+    monkeypatch.setattr(server, "open_or_print", launch)
+    task = asyncio.create_task(server.serve(context, port=None, browser=False))
+    try:
+        async with asyncio.timeout(10):
+            while not launches:
+                if task.done():
+                    await task
+                await asyncio.sleep(0.025)
+        await server.serve(context, port=None, browser=True)
+        original, reopened = launches
+        assert original != reopened
+        origin = original.split("/_start")[0]
+        assert reopened.startswith(origin + "/_start#")
+        async with httpx.AsyncClient(trust_env=False) as client:
+
+            async def enter(url: str) -> str:
+                target, ticket = url.split("#")
+                origin = target.removesuffix("/_start")
+                assert (await client.get(origin + "/api/v1/context")).status_code == 401
+                result = await client.post(
+                    target, data={"access": ticket}, headers={"origin": origin}
+                )
+                assert result.status_code == 204
+                return (await client.get(origin + "/api/v1/context")).json()["environment"]
+
+            assert await enter(reopened) == "testing"
+            headers = {"origin": origin, "x-finthesis": "studio"}
+            target = origin + "/api/v1/environment?target=production"
+            response = await client.post(target, headers=headers, json={})
+            assert response.status_code == 200
+            other = response.json()
+            assert not other.startswith(origin + "/")
+            assert await enter(other) == "production"
+            again = (await client.post(target, headers=headers, json={})).json()
+            assert again.split("#")[0] == other.split("#")[0] and again != other
+            assert (await client.get(origin + "/api/v1/context")).json()["environment"] == "testing"
+            assert (await client.get(origin + "/api/v1/editor/instance/key")).status_code == 403
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+    assert not pointer.exists()

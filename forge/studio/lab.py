@@ -9,12 +9,12 @@ import subprocess
 import tempfile
 import threading
 import time
-import webbrowser
 from contextlib import suppress
 from dataclasses import dataclass
+from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from uuid import UUID, uuid4
 
 import httpx
@@ -30,6 +30,8 @@ from forge.studio.lab_profile import ensure_private, environment, profile
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
+    from starlette.requests import Request
+    from starlette.responses import Response
 
 
 class Open(BaseModel):
@@ -59,8 +61,7 @@ class Process:
     registry: str
     base: str = ""
 
-    @property
-    def redirect(self) -> Path:
+    def login(self, client: httpx.Client) -> httpx.Response:
         raise NotImplementedError
 
     def ready(self) -> bool:
@@ -78,12 +79,14 @@ class Process:
 
 
 class LabProcess(Process):
-    @property
-    def redirect(self) -> Path:
-        return self.runtime / f"jpserver-{self.child.pid}-open.html"
+    def login(self, client: httpx.Client) -> httpx.Response:
+        record = json.loads((self.runtime / f"jpserver-{self.child.pid}.json").read_bytes())
+        return client.get(
+            self.base + "api/status", headers={"Authorization": "token " + record["token"]}
+        )
 
     def ready(self) -> bool:
-        if self.child.poll() is not None or not self.redirect.is_file():
+        if self.child.poll() is not None:
             return False
         with suppress(ValueError, OSError, KeyError, httpx.HTTPError):
             record = json.loads((self.runtime / f"jpserver-{self.child.pid}.json").read_bytes())
@@ -95,7 +98,7 @@ class LabProcess(Process):
                 or record["root_dir"] != str(self.project.directory)
             ):
                 return False
-            # The random base belongs to our child. Never forward a token to a port.
+            # Verify the private child record and random base before authenticating.
             with httpx.Client(timeout=1, trust_env=False) as client:
                 if client.get(base + "login").status_code == 200 and self.child.poll() is None:
                     self.base = base
@@ -119,6 +122,7 @@ class Server:
     def __init__(self, project_id: str) -> None:
         self.lock = threading.Lock()
         self.process: Process | None = None
+        self._routes: dict[str, str] = {}
         self.status = Status(
             state="stopped", project_id=project_id, message=f"{self.label} is stopped."
         )
@@ -159,6 +163,7 @@ class Server:
             [
                 "--no-browser",
                 "--ServerApp.port=0",
+                "--ServerApp.use_redirect_file=False",
                 "--ServerApp.port_retries=0",
                 "--ServerApp.base_url=/ft-" + instance + "/",
                 "--LabApp.default_url=/" + route,
@@ -183,9 +188,7 @@ class Server:
     ) -> Path:
         return profile(context, project, registry)
 
-    def open(
-        self, context: ApplicationContext, registry: str, notebook: str | None, browser: bool
-    ) -> Status:
+    def open(self, context: ApplicationContext, registry: str, notebook: str | None) -> Status:
         with self.lock:
             identity = self.status.project_id
             if self.process and self.process.child.poll() is not None:
@@ -198,14 +201,7 @@ class Server:
                     raise FinThesisError(
                         f"{self.label} ownership or readiness changed. Stop {self.label} before retrying."
                     )
-                self.status = Status(
-                    state="ready",
-                    project_id=identity,
-                    url=active.base + route,
-                    instance=active.instance,
-                    message=f"{self.label} is already running. Return to the editing tab or open the link if it was closed.",
-                )
-                return self.status
+                return self.link(active, route)
             self.status = Status(
                 state="starting", project_id=identity, message=f"Starting {self.label}."
             )
@@ -248,28 +244,62 @@ class Server:
                     message=f"Could not start {self.label}. Check ft studio doctor.",
                 )
                 raise
-            opened = False
-            if browser:
-                with suppress(OSError, webbrowser.Error):
-                    opened = webbrowser.open(active.redirect.as_uri(), new=2)
-            if not opened:
-                print(
-                    f"Open this private {self.label} redirect locally: {active.redirect}",
-                    flush=True,
+            self._routes.clear()
+            return self.link(active, route)
+
+    def link(self, active: Process, route: str) -> Status:
+        # Keep browser-supplied paths out of editor redirects. Each link resolves
+        # only to an exact route checked by prepare() on this running process.
+        key = uuid4().hex
+        if len(self._routes) >= 128:
+            del self._routes[next(iter(self._routes))]
+        self._routes[key] = route
+        self.status = Status(
+            state="ready",
+            project_id=self.status.project_id,
+            instance=active.instance,
+            url=f"/api/v1/editor/{active.instance}/{key}",
+            message=f"{self.label} is ready. If your browser blocked the tab, use the link below.",
+        )
+        return self.status
+
+    def handoff(self, instance: str, key: str, registry: str) -> Response:
+        """Use the verified child's native login and preserve its scoped cookies."""
+        from starlette.responses import Response
+
+        with self.lock:
+            active = self.process
+            if (
+                not active
+                or active.instance != instance
+                or active.registry != registry
+                or key not in self._routes
+                or not active.ready()
+            ):
+                raise FinThesisError("Editor session changed. Reopen the notebook.")
+            try:
+                with httpx.Client(timeout=5, trust_env=False) as client:
+                    login = active.login(client)
+                if login.status_code not in (200, 302) or active.child.poll() is not None:
+                    raise ValueError
+                path = urlsplit(active.base).path.rstrip("/")
+                response = Response(
+                    status_code=303, headers={"Location": active.base + self._routes[key]}
                 )
-            message = (
-                f"Opening {self.label}."
-                if opened
-                else "Open the private redirect file shown in the Studio terminal."
-            )
-            self.status = Status(
-                state="ready",
-                project_id=identity,
-                instance=instance,
-                url=active.base + route,
-                message=message,
-            )
-            return self.status
+                for cookie in login.headers.get_list("set-cookie"):
+                    if not any(
+                        c["path"].rstrip("/") == path and c["httponly"]
+                        for c in SimpleCookie(cookie).values()
+                    ):
+                        continue
+                    response.headers.append("set-cookie", cookie)
+                if "set-cookie" not in response.headers:
+                    raise ValueError
+                return response
+            except (httpx.HTTPError, ValueError, KeyError, OSError):
+                raise FinThesisError(
+                    "Editor sign-in failed. Check ft studio doctor and retry."
+                ) from None
 
     def stop(self) -> Status:
         with self.lock:
@@ -291,12 +321,20 @@ class Server:
 _servers: dict[tuple[int, str], Server] = {}
 
 
+def owned(context: ApplicationContext) -> list[Server]:
+    from forge.studio import marimo_server
+
+    return [s for (owner, _), s in _servers.items() if owner == id(context)] + marimo_server.owned(
+        context
+    )
+
+
 async def shutdown(context: ApplicationContext) -> None:
     owned = [_servers.pop(key) for key in list(_servers) if key[0] == id(context)]
     await asyncio.gather(*(asyncio.to_thread(server.stop) for server in owned))
 
 
-def router(context: ApplicationContext, *, browser: bool) -> APIRouter:
+def router(context: ApplicationContext) -> APIRouter:
     from fastapi import APIRouter
 
     api = APIRouter(prefix="/projects/{project_id}/lab")
@@ -306,7 +344,7 @@ def router(context: ApplicationContext, *, browser: bool) -> APIRouter:
         registry = await selected_registry_id(context.paths.root)
         await asyncio.to_thread(projects.resolve, context.paths, str(project_id))
         server = _servers.setdefault((id(context), str(project_id)), Server(str(project_id)))
-        return await asyncio.to_thread(server.open, context, registry, body.notebook, browser)
+        return await asyncio.to_thread(server.open, context, registry, body.notebook)
 
     @api.get("/status")
     def status(project_id: UUID) -> Status:
@@ -319,16 +357,70 @@ def router(context: ApplicationContext, *, browser: bool) -> APIRouter:
     return api
 
 
+async def foreground(server: Server, registry: str, browser: bool) -> int:
+    """Issue a one-use editor link for CLI sessions without requiring Studio."""
+    import socket
+
+    import uvicorn
+    from starlette.applications import Starlette
+    from starlette.routing import Route
+
+    from forge.studio.session import Session, open_or_print
+
+    active = server.process
+    assert active and server.status.url
+    key = server.status.url.rsplit("/", 1)[-1]
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        session = Session(listener.getsockname()[1])
+
+        async def launch(request: Request) -> Response:
+            if challenge := await session.authorize(request):
+                return challenge
+            response = await asyncio.to_thread(server.handoff, active.instance, key, registry)
+            response.status_code = 204
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
+        app = Starlette(routes=[Route("/_start", launch, methods=["GET", "POST"])])
+        bridge = uvicorn.Server(
+            uvicorn.Config(
+                app,
+                access_log=False,
+                log_level="warning",
+                proxy_headers=False,
+                ws="none",
+                server_header=False,
+            )
+        )
+        task = asyncio.create_task(bridge.serve(sockets=[listener]))
+        try:
+            while not bridge.started and not task.done():
+                await asyncio.wait({task}, timeout=0.035)
+            if task.done():
+                await task
+                raise FinThesisError("Could not start the editor sign-in service.")
+            print(f"Save your work before pressing Ctrl+C to stop {server.label}.", flush=True)
+            await asyncio.to_thread(open_or_print, session.issue(), browser=browser)
+            while active.child.poll() is None and not task.done():
+                await asyncio.wait({task}, timeout=0.5)
+            if task.done():
+                await task
+            return active.child.returncode or 0
+        finally:
+            bridge.should_exit = True
+            if not task.done():
+                await task
+
+
 def run_cli(
     server: Server, context: ApplicationContext, notebook: str | None, browser: bool
 ) -> int:
     with database_environment(testing=context.testing):
         registry = asyncio.run(selected_registry_id(context.paths.root))
     try:
-        server.open(context, registry, notebook, browser)
-        assert server.process
-        print(f"Save your work before pressing Ctrl+C to stop {server.label}.", flush=True)
-        return server.process.child.wait()
+        server.open(context, registry, notebook)
+        return asyncio.run(foreground(server, registry, browser))
     except KeyboardInterrupt:
         # A foreground editor owns no processing run or recovery receipt.
         return 0
