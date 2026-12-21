@@ -25,14 +25,14 @@ Repeating registration can reuse an existing managed copy after checksum verific
 
 ## Bind local recordings in Studio
 
-1. Place copies of regular files directly under `.recordings/` in the checkout. The browser selects local recordings without uploading their bytes. Use plain filenames, with no symbolic or hard links.
-2. In [Studio](../studio.md), open **Workflows → Import** for raw-only preservation or **Workflows → Registration** for a verified declaration. Choose **Bind local recordings**.
+1. Place regular files directly under `.recordings/` in the checkout, or start Studio with `FINTHESIS_RECORDING_ROOTS` set to a colon-separated list of trusted absolute directories. Filesystem roots and symlinked directories are ineligible. Use plain filenames with no symbolic or hard links. Studio reads recordings locally without uploading them.
+2. In [Studio](../studio.md), open **Workflows → Import** for raw-only preservation or **Workflows → Registration** for a verified declaration. Choose **Bind local recordings** and check **Recording directory**. To inspect a sample against a candidate profile, open **Workflows → Normalize → Browse profiles**.
 3. Select up to 32 files for one instrument and content type. Enter the canonical `exchange.instrument_type.market_category.symbol` and select trades or L2 depth. Use a new recipe name.
 4. For import, select a catalogue instrument or enable **Supply specifications for an uncatalogued instrument**. Supply the retrieval time, base and quote assets, quantity units and applicable contract value and denomination.
 5. For registration, supply provider, product, provenance and the UTC start and exclusive end. The catalogue instrument needs applicable historical specifications and an installed profile. Check the profile and specification fingerprints in the review.
 6. Choose **Check and review** and inspect the declaration. Registration runs the profile and sample checks before you can **Save reviewed recipe**. A changed file or registry requires a new review. **Validate** and **Plan** before confirming **Run**. Saving the declaration alone does not publish an archive.
 
-The picker recognizes CSV, JSON, JSONL, NDJSON, TSV, text, Parquet, XLSX, ZIP, GZ and ZST filenames. File visibility does not establish that a profile can decode the contents. Use a locally authored recipe for other source roots, multiple instruments or a directory with more than 1,024 entries.
+The picker recognizes CSV, JSON, JSONL, NDJSON, TSV, text, Parquet, XLSX, ZIP, GZ and ZST filenames. File visibility does not establish that a profile can decode the contents. Use a locally authored recipe for multiple instruments or a directory with more than 1,024 entries.
 
 ## Raw-only preservation
 
