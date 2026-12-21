@@ -15,3 +15,4 @@ pub const INSTRUMENT_NAMESPACE: &str = "/marketforge_source/instrument_namespace
 pub const ALLOCATION_DOMAIN: &str = "marketforge-concrete-id-sha256-62-v1";
 pub const ALLOCATION_STRATEGY: &str =
     "marketforge-concrete-id-sha256-62-v1; exact catalog overrides";
+pub const MERGE_IDENTITY: &str = "marketforge:historical:merge:v1";

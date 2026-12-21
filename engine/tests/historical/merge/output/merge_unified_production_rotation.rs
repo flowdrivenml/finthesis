@@ -5,7 +5,7 @@ use crate::{
 use arrow_array::{UInt8Array, UInt64Array};
 use finthesis_engine::historical::merge::{
     PhysicalMergeManifest, UnifiedMergeMode, execute_unified_merge_job, physical_combined_schema,
-    validate_committed_merge,
+    registration_evidence, validate_committed_merge,
 };
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use std::fs::File;
@@ -32,9 +32,19 @@ fn rotates_committed_combined_output_in_one_partition() {
     let manifest: PhysicalMergeManifest =
         serde_json::from_reader(File::open(&result.manifest_path).unwrap()).unwrap();
     assert_eq!(manifest.files.len(), 2);
+    // Recovery must reconstruct exactly the same file scope as fresh execution.
+    assert_eq!(
+        result.registration,
+        registration_evidence(&result.dataset_path).unwrap()
+    );
+    assert_eq!(result.registration["registration_version"], 1);
+    let summaries = result.registration["file_summaries"].as_array().unwrap();
     let mut next = [[0, 0], [0, 0]];
     for (index, file) in manifest.files.iter().enumerate() {
         assert_eq!(file.partition_id, Some(0));
+        let summary = &summaries[index];
+        assert_eq!(summary["path"], file.path);
+        let mut observed = std::collections::BTreeSet::new();
         assert!(file.path.ends_with(&format!("part-{index:06}.parquet")));
         let reader = ParquetRecordBatchReaderBuilder::try_new(
             File::open(result.dataset_path.join(&file.path)).unwrap(),
@@ -61,12 +71,45 @@ fn rotates_committed_combined_output_in_one_partition() {
                 let kind = kinds.value(row) as usize;
                 let task = column("task_id").value(row) as usize;
                 assert_eq!(column("dataset_id").value(row), 11 + kind as u64);
+                observed.insert((
+                    column("dataset_id").value(row),
+                    column("task_id").value(row),
+                ));
                 assert_eq!(column("canonical_row_offset").value(row), next[kind][task]);
                 next[kind][task] += 1;
             }
         }
+        let lineage = summary["lineage"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|link| {
+                let dataset = link["source_publication_id"]
+                    .as_str()
+                    .unwrap()
+                    .parse::<u64>()
+                    .unwrap();
+                let task = link["task_id"].as_u64().unwrap();
+                assert!(
+                    job.primary_files[&dataset]
+                        .iter()
+                        .any(|entry| entry.path == link["primary_file"])
+                );
+                (dataset, task)
+            })
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(lineage, observed);
+        if index == 1 {
+            assert!(
+                lineage.len() < 4,
+                "the last file does not use all selected inputs"
+            );
+        }
     }
     assert_eq!(next, [[8_193, 8_193], [2, 2]]);
+    let sidecar = result.dataset_path.join("publication-checksums.json");
+    std::fs::remove_file(sidecar).unwrap();
+    assert!(registration_evidence(&result.dataset_path).is_err());
     println!(
         "workers=1, primary_files=4, rows=16390, output_files=2, elapsed={:?}",
         start.elapsed()

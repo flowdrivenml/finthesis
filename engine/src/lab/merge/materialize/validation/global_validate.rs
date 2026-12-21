@@ -1,4 +1,5 @@
-use crate::historical::merge::materialize::validation::validate::validate_physical_partition_with_progress;
+use super::super::publication::registration::Registration;
+use crate::historical::merge::materialize::validation::validate::validate_partition;
 use crate::historical::merge::progress::MergeProgressReporter;
 use crate::shared::error::{FinThesisError, Result};
 use std::{
@@ -54,7 +55,7 @@ pub fn validate_physical_dataset_with_progress(
     partitions: &[MaterializationPartitionResult],
     reporter: &MergeProgressReporter,
 ) -> Result<ValidatedPhysicalDataset> {
-    validate_physical_dataset_with_ordering(staging, mode, partitions, reporter, false)
+    validate_physical_dataset_with_ordering(staging, mode, partitions, reporter, false, None)
 }
 
 pub(crate) fn validate_physical_dataset_with_ordering(
@@ -63,6 +64,7 @@ pub(crate) fn validate_physical_dataset_with_ordering(
     partitions: &[MaterializationPartitionResult],
     reporter: &MergeProgressReporter,
     causal: bool,
+    mut registration: Option<&mut Registration>,
 ) -> Result<ValidatedPhysicalDataset> {
     if partitions.is_empty() {
         return invalid("physical dataset contains no partitions");
@@ -128,7 +130,7 @@ pub(crate) fn validate_physical_dataset_with_ordering(
         // Validate actual physical Parquet
         // ---------------------------------------------------------------------
 
-        let validated = validate_physical_partition_with_progress(
+        let validated = validate_partition(
             &staging,
             mode,
             partition,
@@ -138,6 +140,7 @@ pub(crate) fn validate_physical_dataset_with_ordering(
             &mut row_groups_validated,
             partitions_completed,
             causal,
+            registration.as_deref_mut(),
         )?;
 
         if let (Some(previous), Some(first)) = (previous_timestamp, validated.first_timestamp_ns) {

@@ -69,6 +69,15 @@ fn invalid<T>(message: impl Into<String>) -> Result<T> {
 
 /// Re-read the physical Parquet with the same validation used during publication.
 pub fn validate_committed_merge(root: &Path) -> Result<()> {
+    validate(root, false).map(drop)
+}
+
+pub fn registration_evidence(root: &Path) -> Result<serde_json::Value> {
+    validate(root, true)
+}
+
+fn validate(root: &Path, registration: bool) -> Result<serde_json::Value> {
+    use super::registration::{Registration, verify_merge_inventory};
     use crate::historical::merge::MaterializationPartitionResult;
 
     let load = |name: &str| {
@@ -79,6 +88,8 @@ pub fn validate_committed_merge(root: &Path) -> Result<()> {
     manifest.validate()?;
     use crate::historical::job::MergeJob;
 
+    let input_hashes: Vec<String> = serde_json::from_slice(&load("merge-input-checksums.json")?)
+        .map_err(|error| invalid_error(error.to_string()))?;
     let saved = load("merge-job.json")?;
     let (document, legacy_file_job) = committed_file_job(&saved, &manifest)?;
 
@@ -116,16 +127,8 @@ pub fn validate_committed_merge(root: &Path) -> Result<()> {
         if expected != actual {
             return invalid("committed merge stream metadata differs from the submitted job");
         }
-        if !legacy_file_job {
-            let inventory: std::collections::HashMap<String, String> =
-                serde_json::from_slice(&load("publication-checksums.json")?)
-                    .map_err(|error| invalid_error(error.to_string()))?;
-            let runtime = "merge-runtime.json";
-            let checksum = crate::historical::normalize::manifest::file_sha256(&root.join(runtime))
-                .map_err(|error| invalid_error(format!("{runtime}: {error}")))?;
-            if inventory.get(runtime) != Some(&checksum) {
-                return invalid("committed merge runtime checksum mismatch");
-            }
+        if !legacy_file_job && !root.join("merge-runtime.json").is_file() {
+            return invalid("committed merge runtime missing");
         }
         let mut seen = HashSet::new();
         let descriptors = job
@@ -136,9 +139,6 @@ pub fn validate_committed_merge(root: &Path) -> Result<()> {
                 seen.insert(id).then_some(&input.publication)
             })
             .collect::<Vec<_>>();
-        let input_hashes: Vec<String> =
-            serde_json::from_slice(&load("merge-input-checksums.json")?)
-                .map_err(|error| invalid_error(error.to_string()))?;
         if descriptors
             .iter()
             .map(|publication| &publication.manifest_sha256)
@@ -187,6 +187,9 @@ pub fn validate_committed_merge(root: &Path) -> Result<()> {
     let partitions: Vec<MaterializationPartitionResult> =
         serde_json::from_slice(&load("merge-partitions.json")?)
             .map_err(|error| invalid_error(error.to_string()))?;
+    let mut data = registration
+        .then(|| Registration::recover(&manifest, &input_hashes))
+        .transpose()?;
     let resolved =
         super::super::validation::global_validate::validate_physical_dataset_with_ordering(
             root,
@@ -194,7 +197,9 @@ pub fn validate_committed_merge(root: &Path) -> Result<()> {
             &partitions,
             &crate::historical::merge::progress::MergeProgressReporter::disabled(),
             manifest.timeline_ordering == crate::historical::job::MergeTimelineOrdering::Causal,
+            data.as_mut(),
         )?;
+    let inventory = verify_merge_inventory(root, &manifest)?;
     if resolved.reconstruction_events != manifest.reconstruction_events
         || resolved.files != manifest.files
         || resolved.events != manifest.events_written
@@ -207,23 +212,10 @@ pub fn validate_committed_merge(root: &Path) -> Result<()> {
     {
         return invalid("committed merge inventory or decoded metrics differ from manifest");
     }
-    if manifest.timeline_ordering == crate::historical::job::MergeTimelineOrdering::Causal {
-        let inventory: std::collections::HashMap<String, String> =
-            serde_json::from_slice(&load("publication-checksums.json")?)
-                .map_err(|error| invalid_error(error.to_string()))?;
-        for file in &resolved.files {
-            let checksum =
-                crate::historical::normalize::manifest::file_sha256(&root.join(&file.path))
-                    .map_err(|error| invalid_error(format!("{}: {error}", file.path)))?;
-            if inventory.get(&file.path) != Some(&checksum) {
-                return invalid(format!(
-                    "committed causal payload checksum mismatch: {}",
-                    file.path
-                ));
-            }
-        }
+    match data {
+        Some(r) => r.evidence(root, &manifest, inventory, &input_hashes),
+        None => Ok(serde_json::Value::Null),
     }
-    Ok(())
 }
 
 // Old file-based publications recorded one stream per publication. Verify them

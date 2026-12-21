@@ -62,6 +62,31 @@ impl ResolvedMergeInput {
 // Resolve merge inputs
 // -----------------------------------------------------------------------------
 
+/// Bind the submitted manifest and normalized file pins to the provenance
+/// sidecar before the resolver hashes selected physical payloads. Standalone
+/// Engine jobs can also use unregistered inputs without Forge provenance.
+pub fn admit_registered_inputs(job: &MergeJob) -> Result<()> {
+    for (&id, selection) in &job.primary_files {
+        let root = job.input_paths.get(&id).ok_or_else(|| {
+            FinThesisError::InvalidConfiguration(format!("missing publication {id}"))
+        })?;
+        let hashes = crate::historical::normalize::manifest::admission(root).map_err(|error| {
+            FinThesisError::InvalidConfiguration(format!("publication {id}: {error}"))
+        })?;
+        for file in selection {
+            if hashes.get("manifest.json") != Some(&file.manifest_sha256)
+                || hashes.get(&file.path) != Some(&file.sha256)
+            {
+                return invalid(format!(
+                    "publication {id}: committed input checksum mismatch: {}",
+                    file.path
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn resolve_merge_inputs(
     job: &MergeJob,
     project_root: &Path,
@@ -156,7 +181,6 @@ pub(crate) fn resolve_merge_inputs_with_progress(
             })?;
 
         manifest.validate_streams()?;
-
         // ---------------------------------------------------------------------
         // Manifest identity
         // ---------------------------------------------------------------------
@@ -297,7 +321,9 @@ pub(crate) fn resolve_merge_inputs_with_progress(
         let authoritative_depth = manifest.content_type
             == crate::historical::job::ContentType::Depth
             && manifest.protocol_version >= 4;
-        let checksums = if authoritative_depth {
+        let checksums = if authoritative_depth
+            || (job.submission.is_some() && manifest.instrument_namespace.is_some())
+        {
             let checksums_url = dataset_path.join("publication-checksums.json");
             let contents = fs::read(&checksums_url).map_err(|error| {
                 FinThesisError::InvalidConfiguration(format!(
@@ -305,7 +331,7 @@ pub(crate) fn resolve_merge_inputs_with_progress(
                 ))
             })?;
             Some(
-                serde_json::from_slice::<std::collections::HashMap<String, String>>(&contents)
+                serde_json::from_slice::<std::collections::BTreeMap<String, String>>(&contents)
                     .map_err(|error| {
                         FinThesisError::InvalidConfiguration(format!(
                             "publication {dataset_id} has invalid auxiliary checksums: {error}"
@@ -334,6 +360,9 @@ pub(crate) fn resolve_merge_inputs_with_progress(
 
             validate_auxiliary_file(dataset_id, entry, &path)?;
             if let Some(checksums) = &checksums {
+                if path != dataset_path.join(&entry.path) {
+                    return invalid("expected canonical auxiliary file path");
+                }
                 let actual = crate::historical::normalize::manifest::file_sha256(&path).map_err(
                     |error| {
                         FinThesisError::InvalidConfiguration(format!(

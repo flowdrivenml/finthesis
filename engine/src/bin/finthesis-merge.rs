@@ -19,6 +19,7 @@ use {
 struct CliArgs {
     job: PathBuf,
     validate: bool,
+    registered_inputs: bool,
     result_file: Option<PathBuf>,
     project_root: Option<PathBuf>,
     config: PathBuf,
@@ -33,6 +34,7 @@ fn parse_args() -> Result<CliArgs, String> {
 
     let mut job = None;
     let mut validate = false;
+    let mut registered_inputs = false;
     let mut result_file = None;
     let mut project_root = None;
     let mut config_origin = None;
@@ -72,14 +74,25 @@ fn parse_args() -> Result<CliArgs, String> {
             }
             "--validate-dataset" => {
                 use finthesis_engine::historical::merge::validate_committed_merge;
-                if job.is_some() || args.len() != 1 {
+                if job.is_some() || !(1..=2).contains(&args.len()) {
                     return Err("--validate-dataset requires exactly one directory".to_owned());
                 }
                 let root = PathBuf::from(args.next().ok_or("missing dataset directory")?);
+                if let Some(flag) = args.next() {
+                    if flag != "--registration-evidence" {
+                        return Err("Expected --registration-evidence".into());
+                    }
+                    let evidence =
+                        finthesis_engine::historical::merge::registration_evidence(&root)
+                            .map_err(|error| error.to_string())?;
+                    println!("{evidence}");
+                    std::process::exit(0);
+                }
                 validate_committed_merge(&root).map_err(|error| error.to_string())?;
                 println!("{{\"kind\":\"merge_dataset_validation\",\"status\":\"valid\"}}");
                 std::process::exit(0);
             }
+            "--registered-inputs" => registered_inputs = true,
             "--job" | "--validate-job" => {
                 if job.is_some() {
                     return Err("Choose exactly one of --job and --validate-job".to_owned());
@@ -119,9 +132,9 @@ fn parse_args() -> Result<CliArgs, String> {
 
             "--help" | "-h" => {
                 println!(
-                    "Usage: finthesis-merge [--validate-job <PATH> | --validate-dataset <DIR> | --runtime-settings <PATH> | --runtime-schema] or \
+                    "Usage: finthesis-merge [--validate-job <PATH> | --validate-dataset <DIR> [--registration-evidence] | --runtime-settings <PATH> | --runtime-schema] or \
                      --job <PATH> \
-                     [--project-root <PATH>] [--config <PATH>] [--result-file <PATH>]{}",
+                     [--registered-inputs] [--project-root <PATH>] [--config <PATH>] [--result-file <PATH>]{}",
                     if cfg!(feature = "monitor-tui") {
                         " [--config-origin <PATH>] [--tui]"
                     } else {
@@ -149,6 +162,7 @@ fn parse_args() -> Result<CliArgs, String> {
     Ok(CliArgs {
         job,
         validate,
+        registered_inputs,
         result_file,
         project_root,
         config,
@@ -226,6 +240,10 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
     let job = document
         .with_runtime(runtime)
         .map_err(|error| error.to_string())?;
+    if args.registered_inputs {
+        finthesis_engine::historical::merge::admit_registered_inputs(&job)
+            .map_err(|e| e.to_string())?;
+    }
     if args.validate {
         use finthesis_engine::historical::merge::{MergeCommitPaths, resolve_ranked_merge_streams};
         let resolved = resolve_merge_inputs(&job, &project_root).map_err(|e| e.to_string())?;
@@ -309,6 +327,7 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
             result.job_id,
             &result.dataset_path,
             &result.manifest_path,
+            result.registration,
         ));
     }
     println!();
@@ -433,10 +452,16 @@ fn run(args: CliArgs) -> Result<serde_json::Value, String> {
         result.job_id,
         &result.dataset_path,
         &result.manifest_path,
+        merged.registration,
     ))
 }
 
-fn success(job_id: u64, dataset: &Path, manifest: &Path) -> serde_json::Value {
+fn success(
+    job_id: u64,
+    dataset: &Path,
+    manifest: &Path,
+    registration: serde_json::Value,
+) -> serde_json::Value {
     serde_json::json!({
         "schema_version": 1,
         "kind": "merge_result",
@@ -444,6 +469,7 @@ fn success(job_id: u64, dataset: &Path, manifest: &Path) -> serde_json::Value {
         "job_id": job_id,
         "dataset_path": dataset,
         "manifest_path": manifest,
+        "registration_evidence": registration,
     })
 }
 

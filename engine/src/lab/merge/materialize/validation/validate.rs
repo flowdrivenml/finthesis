@@ -1,3 +1,4 @@
+use super::super::publication::registration::Registration;
 use crate::historical::merge::progress::MergeProgressReporter;
 use crate::shared::error::{FinThesisError, Result};
 use arrow_array::{
@@ -80,6 +81,33 @@ pub fn validate_physical_partition_with_progress(
     row_groups_validated: &mut u64,
     partitions_completed: usize,
     causal: bool,
+) -> Result<PhysicalPartitionValidation> {
+    validate_partition(
+        staging,
+        mode,
+        result,
+        reporter,
+        files_completed,
+        events_validated,
+        row_groups_validated,
+        partitions_completed,
+        causal,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn validate_partition(
+    staging: &Path,
+    mode: UnifiedMergeMode,
+    result: &MaterializationPartitionResult,
+    reporter: &MergeProgressReporter,
+    files_completed: &mut u64,
+    events_validated: &mut u64,
+    row_groups_validated: &mut u64,
+    partitions_completed: usize,
+    causal: bool,
+    mut registration: Option<&mut Registration>,
 ) -> Result<PhysicalPartitionValidation> {
     let directory = staging
         .join("timeline")
@@ -185,6 +213,9 @@ pub fn validate_physical_partition_with_progress(
             invalid_error(format!("cannot initialize physical reader: {error}"))
         })?;
 
+        if let Some(r) = registration.as_deref_mut() {
+            r.begin_file();
+        }
         let mut file_rows = 0_u64;
         let mut file_first_timestamp = None;
         let mut file_last_timestamp = None;
@@ -204,6 +235,7 @@ pub fn validate_physical_partition_with_progress(
                 &mut previous_key,
                 &mut validation,
                 causal.then_some(*events_validated),
+                registration.as_deref_mut(),
             )?;
             if reporter.is_enabled() && last_progress.elapsed() >= Duration::from_millis(500) {
                 reporter.validation_progress(
@@ -278,6 +310,7 @@ pub fn validate_physical_partition_with_progress(
     Ok(validation)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn validate_batch(
     batch: &RecordBatch,
     mode: UnifiedMergeMode,
@@ -286,10 +319,14 @@ fn validate_batch(
     previous_key: &mut Option<OrderingKey>,
     validation: &mut PhysicalPartitionValidation,
     sequence_base: Option<u64>,
+    mut registration: Option<&mut Registration>,
 ) -> Result<()> {
     validate_required_fields(batch)?;
     let timestamps = column::<Int64Array>(batch, "event_timestamp_ns")?;
     let ranks = column::<UInt32Array>(batch, "stream_rank")?;
+    let canonical_offsets = column::<UInt64Array>(batch, "canonical_row_offset")?;
+    let datasets = column::<UInt64Array>(batch, "dataset_id")?;
+    let tasks = column::<UInt64Array>(batch, "task_id")?;
     let canonical_counts = column::<UInt64Array>(batch, "canonical_row_count")?;
 
     let kinds = if mode == UnifiedMergeMode::Combined {
@@ -363,7 +400,6 @@ fn validate_batch(
         }
 
         let canonical_rows = canonical_counts.value(row);
-        let canonical_offsets = column::<UInt64Array>(batch, "canonical_row_offset")?;
         canonical_offsets
             .value(row)
             .checked_add(canonical_rows)
@@ -439,6 +475,16 @@ fn validate_batch(
             }
         }
 
+        if let Some(r) = registration.as_deref_mut() {
+            r.observe(
+                (ranks.value(row), datasets.value(row)),
+                tasks.value(row),
+                canonical_offsets.value(row),
+                canonical_rows,
+                timestamp,
+                outside,
+            )?;
+        }
         validation.events += 1;
         validation.canonical_rows += canonical_rows;
 

@@ -23,6 +23,7 @@ use crate::historical::merge::execute_parallel_materialization_with_progress;
 
 #[derive(Debug, Clone)]
 pub struct UnifiedMergeExecutionResult {
+    pub registration: serde_json::Value,
     pub job_id: u64,
 
     pub mode: UnifiedMergeMode,
@@ -95,7 +96,7 @@ fn execute_unified_merge_job_inner(
             .collect::<std::collections::HashSet<_>>()
             .len(),
     );
-    use crate::historical::normalize::manifest::{file_sha256, write_publication_checksums};
+    use crate::historical::normalize::manifest::{Seal, file_sha256, seal, verify_sealed};
     let input_hashes = resolved
         .iter()
         .map(|input| {
@@ -444,13 +445,18 @@ fn execute_unified_merge_job_inner(
     // Validate physical Parquet dataset
     // -------------------------------------------------------------------------
     reporter.phase_started(MergePhase::PhysicalValidation);
+    use crate::historical::merge::materialize::publication::registration::{Registration, entries};
+    let mut registration = Registration::default();
+    for input in &resolved {
+        registration.index(&input.manifest, &streams)?;
+    }
     let physical_validated = profile_stage(profile, "physical_validation", || {
         crate::historical::merge::materialize::validation::global_validate::validate_physical_dataset_with_ordering(
             &physical_staging,
             mode,
             &physical_results,
             reporter,
-            causal,
+            causal,Some(&mut registration),
         )
     })?;
     // -------------------------------------------------------------------------
@@ -578,7 +584,7 @@ fn execute_unified_merge_job_inner(
         prepare_physical_publication(&commit.staging_path, &physical_manifest)
     })?;
 
-    let provenance = (|| -> std::io::Result<()> {
+    let provenance = (|| -> std::io::Result<Seal> {
         use std::io::Write;
         let mut file = std::fs::File::create(commit.staging_path.join("merge-job.json"))?;
         if let Some(submission) = &job.submission {
@@ -605,7 +611,7 @@ fn execute_unified_merge_job_inner(
             },
         )?;
         runtime.sync_all()?;
-        write_publication_checksums(
+        seal(
             &commit.staging_path,
             [
                 "manifest.json",
@@ -624,7 +630,8 @@ fn execute_unified_merge_job_inner(
             ),
         )
     })();
-    provenance.map_err(|error| invalid_error(format!("merge publication provenance: {error}")))?;
+    let sealed = provenance
+        .map_err(|error| invalid_error(format!("merge publication provenance: {error}")))?;
     reporter.phase_completed(MergePhase::PublicationPreparation);
 
     // -------------------------------------------------------------------------
@@ -652,7 +659,19 @@ fn execute_unified_merge_job_inner(
     // Return execution result
     // -------------------------------------------------------------------------
 
+    let inventory = verify_sealed(
+        &commit.dataset_path,
+        entries(&physical_manifest, true),
+        &sealed,
+    )
+    .map_err(|error| invalid_error(format!("merge publication integrity: {error}")))?;
     Ok(UnifiedMergeExecutionResult {
+        registration: registration.evidence(
+            &commit.dataset_path,
+            &physical_manifest,
+            inventory,
+            &input_hashes,
+        )?,
         job_id: job.job_id,
 
         mode: physical_manifest.mode,

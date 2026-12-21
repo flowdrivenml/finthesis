@@ -351,6 +351,33 @@ fn causal_v5_streams_preserve_source_order_dependencies_and_rank() {
         assert_eq!(manifest.reconstruction_events, 2);
         assert_eq!(manifest.start_timestamp_ns, Some(100));
         assert_eq!(manifest.end_timestamp_ns, Some(220));
+        let evidence = &result.registration;
+        assert_eq!(
+            *evidence,
+            finthesis_engine::historical::merge::registration_evidence(&result.dataset_path)
+                .unwrap()
+        );
+        let files = evidence["file_summaries"].as_array().unwrap();
+        let mut bounds = std::collections::BTreeMap::new();
+        let mut context = std::collections::BTreeSet::new();
+        for file in files {
+            for member in file["memberships"].as_array().unwrap() {
+                let rank = member["stream_rank"].as_u64().unwrap();
+                let (lo, hi) = bounds.entry(rank).or_insert((u64::MAX, 0));
+                *lo = (*lo).min(member["start_timestamp_ns"].as_u64().unwrap());
+                *hi = (*hi).max(member["end_timestamp_ns"].as_u64().unwrap());
+            }
+            for link in file["lineage"].as_array().unwrap() {
+                if link["reconstruction_only"] == true {
+                    context.insert(link["stream_rank"].as_u64().unwrap());
+                }
+            }
+        }
+        assert_eq!(context, std::collections::BTreeSet::from([3, 14]));
+        assert_eq!(
+            bounds,
+            std::collections::BTreeMap::from([(3, (150, 220)), (14, (160, 205))])
+        );
         let mut rows = Vec::new();
         for file in &manifest.files {
             let reader = ParquetRecordBatchReaderBuilder::try_new(

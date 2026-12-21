@@ -29,7 +29,9 @@ pub use execution::parallel::parallel::{
 };
 pub use execution::shared::commit::MergeCommitPaths;
 pub use execution::shared::executor::{MergeExecutionResult, execute_merge_job};
-pub use execution::shared::resolver::{ResolvedMergeInput, resolve_merge_inputs};
+pub use execution::shared::resolver::{
+    ResolvedMergeInput, admit_registered_inputs, resolve_merge_inputs,
+};
 pub use execution::shared::resources::{
     estimate_merge_partition_resources, estimate_merge_stream_resources,
 };
@@ -116,8 +118,9 @@ pub use materialize::publication::manifest::{
     write_physical_merge_manifest,
 };
 pub use materialize::publication::publish::{
-    prepare_physical_publication, validate_committed_merge,
+    prepare_physical_publication, registration_evidence, validate_committed_merge,
 };
+pub use materialize::publication::registration::verify_merge_inventory;
 pub use materialize::readers::cache::{CanonicalCacheMetrics, CanonicalRowGroupCache};
 pub use materialize::readers::decoder::GroupedCanonicalDecoder;
 pub use materialize::readers::inventory::{
