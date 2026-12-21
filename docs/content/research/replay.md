@@ -89,6 +89,6 @@ liquidity. Paper requests are limited to 1 MiB.
 
 In the workspace command palette, select **research replay**, choose the
 engine and enter the path. Review the action and inspect the result in
-**Runs → Owned**. Cancellation retires the child before releasing the
+**Run history → Owned**. Cancellation retires the child before releasing the
 workspace. Fix rejected inputs and submit again. Running a workload
 does not register results or launch an optimization study.

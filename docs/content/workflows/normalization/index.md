@@ -128,7 +128,7 @@ If preparation still lacks evidence, check the selected exchange, market
 and symbol in the report. Restore provider access or [register a historical
 specification](../catalogue/specifications.md) covering the missing interval.
 
-If **Run** is blocked at preparation, open the retained report in **Runs**. It shows the matched and selected inputs, prepared job counts, and the archive-specific diagnostic. An Engine batch validation failure has its own stage.
+If **Run** is blocked at preparation, open the retained report in **Run history**. It shows the matched and selected inputs, prepared job counts, and the archive-specific diagnostic. An Engine batch validation failure has its own stage.
 
 ## Next steps
 

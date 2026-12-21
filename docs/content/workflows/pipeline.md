@@ -213,7 +213,7 @@ four-stage resources. Installation or database administrators can check
 
 ## Troubleshooting
 
-If acquisition completed and normalization is blocked, open **Runs → Report**.
+If acquisition completed and normalization is blocked, open **Run history → Report**.
 **Market catalogue** identifies reused, fetched and unresolved scopes.
 **Historical specifications** identifies the evidence selected for each
 instrument. Check the original registry before retrying. The instrument

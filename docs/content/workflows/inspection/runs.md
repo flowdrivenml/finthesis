@@ -18,7 +18,7 @@ ft runs list --operation pipeline --recipe bybit_quickstart --limit 5
 
 Match the start time and recipe to your invocation. Copy the full **Run ID**, including the `pipeline-` prefix, into each `RUN_ID` placeholder. Duration appears when both timestamps are recorded.
 
-In [Studio](../studio.md#review-a-workflow), use **Runs** to inspect indexed history. A Studio operation ID refers to work owned by the current server. Use the persisted **Run ID** for later CLI inspection when one is available. Review **Report**, **Diagnostics** and **Logs** separately. If a bounded view omits evidence, inspect the retained source in the execution directory.
+In [Studio](../studio.md#review-a-workflow), use **Run history** to inspect indexed history. A Studio operation ID refers to work owned by the current server. Use the persisted **Run ID** for later CLI inspection when one is available. Review **Report**, **Diagnostics** and **Logs** separately. If a bounded view omits evidence, inspect the retained source in the execution directory.
 
 If you see `No runs match these filters.`, check the checkout and registry first. Broaden the search to recent operations, or look for a standalone normalization run.
 
@@ -76,7 +76,7 @@ The attempt records an interruption. This evidence alone cannot tell you which s
 
 ### Inspect errors in the workspace
 
-In [Studio](../studio.md), open **Runs** and choose the matching run. Compare **Report** with **Diagnostics** and **Logs**. Increase **Record limit** to see up to 500 records. These views use bounded reads. Inspect retained artifacts if the relevant evidence is missing.
+In [Studio](../studio.md), open **Run history** and choose the matching run. Compare **Report** with **Diagnostics** and **Logs**. Increase **Record limit** to see up to 500 records. These views use bounded reads. Inspect retained artifacts if the relevant evidence is missing.
 
 Compare each diagnostic with the recorded attempt, stage and input references. The same message can occur in an event and a report. Some Engine output lacks structured severity. Missing, invalid or oversized evidence limits the conclusion you can draw. A failed run can have an outcome without a retained diagnostic message.
 

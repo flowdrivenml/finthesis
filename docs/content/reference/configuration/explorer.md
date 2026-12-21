@@ -19,4 +19,4 @@ Open **Configuration** in [Studio](../../workflows/studio.md#inspect-local-setti
 
 ## Inspect historical configuration
 
-Under **Runs → Retained evidence and run maintenance**, select **Inspect retained report** and check **Pipeline snapshots**. Verify the pinned TOML evidence before comparing it with current workspace settings. Editing today’s defaults leaves previous submissions unchanged.
+Under **Run history → Retained evidence and run maintenance**, select **Inspect retained report** and check **Pipeline snapshots**. Verify the pinned TOML evidence before comparing it with current workspace settings. Editing today’s defaults leaves previous submissions unchanged.

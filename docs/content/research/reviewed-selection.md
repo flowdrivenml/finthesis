@@ -9,7 +9,7 @@ Use [marimo](marimo.md) for a reactive notebook. The examples below use JupyterL
 
 ## Create the notebook
 
-1. Open [FinThesis Studio](../workflows/studio.md) with the registry that owns the input. Check the registry UUID in Overview.
+1. Open [FinThesis Studio](../workflows/studio.md) with the registry that owns the input. Check the registry UUID in **Diagnostics**.
 2. In **Datasets → Merged**, open the publication and select an individual-trade stream. Verify the exchange, instrument and stream ID. A merged publication can contain other instruments and event kinds.
 3. Choose event time. Enter start and end in nanoseconds, then choose **Apply to selection**. The start is included and the end excluded.
 4. Choose **Use in Research** and select or create a [project](notebooks.md). Choose **JupyterLab**, select the `exploration` template and supply a new notebook name.
