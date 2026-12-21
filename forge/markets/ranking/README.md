@@ -255,7 +255,7 @@ Its policy is a separate new local file; `default` was left unchanged. Its 300-s
 price age requires refreshed spot observations for a future rebuild. This live
 check is not exhaustive verification of every currency or exchange. It does not
 establish historical execution-time FX, expired-market coverage, or market-price
-availability. No historical archive download, Rust job, normalization or TUI was
+availability. no historical archive download, Rust job or normalization was
 run. Mixed-exchange legs, paths beyond one bridge, and automatic currency pegs are
 intentionally unsupported.
 

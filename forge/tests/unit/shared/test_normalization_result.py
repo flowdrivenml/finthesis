@@ -29,7 +29,7 @@ def receipt(root: Path) -> dict[str, object]:
         "registration": "registered",
         "report_path": str(directory / "execution-result.json"),
         "execution_receipt": str(directory / "execution-intent.json"),
-        "engine_diagnostics_path": str(directory / "engine-tui.log"),
+        "engine_diagnostics_path": str(directory / "engine-stderr.log"),
         "counts": {
             "requested": 2,
             "verified_publications": 2,
@@ -109,7 +109,7 @@ def test_compact_execution_result(tmp_path: Path, width: int) -> None:
         str(tmp_path),
         "parquet",
         "execution-intent",
-        "engine-tui.log",
+        "engine-stderr.log",
         "\x1b[",
         "1727683200",
     ):
@@ -155,7 +155,7 @@ def test_failure_and_partial_diagnostics(tmp_path: Path, status: str) -> None:
         result["recovery"] = "ft normalize register execution-intent.json --testing"
     text = render(result, tmp_path, 120)
     assert status.upper() in text
-    assert "engine-tui.log" in text
+    assert "engine-stderr.log" in text
     if status == "partial":
         assert "Job 8 · Invalid stream" in text
         assert "Failed jobs omitted" in text

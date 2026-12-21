@@ -170,7 +170,7 @@ terminal. Redirected output prints request starts and terminal transitions as
 plain text, even with forced color. Silent/JSON modes suppress progress; JSON
 stdout retains the existing result contract with additive request counts and
 interval observations. Color-disabled interactive terminals retain cursor-based
-updates without colored styling. No extra terminal or historical TUI is launched.
+updates without colored styling.
 
 Mapping success counts completed source interpretation, including empty results.
 Cached and empty are labelled subsets of successful requests. Unsupported scope
