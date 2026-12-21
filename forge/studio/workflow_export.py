@@ -122,15 +122,26 @@ def marimo(code: str, plan: str, run: str) -> str:
         f"""
 @app.cell
 def _(mo, plan):
-    mo.stop(plan is None)
-    execute = mo.ui.run_button(label="Run reviewed workflow")
+    mo.stop(
+        plan.status not in ("planned", "ready", "prepared", "completed") or bool(plan.blockers),
+        mo.md("Resolve the plan blockers before execution."),
+    )
+    execute = mo.ui.button(
+        value=0,
+        on_click=lambda count: count + 1,
+        label="Run reviewed workflow",
+        kind="warn",
+    )
+    consumed = [0]
     execute
-    return (execute,)
+    return consumed, execute
 
 
 @app.cell
-async def _(execute, mo, recipe):
-    mo.stop(not execute.value)
+async def _(consumed, execute, mo, recipe):
+    # Consume the click before awaiting, even if execution fails.
+    mo.stop(execute.value <= consumed[0])
+    consumed[0] = execute.value
     result = await {run}
     result
     return (result,)
@@ -171,14 +182,20 @@ def _():
 
 @app.cell
 def _(mo, recipe):
-    review = mo.ui.run_button(label="{action} " + recipe.name)
+    review = mo.ui.button(
+        value=0,
+        on_click=lambda count: count + 1,
+        label="{action} " + recipe.name,
+    )
+    reviewed = [0]
     review
-    return (review,)
+    return review, reviewed
 
 
 @app.cell
-async def _(mo, recipe, review):
-    mo.stop(not review.value)
+async def _(mo, recipe, review, reviewed):
+    mo.stop(review.value <= reviewed[0])
+    reviewed[0] = review.value
     {output} = await {plan}
     {output}
     return ({output},)
