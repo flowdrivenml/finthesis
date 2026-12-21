@@ -7,12 +7,13 @@ from typing import Any
 
 from docs.content.examples.notebooks import dataset_fixtures
 
-from forge.datasets.registration import merged_file_memberships, register_files
+from forge.datasets.registration import prepare_publication, register_files
 from forge.historical.archives.storage.files import disk
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import database_connection, database_dsn
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
+from forge.tests.registration_oracle import merged_file_memberships, registration_fixture
 
 NAMESPACE = "finthesis:synthetic:inspection:v1"
 
@@ -55,5 +56,6 @@ async def starter(paths: ProjectPaths) -> int:
             if existing:
                 return int(existing[0])
             evidence = await disk(_build, paths.data_root / "synthetic")
+            prepared = prepare_publication(registration_fixture(evidence))
             async with connection.transaction():
-                return int((await register_files(connection, evidence))["publication_id"])
+                return int((await register_files(connection, prepared))["publication_id"])

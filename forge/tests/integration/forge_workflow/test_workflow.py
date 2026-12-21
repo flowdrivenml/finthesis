@@ -30,6 +30,7 @@ from forge.shared.config.toml import dumps
 from forge.shared.database.testing import testing_connection as db_connection
 from forge.shared.database.testing import testing_dsn as db_dsn
 from forge.shared.paths import ProjectPaths
+from forge.tests.registration_oracle import registration_fixture
 
 ROOT = Path(__file__).resolve().parents[4]
 pytestmark = [
@@ -759,7 +760,9 @@ def test_concurrent_registration_only(isolated: Any) -> None:
         results = await asyncio.gather(
             *[
                 datasets.register_verified(
-                    paths, [evidence], receipt_directory=paths.runs_dir / attempt
+                    paths,
+                    [registration_fixture(evidence)],
+                    receipt_directory=paths.runs_dir / attempt,
                 )
                 for attempt in ("first", "second")
             ]

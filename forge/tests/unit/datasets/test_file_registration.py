@@ -1,14 +1,12 @@
 """Non-processing contract checks for physical file identity and evidence."""
 
-import json
 from pathlib import Path
 
 import pytest
 
-from forge.datasets.registration import file_summaries, merged_file_memberships
-from forge.historical.engine.managed import checksum
-from forge.historical.normalization.datasets import primary_reference, verify_inventory
-from forge.shared.errors import FinThesisError
+from forge.datasets.registration import file_summaries
+from forge.historical.normalization.datasets import primary_reference
+from forge.tests.registration_oracle import merged_file_memberships
 
 
 def test_primary_ranges_exclude_siblings_and_auxiliary_files() -> None:
@@ -63,27 +61,11 @@ def test_primary_ranges_exclude_siblings_and_auxiliary_files() -> None:
     assert [file["size_bytes"] for file in result] == [7, 9]
 
 
-def test_checksum_inventory_requires_every_file_and_recognizes_provenance_pair(
-    tmp_path: Path,
-) -> None:
-    names = ("processing-job.json", "processing-runtime.json")
-    extras = ("processing-job.sha256", "processing-runtime.sha256")
-    for name in (*names, *extras, "primary.parquet", "aux.parquet", "manifest.json"):
-        (tmp_path / name).write_bytes(b"fixture")
-    entries = [{"path": name, "size_bytes": 7} for name in ("primary.parquet", "aux.parquet")]
-    meta = ("manifest.json", *names)
-    expected = {
-        name: checksum(tmp_path / name)
-        for name in (*meta, *extras, "primary.parquet", "aux.parquet")
-    }
-    sidecar = tmp_path / "publication-checksums.json"
-    sidecar.write_text(json.dumps(expected))
-    assert verify_inventory(tmp_path, entries, meta, require_commit_checksums=True) == expected
+def test_primary_reference_belongs_to_manifest(tmp_path: Path) -> None:
+    # Rust's fingerprints tests cover missing auxiliary checksums and paired provenance.
+    (tmp_path / "manifest.json").write_text("{}")
+    (tmp_path / "primary.parquet").touch()
     assert primary_reference(tmp_path / "primary.parquet") == (tmp_path, "primary.parquet")
-    expected.pop("aux.parquet")
-    sidecar.write_text(json.dumps(expected))
-    with pytest.raises(FinThesisError, match="checksums"):
-        verify_inventory(tmp_path, entries, meta, require_commit_checksums=True)
 
 
 @pytest.mark.parametrize("causal", [False, True])

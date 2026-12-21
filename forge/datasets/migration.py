@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from forge.datasets.registration import file_summaries, register_files
+from forge.datasets.registration import file_summaries, prepare_publication, register_files
 from forge.historical.archives.storage.acquire import root_key
 from forge.historical.archives.storage.files import disk
 from forge.historical.normalization.datasets import verify
@@ -107,8 +107,9 @@ async def migrate(
                         raise FinThesisError(
                             "Registration plan changed. Preview the migration again."
                         )
+                    prepared = prepare_publication(evidence, raw=raw)
                     async with c.transaction():
-                        plan.update(await register_files(c, evidence, legacy_id=ident, raw=raw))
+                        plan.update(await register_files(c, prepared, legacy_id=ident))
             except (FinThesisError, OSError, ValueError, KeyError) as error:
                 plan["conflict"] = str(error)
     return {

@@ -10,7 +10,7 @@ import pytest
 from docs.content.examples.notebooks import dataset_fixtures as data
 
 from forge.datasets import MarketData, workspace_inventory
-from forge.datasets.registration import merged_file_memberships, register_files
+from forge.datasets.registration import prepare_publication, register_files
 from forge.historical.engine.managed import checksum
 from forge.lab import handoff
 from forge.lab.research import open_source, select_rows
@@ -18,6 +18,7 @@ from forge.shared.database import connection
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
+from forge.tests.registration_oracle import merged_file_memberships, registration_fixture
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 ROOT = Path(__file__).resolve().parents[4]
@@ -46,21 +47,26 @@ async def test_registered_merge_to_research(
     async with database.transaction(force_rollback=True):
         registered = await register_files(
             database,
-            {
-                "instrument_namespace": uuid4().hex,
-                "engine_dataset_id": str(manifest["job_id"]),
-                "path": str(root),
-                "operation": "merge",
-                "content_type": manifest["mode"],
-                "manifest": manifest,
-                "manifest_path": str(path),
-                "manifest_sha256": checksum(path),
-                "resolved_job": {"job_id": manifest["job_id"]},
-                "inventory_sha256": {
-                    item["path"]: checksum(root / item["path"]) for item in manifest["files"]
-                },
-                "file_memberships": merged_file_memberships(root, manifest, []),
-            },
+            prepare_publication(
+                registration_fixture(
+                    {
+                        "instrument_namespace": uuid4().hex,
+                        "engine_dataset_id": str(manifest["job_id"]),
+                        "path": str(root),
+                        "operation": "merge",
+                        "content_type": manifest["mode"],
+                        "manifest": manifest,
+                        "manifest_path": str(path),
+                        "manifest_sha256": checksum(path),
+                        "resolved_job": {"job_id": manifest["job_id"]},
+                        "inventory_sha256": {
+                            item["path"]: checksum(root / item["path"])
+                            for item in manifest["files"]
+                        },
+                        "file_memberships": merged_file_memberships(root, manifest, []),
+                    }
+                )
+            ),
         )
         publication = registered["publication_id"]
         page, _ = await workspace_inventory.stage_page(paths, "Merged", 0, str(publication))

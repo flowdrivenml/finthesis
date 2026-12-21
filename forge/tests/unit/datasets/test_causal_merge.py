@@ -8,7 +8,7 @@ import pytest
 from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, PRICE, START, build
 
 from forge.datasets import MarketData, parquet
-from forge.datasets.registration import merged_file_memberships
+from forge.tests.registration_oracle import merged_file_memberships
 
 
 @pytest.fixture

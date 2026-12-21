@@ -14,6 +14,7 @@ from forge.historical.normalization import datasets
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.database.testing import TestingDatabaseError as DatabaseUnavailable
 from forge.shared.paths import ProjectPaths
+from forge.tests.registration_oracle import registration_fixture
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -99,7 +100,12 @@ async def test_dataset_transactions(
             ]
         },
         "expected_raw_sha256": {str(archive): digest},
+        "raw_sha256": {str(archive): digest},
+        "raw_size": {str(archive): archive.stat().st_size},
+        "expected_archive_ids": {str(archive): local},
     }
+
+    normalized = registration_fixture(normalized)
 
     @asynccontextmanager
     async def unavailable(_: str) -> AsyncGenerator[AsyncConnection[TupleRow]]:
@@ -122,6 +128,18 @@ async def test_dataset_transactions(
     assert (tmp_path / "outage/registration-intent.json").is_file()
 
     monkeypatch.setattr(datasets, "database_connection", connect)
+    for field, invalid in (
+        ("expected_archive_ids", local + 1),
+        ("raw_sha256", "d" * 64),
+        ("raw_size", 0),
+    ):
+        rejected = await datasets.register_verified(
+            paths,
+            [{**normalized, field: {str(archive): invalid}}],
+            receipt_directory=tmp_path / field,
+        )
+        assert rejected["registration"] == "failed"
+        assert rejected["transaction"] == "not_started"
     registered = await datasets.register_verified(
         paths, [normalized], receipt_directory=tmp_path / "retry"
     )
@@ -167,6 +185,7 @@ async def test_dataset_transactions(
             }
         ],
     }
+    merged = registration_fixture(merged)
     outcome = await datasets.register_verified(
         paths, [merged], receipt_directory=tmp_path / "merge"
     )

@@ -211,9 +211,9 @@ async def workflow_operation(
         if action == "register":
             source = file(v, "reference", context)
             return await (
-                normalize.recover(paths, source)
+                normalize.recover(paths, source, lifecycle=progress)
                 if source.name == "execution-intent.json"
-                else register(paths, source)
+                else register(paths, source, lifecycle=progress)
             )
         source = recipe_path(paths, reference)
         from_acquisition = value(v, "from_acquisition")
