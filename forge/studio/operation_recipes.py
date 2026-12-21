@@ -12,7 +12,7 @@ import tomlkit
 from fastapi import HTTPException
 from pydantic import ValidationError
 from tomlkit.exceptions import TOMLKitError
-from tomlkit.items import AoT, InlineTable, Table
+from tomlkit.items import AoT, DateTime, InlineTable, Table
 
 from forge.historical.archives.config import AcquisitionConfig
 from forge.historical.archives.templates import ACQUISITION_TEMPLATE
@@ -107,6 +107,34 @@ def read_source(paths: ProjectPaths, family: Family, name: str, *, create: bool 
         raise HTTPException(422, "Select a valid recipe in the managed library.") from error
 
 
+def _check_timestamp(raw: str) -> None:
+    if re.search(r"\d{2}:\d{2}:\d{2}[.,]\d{6}\d*[1-9]", raw):
+        raise HTTPException(422, "Use at most microsecond precision for datetime boundaries.")
+
+
+def _check_bounds(node: Any) -> None:
+    # tomllib and datetime.fromisoformat silently discard sub-microsecond digits.
+    # Inspect the original tokens, including quoted strings, before conversion.
+    if isinstance(node, (tomlkit.TOMLDocument, Table, InlineTable)):
+        for name, value in cast(dict[str, Any], node).items():
+            if name in {"start", "end"}:
+                if isinstance(value, DateTime):
+                    _check_timestamp(value.as_string())
+                elif isinstance(value, str):
+                    _check_timestamp(value)
+            _check_bounds(value)
+    elif isinstance(node, (AoT, list)):
+        for item in cast(list[Any], node):
+            _check_bounds(item)
+
+
+def check_bounds(text: str) -> None:
+    try:
+        _check_bounds(tomlkit.parse(text))
+    except (ValueError, RecursionError, TOMLKitError) as error:
+        raise HTTPException(422, "Check TOML syntax in the source editor.") from error
+
+
 def validate_edit(family: Family, text: str) -> None:
     if (
         len(text.encode()) > MAX_BYTES
@@ -115,6 +143,7 @@ def validate_edit(family: Family, text: str) -> None:
     ):
         raise HTTPException(422, "Use a bounded TOML recipe without credentials.")
     try:
+        check_bounds(text)
         value = tomllib.loads(text)
         if family == "pipeline":
             PipelineRecipe.model_validate(value)
@@ -214,6 +243,8 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                         raw = changes[key]
                         remaining.remove(key)
                         try:
+                            if name in {"start", "end"}:
+                                _check_timestamp(raw)
                             if isinstance(value, datetime):
                                 edited = datetime.fromisoformat(raw)
                                 if edited.tzinfo is None:
@@ -231,6 +262,7 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
 
     try:
         document = tomlkit.parse(text)
+        _check_bounds(document)
         visit(document)
         if remaining:
             raise HTTPException(409, "Refresh the form for the current recipe.")

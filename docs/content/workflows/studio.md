@@ -69,6 +69,8 @@ When you use a custom Jupyter template in Studio, choose a Python notebook. Stud
 
 **Run the Bybit example** on Overview opens the pipeline recipe. Check `bybit_quickstart` in **Workflows**. Use **Validate** first. Review the action, registry and recipe digest, then confirm. Planning and validation can finish without creating an indexed run. The optional conversion preview leaves the saved recipe unchanged.
 
+Use at most six fractional digits for recipe datetime boundaries. Fields named `start_ns` or `end_ns` accept integer nanoseconds. Dataset selections retain nanosecond precision.
+
 Select **Run** and check the download and storage implications before confirming. To inspect prepared inputs before Engine execution, use the stop-after-preparation option. Open **Runs** to follow the current operation. After a cancellation, wait for cleanup to finish. A retained run marked running cannot establish that an external process is still alive.
 
 If a stage fails, inspect the report and diagnostics before retrying. A pipeline stage can retain Engine evidence without a separate child run. For registration recovery, check the exact execution intent and original registry. See [Inspect a run](inspection/runs.md) for the corresponding CLI commands.

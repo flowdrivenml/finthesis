@@ -364,3 +364,25 @@ async def test_diagnostics_scan_respects_record_limit(
     )
     assert calls == 2 and len(result["entries"]) == 2 and result["more"]
     assert result["entries"][1]["message"] == "part 2 token=[redacted]"
+
+
+@pytest.mark.asyncio
+async def test_exact_timestamp_precision(client: httpx.AsyncClient) -> None:
+    text = TEMPLATES["pipeline"]
+    raw = "2026-09-01T00:00:00.123456789Z"
+    result = await client.post(
+        "/workflows/form", json={"text": text, "changes": {"interval.start": raw}}
+    )
+    assert result.status_code == 422 and "microsecond" in result.text
+    for value in (raw, f'"{raw}"', raw.replace("789Z", "000Z")):
+        edited = "\n".join(
+            f"start = {value}" if line.startswith("start = ") else line
+            for line in text.splitlines()
+        )
+        response = await client.post(
+            "/workflows/pipeline/test/save", json={"text": edited, "version": ""}
+        )
+        if "789" in value:
+            assert response.status_code == 422 and "microsecond" in response.text
+        else:
+            assert response.status_code == 200

@@ -221,6 +221,7 @@ async def resolve(context: ApplicationContext, request: Request) -> tuple[str, r
     if action not in WORKFLOW_CONTROLS[prefix]:
         raise HTTPException(422, "Unsupported workflow action.")
     selected = await disk(recipes.read_source, paths, family, name)
+    await disk(recipes.check_bounds, selected.submitted.decode())
     if selected.digest != request.version:
         raise HTTPException(409, "The recipe changed. Reload and review it again.")
     if family in {"normalize", "merge", "convert"} and await disk(Path(name).is_file):
