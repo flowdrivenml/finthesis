@@ -82,7 +82,9 @@ async def test_review_and_confirm_once(
             (await client.post("/projects", json={"name": "liquidity"})).raise_for_status().json()
         )
         templates = (
-            (await client.get(f"/projects/{project['id']}/templates")).raise_for_status().json()
+            (await client.get(f"/projects/{project['id']}/templates?editor=jupyter"))
+            .raise_for_status()
+            .json()
         )
         request = {
             "key": row["key"],
@@ -92,6 +94,7 @@ async def test_review_and_confirm_once(
             "project": project["id"],
             "template": templates[0]["reference"],
             "name": "flow",
+            "editor": "jupyter",
         }
         endpoint = "/research/selections/"
         preview = (await client.post(endpoint + "preview", json=request)).raise_for_status().json()
@@ -166,3 +169,93 @@ async def test_filters_and_stale_membership(client: httpx.AsyncClient, tmp_path:
         assert (
             await client.post("/previews/rows", json={"key": row["key"], "stream": stream["key"]})
         ).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_marimo_gallery(
+    client: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+    import runpy
+    import subprocess
+    import sys
+
+    pytest.importorskip("marimo")
+    async with client:
+        root = tmp_path / "alternate checkout"
+        monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(root))
+        project = (
+            (await client.post("/projects", json={"name": "gallery"})).raise_for_status().json()
+        )
+        base = f"/projects/{project['id']}"
+        blank = (
+            (await client.post(base + "/notebooks", json={"name": "notes"}))
+            .raise_for_status()
+            .json()
+        )
+        assert blank == {"editor": "marimo", "notebook": "notebooks/notes.py"}
+        directory = root / "workspace/research/gallery/notebooks"
+        (directory / "ordinary.py").write_text("import marimo\nraise AssertionError()\n")
+        (directory / "invalid.py").write_text("import marimo\napp = marimo.App(\n")
+        (directory / "alias.py").symlink_to(directory / "notes.py")
+        assert (await client.get("/projects")).json()[0]["notebooks"] == ["notebooks/notes.py"]
+        assert (await client.post(base + "/notebooks", json={"name": "notes"})).status_code == 409
+        row = (await client.post("/datasets/synthetic")).raise_for_status().json()
+        detail = (await client.get("/datasets/" + row["key"])).raise_for_status().json()
+        streams = [s["key"] for s in detail["streams"]]
+        templates = (await client.get(base + "/templates")).raise_for_status().json()
+        assert len(templates) == 9
+        endpoint = "/research/selections/"
+        files = [directory / "notes.py"]
+        for item in templates:
+            name = item["reference"].split("/")[-1].split("@")[0]
+            request = {
+                "key": row["key"],
+                "stream": streams[0],
+                "additional_streams": streams[1:],
+                "start": "1793059200000000001",
+                "end": "1793059200000000003",
+                "project": project["id"],
+                "template": item["reference"],
+                "name": name,
+            }
+            preview = (
+                (await client.post(endpoint + "preview", json=request)).raise_for_status().json()
+            )
+            assert preview["editor"] == "marimo" and len(preview["inputs"]) == 2
+            review = request | {"digest": preview["digest"]}
+            if name == "exploration":
+                for changes in ({"editor": "jupyter"}, {"additional_streams": list[str]()}):
+                    assert (
+                        await client.post(endpoint + "confirm", json=review | changes)
+                    ).status_code == 409
+            published = (
+                (await client.post(endpoint + "confirm", json=review)).raise_for_status().json()
+            )
+            path = root / published["destination"]
+            files.append(path)
+            assert path == directory / f"{name}.py"
+            assert str(root) not in path.read_text()
+        result = await asyncio.to_thread(
+            subprocess.run,
+            [sys.executable, "-m", "marimo", "check", "--strict", *files],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        for path in files:
+            app = runpy.run_path(str(path))["app"]
+            _, definitions = await asyncio.to_thread(app.run)
+            assert definitions["research_project"].project.id == project["id"]
+            if path.stem in {"blank", "notes", "studies"}:
+                continue
+            assert len(definitions["research_inputs"]) == 2
+            assert sorted(definitions["sample"]["timestamp"].to_list()) == [
+                1793059200000000001,
+                1793059200000000002,
+            ]
+            assert definitions["counts"]["len"].sum() == (
+                1 if path.stem in {"depth", "trades"} else 2
+            )

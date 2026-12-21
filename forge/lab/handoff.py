@@ -14,6 +14,7 @@ from pydantic import Field, StrictInt, model_validator
 from forge.datasets import Dataset, MarketData, Stream
 from forge.datasets.metadata import content
 from forge.historical.archives.storage.files import disk
+from forge.lab.editors import Editor
 from forge.lab.projects import templates
 from forge.lab.research import (
     RegisteredSource,
@@ -333,12 +334,21 @@ def _render(
     params: dict[str, object],
     checked: Checked,
     confirm: str | None,
+    *,
+    editor: Editor = "jupyter",
 ) -> templates.Preview:
     if paths != checked.paths:
         raise ValueError("Workspace changed.")
     payload = _NotebookInputs(project=UUID(project_id), selection=checked.selection)
     return templates.generate(
-        paths, project_id, name, reference, params, confirm, selection=payload.model_dump_json()
+        paths,
+        project_id,
+        name,
+        reference,
+        params,
+        confirm,
+        selection=payload.model_dump_json(),
+        editor=editor,
     )
 
 
@@ -349,9 +359,13 @@ async def preview(
     reference: str,
     params: dict[str, object],
     groups: tuple[Group, ...],
+    *,
+    editor: Editor = "jupyter",
 ) -> templates.Preview:
     checked = await validate(paths, groups)
-    return await disk(_render, paths, project_id, name, reference, params, checked, None)
+    return await disk(
+        _render, paths, project_id, name, reference, params, checked, None, editor=editor
+    )
 
 
 def publish(
@@ -362,11 +376,13 @@ def publish(
     params: dict[str, object],
     checked: Checked,
     confirm: str,
+    *,
+    editor: Editor = "jupyter",
 ) -> templates.Preview:
     """Commit freshly checked inputs after the caller takes workspace ownership."""
     if not confirm:
         raise ValueError("Confirm the reviewed preview.")
-    return _render(paths, project_id, name, reference, params, checked, confirm)
+    return _render(paths, project_id, name, reference, params, checked, confirm, editor=editor)
 
 
 async def reopen(payload: str) -> tuple[Research, tuple[tuple[ResearchRows, ...], ...]]:
