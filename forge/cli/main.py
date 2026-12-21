@@ -48,6 +48,7 @@ from forge.cli.commands.studio import configure as configure_studio
 from forge.cli.commands.template import configure as configure_template
 from forge.cli.environment import add_database_options
 from forge.cli.help import HelpParser
+from forge.cli.monitor import validate_monitor
 from forge.cli.sorting import add_sorting
 from forge.historical.archives.sources.capabilities import CAPABILITIES
 from forge.shared.config.library import resolve_config_file
@@ -398,6 +399,7 @@ def _dispatch(
             testing=arguments.testing,
         )
 
+        validate_monitor(arguments, context)
         if arguments.service_handler is not None:
             return arguments.service_handler(arguments, context)
 

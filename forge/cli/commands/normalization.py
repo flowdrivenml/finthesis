@@ -12,11 +12,12 @@ from forge.cli.commands.normalization_runtime import configure as configure_runt
 from forge.cli.commands.profiles import configure as configure_profiles
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.environment import add_database_options
+from forge.cli.monitor import add_monitor, run_inline
 from forge.cli.sorting import add_sorting
 from forge.historical.normalization.batch import blocked_execution, prepare_batch
 from forge.historical.normalization.config import ExactRecipe, NormalizationRecipe
 from forge.historical.normalization.datasets import register
-from forge.historical.normalization.execution import execute, recover
+from forge.historical.normalization.execution import execute, execute_async, recover
 from forge.historical.normalization.ranking import RankingPreparationError
 from forge.historical.normalization.recipes import (
     create_recipe,
@@ -113,6 +114,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
         )
         add_database_options(child)
         if action == "run":
+            add_monitor(child)
             child.add_argument(
                 "--allow-partial",
                 action="store_true",
@@ -135,6 +137,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
                 help="Create and edit a copy of an acquisition recipe before validation.",
             )
         if action == "execute":
+            add_monitor(child)
             child.add_argument(
                 "--allow-partial",
                 action="store_true",
@@ -285,6 +288,24 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     return run_operation(arguments, context)
 
 
+def execute_batch(
+    context: ApplicationContext,
+    args: argparse.Namespace,
+    source: Path,
+    *,
+    recipe: str | None = None,
+) -> dict[str, object]:
+    if args.tui:
+        return run_inline(
+            context,
+            "normalize",
+            lambda: execute_async(
+                context.paths, source, allow_partial=args.allow_partial, recipe=recipe
+            ),
+        )
+    return execute(context.paths, source, allow_partial=args.allow_partial, recipe=recipe)
+
+
 def run_operation(
     arguments: argparse.Namespace, context: ApplicationContext, *, owns_workspace: bool = False
 ) -> int:
@@ -301,11 +322,7 @@ def run_operation(
     if action in {"run", "register"}:
         with nullcontext() if owns_workspace else WorkspaceOwnership(context.paths):
             result = (
-                execute(
-                    context.paths,
-                    supplied,
-                    allow_partial=arguments.allow_partial,
-                )
+                execute_batch(context, arguments, supplied)
                 if supplied is not None and action == "run"
                 else asyncio.run(
                     (
@@ -388,11 +405,8 @@ def run_operation(
     if action == "execute" and not arguments.dry_run and result.get("status") == "prepared":
         checkpoint(result)
         with WorkspaceOwnership(context.paths):
-            result = execute(
-                context.paths,
-                Path(str(result["batch_path"])),
-                allow_partial=arguments.allow_partial,
-                recipe=requested_name,
+            result = execute_batch(
+                context, arguments, Path(str(result["batch_path"])), recipe=requested_name
             )
     elif action == "execute" and not arguments.dry_run and "execution_id" not in result:
         result = blocked_execution(result, recipe=requested_name)

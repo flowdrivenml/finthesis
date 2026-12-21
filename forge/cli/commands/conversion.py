@@ -15,6 +15,7 @@ from forge.cli.commands.normalization_runtime import configure as configure_runt
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.commands.recipe_deletion import run as delete_recipe
 from forge.cli.environment import add_database_options
+from forge.cli.monitor import add_monitor, run_inline
 from forge.cli.sorting import add_sorting
 from forge.historical.conversion import recipes, service
 from forge.historical.conversion.contract import Currency
@@ -93,6 +94,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
             add_database_options(child)
         if action in {"prepare", "run"}:
             add_database_options(child)
+        if action == "run":
+            add_monitor(child)
         if action == "prepare":
             child.add_argument(
                 "--dry-run",
@@ -160,6 +163,14 @@ def dispatch(args: argparse.Namespace, context: ApplicationContext) -> int:
         with cli_execution(context.paths, RunOperation.CONVERT, action, reference):
             return run_operation(args, context, resolved)
     return run_operation(args, context)
+
+
+def execute_collection(
+    context: ApplicationContext, args: argparse.Namespace, source: Path
+) -> dict[str, Any]:
+    if args.tui:
+        return run_inline(context, "convert", lambda: execute(context.paths, source, embedded=True))
+    return asyncio.run(execute(context.paths, source))
 
 
 def run_operation(
@@ -251,7 +262,7 @@ def run_operation(
                 result = service.validate_reference(paths, source)
             elif action == "run":
                 with WorkspaceOwnership(paths):
-                    result = asyncio.run(execute(paths, source))
+                    result = execute_collection(context, args, source)
             else:
                 raise FinThesisError(f"convert {action} requires a conversion TOML recipe.")
         elif action == "validate":
@@ -272,7 +283,7 @@ def run_operation(
                 result = asyncio.run(service.prepare(paths, source, dry_run=dry_run))
                 if action == "run" and result["status"] == "generated":
                     checkpoint(result)
-                    result = asyncio.run(execute(paths, Path(result["job_path"])))
+                    result = execute_collection(context, args, Path(result["job_path"]))
     result = finish_cli(result)
     if warning := result.get("execution_registry_warning"):
         context.error_console.print(str(warning), markup=False)

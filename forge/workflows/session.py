@@ -5,9 +5,9 @@ import json
 import os
 from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 from uuid import uuid4
 
 from forge.application.actions import BY_KEY, Values, read_only
@@ -15,6 +15,7 @@ from forge.application.workflows import workflow
 from forge.datasets.catalog import ManagedRegistry
 from forge.historical.archives.storage.files import disk
 from forge.historical.authoring import publish_new, recipe_writer
+from forge.historical.engine import monitor as engine_monitor
 from forge.historical.pipelines.progress import PipelineSnapshot
 from forge.orchestration.registry import Execution, execution_started
 from forge.shared.config.library import resolve_config_file
@@ -29,6 +30,13 @@ from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
 from forge.workflows.models import FAMILIES, Family, WorkflowError
 from forge.workflows.results import Observer, Progress, Result, document
+
+type Monitor = Literal["terminal"] | None
+
+
+def validate_monitor(mode: object) -> None:
+    if mode is not None and mode != "terminal":
+        raise WorkflowError("Use monitor='terminal' for a separate terminal, or omit monitor.")
 
 
 class _Events:
@@ -172,8 +180,17 @@ class Session:
         text: str | None = None,
         loaded: bool = False,
         progress: Observer = None,
+        monitor: Monitor = None,
         options: Values | None = None,
     ) -> Result:
+        if monitor is not None:
+            validate_monitor(monitor)
+            if (
+                family not in {"normalize", "merge", "convert", "pipeline"}
+                or action not in {"run", "resume"}
+                or (options and options.get("stop_after"))
+            ):
+                raise WorkflowError("A terminal monitor requires a Rust processing run.")
         values: Values = dict(options or {})
         operation = action
         if action == "plan" and family in {"normalize", "merge", "convert"}:
@@ -190,19 +207,24 @@ class Session:
                 token = execution_started.set(events.started)
                 try:
                     events.emit("starting")
-                    report = document(await workflow(key, values, self.context, events.observe))
-                    imported: tuple[int, ...] = ()
-                    if family == "import" and action == "run" and report.get("events"):
-                        imported = await disk(_imports, Path(report["events"]))
-                    result = Result.from_report(
-                        family,
-                        action,
-                        report,
-                        identity,
-                        self.paths.data_root,
-                        events.run_id,
-                        imported,
-                    )
+                    async with engine_monitor.observe(self.paths, family, monitor) as session:
+                        report = document(await workflow(key, values, self.context, events.observe))
+                        imported: tuple[int, ...] = ()
+                        if family == "import" and action == "run" and report.get("events"):
+                            imported = await disk(_imports, Path(report["events"]))
+                        result = Result.from_report(
+                            family,
+                            action,
+                            report,
+                            identity,
+                            self.paths.data_root,
+                            events.run_id,
+                            imported,
+                        )
+                        if session:
+                            session.finish(result.status == "completed", result.status)
+                    if session and session.warning:
+                        result = replace(result, monitor_warning=session.warning)
                     events.run_id = result.run_id
                     events.emit(result.status)
                     return result

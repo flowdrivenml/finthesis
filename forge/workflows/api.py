@@ -34,7 +34,7 @@ from forge.workflows.models import (
 )
 from forge.workflows.recipes import Boundary, Kind, Market, Pipeline, Recipe, StreamKind, references
 from forge.workflows.results import Observer, Result
-from forge.workflows.session import Session
+from forge.workflows.session import Monitor, Session, validate_monitor
 
 if TYPE_CHECKING:
     from forge.markets.readiness import ScopeStatus
@@ -307,10 +307,12 @@ class Workflows:
         *,
         ranking_policy: str = "turnover",
         progress: Observer = None,
+        monitor: Monitor = None,
     ) -> Result:
         """Run normalization and register its verified primary files."""
+        validate_monitor(monitor)
         return await (await self._normalization(raw, ranking_policy, execute=True)).run(
-            progress=progress
+            progress=progress, monitor=monitor
         )
 
     async def merging(
@@ -351,8 +353,10 @@ class Workflows:
         stream_ranks: dict[str, int] | None = None,
         timeline_ordering: TimelineOrdering | None = None,
         progress: Observer = None,
+        monitor: Monitor = None,
     ) -> Result:
         """Prepare, run and register an exact merge."""
+        validate_monitor(monitor)
         recipe = await self.merging(
             normalized,
             file_ids=file_ids,
@@ -361,7 +365,7 @@ class Workflows:
             stream_ranks=stream_ranks,
             timeline_ordering=timeline_ordering,
         )
-        return await recipe.run(progress=progress)
+        return await recipe.run(progress=progress, monitor=monitor)
 
     async def conversion(
         self,
@@ -407,8 +411,10 @@ class Workflows:
         reference_stream_ids: Sequence[str] | None = None,
         reference_publication_id: int | None = None,
         progress: Observer = None,
+        monitor: Monitor = None,
     ) -> Result:
         """Convert with a maximum reference age in nanoseconds."""
+        validate_monitor(monitor)
         recipe = await self.conversion(
             merged,
             target=target,
@@ -416,7 +422,7 @@ class Workflows:
             reference_stream_ids=reference_stream_ids,
             reference_publication_id=reference_publication_id,
         )
-        return await recipe.run(progress=progress)
+        return await recipe.run(progress=progress, monitor=monitor)
 
     async def execute(
         self,
@@ -425,8 +431,10 @@ class Workflows:
         *,
         allow_partial: bool = False,
         progress: Observer = None,
+        monitor: Monitor = None,
     ) -> Result:
         """Execute a previously prepared standalone batch or job."""
+        validate_monitor(monitor)
         if family not in {"normalize", "merge", "convert"} or (
             allow_partial and family != "normalize"
         ):
@@ -456,7 +464,12 @@ class Workflows:
         if source.suffix != ".json":
             raise WorkflowError("Select a prepared JSON batch or job.")
         return await self._session.invoke(
-            family, "run", str(source), progress=progress, options={"allow_partial": allow_partial}
+            family,
+            "run",
+            str(source),
+            progress=progress,
+            monitor=monitor,
+            options={"allow_partial": allow_partial},
         )
 
     async def register(
@@ -469,9 +482,13 @@ class Workflows:
             source = await disk(evidence.resolve, strict=True)
         return await self._session.invoke(family, "register", str(source), progress=progress)
 
-    async def resume(self, run_id: str, *, progress: Observer = None) -> Result:
-        """Continue a retained pipeline in its original registry."""
-        return await self._session.invoke("pipeline", "resume", run_id, progress=progress)
+    async def resume(
+        self, run_id: str, *, progress: Observer = None, monitor: Monitor = None
+    ) -> Result:
+        """Continue a retained pipeline in its original registry with an optional terminal monitor."""
+        return await self._session.invoke(
+            "pipeline", "resume", run_id, progress=progress, monitor=monitor
+        )
 
     async def open_dataset(self, result: Result) -> Dataset:
         """Open one output for lazy Arrow or Polars queries."""

@@ -12,6 +12,7 @@ from typing import Any
 from forge.cli.commands.normalization_runtime import configure as configure_runtime
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.environment import add_database_options
+from forge.cli.monitor import add_monitor, run_inline
 from forge.cli.sorting import add_sorting
 from forge.historical.engine.runtime_config import directory_fd
 from forge.historical.merge import service
@@ -72,6 +73,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
                 help="Derive selection from a normalization recipe name or path.",
             )
             add_database_options(child)
+        if action == "run":
+            add_monitor(child)
         if action == "prepare":
             child.add_argument(
                 "--dry-run",
@@ -96,6 +99,14 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
         with cli_execution(context.paths, RunOperation.MERGE, action, reference):
             return run_operation(args, context)
     return run_operation(args, context)
+
+
+def execute_job(
+    context: ApplicationContext, args: argparse.Namespace, source: Path
+) -> dict[str, Any]:
+    if args.tui:
+        return run_inline(context, "merge", lambda: service.execute_async(context.paths, source))
+    return service.execute(context.paths, source)
 
 
 def run_operation(
@@ -192,7 +203,7 @@ def run_operation(
                 submitted = False
             if submitted:
                 with WorkspaceOwnership(paths):
-                    result = service.execute(paths, source)
+                    result = execute_job(context, args, source)
             else:
                 if action == "edit":
                     if not explicit:
@@ -243,7 +254,7 @@ def run_operation(
                         )
                         if action == "run" and result["status"] == "prepared":
                             checkpoint(result)
-                            result = service.execute(paths, Path(result["job_path"]))
+                            result = execute_job(context, args, Path(result["job_path"]))
     result = finish_cli(result)
     if args.as_json:
         print(json.dumps(result))

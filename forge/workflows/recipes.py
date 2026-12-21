@@ -26,7 +26,7 @@ from forge.workflows.models import (
     workflow_errors,
 )
 from forge.workflows.results import Observer, Result
-from forge.workflows.session import Session
+from forge.workflows.session import Monitor, Session
 
 type StreamKind = Literal["trades", "order_book_l2"]
 type Market = Literal["spot", "linear", "inverse", "option"]
@@ -198,12 +198,17 @@ class Recipe:
         self,
         *,
         progress: Observer = None,
+        monitor: Monitor = None,
         stop_after: Literal["normalize.prepare"] | None = None,
         refresh: bool = False,
         requests_per_second: float | None = None,
         allow_partial: bool = False,
     ) -> Result:
-        """Execute explicitly. Cancel the awaiting task to request cooperative shutdown."""
+        """Execute explicitly. Cancel the awaiting task to request cooperative shutdown.
+
+        For Rust processing, monitor="terminal" requests a separate native monitor.
+        The default leaves terminal output untouched. Check Result.warnings if launch fails.
+        """
         if stop_after is not None and (
             self.family != "pipeline" or stop_after != "normalize.prepare"
         ):
@@ -219,6 +224,7 @@ class Recipe:
             text=self._text,
             loaded=self._loaded,
             progress=progress,
+            monitor=monitor,
             options={
                 "stop_after": stop_after or "",
                 "refresh": refresh,

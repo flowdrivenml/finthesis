@@ -46,6 +46,7 @@ class Result:
     data_root: Path = field(repr=False)
     report: dict[str, Any] = field(repr=False)
     archive_ids: tuple[int, ...] = field(default=(), repr=False)
+    monitor_warning: str = field(default="", repr=False, compare=False)
 
     def require_success(self) -> "Result":
         """Reject failed, interrupted, blocked, partial or indeterminate operations."""
@@ -69,8 +70,10 @@ class Result:
 
     @property
     def warnings(self) -> tuple[object, ...]:
-        return _details(self.report.get("warnings")) + _details(
-            self.report.get("execution_registry_warning")
+        return (
+            _details(self.report.get("warnings"))
+            + _details(self.report.get("execution_registry_warning"))
+            + _details(self.monitor_warning or None)
         )
 
     @property
