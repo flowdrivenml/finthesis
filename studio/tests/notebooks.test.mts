@@ -8,6 +8,7 @@ test("registered notebook filenames determine the editor on reopen", () => {
 test("template controls preserve scalar types and reject unsafe integers", () => {
   const field = {
     type: "integer" as const,
+    bind_literal: false,
     required: true,
     default: null,
     allowed: [],
