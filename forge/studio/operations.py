@@ -14,6 +14,9 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.application.actions import BY_KEY, WORKFLOW_CONTROLS, Values
+from forge.application.controller import Controller, Operation
+from forge.application.services import execute
 from forge.historical.archives.progress import ProgressSnapshot
 from forge.historical.archives.storage.files import disk
 from forge.historical.conversion import recipes as conversion
@@ -29,11 +32,6 @@ from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import inventory, operation_runs
 from forge.studio import operation_recipes as recipes
-from forge.tui.actions import BY_KEY, WORKFLOW_CONTROLS, Values
-from forge.tui.controller import Controller, Operation
-from forge.tui.services import execute
-from forge.tui.workflows import Edit as EditorCallback
-from forge.tui.workflows import Progress, workflow
 
 _controllers: WeakSet[Controller] = WeakSet()
 
@@ -98,10 +96,6 @@ class Review:
     digest: str
     expires: float
     operation_id: str | None = None
-
-
-async def no_editor(_path: Path) -> None:
-    raise ValueError("This operation needs the local editor.")
 
 
 def compact(value: object, context: ApplicationContext, depth: int = 0) -> object:
@@ -233,13 +227,7 @@ def router(context: ApplicationContext) -> APIRouter:
     routes = APIRouter()
     routes.include_router(operation_runs.router(context))
 
-    async def dispatch(
-        key: str, values: Values, ctx: ApplicationContext, progress: Progress, edit: EditorCallback
-    ) -> object:
-        action = execute if key.startswith("markets ") else workflow
-        return await action(key, values, ctx, progress, edit)
-
-    owner = Controller(context, no_editor, invoke=dispatch)
+    owner = Controller(context, invoke=execute)
     routes.include_router(inventory.router(context, owner))
     _controllers.add(owner)
     reviews: dict[str, Review] = {}

@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from tomlkit.exceptions import TOMLKitError
 from tomlkit.items import AoT, DateTime, InlineTable, Table
 
+from forge.application.actions import WORKFLOW_CONTROLS
 from forge.historical.archives.config import AcquisitionConfig
 from forge.historical.archives.templates import ACQUISITION_TEMPLATE
 from forge.historical.authoring import publish_new, recipe_writer, replace_reviewed
@@ -28,7 +29,6 @@ from forge.shared.config.library import config_filename, list_config_names, reso
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.presentation.runs import safe_text
-from forge.tui.actions import WORKFLOW_CONTROLS
 
 type Family = Literal[
     "pipeline", "acquisition", "normalize", "merge", "convert", "import", "registration"

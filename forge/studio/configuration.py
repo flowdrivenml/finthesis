@@ -11,12 +11,12 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.application.configuration import ApplicationChange, ConfigurationDraft, editable
 from forge.historical.engine.pipeline_runtime import PipelineChange
 from forge.historical.engine.runtime_config import Change
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
-from forge.tui.configuration import ApplicationChange, ConfigurationDraft, editable
 
 type Section = Literal["application", "normalize", "merge", "convert", "pipeline"]
 
