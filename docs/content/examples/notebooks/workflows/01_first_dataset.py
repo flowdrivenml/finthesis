@@ -22,33 +22,60 @@ def _(ft, mo):
 
         # Read a historical trade
 
-        Inspect two synthetic ETHUSDT trades with integer nanosecond timestamps and exact decimal prices. The temporary Parquet files use the normalized layout. The provider request below is separate.
+        Select a registered merge and inspect trade timestamps and exact decimal prices. The provider request below is separate.
         """
     )
 
 
 @app.cell
-def _(mo):
-    from pathlib import Path
-    from tempfile import TemporaryDirectory
+async def _(ft, mo):
+    _page = await ft.datasets.find(operation="merge", limit=20)
+    _options = [str(row["publication_id"]) for row in _page["publications"]]
+    mo.stop(
+        not _options,
+        mo.md(
+            "No merged publications yet. Prepare your first dataset with notebook 08."
+        ),
+    )
+    publication = mo.ui.dropdown(
+        _options, searchable=True, label="Choose a merged publication"
+    )
+    mo.vstack([publication])
+    return (publication,)
 
-    from forge.datasets import MarketData
-    from forge.datasets.fixtures import build
 
-    with TemporaryDirectory() as _directory:
-        _root = Path(_directory)
-        build(_root)
-        _dataset = MarketData(data_root=_root).open(_root / "datasets/normalized/101")
-        _trades = _dataset.trades(symbol="ETHUSDT")
-        _batch = next(_trades.batches(columns=["price", "quantity_base"], batch_size=2))
-        prices = _batch.column("price").to_pylist()
-        sample = (
-            _trades.scan(columns=["event_timestamp_ns", "symbol"]).limit(2).collect()
-        )
+@app.cell
+async def _(ft, mo, publication):
+    mo.stop(not publication.value)
+    timeline = await ft.datasets.open(publication_id=int(publication.value))
+    return (timeline,)
+
+
+@app.cell
+def _(timeline, mo):
+    _trade_ids = [
+        s.identity["stream_id"] for s in timeline.streams_by_key if s.kind == "trades"
+    ]
+    mo.stop(not _trade_ids, mo.md("Choose a publication containing trades."))
+    trade = mo.ui.dropdown(_trade_ids, label="Trade stream")
+    mo.vstack([trade])
+    return (trade,)
+
+
+@app.cell
+def _(mo, timeline, trade):
+    mo.stop(not trade.value)
+    _trades = timeline.trades(stream_id=trade.value)
+    sample = _trades.head(
+        2, columns=["event_timestamp_ns", "symbol", "trade"], input_rows=4096
+    )
+    from decimal import Decimal as _Decimal
+
+    prices = [_Decimal(row["price"]) for row in sample["trade"].to_list()]
     mo.vstack(
         [
             mo.md(
-                "### Polars and Arrow\nProject timestamps and symbols in Polars. Read the original decimal values through Arrow to retain their scale."
+                "### Polars and Arrow\nFirst two trades in a bounded preview of 4,096 input rows. Keep decimal prices exact. A sparse stream may have no matches in the preview."
             ),
             sample,
             mo.plain_text(str(prices)),

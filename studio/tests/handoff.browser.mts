@@ -17,7 +17,12 @@ const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 
 async function select(page: Page) {
-  await button(page, "Try synthetic data").click();
+  assert.equal(await button(page, "Try synthetic data").count(), 0);
+  await page.getByRole("link", { name: "Datasets", exact: true }).click();
+  await page
+    .locator(".inventory button")
+    .filter({ hasText: "Publication 1" })
+    .click();
   await page.locator("#stream").waitFor();
   await button(page, "Filters").click();
   await page.getByLabel("Event kind").selectOption("trades");
@@ -150,7 +155,7 @@ test(
         release();
       }
       await dialog
-        .getByText("workspace/research/Liquidity/notebooks/" + filename)
+        .getByText("research/Liquidity/notebooks/" + filename)
         .waitFor();
       assert.match(
         await dialog.innerText(),
@@ -198,7 +203,7 @@ test(
         .waitFor();
       await next.close();
       const file = await readFile(
-        join(root, "workspace/research/Liquidity/notebooks", filename),
+        join(root, "research/Liquidity/notebooks", filename),
         "utf8",
       );
       assert.ok(file.includes(start) && file.includes(end));
@@ -301,7 +306,7 @@ test(
     await page.getByRole("heading", { name: "CopiedProject" }).waitFor();
     const notebookPath = join(
       root,
-      "workspace/research/CopiedProject/notebooks/plain.ipynb",
+      "research/CopiedProject/notebooks/plain.ipynb",
     );
     assert.ok(JSON.parse(await readFile(notebookPath, "utf8")).cells.length);
     await adminChecks(page);

@@ -17,7 +17,6 @@ import {
   type Preview as Sample,
 } from "./model";
 import { interval, utc } from "./time";
-import { Synthetic } from "./Overview";
 import { Integrity, Migration } from "./Integrity";
 import { Handoff } from "./Handoff";
 import Preview from "./Preview";
@@ -100,7 +99,7 @@ function Explorer({
       <div className="between">
         <div>
           <div className="eyebrow">
-            {row.synthetic ? "Synthetic · " : ""}
+            {row.synthetic ? "Legacy sample · " : ""}
             {row.stage}{" "}
             {row.publication
               ? "· Publication " + row.publication
@@ -450,7 +449,7 @@ function Inventory({ workspace }: { workspace: Workspace }) {
                 <strong>{title(r)}</strong>
                 <span>{description(r)}</span>
                 <span>
-                  {r.synthetic ? "Synthetic · " : ""}
+                  {r.synthetic ? "Legacy sample · " : ""}
                   {r.file_count ?? "—"}{" "}
                   {r.file_count === "1" ? "file" : "files"} · {r.state}
                 </span>
@@ -530,11 +529,16 @@ function Inventory({ workspace }: { workspace: Workspace }) {
               Inspect recorded coverage and lineage. Choose one registered
               stream to preview its data and create a research notebook.
             </p>
-            <p className="muted">
-              No data yet? Add three synthetic events to this registry without
-              downloading exchange archives.
-            </p>
-            <Synthetic navigate={navigate} />
+            <div className="row">
+              <button onClick={() => navigate("/workflows?family=acquisition")}>
+                Acquire historical data
+              </button>
+              <button
+                onClick={() => navigate("/workflows?family=registration")}
+              >
+                Register recordings
+              </button>
+            </div>
           </div>
         )}
       </div>

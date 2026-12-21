@@ -51,13 +51,14 @@ def test_reactive_examples(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> 
         assert state["ft"].testing
         definitions[name] = state
     assert len(definitions) == 10
-    from forge.datasets.fixtures import PRICE
+    from docs.content.examples.notebooks.dataset_fixtures import PRICE
 
-    assert definitions["01"]["prices"] == [PRICE, PRICE]
-    assert definitions["01"]["sample"].height == 2
+    assert "sample" not in definitions["01"] and "events" not in definitions["03"]
     assert len(definitions["02"]["basket"].requests) == 2
-    assert definitions["03"]["events"]["exchange"].to_list() == ["binance", "okx", "binance"]
-    assert definitions["05"]["plan"].status == "planned"
+    assert "plan" not in definitions["05"]
+    source_path = SimpleNamespace(value=str(EXAMPLES / "catalogue/synthetic-trades.csv"))
+    _, checked = apps["05"].run(defs={"source_path": source_path})
+    assert checked["plan"].status == "planned"
     assert definitions["08"]["plan"].report["recipe"] == definitions["10"]["plan"].report["recipe"]
     assert not paths.runs_dir.exists()
     assert not paths.raw_dir.exists()
@@ -66,16 +67,24 @@ def test_reactive_examples(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> 
     assert ft.recipes("pipeline") == ("bybit_quickstart",)
 
     # Model one explicit click and re-evaluate the same input in lazy mode.
-    clicked = {"run": SimpleNamespace(value=1), "consumed": [0]}
+    clicked = {"source_path": source_path, "run": SimpleNamespace(value=1), "consumed": [0]}
     _, first = apps["05"].run(defs=clicked)
     assert first["imported"].require_success().archive_ids
     _, repeat = apps["05"].run(defs=clicked)
     assert "imported" not in repeat
     assert len(asyncio.run(ft.runs.list())) == 1
 
-    from forge.studio.synthetic import starter
+    from forge.tests.integration.inspection_fixture import starter
 
     publication = asyncio.run(starter(paths))
+    chosen = {"publication": SimpleNamespace(value=str(publication))}
+    _, selected = apps["01"].run(
+        defs={**chosen, "trade": SimpleNamespace(value="binance.linear.perpetual.ETHUSDT.trades")}
+    )
+    assert selected["prices"] == [PRICE, PRICE]
+    assert selected["sample"].height == 2
+    _, across = apps["03"].run(defs=chosen)
+    assert across["events"]["exchange"].to_list() == ["binance", "okx", "binance"]
     _, available = apps["04"].run()
     assert available["options"] == [str(publication)]
     _, preview = apps["04"].run(

@@ -16,7 +16,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.database, pytest.mark.asyncio
 
 
 async def test_invalid_timeline_cannot_refresh_file_metadata(workspace: Path) -> None:
-    from forge.studio.synthetic import starter
+    from forge.tests.integration.inspection_fixture import starter
 
     paths = ProjectPaths.resolve(root=workspace)
     publication = await starter(paths)
@@ -52,7 +52,7 @@ async def test_invalid_timeline_cannot_refresh_file_metadata(workspace: Path) ->
 
 
 async def test_timeline_reference_roundtrip(workspace: Path) -> None:
-    from forge.studio.synthetic import starter
+    from forge.tests.integration.inspection_fixture import starter
 
     await starter(ProjectPaths.resolve(root=workspace))
     ft = Workflows.open(project_root=workspace, testing=True)

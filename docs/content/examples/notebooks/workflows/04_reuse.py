@@ -33,9 +33,7 @@ async def _(ft, mo):
     options = [str(_row["publication_id"]) for _row in page["publications"]]
     mo.stop(
         not options,
-        mo.md(
-            "No merged publications here yet. Try the synthetic data in notebook 01 or run notebook 08."
-        ),
+        mo.md("No merged publications here yet. Review a pipeline in notebook 08."),
     )
     publication = mo.ui.dropdown(
         options, searchable=True, label="Registry publication ID"

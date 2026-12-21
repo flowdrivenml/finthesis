@@ -4,9 +4,11 @@ import asyncio
 from contextlib import suppress
 from pathlib import Path
 
+from forge.shared.database.connection import database_environment
 from forge.shared.database.migrations import migrate_database
 from forge.startup.context import build_context
 from forge.studio.server import serve
+from forge.tests.integration.inspection_fixture import starter
 
 
 def run() -> None:
@@ -22,6 +24,8 @@ def run() -> None:
         (inbox / name).write_text("price,size\n100.01,2\n")
     context = build_context(project_root=root, testing=True)
     migrate_database(project_root=root, testing=True)
+    with database_environment(testing=True):
+        asyncio.run(starter(context.paths))
     with suppress(KeyboardInterrupt):
         asyncio.run(serve(context, port=None, browser=False))
 

@@ -22,16 +22,35 @@ def _(ft, mo):
 
         # Import an external recording
 
-        Inspect a one-row synthetic equity recording from the FinThesis examples. Declare the local source and historical price increment before copying the file into managed storage.
+        Supply an AAPL trade recording from October 28, 2024 UTC. Edit the venue, date and specification below to match your own evidence. Declare the local source and historical price increment before copying the file into managed storage.
         """
     )
 
 
 @app.cell
-def _(ft, mo):
+def _(mo):
+    source_path = mo.ui.text(label="Local CSV path", full_width=True).form()
+    mo.vstack([source_path])
+    return (source_path,)
+
+
+@app.cell
+def _(source_path, mo):
+    from pathlib import Path
+
+    mo.stop(
+        not source_path.value,
+        mo.md("Choose a local trade CSV to inspect before import."),
+    )
+    recording = Path(source_path.value).expanduser().resolve()
+    mo.stop(not recording.is_file(), mo.md("Check your recording path."))
+    return (recording,)
+
+
+@app.cell
+def _(ft, recording):
     from datetime import UTC, datetime, timedelta
     from decimal import Decimal
-
     from forge.workflows import (
         AcquisitionInterval,
         HistoricalSpecs,
@@ -39,20 +58,13 @@ def _(ft, mo):
         ImportIdentity,
     )
 
-    recording = ft.project_root / "docs/content/examples/catalogue"
-    mo.stop(
-        not (recording / "synthetic-trades.csv").is_file(),
-        mo.md(
-            "This example requires the catalogue fixtures from the FinThesis checkout."
-        ),
-    )
     day = datetime(2024, 10, 28, tzinfo=UTC)
     end = day + timedelta(days=1)
     import_recipe = ft.recipe(
         ImportConfig(
             source_key="research-example-equity",
-            root=str(recording),
-            files=["synthetic-trades.csv"],
+            root=str(recording.parent),
+            files=[recording.name],
             data_type="trades",
             identity=ImportIdentity(
                 exchange="example_exchange",
@@ -68,7 +80,7 @@ def _(ft, mo):
                 tick_size=Decimal("0.01"),
                 valid_from=day,
                 valid_to=end,
-                provenance="Synthetic catalogue example",
+                provenance="Researcher declaration for local AAPL recording",
             ),
         )
     )
@@ -102,7 +114,7 @@ def _(mo, plan):
     run = mo.ui.button(
         value=0,
         on_click=lambda count: count + 1,
-        label="Import the synthetic CSV",
+        label="Import the reviewed CSV",
         kind="warn",
     )
     consumed = [0]

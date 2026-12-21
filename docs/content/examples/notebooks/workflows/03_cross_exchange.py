@@ -66,31 +66,41 @@ async def _(across, mo):
 
 
 @app.cell
-def _(mo):
-    from pathlib import Path
-    from tempfile import TemporaryDirectory
+async def _(ft, mo):
+    _page = await ft.datasets.find(operation="merge", limit=20)
+    _options = [str(row["publication_id"]) for row in _page["publications"]]
+    mo.stop(
+        not _options,
+        mo.md(
+            "No merged publications yet. Prepare your first dataset with notebook 08."
+        ),
+    )
+    publication = mo.ui.dropdown(
+        _options, searchable=True, label="Choose a merged publication"
+    )
+    mo.vstack([publication])
+    return (publication,)
 
-    from forge.datasets import MarketData
-    from forge.datasets.fixtures import build
 
-    with TemporaryDirectory() as _directory:
-        _root = Path(_directory)
-        build(_root)
-        _timeline = MarketData(data_root=_root).open(_root / "datasets/merged/501")
-        events = _timeline.head(
-            3,
-            columns=[
-                "event_timestamp_ns",
-                "exchange",
-                "symbol",
-                "stream_id",
-                "stream_rank",
-            ],
-        )
+@app.cell
+async def _(ft, mo, publication):
+    mo.stop(not publication.value)
+    timeline = await ft.datasets.open(publication_id=int(publication.value))
+    events = timeline.head(
+        3,
+        columns=[
+            "event_timestamp_ns",
+            "exchange",
+            "symbol",
+            "stream_id",
+            "stream_rank",
+        ],
+        input_rows=4096,
+    )
     mo.vstack(
         [
             mo.md(
-                "## Read event provenance\nThis independent synthetic merge interleaves Binance ETH trades and OKX BTC depth. Compare the stream identifiers across consecutive events."
+                "## Read event provenance\nCompare the stream identifiers across consecutive events in your selected merge. The publication can come from a different recipe."
             ),
             events,
         ]

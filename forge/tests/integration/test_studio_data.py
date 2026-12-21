@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from forge.startup.context import build_context
+from forge.tests.integration.inspection_fixture import starter
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -30,12 +31,21 @@ def client(tmp_path: Path) -> httpx.AsyncClient:
 
 
 @pytest.mark.asyncio
-async def test_exact_stream(client: httpx.AsyncClient) -> None:
+async def test_exact_stream(client: httpx.AsyncClient, tmp_path: Path) -> None:
     async with client:
         assert (await client.get("/datasets")).json() == {"rows": [], "more": False}
-        row = (await client.post("/datasets/synthetic")).raise_for_status().json()
+        await starter(
+            build_context(project_root=tmp_path / "alternate checkout", testing=True).paths
+        )
+        row = (await client.get("/datasets")).raise_for_status().json()["rows"][0]
         assert row["publication"] == "1" and row["synthetic"]
-        assert row == (await client.post("/datasets/synthetic")).json()
+        assert (await client.post("/datasets/synthetic")).status_code == 405
+        assert (
+            await starter(
+                build_context(project_root=tmp_path / "alternate checkout", testing=True).paths
+            )
+            == 1
+        )
         detail = (await client.get("/datasets/" + row["key"])).raise_for_status().json()
         assert len(detail["streams"]) == 2 and detail["lineage"] and detail["partitions"]
         trade = next(s for s in detail["streams"] if s["kind"] == "trades")
@@ -75,7 +85,10 @@ async def test_review_and_confirm_once(
     async with client:
         root = tmp_path / "alternate checkout"
         monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(root))
-        row = (await client.post("/datasets/synthetic")).raise_for_status().json()
+        await starter(
+            build_context(project_root=tmp_path / "alternate checkout", testing=True).paths
+        )
+        row = (await client.get("/datasets")).raise_for_status().json()["rows"][0]
         detail = (await client.get("/datasets/" + row["key"])).raise_for_status().json()
         trade = next(s for s in detail["streams"] if s["kind"] == "trades")
         project = (
@@ -145,7 +158,10 @@ async def test_review_and_confirm_once(
 @pytest.mark.asyncio
 async def test_filters_and_stale_membership(client: httpx.AsyncClient, tmp_path: Path) -> None:
     async with client:
-        row = (await client.post("/datasets/synthetic")).raise_for_status().json()
+        await starter(
+            build_context(project_root=tmp_path / "alternate checkout", testing=True).paths
+        )
+        row = (await client.get("/datasets")).raise_for_status().json()["rows"][0]
         current = (await client.get("/datasets")).json()["rows"]
         assert current == [row]
         assert (await client.get("/datasets?start=5&end=4")).status_code == 422
@@ -198,13 +214,16 @@ async def test_marimo_gallery(
             .json()
         )
         assert blank == {"editor": "marimo", "notebook": "notebooks/notes.py"}
-        directory = root / "workspace/research/gallery/notebooks"
+        directory = root / "research/gallery/notebooks"
         (directory / "ordinary.py").write_text("import marimo\nraise AssertionError()\n")
         (directory / "invalid.py").write_text("import marimo\napp = marimo.App(\n")
         (directory / "alias.py").symlink_to(directory / "notes.py")
         assert (await client.get("/projects")).json()[0]["notebooks"] == ["notebooks/notes.py"]
         assert (await client.post(base + "/notebooks", json={"name": "notes"})).status_code == 409
-        row = (await client.post("/datasets/synthetic")).raise_for_status().json()
+        await starter(
+            build_context(project_root=tmp_path / "alternate checkout", testing=True).paths
+        )
+        row = (await client.get("/datasets")).raise_for_status().json()["rows"][0]
         detail = (await client.get("/datasets/" + row["key"])).raise_for_status().json()
         streams = [s["key"] for s in detail["streams"]]
         templates = (await client.get(base + "/templates")).raise_for_status().json()

@@ -94,7 +94,7 @@ for (const width of [390, 1366]) {
         "examples/notebooks/dataset_fixtures.py",
       );
       expect(await fixture.body()).toEqual(
-        readFileSync("../forge/datasets/fixtures.py"),
+        readFileSync("content/examples/notebooks/dataset_fixtures.py"),
       );
       const download = page.waitForEvent("download");
       await page

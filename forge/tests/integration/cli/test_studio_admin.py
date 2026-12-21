@@ -242,7 +242,7 @@ async def test_conversion_deletion(client: httpx.AsyncClient, context: Applicati
 
 
 async def test_precise_inspection(client: httpx.AsyncClient, context: ApplicationContext) -> None:
-    from forge.studio.synthetic import starter
+    from forge.tests.integration.inspection_fixture import starter
 
     publication = await starter(context.paths)
 

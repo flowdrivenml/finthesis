@@ -30,7 +30,10 @@ def client(workspace: Path) -> httpx.AsyncClient:
 @pytest.mark.asyncio
 async def test_verify_and_refresh(workspace: Path, client: httpx.AsyncClient) -> None:
     async with client:
-        row = (await client.post("/datasets/synthetic")).raise_for_status().json()
+        from forge.tests.integration.inspection_fixture import starter
+
+        await starter(ProjectPaths.resolve(root=workspace))
+        row = (await client.get("/datasets")).raise_for_status().json()["rows"][0]
         files = (await client.get(f"/datasets/{row['key']}/files")).raise_for_status().json()
         assert files["files"] == ["1"]
         target = {"key": row["key"], "file": "1"}

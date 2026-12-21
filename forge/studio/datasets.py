@@ -1,4 +1,4 @@
-"""Registry-scoped explorer. Only bounded read operations and an explicit fixture action."""
+"""Registry-scoped explorer. Bounded reads include older retained publications."""
 
 import hashlib
 import json
@@ -19,7 +19,9 @@ from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.studio import data_checks
-from forge.studio.synthetic import NAMESPACE, starter
+
+# Preserve the warning when inspecting samples created by previous releases.
+LEGACY_SAMPLE = "finthesis:synthetic:inspection:v1"
 
 type Stage = Literal["Raw", "Normalized", "Merged", "Converted"]
 type Clock = Literal["event_timestamp_ns", "system_timestamp_ns"]
@@ -278,7 +280,7 @@ def _describe(ds: Dataset, groups: tuple[handoff.Group, ...], row: Row) -> Detai
                 files=[str(m.source.file_id) for m in group.members if m.source.file_id],
             )
         )
-    if ds.instrument_namespace == NAMESPACE:
+    if ds.instrument_namespace == LEGACY_SAMPLE:
         row.synthetic = True
     evidence = ds.lineage()
     inputs: list[RawRow] = evidence.get("input_datasets") or []
@@ -436,7 +438,11 @@ def router(context: ApplicationContext) -> APIRouter:
                 422, "Invalid UTC interval. Use increasing signed nanosecond bounds."
             ) from exc
         items, more = await workspace_inventory.stage_page(
-            context.paths, filters.stage, filters.offset, filters.search, label_namespace=NAMESPACE
+            context.paths,
+            filters.stage,
+            filters.offset,
+            filters.search,
+            label_namespace=LEGACY_SAMPLE,
         )
         rows = [_row(filters.stage, item, registry) for item in items]
         return Page(rows=[row for row in rows if await _matches(context, row, filters)], more=more)
@@ -450,17 +456,6 @@ def router(context: ApplicationContext) -> APIRouter:
             exchanges=str(value.exchanges),
             storage={k: (_text(v), str(missing)) for k, (v, missing) in value.storage.items()},
         )
-
-    @api.post("/datasets/synthetic")
-    async def synthetic() -> Row:
-        publication = await starter(context.paths)
-        registry = await selected_registry_id(context.paths.root)
-        rows, _ = await workspace_inventory.stage_page(
-            context.paths, "Merged", 0, anchor=str(publication)
-        )
-        if not rows:
-            raise HTTPException(409, "The original synthetic publication is no longer available.")
-        return _row("Merged", rows[0], registry).model_copy(update={"synthetic": True})
 
     @api.get("/datasets/{key}")
     async def detail(key: str) -> Detail:

@@ -11,7 +11,7 @@ from forge.lab import RegisteredSource, Research, StreamRequest, projects
 from forge.shared.database import connection as db
 from forge.shared.database.migrations import migrate_database
 from forge.shared.paths import ProjectPaths
-from forge.studio.synthetic import starter
+from forge.tests.integration.inspection_fixture import starter
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
