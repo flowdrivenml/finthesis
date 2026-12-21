@@ -50,3 +50,66 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.market-browser .inventory-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.market-browser .inventory-check input {
+  accent-color: var(--gold);
+}
+.market-browser .market-indicator {
+  padding: 10px 13px;
+  background: var(--panel);
+  border-left: 3px solid var(--cyan);
+  color: var(--muted);
+}
+.market-indicator svg {
+  color: var(--cyan);
+}
+.market-indicator code {
+  color: var(--gold);
+}
+.market-setup legend {
+  margin-bottom: 8px;
+}
+.market-setup fieldset {
+  min-width: 0;
+}
+.market-browser td[data-state] {
+  text-transform: capitalize;
+}
+.market-browser td[data-state="complete"] {
+  color: var(--green);
+}
+.market-browser td[data-state="stale"] {
+  color: var(--orange);
+}
+.market-browser td[data-state="failed"] {
+  color: var(--red);
+}
+.market-browser td[data-state="missing"] {
+  color: var(--muted);
+}
+.market-browser details > summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  color: var(--title);
+}
+.market-browser details[open] > summary {
+  margin-bottom: 14px;
+}
+.inventory-filter form {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  align-items: end;
+}
+.inventory-filter label {
+  text-transform: capitalize;
+  color: var(--muted);
+}
+.market-browser h2,
+.market-browser p {
+  overflow-wrap: anywhere;
+}
