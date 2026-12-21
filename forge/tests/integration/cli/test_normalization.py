@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -331,6 +332,15 @@ def test_execute_and_prepared_run_share_summary_and_keep_receipt_json(
     recipe.write_bytes(request_file.read_bytes())
     batch = workspace / "batch.json"
     batch.write_text('{"kind":"normalization_batch"}')
+    manifest = workspace / "manifest.json"
+    original_open = Path.open
+
+    def guard_open(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        if path == manifest:
+            pytest.fail("The CLI reopened a publication for missing display counters")
+        return original_open(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guard_open)
     receipt: dict[str, object] = {
         "schema_version": 1,
         "operation": "normalize",
@@ -348,6 +358,9 @@ def test_execute_and_prepared_run_share_summary_and_keep_receipt_json(
             {
                 "job_id": 1,
                 "dataset_id": 9,
+                "verification": "verified",
+                "manifest_path": str(manifest),
+                "manifest_sha256": "a" * 64,
                 "events_written": 10,
                 "files_written": 1,
                 "bytes_written": 50,
