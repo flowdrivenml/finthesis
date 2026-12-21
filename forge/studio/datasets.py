@@ -187,10 +187,17 @@ async def lookup(ctx: ApplicationContext, key: str) -> tuple[Row, RawRow, str]:
     stage, _, rest = key.partition(".")
     anchor, _, _ = rest.partition(".")
     if stage in ("Raw", "Normalized", "Merged", "Converted") and len(anchor) <= 64:
-        rows, _ = await workspace_inventory.stage_page(ctx.paths, stage, 0, anchor=anchor)
-        for raw in rows:
-            if _key(stage, raw, registry) == key:
-                return _row(stage, raw, registry), raw, registry
+        offset = 0
+        while True:
+            rows, more = await workspace_inventory.stage_page(
+                ctx.paths, stage, offset, anchor=anchor
+            )
+            for raw in rows:
+                if _key(stage, raw, registry) == key:
+                    return _row(stage, raw, registry), raw, registry
+            if not more:
+                break
+            offset += len(rows)
     raise HTTPException(409, "The inventory or registry changed. Select the data again.")
 
 
@@ -210,18 +217,28 @@ def _stream_key(group: handoff.Group) -> str:
     return hashlib.sha256(group.model_dump_json().encode()).hexdigest()
 
 
-async def selected(ctx: ApplicationContext, request: Selection) -> handoff.Group:
+async def selected(
+    ctx: ApplicationContext, request: Selection, *additional: str
+) -> tuple[handoff.Group, ...]:
+    streams = (request.stream, *additional)
+    if len(set(streams)) != len(streams):
+        raise HTTPException(422, "Select each stream once.")
     row, raw, registry = await lookup(ctx, request.key)
     try:
         groups = await _choices(ctx, row, raw, registry)
-        (group,) = (group for group in groups if _stream_key(group) == request.stream)
+        index = {_stream_key(group): group for group in groups}
+        if len(index) != len(groups) or any(stream not in index for stream in streams):
+            raise ValueError("Ambiguous or stale stream selection.")
     except (ValueError, OSError, FinThesisError) as e:
         raise HTTPException(
             409, "The selected stream or its files changed. Refresh the selection."
         ) from e
     try:
         lo, hi = bounds(request.start, request.end)
-        return group.interval(start=lo, end=hi, time_field=request.time_field)
+        return tuple(
+            index[stream].interval(start=lo, end=hi, time_field=request.time_field)
+            for stream in streams
+        )
     except ValueError as e:
         raise HTTPException(
             422, "Use valid increasing UTC bounds inside the applied selection."
@@ -340,7 +357,7 @@ def _preview(ds: Dataset, member: handoff.Member, remaining: int, budget: int) -
 
 
 async def _read(ctx: ApplicationContext, request: Selection) -> Preview:
-    group = await selected(ctx, request)
+    (group,) = await selected(ctx, request)
     result = Preview(fields=[], rows=[], limited=False)
     market = _market(ctx)
     budget = result.input_limit

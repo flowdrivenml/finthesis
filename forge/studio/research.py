@@ -39,7 +39,6 @@ class Template(BaseModel):
 
 class Notebook(NewProject):
     editor: Editor = "marimo"
-    name: Name
     template: str | None = Field(default=None, min_length=1, max_length=256)
     parameters: dict[str, contracts.Scalar] = Field(
         default_factory=dict[str, contracts.Scalar], max_length=64
@@ -140,12 +139,7 @@ def _parameters(available: list[templates.Notebook], request: Notebook) -> dict[
 
 
 async def _review(ctx: ApplicationContext, request: Proposal) -> Review:
-    streams = [request.stream, *request.additional_streams]
-    if len(set(streams)) != len(streams):
-        raise HTTPException(422, "Select each stream once.")
-    groups = tuple(
-        [await selected(ctx, request.model_copy(update={"stream": stream})) for stream in streams]
-    )
+    groups = await selected(ctx, request, *request.additional_streams)
     project_id = str(request.project)
     project = await disk(projects.resolve, ctx.paths, project_id)
     if project.id != project_id:

@@ -1,0 +1,44 @@
+.local-import form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.local-import a,
+.local-import code {
+  color: var(--cyan);
+}
+.binding-columns,
+.binding-fields {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+}
+.binding-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.binding-fields label:not(.row) {
+  display: grid;
+  gap: 4px;
+}
+.recording-list,
+.local-import pre {
+  padding: 12px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+.local-import pre {
+  max-height: 390px;
+  font-size: 13px;
+  font-family: var(--mono);
+}
+.local-import input[type="checkbox"] {
+  min-height: 18px;
+  accent-color: var(--gold);
+}
+.local-import [role="alert"] {
+  color: var(--red);
+}
