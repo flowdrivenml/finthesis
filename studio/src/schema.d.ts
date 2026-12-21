@@ -345,6 +345,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/notebooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Notebook */
+        post: operations["create_notebook_api_v1_projects__project_id__notebooks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/research/selections/preview": {
         parameters: {
             query?: never;
@@ -430,10 +447,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/marimo/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Launch */
+        post: operations["launch_api_v1_projects__project_id__marimo_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/marimo/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sessions */
+        get: operations["sessions_api_v1_projects__project_id__marimo_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/marimo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_projects__project_id__marimo_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/marimo/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_projects__project_id__marimo_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configuration */
+        get: operations["configuration_api_v1_configuration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diagnostics */
+        get: operations["diagnostics_api_v1_diagnostics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Storage */
+        get: operations["storage_api_v1_storage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose */
+        post: operations["propose_api_v1_storage_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/storage/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_v1_storage_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ArchivePage */
+        ArchivePage: {
+            /** Rows */
+            rows: {
+                [key: string]: string;
+            }[];
+            /** Total */
+            total: string;
+            /** Recorded Bytes */
+            recorded_bytes: string;
+            /** Unknown Sizes */
+            unknown_sizes: string;
+            /** Free Bytes */
+            free_bytes: string;
+            /** More */
+            more: boolean;
+        };
         Bound: string;
         /** @enum {string} */
         Clock: "event_timestamp_ns" | "system_timestamp_ns";
@@ -483,6 +670,18 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** @enum {string} */
+        Editor: "marimo" | "jupyter";
+        /** End */
+        End: {
+            /**
+             * Confirm
+             * @constant
+             */
+            confirm: true;
+            /** Notebook */
+            notebook?: string | null;
+        };
         /** Entry */
         Entry: {
             /** Label */
@@ -511,11 +710,25 @@ export interface components {
         NewProject: {
             name: components["schemas"]["Name"];
         };
+        /** Notebook */
+        Notebook: {
+            name: components["schemas"]["Name"];
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+            /** Template */
+            template?: string | null;
+            /** Parameters */
+            parameters?: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+        };
         /** Open */
         Open: {
             /** Notebook */
             notebook?: string | null;
         };
+        /** @enum {string} */
+        Operation: "verify" | "reconcile" | "prune" | "delete" | "backup";
         /** Page */
         Page: {
             /** Rows */
@@ -580,6 +793,15 @@ export interface components {
         };
         /** Proposal */
         Proposal: {
+            name: components["schemas"]["Name"];
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+            /** Template */
+            template?: string | null;
+            /** Parameters */
+            parameters?: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
             /** Key */
             key: string;
             /** Stream */
@@ -593,79 +815,8 @@ export interface components {
              * Format: uuid
              */
             project: string;
-            name: components["schemas"]["Name"];
-            /**
-             * Template
-             * @default exploration
-             */
-            template: string;
-            /** Parameters */
-            parameters?: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
-        };
-        /** Request */
-        Request: {
-            family: components["schemas"]["Family"];
-            /** Reference */
-            reference: string;
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "validate" | "plan" | "map" | "download" | "prepare" | "run" | "resume" | "register";
-            /**
-             * Version
-             * @default
-             */
-            version: string;
-            /**
-             * Stop After Prepare
-             * @default false
-             */
-            stop_after_prepare: boolean;
-            /**
-             * Verify Local
-             * @default false
-             */
-            verify_local: boolean;
-            /**
-             * Refresh
-             * @default false
-             */
-            refresh: boolean;
-        };
-        /** Review */
-        Review: {
-            /** Digest */
-            digest: string;
-            /** Project */
-            project: string;
-            /** Notebook */
-            notebook: string;
-            /** Destination */
-            destination: string;
-            /** Template */
-            template: string;
-            /** Parameters */
-            parameters: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
-            /** Inputs */
-            inputs: string[];
-            /** Dependencies */
-            dependencies: string[];
-            /** Kernel */
-            kernel: string;
-            /** Environment */
-            environment: string;
-            /** Registry */
-            registry: string;
-            /** Start */
-            start: string | null;
-            /** End */
-            end: string | null;
-            time_field: components["schemas"]["Clock"];
+            /** Additional Streams */
+            additional_streams?: string[];
         };
         /** Row */
         Row: {
@@ -717,6 +868,33 @@ export interface components {
             end?: components["schemas"]["Bound"] | null;
             /** @default event_timestamp_ns */
             time_field: components["schemas"]["Clock"];
+        };
+        /** Session */
+        Session: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "stopped" | "starting" | "ready" | "failed" | "stopping";
+            /** Project Id */
+            project_id: string;
+            /** Message */
+            message: string;
+            /** Url */
+            url?: string | null;
+            /** Instance */
+            instance?: string | null;
+            /** Notebook */
+            notebook: string;
+        };
+        /** Setting */
+        Setting: {
+            /** Field */
+            field: string;
+            /** Value */
+            value: string;
+            /** Source */
+            source: string;
         };
         /** @enum {string} */
         Stage: "Raw" | "Normalized" | "Merged" | "Converted";
@@ -816,8 +994,48 @@ export interface components {
             /** Review */
             review: string;
         };
+        /** Request */
+        forge__studio__operations__Request: {
+            family: components["schemas"]["Family"];
+            /** Reference */
+            reference: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "validate" | "plan" | "map" | "download" | "prepare" | "run" | "resume" | "register";
+            /**
+             * Version
+             * @default
+             */
+            version: string;
+            /**
+             * Stop After Prepare
+             * @default false
+             */
+            stop_after_prepare: boolean;
+            /**
+             * Verify Local
+             * @default false
+             */
+            verify_local: boolean;
+            /**
+             * Refresh
+             * @default false
+             */
+            refresh: boolean;
+        };
         /** Confirmation */
         forge__studio__research__Confirmation: {
+            name: components["schemas"]["Name"];
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+            /** Template */
+            template?: string | null;
+            /** Parameters */
+            parameters?: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
             /** Key */
             key: string;
             /** Stream */
@@ -831,18 +1049,70 @@ export interface components {
              * Format: uuid
              */
             project: string;
-            name: components["schemas"]["Name"];
-            /**
-             * Template
-             * @default exploration
-             */
-            template: string;
-            /** Parameters */
-            parameters?: {
-                [key: string]: components["schemas"]["Scalar"];
-            };
+            /** Additional Streams */
+            additional_streams?: string[];
             /** Digest */
             digest: string;
+        };
+        /** Review */
+        forge__studio__research__Review: {
+            editor: components["schemas"]["Editor"];
+            /** Digest */
+            digest: string;
+            /** Project */
+            project: string;
+            /** Notebook */
+            notebook: string;
+            /** Destination */
+            destination: string;
+            /** Template */
+            template: string;
+            /** Parameters */
+            parameters: {
+                [key: string]: components["schemas"]["Scalar"];
+            };
+            /** Inputs */
+            inputs: string[];
+            /** Dependencies */
+            dependencies: string[];
+            /** Kernel */
+            kernel: string;
+            /** Environment */
+            environment: string;
+            /** Registry */
+            registry: string;
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+            time_field: components["schemas"]["Clock"];
+        };
+        /** Confirmation */
+        forge__studio__system__Confirmation: {
+            /** Id */
+            id: string;
+            /** Target */
+            target?: string | null;
+        };
+        /** Request */
+        forge__studio__system__Request: {
+            action: components["schemas"]["Operation"];
+            /** Registry */
+            registry: string;
+            /** Archive */
+            archive?: string | null;
+        };
+        /** Review */
+        forge__studio__system__Review: {
+            /** Id */
+            id: string;
+            /** Registry */
+            registry: string;
+            action: components["schemas"]["Operation"];
+            /** Target */
+            target: string;
+            /** Effect */
+            effect: string;
         };
     };
     responses: never;
@@ -1084,7 +1354,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Request"];
+                "application/json": components["schemas"]["forge__studio__operations__Request"];
             };
         };
         responses: {
@@ -1465,7 +1735,9 @@ export interface operations {
     };
     catalogue_api_v1_projects__project_id__templates_get: {
         parameters: {
-            query?: never;
+            query?: {
+                editor?: "marimo" | "jupyter";
+            };
             header?: never;
             path: {
                 project_id: string;
@@ -1481,6 +1753,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Template"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_notebook_api_v1_projects__project_id__notebooks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Notebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -1513,7 +1822,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Review"];
+                    "application/json": components["schemas"]["forge__studio__research__Review"];
                 };
             };
             /** @description Validation Error */
@@ -1546,7 +1855,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Review"];
+                    "application/json": components["schemas"]["forge__studio__research__Review"];
                 };
             };
             /** @description Validation Error */
@@ -1648,6 +1957,295 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Status"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    launch_api_v1_projects__project_id__marimo_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Open"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sessions_api_v1_projects__project_id__marimo_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_projects__project_id__marimo_status_get: {
+        parameters: {
+            query?: {
+                notebook?: string | null;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_projects__project_id__marimo_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["End"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    configuration_api_v1_configuration_get: {
+        parameters: {
+            query?: {
+                section?: "application" | "normalize" | "merge" | "convert" | "pipeline";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Setting"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    diagnostics_api_v1_diagnostics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    storage_api_v1_storage_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                search?: string;
+                grouped?: boolean;
+                origin?: ("remote" | "external") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchivePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_api_v1_storage_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__system__Request"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["forge__studio__system__Review"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_v1_storage_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__system__Confirmation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
                 };
             };
             /** @description Validation Error */

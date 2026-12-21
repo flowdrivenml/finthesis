@@ -103,7 +103,9 @@ def _kernel(root: Path, notebook: Path, study: StudyDefinition, index: int) -> R
     doc = json.loads(before)
     assert doc["cells"][0]["id"] == "forge-data"
     # Add a test adapter and the maintained workflow cells to an in-memory copy.
-    setup = """from unittest.mock import patch
+    setup = f"""import sys
+sys.path.insert(0, {str(ROOT)!r})
+from unittest.mock import patch
 from forge.tests.integration.cli.test_handoff_kernel import MarketData, publication
 lookup = patch.object(MarketData, "open_registered", publication)
 lookup.start()
@@ -148,6 +150,7 @@ print(json.dumps(dict(run=str(run), digest=snapshot.manifest["sha256"],
         PATH=str(Path(sys.executable).parent) + os.pathsep + os.defpath,
         PYTHONPATH=str(ROOT),
         JUPYTER_PLATFORM_DIRS="1",
+        JUPYTER_PATH=str(root / "share/jupyter"),
         POLARS_MAX_THREADS="1",
     )
     result = subprocess.run(
@@ -190,6 +193,9 @@ def runs() -> Iterator[tuple[Run, Run]]:
         pytest.importorskip(module)
     with TemporaryDirectory(prefix="ft-kernel-") as directory:
         root = Path(directory)
+        from forge.studio.lab_install import install as install_kernel
+
+        install_kernel(root / "share/jupyter")
         (root / "engine").mkdir()
         (root / "forge").mkdir()
         (root / "forge/pyproject.toml").touch()

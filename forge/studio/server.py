@@ -56,7 +56,7 @@ async def serve(context: ApplicationContext, *, port: int | None, browser: bool)
             )
             print(f"Open this private file in your browser: {session.entrance}")
             print(
-                "Save notebooks first. Ctrl+C stops Studio, its operations and its Lab kernels.",
+                "Save notebooks first. Ctrl+C stops Studio, its operations and its notebook sessions.",
                 flush=True,
             )
             if browser:
