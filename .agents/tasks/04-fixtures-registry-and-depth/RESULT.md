@@ -17,7 +17,7 @@ Depth probes cover atomic rejection, sequence and cross-side order, overflow, co
 
 ## Native evidence
 
-Under `~/.local/share/marketforge/fixtures/`, use `b04-trades.json` (49,423 bytes, SHA-256 `6078157b665e3ca2671b417c865fb76016ec43f551bde3531b1482553af7ed6c`). It indexes 58 attempts for 51 variants by run, connection and manifest digest. Each run has an adjacent `.audit.json`. See [format](../../../workshop/fixtures/FORMAT.md) and [routes](../../../workshop/fixtures/ROUTES.md). Schema copies are in `b04-schemas/`.
+Under `~/.local/share/finthesis/fixtures/`, use `b04-trades.json` (49,423 bytes, SHA-256 `6078157b665e3ca2671b417c865fb76016ec43f551bde3531b1482553af7ed6c`). It indexes 58 attempts for 51 variants by run, connection and manifest digest. Each run has an adjacent `.audit.json`. See [format](../../../workshop/fixtures/FORMAT.md) and [routes](../../../workshop/fixtures/ROUTES.md). Schema copies are in `b04-schemas/`.
 
 | Run and source revision prefix | Attempts | Run bytes | matrix.json SHA-256 |
 |---|---:|---:|---|
@@ -27,7 +27,7 @@ Under `~/.local/share/marketforge/fixtures/`, use `b04-trades.json` (49,423 byte
 | b04-bdecc196-gate | 1 | 160331 | `df440403c7dfa9aba5b8b994116cbaa85599117f4f238f8ac2c70d1e0f588770` |
 | b04-1e2cb133-gate | 1 | 161329 | `25960d144b5fa5d52e7883701c48302421b60695d55a90a18b8e0e05aa189066` |
 
-Ran `cargo run --locked -p marketforge-fixtures -- all "$run"` then four bounded `select` runs in fresh directories. The original source is retained on `batch04/public-run`. Public routes only, one active attempt per venue, minimum observed start spacing 1.343 seconds, no automatic retries. Initial inventory had 41 exclusions. Public instrument metadata justified correcting Bitget inverse to `BTCUSD_CM`. Earlier errors remain available.
+Ran `cargo run --locked -p finthesis-fixtures -- all "$run"` then four bounded `select` runs in fresh directories. The original source is retained on `batch04/public-run`. Public routes only, one active attempt per venue, minimum observed start spacing 1.343 seconds, no automatic retries. Initial inventory had 41 exclusions. Public instrument metadata justified correcting Bitget inverse to `BTCUSD_CM`. Earlier errors remain available.
 
 - All 23 selected WebSocket trade variants yielded classified data across Binance, Bitget, Bybit, Gate and OKX. Across attempts, 19 JSON variants contributed 146 text messages and four SBE variants contributed 29 binary messages. Gate inverse yielded two complete trades before a protocol or I/O error. The final timeout change was verified offline only.
 - Recent and historical trade GETs yielded records on 27 of 28 variants. Bitget inverse history returned HTTP 400, code 40034. Including snapshots and instrument metadata, 71 of 72 distinct GETs had recognized envelopes.
@@ -36,9 +36,9 @@ Ran `cargo run --locked -p marketforge-fixtures -- all "$run"` then four bounded
 
 ## Registry evidence
 
-Only `marketforge_test` with purpose `testing` was used. Guarded `migrate_database(testing=True)` applied 0027 from 26, then no changes. Final status showed 27 applied, zero pending and zero missing schemas. Tests covered fresh migration, concurrency, immutable associations, rollback, invalid revisions and settings, partial, contradictory and stale evidence.
+Only `finthesis_test` with purpose `testing` was used. Guarded `migrate_database(testing=True)` applied 0027 from 26, then no changes. Final status showed 27 applied, zero pending and zero missing schemas. Tests covered fresh migration, concurrency, immutable associations, rollback, invalid revisions and settings, partial, contradictory and stale evidence.
 
-`python -m workshop.registry.verify_cents` checked Batch 03 verification `f070cad8-e298-4859-a09a-b8f40a147c0d` and sample `e3b01e1e-aa3f-4fc3-b012-af6625a009cf` against `~/.local/share/marketforge/benchmarks/f59b21f5-5d94-4ddb-9e6d-ef2765b24be3/manifest.json`. Only signed scale-two C01.1 passed. C01.2–4 remain uncovered and promotion was denied. The example binding rolled back. A separate guarded `python -m workshop.benchmarking.verify_cents --persist-test` run at `bdecc19658eca1270999289604d96a29fbbbb09d` recorded verification `24eea060-b2d9-4264-a738-c3eb921c27ba`, sample `ac47be4a-96ab-4546-abed-fc538cbcdb56` and benchmark directory `e47bd21a-7062-45d0-86b1-b1db306177e2`.
+`python -m workshop.registry.verify_cents` checked Batch 03 verification `f070cad8-e298-4859-a09a-b8f40a147c0d` and sample `e3b01e1e-aa3f-4fc3-b012-af6625a009cf` against `~/.local/share/finthesis/benchmarks/f59b21f5-5d94-4ddb-9e6d-ef2765b24be3/manifest.json`. Only signed scale-two C01.1 passed. C01.2–4 remain uncovered and promotion was denied. The example binding rolled back. A separate guarded `python -m workshop.benchmarking.verify_cents --persist-test` run at `bdecc19658eca1270999289604d96a29fbbbb09d` recorded verification `24eea060-b2d9-4264-a738-c3eb921c27ba`, sample `ac47be4a-96ab-4546-abed-fc538cbcdb56` and benchmark directory `e47bd21a-7062-45d0-86b1-b1db306177e2`.
 
 ## Verification
 
@@ -46,14 +46,14 @@ All final commands below exited 0. No selected tests failed or were skipped. Foc
 
 | Command or selection | Observed result |
 |---|---|
-| `cargo test --locked --workspace --exclude marketforge-engine --all-features --no-fail-fast` | 105 passed, zero ignored, including compiler probes, interrupted operations and local peers |
-| `cargo test --locked -p marketforge-engine --features historical` with individual `--test` selectors | 68 passed across book_batch, book_emit, book_segment, book_sequence, book_store, depth_relative, depth_json, depth_spec, depth_processor, depth_outcome, depth_snapshot_assembler and depth_source_metadata |
-| `cargo test --locked -p marketforge-fixtures` and `cargo run --locked --offline -q -p marketforge-fixtures -- replay "$run"` | 12 passed and all 365 attempts replayed with byte-identical audits |
-| `cargo build --locked -p marketforge-live -p marketforge-sdk --no-default-features`, `cargo tree --locked -e normal,build` per selection, external consumers | Default Live and SDK dependency-free. No tooling or legacy in production. 448 lock entries, no new dependencies |
-| `cargo test --locked -p marketforge-live --features "$features" --test "$target"` | Individual websocket, http, numerical, exchanges, heartbeat and subscription, combined protocols and depth with numerical. Separate declaration consumers passed |
+| `cargo test --locked --workspace --exclude finthesis-engine --all-features --no-fail-fast` | 105 passed, zero ignored, including compiler probes, interrupted operations and local peers |
+| `cargo test --locked -p finthesis-engine --features historical` with individual `--test` selectors | 68 passed across book_batch, book_emit, book_segment, book_sequence, book_store, depth_relative, depth_json, depth_spec, depth_processor, depth_outcome, depth_snapshot_assembler and depth_source_metadata |
+| `cargo test --locked -p finthesis-fixtures` and `cargo run --locked --offline -q -p finthesis-fixtures -- replay "$run"` | 12 passed and all 365 attempts replayed with byte-identical audits |
+| `cargo build --locked -p finthesis-live -p finthesis-sdk --no-default-features`, `cargo tree --locked -e normal,build` per selection, external consumers | Default Live and SDK dependency-free. No tooling or legacy in production. 448 lock entries, no new dependencies |
+| `cargo test --locked -p finthesis-live --features "$features" --test "$target"` | Individual websocket, http, numerical, exchanges, heartbeat and subscription, combined protocols and depth with numerical. Separate declaration consumers passed |
 | `python -m pytest -c forge/pyproject.toml -q workshop/registry workshop/conformance/test_evidence.py` | 14 passed |
 | `python -m pytest` for Forge CLI database and doctor, database environment and migrations, guarded workflow concurrent registration and Live startup | 60 + 1 + 1 passed |
-| `cargo fmt --all -- --check`, `cargo clippy --locked --no-deps --workspace --exclude marketforge-engine --all-targets --all-features -- -D warnings`, strict Rustdoc with no dependencies | Passed for selected scope. Initial dependency-inclusive lint exposed 15 existing Engine diagnostics. Historical Engine was regression-tested separately |
+| `cargo fmt --all -- --check`, `cargo clippy --locked --no-deps --workspace --exclude finthesis-engine --all-targets --all-features -- -D warnings`, strict Rustdoc with no dependencies | Passed for selected scope. Initial dependency-inclusive lint exposed 15 existing Engine diagnostics. Historical Engine was regression-tested separately |
 | `ruff format --check`, `ruff check`, `pyright --project forge` | All 12 changed Python files passed |
 | `zensical build --strict`, `python docs/check_links.py`, Workshop link checks | 158 HTML pages and 48 internal links checked |
 

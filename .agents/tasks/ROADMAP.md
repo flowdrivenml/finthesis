@@ -1,4 +1,4 @@
-# MarketForge — Implementation Roadmap
+# FinThesis — Implementation Roadmap
 
 ## 1. Objective
 
@@ -292,7 +292,7 @@ Follow the [deployment plan](../design/deployment/remote-deployment-implementati
 
 | ID | Task | Dependencies |
 |---|---|---|
-| L01 | Target profiles, read-only SSH probe and `mf deploy <target> <instance> --plan` | Forge CLI |
+| L01 | Target profiles, read-only SSH probe and `ft deploy <target> <instance> --plan` | Forge CLI |
 | L02 | Repeatable enrollment, workstation packaging, verified SSH staging and immutable releases | L01 |
 | L03 | Real systemd readiness, idempotent activation, interruption recovery and rollback on one VM | L02 |
 | L04 | Require generated instances to signal runtime readiness after required connectivity and initialization. Validate that signal within the activation deadline before accepting deployment. Verify rollback and independent Live and collector lifecycles | L03, C06, E04 for collector, F05 for bootstrap-enabled Live |

@@ -9,7 +9,7 @@ from forge.historical.archives.sources.exchanges import ExchangeSource
 from forge.historical.archives.storage.acquire import root_key
 from forge.historical.archives.storage.files import contained, disk, fingerprint
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 async def plan(
@@ -21,7 +21,7 @@ async def plan(
     limit: int = 100,
 ) -> dict[str, object]:
     if not 1 <= limit <= 10000:
-        raise MarketForgeError("Plan limit must be 1..10000.")
+        raise FinThesisError("Plan limit must be 1..10000.")
     requests: list[dict[str, object]] = []
     archives: list[dict[str, object]] = []
     for index, request in enumerate(config.requests):

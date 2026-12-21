@@ -62,14 +62,14 @@ from forge.shared.database.connection import (
     require_registry,
     selected_registry_id,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation, new_attempt_id, new_run_id, parse_run_id
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.acquisition import AcquisitionDisplay
 from forge.startup.context import ApplicationContext
 
 
-class Blocked(MarketForgeError):
+class Blocked(FinThesisError):
     """The run cannot continue without resolving an explicit prerequisite."""
 
 
@@ -133,7 +133,7 @@ def retained_recipe_metadata(paths: ProjectPaths, report: dict[str, Any]) -> dic
     try:
         artifacts = artifacts_for(paths, report["run_id"])
         return read(retained(artifacts.resolved_plan, report["resolved_sha256"])).get("recipe", {})
-    except (MarketForgeError, OSError, KeyError):
+    except (FinThesisError, OSError, KeyError):
         return {}
 
 
@@ -152,7 +152,7 @@ async def execution_index(paths: ProjectPaths, result: dict[str, Any]) -> str:
             pinned_registry(result["registry_id"]),
         ):
             record = await show_index(paths, result["run_id"])
-    except (MarketForgeError, OSError):
+    except (FinThesisError, OSError):
         return "Registry unavailable"
     if record is None:
         return "Run absent from the selected index"
@@ -521,9 +521,9 @@ class PipelineRun:
                 "pending",
             }:
                 raise Blocked(message)
-            raise MarketForgeError(message)
+            raise FinThesisError(message)
         if not recovered and result.get("verification") != "verified":
-            raise MarketForgeError("Required publication verification is incomplete.")
+            raise FinThesisError("Required publication verification is incomplete.")
         files = RegisteredFiles.from_receipt(result)
         previous = stage.get("primary_file_ids")
         if previous is not None and previous != list(files.ids):
@@ -917,7 +917,7 @@ class PipelineRun:
             if outcome["state"] == "interrupted":
                 raise asyncio.CancelledError
             if outcome["state"] == "failed":
-                raise MarketForgeError(outcome["error"])
+                raise FinThesisError(outcome["error"])
             if self.stage("acquire")["state"] != "complete":
                 raise Blocked("The acquisition worker did not retain a complete stage checkpoint.")
         return await self.acquire()
@@ -1095,7 +1095,7 @@ class PipelineRun:
             self.end_error("interrupted" if self.interrupting else "failed", str(error))
         except (Blocked, ArchiveSelectionError, DatabaseError) as error:
             self.end_error("blocked", str(error))
-        except (MarketForgeError, OSError, ValueError, KeyError, TypeError) as error:
+        except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
             self.end_error("failed", str(error))
         self.interrupting = False
         self.report["finished_at"] = now()

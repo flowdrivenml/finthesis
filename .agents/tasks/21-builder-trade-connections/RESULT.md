@@ -94,11 +94,11 @@ The pytest prefix was `python -m pytest -c forge/pyproject.toml -q`.
 | Baseline `workshop/builder/test_plan.py -m 'not database'` | 0 | 14 passed, 2 deselected |
 | `-s workshop/builder -m 'not database'` | 0 | 89 passed, 2 database cases deselected. Includes trade, depth, timing, cache and all 13 release cases. |
 | `scripts/engine/testing/test_live_startup.py` | 0 | 1 passed |
-| `cargo test --frozen -p marketforge-live --features live-trades --test live_trades` | 0 | 28 passed, 2 ignored. Pytest selected each ignored test explicitly with its executable. |
-| `cargo check --frozen -p marketforge-declarations --all-features --example registry` | 0 | Typed exporter |
-| `cargo check --frozen -p marketforge-live --no-default-features` | 0 | Disabled features |
-| `cargo tree --frozen -p marketforge-live --features <selection> -e normal,build,features` then `cmp` | 0 | Default, live-trades and live-depth each matched the baseline byte for byte |
-| `cargo fmt --all -- --check` and `cargo clippy --frozen -p marketforge-live --features live-trades --test live_trades --bin marketforge-live --no-deps -- -D warnings` | 0 | Both passed |
+| `cargo test --frozen -p finthesis-live --features live-trades --test live_trades` | 0 | 28 passed, 2 ignored. Pytest selected each ignored test explicitly with its executable. |
+| `cargo check --frozen -p finthesis-declarations --all-features --example registry` | 0 | Typed exporter |
+| `cargo check --frozen -p finthesis-live --no-default-features` | 0 | Disabled features |
+| `cargo tree --frozen -p finthesis-live --features <selection> -e normal,build,features` then `cmp` | 0 | Default, live-trades and live-depth each matched the baseline byte for byte |
+| `cargo fmt --all -- --check` and `cargo clippy --frozen -p finthesis-live --features live-trades --test live_trades --bin finthesis-live --no-deps -- -D warnings` | 0 | Both passed |
 | `ruff format --check` and `ruff check` with `--config forge/pyproject.toml`, strict `pyright -p forge/pyproject.toml --pythonpath "$PWD/forge/.venv/bin/python"` | 0 | Six changed Python files. Zero errors, warnings or information diagnostics. |
 | Final `-s workshop/builder/test_artifact.py::test_dedicated_release workshop/builder/test_dedicated.py` | 0 | 8 passed. All five paired records identical to the full run. |
 

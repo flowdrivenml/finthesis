@@ -1,6 +1,6 @@
 # L2 order books
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/books/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/books/README.md) for the original source links and commands.
 
 Select a concrete storage type at composition time. All three implement the
 [D01 SDK capabilities](../../sdk/src/depth.rs) over borrowed or owned
@@ -76,8 +76,8 @@ row count. BTree nodes grow dynamically subject to available memory.
 Run the following from the repository root.
 
 ```sh
-cargo test --locked -p marketforge-books
-cargo tree --locked -p marketforge-books -e normal,build
+cargo test --locked -p finthesis-books
+cargo tree --locked -p finthesis-books -e normal,build
 ```
 
 [Shared contract verification](../../conformance/README.md) and

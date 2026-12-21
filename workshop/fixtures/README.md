@@ -1,6 +1,6 @@
 # Public fixture acquisition
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/README.md) for the original source links and commands.
 
 The development runner uses the same catalog, HTTP and WebSocket transports,
 subscription plans and liveness policies as the Live checks. No financial
@@ -13,9 +13,9 @@ describes retained bytes, missing data and generated transport responses.
 Run at the repository root. Listing, replay and tests are offline.
 
 ```sh
-cargo run --locked -p marketforge-fixtures -- list
-cargo test --locked -p marketforge-fixtures
-cargo run --locked -p marketforge-fixtures -- replay "$run" > "$audit"
+cargo run --locked -p finthesis-fixtures -- list
+cargo test --locked -p finthesis-fixtures
+cargo run --locked -p finthesis-fixtures -- replay "$run" > "$audit"
 ```
 
 For explicitly authorized public acquisition only, first check access,
@@ -24,9 +24,9 @@ available disk space. Use a clean checkout and a new directory outside
 the checkout under an existing parent. Choose one command per run.
 
 ```sh
-cargo run --locked -p marketforge-fixtures -- trades "$run"
-cargo run --locked -p marketforge-fixtures -- all "$run"
-cargo run --locked -p marketforge-fixtures -- select "$run" Bitget-Inverse-instruments-all-get
+cargo run --locked -p finthesis-fixtures -- trades "$run"
+cargo run --locked -p finthesis-fixtures -- all "$run"
+cargo run --locked -p finthesis-fixtures -- select "$run" Bitget-Inverse-instruments-all-get
 ```
 
 `trades` covers eligible binary trades, JSON alternatives and recent and

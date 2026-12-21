@@ -10,7 +10,7 @@ from forge.historical.metadata.policy import NAMESPACE, POLICY_VERSION, select_e
 from forge.historical.metadata.service import covers
 from forge.historical.profiles.service import catalogue, discover, discover_at, validate_catalogue
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -70,20 +70,20 @@ async def specification(
     try:
         chosen = select_evidence(accepted)
     except ValueError as error:
-        raise MarketForgeError(str(error)) from error
+        raise FinThesisError(str(error)) from error
     if chosen is None:
         if declared_only:
             suffix = f" with fingerprint {required_fingerprint}" if required_fingerprint else ""
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"No applicable explicit historical specification for {key}{suffix}. "
-                "Register evidence covering the full archive interval with mf catalog specs add."
+                "Register evidence covering the full archive interval with ft catalog specs add."
             )
-        raise MarketForgeError(
-            f"No applicable immutable specification for {key}; run mf init --testing to enrich retained catalogue evidence, or declare missing historical evidence. Current values require explicit inference provenance."
+        raise FinThesisError(
+            f"No applicable immutable specification for {key}; run ft init --testing to enrich retained catalogue evidence, or declare missing historical evidence. Current values require explicit inference provenance."
         )
     missing = valid_spec(chosen["definition"])
     if missing:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Historical specification for {key} lacks valid fields: {', '.join(missing)}."
         )
     return (
@@ -98,7 +98,7 @@ async def specification(
     )
 
 
-class FamilyResolutionError(MarketForgeError):
+class FamilyResolutionError(FinThesisError):
     def __init__(self, message: str, population: dict[str, Any]) -> None:
         super().__init__(message)
         self.population = population
@@ -120,8 +120,8 @@ async def family(
         )
         cache = await cursor.fetchone()
     if cache is None:
-        raise MarketForgeError(
-            "Historical family archive identities unresolved; run mf init --testing. Current catalogue membership alone does not establish historical completeness."
+        raise FinThesisError(
+            "Historical family archive identities unresolved; run ft init --testing. Current catalogue membership alone does not establish historical completeness."
         )
     fingerprints = await profile_fingerprints(paths, profile_root, executable)
     profile_id = ".".join(
@@ -133,8 +133,8 @@ async def family(
         )
     )
     if fingerprints.get(profile_id) != cache["profile_fingerprint"]:
-        raise MarketForgeError(
-            "Family profile interpretation changed; rerun mf init --testing for identity discovery."
+        raise FinThesisError(
+            "Family profile interpretation changed; rerun ft init --testing for identity discovery."
         )
     async with c.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
@@ -164,16 +164,14 @@ async def family(
         key = "/".join((row["exchange"], row["instrument_type"], row["market_category"], symbol))
         try:
             if key not in membership:
-                raise MarketForgeError(
-                    f"Missing persisted canonical membership evidence for {key}."
-                )
+                raise FinThesisError(f"Missing persisted canonical membership evidence for {key}.")
             canonical, spec, provenance = await specification(c, key, row)
             supported += 1
             if len(member_locations[symbol]) > 1:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Explicit family scope supports only one archive member per instrument."
                 )
-        except MarketForgeError as error:
+        except FinThesisError as error:
             unresolved[symbol] = str(error)
             continue
         instruments.append(

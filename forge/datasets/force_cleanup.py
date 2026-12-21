@@ -7,6 +7,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 from forge.datasets import canonical, deduplication, legacy_storage, publication_cleanup
+from forge.shared import compatibility
 from forge.shared.database.connection import (
     database_connection,
     database_dsn,
@@ -16,7 +17,7 @@ from forge.shared.database.connection import (
     registry_id,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths
 from forge.storage.cleanup_plans import write_document
@@ -24,7 +25,7 @@ from forge.storage.cleanup_plans import write_document
 
 def require_testing() -> None:
     if not is_testing():
-        raise MarketForgeError("Force deduplication requires the verified testing registry.")
+        raise FinThesisError("Force deduplication requires the verified testing registry.")
 
 
 async def dependency_graph(connection: AsyncConnection[TupleRow], source: int) -> dict[str, Any]:
@@ -361,7 +362,7 @@ async def review_target(
                 }
                 if overlaps:
                     blockers.append(f"Other registry references {overlaps[0]}.")
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 plan["ownership"] = {"state": "unavailable"}
                 blockers.append(str(error))
     if plan["ownership"]["state"] != "verified_disjoint":
@@ -373,7 +374,7 @@ async def review_target(
             legacy_storage.managed_storage, paths, target, report["registry_id"]
         )
         plan["managed_storage"] = str(storage)
-    except MarketForgeError as error:
+    except FinThesisError as error:
         blockers.append(str(error))
         storage = None
     artifacts = await asyncio.to_thread(
@@ -398,7 +399,7 @@ async def review_target(
                 )
             else:
                 plan["review"] = physical
-        except (MarketForgeError, OSError, ValueError) as error:
+        except (FinThesisError, OSError, ValueError) as error:
             blockers.append(str(error))
     if risk_review:
         blockers.append("Unanchored legacy production paths require explicit risk acknowledgement.")
@@ -424,7 +425,7 @@ async def preview(paths: ProjectPaths, operation: str) -> dict[str, Any]:
         report["foreign_ownership_evidence"] = await legacy_storage.production_catalogue(paths)
     async with database_connection(database_dsn(paths.root)) as connection:
         if await registry_id(connection) != report["registry_id"]:
-            raise MarketForgeError("Testing registry changed during planning.")
+            raise FinThesisError("Testing registry changed during planning.")
         active = await connection.execute(
             "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
         )
@@ -455,13 +456,13 @@ async def apply(
         or reviewed.get("mode") != "preview"
         or reviewed.get("plan_digest") != deduplication.report_digest(reviewed)
     ):
-        raise MarketForgeError("Apply requires a force preview for the same operation.")
+        raise FinThesisError("Apply requires a force preview for the same operation.")
     report = await preview(paths, operation)
     if (report["registry_id"], report["other_registry_id"]) != (
         reviewed["registry_id"],
         reviewed["other_registry_id"],
     ):
-        raise MarketForgeError("Registry identity changed since the reviewed force preview.")
+        raise FinThesisError("Registry identity changed since the reviewed force preview.")
     cleanup_id = uuid4()
     output = paths.runs_dir / f"deduplicate-{cleanup_id.hex}" / "cleanup-report.json"
     plan_digest = reviewed["plan_digest"]
@@ -510,7 +511,7 @@ async def apply(
                         or bool(force_plan.get("legacy_ownership", {}).get("risk_acknowledged"))
                         != risk
                     ):
-                        raise MarketForgeError(
+                        raise FinThesisError(
                             "Resume requires the original reviewed storage and risk decision."
                         )
                 else:
@@ -523,7 +524,7 @@ async def apply(
                             and prior["evidence"].get("force_plan", {}).get("digest") == plan_digest
                         ):
                             continue
-                        raise MarketForgeError("Reviewed target is no longer available.")
+                        raise FinThesisError("Reviewed target is no longer available.")
                     current_group, current_target = current
                     target = next(
                         item for item in group["candidates"] if item["publication_id"] == identity
@@ -551,7 +552,7 @@ async def apply(
                             for key in pins
                         )
                     ):
-                        raise MarketForgeError(
+                        raise FinThesisError(
                             "Publication equivalence or fingerprints changed since preview."
                         )
                     force_plan = {
@@ -579,14 +580,14 @@ async def apply(
                     deduplication.verify_candidate, paths, report["registry_id"], canonical
                 )
                 if verified["manifest_sha256"] != canonical["manifest_sha256"]:
-                    raise MarketForgeError("Canonical publication changed after review.")
+                    raise FinThesisError("Canonical publication changed after review.")
                 storage = await asyncio.to_thread(
                     legacy_storage.managed_storage, paths, target, report["registry_id"]
                 )
                 if str(storage) != force_plan["managed_storage"]:
-                    raise MarketForgeError("Managed storage root changed after review.")
+                    raise FinThesisError("Managed storage root changed after review.")
                 lock = (
-                    acquire_file_lock(storage / ".marketforge.lock")
+                    acquire_file_lock(compatibility.existing_name(storage / ".finthesis.lock"))
                     if storage != paths.data_root
                     else nullcontext()
                 )
@@ -606,7 +607,7 @@ async def apply(
                 )
                 report["primary_files_removed"] += len(target["files"])
                 report["publication_directories_removed"] += 1
-            except (MarketForgeError, OSError, ValueError, KeyError, TypeError) as error:
+            except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
                 report["blocked_actions"].append({"publication_id": identity, "reason": str(error)})
     async with database_connection(database_dsn(paths.root)) as connection:
         cursor = await connection.execute(

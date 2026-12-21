@@ -10,7 +10,7 @@ from forge.historical.archives.storage.files import disk
 from forge.lab import Research, projects
 from forge.lab.optimization import Selection
 from forge.lab.tracking import registry
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.presentation.redaction import redact_fields
 from forge.tui import lab
@@ -49,7 +49,7 @@ async def choose(app: "ForgeApp") -> None:
         count = "1 project" if len(available) == 1 else f"{len(available)} projects"
         if len(available) != len(page.rows):
             count += " · issues in Lab"
-    except (MarketForgeError, OSError):
+    except (FinThesisError, OSError):
         count, available = "Project inventory unavailable", []
     if not current():
         return
@@ -94,7 +94,7 @@ async def choose(app: "ForgeApp") -> None:
         if selected in entries:
             try:
                 project = await disk(lab.current, context.paths, entries[selected])
-            except (MarketForgeError, OSError):
+            except (FinThesisError, OSError):
                 if current():
                     app.notify("Project changed. Open Run sources again.", severity="warning")
                 return
@@ -168,7 +168,7 @@ def trial_links(
         failed = False
         try:
             text = await disk(_trial, context.paths, item.project, payload)
-        except (OSError, ValueError, MarketForgeError):
+        except (OSError, ValueError, FinThesisError):
             text = "Cannot match the registered trial to this project and local study."
             failed = True
         if current():

@@ -26,7 +26,7 @@ from forge.orchestration.inspection import read_report, run_root
 from forge.shared.config.loader import configuration_errors
 from forge.shared.config.models import AppSettings
 from forge.shared.documentation import SITE_URL
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
 from forge.tui.controller import document
@@ -93,12 +93,12 @@ def retained_pipeline_settings(
     directory = run_root(root, run_id)
     report = read_report(root, run_id)
     if report.get("kind") != "historical_pipeline":
-        raise MarketForgeError("Select a retained historical pipeline run.")
+        raise FinThesisError("Select a retained historical pipeline run.")
     environment = "testing" if context.testing else "production"
     if report.get("environment") != environment:
-        raise MarketForgeError(f"The run is outside the selected {environment} environment.")
+        raise FinThesisError(f"The run is outside the selected {environment} environment.")
     if report.get("registry_id") and report["registry_id"] != registry:
-        raise MarketForgeError("The run is bound to a different or unverified registry.")
+        raise FinThesisError("The run is bound to a different or unverified registry.")
     files = document(report.get("settings_files"))
     effective = document(document(report.get("runtime")).get("effective"))
     result: dict[str, object] = {}
@@ -108,9 +108,7 @@ def retained_pipeline_settings(
             continue
         pinned = read_snapshot(path, limit=1024 * 1024)
         if digest != hashlib.sha256(pinned.data).hexdigest():
-            raise MarketForgeError(
-                f"Retained {stage} runtime fingerprint does not match the report."
-            )
+            raise FinThesisError(f"Retained {stage} runtime fingerprint does not match the report.")
         result[stage] = {
             "Path": str(path),
             "SHA-256": digest,
@@ -118,7 +116,7 @@ def retained_pipeline_settings(
             "Recorded effective values": effective.get(stage),
         }
     if not result:
-        raise MarketForgeError("No fingerprinted runtime snapshots are available for this run.")
+        raise FinThesisError("No fingerprinted runtime snapshots are available for this run.")
     return {"Run": run_id, "Environment": environment, "Runtime snapshots": result}
 
 
@@ -142,7 +140,7 @@ class ConfigurationDraft:
             self.path = self.pipeline.path
             try:
                 self.original = self.pipeline.snapshot()
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 self.source_error = str(error)
                 self.original = None
         elif component == "application":
@@ -159,7 +157,7 @@ class ConfigurationDraft:
             self.path = self.runtime.path
             try:
                 self.original = self.runtime.snapshot()
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 self.source_error = str(error)
                 self.original = None
         self.initial = self.original.data if self.original else b""
@@ -211,9 +209,9 @@ class ConfigurationDraft:
             try:
                 configured = parse_document(self.candidate)
                 if self.source_error:
-                    raise MarketForgeError(self.source_error)
+                    raise FinThesisError(self.source_error)
                 effective = self.runtime.validate(self.candidate)
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 self.status = str(error)
             self.fields = [
                 self.runtime.describe(field, configured, effective) for field in schema["fields"]
@@ -226,7 +224,7 @@ class ConfigurationDraft:
             for stage, service in self.pipeline.stages.items():
                 try:
                     schema = service.schema()
-                except MarketForgeError as error:
+                except FinThesisError as error:
                     versions[stage] = str(error)
                 else:
                     schemas[stage] = schema
@@ -234,14 +232,14 @@ class ConfigurationDraft:
             self.schema_version = versions
             try:
                 if self.source_error:
-                    raise MarketForgeError(self.source_error)
+                    raise FinThesisError(self.source_error)
                 effective, _ = self.pipeline.effective(self.candidate)
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 self.status = str(error)
                 effective = {}
             try:
                 configured = parse_document(self.candidate)
-            except MarketForgeError:
+            except FinThesisError:
                 configured = {}
             self.fields = []
             for stage, schema in schemas.items():
@@ -249,7 +247,7 @@ class ConfigurationDraft:
                 base = None
                 try:
                     base = service.validate(service.snapshot().data)
-                except MarketForgeError:
+                except FinThesisError:
                     pass
                 for field in schema["fields"]:
                     if not field["mutable"]:
@@ -289,7 +287,7 @@ class ConfigurationDraft:
             try:
                 configured = parse_document(self.candidate)
                 settings = validate_application(self.candidate, self.path)
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 self.status = str(error)
                 settings = self.context.settings
             else:
@@ -364,9 +362,9 @@ class ConfigurationDraft:
     def patch(self, field: dict[str, Any], raw: str | None) -> None:
         path = field["path"]
         if self.source_error:
-            raise MarketForgeError(self.source_error)
+            raise FinThesisError(self.source_error)
         if not editable(field):
-            raise MarketForgeError(f"{path} is read-only.")
+            raise FinThesisError(f"{path} is read-only.")
         if self.runtime:
             self.candidate = self.runtime.patch(self.candidate, path, raw)
         elif self.pipeline:
@@ -396,13 +394,13 @@ class ConfigurationDraft:
                 and os_path.samestat(current.directory, original.directory)
             )
         if not unchanged:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "The configuration changed during editing. The editor draft was kept."
             )
 
     def preview(self) -> Change | PipelineChange | ApplicationChange:
         if self.source_error:
-            raise MarketForgeError(self.source_error)
+            raise FinThesisError(self.source_error)
         if self.runtime and self.original:
             return self.runtime.propose(self.original, self.candidate)
         if self.pipeline and self.original:
@@ -417,7 +415,7 @@ class ConfigurationDraft:
         new = parse_document(self.candidate)
         for version in (old.get("version", 1), new.get("version", 1)):
             if version != before.version:
-                raise MarketForgeError("Application schema identity is immutable.")
+                raise FinThesisError("Application schema identity is immutable.")
         return ApplicationChange(
             self.candidate,
             [
@@ -441,7 +439,7 @@ class ConfigurationDraft:
         self, change: Change | PipelineChange | ApplicationChange, *, acknowledged: bool
     ) -> None:
         if change.candidate != self.candidate:
-            raise MarketForgeError("Draft changed after validation. Review it again.")
+            raise FinThesisError("Draft changed after validation. Review it again.")
         if isinstance(change, Change) and self.runtime:
             self.runtime.apply(change, acknowledge_risk=acknowledged)
         elif isinstance(change, PipelineChange) and self.pipeline:
@@ -455,4 +453,4 @@ class ConfigurationDraft:
             else:
                 create_entry(self.path, change.candidate)
         else:
-            raise MarketForgeError("Wrong configuration preview.")
+            raise FinThesisError("Wrong configuration preview.")

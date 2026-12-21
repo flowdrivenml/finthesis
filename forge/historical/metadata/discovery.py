@@ -8,7 +8,7 @@ from forge.historical.archives.storage.files import contained
 from forge.historical.engine.managed import checksum, resolve, supervised
 from forge.historical.metadata.policy import NAMESPACE
 from forge.historical.normalization.service import write_job
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -28,7 +28,7 @@ def discover(
         or before.st_size > 256 * 1024 * 1024
         or checksum(path) != row["sha256"]
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Family identity discovery requires an unchanged verified managed copy <=256 MiB."
         )
     family = {
@@ -94,24 +94,22 @@ def discover(
         timeout=180,
     )
     if result.returncode:
-        raise MarketForgeError("Rust family identity resolution failed: " + result.stdout[-6000:])
+        raise FinThesisError("Rust family identity resolution failed: " + result.stdout[-6000:])
     resolved = json.loads(result.stdout)
     if (
         resolved.get("kind") != "normalization_resolution"
         or resolved.get("normalization_executed") is not False
     ):
-        raise MarketForgeError(
-            "Installed engine lacks the nonprocessing family resolution contract."
-        )
+        raise FinThesisError("Installed engine lacks the nonprocessing family resolution contract.")
     after = path.stat()
     if any(
         getattr(after, field) != getattr(before, field)
         for field in ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
     ):
-        raise MarketForgeError("Managed copy changed during identity discovery.")
+        raise FinThesisError("Managed copy changed during identity discovery.")
     symbols = sorted({item["symbol"] for item in resolved["instruments"]})
     if not symbols:
-        raise MarketForgeError("Archive has no resolved members of its declared family.")
+        raise FinThesisError("Archive has no resolved members of its declared family.")
     return {
         "symbols": symbols,
         "members": resolved["members"],

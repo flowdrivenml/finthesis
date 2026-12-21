@@ -32,7 +32,7 @@ class EditorSession:
         if self.draft is not None:
             return self.draft
         original = self.target.read_bytes() if self.original is None else self.original
-        directory = Path(mkdtemp(prefix="marketforge-edit-"))
+        directory = Path(mkdtemp(prefix="finthesis-edit-"))
         draft = directory / self.target.name
         try:
             (directory / ".session.json").write_text(

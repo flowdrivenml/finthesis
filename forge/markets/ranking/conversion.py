@@ -320,7 +320,7 @@ class ConversionResolver:
                 )
             )
             raise ConversionUnavailable(
-                f"{reason} for {unit} -> {target}; refresh stored spot statistics with marketforge markets refresh --market spot {database_flag()}"
+                f"{reason} for {unit} -> {target}; refresh stored spot statistics with finthesis markets refresh --market spot {database_flag()}"
             )
         ratio = Fraction(1)
         for edge in selected:

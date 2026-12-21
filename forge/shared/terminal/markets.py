@@ -69,19 +69,19 @@ def freshness(row: dict[str, object]) -> str:
 def state(value: object) -> Text:
     text = str(value)
     style = (
-        "mf.success"
+        "ft.success"
         if text in {"Fresh", "complete", "valid", "active"}
-        else "mf.failure"
+        else "ft.failure"
         if text in {"failed", "cancelled"}
-        else "mf.secondary"
+        else "ft.secondary"
         if text in {"Not collected", "—"}
-        else "mf.warning"
+        else "ft.warning"
     )
     return Text(text, style=style)
 
 
 def table(*columns: str) -> Table:
-    t = Table(box=None, padding=(0, 1), header_style="mf.heading", expand=False)
+    t = Table(box=None, padding=(0, 1), header_style="ft.heading", expand=False)
     for column in columns:
         t.add_column(column, overflow="fold")
     return t
@@ -99,10 +99,10 @@ def render_market_result(
     time_field: str | None = None,
 ) -> None:
     console.print(
-        Text("Markets · " + action + (" · " + filters if filters else ""), style="mf.heading")
+        Text("Markets · " + action + (" · " + filters if filters else ""), style="ft.heading")
     )
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     if action in {"sync", "refresh"}:
         sources = [obj(v) for v in array(value["sources"])]
         label = "Metadata records" if action == "sync" else "Observations"
@@ -129,20 +129,20 @@ def render_market_result(
             console.print(
                 Text(
                     "Empty successful scopes had no matching current instruments; retained historical records remain unchanged.",
-                    style="mf.secondary",
+                    style="ft.secondary",
                 )
             )
         for r in sources:
             if r.get("error"):
                 console.print(
-                    Text(f"{r['exchange']}.{r['market']}: {r['error']}", style="mf.failure")
+                    Text(f"{r['exchange']}.{r['market']}: {r['error']}", style="ft.failure")
                 )
         return
     rows = [obj(v) for v in array(value["instruments"])]
     if action == "show" and rows:
         r = rows[0]
         interpretation = obj(r.get("interpretation") or {})
-        console.print(Text(str(r["reference"]), style="mf.identifier"))
+        console.print(Text(str(r["reference"]), style="ft.identifier"))
         groups: list[tuple[str, list[tuple[str, object]]]] = [
             (
                 "Identity and trading status",
@@ -261,14 +261,14 @@ def render_market_result(
             ),
         ]
         for heading, fields in groups:
-            console.print(Text(heading, style="mf.heading"))
+            console.print(Text(heading, style="ft.heading"))
             t = table("Field", "Value")
             for label, item in fields:
                 t.add_row(
                     label,
                     state(item)
                     if label == "Freshness"
-                    else Text("—", style="mf.secondary")
+                    else Text("—", style="ft.secondary")
                     if item is None or item == "—"
                     else str(item),
                 )
@@ -281,7 +281,7 @@ def render_market_result(
     }.get(time_field or "", "")
     if not rows:
         console.print(
-            f"No stored instruments match. Run marketforge markets sync {database_flag()} to collect metadata."
+            f"No stored instruments match. Run finthesis markets sync {database_flag()} to collect metadata."
         )
     else:
         narrow = console.width < 90
@@ -301,7 +301,7 @@ def render_market_result(
         )
         t = table(*columns)
         for r in rows:
-            identity = Text(str(r.get("symbol", r["reference"])), style="mf.identifier")
+            identity = Text(str(r.get("symbol", r["reference"])), style="ft.identifier")
             kind = f"{r.get('instrument_type', '—')}/{r.get('market_category', '—')}"
             price = amount(r.get("last_price"), r.get("quote_asset"))
             turnover = amount(
@@ -313,23 +313,23 @@ def render_market_result(
                 secondary = str(r.get("instrument_type", "—")) if market_filtered else kind
                 if not exchange_filtered:
                     secondary = str(r.get("exchange", "")) + " " + secondary
-                identity.append("\n" + secondary, style="mf.secondary")
+                identity.append("\n" + secondary, style="ft.secondary")
                 t.add_row(
                     identity,
                     Text.assemble(
                         "Price ",
                         Text(
                             price,
-                            style="mf.secondary" if r.get("last_price") is None else "mf.body",
+                            style="ft.secondary" if r.get("last_price") is None else "ft.body",
                         ),
                         "\n24h ",
                         Text(
                             turnover,
-                            style="mf.secondary"
+                            style="ft.secondary"
                             if r.get("turnover_24h") is None
-                            else "mf.warning"
+                            else "ft.warning"
                             if r.get("turnover_estimated")
-                            else "mf.body",
+                            else "ft.body",
                         ),
                         "\n",
                         state(freshness(r)),
@@ -344,14 +344,14 @@ def render_market_result(
                     identity,
                     *([] if exchange_filtered else [str(r.get("exchange", "—"))]),
                     str(r.get("instrument_type", "—")) if market_filtered else kind,
-                    Text(price, style="mf.secondary" if r.get("last_price") is None else "mf.body"),
+                    Text(price, style="ft.secondary" if r.get("last_price") is None else "ft.body"),
                     Text(
                         turnover,
-                        style="mf.secondary"
+                        style="ft.secondary"
                         if r.get("turnover_24h") is None
-                        else "mf.warning"
+                        else "ft.warning"
                         if r.get("turnover_estimated")
-                        else "mf.body",
+                        else "ft.body",
                     ),
                     state(freshness(r)),
                     *([timestamp(r.get(time_field))] if time_field else []),
@@ -369,7 +369,7 @@ def render_market_result(
     console.print(
         Text(
             "Native denominations are separate comparison groups; est. denotes estimated turnover. Freshness threshold: 1 hour.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
     )
 
@@ -385,14 +385,14 @@ def render_ranking_result(
     ordering: str = "",
     show_observed: bool = False,
 ) -> None:
-    console.print(Text("Markets · ranking " + action, style="mf.heading"))
+    console.print(Text("Markets · ranking " + action, style="ft.heading"))
     if ordering:
         volume = (
             action == "show"
             and obj(obj(value["snapshot"]).get("comparison_basis") or {}).get("metric") == "volume"
         )
         console.print(
-            Text(ordering + (" within each base asset" if volume else ""), style="mf.secondary")
+            Text(ordering + (" within each base asset" if volume else ""), style="ft.secondary")
         )
     if action == "new":
         console.print("Created policy: " + str(value["configuration"]))
@@ -403,14 +403,14 @@ def render_ranking_result(
             console.print(
                 Text(
                     "Valid policy · volume · base-asset quantities grouped by base asset",
-                    style="mf.success",
+                    style="ft.success",
                 )
             )
             return
         console.print(
             Text(
                 f"Valid policy · {policy['metric']} · comparison {policy['comparison_currency']}",
-                style="mf.success",
+                style="ft.success",
             )
         )
         cfg = obj(policy.get("conversion", {}))
@@ -429,21 +429,21 @@ def render_ranking_result(
                     + ", ".join(str(v) for v in array(cfg["equivalent_currencies"]))
                     + " == "
                     + str(policy["comparison_currency"]),
-                    style="mf.warning",
+                    style="ft.warning",
                 )
             )
         return
     if action == "build":
-        console.print(Text("Created snapshot " + str(value["snapshot_id"]), style="mf.success"))
+        console.print(Text("Created snapshot " + str(value["snapshot_id"]), style="ft.success"))
         console.print(
-            f"Inspect: marketforge markets rank show {value['snapshot_id']} {database_flag()}"
+            f"Inspect: finthesis markets rank show {value['snapshot_id']} {database_flag()}"
         )
         return
     if action == "list":
         rows = [obj(r) for r in array(value["rankings"])]
         if not rows:
             console.print(
-                f"No published rankings. Build one with: marketforge markets rank build NAME {database_flag()}"
+                f"No published rankings. Build one with: finthesis markets rank build NAME {database_flag()}"
             )
             return
         narrow = console.width < 110
@@ -470,13 +470,13 @@ def render_ranking_result(
                 str(r["comparison_currency"]),
                 f"{included} / {total - included}",
                 state("partial" if r["partial_universe"] else "complete"),
-                *([] if narrow else [Text(str(r["id"]), style="mf.identifier")]),
+                *([] if narrow else [Text(str(r["id"]), style="ft.identifier")]),
             )
         console.print(t)
         if narrow:
-            console.print(Text("Snapshot IDs (table order):", style="mf.secondary"))
+            console.print(Text("Snapshot IDs (table order):", style="ft.secondary"))
             for row in rows:
-                console.print(Text(str(row["id"]), style="mf.identifier"), soft_wrap=True)
+                console.print(Text(str(row["id"]), style="ft.identifier"), soft_wrap=True)
         console.print(
             f"Displayed {len(rows)} snapshots"
             + (" · more exist; increase --limit." if value.get("truncated") else ".")
@@ -494,14 +494,14 @@ def render_ranking_result(
         console.print(
             Text(
                 "Some older entries use current catalogue metadata for symbol/assets; JSON metadata_sources identifies each field.",
-                style="mf.warning",
+                style="ft.warning",
             )
         )
     elif sources:
         console.print(
             Text(
                 "Symbol/assets use publication or retained observation metadata.",
-                style="mf.secondary",
+                style="ft.secondary",
             )
         )
     if policy.get("metric") == "volume":
@@ -515,7 +515,7 @@ def render_ranking_result(
         )
         return
     currency = str(header["comparison_currency"])
-    console.print(Text(f"{header['policy_name']} · {header['id']}", style="mf.identifier"))
+    console.print(Text(f"{header['policy_name']} · {header['id']}", style="ft.identifier"))
     console.print(
         f"Created {timestamp(header['created_at'])} · {policy.get('metric', 'turnover_24h')} · comparison {currency}"
     )
@@ -525,7 +525,7 @@ def render_ranking_result(
     )
     for key in ("base_asset", "quote_asset", "match"):
         if value.get(key) is not None:
-            console.print(Text(f"Filter {key}: {value[key]}", style="mf.secondary"))
+            console.print(Text(f"Filter {key}: {value[key]}", style="ft.secondary"))
     if value.get("instrument_type"):
         console.print(
             "Instrument type: "
@@ -533,7 +533,7 @@ def render_ranking_result(
             + f" · matching {len(included_rows)} ranked, {len(exclusions)} excluded · snapshot ranks preserved"
         )
     console.print(
-        Text("Current priorities, not historical backtest observations.", style="mf.secondary")
+        Text("Current priorities, not historical backtest observations.", style="ft.secondary")
     )
     console.print(
         f"Turnover: {sum(bool(r.get('turnover_estimated')) for r in included_rows)} volume-derived estimates · est. is separate from currency valuation."
@@ -544,7 +544,7 @@ def render_ranking_result(
         console.print(
             Text(
                 "Legacy snapshot: conversion evidence was not retained; no path or rate is inferred.",
-                style="mf.warning",
+                style="ft.warning",
             )
         )
     else:
@@ -555,21 +555,21 @@ def render_ranking_result(
             console.print(
                 Text(
                     "Equivalence entries use explicit policy assumptions, not observed market rates.",
-                    style="mf.warning",
+                    style="ft.warning",
                 )
             )
         if summary.get("legacy"):
             console.print(
                 Text(
                     f"Legacy {summary['legacy']}: no conversion provenance was retained.",
-                    style="mf.warning",
+                    style="ft.warning",
                 )
             )
     if header.get("algorithm_version") == "turnover24h-spotfx-rational80-v2":
         console.print(
             Text(
                 "Reference-price valuation of aggregate turnover; not execution-time FX. Inspect --conversion REFERENCE or RANK.",
-                style="mf.secondary",
+                style="ft.secondary",
             )
         )
     t = table(
@@ -585,7 +585,7 @@ def render_ranking_result(
             str(r["position"]),
             str(r.get("exchange", "—")),
             f"{r.get('instrument_type', '—')}/{r.get('market_category', '—')}",
-            Text(str(r.get("symbol", r["instrument_reference"])), style="mf.identifier"),
+            Text(str(r.get("symbol", r["instrument_reference"])), style="ft.identifier"),
             numeric(r["score"]) + (" (est.)" if r.get("turnover_estimated") else ""),
             *([timestamp(r.get("source_observed_at"))] if show_observed else []),
         )
@@ -594,7 +594,7 @@ def render_ranking_result(
         f"Displayed {len(included_rows[:limit])} of {len(included_rows)} ranked entries. Use --all for every row."
     )
     for reason, count in sorted(Counter(str(r["exclusion_reason"]) for r in exclusions).items()):
-        console.print(Text(f"{count} excluded: {reason}", style="mf.warning"))
+        console.print(Text(f"{count} excluded: {reason}", style="ft.warning"))
     if exclusions and not excluded:
         console.print("Inspect individual exclusions with --excluded [--all].")
     if excluded:
@@ -619,7 +619,7 @@ def render_ranking_result(
             raise MarketDataError("Entry not found in this pinned ranking snapshot.")
         console.print(
             Text(
-                "Conversion evidence · " + str(selected["instrument_reference"]), style="mf.heading"
+                "Conversion evidence · " + str(selected["instrument_reference"]), style="ft.heading"
             )
         )
         console.print(
@@ -655,7 +655,7 @@ def render_ranking_result(
                 + str(native.get("price_timestamp_basis", "unknown"))
             )
             if native.get("turnover_missing_reason"):
-                console.print(Text(str(native["turnover_missing_reason"]), style="mf.warning"))
+                console.print(Text(str(native["turnover_missing_reason"]), style="ft.warning"))
         console.print(
             "Source "
             + timestamp(selected.get("source_observed_at"))
@@ -676,7 +676,7 @@ def render_ranking_result(
                         selected.get("exclusion_reason")
                         or "Legacy snapshot: no retained conversion evidence; no rate is inferred."
                     ),
-                    style="mf.warning",
+                    style="ft.warning",
                 )
             )
         else:
@@ -712,7 +712,7 @@ def render_ranking_result(
                         + str(item["exchange"])
                         + " · observation "
                         + str(item["observation_id"]),
-                        style="mf.identifier",
+                        style="ft.identifier",
                     )
                 )
                 console.print(
@@ -811,7 +811,7 @@ class MarketCollectionDisplay:
     def render(self) -> RenderableType:
         s = self.snapshot
         if s is None:
-            return Text("Markets · starting collection", style="mf.heading")
+            return Text("Markets · starting collection", style="ft.heading")
         counts = Counter(scope.status for scope in s.scopes)
         active = (
             ", ".join(
@@ -825,26 +825,26 @@ class MarketCollectionDisplay:
         return Group(
             Text(
                 "Markets · " + ("metadata sync" if s.metadata else "statistics refresh"),
-                style="mf.heading",
+                style="ft.heading",
             ),
             Text(
                 f"Scopes {s.finished}/{len(s.scopes)} · successful {counts['complete']} · failed {counts['failed']} · cancelled {counts['cancelled']}"
             ),
-            Text("Active: " + active, style="mf.identifier"),
+            Text("Active: " + active, style="ft.identifier"),
             Text(
                 "Recent: "
                 + "; ".join(f"{r.exchange}.{r.market} {r.status} ({r.collected})" for r in recent)
             ),
             Text(
                 f"Elapsed {monotonic() - self.started:.0f}s · Ctrl+C to cancel",
-                style="mf.secondary",
+                style="ft.secondary",
             ),
         )
 
 
 def render_workflow_result(console: Console, title: str, value: dict[str, object]) -> None:
     """Summarize independently committed collection stages and ranking publications."""
-    console.print(Text("Markets · " + title + " · " + str(value["status"]), style="mf.heading"))
+    console.print(Text("Markets · " + title + " · " + str(value["status"]), style="ft.heading"))
     stages = [obj(stage) for stage in array(value.get("stages", []))]
     if "refresh" in value:
         stages.append({"stage": "statistics", **obj(value["refresh"])})
@@ -852,11 +852,11 @@ def render_workflow_result(console: Console, title: str, value: dict[str, object
         console.print(
             Text(
                 str(stage["stage"]) + ": " + str(stage["status"]),
-                style="mf.success" if stage["status"] == "complete" else "mf.warning",
+                style="ft.success" if stage["status"] == "complete" else "ft.warning",
             )
         )
         if stage.get("error"):
-            console.print(Text(str(stage["error"]), style="mf.failure"))
+            console.print(Text(str(stage["error"]), style="ft.failure"))
         if stage.get("stage") == "historical_metadata":
             for section in (
                 "concrete_instruments",
@@ -874,7 +874,7 @@ def render_workflow_result(console: Console, title: str, value: dict[str, object
                     Text(
                         f"  {scope['exchange']}.{scope['market']}: {scope['status']} · "
                         + str(scope.get("error", "collection did not complete")),
-                        style="mf.failure",
+                        style="ft.failure",
                     )
                 )
     for item in array(value.get("rankings", [])):
@@ -888,7 +888,7 @@ def render_workflow_result(console: Console, title: str, value: dict[str, object
         else:
             message += " · " + str(outcome.get("error", "unknown failure"))
         console.print(
-            Text(message, style="mf.success" if outcome["status"] == "published" else "mf.failure")
+            Text(message, style="ft.success" if outcome["status"] == "published" else "ft.failure")
         )
 
 
@@ -905,7 +905,7 @@ def render_volume_snapshot(
     rows = [obj(row) for row in array(value["entries"])]
     included = [row for row in rows if row["position"] is not None]
     exclusions = [row for row in rows if row["position"] is None]
-    console.print(Text(f"{header['policy_name']} · {header['id']}", style="mf.identifier"))
+    console.print(Text(f"{header['policy_name']} · {header['id']}", style="ft.identifier"))
     console.print("Created " + timestamp(header["created_at"]) + " · 24h base-asset volume")
     console.print("PARTIAL coverage" if header["partial_universe"] else "Complete coverage")
     console.print(
@@ -933,7 +933,7 @@ def render_volume_snapshot(
             str(row["group_rank"]),
             str(row.get("exchange", "—")),
             f"{row.get('instrument_type', '—')}/{row.get('market_category', '—')}",
-            Text(str(row.get("symbol", row["instrument_reference"])), style="mf.identifier"),
+            Text(str(row.get("symbol", row["instrument_reference"])), style="ft.identifier"),
             amount(row["score"], row["volume_unit"], estimated=bool(row["volume_estimated"])),
             *([timestamp(row.get("source_observed_at"))] if show_observed else []),
         )
@@ -944,7 +944,7 @@ def render_volume_snapshot(
     for reason, count in sorted(
         Counter(str(row["exclusion_reason"]) for row in exclusions).items()
     ):
-        console.print(Text(f"{count} excluded: {reason}", style="mf.warning"))
+        console.print(Text(f"{count} excluded: {reason}", style="ft.warning"))
     if excluded:
         t = table("Base asset", "Excluded instrument", "Reason")
         for row in exclusions[:limit]:
@@ -973,13 +973,13 @@ def render_volume_snapshot(
 
 
 def render_ranking_deletion(console: Console, value: dict[str, object]) -> None:
-    console.print(f"Markets · Ranking deletion · {value['action']}", style="mf.heading")
+    console.print(f"Markets · Ranking deletion · {value['action']}", style="ft.heading")
     console.print(
         f"Matched: {value['matched_count']} · Eligible: {value['eligible_count']} · Deleted: {value['deleted_count']} · Blocked: {value['blocked_count']}"
     )
     for item in array(value["snapshots"]):
         row = obj(item)
-        console.print(f"{row['policy_name']} · {row['id']}", style="mf.identifier", markup=False)
+        console.print(f"{row['policy_name']} · {row['id']}", style="ft.identifier", markup=False)
         output = table("Created", "Included / excluded", "Eligibility / result")
         output.add_row(
             str(row["created_at"]),
@@ -988,5 +988,5 @@ def render_ranking_deletion(console: Console, value: dict[str, object]) -> None:
         )
         console.print(output)
         for blocker in array(row["blockers"]):
-            console.print(f"Blocked: {blocker}", style="mf.warning", markup=False)
-    console.print(str(value["message"]), style="mf.secondary")
+            console.print(f"Blocked: {blocker}", style="ft.warning", markup=False)
+    console.print(str(value["message"]), style="ft.secondary")

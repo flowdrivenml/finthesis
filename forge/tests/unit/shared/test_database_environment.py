@@ -32,7 +32,7 @@ def test_cli_database_status_selects_environment(
         assert project_root is not None
         choices.append(testing)
         return DatabaseStatus(
-            "marketforge_test" if testing else "marketforge",
+            "finthesis_test" if testing else "finthesis",
             True,
             str(uuid4()),
             "testing" if testing else "production",
@@ -72,6 +72,6 @@ def test_identity_and_recovery_are_bound_to_selected_environment(testing: bool) 
 
 
 def test_invalid_path_is_redacted() -> None:
-    with pytest.raises(DatabaseError, match="marketforge.sqlite3") as failure:
+    with pytest.raises(DatabaseError, match="finthesis.sqlite3") as failure:
         expected_database("/sensitive/location", testing=False)
     assert "sensitive" not in str(failure.value)

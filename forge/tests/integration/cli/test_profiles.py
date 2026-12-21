@@ -17,7 +17,7 @@ from forge.cli.commands import profiles
 from forge.cli.main import main
 from forge.historical.profiles.schema import ProfileSchema, load_schema
 from forge.historical.profiles.service import catalogue, create_draft, discover, inspect
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal import editor
 from forge.shared.terminal.profiles import render_inventory
@@ -213,12 +213,12 @@ def test_editor_failure_and_draft_preservation(
     draft = workspace.engine_config_dir / "normalize/profile-drafts" / target.name
     assert draft.read_text() == "[invalid"
     assert target.read_bytes() == content
-    with pytest.raises(MarketForgeError, match="already exists"):
+    with pytest.raises(FinThesisError, match="already exists"):
         create_draft(workspace, BYBIT)
     assert command(workspace, "edit", BYBIT, as_json=True) == 2
     draft.unlink()
     draft.symlink_to(target)
-    with pytest.raises(MarketForgeError, match="Unsafe"):
+    with pytest.raises(FinThesisError, match="Unsafe"):
         create_draft(workspace, BYBIT)
     assert target.read_bytes() == content
 
@@ -498,7 +498,7 @@ def test_validation_error_documentation(
     from forge.historical.profiles.documentation import PROFILE_REFERENCE
 
     def invalid(*_args: object) -> None:
-        raise MarketForgeError("Missing format_code")
+        raise FinThesisError("Missing format_code")
 
     monkeypatch.setattr(profiles, "validate", invalid)
     assert command(workspace, "validate", BYBIT) == 2

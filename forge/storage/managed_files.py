@@ -8,10 +8,10 @@ from pathlib import Path, PurePosixPath
 
 from pydantic import BaseModel, ConfigDict
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
-class FileChanged(MarketForgeError):
+class FileChanged(FinThesisError):
     """The reviewed path or inode can no longer be safely removed."""
 
 

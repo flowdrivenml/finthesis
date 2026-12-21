@@ -104,11 +104,11 @@ use `python -m pytest -c forge/pyproject.toml -q`. Counts overlap.
 | `workshop/builder/test_dedicated.py workshop/builder/test_plan.py workshop/builder/test_allocation.py -m 'not database'` | 0 | 75 passed, 2 deselected |
 | `-s workshop/builder -m 'not database'` | 0 | 134 passed, 2 database cases deselected. Includes trade, timing, depth, cache, revocation and all 18 release selections. |
 | `scripts/engine/testing/test_live_startup.py` | 0 | 1 passed |
-| `cargo test --frozen -p marketforge-live --features live-trades --test live_trades` | 0 | 28 passed, 3 ignored. The release driver ran all three explicitly. |
-| `cargo check --frozen -p marketforge-declarations --all-features --example registry` | 0 | Typed exporter |
-| `cargo check --frozen -p marketforge-live --no-default-features` | 0 | Disabled features |
-| `cargo tree --frozen -p marketforge-live --features <selection> -e normal,build,features` then `cmp` | 0 | Default, live-trades and live-depth each matched baseline stdout byte for byte. |
-| `cargo fmt --all -- --check` and `cargo clippy --frozen -p marketforge-live --features live-trades --test live_trades --bin marketforge-live --no-deps -- -D warnings` | 0 | Both passed |
+| `cargo test --frozen -p finthesis-live --features live-trades --test live_trades` | 0 | 28 passed, 3 ignored. The release driver ran all three explicitly. |
+| `cargo check --frozen -p finthesis-declarations --all-features --example registry` | 0 | Typed exporter |
+| `cargo check --frozen -p finthesis-live --no-default-features` | 0 | Disabled features |
+| `cargo tree --frozen -p finthesis-live --features <selection> -e normal,build,features` then `cmp` | 0 | Default, live-trades and live-depth each matched baseline stdout byte for byte. |
+| `cargo fmt --all -- --check` and `cargo clippy --frozen -p finthesis-live --features live-trades --test live_trades --bin finthesis-live --no-deps -- -D warnings` | 0 | Both passed |
 | `ruff format --check` and `ruff check` with `--config forge/pyproject.toml`, strict `pyright -p forge/pyproject.toml --pythonpath "$PWD/forge/.venv/bin/python"` | 0 | Seven affected Python files. Zero errors, warnings or information diagnostics. |
 | Final `-s workshop/builder/test_artifact.py::test_hybrid_release workshop/builder/test_dedicated.py` | 0 | 14 passed. All five hybrid records matched the full run. |
 

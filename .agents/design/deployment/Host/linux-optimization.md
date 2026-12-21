@@ -7,7 +7,7 @@ provisioning and comparative measurement remain unverified.
 
 ## 1. Objective
 
-Optimize the execution environment of statically compiled MarketForge instances through existing Linux capabilities, controlled benchmarking and reproducible host profiles.
+Optimize the execution environment of statically compiled FinThesis instances through existing Linux capabilities, controlled benchmarking and reproducible host profiles.
 
 ## 2. Architectural Ownership
 

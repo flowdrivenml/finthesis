@@ -14,7 +14,7 @@ Verify relevant versions, capabilities and compatibility constraints.
 Distinguish documented guarantees, observed behavior,
 theoretical properties and unsupported assumptions.
 
-Inspect existing MarketForge functionality before recommending
+Inspect existing FinThesis functionality before recommending
 additional dependencies or alternative implementations.
 
 Evaluate architectural compatibility, correctness,

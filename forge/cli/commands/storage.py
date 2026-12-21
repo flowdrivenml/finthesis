@@ -12,7 +12,7 @@ from forge.cli.market_filters import configure_identity_filters
 from forge.cli.sorting import add_sorting
 from forge.markets.models import array
 from forge.shared.database.connection import database_connection, database_dsn
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.terminal.storage import render_storage
 from forge.startup.context import ApplicationContext
 from forge.storage.browsing import coverage, list_archives
@@ -151,11 +151,11 @@ def local_identity(reference: str | None) -> int | None:
     try:
         identity = int(reference.removeprefix("local:"))
     except ValueError:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Archive reference must be a local registry ID (local:536 or 536)."
         ) from None
     if not 1 <= identity <= 2**63 - 1:
-        raise MarketForgeError("Local archive ID must be a positive 64-bit integer.")
+        raise FinThesisError("Local archive ID must be a positive 64-bit integer.")
     return identity
 
 
@@ -200,9 +200,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
                         archive_id=identity,
                     )
                     if not array(result["archives"]):
-                        raise MarketForgeError(
-                            "Local archive not found in the configured raw root."
-                        )
+                        raise FinThesisError("Local archive not found in the configured raw root.")
                     return result
                 return await list_archives(
                     connection, context.paths.raw_dir, selected, archive_id=identity

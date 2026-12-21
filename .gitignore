@@ -124,7 +124,7 @@ handoff.md
 /.secrets/
 
 # Persistent application ownership files
-.marketforge.lock
+.finthesis.lock
 
 # Sanitized HTTP fixtures are source-controlled, unlike generated JSON artifacts.
 !forge/tests/unit/historical/archives/fixtures/bitget_*.json
@@ -150,11 +150,11 @@ handoff.md
 /docs/.cache/
 
 # Forge-managed engine installation and persistent operation locks
-/.bin/marketforge-normalize
-/.bin/marketforge-merge
+/.bin/finthesis-normalize
+/.bin/finthesis-merge
 /.bin/manifest.json
-/.marketforge-engine.lock
-/.marketforge-profiles.lock
+/.finthesis-engine.lock
+/.finthesis-profiles.lock
 
 # Small documented input examples.
 !docs/content/examples/catalogue/synthetic-depth.jsonl

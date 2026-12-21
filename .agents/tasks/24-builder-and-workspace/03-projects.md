@@ -24,7 +24,7 @@ filesystem, CLI integration and locked Lab environment checks.
 ## Requirements
 
 Expose typed operations separate from presentation. Implement the §3
-`mf research` commands `init`, `list`, `show`, `notebook` and `open`.
+`ft research` commands `init`, `list`, `show`, `notebook` and `open`.
 Follow existing global options, error and help conventions. Provide
 structured results for noninteractive commands. Reject JSON for interactive
 launch before spawning. Preserve the existing TUI entry point.

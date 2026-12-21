@@ -1,4 +1,4 @@
-"""MarketForge command-line entry point."""
+"""FinThesis command-line entry point."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ from forge.cli.sorting import add_sorting
 from forge.historical.archives.sources.capabilities import CAPABILITIES
 from forge.shared.config.library import resolve_config_file
 from forge.shared.database.connection import database_environment
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.sorting import NAMES
 from forge.shared.terminal.console import create_console
@@ -80,7 +80,7 @@ class _Arguments(argparse.Namespace):
 
 def _application_version() -> str:
     try:
-        return version("marketforge")
+        return version("finthesis")
     except PackageNotFoundError:
         return "uninstalled"
 
@@ -88,7 +88,7 @@ def _application_version() -> str:
 def build_parser() -> HelpParser:
     """Build the root command parser."""
     parser = HelpParser(
-        prog="marketforge",
+        prog="ft",
         description=("Historical market-data acquisition and Rust engine orchestration."),
         allow_abbrev=False,
     )
@@ -97,13 +97,13 @@ def build_parser() -> HelpParser:
         "--version",
         action="version",
         version=f"%(prog)s {_application_version()}",
-        help="Show the installed MarketForge version.",
+        help="Show the installed FinThesis version.",
     )
     parser.add_argument(
         "--project-root",
         type=Path,
         metavar="PATH",
-        help="Select the MarketForge workspace root.",
+        help="Select the FinThesis workspace root.",
     )
     parser.add_argument(
         "--config",
@@ -351,7 +351,7 @@ def _emit_error(message: str, *, as_json: bool) -> None:
 
     create_console(stderr=True).print(
         message,
-        style="mf.failure",
+        style="ft.failure",
     )
 
 
@@ -399,8 +399,8 @@ def _dispatch(
             if arguments.as_json or not all(
                 stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)
             ):
-                raise MarketForgeError(
-                    "mf tui requires an interactive terminal and is incompatible with --json."
+                raise FinThesisError(
+                    "ft tui requires an interactive terminal and is incompatible with --json."
                 )
             from forge.tui.app import ForgeApp
 
@@ -531,7 +531,7 @@ def _dispatch(
             as_json=arguments.as_json,
         )
         return 2
-    except (MarketForgeError, OSError, UnicodeError) as exc:
+    except (FinThesisError, OSError, UnicodeError) as exc:
         _emit_error(str(exc), as_json=arguments.as_json)
         return 2
 

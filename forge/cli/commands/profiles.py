@@ -25,7 +25,7 @@ from forge.historical.profiles.service import (
     validate,
 )
 from forge.historical.profiles.source_sample import DEFAULT_ROWS, MAX_ROWS, inspect_source
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.sorting import NAMES
 from forge.shared.terminal.console import create_console
 from forge.shared.terminal.editor import edit_file
@@ -146,14 +146,14 @@ def inventory(args: argparse.Namespace, context: ApplicationContext) -> int:
 def editor_action(args: argparse.Namespace, context: ApplicationContext) -> int:
     editing = args.profile_action == "edit"
     if args.as_json:
-        raise MarketForgeError("Profile editing requires an interactive terminal without --json.")
+        raise FinThesisError("Profile editing requires an interactive terminal without --json.")
     if not interactive():
         if editing:
-            raise MarketForgeError("Profile editing requires an interactive terminal.")
-        raise MarketForgeError(
+            raise FinThesisError("Profile editing requires an interactive terminal.")
+        raise FinThesisError(
             "Profile inspection requires an interactive terminal. Use "
-            "mf normalize profiles show PROFILE_ID or "
-            "mf --json normalize profiles inspect PROFILE_ID."
+            "ft normalize profiles show PROFILE_ID or "
+            "ft --json normalize profiles inspect PROFILE_ID."
         )
     editor = context.settings.presentation.editor or "nvim"
     if not editing:
@@ -164,12 +164,12 @@ def editor_action(args: argparse.Namespace, context: ApplicationContext) -> int:
         return 0
 
     draft = create_draft(context.paths, args.profile_id)
-    context.console.print(f"Draft: {draft}", style="mf.identifier")
+    context.console.print(f"Draft: {draft}", style="ft.identifier")
     edit_file(draft, editor=editor)
     inspect(draft)
-    context.console.print("Draft passed TOML and namespace checks.", style="mf.success")
+    context.console.print("Draft passed TOML and namespace checks.", style="ft.success")
     context.console.print(
-        f"Compile it with: mf normalize profiles validate --file {shlex.quote(str(draft))}"
+        f"Compile it with: ft normalize profiles validate --file {shlex.quote(str(draft))}"
     )
     render_documentation(context.console)
     return 0
@@ -183,18 +183,18 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
             print(json.dumps(asdict(guide)))
         else:
             label = "trade" if guide.profile_type == "trades" else "depth"
-            context.console.print(f"MarketForge · Author a {label} profile", style="mf.heading")
+            context.console.print(f"FinThesis · Author a {label} profile", style="ft.heading")
             for number, step in enumerate(guide.steps, start=1):
-                context.console.print(f"\n{number}. {step.title}", style="mf.section")
+                context.console.print(f"\n{number}. {step.title}", style="ft.section")
                 context.console.print(step.detail)
                 if step.command:
-                    context.console.print(step.command, style="mf.warning")
+                    context.console.print(step.command, style="ft.warning")
             render_documentation(context.console)
         return 0
     if action == "new":
         draft = new_draft(context.paths, args.profile_id)
         documentation = guide_url(args.profile_id.rsplit(".", 1)[1])
-        command = f"mf normalize profiles validate --file {shlex.quote(str(draft))}"
+        command = f"ft normalize profiles validate --file {shlex.quote(str(draft))}"
         if args.as_json:
             print(
                 json.dumps(
@@ -202,7 +202,7 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
                 )
             )
         else:
-            context.console.print(f"Draft  {draft}", style="mf.identifier")
+            context.console.print(f"Draft  {draft}", style="ft.identifier")
             context.console.print(
                 "Use nvim to resolve the format code and check the example mappings."
             )
@@ -233,16 +233,16 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
     else:
         source = getattr(args, "file", None)
         if (source is None) == (args.profile_id is None):
-            raise MarketForgeError("Supply exactly one profile ID or --file.")
+            raise FinThesisError("Supply exactly one profile ID or --file.")
         source = source or installed(context.paths, args.profile_id)
         if action == "validate":
             try:
                 result = validate(context.paths, source)
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 if args.as_json:
                     raise
                 console = create_console(context.settings.presentation, stderr=True)
-                console.print(str(error), style="mf.failure")
+                console.print(str(error), style="ft.failure")
                 render_documentation(console)
                 return 2
         else:

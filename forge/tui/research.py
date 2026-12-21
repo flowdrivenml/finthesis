@@ -12,7 +12,7 @@ from forge.historical.archives.storage.files import disk
 from forge.lab import handoff, projects
 from forge.lab.projects import templates
 from forge.shared import templates as catalogue
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.template import requirements
 from forge.tui import lab
@@ -216,7 +216,7 @@ class Handoff:
         await disk(lab.current, self.paths, project)
         self.check()
         if preview.fingerprint != item.fingerprint:
-            raise MarketForgeError("The template changed. Start again.")
+            raise FinThesisError("The template changed. Start again.")
         target = f"{project.name} · {project.id}\n{preview.notebook}"
         detail = "\n\n".join(
             (

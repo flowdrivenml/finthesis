@@ -28,7 +28,7 @@ from forge.shared.database.connection import (
     database_purpose,
     registry_id,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -50,9 +50,9 @@ def stream_metadata(
         if all(task[key] == stream[key] for key in (*fields, "stream_id"))
     ]
     if manifest.get("instrument_namespace") != parent["instrument_namespace"]:
-        raise MarketForgeError(f"Conflicting instrument namespace for {stream['stream_id']}.")
+        raise FinThesisError(f"Conflicting instrument namespace for {stream['stream_id']}.")
     if len(metadata) != 1 or not tasks:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Missing historical instrument specification for {stream['stream_id']}."
         )
     instrument = metadata[0]["instrument"]
@@ -66,7 +66,7 @@ def stream_metadata(
             for key, other in (("base_currency", "base_asset"), ("quote_currency", "quote_asset"))
         )
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Conflicting historical instrument specifications for {stream['stream_id']}."
         )
     identity = Identity(
@@ -80,7 +80,7 @@ def stream_metadata(
         currency.validate_python(instrument[key]) for key in ("base_asset", "quote_asset")
     )
     if base == quote:
-        raise MarketForgeError(f"Historical base and quote are equal for {stream['stream_id']}.")
+        raise FinThesisError(f"Historical base and quote are equal for {stream['stream_id']}.")
     return {
         **stream,
         "dataset_id": str(stream["dataset_id"]),
@@ -110,7 +110,7 @@ def check_merge_metadata(pub: Publication) -> None:
         or evidence["engine_dataset_id"] != pub.engine_id
         or evidence["manifest_path"] != str(pub.manifest_path)
     ):
-        raise MarketForgeError("Registered merge publication identity is inconsistent.")
+        raise FinThesisError("Registered merge publication identity is inconsistent.")
     if (
         manifest["protocol_version"] != 1
         or (
@@ -120,7 +120,7 @@ def check_merge_metadata(pub: Publication) -> None:
         not in {(1, "chronological"), (2, "causal")}
         or manifest["mode"] not in {"trades", "depth", "combined"}
     ):
-        raise MarketForgeError("Unsupported committed physical merge manifest contract.")
+        raise FinThesisError("Unsupported committed physical merge manifest contract.")
 
 
 def bind_publication(pub: Publication, registry: str) -> PublicationSource:
@@ -135,20 +135,18 @@ def bind_publication(pub: Publication, registry: str) -> PublicationSource:
         index = pub.root / "publication-checksums.json"
         files = {entry["path"] for entry in pub.manifest["files"]}
         if not files or index.resolve() != index or not index.is_file():
-            raise MarketForgeError("Missing or unsafe committed publication metadata.")
+            raise FinThesisError("Missing or unsafe committed publication metadata.")
         index_data = index.read_bytes()
         inventory_pins = evidence["inventory_sha256"]
         if json.loads(index_data) != inventory_pins or not files <= inventory_pins.keys():
-            raise MarketForgeError("Committed checksum index differs from registry evidence.")
+            raise FinThesisError("Committed checksum index differs from registry evidence.")
         for name, (digest, declared) in metadata.items():
             path = pub.root / name
             if path.resolve() != path or not path.is_file() or inventory_pins.get(name) != digest:
-                raise MarketForgeError(f"Missing or unsafe committed metadata: {name}.")
+                raise FinThesisError(f"Missing or unsafe committed metadata: {name}.")
             data = path.read_bytes()
             if hashlib.sha256(data).hexdigest() != digest or json.loads(data) != declared:
-                raise MarketForgeError(
-                    f"Committed metadata differs from registry evidence: {name}."
-                )
+                raise FinThesisError(f"Committed metadata differs from registry evidence: {name}.")
         job = evidence["resolved_job"]
         if (
             str(job["job_id"]) != pub.engine_id
@@ -158,7 +156,7 @@ def bind_publication(pub: Publication, registry: str) -> PublicationSource:
             or job.get("timeline_ordering", "chronological")
             != pub.manifest.get("timeline_ordering", "chronological")
         ):
-            raise MarketForgeError("Committed merge job disagrees with the publication scope.")
+            raise FinThesisError("Committed merge job disagrees with the publication scope.")
         return PublicationSource.model_validate(
             {
                 "registry_publication_id": pub.id,
@@ -171,15 +169,13 @@ def bind_publication(pub: Publication, registry: str) -> PublicationSource:
                 "interval": pub.manifest["time_range"],
             }
         )
-    except (MarketForgeError, KeyError, OSError, TypeError, ValueError) as error:
-        raise MarketForgeError(
-            f"Cannot bind registry merge publication {pub.id}: {error}"
-        ) from error
+    except (FinThesisError, KeyError, OSError, TypeError, ValueError) as error:
+        raise FinThesisError(f"Cannot bind registry merge publication {pub.id}: {error}") from error
 
 
 def check_source_environment(source: PublicationSource) -> None:
     if source.environment != database_purpose():
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Publication source is bound to {source.environment}. Select --{source.environment}."
         )
 
@@ -193,7 +189,7 @@ async def resolve_binding(
     check_source_environment(source)
     registry = await registry_id(connection)
     if str(source.registry_id) != registry:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Publication source belongs to a different {source.environment} registry. "
             "Select the original registry or create a new recipe for this registry."
         )
@@ -204,7 +200,7 @@ async def resolve_binding(
         else await asyncio.to_thread(bind_publication, pub, registry)
     )
     if current != source:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Committed source binding changed for registry publication {pub.id}. "
             "Inspect that publication before creating a new binding."
         )
@@ -227,10 +223,8 @@ async def checked_binding(
     source = await asyncio.to_thread(bind_publication, pub, registry)
     try:
         await registered_files(connection, pub)
-    except (MarketForgeError, KeyError, TypeError, ValueError) as error:
-        raise MarketForgeError(
-            f"Cannot bind registry merge publication {pub.id}: {error}"
-        ) from error
+    except (FinThesisError, KeyError, TypeError, ValueError) as error:
+        raise FinThesisError(f"Cannot bind registry merge publication {pub.id}: {error}") from error
     return source
 
 
@@ -254,7 +248,7 @@ def verify_merge_inventory(pub: Publication) -> dict[str, str]:
         or read_object(pub.manifest_path) != manifest
         or read_object(root / "merge-job.json") != evidence["resolved_job"]
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Committed merge manifest, job, or file fingerprints differ from the registry."
         )
     return fingerprints
@@ -285,9 +279,7 @@ async def registered_files(
         or min(f["start_timestamp_ns"] for f in entries.values()) != manifest["start_timestamp_ns"]
         or max(f["end_timestamp_ns"] for f in entries.values()) != manifest["end_timestamp_ns"]
     ):
-        raise MarketForgeError(
-            "Registry files do not cover the complete merged manifest inventory."
-        )
+        raise FinThesisError("Registry files do not cover the complete merged manifest inventory.")
     observed_members: set[tuple[str, int]] = set()
     for file in files:
         name = file["primary_file"]
@@ -302,7 +294,7 @@ async def registered_files(
             or summary.get("integrity") != "physical_validation"
             or summary.get("memberships") != evidence["file_memberships"].get(name)
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Registry merge file {file['id']} has inconsistent committed evidence."
             )
         for member in summary["memberships"]:
@@ -326,14 +318,14 @@ async def verify_publication(
         or job.get("timeline_ordering", "chronological")
         != manifest.get("timeline_ordering", "chronological")
     ):
-        raise MarketForgeError("Merge job disagrees with committed publication scope.")
+        raise FinThesisError("Merge job disagrees with committed publication scope.")
     files, observed_members = await registered_files(connection, pub)
     fingerprints = await asyncio.to_thread(verify_merge_inventory, pub)
     selected = await select_inputs(paths, job=job, recovery=True)
     if [item["database_id"] for item in selected] != pub.parent_ids or [
         item["database_id"] for item in evidence["merge_inputs"]
     ] != pub.parent_ids:
-        raise MarketForgeError("Merge job, registry and pinned parent file selections disagree.")
+        raise FinThesisError("Merge job, registry and pinned parent file selections disagree.")
     for item, pin, parent in zip(selected, evidence["merge_inputs"], parent_rows, strict=True):
         if (
             any(item.get(key) != value for key, value in pin.items())
@@ -341,7 +333,7 @@ async def verify_publication(
             or parent["summary"]["memberships"] != item["memberships"]
             or parent["evidence"]["manifest_sha256"] != item["manifest_sha256"]
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Merge normalized input {item['database_id']} fingerprint changed."
             )
     links = await rows(
@@ -359,12 +351,12 @@ async def verify_publication(
     if {(i["dataset_id"], i["input_dataset_id"]) for i in links} != expected_links or any(
         parent not in pub.parent_ids for _, parent in expected_links
     ):
-        raise MarketForgeError("Registered merge contribution links disagree with file evidence.")
+        raise FinThesisError("Registered merge contribution links disagree with file evidence.")
     parent_by_engine = {p["engine_dataset_id"]: p for p in parent_rows}
     inputs = manifest["input_datasets"]
     pinned: list[dict[str, Any]] = []
     if {str(item["dataset_id"]) for item in inputs} != parent_by_engine.keys():
-        raise MarketForgeError(
+        raise FinThesisError(
             "Manifest input publications disagree with registered normalized parents."
         )
     checksums = json.loads((pub.root / "merge-input-checksums.json").read_bytes())
@@ -381,7 +373,7 @@ async def verify_publication(
             or checksum(root / "processing-job.json") != ev["processing_job_sha256"]
             or read_object(root / "processing-job.json") != ev["resolved_job"]
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Committed normalized parent {engine} disagrees with registry evidence."
             )
         expected_checksums.append(ev["manifest_sha256"])
@@ -405,7 +397,7 @@ async def verify_publication(
             }
         )
     if checksums != expected_checksums:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Committed merge input manifest fingerprints disagree with normalized parents."
         )
 
@@ -424,7 +416,7 @@ async def verify_publication(
             and item["content_type"] == {"trade": "trades", "depth": "depth"}[stream["kind"]]
             for item in selected
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Merge stream is missing a unique registered normalized source identity."
             )
         declarations[key] = stream_metadata(stream, parent)
@@ -444,7 +436,7 @@ async def verify_publication(
                     for key in ("instrument_type", "market_category")
                 )
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Registry file membership disagrees with committed instrument provenance."
                 )
 
@@ -471,7 +463,7 @@ async def verify_publication(
     }
     datasets, issues = await asyncio.to_thread(inventory, pub.root, registry=registry)
     if len(datasets) != len(files) or issues:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Physical merge inventory disagrees with registered evidence. "
             + "; ".join(issue.message for issue in issues)
         )
@@ -481,13 +473,11 @@ async def verify_publication(
             if by_path[dataset.path]["summary"]["membership_scope"] != "file" and any(
                 stream.exact_rows != stream.reconstruction_rows for stream in dataset.streams_by_key
             ):
-                raise MarketForgeError(
-                    "Registry omits market membership for a physical merge file."
-                )
+                raise FinThesisError("Registry omits market membership for a physical merge file.")
     if manifest.get("reconstruction_events", 0) != sum(
         stream.reconstruction_rows or 0 for dataset in datasets for stream in dataset.streams_by_key
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Physical reconstruction count disagrees with committed merge manifest."
         )
     ranks = {

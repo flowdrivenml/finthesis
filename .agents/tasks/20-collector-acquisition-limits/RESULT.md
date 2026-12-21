@@ -100,38 +100,38 @@ with the profile flag when applicable, then `-p` and the arguments shown.
 
 | Package and selection | Passed | Ignored |
 |---|---:|---:|
-| `marketforge-collector` | 23 library + 6 integration | 0 |
-| `marketforge-collector --features loopback` | 92 library + 6 integration | 1 B04 |
+| `finthesis-collector` | 23 library + 6 integration | 0 |
+| `finthesis-collector --features loopback` | 92 library + 6 integration | 1 B04 |
 | Same with `--lib -- loopback::limits:: variable::deadline:: variable::startup:: tests::limits:: --nocapture --test-threads=1` | 14 | 0 |
 | Same with `--lib -- tests::observed:: variable::oracle::run_tests:: tests::sources:: tests::epochs:: interrupted_tail_is_invisible_to_a_fresh_reader portable_archive_round_trip --nocapture --test-threads=1` | 14 | 0 |
 | Same with `--lib loopback::variable::tests::b04_spot_archive_round_trip -- --ignored --exact --nocapture` | 1 | 0 |
-| `marketforge-live --features live-trades --test live_trades --test public_receipt --test trade_diagnostics --test trade_consumers` | 28 + 2 + 1 + 1 | 1 generated |
-| `marketforge-live --features live-trades --test live_trades input::` | 4 | 0 |
-| `marketforge-live --features live-trades,admission,causal --test trade_consumers` | 1 | 0 |
-| `marketforge-live --no-default-features --features collector-projection --test collector_projection` | 8 | 0 |
-| `marketforge-live --features trade-recovery --test trade_recovery` | 5 | 0 |
-| `marketforge-websocket --lib` | 14 | 0 |
-| `marketforge-engine --no-default-features --features parquet --no-fail-fast` | 278 | 0 |
+| `finthesis-live --features live-trades --test live_trades --test public_receipt --test trade_diagnostics --test trade_consumers` | 28 + 2 + 1 + 1 | 1 generated |
+| `finthesis-live --features live-trades --test live_trades input::` | 4 | 0 |
+| `finthesis-live --features live-trades,admission,causal --test trade_consumers` | 1 | 0 |
+| `finthesis-live --no-default-features --features collector-projection --test collector_projection` | 8 | 0 |
+| `finthesis-live --features trade-recovery --test trade_recovery` | 5 | 0 |
+| `finthesis-websocket --lib` | 14 | 0 |
+| `finthesis-engine --no-default-features --features parquet --no-fail-fast` | 278 | 0 |
 | Same with `--features historical` | 1433 | 10 |
 
 The two focused collector selections filtered 79 each, B04 filtered
 92 and Live input filtered 25. The final rerun of the 14 limits cases
 used normal parallel execution and capture. With
-`MARKETFORGE_B04_FIXTURES=$HOME/.local/share/marketforge/fixtures`,
+`FINTHESIS_B04_FIXTURES=$HOME/.local/share/finthesis/fixtures`,
 the existing B04 `b04-19d8a39d/0005` replay accepted, committed and
 matched ten trades in each profile. SHA-256 checks confirmed all 16
 local files unchanged. Lab skipped eight opt-in recorded publication
 cases, a cursor benchmark and a dashboard export.
 
-- Both profiles passed `cargo build --frozen -p marketforge-collector --features loopback`.
-  `cargo run --frozen -p marketforge-collector` drained five of five.
-  `cargo run --frozen -p marketforge-live` started offline.
+- Both profiles passed `cargo build --frozen -p finthesis-collector --features loopback`.
+  `cargo run --frozen -p finthesis-collector` drained five of five.
+  `cargo run --frozen -p finthesis-live` started offline.
 - `cargo tree --frozen -p <package> -e normal,build,features` matched
   the baseline byte for byte for collector default and loopback and
   Live default, live-trades and live-depth. Historical Lab remains
   confined to collector verification targets.
-- `cargo check --frozen -p marketforge-declarations --all-features --example registry`
-  and `cargo check --frozen -p marketforge-live --no-default-features`
+- `cargo check --frozen -p finthesis-declarations --all-features --example registry`
+  and `cargo check --frozen -p finthesis-live --no-default-features`
   passed. With `uv run --project forge --locked --group dev python -m pytest -c forge/pyproject.toml -q`,
   `scripts/engine/testing/test_live_startup.py` and
   `-s 'workshop/builder/test_artifact.py::test_release[False-1-json]'`
@@ -139,9 +139,9 @@ cases, a cursor benchmark and a dashboard export.
   `generated::differential` with a Bitget spot JSON release executable
   and a single decimal binding. Executable SHA-256
   `cf1f08de2a50b2856b72a6adddb3fa14efb8dec94c23f9d322e142ce9ae353b0`.
-- `cargo fmt --all -- --check` passed. `cargo clippy --frozen -p marketforge-collector --all-targets --no-deps -- -D warnings`
+- `cargo fmt --all -- --check` passed. `cargo clippy --frozen -p finthesis-collector --all-targets --no-deps -- -D warnings`
   passed for default and loopback. Live passed the equivalent lint
-  for the four live-trades targets above with `--bin marketforge-live`
+  for the four live-trades targets above with `--bin finthesis-live`
   and separately for the collector-projection selection.
   `RUSTDOCFLAGS="-D warnings" cargo doc --frozen -p <package> --no-deps`
   passed for collector default and loopback and Live live-trades.

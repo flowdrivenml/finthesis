@@ -31,7 +31,7 @@ or just the example tests below with a populated Cargo cache.
 
 ~~~sh
 set -o pipefail
-cargo test --frozen -p marketforge-auth --no-default-features --features http --example bybit_public 2>&1 | cpout
+cargo test --frozen -p finthesis-auth --no-default-features --features http --example bybit_public 2>&1 | cpout
 ~~~
 
 The [test peer](../../../workshop/components/connectivity/auth/examples/bybit_public/loopback.rs)
@@ -53,8 +53,8 @@ reviewed inputs and applicable approval. No automatic retries.
 From the repository root, build and test without venue access.
 
 ~~~sh
-cargo test --locked -p marketforge-auth --no-default-features --features http --example bybit_public
-cargo build --locked --release -p marketforge-auth --no-default-features --features http --example bybit_public
+cargo test --locked -p finthesis-auth --no-default-features --features http --example bybit_public
+cargo build --locked --release -p finthesis-auth --no-default-features --features http --example bybit_public
 ~~~
 
 For an authorized public check, confirm the global Testnet destination
@@ -80,7 +80,7 @@ round-trip time rounded up to milliseconds. The latter is a conservative
 local consistency check. It cannot certify clock accuracy or authorize
 use in a later request.
 
-Report schema `marketforge.bybit.public/2` retains the full cold
+Report schema `finthesis.bybit.public/2` retains the full cold
 `elapsed_ns` for `g01_clock`. Each accepted response also records
 monotonic durations under `timing`.
 

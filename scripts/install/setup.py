@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.terminal.editor import editor_command
 from forge.startup.context import build_context
 
@@ -30,7 +30,7 @@ def workspace(root: Path) -> None:
         context = build_context(project_root=root)
     editor = editor_command(context.settings.presentation.editor)
     if shutil.which(editor[0]) is None:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Forge's configured editor is unavailable. Fix PATH or the editor setting "
             "in the existing application configuration."
         )
@@ -38,24 +38,41 @@ def workspace(root: Path) -> None:
     print("  Workspace ready. Forge's editor command resolves on PATH.")
 
 
+def _owned_launcher(root: Path, link: Path) -> bool:
+    """Match only the direct absolute symlinks written by this checkout."""
+    return link.is_symlink() and link.readlink() in {
+        root / ".install" / group / "bin" / link.name for group in ("runtime", "dev")
+    }
+
+
 def launchers(root: Path, mode: str | None) -> None:
     directory = Path.home() / ".local/bin"
-    for name in ("mf", "marketforge"):
-        link = directory / name
-        allowed = [
-            root / ".install" / group / "bin" / name for group in ("runtime", "dev")
-        ]
-        if link.is_symlink() and link.resolve(strict=False) in allowed:
-            continue
-        if link.is_symlink() or link.exists():
-            raise MarketForgeError(
+    links = (directory / "ft", directory / "finthesis")
+    # Check both destinations before writing either one, including dangling links.
+    for link in links:
+        if not _owned_launcher(root, link) and (link.is_symlink() or link.exists()):
+            raise FinThesisError(
                 f"Existing executable {link} belongs to another installation. "
                 "Move it yourself or use this checkout's .install environment directly."
             )
-        if mode is not None:
-            directory.mkdir(parents=True, exist_ok=True)
-            # symlink is an exclusive write. Never replace a concurrent creation.
-            link.symlink_to(root / ".install" / mode / "bin" / name)
+    if mode is None:
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    for link in links:
+        target = root / ".install" / mode / "bin" / link.name
+        if _owned_launcher(root, link):
+            if link.readlink() == target:
+                continue
+            link.unlink()
+        # Exclusive creation protects a concurrently created destination.
+        link.symlink_to(target)
+
+    # Old installers wrote these same direct links. uv may already have
+    # removed their targets during sync, so don't dereference them.
+    for name in ("mf", "marketforge"):
+        obsolete = directory / name
+        if _owned_launcher(root, obsolete):
+            obsolete.unlink()
 
 
 def engine(target: str) -> bool:
@@ -77,7 +94,7 @@ def verify_engines() -> None:
     state = {item["target"]: item["status"] for item in json.load(sys.stdin)["targets"]}
     for target in ("normalize", "merge", "convert"):
         if state.get(target) != "verified":
-            raise MarketForgeError(f"The {target} installation is no longer verified.")
+            raise FinThesisError(f"The {target} installation is no longer verified.")
         print(f"  {target}: verified")
 
 
@@ -162,7 +179,7 @@ def main() -> int:
             )
         else:
             launchers(root, arguments[1] if action == "launchers" else None)
-    except MarketForgeError as error:
+    except FinThesisError as error:
         print(str(error), file=sys.stderr)
         return 1
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):

@@ -16,7 +16,7 @@ from forge.lab import handoff
 from forge.lab.research import open_source, select_rows
 from forge.shared.database import connection
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
@@ -87,5 +87,5 @@ async def test_registered_merge_to_research(
         with pytest.raises(ValueError, match="registry fingerprint"):
             await handoff.validate(paths, (selection,))
 
-    with pytest.raises(MarketForgeError, match=f"No publication {publication}"):
+    with pytest.raises(FinThesisError, match=f"No publication {publication}"):
         await handoff.validate(paths, (selection,))

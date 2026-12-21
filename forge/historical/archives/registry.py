@@ -10,10 +10,10 @@ from forge.historical.archives.models import (
     archive_scope_key,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
-class ArchiveRegistryError(MarketForgeError):
+class ArchiveRegistryError(FinThesisError):
     """An archive cannot be registered consistently."""
 
 

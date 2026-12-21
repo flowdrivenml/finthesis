@@ -7,16 +7,17 @@ from contextvars import ContextVar
 from pathlib import Path
 from uuid import UUID
 
+from forge.shared import compatibility
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import resolve_project_root
 
-TEST_DATABASE_NAME = "marketforge_test"
+TEST_DATABASE_NAME = "finthesis_test"
 _testing: ContextVar[bool] = ContextVar("database_testing", default=False)
 _registry: ContextVar[str | None] = ContextVar("verified_registry", default=None)
 
 
-class DatabaseError(MarketForgeError):
+class DatabaseError(FinThesisError):
     """Sanitized database selection or access failure."""
 
 
@@ -46,8 +47,8 @@ def pinned_registry(identity: str | None) -> Generator[None]:
 
 def database_dsn(root: Path | None = None, *, testing: bool | None = None) -> str:
     testing = is_testing() if testing is None else testing
-    name = TEST_DATABASE_NAME if testing else "marketforge"
-    return str(registry_directory(root) / (name + ".sqlite3"))
+    name = TEST_DATABASE_NAME if testing else "finthesis"
+    return str(compatibility.existing_name(registry_directory(root) / (name + ".sqlite3")))
 
 
 def registry_directory(root: Path | None) -> Path:
@@ -55,11 +56,14 @@ def registry_directory(root: Path | None) -> Path:
 
 
 def expected_database(dsn: str, *, testing: bool) -> str:
-    name = TEST_DATABASE_NAME if testing else "marketforge"
+    name = TEST_DATABASE_NAME if testing else "finthesis"
     path = Path(dsn)
     if (
         not path.is_absolute()
-        or path.name != name + ".sqlite3"
+        or (
+            path.name != name + ".sqlite3"
+            and not (path.exists() and compatibility.registry_filename(path.name, testing=testing))
+        )
         or path.is_symlink()
         or path.parent.is_symlink()
         or (path.exists() and (not path.is_file() or path.stat().st_nlink != 1))

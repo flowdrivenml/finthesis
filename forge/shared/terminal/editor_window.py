@@ -66,7 +66,7 @@ async def edit_in_window(
                 *argv,
             ),
             cwd=cwd,
-            title=f"MarketForge · {'Inspect' if readonly else 'Edit'} · {path.name}",
+            title=f"FinThesis · {'Inspect' if readonly else 'Edit'} · {path.name}",
             detached_lifetime=not readonly,
         )
     )

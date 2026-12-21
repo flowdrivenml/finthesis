@@ -13,6 +13,7 @@ from forge.historical.archives.storage.acquire import root_key
 from forge.historical.archives.storage.files import disk
 from forge.historical.engine.managed import checksum, resolve, supervised
 from forge.historical.normalization.service import write_job
+from forge.shared import compatibility
 from forge.shared.database.connection import (
     DatabaseError,
     database_connection,
@@ -22,7 +23,7 @@ from forge.shared.database.connection import (
     require_registry,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -35,7 +36,7 @@ def verify(
 ) -> dict[str, Any]:
     root = source.parent if source.name == "manifest.json" else source
     if root.is_symlink():
-        raise MarketForgeError("Dataset root must not be a symlink.")
+        raise FinThesisError("Dataset root must not be a symlink.")
     root = root.resolve()
     manifest_path = root / "manifest.json"
     if selected_files is None:
@@ -43,22 +44,22 @@ def verify(
             [str(binary or resolve(paths)), "--validate-dataset", str(root)], cwd=paths.root
         )
         if response.returncode:
-            raise MarketForgeError(f"Rust committed-output validation failed: {response.stdout}")
+            raise FinThesisError(f"Rust committed-output validation failed: {response.stdout}")
     manifest = json.loads(manifest_path.read_bytes())
     if manifest.get("protocol_version") not in {3, 4, 5} or manifest.get(
         "integrity_status"
     ) not in {"clean", "degraded"}:
-        raise MarketForgeError("Unsupported or failed dataset manifest semantics.")
+        raise FinThesisError("Unsupported or failed dataset manifest semantics.")
     job = json.loads((root / "processing-job.json").read_bytes())
     if (
         Path(job["output"]["dataset_path"]).resolve() != root
         or Path(job["output"]["staging_path"]).resolve() == root
     ):
-        raise MarketForgeError("Dataset is not at its committed resolved-job destination.")
+        raise FinThesisError("Dataset is not at its committed resolved-job destination.")
     for name in ("processing-job", "processing-runtime"):
         digest = checksum(root / f"{name}.json")
         if (root / f"{name}.sha256").read_text() != f"{digest}  {name}.json\n":
-            raise MarketForgeError(f"Invalid committed {name} provenance checksum.")
+            raise FinThesisError(f"Invalid committed {name} provenance checksum.")
     files = manifest["files"]
     if (
         len(files) != manifest["files_written"]
@@ -68,7 +69,7 @@ def verify(
         or max((file["end_timestamp_ns"] for file in files), default=None)
         != manifest["end_timestamp_ns"]
     ):
-        raise MarketForgeError("Manifest inventory totals or coverage disagree.")
+        raise FinThesisError("Manifest inventory totals or coverage disagree.")
     auxiliary = manifest.get("auxiliary_files", [])
     if selected_files is not None:
         directories = {Path(name).parent for name in selected_files}
@@ -96,14 +97,14 @@ def verify(
         or manifest["end_timestamp_ns"] is None
         or {task["task_id"] for task in job["tasks"]} != set(manifest["source_tasks"])
     ):
-        raise MarketForgeError("Committed normalization metadata disagrees with its manifest.")
+        raise FinThesisError("Committed normalization metadata disagrees with its manifest.")
     namespace = manifest.get("instrument_namespace")
     if not namespace or any(
-        task.get("raw_schema", {}).get("marketforge_source", {}).get("instrument_namespace")
+        task.get("raw_schema", {}).get(compatibility.SOURCE, {}).get("instrument_namespace")
         != namespace
         for task in job["tasks"]
     ):
-        raise MarketForgeError("Output lacks namespace-qualified identity evidence.")
+        raise FinThesisError("Output lacks namespace-qualified identity evidence.")
     return {
         "operation": "normalize",
         "content_type": manifest["content_type"],
@@ -133,7 +134,7 @@ def verify_inventory(
 ) -> dict[str, str]:
     sizes: dict[str, int] = {item["path"]: item["size_bytes"] for item in entries}
     if len(sizes) != len(entries) or set(sizes).intersection(metadata):
-        raise MarketForgeError("Duplicate manifest inventory path.")
+        raise FinThesisError("Duplicate manifest inventory path.")
     result: dict[str, str] = {}
     for name in (*metadata, *sizes):
         relative = Path(name)
@@ -148,11 +149,11 @@ def verify_inventory(
             or not file.is_file()
             or (name in sizes and file.stat().st_size != sizes[name])
         ):
-            raise MarketForgeError(f"Committed inventory is missing, unsafe or changed: {name}")
+            raise FinThesisError(f"Committed inventory is missing, unsafe or changed: {name}")
         result[name] = checksum(file)
     sidecar = root / "publication-checksums.json"
     if sidecar.is_symlink():
-        raise MarketForgeError("Publication checksum sidecar must not be a symlink.")
+        raise FinThesisError("Publication checksum sidecar must not be a symlink.")
     has_sidecar = sidecar.is_file()
     parsed: object = json.loads(sidecar.read_bytes()) if has_sidecar else None
     stored = cast(dict[str, object], parsed) if isinstance(parsed, dict) else None
@@ -169,7 +170,7 @@ def verify_inventory(
                     or artifact.resolve() != artifact
                     or artifact.is_symlink()
                 ):
-                    raise MarketForgeError(f"Unsafe checksum provenance: {name}")
+                    raise FinThesisError(f"Unsafe checksum provenance: {name}")
                 result[name] = checksum(artifact)
     matches = (
         stored is not None and all(stored.get(name) == digest for name, digest in result.items())
@@ -177,7 +178,7 @@ def verify_inventory(
         else stored == result
     )
     if (has_sidecar and not matches) or (require_commit_checksums and not has_sidecar):
-        raise MarketForgeError("Publication checksums are missing or disagree with the output.")
+        raise FinThesisError("Publication checksums are missing or disagree with the output.")
     return result
 
 
@@ -189,7 +190,7 @@ async def raw_inputs(
     for name, digest in evidence["raw_sha256"].items():
         path = Path(name)
         if not path.is_relative_to(raw_root):
-            raise MarketForgeError(f"Required raw lineage is unavailable for {path}.")
+            raise FinThesisError(f"Required raw lineage is unavailable for {path}.")
         cur = await c.execute(
             """SELECT l.id,l.sha256 FROM historical_local_archives l
             WHERE l.status='complete' AND l.storage_root_key=? AND l.relative_path=?
@@ -207,7 +208,7 @@ async def raw_inputs(
         )
         rows = await cur.fetchall()
         if len(rows) != 1 or rows[0][1] != digest:
-            raise MarketForgeError(f"Required raw lineage is ambiguous or changed for {path}.")
+            raise FinThesisError(f"Required raw lineage is ambiguous or changed for {path}.")
         inputs.add(rows[0])
     return inputs
 
@@ -223,16 +224,16 @@ async def raw_link_map(
 
 def primary_reference(source: Path) -> tuple[Path, str | None]:
     if source.is_symlink():
-        raise MarketForgeError("A publication reference must not be a symlink.")
+        raise FinThesisError("A publication reference must not be a symlink.")
     if not source.is_file() or source.name == "manifest.json":
         return source, None
     absolute = source.absolute()
     if absolute.resolve() != absolute:
-        raise MarketForgeError("A primary file reference must be canonical.")
+        raise FinThesisError("A primary file reference must be canonical.")
     for root in absolute.parents:
         if (root / "manifest.json").is_file():
             return root, absolute.relative_to(root).as_posix()
-    raise MarketForgeError("No owning publication manifest found for the selected file.")
+    raise FinThesisError("No owning publication manifest found for the selected file.")
 
 
 def hash_inputs(paths: ProjectPaths, tasks: list[dict[str, Any]]) -> dict[str, str]:
@@ -240,7 +241,7 @@ def hash_inputs(paths: ProjectPaths, tasks: list[dict[str, Any]]) -> dict[str, s
     root = paths.raw_dir.resolve()
     for source in source_paths:
         if not source.is_relative_to(root) or not source.is_file():
-            raise MarketForgeError(f"Required managed raw input is unavailable: {source}")
+            raise FinThesisError(f"Required managed raw input is unavailable: {source}")
     return {str(source): checksum(source) for source in source_paths}
 
 
@@ -252,7 +253,7 @@ async def pin_raw_inputs(
 ) -> dict[str, dict[str, str]]:
     try:
         hashes = await disk(hash_inputs, paths, [task for job in jobs for task in job["tasks"]])
-    except MarketForgeError as error:
+    except FinThesisError as error:
         if expected is not None:
             raise ArchiveSelectionError(str(error)) from error
         raise
@@ -299,9 +300,7 @@ async def dataset_inputs(c: AsyncConnection[TupleRow], evidence: dict[str, Any])
         )
         rows = await cur.fetchall()
         if len(rows) != 1:
-            raise MarketForgeError(
-                f"Required normalized lineage is unavailable for {item['path']}."
-            )
+            raise FinThesisError(f"Required normalized lineage is unavailable for {item['path']}.")
         ids.append(rows[0][0])
     return ids
 
@@ -334,7 +333,7 @@ async def register_verified(
                 hashes = await disk(hash_inputs, paths, evidence["resolved_job"]["tasks"])
                 expected = evidence.get("expected_raw_sha256")
                 if expected is not None and hashes != expected:
-                    raise MarketForgeError("Raw archives changed since the request was submitted.")
+                    raise FinThesisError("Raw archives changed since the request was submitted.")
                 evidence["raw_sha256"] = hashes
         database_ids: dict[str, int] = {}
         file_states: dict[str, str] = {}
@@ -374,7 +373,7 @@ async def register_verified(
         )
         if len(database_ids) == 1:
             receipt["catalogue_dataset_id"] = next(iter(database_ids.values()))
-    except (MarketForgeError, OSError, ValueError) as error:
+    except (FinThesisError, OSError, ValueError) as error:
         receipt["registration"] = "pending" if isinstance(error, DatabaseError) else "failed"
         receipt["error"] = str(error)
     write_job(receipt_directory / "registration-result.json", receipt)
@@ -388,7 +387,7 @@ async def register(paths: ProjectPaths, source: Path) -> dict[str, Any]:
         if selected is not None:
             evidence["selected_primary"] = selected
     except (ValueError, KeyError, TypeError) as error:
-        raise MarketForgeError(f"Invalid normalization output evidence: {error}") from error
+        raise FinThesisError(f"Invalid normalization output evidence: {error}") from error
     return await register_verified(
         paths, [evidence], receipt_directory=paths.runs_dir / f"dataset-register-{uuid4().hex}"
     )

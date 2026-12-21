@@ -7,7 +7,7 @@ from typing import Any
 from forge.historical.conversion import recipes
 from forge.historical.conversion.recipes import Recipe
 from forge.shared.config.loader import ConfigurationLoadError
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -101,11 +101,11 @@ class ConversionView:
 def inspect_recipe(paths: ProjectPaths, source: Path) -> RecipeView:
     try:
         recipe, _ = recipes.read_recipe(source)
-    except (ConfigurationLoadError, MarketForgeError, OSError) as error:
+    except (ConfigurationLoadError, FinThesisError, OSError) as error:
         return RecipeView(source, None, "invalid", str(error))
     try:
         recipes.validate_binding(paths, source, recipe)
-    except (ConfigurationLoadError, MarketForgeError, OSError) as error:
+    except (ConfigurationLoadError, FinThesisError, OSError) as error:
         return RecipeView(source, recipe, "stale", str(error))
     if isinstance(recipe.source, recipes.PublicationSource):
         return RecipeView(

@@ -5,7 +5,7 @@
 Baseline `a0935140`. Rechecked the original four hashes against the Git
 anchors, independently decoded both bodies and replayed schema 1 with
 its original executable. Report matched. No phase reconstruction.
-Checked and applied marketforge-g05-clock-timing.patch, SHA-256
+Checked and applied finthesis-g05-clock-timing.patch, SHA-256
 `67876050ceb70a67eb73bc2d59599dd2fbc1a13ff714a5e6bc744bf44e6a4278`.
 
 Two read-only reviews covered B02 callbacks and failure/replay integrity.

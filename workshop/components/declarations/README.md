@@ -1,15 +1,15 @@
 # Inspecting component settings
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/declarations/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/declarations/README.md) for the original source links and commands.
 
-Enable the relevant `marketforge-declarations` features in a development
+Enable the relevant `finthesis-declarations` features in a development
 consumer. This package binds concrete Rust settings to the
 [SDK development declaration](../../sdk/development/src/lib.rs). Production
 components and SDK Core remain independent of extraction and serialization.
 
 ```rust
-use marketforge_declarations::fixed;
-use marketforge_numerical::Domain;
+use finthesis_declarations::fixed;
+use finthesis_numerical::Domain;
 
 let (declaration, decoder) = fixed(2, Domain::Signed)?;
 let snapshot = serde_json::to_value(&declaration)?;
@@ -46,7 +46,7 @@ the identity of public roots. This restriction applies only to metadata.
   key order. No runtime mutation is supported. A different scale, limit or
   timeout changes the configuration without versioning the implementation.
 - Pair these identities with immutable source, dependency and build revisions
-  for evidence. For example, `marketforge-numerical.fixed` and
+  for evidence. For example, `finthesis-numerical.fixed` and
   `numerical.decode` revision `"1"` with `{"scale":2,"domain":"signed"}`
   can be evaluated against C01.1. The declared conditional capabilities
   alone imply no passing verification or benchmark outcome.
@@ -62,14 +62,14 @@ Revisit these choices if a separate external input format is needed.
 Run the development consumer against all bindings from the workspace root.
 
 ```sh
-cargo test --locked -p marketforge-declarations --all-features --test consumer
-cargo tree --locked -p marketforge-live --all-features -e normal,build
-cargo tree --locked -p marketforge-declarations --features numerical -e normal,build
+cargo test --locked -p finthesis-declarations --all-features --test consumer
+cargo tree --locked -p finthesis-live --all-features -e normal,build
+cargo tree --locked -p finthesis-declarations --features numerical -e normal,build
 ```
 
 ## Registry export
 
-Run `cargo run --locked --offline -p marketforge-declarations --all-features --example registry`
+Run `cargo run --locked --offline -p finthesis-declarations --all-features --example registry`
 to inspect fresh development bindings. The [Registry](../../registry/README.md)
 uses this projection to separate implementation declarations from configuration
 snapshots, conditional properties and compiler target facts.
@@ -88,8 +88,8 @@ until configuration-specific evidence is available.
 
 Use `-- --financial` after the registry example command for three additional
 [typed bindings](examples/registry/financial.rs). These declarations apply
-only to the exported configurations. The `marketforge-execution` and
-`marketforge-spectra` dependencies belong to development targets. The
+only to the exported configurations. The `finthesis-execution` and
+`finthesis-spectra` dependencies belong to development targets. The
 export adds no runtime dependency to Live or the two component libraries.
 
 | Contract revision 1 | Subject | Requirement and preconditions |

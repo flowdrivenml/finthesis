@@ -15,7 +15,7 @@ from forge.shared.database.testing import testing_connection as connect
 
 @pytest.fixture
 def dsn(tmp_path: Path) -> str:
-    path = str(tmp_path / "marketforge_test.sqlite3")
+    path = str(tmp_path / "finthesis_test.sqlite3")
     migrate_testing_database(dsn=path)
     return path
 
@@ -95,7 +95,7 @@ def test_concurrent_process_initialization(tmp_path: Path) -> None:
     import subprocess
     import sys
 
-    dsn = str(tmp_path / "marketforge_test.sqlite3")
+    dsn = str(tmp_path / "finthesis_test.sqlite3")
     script = """from forge.shared.database.migrations import migrate_testing_database
 import sys
 print(len(migrate_testing_database(dsn=sys.argv[1]).applied))"""

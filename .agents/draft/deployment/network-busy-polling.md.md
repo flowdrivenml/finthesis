@@ -1,11 +1,11 @@
-# MarketForge — Linux Network Busy Polling Optimization
+# FinThesis — Linux Network Busy Polling Optimization
 
 **Status:** Planned investigation  
 **Difficulty:** 3/10 for basic tuning; 7–8/10 for advanced integration  
 **Target:** AWS EC2 `m8azn.large`, Tokyo (`ap-northeast-1`)  
 **Scope:** Linux networking parameters, ENA driver, NAPI, interrupt moderation  
 **Method:** Optuna-driven benchmarking  
-**Objective:** Reduce packet-to-userspace latency and jitter without modifying MarketForge's computational pipeline.
+**Objective:** Reduce packet-to-userspace latency and jitter without modifying FinThesis's computational pipeline.
 
 ## 1. Core Concept
 
@@ -30,7 +30,7 @@ Busy polling allows supported networking paths to actively poll for incoming pac
     Tokio / TLS / WebSocket
       |
       v
-    MarketForge Static Pipeline
+    FinThesis Static Pipeline
 
 No changes to parsers, order books, features, models, or strategies are required.
 
@@ -110,7 +110,7 @@ Aggressive polling may compete with the trading pipeline for CPU resources.
 
 ## 5. Experimental Workflow
 
-    MarketForge Lab
+    FinThesis Lab
           |
           v
     Optuna Study
@@ -119,7 +119,7 @@ Aggressive polling may compete with the trading pipeline for CPU resources.
     Generate Network Configuration
           |
           v
-    MarketForge Runner
+    FinThesis Runner
           |
           v
     Apply Linux Parameters
@@ -202,7 +202,7 @@ Considerations:
 
 Test `m8azn.xlarge` separately if CPU contention limits the usefulness of busy polling.
 
-## 8. MarketForge Integration
+## 8. FinThesis Integration
 
 | Subsystem | Responsibility |
 |---|---|
@@ -236,11 +236,11 @@ Test `m8azn.xlarge` separately if CPU contention limits the usefulness of busy p
 
 ## 10. Architectural Decision
 
-**Include Linux network busy polling in MarketForge's existing Host Performance Optimization toolkit.**
+**Include Linux network busy polling in FinThesis's existing Host Performance Optimization toolkit.**
 
 Use Linux configuration and Optuna for initial experimentation.
 
-Avoid redesigning Tokio, TCP/TLS/WebSocket processing, or MarketForge components unless measurements justify deeper integration.
+Avoid redesigning Tokio, TCP/TLS/WebSocket processing, or FinThesis components unless measurements justify deeper integration.
 
 Busy polling is an optional deployment optimization, not a mandatory live-execution requirement.
 

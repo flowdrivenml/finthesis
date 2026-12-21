@@ -1,6 +1,6 @@
 # Workshop measurements
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/README.md) for the original source links and commands.
 
 ## Reuse and backend selection
 
@@ -39,11 +39,11 @@ directory for each fields run. A pre-existing cents group fails closed to
 avoid automatic comparisons to an unverified baseline.
 
 ```sh
-cargo test --locked -p marketforge-measurement -p marketforge-benchmarking -p marketforge-numerical -p marketforge-websocket
+cargo test --locked -p finthesis-measurement -p finthesis-benchmarking -p finthesis-numerical -p finthesis-websocket
 results=$(mktemp -d)
-CRITERION_HOME="$results" cargo bench --locked -p marketforge-benchmarking --bench fields
-cargo bench --locked -p marketforge-websocket --bench loopback
-cargo test --locked -p marketforge-engine --features historical --test historical_normalize_benchmark
+CRITERION_HOME="$results" cargo bench --locked -p finthesis-benchmarking --bench fields
+cargo bench --locked -p finthesis-websocket --bench loopback
+cargo test --locked -p finthesis-engine --features historical --test historical_normalize_benchmark
 ```
 
 [Fields](benches/fields.rs) preflights every representation against the
@@ -81,7 +81,7 @@ On a clean checkout, run `python -m workshop.benchmarking.verify_cents`
 from the repository root using the Forge environment. It checks the
 declared fixed-point configuration against independent expectations
 and runs a fresh Criterion workload. Each run retains raw Criterion
-outputs under `~/.local/share/marketforge/benchmarks/<UUID>/`. Use
+outputs under `~/.local/share/finthesis/benchmarks/<UUID>/`. Use
 `--artifacts DIR` to choose another root outside the checkout.
 Keep the run directory with its `manifest.json`. This file records the
 case, both builds, the fixed-point measurement and SHA-256 digests of
@@ -116,7 +116,7 @@ checks the workloads without timing. The second runs a release verification
 binary, then a separate benchmark binary. It needs no database.
 
 ```sh
-cargo test --locked -p marketforge-benchmarking --test book_traces
+cargo test --locked -p finthesis-benchmarking --test book_traces
 python -m workshop.benchmarking.verify_books
 ```
 
@@ -188,8 +188,8 @@ the three serial trials. Select an external report path.
 
 ```sh
 python -m workshop.benchmarking.evaluate_books --audit
-MARKETFORGE_D11=1 cargo test --locked --release -p marketforge-benchmarking --test book_traces
-cargo bench --locked -p marketforge-benchmarking --bench books --no-run
+FINTHESIS_D11=1 cargo test --locked --release -p finthesis-benchmarking --test book_traces
+cargo bench --locked -p finthesis-benchmarking --bench books --no-run
 cpu=$(python -c 'import os; print(min(os.sched_getaffinity(0)))')
 report=$(mktemp "$HOME/d11-XXXXXXXX.md")
 taskset -c "$cpu" python -m workshop.benchmarking.evaluate_books --run > "$report"
@@ -256,9 +256,9 @@ run and an isolated measurement window without competing compilation.
 
 ```sh
 dir=$(mktemp -d)
-cargo test --locked --release -p marketforge-benchmarking --test analytics -- --nocapture > "$dir/memory.log"
-cargo bench --locked -p marketforge-benchmarking --bench analytics --no-run
-CRITERION_HOME="$dir/raw" cargo bench --locked -p marketforge-benchmarking --bench analytics > "$dir/timing.log" 2>&1
+cargo test --locked --release -p finthesis-benchmarking --test analytics -- --nocapture > "$dir/memory.log"
+cargo bench --locked -p finthesis-benchmarking --bench analytics --no-run
+CRITERION_HOME="$dir/raw" cargo bench --locked -p finthesis-benchmarking --bench analytics > "$dir/timing.log" 2>&1
 ```
 
 The [allocation probe](tests/analytics.rs) uses the D07 meter. Build
@@ -286,8 +286,8 @@ physical cores on Linux. Keep each independent process's six JSON lines,
 UUID, executable digest and build settings together.
 
 ```sh
-cargo test --locked --release -p marketforge-live --features live-trades --example trade_topology --test live_trades -- --nocapture
-cargo build --locked --release -p marketforge-live --features live-trades --example trade_topology
+cargo test --locked --release -p finthesis-live --features live-trades --example trade_topology --test live_trades -- --nocapture
+cargo build --locked --release -p finthesis-live --features live-trades --example trade_topology
 dir=$(mktemp -d)
 sha256sum target/release/examples/trade_topology
 for i in 1 2 3; do

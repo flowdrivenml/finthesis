@@ -4,7 +4,7 @@ Implement one independently compiled trade collector and one filesystem replay a
 
 ## 1. Compose one trade source
 
-Add an independently buildable `marketforge-collector` binary. Prefer a feature-gated binary in the existing Live package if that permits sharing the typed trade loop and keeps Engine and Parquet dependencies optional for ordinary Live builds. Confirm the dependency graph before choosing the package boundary.
+Add an independently buildable `finthesis-collector` binary. Prefer a feature-gated binary in the existing Live package if that permits sharing the typed trade loop and keeps Engine and Parquet dependencies optional for ordinary Live builds. Confirm the dependency graph before choosing the package boundary.
 
 Support one explicitly configured exchange, market, instrument, and individual-trade feed. Resolve the instrument identity and specification revision before connecting. Reuse typed acquisition from `engine/src/live/live_trades.rs`, Workshop normalization and admission, and the canonical schema and writer under `engine/src/shared/persistence/parquet/`. Factor only the shared acquisition code required by both entry points.
 
@@ -45,7 +45,7 @@ the identity and terms.
 | Existing source | What it establishes | What remains to be supplied |
 |---|---|---|
 | [Shared catalogue](../../../../engine/src/shared/domain/instrument/catalog.rs) and [spot resolver](../../../../engine/src/live/collector/spot.rs) | Exact exchange, symbol, instrument and contract kinds, base and quote currencies | Namespace, canonical ID, applicable specification and revision |
-| [Forge identity mapping](../../../../forge/historical/metadata/service.py) and [historical policy](../../../../forge/historical/metadata/policy.py) | A canonical ID scoped to a namespace and a key such as `binance/spot/spot/BTCUSDT` | Authority to use that mapping for the chosen acquisition. The existing namespace is `marketforge:testing:historical:v1`. |
+| [Forge identity mapping](../../../../forge/historical/metadata/service.py) and [historical policy](../../../../forge/historical/metadata/policy.py) | A canonical ID scoped to a namespace and a key such as `binance/spot/spot/BTCUSDT` | Authority to use that mapping for the chosen acquisition. The existing namespace is `finthesis:testing:historical:v1`. |
 | [Specification registration](../../../../forge/catalog/service.py) and [resolution](../../../../forge/historical/metadata/resolution.py) | Evidence kind, definition, fingerprint and historical applicability under the selected policy | A trusted mapping from the exact terms to the [normalizer's revision](../../../../workshop/components/parsing/trades/src/normalize.rs) for this source and interval |
 
 A catalogue row number, evidence row number, schema version and acquisition
@@ -267,7 +267,7 @@ The [v1 writer binding](../../../../engine/src/collector/src/lib.rs)
 contains stream, instrument ID, revision and generation. Two different
 namespaces can produce the same four values. The [v1 parser](../../../../engine/src/collector/src/manifest.rs)
 also rejects unknown fields. The [v2 writer](../../../../engine/src/collector/src/storage.rs)
-uses a separate `marketforge.spot-fixture/2` root and manifest version 2.
+uses a separate `finthesis.spot-fixture/2` root and manifest version 2.
 Both versions use the same canonical trade schema.
 
 The v2 root and every immutable segment carry the same resolved identity.

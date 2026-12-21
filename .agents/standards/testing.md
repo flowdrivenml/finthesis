@@ -1,4 +1,4 @@
-# MarketForge — Testing Standard
+# FinThesis — Testing Standard
 
 ## 1. General Requirements
 
@@ -88,7 +88,7 @@ satisfy behavioral verification.
 ## 6. Isolation & Resource Safety
 
 - Never use production resources as testing substitutes.
-- Use the guarded `marketforge_test` database and verify its testing purpose.
+- Use the guarded `finthesis_test` database and verify its testing purpose.
 - Isolate database transactions, schemas, files, processes, and connections.
 - Treat authoritative recorded datasets and publications as read-only.
 - Prefer automatically managed temporary resources.

@@ -1,19 +1,19 @@
-# MarketForge — Linux Host Performance Optimization
+# FinThesis — Linux Host Performance Optimization
 
 **Status:** Planned architectural capability
 **Scope:** CPU, IRQ, NUMA, scheduling, memory, and Linux host tuning.
-**Approach:** Existing Linux tools + MarketForge Runner + Optuna.
+**Approach:** Existing Linux tools + FinThesis Runner + Optuna.
 **Objective:** Optimize the execution environment of statically compiled live instances without modifying their computational components.
 
 ## 1. Core Concept
 
 Linux already provides most low-latency optimization mechanisms.
 
-MarketForge should integrate existing tools rather than reimplement operating-system functionality.
+FinThesis should integrate existing tools rather than reimplement operating-system functionality.
 
 **Principle:** Configure → Benchmark → Optimize → Validate → Preserve.
 
-    MarketForge Lab
+    FinThesis Lab
           |
           v
     Optuna Study
@@ -22,7 +22,7 @@ MarketForge should integrate existing tools rather than reimplement operating-sy
     Generate Host Configuration
           |
           v
-    MarketForge Runner
+    FinThesis Runner
           |
           v
     Existing Linux Tools
@@ -36,7 +36,7 @@ MarketForge should integrate existing tools rather than reimplement operating-sy
           v
     Next Trial / Validated Profile
 
-Optuna handles parameter optimization. Linux handles resource management. MarketForge orchestrates experiments.
+Optuna handles parameter optimization. Linux handles resource management. FinThesis orchestrates experiments.
 
 ## 2. Existing Linux Tools
 
@@ -120,9 +120,9 @@ May require rebooting or preparing the server beforehand:
 
 Treat reboot-dependent configurations as separate prepared environments.
 
-## 5. MarketForge Integration
+## 5. FinThesis Integration
 
-### MarketForge Lab
+### FinThesis Lab
 
 - Defines optimization studies.
 - Runs Optuna.
@@ -130,7 +130,7 @@ Treat reboot-dependent configurations as separate prepared environments.
 - Compares host configurations.
 - Publishes validated execution profiles.
 
-### MarketForge Runner
+### FinThesis Runner
 
 - Discovers hardware capabilities.
 - Validates requested settings.
@@ -150,7 +150,7 @@ Treat reboot-dependent configurations as separate prepared environments.
 
 ## 6. Host Performance Profiles
 
-Illustrative MarketForge configuration:
+Illustrative FinThesis configuration:
 
 ```toml
 [host.cpu]
@@ -178,7 +178,7 @@ governor = "performance"
 require_nohz_full = false
 ```
 
-These are proposed MarketForge configuration keys, not existing Linux-native settings.
+These are proposed FinThesis configuration keys, not existing Linux-native settings.
 
 Profiles must be validated against actual host capabilities before application.
 
@@ -345,7 +345,7 @@ Custom profiles may be necessary.
 
 ## 11. Architectural Decision
 
-**MarketForge should not implement its own Linux performance-tuning mechanisms.**
+**FinThesis should not implement its own Linux performance-tuning mechanisms.**
 
 Instead:
 
@@ -358,7 +358,7 @@ Instead:
 - Preserve the existing Rust component architecture.
 - Avoid recompilation for host-only changes.
 
-**Goal:** Automatically discover and reproduce low-latency Linux execution environments for MarketForge's statically compiled live instances, using existing operating-system infrastructure.
+**Goal:** Automatically discover and reproduce low-latency Linux execution environments for FinThesis's statically compiled live instances, using existing operating-system infrastructure.
 
 ## 12. References
 

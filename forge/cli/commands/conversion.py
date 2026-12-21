@@ -34,7 +34,7 @@ from forge.shared.config.library import (
 )
 from forge.shared.config.loader import ConfigurationLoadError
 from forge.shared.config.recipe_editing import edit_recipe
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
@@ -110,7 +110,7 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
     try:
         return dispatch(args, context)
     except (
-        MarketForgeError,
+        FinThesisError,
         ConfigurationLoadError,
         OSError,
         ValueError,
@@ -151,9 +151,9 @@ def dispatch(args: argparse.Namespace, context: ApplicationContext) -> int:
         return delete_recipe(args, context)
     if getattr(args, "tui", False):
         if args.as_json:
-            raise MarketForgeError("--tui is incompatible with global --json.")
+            raise FinThesisError("--tui is incompatible with global --json.")
         if not interactive():
-            raise MarketForgeError("--tui requires an interactive terminal.")
+            raise FinThesisError("--tui requires an interactive terminal.")
     if action in {"prepare", "run"} and not getattr(args, "dry_run", False):
         reference = args.reference
         resolved = resolve_reference(context.paths, reference)
@@ -204,7 +204,7 @@ def run_operation(
         try:
             target = TypeAdapter(Currency).validate_python(args.target_quote)
         except ValidationError as error:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "--target-quote (conversion.target_quote) requires a currency code using "
                 "uppercase ASCII letters or digits, such as USDT."
             ) from error
@@ -217,7 +217,7 @@ def run_operation(
                         int(args.from_publication)
                     )
                 except (ValueError, ValidationError) as error:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "--from-publication requires a positive registry publication ID in signed 64-bit range."
                     ) from error
                 binding = asyncio.run(inspect_publication_source(paths, publication_id))
@@ -243,10 +243,10 @@ def run_operation(
         source, submitted = resolved or resolve_reference(paths, args.reference)
         if action in {"show", "edit"}:
             if submitted and source.suffix != ".toml":
-                raise MarketForgeError(f"convert {action} requires a conversion TOML recipe.")
+                raise FinThesisError(f"convert {action} requires a conversion TOML recipe.")
             if action == "edit":
                 if args.as_json or not interactive():
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Conversion recipe editing requires a terminal and is incompatible with --json."
                     )
                 edit(context, source)
@@ -263,7 +263,7 @@ def run_operation(
                 with WorkspaceOwnership(paths):
                     result = asyncio.run(execute(paths, source, tui=tui))
             else:
-                raise MarketForgeError(f"convert {action} requires a conversion TOML recipe.")
+                raise FinThesisError(f"convert {action} requires a conversion TOML recipe.")
         elif action == "validate":
             recipe, _, _ = recipes.load_recipe(paths, source, retain=False)
             result = {

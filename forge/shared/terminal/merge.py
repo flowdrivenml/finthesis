@@ -37,16 +37,16 @@ def table(console: Console, headings: tuple[str, ...], rows: tuple[tuple[str, ..
     if len(rows) > LIMIT:
         console.print(
             f"Showing {LIMIT:,} of {len(rows):,} entries. Use --json for the complete result.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
 
 
 def render_inventory(console: Console, items: list[RecipeView], *, ordering: str = "") -> None:
     header(console, "Merge · Recipes")
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     if not items:
-        empty_state(console, "No managed merge recipes. Create one with mf merge new NAME.")
+        empty_state(console, "No managed merge recipes. Create one with ft merge new NAME.")
         return
     table(
         console,
@@ -73,11 +73,11 @@ def render_recipe(console: Console, view: RecipeView, *, action: str, root: Path
         ),
     )
     if view.error:
-        console.print(Text(printable(view.error, multiline=True), style="mf.failure"))
+        console.print(Text(printable(view.error, multiline=True), style="ft.failure"))
     else:
         console.print(
             "Preparation resolves registry inputs and checks the generated job.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
 
 
@@ -114,7 +114,7 @@ def render_merge(console: Console, view: MergeView, *, root: Path) -> None:
     if view.issues:
         section(console, "Diagnostics")
         for item in view.issues[:LIMIT]:
-            console.print(Text(printable(item, multiline=True), style="mf.warning"))
+            console.print(Text(printable(item, multiline=True), style="ft.warning"))
         if len(view.issues) > LIMIT:
             console.print("See the retained report or --json for remaining diagnostics.")
     if view.artifacts:

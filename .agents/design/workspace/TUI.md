@@ -1,6 +1,6 @@
-# MarketForge Workspace — TUI integration
+# FinThesis Workspace — TUI integration
 
-The Python Textual application `mf tui` implements Lab project and history
+The Python Textual application `ft tui` implements Lab project and history
 views, Workshop evidence, exported plans and recorded builds. Releases
 live under Instances and operate on explicit local fixtures. The
 [Run sources menu](../../../docs/content/workflows/forge-tui.md#find-the-source-of-a-run)
@@ -292,7 +292,7 @@ Never silently substitute current configurations for unavailable historical conf
 
 [Runs observation](../../../forge/tui/observation.py) uses the same
 [bounded local reader](../../../forge/orchestration/observation.py) as
-`mf runs observe FILE`. It reads only an explicitly selected report.
+`ft runs observe FILE`. It reads only an explicitly selected report.
 A manual refresh or optional two-second timer projects producer values
 and signed age at read time. Pause, path changes and navigation invalidate
 outstanding results. This grants no process control or remote monitoring.
@@ -591,7 +591,7 @@ current metadata errors. No receipt is written for a rejected pre-build
 plan. Explaining those decisions needs an explicit plan source beyond
 this historical view.
 
-**Implemented T06.4.** Instances → Plans and `mf workshop plans` inspect
+**Implemented T06.4.** Instances → Plans and `ft workshop plans` inspect
 explicit [Builder snapshots](../../../workshop/builder/plan.py) saved
 under `target/workshop/plans`. Listing reads bounded local sources and
 pins each visible file by content. Only opening a source invokes the

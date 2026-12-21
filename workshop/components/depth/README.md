@@ -1,6 +1,6 @@
 # L2 depth representations
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/depth/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/depth/README.md) for the original source links and commands.
 
 The [SDK contracts](../../sdk/src/depth.rs) describe an independently owned
 book and the capabilities a consumer may request. This package supplies
@@ -78,10 +78,10 @@ the instrument identity when validating a batch.
 Run the following from the repository root.
 
 ```sh
-cargo test --locked -p marketforge-depth
-cargo test --locked -p marketforge-sdk --test depth
-cargo test --locked -p marketforge-engine --test book_batch --test book_store --test book_emit --test book_sequence --test depth_relative
-cargo tree --locked -p marketforge-depth -e normal,build
+cargo test --locked -p finthesis-depth
+cargo test --locked -p finthesis-sdk --test depth
+cargo test --locked -p finthesis-engine --test book_batch --test book_store --test book_emit --test book_sequence --test depth_relative
+cargo tree --locked -p finthesis-depth -e normal,build
 ```
 
 The [test adapter](tests/shared.rs) calls the existing

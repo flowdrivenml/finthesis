@@ -118,7 +118,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     git(repo, "config", "user.name", "fixture")
     git(repo, "config", "user.email", "fixture@example.invalid")
     git(repo, "config", "commit.gpgsign", "false")
-    shutil.copy(ROOT / "mf-dev", repo)
+    shutil.copy(ROOT / "ft-dev", repo)
     agents = repo / ".agents"
     shutil.copytree(
         ROOT / ".agents/orchestrator",
@@ -162,7 +162,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.fixture
 def run(repo: Path) -> Run:
     def call(*args: str, code: int = 0) -> dict[str, Any]:
-        argv = [str(repo / "mf-dev"), *args]
+        argv = [str(repo / "ft-dev"), *args]
         if args[0] != "status":
             argv += ["--config", str(repo.parent / "config")]
         result = subprocess.run(argv, cwd=repo, capture_output=True, text=True, timeout=20)
@@ -241,9 +241,9 @@ def test_scope_and_lock(repo: Path, run: Run) -> None:
     for args in [("--from", "1", "--until", "2"), ("--milestone", "M01"), ("--roadmap",)]:
         view = run("run", *args, "--dry-run")
         assert [x["id"] for x in view["manifest"]["tasks"]] == ["A01", "B01"]
-    assert not (repo / ".git/mf-dev").exists()
+    assert not (repo / ".git/ft-dev").exists()
     assert run("run", "--task", "B01", code=1)["remaining"] == {"B01": ["requires A01"]}
-    with ownership(repo / ".git/mf-dev"):
+    with ownership(repo / ".git/ft-dev"):
         run("run", "--task", "A01", code=2)
     assert not (repo.parent / "calls").read_text()
 
@@ -297,7 +297,7 @@ def test_interrupted_worker_and_outstanding_owner(repo: Path, run: Run) -> None:
     (repo.parent / "mode").write_text("interrupt")
     paused = run("run", "--task", "A01", code=1)
     assert paused["next_action"] == "KeyboardInterrupt"
-    record = repo / ".git/mf-dev" / (paused["run"] + ".json")
+    record = repo / ".git/ft-dev" / (paused["run"] + ".json")
     state = json.loads(record.read_text())
     state["pid"] = os.getpgrp()
     record.write_text(json.dumps(state))
@@ -331,7 +331,7 @@ def test_paid_override_refused(
     result = run("run", "--task", "A01", code=1)
     assert "billing" in result["next_action"]
     assert not (repo.parent / "calls").read_text()
-    assert "private-fixture" not in (repo / ".git/mf-dev" / (result["run"] + ".json")).read_text()
+    assert "private-fixture" not in (repo / ".git/ft-dev" / (result["run"] + ".json")).read_text()
 
 
 def test_no_fallback_on_rate_limit(repo: Path, run: Run) -> None:

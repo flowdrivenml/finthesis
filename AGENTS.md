@@ -1,8 +1,8 @@
-# MarketForge — Agent Instructions
+# FinThesis — Agent Instructions
 
 ## 1. Purpose
 
-This file defines the mandatory development contract for agents working on MarketForge.
+This file defines the mandatory development contract for agents working on FinThesis.
 
 Detailed engineering requirements are maintained under:
 
@@ -261,7 +261,7 @@ Do not push known regressions to `main`.
 
 ## 9. Concurrent Development
 
-Multiple agents may work on MarketForge simultaneously.
+Multiple agents may work on FinThesis simultaneously.
 
 Requirements:
 

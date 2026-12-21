@@ -7,7 +7,7 @@ from typing import Any
 
 from forge.orchestration.run_diagnostics import DiagnosticReader
 from forge.orchestration.runs import RunInspection, safe_report
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.presentation import runs
 from forge.startup.context import ApplicationContext
 from forge.tui.controller import document
@@ -230,7 +230,7 @@ def retained_files(
                     if snapshot_metadata.is_file():
                         try:
                             snapshot = safe_report(snapshot_metadata, run_dir)
-                        except (MarketForgeError, OSError):
+                        except (FinThesisError, OSError):
                             snapshot = {}
                         add(
                             f"Attempt {number} original recipe",

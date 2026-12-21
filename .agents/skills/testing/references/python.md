@@ -240,12 +240,12 @@ Use PTY integration only when actual terminal behavior is under verification. Ke
 
 ## 6. Database Verification
 
-Use exclusively the configured MarketForge testing database and existing guarded connection mechanisms.
+Use exclusively the configured FinThesis testing database and existing guarded connection mechanisms.
 
 Current configuration:
 
 ~~~text
-Database: marketforge_test
+Database: finthesis_test
 Purpose marker: testing
 Credential key: TEST_DATABASE_KEY
 Credential file: .secrets/postgres.env
@@ -257,11 +257,11 @@ Verify identity and testing purpose before operations. Inspect fixtures requirin
 
 ~~~bash
 uv run --project forge --locked \
-    mf database status --testing 2>&1 | cpout
+    ft database status --testing 2>&1 | cpout
 
 # Only when explicitly authorized:
 uv run --project forge --locked \
-    mf database migrate --testing 2>&1 | cpout
+    ft database migrate --testing 2>&1 | cpout
 ~~~
 
 Inspect current setup documentation before provisioning or migration. Persistent infrastructure modifications require authorization and necessity.
@@ -292,13 +292,13 @@ Current conversion regression:
 cargo build --locked \
     --manifest-path engine/Cargo.toml \
     --features historical \
-    --bin marketforge-convert 2>&1 | cpout
+    --bin finthesis-convert 2>&1 | cpout
 ~~~
 
 After successful compilation, with `dev` and `lab` enabled:
 
 ~~~bash
-MARKETFORGE_TEST_CONVERT_BINARY="$PWD/engine/target/debug/marketforge-convert" \
+FINTHESIS_TEST_CONVERT_BINARY="$PWD/engine/target/debug/finthesis-convert" \
 "${PT[@]}" \
     forge/tests/unit/historical/conversion/test_conversion.py \
     -k forge_prepared_job_runs_in_real_engine \
@@ -321,13 +321,13 @@ Requires explicit opt-in and established prerequisites:
 Representative synthetic workflow, with `dev` and `lab` enabled:
 
 ~~~bash
-MARKETFORGE_FORGE_INTEGRATION=1 \
+FINTHESIS_FORGE_INTEGRATION=1 \
 "${PT[@]}" \
     forge/tests/integration/forge_workflow/test_workflow.py::test_trade_depth_registration_prepare_edit_execute_retry \
     2>&1 | cpout
 ~~~
 
-The fixture supports executable selection through `MARKETFORGE_TEST_NORMALIZE_BINARY`.
+The fixture supports executable selection through `FINTHESIS_TEST_NORMALIZE_BINARY`.
 
 Do not enable the complete workflow suite indiscriminately. Some cases require recorded external datasets or retain additional generated outputs. Execute the smallest relevant workflow.
 

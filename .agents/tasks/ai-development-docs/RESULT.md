@@ -29,18 +29,18 @@ All final commands below exited 0 unless an expected rejection is specified.
 
 | Check | Result |
 | --- | --- |
-| `sh -n mf-dev`, `./mf-dev --help` and subcommand help | PASS. Verified command names and selectors. |
-| `./mf-dev run --batch 14 --dry-run --config .agents/orchestrator/example.toml` | PASS. E04.5 excerpt matched before and after integrating E04.6. Preview only. |
+| `sh -n ft-dev`, `./ft-dev --help` and subcommand help | PASS. Verified command names and selectors. |
+| `./ft-dev run --batch 14 --dry-run --config .agents/orchestrator/example.toml` | PASS. E04.5 excerpt matched before and after integrating E04.6. Preview only. |
 | `forge/.venv/bin/python -m pytest -q -c forge/pyproject.toml .agents/orchestrator` | PASS. 48 passed, 0 failed, 0 skipped on the task revision and integrated main. Disposable Git, fake clients and loopback. |
 | `forge/.venv/bin/python -B <temporary>/examples.py` | PASS. Extracted TOML fences, checked local and hosted variants, task fragment alone and appended to both, Astra substitution, three invalid controls, selector projections in synthetic Markdown, Bash syntax, CLI argument parsing, JSON excerpt and Git source references. |
-| `./mf-dev audit --task E04.5 --base b4701350 --candidate 3d8a14ad --dry-run --config .agents/orchestrator/example.toml` | PASS. Expected exit 2 on a different checkout. Git ancestry and manifest projection from an archive of the candidate succeeded. No real audit. |
+| `./ft-dev audit --task E04.5 --base b4701350 --candidate 3d8a14ad --dry-run --config .agents/orchestrator/example.toml` | PASS. Expected exit 2 on a different checkout. Git ancestry and manifest projection from an archive of the candidate succeeded. No real audit. |
 | `(cd docs && .venv/bin/zensical build --clean --strict)` and `python3 docs/check_links.py` | PASS. 159 HTML pages, local links, assets, fragments and exact Bybit recipe match. Zensical 0.1.1 on Python 3.13 and a separate clean Python 3.12.3 build of the tracked sources. |
 | `actionlint .github/workflows/docs.yml` and `python3 <temporary>/action-checks/verify.py` | PASS. actionlint 1.7.12. Checked the five official action manifests, supplied and required inputs, artifact name, deployment output, job permissions and dependency order. |
 | `python3 <temporary>/browse.py <temporary>/visual.py` and the acquisition notice check | PASS. Headless Firefox 155, both themes, widths 320, 360, 390, 768, 1024 and 1440. No page overflow. Details below. |
 | `git diff --check`, `git diff --cached --check`, `git ls-files .github`, `git check-ignore`, `git apply --check --reverse --index` | PASS. Only the documentation workflow is tracked under .github. Templates, other workflows, generated site, caches, virtual environments and diff attachments stay ignored. Both patches reverse-check against main. |
 
 The browser followed the overview link, checked active navigation, keyboard
-focus, mobile drawer and table of contents, search for `mf-dev`, headings,
+focus, mobile drawer and table of contents, search for `ft-dev`, headings,
 tables, scrollable examples, copy controls, underlines, logo and favicon
 references, and distinct warning and danger callouts. Body link contrast
 was 11.03 to 1 in slate and 6.77 to 1 in light mode. The lowest sampled
@@ -92,5 +92,5 @@ observed coordinator behavior.
   integration diff from `be4b2185`. Local `REVISION.diff` covers the two
   corrections from `31516706`. Both omit reporting files.
 - The previous ignored workflow and browser evidence are preserved outside
-  Git under `~/.local/state/marketforge/ai-docs-a702b350/` in
+  Git under `~/.local/state/finthesis/ai-docs-a702b350/` in
   `docs.yml.before` and `screenshots/`.

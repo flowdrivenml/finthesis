@@ -1,6 +1,6 @@
 # Exact quantity conversions
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/conversion/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/conversion/README.md) for the original source links and commands.
 
 Bind a trusted instrument revision, wire denomination and applicable price
 in the consuming component. Use `convert` for nonnegative amounts or
@@ -71,17 +71,17 @@ the same scientific token contract as `convert`. Rounding is disabled.
 ## Offline verification
 
 ~~~sh
-cargo test --locked -p marketforge-conversion --features causal
-cargo test --locked -p marketforge-live --features causal --test causal
-cargo test --locked -p marketforge-live --features causal,observations,normalize --test causal
-cargo run --locked --release -p marketforge-conversion --features causal --example evaluate
+cargo test --locked -p finthesis-conversion --features causal
+cargo test --locked -p finthesis-live --features causal --test causal
+cargo test --locked -p finthesis-live --features causal,observations,normalize --test causal
+cargo run --locked --release -p finthesis-conversion --features causal --example evaluate
 ~~~
 
 [Contract cases](tests/causal.rs) cover E02 arithmetic and binding, time
 and retention, and the direct, reciprocal and ETH–BTC–USDT examples from
 [Shared](../../../engine/tests/shared/conversion/reference_evaluation.rs).
 The [Live test](../../../engine/src/live/tests/causal.rs) uses synthetic
-messages or, with `MARKETFORGE_B04_FIXTURES` set, previously verified
+messages or, with `FINTHESIS_B04_FIXTURES` set, previously verified
 Bybit linear files `b04-19d8a39d/0012/2.bin` and `0235/1.bin`. The two
 messages are independent. Decision availability is scripted. The later
 ticker cannot price the earlier execution and can price a subsequent

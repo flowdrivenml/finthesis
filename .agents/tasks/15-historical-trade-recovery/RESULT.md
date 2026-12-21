@@ -45,7 +45,7 @@ push, deployment or documentation publication were involved.
   page followed by a promised empty page incorrectly published. Requiring
   cursor progress on every follow-up fixed
   `promised_follow_up_page_must_advance_even_after_matching_trigger`.
-  The loopback-only `X-MarketForge-More` marker states whether another
+  The loopback-only `X-FinThesis-More` marker states whether another
   scripted page follows. It carries no native financial authority.
 
 Design references at the starting revision were
@@ -63,13 +63,13 @@ Both profiles used the existing local B04 fixtures.
 
 ~~~sh
 export CARGO_NET_OFFLINE=true
-export MARKETFORGE_B04_FIXTURES="$HOME/.local/share/marketforge/fixtures"
-export MARKETFORGE_B04_DEPTH_RUN="$MARKETFORGE_B04_FIXTURES/b04-19d8a39d"
+export FINTHESIS_B04_FIXTURES="$HOME/.local/share/finthesis/fixtures"
+export FINTHESIS_B04_DEPTH_RUN="$FINTHESIS_B04_FIXTURES/b04-19d8a39d"
 for mode in '' --release; do
-    cargo test --frozen $mode -p marketforge-trade-recovery -p marketforge-admission -p marketforge-recovery --all-features
-    cargo test --frozen $mode -p marketforge-live --features trade-recovery --test trade_recovery --test live_trades --test trade_consumers
-    cargo test --frozen $mode -p marketforge-live --features admission,recovery --test admission --test recovery
-    cargo run --frozen $mode -p marketforge-live --no-default-features
+    cargo test --frozen $mode -p finthesis-trade-recovery -p finthesis-admission -p finthesis-recovery --all-features
+    cargo test --frozen $mode -p finthesis-live --features trade-recovery --test trade_recovery --test live_trades --test trade_consumers
+    cargo test --frozen $mode -p finthesis-live --features admission,recovery --test admission --test recovery
+    cargo run --frozen $mode -p finthesis-live --no-default-features
 done
 ~~~
 
@@ -87,13 +87,13 @@ profiles. The two focused commands in the component README passed again
 on the implementation commit with 11 and 1 tests.
 
 ~~~sh
-cargo fmt --check -p marketforge-live -p marketforge-trade-recovery -p marketforge-admission
-cargo clippy --frozen --all-targets --no-deps -p marketforge-admission --all-features -- -D warnings
-cargo clippy --frozen --all-targets --no-deps -p marketforge-trade-recovery -p marketforge-live --features trade-recovery -- -D warnings
-cargo clippy --frozen --no-deps -p marketforge-live --no-default-features -- -D warnings
-cargo check --frozen -p marketforge-live --features trade-recovery,recovery,admission
-cargo check --frozen -p marketforge-admission --no-default-features
-cargo tree --frozen -p marketforge-live --edges normal --prefix none
+cargo fmt --check -p finthesis-live -p finthesis-trade-recovery -p finthesis-admission
+cargo clippy --frozen --all-targets --no-deps -p finthesis-admission --all-features -- -D warnings
+cargo clippy --frozen --all-targets --no-deps -p finthesis-trade-recovery -p finthesis-live --features trade-recovery -- -D warnings
+cargo clippy --frozen --no-deps -p finthesis-live --no-default-features -- -D warnings
+cargo check --frozen -p finthesis-live --features trade-recovery,recovery,admission
+cargo check --frozen -p finthesis-admission --no-default-features
+cargo tree --frozen -p finthesis-live --edges normal --prefix none
 (cd docs && .venv/bin/zensical build --clean --strict)
 python3 docs/check_links.py
 git diff --cached --check

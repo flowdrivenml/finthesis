@@ -65,7 +65,7 @@ inputs. Later commits preserved the inputs of earlier selections.
 | `(cd docs && .venv/bin/zensical build --strict)` and `python3 docs/check_links.py` | 0 | 159 pages |
 
 The optimized repeat used the executable reported by
-`cargo test --frozen --release -p marketforge-live --features live-trades --test live_trades --no-run --message-format=json`.
+`cargo test --frozen --release -p finthesis-live --features live-trades --test live_trades --no-run --message-format=json`.
 A temporary pytest plugin supplied it to `trade_driver.driver_path`.
 The captured driver digests differ (`e6bfd59b` standard, `3339a8ad` optimized).
 Ran `workshop/builder/test_{artifact,trade_choice,shared_trio,hybrid_verification,trio_verification}.py`

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from shlex import join
 from typing import Literal
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 Value = str | int | float | bool
 Values = dict[str, Value]
@@ -30,15 +30,15 @@ class Field:
     def parse(self, value: Value) -> Value:
         if value == "":
             if self.required:
-                raise MarketForgeError(f"{self.label} is required.")
+                raise FinThesisError(f"{self.label} is required.")
             return value
         if self.kind in {"integer", "number"}:
             try:
                 return int(str(value)) if self.kind == "integer" else float(str(value))
             except ValueError:
-                raise MarketForgeError(f"{self.label} requires a number.") from None
+                raise FinThesisError(f"{self.label} requires a number.") from None
         if self.kind == "choice" and value not in self.choices:
-            raise MarketForgeError(f"Choose a supported {self.label.lower()}.")
+            raise FinThesisError(f"Choose a supported {self.label.lower()}.")
         return value
 
 
@@ -51,7 +51,7 @@ class Action:
     testing: bool = False
 
     def command(self, values: Values, *, testing: bool = False) -> str:
-        return join(["mf", *self.arguments(values, testing=testing)])
+        return join(["ft", *self.arguments(values, testing=testing)])
 
     def arguments(self, values: Values, *, testing: bool = False) -> list[str]:
         cmd = self.key.split()

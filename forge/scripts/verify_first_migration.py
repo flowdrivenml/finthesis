@@ -16,7 +16,7 @@ from forge.shared.database.migrations import (
 def main() -> None:
     with TemporaryDirectory() as temporary:
         directory = Path(temporary)
-        path = directory / "marketforge_test.sqlite3"
+        path = directory / "finthesis_test.sqlite3"
         for migration in load_migrations():
             (directory / migration.name).write_text(migration.sql)
         (directory / f"{len(load_migrations()) + 1:04d}_failure.sql").write_text(

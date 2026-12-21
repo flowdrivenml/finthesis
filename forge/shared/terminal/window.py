@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Protocol, Self, TypedDict
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
-class WindowUnavailable(MarketForgeError):
+class WindowUnavailable(FinThesisError):
     """A separate terminal window could not start."""
 
 
@@ -108,7 +108,7 @@ class GhosttyWindow:
         env = {
             key: value
             for key, value in os.environ.items()
-            if key not in {"TMUX", "TMUX_PANE", "MARKETFORGE_TUI_HOLD"}
+            if key not in {"TMUX", "TMUX_PANE", "FINTHESIS_TUI_HOLD"}
         }
         command = (
             self.executable,

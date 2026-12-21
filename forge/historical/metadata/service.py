@@ -27,7 +27,7 @@ from forge.historical.normalization.service import write_job
 from forge.historical.profiles.service import validate_catalogue
 from forge.shared.database.connection import database_connection, database_purpose
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.models import StorageFilters
 from forge.storage.registry import parameters, scan
@@ -53,7 +53,7 @@ async def records(c: AsyncConnection[TupleRow], query: str, args: Any = ()) -> l
         while page := await cursor.fetchmany(500):
             result.extend(page)
             if len(result) > 200000:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Historical metadata inventory exceeds 200000 records; narrow the supported catalogue."
                 )
         return result
@@ -100,7 +100,7 @@ async def ensure_authority(
         if row["identity_key"] in expected and any(
             row["definition"].get(k) != v for k, v in expected[row["identity_key"]].items()
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Canonical authority definition conflicts with identity {row['identity_key']}."
             )
     return {row["identity_key"]: row["instrument_id"] for row in found}
@@ -148,7 +148,7 @@ async def enrich(
     ):
         raw.extend(page)
         if len(raw) > 200000:
-            raise MarketForgeError("Historical raw metadata inventory exceeds 200000 records.")
+            raise FinThesisError("Historical raw metadata inventory exceeds 200000 records.")
         after = int(str(page[-1]["id"]))
     start = min((row["start_at"] for row in raw if row.get("start_at") is not None), default=None)
     end = max((row["end_at"] for row in raw if row.get("end_at") is not None), default=None)
@@ -315,7 +315,7 @@ async def enrich(
                     if str(row.get("filename", "")).startswith(member["symbol"] + "-")
                 ]
                 if len(names) != 1:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Perpetual family source lacks an unambiguous native archive identity."
                     )
                 result = {
@@ -333,7 +333,7 @@ async def enrich(
                     if resolutions[identity_key(m)].get("inference_method") != "unresolved"
                 ]
                 if not candidates:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "No compatible current BTC family reference specification."
                     )
                 candidates.sort(
@@ -343,7 +343,7 @@ async def enrich(
                 result = await disk(discover, paths, row, ref, family_ids[key], operation)
                 decoded += 1
             else:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Option family metadata is supported, but archive identity discovery requires a compatible installed Rust option profile and contract."
                 )
             async with c.transaction():
@@ -391,7 +391,7 @@ async def enrich(
                     by_key[target_key] = target
                     identities.update(await ensure_authority(c, [target]))
                     resolutions[target_key] = resolve(target)
-        except (MarketForgeError, ValueError, OSError) as error:
+        except (FinThesisError, ValueError, OSError) as error:
             blockers.append({"local_id": row["id"], "reason": str(error)})
     spec_rows: list[dict[str, Any]] = []
     for key, definition in resolutions.items():
@@ -615,6 +615,6 @@ async def enrich_registry(dsn: str, paths: ProjectPaths) -> dict[str, Any]:
             async with c.file_lock("enrichment", wait=False):
                 return await enrich(c, paths)
         except BlockingIOError:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Another historical metadata enrichment operation is active."
             ) from None

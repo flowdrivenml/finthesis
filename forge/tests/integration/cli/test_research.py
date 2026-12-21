@@ -39,7 +39,7 @@ def test_project_commands(workspace: Path, capsys: pytest.CaptureFixture[str]) -
 
 
 def test_interactive_launch(workspace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MARKETFORGE_PROJECT_ROOT", str(workspace))
+    monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(workspace))
     assert main(["research", "init", "liquidity"]) == 0
     assert main(["research", "notebook", "liquidity", "exploration"]) == 0
     project = workspace / "workspace/research/liquidity"

@@ -67,7 +67,7 @@ def test_solusdt_authoring(
     tmp_path: Path, requests: tuple[ArchiveRequest, ...], capsys: pytest.CaptureFixture[str]
 ) -> None:
     (tmp_path / "forge").mkdir()
-    (tmp_path / "forge/pyproject.toml").write_text('[project]\nname = "marketforge"\n')
+    (tmp_path / "forge/pyproject.toml").write_text('[project]\nname = "finthesis"\n')
     (tmp_path / "engine").mkdir()
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     authored = create_with_requests(

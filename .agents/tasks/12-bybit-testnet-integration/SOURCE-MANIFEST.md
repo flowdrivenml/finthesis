@@ -8,7 +8,7 @@ remain in force.
 ## Compatibility and admission
 
 Keep each [v1 session](G05-A.md#manifest-v1) immutable. A separate
-`marketforge.execution.sources/2.0` index references those sessions,
+`finthesis.execution.sources/2.0` index references those sessions,
 the writer schedule and a separate expectation file. A v1 reader can
 still replay its own session. It must not infer cross-source authority
 from a shared evidence-set alias, and cannot consume the v2 index.

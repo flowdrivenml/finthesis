@@ -14,7 +14,8 @@ from forge.historical.engine.runtime_config import (
     read_snapshot,
     replace_entry,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared import compatibility
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership, acquire_file_lock
 from forge.shared.paths import ProjectPaths
 
@@ -43,7 +44,7 @@ class PipelineConfiguration:
     def effective(self, data: bytes) -> tuple[dict[str, Any], dict[str, str]]:
         binaries = {stage: resolve(self.paths, stage) for stage in self.stages}
         hashes = {str(path): checksum(path) for path in binaries.values()}
-        with TemporaryDirectory(prefix="marketforge-pipeline-settings-") as directory:
+        with TemporaryDirectory(prefix="finthesis-pipeline-settings-") as directory:
             draft = Path(directory) / "pipeline.toml"
             draft.write_bytes(data)
             report = compose_pipeline(self.paths, Path(directory), binaries, source=draft)
@@ -83,7 +84,7 @@ class PipelineConfiguration:
         if inputs != previous_inputs or any(
             checksum(Path(path)) != digest for path, digest in inputs.items()
         ):
-            raise MarketForgeError("Pipeline runtime inputs changed. Preview again.")
+            raise FinThesisError("Pipeline runtime inputs changed. Preview again.")
         changes: list[dict[str, Any]] = []
         for old, new in zip(
             self.describe(original.data, before), self.describe(candidate, after), strict=True
@@ -111,13 +112,15 @@ class PipelineConfiguration:
 
     def apply(self, change: PipelineChange, *, acknowledge_risk: bool) -> None:
         if change.risk and not acknowledge_risk:
-            raise MarketForgeError("Integrity-critical pipeline overrides require acknowledgement.")
+            raise FinThesisError("Integrity-critical pipeline overrides require acknowledgement.")
         with (
             WorkspaceOwnership(self.paths),
-            acquire_file_lock(self.paths.root / ".marketforge-engine.lock"),
+            acquire_file_lock(
+                compatibility.existing_name(self.paths.root / ".finthesis-engine.lock")
+            ),
         ):
             _, current = self.effective(change.candidate)
             if current != change.inputs:
-                raise MarketForgeError("Pipeline runtime inputs changed. Preview again.")
+                raise FinThesisError("Pipeline runtime inputs changed. Preview again.")
             if change.candidate != change.original.data:
                 replace_entry(self.path, change.original, change.candidate)

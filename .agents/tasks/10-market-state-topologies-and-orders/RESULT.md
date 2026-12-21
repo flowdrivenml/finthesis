@@ -13,10 +13,10 @@ real credentials, production actions, branch creation, worktrees or push.
 
 ### Evidence and correction
 
-Inspected `marketforge-10.2-tls-receipt.patch` before applying it.
+Inspected `finthesis-10.2-tls-receipt.patch` before applying it.
 SHA-256 `57868e467475d6b2173d952a0019e305a3701d4f8144873a6dedc68ba904c85c`.
 The original production sources with just the adapted test failed
-`cargo test --locked --offline -p marketforge-websocket --lib tls_buffered_frame`
+`cargo test --locked --offline -p finthesis-websocket --lib tls_buffered_frame`
 in debug and release (101 each). The fixture verified pending plaintext
 after the 4096-byte upgrade read. At dispatch 4, both old and new messages
 received identity 5. The supplied patch passed that case. Its initial
@@ -173,7 +173,7 @@ unfinished. Times are ns. Throughput is rounded to whole frames/s.
 Live rows give feature, analytics, source, feature digest and settings.
 Suite scope matches 10.2. Ordered case identity digest `7ab3dea5977b74fab9ca71b05794a6488e4b810db9ef2006c2764bd5e0dcd043`.
 Detailed hashes, logs, receipts, timed samples and `buffered.rs` are in
-`$HOME/.cache/marketforge/10.3-4610e001` on this machine.
+`$HOME/.cache/finthesis/10.3-4610e001` on this machine.
 
 ```text
 live-trades False cee5401da7f66c467c334526b9991be41f762167b6e2ebc449712296a71ea3d8 da05f988dc029b9c4d14ac530d6bf3039d75471f2e839afd737662f3f214b476 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
@@ -284,11 +284,11 @@ exited 0 in both debug and release. Counts exclude ignored cases.
 
 | cargo test --locked selection | Debug | Release |
 |---|---:|---:|
-| --workspace --exclude marketforge-engine --all-features | 456 | 456 |
-| -p marketforge-auth, neither / HTTP / WS / both | 3 / 16 / 37 / 49 | 3 / 16 / 37 / 49 |
+| --workspace --exclude finthesis-engine --all-features | 456 | 456 |
+| -p finthesis-auth, neither / HTTP / WS / both | 3 / 16 / 37 / 49 | 3 / 16 / 37 / 49 |
 | Same with orders | 10 / 30 / 58 / 73 | 10 / 30 / 58 / 73 |
-| -p marketforge-trades, native / normalize | 12 / 22 | 12 / 22 |
-| -p marketforge-live, live-trades / live-depth-ws / live-depth | 35 / 13 / 36 | 35 / 13 / 36 |
+| -p finthesis-trades, native / normalize | 12 / 22 | 12 / 22 |
+| -p finthesis-live, live-trades / live-depth-ws / live-depth | 35 / 13 / 36 | 35 / 13 / 36 |
 | Live live-trades,live-depth,observability,ordering | 67 | 67 |
 | Live --test live_trades --example trade_topology with live-trades | 22 + 1 | 22 + 1 |
 
@@ -325,7 +325,7 @@ Forge `python -m pytest -c forge/pyproject.toml workshop/{registry,builder,confo
 with `-m 'not database'` passed 76 (12 deselected). With `-m database`
 it passed 12 (76 deselected). Registry `-k 'contention or concurrent'`
 passed 3 (7 deselected). All exited 0. Used guarded local PostgreSQL 18.7
-`marketforge_test` with testing marker, 27 migrations, private Unix socket
+`finthesis_test` with testing marker, 27 migrations, private Unix socket
 and no TCP listener. Stopped the disposable cluster before timing.
 
 Compared the pre-run artifact inventory to all 22 new build directories,
@@ -500,7 +500,7 @@ Apply Batch 09's 09.4 REVISION.diff between that section and the combined
 reverse checks matched the selected Engine, Workshop, Cargo and
 development documentation paths. All 21 working file hashes matched
 the tested inputs after commit. Local logs and raw measurements are in
-`$HOME/.cache/marketforge/10.2-fdde1315`. No unexpected verification
+`$HOME/.cache/finthesis/10.2-fdde1315`. No unexpected verification
 failure remains.
 
 ## Revision 10.1
@@ -541,7 +541,7 @@ the same feature choices, with release adding `--release`.
 
 | Selection | Debug | Release |
 |---|---:|---:|
-| `cargo test --locked --workspace --exclude marketforge-engine --all-features` | 432 | 432 |
+| `cargo test --locked --workspace --exclude finthesis-engine --all-features` | 432 | 432 |
 | Auth neither, HTTP, WebSocket, both | 3 / 16 / 27 / 39 | 3 / 16 / 27 / 39 |
 | Same with orders | 10 / 30 / 43 / 58 | 10 / 30 / 43 / 58 |
 | Trades native and normalize | 12 / 22 | 12 / 22 |
@@ -572,7 +572,7 @@ passed. The historical Engine dependency still emits its dead-code warning.
 Forge pytest across Registry, Builder, conformance and benchmarking passed
 76 non-database tests (12 deselected) and 12 database tests (76 deselected).
 Registry contention and concurrency separately passed 3 (7 deselected).
-Used guarded `marketforge_test` on disposable PostgreSQL 18 over a private
+Used guarded `finthesis_test` on disposable PostgreSQL 18 over a private
 socket with the Forge marker and migrations 1–27. Stopped the cluster.
 No evidence promotion. Shared-target builds ran serially.
 
@@ -979,8 +979,8 @@ locked builds. Counts overlap. Each final positive command exited zero.
 
 | Selection | Debug | Release |
 |---|---:|---:|
-| `cargo test --locked --workspace --exclude marketforge-engine --all-features` | 403 | 403 |
-| `cargo test --locked -p marketforge-auth` with no features, http, websocket, both | 3 / 15 / 23 / 34 | 3 / 15 / 23 / 34 |
+| `cargo test --locked --workspace --exclude finthesis-engine --all-features` | 403 | 403 |
+| `cargo test --locked -p finthesis-auth` with no features, http, websocket, both | 3 / 15 / 23 / 34 | 3 / 15 / 23 / 34 |
 | Same four selections with orders | 10 / 29 / 37 / 51 | 10 / 29 / 37 / 51 |
 | Live live-trades, live-depth, live-depth-ws individually | 22 / 30 / 11 | 22 / 30 / 11 |
 | Live live-trades with `--example trade_topology --test live_trades` | 12 | 12 |
@@ -996,7 +996,7 @@ not acquired. No additional native coverage is claimed.
 
 - `python -m pytest -c forge/pyproject.toml workshop/registry workshop/builder workshop/conformance workshop/benchmarking -q`
   passed 82. The isolated Unix-socket PostgreSQL 18 cluster used
-  `marketforge_test` with Forge testing identity and migrations 1–27.
+  `finthesis_test` with Forge testing identity and migrations 1–27.
   Both selection types checked linked and unlinked UUIDs, stale and
   unrelated evidence, exact failures before and after registration and
   contradictions after compilation. Transactions rolled back and the

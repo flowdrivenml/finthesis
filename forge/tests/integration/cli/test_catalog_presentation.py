@@ -142,7 +142,7 @@ def test_catalog_cli(
     assert main([*prefix, *command]) == 0
     captured = capsys.readouterr()
     out = captured.out
-    assert "MarketForge · Catalog" in out and not captured.err and "\x1b" not in out
+    assert "FinThesis · Catalog" in out and not captured.err and "\x1b" not in out
     assert '"id":' not in out and '"definition":' not in out
     assert ("TESTING" in out) == (action != "validate")
     if action == "list":
@@ -153,7 +153,7 @@ def test_catalog_cli(
         mock_browse.assert_not_called()
     if action == "add":
         assert "REGISTERED" in out and "Created" not in out and "Updated" not in out
-        assert f"mf catalog {entity} show" in out
+        assert f"ft catalog {entity} show" in out
     if entity == "exchange":
         assert "Échange [paper]" in out
     if entity == "specs" and action == "show":
@@ -209,7 +209,7 @@ def test_independent_missing_evidence(current: bool, evidence: bool) -> None:
 
 def test_empty_and_errors(workspace: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert (
-        "mf catalog exchange add --help"
+        "ft catalog exchange add --help"
         in project("exchange", "list", {"exchanges": []}).sections[0].note
     )
     assert (

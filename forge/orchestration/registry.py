@@ -28,7 +28,7 @@ from forge.shared.database.connection import (
     require_registry,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import (
     PIPELINE_STAGES,
     RunId,
@@ -412,18 +412,16 @@ class Execution:
                         "status",
                     )
                 ):
-                    raise MarketForgeError(
-                        "Retained outcome conflicts with this execution attempt."
-                    )
+                    raise FinThesisError("Retained outcome conflicts with this execution attempt.")
                 if json.dumps(saved.get("summary"), sort_keys=True) != json.dumps(
                     outcome["summary"], sort_keys=True
                 ) or saved.get("resources") != [list(ref) for ref in outcome["resources"]]:
-                    raise MarketForgeError("Retained execution resources or summary conflict.")
+                    raise FinThesisError("Retained execution resources or summary conflict.")
                 validate_report(saved, self.paths.runs_dir)
                 outcome = saved
             else:
                 self.retain_outcome(outcome, report_path)
-        except MarketForgeError as error:
+        except FinThesisError as error:
             public["execution_registry_warning"] = f"Could not finalize {self.id}. {error}"
             return public
         except (OSError, ValueError):
@@ -437,7 +435,7 @@ class Execution:
                     await finalize(connection, outcome, self.outcome)
             if self.operation == RunOperation.PIPELINE:
                 public["execution_registry_status"] = "finalized"
-        except (DatabaseError, MarketForgeError):
+        except (DatabaseError, FinThesisError):
             public["execution_registry_warning"] = (
                 f"Outcome retained for {self.id}. Reconcile the execution index without replaying processing."
             )
@@ -466,10 +464,10 @@ async def begin(
 ) -> Execution:
     run_id = identity or new_run_id(operation)
     if run_id.operation != operation and not (resume and run_id.operation is None):
-        raise MarketForgeError("Run ID operation does not match its execution.")
+        raise FinThesisError("Run ID operation does not match its execution.")
     root = paths.runs_dir / str(run_id)
     if root.is_symlink() or root.resolve().parent != paths.runs_dir.resolve():
-        raise MarketForgeError("Unsafe execution artifact root.")
+        raise FinThesisError("Unsafe execution artifact root.")
     started = utcnow()
     attempt = new_attempt_id()
     purpose = database_purpose()
@@ -528,12 +526,12 @@ async def begin(
             or indexed[:4] != (operation, purpose, registry, str(root))
             or (operation == RunOperation.ACQUISITION and indexed[4] != parent_id)
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Run is absent or belongs to a different operation, workspace or registry."
             )
         removal = await marker(connection, str(run_id))
         if removal and removal["mode"] == "full":
-            raise MarketForgeError(
+            raise FinThesisError(
                 "This run has an explicit deletion marker; inspect its cleanup receipt."
             )
         cursor = await connection.execute(
@@ -555,7 +553,7 @@ async def begin(
         number = int(row[0])
         intent = root / "attempts" / str(attempt) / "intent.json"
         if not intent.resolve().is_relative_to(root.resolve()):
-            raise MarketForgeError("Unsafe execution intent location.")
+            raise FinThesisError("Unsafe execution intent location.")
         try:
             write_job(
                 intent,
@@ -574,7 +572,7 @@ async def begin(
                 },
             )
         except OSError as error:
-            raise MarketForgeError(f"Could not retain execution intent for {run_id}.") from error
+            raise FinThesisError(f"Could not retain execution intent for {run_id}.") from error
         await connection.execute(
             """UPDATE historical_execution_runs SET status='running', finished_at=NULL,
                report_path=NULL, summary='{}', error_summary=NULL,
@@ -611,24 +609,24 @@ async def finalize(
     identity = await registry_id(connection)
     require_registry(outcome, identity)
     if outcome.get("environment") != database_purpose():
-        raise MarketForgeError("Outcome belongs to a different database environment.")
+        raise FinThesisError("Outcome belongs to a different database environment.")
     status = outcome["status"]
     finished = when(outcome["finished_at"])
     if status not in TERMINAL or finished is None:
-        raise MarketForgeError("Invalid retained execution outcome.")
+        raise FinThesisError("Invalid retained execution outcome.")
     resource_data: object = outcome["resources"]
     if (
         not isinstance(resource_data, list)
         or len(cast(list[object], resource_data)) > MAX_RESOURCES
     ):
-        raise MarketForgeError("Invalid retained resource associations.")
+        raise FinThesisError("Invalid retained resource associations.")
     refs: list[tuple[str, str, str]] = []
     for item in cast(list[object], resource_data):
         if not isinstance(item, (list, tuple)):
-            raise MarketForgeError("Invalid retained resource association.")
+            raise FinThesisError("Invalid retained resource association.")
         values = cast("list[object] | tuple[object, ...]", item)
         if len(values) != 3:
-            raise MarketForgeError("Invalid retained resource association.")
+            raise FinThesisError("Invalid retained resource association.")
         stage, kind, reference = values
         if (
             not isinstance(stage, str)
@@ -641,7 +639,7 @@ async def finalize(
             or not 1 <= len(reference) <= 4096
             or not valid_resource(kind, reference)
         ):
-            raise MarketForgeError("Invalid retained resource association.")
+            raise FinThesisError("Invalid retained resource association.")
         refs.append((stage, kind, reference))
     async with connection.transaction():
         cursor = await connection.execute(
@@ -663,17 +661,17 @@ async def finalize(
             identity,
             database_purpose(),
         ):
-            raise MarketForgeError("Outcome does not match the indexed execution attempt.")
+            raise FinThesisError("Outcome does not match the indexed execution attempt.")
         evidence = (finished, outcome["report_path"], outcome["error_summary"])
         if row[0] != "running":
             if row[0] != status or row[5:] != evidence:
-                raise MarketForgeError("Conflicting terminal outcome for an execution attempt.")
+                raise FinThesisError("Conflicting terminal outcome for an execution attempt.")
             cursor = await connection.execute(
                 "SELECT stage,kind,reference FROM historical_execution_resources WHERE attempt_id=?",
                 (outcome["attempt_id"],),
             )
             if not set(refs).issubset(await cursor.fetchall()):
-                raise MarketForgeError("Conflicting resources for a finalized execution attempt.")
+                raise FinThesisError("Conflicting resources for a finalized execution attempt.")
             return False
         if not apply:
             return True
@@ -731,7 +729,7 @@ async def list_index(
     search: str | None = None,
 ) -> dict[str, Any]:
     if not 1 <= limit <= 1000 or not 0 <= offset <= 100000:
-        raise MarketForgeError("Run pages require limit 1..1000 and offset 0..100000.")
+        raise FinThesisError("Run pages require limit 1..1000 and offset 0..100000.")
     ordering = RUNS.resolve(sort, order)
     clauses: list[LiteralString] = [
         "database_id=?",
@@ -752,7 +750,7 @@ async def list_index(
         if value is not None:
             parsed = when(value) if clause.startswith("started_at") else value
             if parsed is None:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Run time filters require an ISO-8601 timestamp with a timezone."
                 )
             clauses.append(cast(LiteralString, clause))
@@ -901,7 +899,7 @@ async def begin_operation(
             )
             matches = await cursor.fetchall()
         if len(matches) > 1:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Several logical runs refer to the supplied registration evidence."
             )
         if matches:
@@ -984,7 +982,7 @@ def retain_recipe(
         return {}
     destination = destination or execution.outcome.with_name("recipe.toml")
     if not destination.resolve().is_relative_to(execution.root.resolve()):
-        raise MarketForgeError("Unsafe retained recipe location.")
+        raise FinThesisError("Unsafe retained recipe location.")
     document = tomllib.loads(submitted.decode())
     version = document.get("version") or (effective.get("version") if effective else None)
     if version is None and family == "registration":
@@ -1044,24 +1042,24 @@ def inherit_recipe(operation: RunOperation, evidence: Mapping[str, Any]) -> None
     previous = recipe_evidence()
     if previous:
         if previous["sha256"] != evidence["sha256"]:
-            raise MarketForgeError("Prepared job belongs to a different recipe snapshot.")
+            raise FinThesisError("Prepared job belongs to a different recipe snapshot.")
         evidence = previous
 
     root = execution.paths.runs_dir.resolve()
     snapshot = Path(evidence["snapshot"])
     if snapshot.is_symlink() or not snapshot.resolve().is_relative_to(root):
-        raise MarketForgeError("Prepared recipe snapshot is outside run storage.")
+        raise FinThesisError("Prepared recipe snapshot is outside run storage.")
     data = snapshot.read_bytes()
     if hashlib.sha256(data).hexdigest() != evidence["sha256"]:
-        raise MarketForgeError("Prepared recipe snapshot fingerprint differs.")
+        raise FinThesisError("Prepared recipe snapshot fingerprint differs.")
     effective = None
     if effective_path := evidence.get("effective_configuration"):
         source = Path(effective_path)
         if source.is_symlink() or not source.resolve().is_relative_to(root):
-            raise MarketForgeError("Prepared effective configuration is outside run storage.")
+            raise FinThesisError("Prepared effective configuration is outside run storage.")
         payload = source.read_bytes()
         if hashlib.sha256(payload).hexdigest() != evidence.get("effective_sha256"):
-            raise MarketForgeError("Prepared effective configuration fingerprint differs.")
+            raise FinThesisError("Prepared effective configuration fingerprint differs.")
         effective = json.loads(payload)
     if not previous:
         retain_recipe(

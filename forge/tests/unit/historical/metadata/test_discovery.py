@@ -10,7 +10,7 @@ import pytest
 
 from forge.historical.engine.managed import checksum
 from forge.historical.metadata.discovery import discover
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -68,7 +68,7 @@ def test_discovery_stability_and_nonprocessing_contract(
     monkeypatch.setattr("forge.historical.metadata.discovery.resolve", executable)
     monkeypatch.setattr("forge.historical.metadata.discovery.supervised", run)
     if changed:
-        with pytest.raises(MarketForgeError, match="changed"):
+        with pytest.raises(FinThesisError, match="changed"):
             discover(paths, row, reference, 1, operation)
     else:
         result = discover(paths, row, reference, 1, operation)

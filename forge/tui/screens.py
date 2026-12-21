@@ -27,7 +27,7 @@ from textual.widgets import (
 )
 from textual.widgets.option_list import Option
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.terminal.palette import YELLOW
 from forge.tui.actions import Action, Field, Value, Values
 from forge.tui.clipboard import copy_text, plain, safe_text
@@ -567,9 +567,9 @@ class Form(ModalScreen[Values | None]):
             return
         try:
             if value == "" and field.required_when and field.required_when(self.raw_values()):
-                raise MarketForgeError(f"Supply {field.label.lower()}.")
+                raise FinThesisError(f"Supply {field.label.lower()}.")
             field.parse(value)
-        except MarketForgeError as error:
+        except FinThesisError as error:
             self.issues[key] = str(error)
             self.refresh_fields()
 
@@ -748,9 +748,9 @@ class Form(ModalScreen[Values | None]):
                 continue
             try:
                 if raw[key] == "" and self.is_required(field, raw):
-                    raise MarketForgeError(f"Supply {field.label.lower()}.")
+                    raise FinThesisError(f"Supply {field.label.lower()}.")
                 values[key] = field.parse(raw[key])
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 self.issues[key] = str(error)
         self.assemble_interval(values)
         if not self.issues and self.validator and identifier != "copy-command":

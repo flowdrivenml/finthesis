@@ -1,4 +1,4 @@
-# MarketForge Lab — Price action and candlestick features
+# FinThesis Lab — Price action and candlestick features
 
 Research outline · Companion to [Bar research](bar-research.md).
 

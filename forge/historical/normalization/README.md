@@ -6,11 +6,11 @@ committed output in the existing PostgreSQL dataset catalogue. Preparation,
 execution, publication and database registration have separate outcomes.
 
 ```sh
-mf engine build normalize
-mf normalize prepare NAME --testing
-mf normalize run data/runs/PREPARE_ID/normalize-batch.json --testing
-mf normalize execute NAME --testing
-mf normalize register /absolute/committed/dataset --testing
+ft engine build normalize
+ft normalize prepare NAME --testing
+ft normalize run data/runs/PREPARE_ID/normalize-batch.json --testing
+ft normalize execute NAME --testing
+ft normalize register /absolute/committed/dataset --testing
 ```
 
 Preparation is read-only against the registry and persisted rankings. It does not

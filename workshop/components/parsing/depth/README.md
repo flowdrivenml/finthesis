@@ -1,6 +1,6 @@
 # Public L2 decoding
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/depth/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/depth/README.md) for the original source links and commands.
 
 Bind one [catalog](../../connectivity/exchanges/README.md) depth selection
 per decoder. The caller supplies the actual connection, subscription, request,
@@ -81,12 +81,12 @@ Zero deletes a level. Standalone BBO feeds are excluded.
 Run the following from the repository root with the B06 files available.
 
 ```sh
-cargo test --locked -p marketforge-depth-decoding
-root="$HOME/.local/share/marketforge/fixtures"
-MARKETFORGE_B04_DEPTH_RUN="$root/b04-19d8a39d" cargo test --locked -p marketforge-live --features decode --test decode
+cargo test --locked -p finthesis-depth-decoding
+root="$HOME/.local/share/finthesis/fixtures"
+FINTHESIS_B04_DEPTH_RUN="$root/b04-19d8a39d" cargo test --locked -p finthesis-live --features decode --test decode
 cases=$(mktemp)
 python3 workshop/components/parsing/depth/oracle.py "$root" > "$cases" &&
-  cargo run --locked --release -p marketforge-depth-decoding --example verify_depth < "$cases"
+  cargo run --locked --release -p finthesis-depth-decoding --example verify_depth < "$cases"
 rm "$cases"
 ```
 

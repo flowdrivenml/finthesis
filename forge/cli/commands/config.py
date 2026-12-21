@@ -31,7 +31,7 @@ def show_config(
     from rich.text import Text
 
     console = context.console
-    console.print("MarketForge · Configuration", style="mf.heading")
+    console.print("FinThesis · Configuration", style="ft.heading")
     console.print(Text(f"Project root   {context.paths.root}"))
     console.print(Text(f"Settings file  {settings_file or 'Built-in defaults'}"))
     console.print(Text(f"Data root      {context.paths.data_root}"))

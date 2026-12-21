@@ -1,6 +1,6 @@
 # Public WebSocket subscriptions
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/subscription/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/subscription/README.md) for the original source links and commands.
 
 Live uses `Plan::ack_if` to validate receipt order for the matched request
 before changing confirmation state. Callers using the raw SDK acknowledgment
@@ -39,8 +39,8 @@ Reconciled on 2026-12-14 against [A04](../../../../.agents/tasks/01-stage-a-foun
 Run the following from the repository root.
 
 ```sh
-cargo test --locked -p marketforge-subscription
-cargo test --locked -p marketforge-live --features subscription --test subscription
+cargo test --locked -p finthesis-subscription
+cargo test --locked -p finthesis-live --features subscription --test subscription
 ```
 
 `tests/protocol.rs` checks request preparation over the catalog, identity and lifecycle cases. `tests/frames.rs` checks shared JSON headers and precision. `tests/sbe.rs` checks each eligible template, root fields, groups, truncation and mixed controls. The Live test uses dedicated and multiplexed local sockets.

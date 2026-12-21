@@ -10,7 +10,7 @@ from forge.cli.main import main
 from forge.lab import projects
 from forge.lab.projects import bundles
 from forge.lab.tracking import files
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -65,7 +65,7 @@ def test_import_project(workspace: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert list(preview.directory.parent.iterdir()) == [original.directory]
     source = template / "files/src/helper.py"
     source.write_text("different")
-    with pytest.raises(MarketForgeError, match="Stale"):
+    with pytest.raises(FinThesisError, match="Stale"):
         bundles.generate(*args, preview.preview)
     source.write_text(helper.read_text())
     output = bundles.generate(*args, preview.preview)
@@ -76,7 +76,7 @@ def test_import_project(workspace: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert not cell["outputs"] and cell["execution_count"] is None
     assert cell["source"] == "raise AssertionError()"
     assert json.loads(note.read_text()) == doc
-    with pytest.raises(MarketForgeError, match="exists"):
+    with pytest.raises(FinThesisError, match="exists"):
         bundles.generate(*args, preview.preview)
 
 
@@ -89,7 +89,7 @@ def test_refuse_project_files(workspace: Path) -> None:
         ["data.parquet"],
         ["README.md", "README.md"],
     ):
-        with pytest.raises(MarketForgeError):
+        with pytest.raises(FinThesisError):
             bundles.create(paths, "unsafe", workspace, names)
     (workspace / "README.md").symlink_to(workspace / "forge/pyproject.toml")
     with pytest.raises(OSError):
@@ -114,16 +114,16 @@ def test_unreadable_bundle(workspace: Path, stem: str) -> None:
     (project.directory / "README.md").write_text("preserve")
     bundles.create(paths, "baseline", project.directory, ["README.md"])
     before = bundles.inventory(paths)
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         bundles.create(paths, "invalid", project.directory, [name])
     assert source.read_bytes() == raw and bundles.inventory(paths) == before
     assert not (workspace / "workspace/templates/research/projects/invalid").exists()
     malformed = before[0].model_copy(update={"sources": {name: raw}})
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         bundles.validate(malformed)
     with (
         patch.object(bundles, "inventory", return_value=[malformed]),
-        pytest.raises(MarketForgeError),
+        pytest.raises(FinThesisError),
     ):
         bundles.generate(paths, "copy", "baseline", {})
     assert not (workspace / "workspace/research/copy").exists()
@@ -135,11 +135,11 @@ def test_bundle_logical_conflict_and_capacity(workspace: Path) -> None:
     original = bundles.create(paths, "flow", workspace, ["README.md"])
     original.rename(original.with_name("flow-v1"))
     before = bundles.inventory(paths)
-    with pytest.raises(MarketForgeError, match="already exists"):
+    with pytest.raises(FinThesisError, match="already exists"):
         bundles.create(paths, "flow", workspace, ["README.md"])
     assert not original.exists() and bundles.inventory(paths) == before
     for i in range(63):
         (original.parent / f".reserved-{i}").mkdir()
-    with pytest.raises(MarketForgeError, match="Too many"):
+    with pytest.raises(FinThesisError, match="Too many"):
         bundles.create(paths, "next", workspace, ["README.md"])
     assert bundles.inventory(paths) == before

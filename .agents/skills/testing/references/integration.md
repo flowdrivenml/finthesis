@@ -29,7 +29,7 @@ between two components.
 
 ## 3. Integration Boundaries
 
-Potential MarketForge integration boundaries include:
+Potential FinThesis integration boundaries include:
 
 - Exchange transport and parser.
 - Parser and canonical event representation.
@@ -350,7 +350,7 @@ established by the implementation.
 
 Use explicitly configured testing databases and test-owned schemas.
 
-Follow existing MarketForge database safety mechanisms.
+Follow existing FinThesis database safety mechanisms.
 
 Never substitute the production database when testing
 resources are unavailable.

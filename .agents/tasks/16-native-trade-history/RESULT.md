@@ -73,23 +73,23 @@ The matrix ran once per profile after the receipt fix.
 
 ~~~sh
 export CARGO_NET_OFFLINE=true
-export MARKETFORGE_B04_FIXTURES="$HOME/.local/share/marketforge/fixtures"
-export MARKETFORGE_B04_DEPTH_RUN="$MARKETFORGE_B04_FIXTURES/b04-19d8a39d"
+export FINTHESIS_B04_FIXTURES="$HOME/.local/share/finthesis/fixtures"
+export FINTHESIS_B04_DEPTH_RUN="$FINTHESIS_B04_FIXTURES/b04-19d8a39d"
 for mode in '' --release; do
-    cargo test --frozen $mode -p marketforge-trade-recovery -p marketforge-admission -p marketforge-recovery --all-features
-    cargo test --frozen $mode -p marketforge-trade-recovery --test native_replay -- --ignored
-    cargo test --frozen $mode -p marketforge-live --features trade-recovery --test trade_recovery --test live_trades --test trade_consumers
-    cargo test --frozen $mode -p marketforge-live --features admission,recovery --test admission --test recovery
-    cargo run --frozen $mode -p marketforge-live --no-default-features
-    cargo test --frozen $mode -p marketforge-http --test conformance
-    cargo test --frozen $mode -p marketforge-exchanges --test inventory
-    cargo test --frozen $mode -p marketforge-declarations --features exchanges --test consumer
-    cargo test --frozen $mode -p marketforge-fixtures
-    cargo test --frozen $mode -p marketforge-fixtures --bin marketforge-fixtures routes::tests
-    cargo test --frozen $mode -p marketforge-trades
-    cargo test --frozen $mode -p marketforge-trades --features normalize
-    cargo run --frozen $mode -p marketforge-trades --features normalize --example replay -- "$MARKETFORGE_B04_FIXTURES"
-    cargo test --frozen $mode -p marketforge-live --features normalize --test normalize --test trades
+    cargo test --frozen $mode -p finthesis-trade-recovery -p finthesis-admission -p finthesis-recovery --all-features
+    cargo test --frozen $mode -p finthesis-trade-recovery --test native_replay -- --ignored
+    cargo test --frozen $mode -p finthesis-live --features trade-recovery --test trade_recovery --test live_trades --test trade_consumers
+    cargo test --frozen $mode -p finthesis-live --features admission,recovery --test admission --test recovery
+    cargo run --frozen $mode -p finthesis-live --no-default-features
+    cargo test --frozen $mode -p finthesis-http --test conformance
+    cargo test --frozen $mode -p finthesis-exchanges --test inventory
+    cargo test --frozen $mode -p finthesis-declarations --features exchanges --test consumer
+    cargo test --frozen $mode -p finthesis-fixtures
+    cargo test --frozen $mode -p finthesis-fixtures --bin finthesis-fixtures routes::tests
+    cargo test --frozen $mode -p finthesis-trades
+    cargo test --frozen $mode -p finthesis-trades --features normalize
+    cargo run --frozen $mode -p finthesis-trades --features normalize --example replay -- "$FINTHESIS_B04_FIXTURES"
+    cargo test --frozen $mode -p finthesis-live --features normalize --test normalize --test trades
 done
 ~~~
 
@@ -110,7 +110,7 @@ no coverage. Disabled Live printed its offline startup message.
 
 C03 verified 770 trades in 29 binary messages, 146 text messages and 27
 pages, plus one rejection. In each profile, for each of the five B04 runs,
-`cargo run --frozen -q $mode -p marketforge-fixtures -- replay "$run"`
+`cargo run --frozen -q $mode -p finthesis-fixtures -- replay "$run"`
 wrote to a temporary file. `cmp` matched every adjacent saved audit byte
 for byte across 365 attempts. The original archive remained read-only.
 The trade index SHA-256 was
@@ -119,15 +119,15 @@ and the selected matrix SHA-256 was
 `a1524d197511cb48c1cd59c4dbcd01447f19ef588bc557d07afac81d16bdd935`.
 
 ~~~sh
-cargo fmt --check -p marketforge-live -p marketforge-trade-recovery -p marketforge-admission -p marketforge-trades
-cargo clippy --frozen --all-targets --no-deps -p marketforge-admission --all-features -- -D warnings
-cargo clippy --frozen --all-targets --no-deps -p marketforge-trades --features normalize -- -D warnings
-cargo clippy --frozen --all-targets --no-deps -p marketforge-trade-recovery -p marketforge-live --features trade-recovery -- -D warnings
-cargo clippy --frozen --no-deps -p marketforge-live --no-default-features -- -D warnings
-cargo check --frozen -p marketforge-live --features trade-recovery,recovery,admission
-cargo check --frozen -p marketforge-admission --no-default-features
-RUSTDOCFLAGS="-D warnings" cargo doc --frozen --no-deps -p marketforge-trade-recovery
-cargo tree --frozen -p marketforge-live --edges normal,build --prefix none
+cargo fmt --check -p finthesis-live -p finthesis-trade-recovery -p finthesis-admission -p finthesis-trades
+cargo clippy --frozen --all-targets --no-deps -p finthesis-admission --all-features -- -D warnings
+cargo clippy --frozen --all-targets --no-deps -p finthesis-trades --features normalize -- -D warnings
+cargo clippy --frozen --all-targets --no-deps -p finthesis-trade-recovery -p finthesis-live --features trade-recovery -- -D warnings
+cargo clippy --frozen --no-deps -p finthesis-live --no-default-features -- -D warnings
+cargo check --frozen -p finthesis-live --features trade-recovery,recovery,admission
+cargo check --frozen -p finthesis-admission --no-default-features
+RUSTDOCFLAGS="-D warnings" cargo doc --frozen --no-deps -p finthesis-trade-recovery
+cargo tree --frozen -p finthesis-live --edges normal,build --prefix none
 (cd docs && .venv/bin/zensical build --clean --strict)
 python3 docs/check_links.py
 git diff --cached --check

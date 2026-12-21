@@ -5,12 +5,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import require_migrated
 from forge.shared.sorting import NAMES, ordered
 
 
-class ConfigurationNameError(MarketForgeError, ValueError):
+class ConfigurationNameError(FinThesisError, ValueError):
     """Raised when a configuration name or location is invalid."""
 
 

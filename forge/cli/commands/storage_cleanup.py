@@ -16,7 +16,7 @@ from forge.cli.commands.storage import filters, local_identity, utc_json
 from forge.cli.environment import add_database_options
 from forge.markets.models import obj
 from forge.shared.database.connection import database_connection, database_dsn
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import OwnershipConflictError, WorkspaceOwnership
 from forge.shared.terminal.storage_cleanup import render_cleanup
 from forge.startup.context import ApplicationContext
@@ -133,11 +133,11 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
         selected = selected.model_copy(update={"status": "failed"})
     archive_id = local_identity(options.archive_reference)
     if immediate and options.storage_action != "prune":
-        raise MarketForgeError(
+        raise FinThesisError(
             "Storage delete --apply requires --preview PATH from a fully reviewed preview."
         )
     if options.preview is not None and not options.apply:
-        raise MarketForgeError(
+        raise FinThesisError(
             "--preview PATH is used with --apply. Run a fresh preview without these options to review current selection."
         )
     if options.preview is None:
@@ -146,19 +146,19 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     async def execute_saved(source: Path, expected_digest: str | None = None) -> dict[str, object]:
         loaded, plan = load_plan(context.paths, source, options.storage_action)
         if expected_digest is not None and plan.digest != expected_digest:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Preview changed while awaiting confirmation; create a new preview."
             )
         actual = selected.model_dump(mode="json")
         for key in selected.model_fields_set - {"limit", "offset"}:
             if actual[key] != plan.filters.get(key):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Apply uses the exact saved selection; do not change preview filters."
                 )
         if archive_id is not None and archive_id != plan.filters.get("archive_id"):
-            raise MarketForgeError("Apply local ID differs from the reviewed preview.")
+            raise FinThesisError("Apply local ID differs from the reviewed preview.")
         if options.overlap and not plan.overlap:
-            raise MarketForgeError("Apply date mode differs from preview.")
+            raise FinThesisError("Apply date mode differs from preview.")
         async with database_connection(database_dsn(context.paths.root)) as connection:
             return await apply(connection, context.paths, loaded, plan)
 
@@ -213,7 +213,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
         if source is not None:
             result["apply_command"] = shlex.join(
                 [
-                    "marketforge",
+                    "finthesis",
                     "--project-root",
                     str(context.paths.root),
                     "storage",
@@ -242,14 +242,14 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     if not immediate or not counts["eligible"]:
         return 0
     if not interactive:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Interactive prune confirmation requires terminal input and output. For scripts, review the JSON preview and use --apply --preview PATH."
         )
     # All targets have been displayed, and preview ownership is released while
     # waiting. Apply reacquires ownership and revalidates the exact frozen set.
     if not confirm_prune(context, counts):
         context.console.print(
-            "Cleanup cancelled; no files removed or records retired.", style="mf.secondary"
+            "Cleanup cancelled; no files removed or records retired.", style="ft.secondary"
         )
         return 0
     source = Path(str(value["preview_path"]))

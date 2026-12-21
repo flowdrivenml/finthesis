@@ -9,11 +9,12 @@ from pathlib import Path
 from types import TracebackType
 from typing import Self, TextIO
 
-from forge.shared.errors import MarketForgeError
+from forge.shared import compatibility
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
-class OwnershipError(MarketForgeError, RuntimeError):
+class OwnershipError(FinThesisError, RuntimeError):
     """Raised when application ownership cannot be acquired."""
 
 
@@ -60,8 +61,8 @@ class WorkspaceOwnership:
         self._lock_paths = tuple(
             dict.fromkeys(
                 (
-                    paths.root / ".marketforge.lock",
-                    paths.data_root / ".marketforge.lock",
+                    compatibility.existing_name(paths.root / ".finthesis.lock"),
+                    compatibility.existing_name(paths.data_root / ".finthesis.lock"),
                 ),
             ),
         )

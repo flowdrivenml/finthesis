@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from forge.historical.conversion.contract import Identity
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 def references(
@@ -27,7 +27,7 @@ def references(
             if not found:
                 continue
             if len(found) != 1:
-                raise MarketForgeError(f"Multiple trade streams match reference {stream_id!r}.")
+                raise FinThesisError(f"Multiple trade streams match reference {stream_id!r}.")
             if (
                 provider is external
                 and source["mode"] == "combined"
@@ -36,7 +36,7 @@ def references(
                     for stream in source["streams"]
                 )
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"An internal trade takes precedence over external reference {stream_id!r}."
                 )
             selected.append(
@@ -50,19 +50,17 @@ def references(
             )
             break
         else:
-            raise MarketForgeError(f"No observed trade reference has stream ID {stream_id!r}.")
+            raise FinThesisError(f"No observed trade reference has stream ID {stream_id!r}.")
     if len({Identity.model_validate(stream["identity"]) for stream in selected}) != len(selected):
-        raise MarketForgeError(
-            "Multiple reference streams map to the same Rust instrument selector."
-        )
+        raise FinThesisError("Multiple reference streams map to the same Rust instrument selector.")
     if external is not None and not any(stream["provider"] == "external" for stream in selected):
-        raise MarketForgeError("The external publication supplies no selected trade references.")
+        raise FinThesisError("The external publication supplies no selected trade references.")
     return selected
 
 
 def output_available(output: Path) -> None:
     for path in (output, output.with_suffix(".staging")):
         if path.exists() or path.is_symlink() or path.resolve() != path:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Conversion output or staging path exists or aliases another path: {path}."
             )

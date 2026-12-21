@@ -24,7 +24,7 @@ from forge.historical.engine.process import (
 )
 from forge.historical.normalization.service import write_job
 from forge.orchestration.registry import current_execution
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import PIPELINE_STAGE_LABELS as STAGE_LABELS
 from forge.shared.terminal.window import GhosttyWindow, Window, WindowUnavailable
 
@@ -141,7 +141,7 @@ class StageWindows:
         dispatch_id = uuid4().hex
         outcome = execution.outcome.parent / "stage-windows" / f"{stage}-{dispatch_id}.json"
         cwd = Path.cwd()
-        with tempfile.TemporaryDirectory(prefix="mf-stage-", dir="/tmp") as temporary:
+        with tempfile.TemporaryDirectory(prefix="ft-stage-", dir="/tmp") as temporary:
             directory = Path(temporary)
             identity = {
                 "run_id": execution.id,
@@ -170,7 +170,7 @@ class StageWindows:
             )
             path = directory / "request.json"
             write_job(path, asdict(request))
-            title = f"MarketForge · {STAGE_LABELS[stage]} · {report['name']}"
+            title = f"FinThesis · {STAGE_LABELS[stage]} · {report['name']}"
 
             def outcome_ready() -> dict[str, Any]:
                 result = self.read_outcome(request, report_path)
@@ -219,7 +219,7 @@ class StageWindows:
                 or type(result.get("interrupted")) is not bool
             ):
                 raise ValueError
-        except (OSError, ValueError, MarketForgeError):
+        except (OSError, ValueError, FinThesisError):
             raise WindowLost(
                 f"{STAGE_LABELS[request.stage]} window ended without matching completion evidence. "
                 f"Inspect {report_path} and resume the pipeline to reconcile retained work."
@@ -278,7 +278,7 @@ class StageWindows:
                         if await loop.sock_recv(connection, 1) != b"R":
                             error_path = path.with_name("startup-error.json")
                             message = "Stage worker could not validate its startup request."
-                            with suppress(OSError, ValueError, MarketForgeError):
+                            with suppress(OSError, ValueError, FinThesisError):
                                 from forge.historical.pipelines.service import read
 
                                 diagnostic = read(error_path).get("error")

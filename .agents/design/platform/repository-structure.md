@@ -24,7 +24,7 @@ Workspace, and Forge during continuous execution.
 ## 2. Target Repository Structure
 
 ~~~text
-marketforge/
+finthesis/
 ├── Cargo.toml
 ├── Cargo.lock
 │

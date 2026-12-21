@@ -188,7 +188,7 @@ print(json.dumps(dict(run=str(run), digest=snapshot.manifest["sha256"],
 def runs() -> Iterator[tuple[Run, Run]]:
     for module in ("nbconvert", "ipykernel", "pyarrow", "polars", "optuna"):
         pytest.importorskip(module)
-    with TemporaryDirectory(prefix="mf-kernel-") as directory:
+    with TemporaryDirectory(prefix="ft-kernel-") as directory:
         root = Path(directory)
         (root / "engine").mkdir()
         (root / "forge").mkdir()

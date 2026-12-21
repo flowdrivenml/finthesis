@@ -103,11 +103,11 @@ workspace/experiments/<project-id>/studies/<study-id>/
 
 Optuna owns its internal database structure and trial history.
 
-MarketForge stores study identity, scientific configuration, provenance and references required for registered results.
+FinThesis stores study identity, scientific configuration, provenance and references required for registered results.
 
-Do not replicate complete Optuna trial histories inside the MarketForge research schema.
+Do not replicate complete Optuna trial histories inside the FinThesis research schema.
 
-Keep optimizer storage independently usable when MarketForge result tracking is unavailable.
+Keep optimizer storage independently usable when FinThesis result tracking is unavailable.
 
 ## 5. Study Identity and Compatibility
 
@@ -259,7 +259,7 @@ Prevent state leakage across trials and evaluation partitions.
 
 Measure objective evaluation cost separately from optimizer overhead.
 
-When parallel execution is introduced, account for nested parallelism, CPU allocation, memory consumption and contention with other MarketForge workloads.
+When parallel execution is introduced, account for nested parallelism, CPU allocation, memory consumption and contention with other FinThesis workloads.
 
 ## 11. Deferred Capabilities
 

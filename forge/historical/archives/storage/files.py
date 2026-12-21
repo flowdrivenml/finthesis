@@ -10,12 +10,12 @@ import zlib
 from collections.abc import Callable
 from pathlib import Path
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 CHUNK_SIZE = 1024 * 1024
 
 
-class ArchiveFileError(MarketForgeError):
+class ArchiveFileError(FinThesisError):
     """Acquired bytes are missing, corrupt, or not an archive."""
 
 

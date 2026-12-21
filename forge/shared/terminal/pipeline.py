@@ -29,15 +29,15 @@ def table(
 
 def pipeline_status(state: str) -> Text:
     if state == "planned":
-        return Text("✓ PLANNED", style="mf.success")
+        return Text("✓ PLANNED", style="ft.success")
     if state in {"enabled", "deferred", "pending"}:
-        return Text(state.upper(), style="mf.secondary")
+        return Text(state.upper(), style="ft.secondary")
     return status_label(state)
 
 
 def recipes(console: Console, lines: tuple[RecipeLine, ...], ordering: str) -> None:
     header(console, "Pipeline · Recipes")
-    console.print(Text(ordering, style="mf.secondary"))
+    console.print(Text(ordering, style="ft.secondary"))
     if not lines:
         empty_state(console, "No managed pipeline recipes.")
         return
@@ -51,7 +51,7 @@ def recipes(console: Console, lines: tuple[RecipeLine, ...], ordering: str) -> N
     )
     for line in lines:
         if line.diagnostic:
-            console.print(Text(f"{line.name} · {line.diagnostic}", style="mf.failure"))
+            console.print(Text(f"{line.name} · {line.diagnostic}", style="ft.failure"))
 
 
 def render(console: Console, view: PipelineView) -> None:
@@ -85,7 +85,7 @@ def render(console: Console, view: PipelineView) -> None:
     if view.outputs:
         section(console, "Outputs")
         for label, identity in view.outputs:
-            console.print(Text(label, style="mf.identifier"))
+            console.print(Text(label, style="ft.identifier"))
             console.print(Text(f"  {identity}"), soft_wrap=True)
     for title, rows in (
         ("Execution registry", view.index),
@@ -97,7 +97,7 @@ def render(console: Console, view: PipelineView) -> None:
     if view.diagnostics:
         section(console, "Diagnostics")
         for message in view.diagnostics:
-            console.print(Text(message, style="mf.warning", overflow="fold"))
+            console.print(Text(message, style="ft.warning", overflow="fold"))
     if view.commands:
         section(console, "Inspect and recover")
         for command in view.commands:

@@ -73,7 +73,7 @@ def test_one_refresh_independent_policy_outcomes_and_safe_repeat(
 
     def migrate(*, dsn: str) -> MigrationResult:
         migrations.append(dsn)
-        return MigrationResult("marketforge_test", (1,) if len(migrations) == 1 else (), ())
+        return MigrationResult("finthesis_test", (1,) if len(migrations) == 1 else (), ())
 
     async def collect(
         dsn: str, settings: HttpSettings, *, metadata: bool, progress: ProgressCallback | None
@@ -229,7 +229,7 @@ def test_missing_snapshot_explains_update(
 
     async def latest(c: AsyncConnection[TupleRow], name: str) -> UUID:
         raise MarketDataError(
-            f"No published snapshot. marketforge markets rank update {name} --testing"
+            f"No published snapshot. finthesis markets rank update {name} --testing"
         )
 
     monkeypatch.setattr(rankings, "database_dsn", dsn)

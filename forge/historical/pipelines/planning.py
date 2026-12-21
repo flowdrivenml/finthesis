@@ -6,7 +6,7 @@ from typing import Any
 from forge.historical.engine.runtime import runtime_report
 from forge.historical.pipelines.config import PipelineRecipe
 from forge.shared.database.connection import database_connection, database_dsn, database_purpose
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.models import StorageFilters
 from forge.storage.registry import counts, parameters
@@ -29,7 +29,7 @@ async def plan(paths: ProjectPaths, recipe: PipelineRecipe, source: Path) -> dic
         try:
             runtime_report(paths, operation)
             runtime[operation] = "Available"
-        except (MarketForgeError, OSError) as error:
+        except (FinThesisError, OSError) as error:
             runtime[operation] = "Unavailable"
             blockers.append(str(error))
     try:
@@ -58,7 +58,7 @@ async def plan(paths: ProjectPaths, recipe: PipelineRecipe, source: Path) -> dic
                 inventory.append(
                     {"request": request.model_dump(mode="json"), "registered_evidence": evidence}
                 )
-    except MarketForgeError as error:
+    except FinThesisError as error:
         blockers.append(str(error))
     return {
         "schema_version": 1,

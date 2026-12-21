@@ -1,11 +1,11 @@
-# MarketForge — Research, Build & Deployment Architecture
+# FinThesis — Research, Build & Deployment Architecture
 
 **Status:** Architectural proposal  
 **Date:** 2026-12-02
 
 ## 1. Vision
 
-MarketForge should evolve into an integrated platform for developing,
+FinThesis should evolve into an integrated platform for developing,
 researching, validating, compiling, deploying, and operating quantitative
 trading systems.
 
@@ -14,18 +14,18 @@ The central architectural principle is:
 > Keep complexity in the development environment while producing minimal,
 > independent, statically optimized executables for live trading.
 
-MarketForge should act as a laboratory and deployment platform rather than
+FinThesis should act as a laboratory and deployment platform rather than
 requiring its entire infrastructure to run on production servers.
 
 The proposed architecture consists of three major subsystems:
 
-1. **MarketForge Lab** — Research, experimentation, and component development.
-2. **MarketForge Builder** — Pipeline generation, compilation, and packaging.
-3. **MarketForge Runner** — Remote deployment and execution management.
+1. **FinThesis Lab** — Research, experimentation, and component development.
+2. **FinThesis Builder** — Pipeline generation, compilation, and packaging.
+3. **FinThesis Runner** — Remote deployment and execution management.
 
 ---
 
-## 2. MarketForge Lab
+## 2. FinThesis Lab
 
 The Lab provides the primary development environment.
 
@@ -100,7 +100,7 @@ replay, backtesting, and live market data.
 
 ### Component Validation
 
-MarketForge should provide a standardized development and testing environment.
+FinThesis should provide a standardized development and testing environment.
 
 Validation includes:
 
@@ -120,7 +120,7 @@ A registered component is not automatically approved for live execution.
 
 ---
 
-## 4. MarketForge Builder
+## 4. FinThesis Builder
 
 The Builder transforms configured component pipelines into specialized
 execution artifacts.
@@ -255,12 +255,12 @@ or scheduling costs that must be accounted for.
 
 ---
 
-## 6. MarketForge Runner
+## 6. FinThesis Runner
 
 The Runner is a lightweight service responsible for operating compiled
 strategy instances on production servers.
 
-Production machines should not require the complete MarketForge Lab.
+Production machines should not require the complete FinThesis Lab.
 
 ### Responsibilities
 
@@ -279,14 +279,14 @@ execution within the strategy's latency-sensitive path.
 
 ### Remote Architecture
 
-    MARKETFORGE LAB
+    FINTHESIS LAB
     Development Workstation
              |
              v
     Pipeline Configuration
              |
              v
-    MarketForge Builder
+    FinThesis Builder
              |
              v
     Deployment Artifact
@@ -297,7 +297,7 @@ execution within the strategy's latency-sensitive path.
     PRODUCTION SERVER
              |
              v
-    MarketForge Runner
+    FinThesis Runner
              |
        +-----+-----+
        |           |
@@ -355,7 +355,7 @@ deduplication, and reliable rollbacks.
 
 ## 8. Compilation and Deployment Targets
 
-MarketForge should support multiple build strategies.
+FinThesis should support multiple build strategies.
 
 ### Local Compilation
 
@@ -389,7 +389,7 @@ The existing CLI/TUI should become the primary orchestration interface.
 
 Potential sections include:
 
-    MarketForge
+    FinThesis
       ├── Historical Data
       ├── Components
       ├── Research
@@ -504,7 +504,7 @@ its selected pipeline and necessary runtime dependencies.
    IPC, external processes, and additional runtimes must be deliberate choices.
 
 6. **Independent deployments.**
-   Production strategies should not depend on the complete MarketForge Lab.
+   Production strategies should not depend on the complete FinThesis Lab.
 
 7. **Reproducibility.**
    Track component versions, models, configurations, and build provenance.
@@ -522,7 +522,7 @@ its selected pipeline and necessary runtime dependencies.
 
 ## 13. Long-Term Direction
 
-MarketForge should provide an integrated workflow:
+FinThesis should provide an integrated workflow:
 
     Historical Data
           |
@@ -564,7 +564,7 @@ production execution.
 
 ## Central Architectural Goal
 
-**MarketForge should function as a comprehensive quantitative research,
+**FinThesis should function as a comprehensive quantitative research,
 compilation, and deployment laboratory capable of producing minimal,
 independent, high-performance trading executables for local or remote
 operation.**

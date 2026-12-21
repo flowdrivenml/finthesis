@@ -93,7 +93,7 @@ Variant identifiers are unique within their parent implementation. Variant ident
 
 ### 4. CLI architecture
 
-Expose component development operations under the existing `mf workshop` namespace.
+Expose component development operations under the existing `ft workshop` namespace.
 
 Preserve existing Workshop inspection commands and established Forge CLI conventions.
 
@@ -101,29 +101,29 @@ Preserve existing Workshop inspection commands and established Forge CLI convent
 
 | Command | Responsibility | Stage |
 |---|---|---|
-| `mf workshop new` | Scaffold an implementation | Initial |
-| `mf workshop list` | Discover local implementations | Initial |
-| `mf workshop show` | Inspect an implementation | Initial |
-| `mf workshop categories` | List available categories | Initial |
-| `mf workshop families` | List available families | Initial |
-| `mf workshop contracts` | Inspect supported contracts | Initial |
-| `mf workshop templates` | Discover scaffold templates | Initial |
-| `mf workshop validate` | Validate component structure and static metadata | Initial |
-| `mf workshop profile list` | List configuration profiles | Initial |
-| `mf workshop profile new` | Create a configuration profile | Initial |
-| `mf workshop profile show` | Inspect configuration | Initial |
-| `mf workshop profile validate` | Validate configuration | Initial |
-| `mf workshop profile diff` | Compare configurations | Initial |
-| `mf workshop variant new` | Scaffold a variant within an existing implementation | Initial |
-| `mf workshop variant list` | Discover available variants | Initial |
-| `mf workshop variant show` | Inspect variant metadata | Initial |
-| `mf workshop variant validate` | Validate variant structure and declarations | Initial |
-| `mf workshop test` | Execute component tests | Verification review |
-| `mf workshop verify` | Execute applicable Conformance suites | Conformance review |
-| `mf workshop bench` | Execute benchmark workloads | Benchmarking review |
-| `mf workshop compare` | Compare compatible measurements | Benchmarking review |
-| `mf workshop register` | Register implementation and provenance | Registry review |
-| `mf workshop family new` | Introduce a new component family | Deferred |
+| `ft workshop new` | Scaffold an implementation | Initial |
+| `ft workshop list` | Discover local implementations | Initial |
+| `ft workshop show` | Inspect an implementation | Initial |
+| `ft workshop categories` | List available categories | Initial |
+| `ft workshop families` | List available families | Initial |
+| `ft workshop contracts` | Inspect supported contracts | Initial |
+| `ft workshop templates` | Discover scaffold templates | Initial |
+| `ft workshop validate` | Validate component structure and static metadata | Initial |
+| `ft workshop profile list` | List configuration profiles | Initial |
+| `ft workshop profile new` | Create a configuration profile | Initial |
+| `ft workshop profile show` | Inspect configuration | Initial |
+| `ft workshop profile validate` | Validate configuration | Initial |
+| `ft workshop profile diff` | Compare configurations | Initial |
+| `ft workshop variant new` | Scaffold a variant within an existing implementation | Initial |
+| `ft workshop variant list` | Discover available variants | Initial |
+| `ft workshop variant show` | Inspect variant metadata | Initial |
+| `ft workshop variant validate` | Validate variant structure and declarations | Initial |
+| `ft workshop test` | Execute component tests | Verification review |
+| `ft workshop verify` | Execute applicable Conformance suites | Conformance review |
+| `ft workshop bench` | Execute benchmark workloads | Benchmarking review |
+| `ft workshop compare` | Compare compatible measurements | Benchmarking review |
+| `ft workshop register` | Register implementation and provenance | Registry review |
+| `ft workshop family new` | Introduce a new component family | Deferred |
 
 Command names are proposed. Reconcile them with existing CLI conventions and avoid introducing redundant operations.
 
@@ -133,7 +133,7 @@ Support `--variant` on applicable inspection, configuration, verification and be
 
 Running the following command should initiate guided creation when connected to an interactive terminal:
 
-    mf workshop new
+    ft workshop new
 
 The workflow should collect:
 
@@ -192,11 +192,11 @@ Provide a separate guided workflow for adding variants to existing implementatio
 
 Support deterministic, non-interactive creation for experienced users, scripts and coding agents.
 
-    mf workshop new connectivity/websocket/compio-tungstenite
+    ft workshop new connectivity/websocket/compio-tungstenite
 
 Extended example:
 
-    mf workshop new connectivity/websocket/compio-tungstenite \
+    ft workshop new connectivity/websocket/compio-tungstenite \
         --name "Compio + Tungstenite" \
         --description "WebSocket transport using Compio" \
         --template standard \
@@ -206,23 +206,23 @@ Extended example:
 
 External component example:
 
-    mf workshop new connectivity/websocket/compio-tungstenite \
+    ft workshop new connectivity/websocket/compio-tungstenite \
         --path ~/projects/my-components/compio-tungstenite
 
 Creating an implementation with initial variants:
 
-    mf workshop new market-state/order-book/dense \
+    ft workshop new market-state/order-book/dense \
         --variant linear \
         --variant bitmap \
         --default-variant linear
 
 Adding a variant to an existing implementation:
 
-    mf workshop variant new market-state/order-book/dense bitmap
+    ft workshop variant new market-state/order-book/dense bitmap
 
 Inspecting a variant:
 
-    mf workshop show market-state/order-book/dense --variant bitmap
+    ft workshop show market-state/order-book/dense --variant bitmap
 
 #### 4.4 Creation options
 
@@ -251,13 +251,13 @@ Missing required arguments in non-interactive environments must produce actionab
 
 Illustrative commands:
 
-    mf workshop categories
-    mf workshop families --category connectivity
-    mf workshop list --family connectivity/websocket
-    mf workshop show connectivity/websocket/tokio-tungstenite
-    mf workshop contracts --family connectivity/websocket
-    mf workshop templates --family connectivity/websocket
-    mf workshop validate connectivity/websocket/tokio-tungstenite
+    ft workshop categories
+    ft workshop families --category connectivity
+    ft workshop list --family connectivity/websocket
+    ft workshop show connectivity/websocket/tokio-tungstenite
+    ft workshop contracts --family connectivity/websocket
+    ft workshop templates --family connectivity/websocket
+    ft workshop validate connectivity/websocket/tokio-tungstenite
 
 Inspection should expose applicable:
 
@@ -327,7 +327,7 @@ Allow family-specific customization without modifying the generic scaffolding se
 
 Support:
 
-- Built-in templates distributed with MarketForge.
+- Built-in templates distributed with FinThesis.
 - Family-specific templates.
 - User-supplied templates.
 
@@ -408,7 +408,7 @@ Support explicit project-root selection:
     from pathlib import Path
 
     ws = Workshop(
-        root=Path("~/projects/marketforge").expanduser(),
+        root=Path("~/projects/finthesis").expanduser(),
     )
 
 Use existing Forge project-root resolution and path management.
@@ -547,7 +547,7 @@ Return a typed component object referencing the created implementation.
 
 #### 6.5 External component development
 
-Support explicit implementation destinations outside the MarketForge checkout.
+Support explicit implementation destinations outside the FinThesis checkout.
 
     from pathlib import Path
 
@@ -564,8 +564,8 @@ External implementations should:
 - Remain independently owned by the user.
 - Be usable through explicit local references.
 - Resolve compatible SDK and development dependencies.
-- Avoid requiring source relocation into MarketForge.
-- Avoid modifications to MarketForge core solely for scaffolding.
+- Avoid requiring source relocation into FinThesis.
+- Avoid modifications to FinThesis core solely for scaffolding.
 - Remain distinguishable from first-party implementations.
 
 Define persistent external discovery and Registry integration during their respective reviews.
@@ -769,16 +769,16 @@ Preserve sufficient information to reproduce the resolved configuration, includi
 
 Allow profile inspection and comparison through the CLI:
 
-    mf workshop profile list connectivity/websocket/tokio-tungstenite
+    ft workshop profile list connectivity/websocket/tokio-tungstenite
 
-    mf workshop profile show \
+    ft workshop profile show \
         connectivity/websocket/tokio-tungstenite default
 
-    mf workshop profile new \
+    ft workshop profile new \
         connectivity/websocket/tokio-tungstenite high-throughput \
         --from default
 
-    mf workshop profile diff \
+    ft workshop profile diff \
         connectivity/websocket/tokio-tungstenite \
         default high-throughput
 
@@ -1069,7 +1069,7 @@ Keep terminal-specific formatting outside public exception and domain models.
 
 The proposed command:
 
-    mf workshop family new analytics/rolling-volatility
+    ft workshop family new analytics/rolling-volatility
 
 requires a separate architectural decision.
 

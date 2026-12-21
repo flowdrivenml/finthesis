@@ -26,16 +26,16 @@ The dependency-free SDK exposes narrow contracts with associated types. Live fea
 
 ## Verification
 
-Commands ran with locked dependencies available offline. In the table, `$f` ranges over websocket, http, numerical and exchanges. `$pkgs` expands to separate `-p marketforge-<name>` arguments for those four packages, sdk and live. The startup path is `scripts/engine/testing/test_live_startup.py`.
+Commands ran with locked dependencies available offline. In the table, `$f` ranges over websocket, http, numerical and exchanges. `$pkgs` expands to separate `-p finthesis-<name>` arguments for those four packages, sdk and live. The startup path is `scripts/engine/testing/test_live_startup.py`.
 
 | Command or check | Exit | Result |
 |---|---:|---|
-| `cargo build --locked -p marketforge-live -p marketforge-sdk --no-default-features`, external path consumer via `cargo run --offline --locked` | 0 | Both built independently. External consumer imported all contracts and checked transmission states. |
+| `cargo build --locked -p finthesis-live -p finthesis-sdk --no-default-features`, external path consumer via `cargo run --offline --locked` | 0 | Both built independently. External consumer imported all contracts and checked transmission states. |
 | `cargo tree --locked --offline -e normal,build` per package and Live feature set, lock comparison | 0 | Default Live and SDK have no dependencies. Isolated features exclude unrelated components, Engine and peer tooling. All 377 existing external lock entries retained, 51 added. |
-| `cargo test --locked -p marketforge-$f` and `cargo test --locked -p marketforge-live --features $f --test $f` | 0 | 36 component and 5 isolated Live tests passed. |
+| `cargo test --locked -p finthesis-$f` and `cargo test --locked -p finthesis-live --features $f --test $f` | 0 | 36 component and 5 isolated Live tests passed. |
 | `cargo test --locked $pkgs --all-features --no-fail-fast` | 0 | 42 passed including the combined case, 0 failed or ignored. Includes the preceding cases. |
-| `cargo test --locked -p marketforge-engine --no-default-features --tests` | 0 | 231 passed. |
-| `cargo test --locked -p marketforge-engine --features historical --tests --no-fail-fast` | 0 | 1,433 passed, 10 ignored by design for recorded inputs, dashboard export and cursor measurement. |
+| `cargo test --locked -p finthesis-engine --no-default-features --tests` | 0 | 231 passed. |
+| `cargo test --locked -p finthesis-engine --features historical --tests --no-fail-fast` | 0 | 1,433 passed, 10 ignored by design for recorded inputs, dashboard export and cursor measurement. |
 | Same historical package with `--lib shared::` and separately `--test historical_normalize` | 0 | 143 Shared passed with 224 filtered, 165 Lab normalization passed. Counts match baseline. |
 | `cargo check --locked --workspace --all-targets --all-features`, `cargo fmt --all -- --check`, `git diff --check f35321d5 HEAD` | 0 | Passed. Existing Engine warnings include unused test variable and unused helpers in minimal builds. |
 | `cargo clippy --locked $pkgs --all-targets --all-features -- -D warnings`, `RUSTDOCFLAGS='-D warnings' cargo doc --locked $pkgs --all-features --no-deps` | 0 | Clean. |
@@ -46,7 +46,7 @@ An early partial snapshot lacked Lab configuration fixtures. All reported worksp
 
 ## Workload samples
 
-All four `cargo bench --locked --offline -p marketforge-$f --bench <target>` runs exited 0 after correctness checks at the tested revision. Rust 1.94.1, optimized profile, Linux x86_64, shared Ryzen 9 9950X host. These single-host samples include scheduling effects and establish no performance advantage. Transport peers used cleartext loopback on a current-thread runtime.
+All four `cargo bench --locked --offline -p finthesis-$f --bench <target>` runs exited 0 after correctness checks at the tested revision. Rust 1.94.1, optimized profile, Linux x86_64, shared Ryzen 9 9950X host. These single-host samples include scheduling effects and establish no performance advantage. Transport peers used cleartext loopback on a current-thread runtime.
 
 | Target | Workload | Observations |
 |---|---|---|

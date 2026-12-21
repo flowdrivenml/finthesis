@@ -19,7 +19,7 @@ from forge.orchestration.run_summary import when
 from forge.orchestration.run_visibility import hidden_names, marker
 from forge.shared.database.connection import database_purpose
 from forge.shared.database.sqlite import dict_row, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation, parse_run_id
 from forge.shared.paths import ProjectPaths
 
@@ -38,27 +38,27 @@ class MaintenanceEvidence:
 
 def bounded_json(path: Path, root: Path) -> dict[str, Any]:
     if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-        raise MarketForgeError("Unsafe retained outcome path.")
+        raise FinThesisError("Unsafe retained outcome path.")
     with path.open("rb") as source:
         data = source.read(512 * 1024 + 1)
     if len(data) > 512 * 1024:
-        raise MarketForgeError("Retained outcome exceeds inspection bounds.")
+        raise FinThesisError("Retained outcome exceeds inspection bounds.")
     document: object = json.loads(data)
     if not isinstance(document, dict):
-        raise MarketForgeError("Retained outcome must be an object.")
+        raise FinThesisError("Retained outcome must be an object.")
     return json.loads(data)
 
 
 def candidates(root: Path, limit: int, offset: int) -> list[Path]:
     if not 1 <= limit <= 1000 or not 0 <= offset <= 100000:
-        raise MarketForgeError("Maintenance pages require limit 1..1000 and offset 0..100000.")
+        raise FinThesisError("Maintenance pages require limit 1..1000 and offset 0..100000.")
     if not root.is_dir():
         return []
     names: list[str] = []
     with os.scandir(root) as entries:
         for index, entry in enumerate(entries):
             if index >= 100000:
-                raise MarketForgeError("Run inventory exceeds bounded scan limit.")
+                raise FinThesisError("Run inventory exceeds bounded scan limit.")
             if entry.is_dir(follow_symlinks=False):
                 names.append(entry.name)
     return [root / name for name in sorted(names)[offset : offset + limit]]
@@ -107,7 +107,7 @@ async def index_legacy(
                     continue
             try:
                 report = read_managed_report(paths.runs_dir, name)
-            except (OSError, ValueError, MarketForgeError):
+            except (OSError, ValueError, FinThesisError):
                 item["status"] = "invalid_evidence"
                 continue
             operation = legacy_operation(report)
@@ -196,7 +196,7 @@ def valid_report(reference: object, root: Path, digest: object) -> bool:
 def validate_report(outcome: dict[str, Any], root: Path) -> None:
     report = outcome.get("report_path")
     if report is not None and not valid_report(report, root, outcome.get("report_sha256")):
-        raise MarketForgeError("Missing or unsafe retained report.")
+        raise FinThesisError("Missing or unsafe retained report.")
 
 
 def pipeline_report_resources(outcome: dict[str, Any]) -> list[tuple[str, str, str]]:
@@ -209,12 +209,12 @@ def pipeline_report_resources(outcome: dict[str, Any]) -> list[tuple[str, str, s
     with Path(reference).open("rb") as stream:
         data = stream.read(4 * 1024 * 1024 + 1)
     if len(data) > 4 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != outcome["report_sha256"]:
-        raise MarketForgeError("Retained pipeline report changed during reconciliation.")
+        raise FinThesisError("Retained pipeline report changed during reconciliation.")
     report: dict[str, Any] = json.loads(data)
     if any(report.get(key) != outcome.get(key) for key in ("run_id", "registry_id", "environment")):
-        raise MarketForgeError("Retained pipeline report conflicts with the outcome identity.")
+        raise FinThesisError("Retained pipeline report conflicts with the outcome identity.")
     if status_of(report, "run") != outcome["status"]:
-        raise MarketForgeError("Retained pipeline report conflicts with the outcome status.")
+        raise FinThesisError("Retained pipeline report conflicts with the outcome status.")
     return [
         ref
         for ref in resource_refs(report)
@@ -232,14 +232,14 @@ async def reconcile(
     run_id: str | None = None,
 ) -> dict[str, Any]:
     if not 1 <= limit <= 1000 or not 0 <= offset <= 100000:
-        raise MarketForgeError("Invalid reconciliation page.")
+        raise FinThesisError("Invalid reconciliation page.")
     if run_id is not None:
         try:
             run_id = str(parse_run_id(run_id))
         except ValueError as error:
-            raise MarketForgeError("Expected an exact run ID.") from error
+            raise FinThesisError("Expected an exact run ID.") from error
         if offset:
-            raise MarketForgeError("Exact-run reconciliation does not accept an offset.")
+            raise FinThesisError("Exact-run reconciliation does not accept an offset.")
     items: list[dict[str, object]] = []
     prefix = str(paths.runs_dir) + "/"
     async with connection_for(paths) as (connection, registry):
@@ -278,7 +278,7 @@ async def reconcile(
             )
             attempts = await cursor.fetchall()
         if run_id is not None and not attempts:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "No eligible attempt for this run in the selected registry and workspace."
             )
         for attempt in attempts:
@@ -315,7 +315,7 @@ async def reconcile(
                     "environment": database_purpose(),
                 }
                 if any(outcome.get(key) != value for key, value in expected.items()):
-                    raise MarketForgeError("Retained identity conflicts with the registry.")
+                    raise FinThesisError("Retained identity conflicts with the registry.")
                 report = outcome.get("report_path")
                 if report is not None and not valid_report(
                     report, paths.runs_dir, outcome.get("report_sha256")
@@ -346,7 +346,7 @@ async def reconcile(
                     if pending or restore_pointer
                     else "already_reconciled"
                 )
-            except (OSError, ValueError, KeyError, MarketForgeError) as error:
+            except (OSError, ValueError, KeyError, FinThesisError) as error:
                 item["status"] = "invalid_or_conflicting_outcome"
                 if run_id is not None:
                     item["reason"] = str(error)

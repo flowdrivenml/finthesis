@@ -9,7 +9,7 @@ is selected. Other categories describe intended integration points.
 
 ## 1. Objective
 
-Provide reusable, customizable foundations for creating MarketForge development artifacts.
+Provide reusable, customizable foundations for creating FinThesis development artifacts.
 
 Users must be able to create, modify, maintain and reuse their own templates through ordinary filesystem operations and Forge interfaces.
 
@@ -38,7 +38,7 @@ Support three scopes.
 
 | Scope | Ownership |
 |---|---|
-| Built-in | Distributed with MarketForge |
+| Built-in | Distributed with FinThesis |
 | Workspace | User-defined templates available across projects |
 | Project-local | Templates available within an individual project |
 
@@ -65,7 +65,7 @@ workspace/research/<project>/templates/
 
 Built-in templates belong to the relevant packaged subsystem.
 
-User-defined templates must survive MarketForge upgrades.
+User-defined templates must survive FinThesis upgrades.
 
 ## 4. Template Resolution
 
@@ -217,25 +217,25 @@ Preserve explicit external references where required by the template contract.
 Expose template management through Forge.
 
 ```text
-mf template list
-mf template show <template>
-mf template create <name> --from <path>
-mf template validate <template>
+ft template list
+ft template show <template>
+ft template create <name> --from <path>
+ft template validate <template>
 ```
 
 Support template selection through owning subsystem commands.
 
 ```text
-mf research init <project> --template <template>
-mf research notebook <project> <name> --template <template>
+ft research init <project> --template <template>
+ft research notebook <project> <name> --template <template>
 ```
 
 Future integrations may include:
 
 ```text
-mf component init <name> --template <template>
-mf instance init <name> --template <template>
-mf pipeline init <name> --template <template>
+ft component init <name> --template <template>
+ft instance init <name> --template <template>
+ft pipeline init <name> --template <template>
 ```
 
 Permit users to supply supported template parameters through explicit command arguments.
@@ -290,7 +290,7 @@ Allow templates to declare applicable:
 
 - Python dependencies.
 - Rust dependencies.
-- Required MarketForge capabilities.
+- Required FinThesis capabilities.
 - Compatible project types.
 - Minimum supported template schema.
 

@@ -374,7 +374,7 @@ def test_execute_and_prepared_run_share_summary_and_keep_receipt_json(
         == 0
     )
     result = capsys.readouterr().out
-    assert result.count("MarketForge · Normalization") == 1 and "PARTIAL" in result
+    assert result.count("FinThesis · Normalization") == 1 and "PARTIAL" in result
     assert "normalize-logical" in result and "normalize-execute-fixture" in result
     assert "Fixture failure" in result and '"schema_version"' not in result
     assert main([*args, "normalize", "run", str(batch), "--testing", "--allow-partial"]) == 0

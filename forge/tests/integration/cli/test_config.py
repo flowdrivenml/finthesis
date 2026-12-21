@@ -12,11 +12,11 @@ from forge.cli.main import main
 
 @pytest.fixture
 def workspace(tmp_path: Path) -> Path:
-    root = tmp_path / "marketforge"
+    root = tmp_path / "finthesis"
     (root / "forge").mkdir(parents=True)
     (root / "engine").mkdir()
     (root / "forge" / "pyproject.toml").write_text(
-        '[project]\nname = "marketforge"\n',
+        '[project]\nname = "finthesis"\n',
         encoding="utf-8",
     )
     return root
@@ -36,7 +36,7 @@ def test_show_displays_defaults_without_creating_storage(
     assert str(workspace / "data") in captured.out
     assert captured.err == ""
     assert not (workspace / "data").exists()
-    assert not (workspace / ".marketforge.lock").exists()
+    assert not (workspace / ".finthesis.lock").exists()
 
 
 def test_explicit_configuration_produces_plain_json(
@@ -119,7 +119,7 @@ def test_help_does_not_require_a_workspace(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("MARKETFORGE_PROJECT_ROOT", str(tmp_path))
+    monkeypatch.setenv("FINTHESIS_PROJECT_ROOT", str(tmp_path))
 
     with pytest.raises(SystemExit) as exc:
         main(["--help"])

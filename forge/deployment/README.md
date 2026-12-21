@@ -10,7 +10,7 @@ In a temporary Forge workspace, save this complete v1 fixture in
 ```toml
 version = 1
 ssh_alias = "lab-vm"
-layout = "/srv/marketforge"
+layout = "/srv/finthesis"
 os_name = "linux"
 architecture = "x86_64"
 target = "x86_64-unknown-linux-gnu"
@@ -53,7 +53,7 @@ facts = Facts(
     libc_version="2.10",
     online=(0, 2),
     processors={0: ("popcnt", "sse2"), 2: ("sse2", "popcnt")},
-    layout="/srv/marketforge",
+    layout="/srv/finthesis",
     writable=True,
     writable_bytes=2048,
 )
@@ -130,10 +130,10 @@ Save the first printed SHA-256 as the initial release ID. Run the following
 commands from the same directory.
 
 ~~~sh
-mf --json deploy demo book --fixture demo-host --plan
-mf --json deploy demo collector --fixture demo-host
-mf --json deploy demo book --fixture demo-host
-mf --json deploy demo book --fixture demo-host --status
+ft --json deploy demo book --fixture demo-host --plan
+ft --json deploy demo collector --fixture demo-host
+ft --json deploy demo book --fixture demo-host
+ft --json deploy demo book --fixture demo-host --status
 ~~~
 
 The plan reads synthetic observations and previews the release without
@@ -155,7 +155,7 @@ Prepare a failed startup with
 Rerun the activation command. Expect a nonzero exit, `activation-failed`,
 `rollback` equal to `restored` and the initial release still active.
 Prepare a healthy v2 by omitting `ready=False`, activate it, then use
-`mf --json deploy demo book --fixture demo-host --rollback RELEASE`
+`ft --json deploy demo book --fixture demo-host --rollback RELEASE`
 with the initial release ID. The collector retains its own selection.
 
 A competing operation may encounter a busy instance. Retry after the
@@ -206,8 +206,8 @@ exercise requires the following separately administered resources.
   idempotently and refuses to replace missing state for an existing
   release. Provision access independently of routine requests.
 - The reproducible `linux.helper()` zipapp at
-  `/usr/local/libexec/marketforge-deploy`, a root-managed canonical
-  `linux.Enrollment` record at `/etc/marketforge/instances/<instance>.json`
+  `/usr/local/libexec/finthesis-deploy`, a root-managed canonical
+  `linux.Enrollment` record at `/etc/finthesis/instances/<instance>.json`
   and the corresponding `Enrollment.unit_file()` under its exact
   `Enrollment.unit` name. Only the assigned deploy identity should
   have permission to start and stop that instance. Keep the helper,

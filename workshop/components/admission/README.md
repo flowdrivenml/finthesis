@@ -1,8 +1,8 @@
 # Trade and liquidation admission
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/admission/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/admission/README.md) for the original source links and commands.
 
-`marketforge-admission` checks one authoritative stream at a time. Core depends only on the [SDK](../../sdk/src/admission.rs). Enable `trades` for [C03](../parsing/trades/README.md#normalization) or `liquidations` for [D12](../parsing/observations/README.md). Live selects the optional [typed consumer](../../../engine/src/live/tests/admission.rs).
+`finthesis-admission` checks one authoritative stream at a time. Core depends only on the [SDK](../../sdk/src/admission.rs). Enable `trades` for [C03](../parsing/trades/README.md#normalization) or `liquidations` for [D12](../parsing/observations/README.md). Live selects the optional [typed consumer](../../../engine/src/live/tests/admission.rs).
 
 ## Binding and coverage
 
@@ -41,10 +41,10 @@ Native Binance spot streams remain in separate identity domains.
 The admission contract revision 1 uses [shared numeric, atomicity and policy checks](tests/contract.rs), [C03 cases](tests/trades.rs) and [D12 wildcard cases](tests/liquidations.rs). Run from the workspace root.
 
 ~~~sh
-cargo test --locked -p marketforge-admission --all-features
-cargo test --locked -p marketforge-live --features admission --test admission
-cargo run --locked -p marketforge-admission --all-features --example verify_admission -- "$HOME/.local/share/marketforge/fixtures"
-cargo test --locked --release -p marketforge-admission --lib profile -- --nocapture
+cargo test --locked -p finthesis-admission --all-features
+cargo test --locked -p finthesis-live --features admission --test admission
+cargo run --locked -p finthesis-admission --all-features --example verify_admission -- "$HOME/.local/share/finthesis/fixtures"
+cargo test --locked --release -p finthesis-admission --lib profile -- --nocapture
 ~~~
 
 [Offline replay](examples/verify_admission.rs) pins three Bitget frames. Repeats and generation changes are scripted. Retain all [D12 gaps](../parsing/observations/COVERAGE.md). The [bounded diagnostic](src/history/profile.rs) compares FIFO and bitmap retention only on equivalent dense increasing keys, including one repeat per batch. It reports 512 latency samples per operation, inline bytes and occupied heap payload bytes excluding allocator overhead, spare capacity, hash control bytes and temporary staging. Timer overhead affects short operations. These measurements establish no production throughput guarantee.

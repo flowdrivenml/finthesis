@@ -8,7 +8,9 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-NAMESPACE = "marketforge:testing:historical:v1"
+from forge.shared.compatibility import INSTRUMENT_NAMESPACE
+
+NAMESPACE = INSTRUMENT_NAMESPACE
 POLICY_VERSION = "catalogue-btc-reference-v1"
 REFERENCE_POLICY_VERSION = "catalogue-btc-reference-v2"
 ECONOMIC_FIELDS = (

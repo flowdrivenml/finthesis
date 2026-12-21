@@ -97,10 +97,10 @@ def test_preview_apply_and_output(
 
 
 def test_service_selection_defends_missing_and_conflicts() -> None:
-    from forge.shared.errors import MarketForgeError
+    from forge.shared.errors import FinThesisError
 
     for selector, all_snapshots in [(None, False), ("turnover", True)]:
-        with pytest.raises(MarketForgeError, match="exactly one"):
+        with pytest.raises(FinThesisError, match="exactly one"):
             selection(selector, all_snapshots)
     assert selection(SNAPSHOT, False) == (UUID(SNAPSHOT), None)
     assert selection("turnover", False) == (None, "turnover")

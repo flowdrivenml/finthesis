@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from forge.datasets import converted, deduplication, force_cleanup, legacy_storage
+from forge.shared import compatibility
 from forge.shared.database.connection import (
     database_connection,
     database_dsn,
@@ -15,7 +16,7 @@ from forge.shared.database.connection import (
     selected_registry_id,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths
 from forge.storage.cleanup_plans import write_document
@@ -35,10 +36,10 @@ async def registered(connection: AsyncConnection[TupleRow], identity: int) -> di
     )
     row = await cursor.fetchone()
     if row is None:
-        raise MarketForgeError(f"Registry publication {identity} is not registered in testing.")
+        raise FinThesisError(f"Registry publication {identity} is not registered in testing.")
     operation, engine, namespace, path, execution, inventory, raw, files = row
     if any(f["status"] != "complete" or not f["primary"] or not f["sha256"] for f in files):
-        raise MarketForgeError(f"Registry publication {identity} is not a complete active output.")
+        raise FinThesisError(f"Registry publication {identity} is not a complete active output.")
     return {
         "publication_id": identity,
         "operation": operation,
@@ -63,14 +64,14 @@ async def indexed_conversion(
     )
     row = await cursor.fetchone()
     if not row:
-        raise MarketForgeError(f"Conversion {key} is not a complete indexed output in testing.")
+        raise FinThesisError(f"Conversion {key} is not a complete indexed output in testing.")
     owner, stored_path, result = row
     if result.get("registry_id") != registry or result.get("work_key") != key:
-        raise MarketForgeError("Indexed conversion lacks registry-bound execution evidence.")
+        raise FinThesisError("Indexed conversion lacks registry-bound execution evidence.")
     entry = await asyncio.to_thread(converted.output_row, key, result, [])
     await asyncio.to_thread(converted.verify_output, entry, None)
     if stored_path != entry["storage_root"]:
-        raise MarketForgeError("Conversion path disagrees with its active index.")
+        raise FinThesisError("Conversion path disagrees with its active index.")
     return {
         "publication_id": None,
         "output_ref": key,
@@ -119,19 +120,19 @@ async def preview(
 ) -> dict[str, Any]:
     force_cleanup.require_testing()
     if not ids and not output_refs:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Select an exact registry publication ID or indexed conversion reference."
         )
     if len(set(ids)) != len(ids) or len(set(output_refs)) != len(output_refs):
-        raise MarketForgeError("Select each deletion target once.")
+        raise FinThesisError("Select each deletion target once.")
     if set(ids) & set(retained_ids) or len(set(retained_ids)) != len(retained_ids):
-        raise MarketForgeError("Retained publications must be distinct from the deletion targets.")
+        raise FinThesisError("Retained publications must be distinct from the deletion targets.")
     other = None
     other_error = None
     with database_environment(testing=False), pinned_registry(None):
         try:
             other = await selected_registry_id(paths.root)
-        except MarketForgeError as error:
+        except FinThesisError as error:
             other_error = str(error)
     report: dict[str, Any] = {
         "schema_version": 1,
@@ -213,10 +214,10 @@ async def apply(
     if reviewed.get("operation") != OPERATION or reviewed.get(
         "plan_digest"
     ) != deduplication.report_digest(reviewed):
-        raise MarketForgeError("Use an exact reviewed testing publication deletion plan.")
+        raise FinThesisError("Use an exact reviewed testing publication deletion plan.")
     registry = await selected_registry_id(paths.root)
     if registry != reviewed["registry_id"]:
-        raise MarketForgeError("Deletion plan belongs to another testing registry.")
+        raise FinThesisError("Deletion plan belongs to another testing registry.")
     cleanup = uuid4()
     result: dict[str, Any] = {
         **reviewed,
@@ -244,7 +245,7 @@ async def apply(
             deduplication.verify_candidate, paths, registry, survivor
         )
         if verified["manifest_sha256"] != survivor["manifest_sha256"]:
-            raise MarketForgeError("Retained generation changed since review.")
+            raise FinThesisError("Retained generation changed since review.")
     for plan in reviewed["targets"]:
         target = plan["target"]
         key = target.get("output_ref") or target["publication_id"]
@@ -258,7 +259,7 @@ async def apply(
         try:
             async with database_connection(database_dsn(paths.root)) as connection:
                 if await registry_id(connection) != registry:
-                    raise MarketForgeError("Testing registry changed after review.")
+                    raise FinThesisError("Testing registry changed after review.")
                 previous = await journal(connection, registry, target)
                 if previous and target.get("output_ref") and previous[1] == "removed":
                     old = previous[2]
@@ -273,7 +274,7 @@ async def apply(
                         else await verify_registered(connection, paths, registry, key)
                     )
                     if current != target:
-                        raise MarketForgeError("Publication evidence changed after review.")
+                        raise FinThesisError("Publication evidence changed after review.")
             intent = {
                 "explicit_delete": True,
                 "digest": reviewed["plan_digest"],
@@ -299,7 +300,7 @@ async def apply(
             if previous:
                 owner, state, evidence = previous
                 if evidence.get("force_plan") != intent or evidence.get("review") != physical:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Existing deletion requires the original reviewed plan and ownership decision."
                     )
                 if state == "removed":
@@ -308,9 +309,9 @@ async def apply(
                 legacy_storage.managed_storage, paths, target, registry
             )
             if str(storage) != intent["managed_storage"]:
-                raise MarketForgeError("Managed deletion root changed after review.")
+                raise FinThesisError("Managed deletion root changed after review.")
             lock = (
-                acquire_file_lock(storage / ".marketforge.lock")
+                acquire_file_lock(compatibility.existing_name(storage / ".finthesis.lock"))
                 if storage != paths.data_root
                 else nullcontext()
             )
@@ -334,11 +335,11 @@ async def apply(
             result["primary_files_removed"] += len(target["files"])
             result["removed_file_allocation_bytes"] += physical["physical_bytes"]
             result["storage_reclaimed_bytes"] = None
-        except (MarketForgeError, OSError, KeyError, ValueError, TypeError) as error:
+        except (FinThesisError, OSError, KeyError, ValueError, TypeError) as error:
             result["blocked_actions"].append({"target": key, "reasons": [str(error)]})
     async with database_connection(database_dsn(paths.root)) as connection:
         if await registry_id(connection) != registry:
-            raise MarketForgeError("Testing registry changed during cleanup.")
+            raise FinThesisError("Testing registry changed during cleanup.")
         cursor = await connection.execute(
             """SELECT i.publication_id,s.publication_id
                FROM historical_publication_invalidations i
@@ -383,6 +384,6 @@ async def inspect_conversion(paths: ProjectPaths, key: str) -> dict[str, Any]:
     async with database_connection(database_dsn(paths.root)) as connection:
         row = await journal(connection, await registry_id(connection), {"output_ref": key})
     if row is None:
-        raise MarketForgeError("No recorded deletion for this conversion reference.")
+        raise FinThesisError("No recorded deletion for this conversion reference.")
     cleanup, state, evidence = row
     return {"output_ref": key, "cleanup_id": str(cleanup), "state": state, "evidence": evidence}

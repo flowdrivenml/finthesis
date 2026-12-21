@@ -410,7 +410,7 @@ Criterion and Divan have overlapping responsibilities. Avoid adopting redundant 
 - Divan allocation instrumentation affects timing and may exclude allocations performed by unmanaged threads.
 - Valgrind-instrumented Gungraun execution does not represent native execution latency.
 - Linux perf counter availability, accuracy and permissions depend on hardware and operating-system configuration.
-- HdrHistogram does not acquire timestamps. Clock selection, measurement boundaries and instrumentation remain MarketForge responsibilities.
+- HdrHistogram does not acquire timestamps. Clock selection, measurement boundaries and instrumentation remain FinThesis responsibilities.
 - HdrHistogram requires explicit range, precision, resizing and out-of-range policies. Never silently clamp or discard tail observations.
 - Metabench introduces backend-specific registration, measurement-boundary and platform constraints.
 - Metabench currently integrates Criterion rather than Divan. Verify registration requirements and supported backends against the selected version before adoption.

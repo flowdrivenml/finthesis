@@ -1,7 +1,7 @@
 ---
 name: git
 description: >
-  Manage MarketForge Git workflows through configurable branch,
+  Manage FinThesis Git workflows through configurable branch,
   isolation, commit, integration, and publication policies.
   Use local workflows by default. Publication requires explicit authorization.
 ---

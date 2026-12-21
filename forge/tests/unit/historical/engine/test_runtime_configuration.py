@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from forge.historical.engine import runtime
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -34,7 +34,7 @@ def test_stage_overrides_and_source_pins(tmp_path: Path, monkeypatch: pytest.Mon
     assert metadata["sources"][str(root / "normalize.toml")] == hashlib.sha256(base).hexdigest()
     pipeline.write_text("schema_version = 1\n[convert.resources]\nworkers = 4\n")
     assert b"workers = 1" in (destination / "normalize.toml").read_bytes()
-    with pytest.raises(MarketForgeError, match="invalid stage override convert"):
+    with pytest.raises(FinThesisError, match="invalid stage override convert"):
         runtime.compose_pipeline(paths, destination, {})
 
 
@@ -63,7 +63,7 @@ file_target_mb = 64
     settings = load_runtime(source, document)
     assert settings.resources.max_open_files == 64
     assert settings.parquet.compression_level == 3
-    with pytest.raises(MarketForgeError, match="row_group_target_mb"):
+    with pytest.raises(FinThesisError, match="row_group_target_mb"):
         load_runtime(source, document.replace(b"= 16", b"= 128"))
-    with pytest.raises(MarketForgeError, match="partitioning"):
+    with pytest.raises(FinThesisError, match="partitioning"):
         load_runtime(source, document + b"\n[partitioning]\npartitions_per_worker = 2\n")

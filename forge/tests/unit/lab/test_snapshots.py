@@ -15,12 +15,12 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-
 from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, START, build
+
 from forge.datasets import MarketData
 from forge.lab import RegisteredSource, Research, StreamRequest, projects
 from forge.lab.tracking import Metric, discover, files, inspect, prepare, publish
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -165,7 +165,7 @@ def test_relocation(project: Research) -> None:
         "missing: project/notebooks/draft.ipynb",
     }
     shutil.copytree(moved, moved.with_name("duplicate"))
-    with pytest.raises(MarketForgeError, match="Duplicate"):
+    with pytest.raises(FinThesisError, match="Duplicate"):
         inspect(project, run)
 
 
@@ -568,6 +568,6 @@ def test_source_replacement(project: Research) -> None:
     with pytest.raises(ValueError, match="Reopen"):
         prepare(project, uuid4(), metrics={}, source_files=["src/helper.py"])
     shutil.copytree(project.directory, project.directory.with_name("duplicate"))
-    with pytest.raises(MarketForgeError, match="Duplicate"):
+    with pytest.raises(FinThesisError, match="Duplicate"):
         prepare(project, uuid4(), metrics={}, source_files=["src/helper.py"])
     assert not project.experiments.exists()

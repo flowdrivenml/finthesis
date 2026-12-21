@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Self, cast
 from uuid import UUID
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 # Each observation is an inclusive first/last event pair. Equality joins two
 # endpoints; a one-nanosecond separation is still a different observed span.
@@ -190,7 +190,7 @@ class TimelineReference:
                 raise ValueError
             return cls(*values)
         except (ValueError, TypeError, AttributeError, binascii.Error) as error:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Use an exact tl1 timeline reference from the selected registry."
             ) from error
 

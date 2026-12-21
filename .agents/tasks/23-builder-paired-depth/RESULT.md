@@ -85,11 +85,11 @@ use `python -m pytest -c forge/pyproject.toml -q`. Counts overlap.
 | `-s workshop/builder -m 'not database'` | 0 | 173 passed in 293.04 s, 2 database cases deselected. Includes trade, timing, recovery, cache, revocation and depth coverage. |
 | Final `-s workshop/builder/test_depth_{resolution,construction,pair,terminal}.py` | 0 | 39 passed in 52.59 s. All 13 paired records reproduced. |
 | `scripts/engine/testing/test_live_startup.py` | 0 | 1 passed |
-| `cargo test --frozen -p marketforge-live --features live-depth --test live_depth` | 0 | 20 reported passed, zero ignored. The optional B06 archive case returned early with `MARKETFORGE_B04_DEPTH_RUN` unset. No native replay claimed. |
-| `cargo check --frozen -p marketforge-declarations --all-features --example registry` | 0 | Typed exporter |
-| `cargo check --frozen -p marketforge-live --no-default-features` alone and with `--features live-depth-ws` | 0 | Both passed |
-| `cargo tree --frozen -p marketforge-live --features <selection> -e normal,build,features` then `cmp` | 0 | Default, live-trades, live-depth-ws and live-depth each matched baseline stdout byte for byte |
-| `cargo fmt --all -- --check` and `cargo clippy --frozen -p marketforge-live --features live-depth --test live_depth --bin marketforge-live --no-deps -- -D warnings` | 0 | Both passed. Also ran frozen Clippy with `--bin generated-depth --no-deps -- -D warnings` on copies of all three paired source workspaces. |
+| `cargo test --frozen -p finthesis-live --features live-depth --test live_depth` | 0 | 20 reported passed, zero ignored. The optional B06 archive case returned early with `FINTHESIS_B04_DEPTH_RUN` unset. No native replay claimed. |
+| `cargo check --frozen -p finthesis-declarations --all-features --example registry` | 0 | Typed exporter |
+| `cargo check --frozen -p finthesis-live --no-default-features` alone and with `--features live-depth-ws` | 0 | Both passed |
+| `cargo tree --frozen -p finthesis-live --features <selection> -e normal,build,features` then `cmp` | 0 | Default, live-trades, live-depth-ws and live-depth each matched baseline stdout byte for byte |
+| `cargo fmt --all -- --check` and `cargo clippy --frozen -p finthesis-live --features live-depth --test live_depth --bin finthesis-live --no-deps -- -D warnings` | 0 | Both passed. Also ran frozen Clippy with `--bin generated-depth --no-deps -- -D warnings` on copies of all three paired source workspaces. |
 | `ruff format --check` and `ruff check` with `--config forge/pyproject.toml`, strict `pyright -p forge/pyproject.toml --pythonpath "$PWD/forge/.venv/bin/python"` | 0 | All ten affected Python files. Zero errors, warnings or information diagnostics. |
 
 The initial comparison expected top-level decode errors for the foreign

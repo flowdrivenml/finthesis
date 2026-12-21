@@ -13,7 +13,7 @@ from forge.markets.ranking.service import build, show
 from forge.markets.service import collect
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.connection import database_connection
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 STANDARD_POLICIES = (DEFAULT_TURNOVER_POLICY, "volume")
 
@@ -26,7 +26,7 @@ def reason(error: Exception) -> str:
                 include_input=False, include_context=False, include_url=False
             )
         )
-    if isinstance(error, (MarketForgeError, OSError)):
+    if isinstance(error, (FinThesisError, OSError)):
         return str(error)
     if isinstance(error, tomllib.TOMLDecodeError):
         return "Invalid policy TOML."
@@ -51,7 +51,7 @@ async def refresh_and_publish(
         try:
             policy = load_policy(directory / f"{name}.toml")
             if type(refresh_id) is not int or refresh.get("status") not in {"complete", "partial"}:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "No completed statistics refresh is available for this update."
                 )
             async with database_connection(dsn) as connection:

@@ -23,7 +23,7 @@ from forge.historical.pipelines.terminal import (
     WindowUnavailable,
 )
 from forge.shared.config.library import list_config_names, resolve_config_file
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation import pipeline as views
 from forge.shared.sorting import NAMES
@@ -127,11 +127,11 @@ def stage_windows(
     except WindowUnavailable as error:
         if mode == "window":
             raise
-        context.error_console.print(Text(f"{error} Continuing inline.", style="mf.warning"))
+        context.error_console.print(Text(f"{error} Continuing inline.", style="ft.warning"))
         return None
 
     def diagnostic(message: str) -> None:
-        context.error_console.print(Text(message, style="mf.warning"))
+        context.error_console.print(Text(message, style="ft.warning"))
 
     return StageWindows(launcher, owner.descriptors(), mode == "auto", diagnostic)
 
@@ -160,7 +160,7 @@ def command(args: argparse.Namespace, context: ApplicationContext) -> int:
         return 0
     tui = getattr(args, "tui", False)
     if args.as_json and tui:
-        raise MarketForgeError("--tui is incompatible with global --json.")
+        raise FinThesisError("--tui is incompatible with global --json.")
     tui = tui and sys.stdin.isatty() and sys.stderr.isatty()
     if action == "status":
         result = service.status(context.paths, args.reference)

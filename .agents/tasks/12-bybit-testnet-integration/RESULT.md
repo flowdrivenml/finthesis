@@ -28,7 +28,7 @@ capture completion, 00:27:26 UTC. No private capability follows.
 
 ### Timing evidence
 
-Retained under `~/.local/share/marketforge/evidence/g05-timing-20261217-crBQadat`.
+Retained under `~/.local/share/finthesis/evidence/g05-timing-20261217-crBQadat`.
 Run `sha256sum -c SHA256SUMS`, `./bybit_public --replay observation` and
 `python3 independent.py .` there. All passed.
 
@@ -47,7 +47,7 @@ The [register](CAPABILITIES.md#public-observation) does not extend it to
 any account or order route. G05-B remains separately gated.
 
 Baseline `1094d7d68d9a3630c9335eaa79ba3860bc8187e1`. Checked and applied
-`marketforge-g05-bybit-public.patch` (SHA-256
+`finthesis-g05-bybit-public.patch` (SHA-256
 `018ed54432be1181bd9871a0525c29fbbbeac6d939513a0f4c74016cfe8a0634`).
 Reviewed and corrected implementation `a37702b2fdd74feb16b0433ff5207b7fab9394d4`
 was the clean source at observation. The authorized default Wi-Fi route
@@ -85,7 +85,7 @@ deprecated fields, synthetic differences and expiry.
 ### Retained evidence and replay
 
 Local directory outside Git
-`~/.local/share/marketforge/evidence/g05-public-20261217-2QegkINi`.
+`~/.local/share/finthesis/evidence/g05-public-20261217-2QegkINi`.
 From that directory run `sha256sum --check SHA256SUMS`,
 `./bybit_public --replay observation` and `python3 independent.py .`.
 Replay returned report_matched true. Independent Python hashing and

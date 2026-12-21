@@ -15,7 +15,7 @@ from forge.shared.http.configured import (
 
 
 def test_loads_http_settings_from_toml(tmp_path: Path) -> None:
-    source = tmp_path / "marketforge.toml"
+    source = tmp_path / "finthesis.toml"
     source.write_text(
         """
 version = 1

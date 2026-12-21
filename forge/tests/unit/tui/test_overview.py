@@ -192,7 +192,7 @@ async def test_workspace_layout_and_stage_interaction(
     async with app.run_test(size=size) as pilot:
         await pilot.pause(0.5)
         assert (
-            app.query_one("#workspace-header", Static).content == "MarketForge Workspace · Overview"
+            app.query_one("#workspace-header", Static).content == "FinThesis Workspace · Overview"
         )
         monitor = str(app.query_one("#workspace-monitor", Static).content)
         assert "PRODUCTION connected" in monitor and "UTC" in monitor
@@ -266,7 +266,7 @@ async def test_workspace_layout_and_stage_interaction(
         await app.switch("Configs", "General")
         await pilot.pause()
         assert "PRODUCTION connected" in str(app.query_one("#workspace-monitor", Static).content)
-        assert app.workspace_header() == "MarketForge Workspace · Configs"
+        assert app.workspace_header() == "FinThesis Workspace · Configs"
 
 
 @pytest.mark.asyncio

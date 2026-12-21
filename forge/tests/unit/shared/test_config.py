@@ -86,11 +86,11 @@ def test_invalid_toml_is_an_error(tmp_path: Path) -> None:
 def test_custom_storage_keeps_configuration_at_workspace(
     tmp_path: Path,
 ) -> None:
-    root = tmp_path / "marketforge"
+    root = tmp_path / "finthesis"
     (root / "forge").mkdir(parents=True)
     (root / "engine").mkdir()
     (root / "forge" / "pyproject.toml").write_text(
-        '[project]\nname = "marketforge"\n',
+        '[project]\nname = "finthesis"\n',
         encoding="utf-8",
     )
 
@@ -108,6 +108,6 @@ def test_custom_storage_keeps_configuration_at_workspace(
 
     assert paths.data_root == root / "custom-data"
     assert paths.config_dir == root / "data" / ".config"
-    assert paths.settings_file == paths.config_dir / "forge/marketforge.toml"
+    assert paths.settings_file == paths.config_dir / "forge/finthesis.toml"
     assert paths.pipeline_config_dir == paths.pipeline_config_dir
     assert not paths.data_root.exists()

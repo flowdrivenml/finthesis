@@ -76,7 +76,7 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
         if result.dependencies.unreadable:
             section(console, "Recipes That Could Not Be Checked")
             for path in result.dependencies.unreadable:
-                console.print(display_path(path, root), style="mf.warning")
+                console.print(display_path(path, root), style="ft.warning")
         if result.dependencies.executions:
             section(console, "Executions Requiring Original Configuration")
             for path in result.dependencies.executions:
@@ -92,11 +92,11 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
             reference(console, "Archived copy", display_path(result.archived_path, root))
         scope = "merge and conversion" if family == "normalization" else "conversion"
         if family != "conversion":
-            console.print(f"Reference check covered managed {scope} recipes.", style="mf.secondary")
+            console.print(f"Reference check covered managed {scope} recipes.", style="ft.secondary")
         if result.status != "deleted" and not result.dependencies.executions:
             group = {"normalization": "normalize", "conversion": "convert"}.get(family, family)
             force = " --force" if result.status == "blocked" else ""
             reference(
-                console, "Apply", f"mf {group} delete {shlex.quote(result.name)} --apply{force}"
+                console, "Apply", f"ft {group} delete {shlex.quote(result.name)} --apply{force}"
             )
     return 1 if args.apply and result.status == "blocked" else 0

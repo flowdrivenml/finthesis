@@ -1,4 +1,4 @@
-"""MarketForge's Textual surfaces and semantic Rich styles."""
+"""FinThesis's Textual surfaces and semantic Rich styles."""
 
 from rich.markup import escape
 from rich.style import Style
@@ -64,7 +64,7 @@ def utilization(percent: float | None) -> str:
 
 
 THEME = Theme(
-    name="marketforge",
+    name="finthesis",
     primary=BLUE,
     secondary=CYAN,
     accent=CYAN,

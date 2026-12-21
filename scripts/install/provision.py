@@ -5,15 +5,15 @@ import sys
 from pathlib import Path
 
 from forge.shared.database.status import DatabaseStatus, inspect_database
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 def preflight(root: Path, testing: bool, *, ready: bool = False) -> DatabaseStatus:
     state = inspect_database(project_root=root, testing=testing)
     if state.initialized and (not state.applied or state.missing_schemas):
-        raise MarketForgeError("The selected registry is missing applied schema state.")
+        raise FinThesisError("The selected registry is missing applied schema state.")
     if ready and (not state.initialized or state.pending or state.missing_schemas):
-        raise MarketForgeError(
+        raise FinThesisError(
             "The selected registry is not fully initialized. Review database status."
         )
 
@@ -39,12 +39,12 @@ def registry_command(
             return result.returncode
         verified = preflight(root, testing, ready=True)
         if state.initialized and verified.database_id != state.database_id:
-            raise MarketForgeError("The database identity changed during migration.")
+            raise FinThesisError("The database identity changed during migration.")
         print(registry_identity(verified))
         return 0
 
     if registry_identity(preflight(root, testing, ready=True)) != arguments[1]:
-        raise MarketForgeError(
+        raise FinThesisError(
             "The selected database changed since installation verification."
         )
     return subprocess.run(
@@ -61,7 +61,7 @@ def main() -> int:
         raise ValueError("Invalid SQLite installation request")
     try:
         return registry_command(action, Path(path), purpose == "testing", arguments)
-    except (OSError, MarketForgeError) as error:
+    except (OSError, FinThesisError) as error:
         print(str(error), file=sys.stderr)
         return 1
 

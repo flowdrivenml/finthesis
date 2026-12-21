@@ -8,7 +8,7 @@ from rich.text import Text
 
 from forge.lab import projects
 from forge.lab.projects import bundles, templates
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.templates import Template, resolve
 from forge.startup.context import ApplicationContext
 
@@ -52,7 +52,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     if action == "create":
         if arguments.include:
             if project:
-                raise MarketForgeError("Project bundles are workspace templates.")
+                raise FinThesisError("Project bundles are workspace templates.")
             path = bundles.create(paths, arguments.reference, arguments.source, arguments.include)
         else:
             path = templates.create(paths, project, arguments.reference, arguments.source)
@@ -90,9 +90,9 @@ def parameters(values: list[str]) -> dict[str, object]:
     for text in values:
         name, sep, value = text.partition("=")
         if not name or not sep or name in result:
-            raise MarketForgeError("Use each --param NAME=JSON once.")
+            raise FinThesisError("Use each --param NAME=JSON once.")
         try:
             result[name] = json.loads(value)
         except (ValueError, RecursionError) as exc:
-            raise MarketForgeError("Expected a JSON parameter value.") from exc
+            raise FinThesisError("Expected a JSON parameter value.") from exc
     return result

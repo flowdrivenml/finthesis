@@ -9,7 +9,7 @@ and [review](REVIEW.md#revision-133).
 
 ### Locked feature checks
 
-Both profiles used `cargo test --locked -p marketforge-auth --no-default-features`
+Both profiles used `cargo test --locked -p finthesis-auth --no-default-features`
 with the indicated selections or `--all-features`. Counts overlap the
 workspace and extended release runs.
 
@@ -31,7 +31,7 @@ Release classify had zero lifecycle matches under nm and objdump with
 68 and 2130 respectively in the lifecycle positive control.
 
 Both all-feature conformance runs passed 18, including five isolated
-`cargo test --locked -p marketforge-conformance --test g08_admission`
+`cargo test --locked -p finthesis-conformance --test g08_admission`
 cases. Ruff formatting and lint with forge configuration, Pyright and
 `python3 check_fixture.py` passed. The pinned fixture digest below was
 unchanged. Matched ten prefixes, 14 grid checks, four minimum decisions,
@@ -54,7 +54,7 @@ No SDK variant, native adapter or source ownership change.
 ### Locked verification
 
 Counts per profile overlap with workspace runs. Both debug and release
-used `cargo test --locked -p marketforge-auth --no-default-features`
+used `cargo test --locked -p finthesis-auth --no-default-features`
 with the indicated features or `--all-features` for all three.
 
 | Features | Debug passed | Release passed |
@@ -96,7 +96,7 @@ Input patch SHA-256
 `8216ad8939e28cdec65533ce311a3ceb02f0fb73d572ad3d33f6f6277df2b1b1`
 passed applicability check. Fixture bytes and SHA-256 below are unchanged.
 
-- `cargo test --locked -p marketforge-conformance --test g08_admission`
+- `cargo test --locked -p finthesis-conformance --test g08_admission`
   passed three tests in each profile (add `--release`). Covered the
   positive dispatch, ten scope negatives including missing revision,
   fixture decimals, tick counterexample, extra precision, checked

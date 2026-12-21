@@ -20,7 +20,7 @@ from .repository import clean, git, ownership, revision
 
 
 def arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="mf-dev", description=__doc__)
+    parser = argparse.ArgumentParser(prog="ft-dev", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("run", "audit", "resume", "status"):
         cmd = sub.add_parser(name)
@@ -107,9 +107,9 @@ def cleanup(root: Path, state: State) -> None:
     tree = Path(state.workspace)
     if state.cleaned or state.status not in {"complete", "blocked"}:
         return
-    if tree != Path.home() / ".local/state/mf-dev" / state.run / "tree":
+    if tree != Path.home() / ".local/state/ft-dev" / state.run / "tree":
         return
-    branch = "mf-dev/" + state.run
+    branch = "ft-dev/" + state.run
     try:
         clean(tree, state.head, branch)
         git(root, "merge-base", "--is-ancestor", state.head, "HEAD")
@@ -136,7 +136,7 @@ def cleanup(root: Path, state: State) -> None:
 def command(root: Path, args: argparse.Namespace) -> int:
     if any(os.getenv(k) for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")):
         raise Stop("unset Git checkout overrides")
-    storage = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "mf-dev"
+    storage = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "ft-dev"
     run = getattr(args, "run_id", None) or secrets.token_hex(8)
     if not re.fullmatch("[a-f0-9]{16}", run):
         raise Stop("invalid run ID")
@@ -188,10 +188,10 @@ def command(root: Path, args: argparse.Namespace) -> int:
         else:
             if not audit and git(root, "branch", "--show-current") != "main":
                 raise Stop("launch from the main checkout")
-            container = Path.home() / ".local/state/mf-dev" / run
+            container = Path.home() / ".local/state/ft-dev" / run
             container.mkdir(mode=0o700, parents=True, exist_ok=False)
             workspace = container / "tree"
-            branch = "mf-dev/" + run
+            branch = "ft-dev/" + run
             git(root, "worktree", "add", "-b", branch, str(workspace), head)
             try:
                 manifest = project(workspace, args, config, head)

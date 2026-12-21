@@ -9,10 +9,10 @@ from urllib.parse import parse_qs, urlsplit
 
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest
 from forge.historical.archives.models import DiscoveredArchive
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
-class DiscoveryError(MarketForgeError):
+class DiscoveryError(FinThesisError):
     """An upstream search failed; its coverage must not be cached."""
 
 

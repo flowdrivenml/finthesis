@@ -2,7 +2,7 @@
 
 ## Objective and dependencies
 
-Implement development-only registration and indexed discovery in `workshop/registry/`. Consume [B07 declarations](../../../workshop/components/declarations/README.md), [B09 scopes](../../../workshop/conformance/evidence.py) and [B10 measurements](../../../workshop/benchmarking/evidence.py). Database verification requires guarded `marketforge_test` with verified testing purpose and migration privileges. No B06 or D01 dependency.
+Implement development-only registration and indexed discovery in `workshop/registry/`. Consume [B07 declarations](../../../workshop/components/declarations/README.md), [B09 scopes](../../../workshop/conformance/evidence.py) and [B10 measurements](../../../workshop/benchmarking/evidence.py). Database verification requires guarded `finthesis_test` with verified testing purpose and migration privileges. No B06 or D01 dependency.
 
 ## References
 

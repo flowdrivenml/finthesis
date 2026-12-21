@@ -102,7 +102,7 @@ def test_compact_execution_result(tmp_path: Path, width: int) -> None:
         "Engine run",
         "normalize-registry-fixture",
         "data/runs/normalize-execute-fixture/execution-result.json",
-        "mf datasets list --testing --operation normalize",
+        "ft datasets list --testing --operation normalize",
     ):
         assert value in text
     for value in (
@@ -114,7 +114,7 @@ def test_compact_execution_result(tmp_path: Path, width: int) -> None:
         "1727683200",
     ):
         assert value not in text
-    assert text.count("MarketForge · Normalization") == 1
+    assert text.count("FinThesis · Normalization") == 1
     assert "\n\n\n" not in text
 
 
@@ -152,7 +152,7 @@ def test_failure_and_partial_diagnostics(tmp_path: Path, status: str) -> None:
             },
         ]
     else:
-        result["recovery"] = "mf normalize register execution-intent.json --testing"
+        result["recovery"] = "ft normalize register execution-intent.json --testing"
     text = render(result, tmp_path, 120)
     assert status.upper() in text
     assert "engine-tui.log" in text
@@ -161,7 +161,7 @@ def test_failure_and_partial_diagnostics(tmp_path: Path, status: str) -> None:
         assert "Failed jobs omitted" in text
         assert "Successful jobs" in text
     else:
-        assert "mf normalize register execution-intent.json --testing" in text
+        assert "ft normalize register execution-intent.json --testing" in text
         if status == "failed":
             assert "Registry unavailable" in text
 

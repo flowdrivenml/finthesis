@@ -4,7 +4,7 @@ Status: Planned architecture.
 
 ## 1. Objective
 
-Provide reproducible, isolated environments for MarketForge development, integration testing, research, optimization and deployment verification.
+Provide reproducible, isolated environments for FinThesis development, integration testing, research, optimization and deployment verification.
 
 Support local execution of representative infrastructure without requiring manual installation of every development dependency.
 
@@ -73,7 +73,7 @@ Integrate containerized PostgreSQL with existing Forge database contracts.
 Requirements:
 
 - Use explicitly isolated testing storage.
-- Preserve existing `marketforge_test` safeguards.
+- Preserve existing `finthesis_test` safeguards.
 - Apply existing migrations.
 - Verify effective database identity.
 - Support reproducible initialization.
@@ -175,7 +175,7 @@ Keep impairment configuration isolated from ordinary workstation and remote admi
 Support optional reproducible Jupyter environments containing selected:
 
 - Python scientific dependencies.
-- MarketForge dataset interfaces.
+- FinThesis dataset interfaces.
 - Arrow and Polars.
 - Optuna.
 - Machine learning libraries.
@@ -213,7 +213,7 @@ Test through:
 
 Support repeatable VM preparation and restoration where practical.
 
-Verify deployment without preinstalled MarketForge development infrastructure.
+Verify deployment without preinstalled FinThesis development infrastructure.
 
 ## 11. Benchmark Environment
 
@@ -240,20 +240,20 @@ Consider a unified environment management interface.
 Illustrative commands:
 
 ```text
-mf env list
-mf env inspect <environment>
-mf env up <environment>
-mf env down <environment>
-mf env status <environment>
-mf env logs <environment>
+ft env list
+ft env inspect <environment>
+ft env up <environment>
+ft env down <environment>
+ft env status <environment>
+ft env logs <environment>
 ```
 
 Potential environment selections:
 
 ```text
-mf env up development
-mf env up research
-mf env up integration
+ft env up development
+ft env up research
+ft env up integration
 ```
 
 Reuse Docker Compose and existing infrastructure rather than implementing a separate container orchestration engine.

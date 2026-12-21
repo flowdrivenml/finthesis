@@ -10,7 +10,7 @@ from forge.historical.imports.models import HistoricalSpecs
 from forge.historical.profiles.service import discover, identity, inspect
 from forge.historical.registration.models import Recipe
 from forge.historical.registration.service import inspect as inspect_registration
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -26,7 +26,7 @@ def test_namespaced_discovery_without_services(tmp_path: Path) -> None:
     assert len(entries) == 1 and entries[0]["validation"] == "TOML syntax and namespace only"
     assert discover(paths, exchange="bitget") == []
     source.rename(directory / "wrong.toml")
-    with pytest.raises(MarketForgeError, match="filename"):
+    with pytest.raises(FinThesisError, match="filename"):
         inspect(directory / "wrong.toml")
 
 
@@ -40,7 +40,7 @@ def test_namespaced_discovery_without_services(tmp_path: Path) -> None:
     ],
 )
 def test_profile_namespace_rejects_aliases(value: str) -> None:
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         identity(value)
 
 
@@ -92,5 +92,5 @@ def test_duplicate_physical_inputs_rejected(tmp_path: Path) -> None:
         * 2,
     }
     (tmp_path / "one.csv").write_text("synthetic")
-    with pytest.raises(MarketForgeError, match="duplicate physical"):
+    with pytest.raises(FinThesisError, match="duplicate physical"):
         inspect_registration(Recipe.model_validate(data), ProjectPaths(tmp_path, tmp_path / "data"))

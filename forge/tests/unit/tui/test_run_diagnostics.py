@@ -85,7 +85,7 @@ async def test_errors_tab_filters_exact_messages_and_opens_original(
     opened: list[bytes] = []
 
     real_editor = app.terminal_editor
-    nvim = shutil.which("nvim") if os.getenv("MF_ERRORS_REAL_EDITOR") else None
+    nvim = shutil.which("nvim") if os.getenv("FINTHESIS_ERRORS_REAL_EDITOR") else None
     socket = tmp_path / "nvim.sock"
     if nvim:
         shim = tmp_path / "nvim"
@@ -119,9 +119,9 @@ async def test_errors_tab_filters_exact_messages_and_opens_original(
         assert "Testing" in str(screen.query_one("#errors-summary", Static).content)
         assert "PENDING" in str(screen.query(".error-stage-label").last(Static).content)
         await pilot.pause()
-        if directory := os.getenv("MF_ERRORS_SCREENSHOTS"):
+        if directory := os.getenv("FINTHESIS_ERRORS_SCREENSHOTS"):
             await asyncio.to_thread(
-                Path(directory, f"marketforge-errors-{size[0]}.svg").write_text,
+                Path(directory, f"finthesis-errors-{size[0]}.svg").write_text,
                 app.export_screenshot(),
             )
         severity = cast(Select[str], screen.query_one("#errors-severity", Select))
@@ -151,10 +151,10 @@ async def test_errors_tab_filters_exact_messages_and_opens_original(
         assert await pilot.click(button)
         assert isinstance(app.screen, Detail)
         assert long in app.screen.value_text
-        if directory := os.getenv("MF_ERRORS_SCREENSHOTS"):
+        if directory := os.getenv("FINTHESIS_ERRORS_SCREENSHOTS"):
             if size[0] == 120:
                 await asyncio.to_thread(
-                    Path(directory, "marketforge-error-detail.svg").write_text,
+                    Path(directory, "finthesis-error-detail.svg").write_text,
                     app.export_screenshot(),
                 )
         assert await pilot.click("#detail-open-editor")

@@ -1,12 +1,12 @@
-# Marketforge execution composition
+# FinThesis execution composition
 
-Design proposal · 2026-12-16 · [Repository baseline `265f9366`](https://github.com/flowdrivenml/marketforge/commit/265f93664fa796dd40b30de32dd262556ced393b)
+Design proposal · 2026-12-16 · [Repository baseline `265f9366`](https://github.com/flowdrivenml/finthesis/commit/265f93664fa796dd40b30de32dd262556ced393b)
 
 **Make execution a family of capabilities. Ship one reference composition that users can take apart.** A user should be able to change how an order is worked without implementing a venue protocol, or replace the entire order management system (OMS) while retaining typed venue access. A market-data-only build should link no execution machinery.
 
 ## What users implement
 
-| User objective | User owns | Marketforge can supply |
+| User objective | User owns | FinThesis can supply |
 | --- | --- | --- |
 | Change placement, slicing or repricing | Execution policy, parent goals, child scheduling | Validation, risk checks, transport, tracking and recovery |
 | Implement proprietary routing or risk | Route selection or risk policy, declared inputs and limits | Candidate capabilities, account views, admission and venue adapters |
@@ -69,7 +69,7 @@ Measure proposal-to-admission, queue residence, preparation/signing, local write
 
 ## Repository references
 
-- [SDK execution types](https://github.com/flowdrivenml/marketforge/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/sdk/src/execution.rs) and [transmission semantics](https://github.com/flowdrivenml/marketforge/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/sdk/src/lib.rs)
-- [Authenticated operations](https://github.com/flowdrivenml/marketforge/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/components/connectivity/auth/README.md#simulated-orders), [REST budget](https://github.com/flowdrivenml/marketforge/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/components/connectivity/auth/src/rest.rs) and [test bridge](https://github.com/flowdrivenml/marketforge/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/components/connectivity/auth/src/tracked.rs)
-- [Local lifecycle and source agreement](https://github.com/flowdrivenml/marketforge/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/components/execution/README.md#local-order-lifecycle) and [G04 measurement report](https://github.com/flowdrivenml/marketforge/blob/265f93664fa796dd40b30de32dd262556ced393b/.agents/tasks/11-order-lifecycle-and-composition-benchmarks/RESULT.md)
+- [SDK execution types](https://github.com/flowdrivenml/finthesis/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/sdk/src/execution.rs) and [transmission semantics](https://github.com/flowdrivenml/finthesis/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/sdk/src/lib.rs)
+- [Authenticated operations](https://github.com/flowdrivenml/finthesis/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/components/connectivity/auth/README.md#simulated-orders), [REST budget](https://github.com/flowdrivenml/finthesis/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/components/connectivity/auth/src/rest.rs) and [test bridge](https://github.com/flowdrivenml/finthesis/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/components/connectivity/auth/src/tracked.rs)
+- [Local lifecycle and source agreement](https://github.com/flowdrivenml/finthesis/blob/265f93664fa796dd40b30de32dd262556ced393b/workshop/components/execution/README.md#local-order-lifecycle) and [G04 measurement report](https://github.com/flowdrivenml/finthesis/blob/265f93664fa796dd40b30de32dd262556ced393b/.agents/tasks/11-order-lifecycle-and-composition-benchmarks/RESULT.md)
 - [Task roadmap](../../../tasks/ROADMAP.md), [G05 plan](../../../tasks/12-bybit-testnet-integration/README.md) and [G08 plan](../../../tasks/13-hyperliquid-testnet-integration/README.md)

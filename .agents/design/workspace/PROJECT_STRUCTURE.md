@@ -282,9 +282,9 @@ Preserve existing research benchmarks in their current locations until explicitl
 Forge should progressively support:
 
 ```text
-mf workspace list
-mf workspace show
-mf workspace inspect
+ft workspace list
+ft workspace show
+ft workspace inspect
 ```
 
 Exact command contracts remain subject to CLI design.

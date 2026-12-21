@@ -159,7 +159,7 @@ def test_database_states_are_isolated_and_actions_match(
         line
         for check in report["checks"]
         for line in (check["action"] or "").splitlines()
-        if line.startswith("mf ")
+        if line.startswith("ft ")
     ]
     assert any(command.endswith("database status --testing") for command in actions)
     assert (
@@ -178,7 +178,7 @@ def test_invalid_path_and_invalid_configuration_are_reported(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setattr(status, "database_dsn", MagicMock(return_value="invalid"))
-    config = ready_workspace / "data/.config/forge/marketforge.toml"
+    config = ready_workspace / "data/.config/forge/finthesis.toml"
     config.parent.mkdir(parents=True)
     config.write_text('version = 99\nunknown = "must-not-appear"\n')
     code, report = payload(ready_workspace, capsys)
@@ -291,7 +291,7 @@ def test_terminal_readiness_matches_json(
     code, report = payload(ready_workspace, capsys)
     assert main(["--project-root", str(ready_workspace), "doctor"]) == code
     output = capsys.readouterr().out
-    assert "MarketForge · Doctor" in output and "PRODUCTION" in output
+    assert "FinThesis · Doctor" in output and "PRODUCTION" in output
     assert "Status: " + report["readiness"].replace("_", " ").upper() in output
     assert "must-not-appear" not in output and '"checks"' not in output
     assert all(cell_len(line) <= width for line in output.splitlines())
@@ -326,7 +326,7 @@ def test_help_and_conflicting_database_flags_exit_before_checks(
 ) -> None:
     with pytest.raises(SystemExit, match="0"):
         main(["doctor", "--help"])
-    assert "MarketForge · Doctor" in capsys.readouterr().out
+    assert "FinThesis · Doctor" in capsys.readouterr().out
     with pytest.raises(SystemExit, match="2"):
         main(["doctor", "--production", "--testing"])
     assert "not allowed with argument" in capsys.readouterr().err

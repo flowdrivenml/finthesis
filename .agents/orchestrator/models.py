@@ -60,7 +60,7 @@ class Policy(Model):
                 path.is_absolute()
                 or not path.parts
                 or ".." in path.parts
-                or path.parts[0] in {".agents", ".git", ".codex", ".claude", "AGENTS.md", "mf-dev"}
+                or path.parts[0] in {".agents", ".git", ".codex", ".claude", "AGENTS.md", "ft-dev"}
             ):
                 raise ValueError("unsafe worker path")
         return self

@@ -34,8 +34,8 @@ Per profile auth selected five failures (36 filtered), Live one failure
 (20 filtered), zero passed or ignored. No disputed assertion.
 
 ~~~sh
-cargo test --offline --locked -p marketforge-auth --lib --features websocket,orders audit_ -- --test-threads=1
-cargo test --offline --locked -p marketforge-live --test live_trades --features live-trades audit_ -- --test-threads=1
+cargo test --offline --locked -p finthesis-auth --lib --features websocket,orders audit_ -- --test-threads=1
+cargo test --offline --locked -p finthesis-live --test live_trades --features live-trades audit_ -- --test-threads=1
 ~~~
 
 | Supplied test | Observed in both profiles | Required |

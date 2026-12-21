@@ -8,7 +8,7 @@ import pytest
 from forge.datasets.registration import file_summaries, merged_file_memberships
 from forge.historical.engine.managed import checksum
 from forge.historical.normalization.datasets import primary_reference, verify_inventory
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 def test_primary_ranges_exclude_siblings_and_auxiliary_files() -> None:
@@ -82,7 +82,7 @@ def test_checksum_inventory_requires_every_file_and_recognizes_provenance_pair(
     assert primary_reference(tmp_path / "primary.parquet") == (tmp_path, "primary.parquet")
     expected.pop("aux.parquet")
     sidecar.write_text(json.dumps(expected))
-    with pytest.raises(MarketForgeError, match="checksums"):
+    with pytest.raises(FinThesisError, match="checksums"):
         verify_inventory(tmp_path, entries, meta, require_commit_checksums=True)
 
 

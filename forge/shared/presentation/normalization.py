@@ -478,9 +478,9 @@ class NormalizationOutcome:
         next_action = recovery
         if not next_action:
             if registration == "registered":
-                next_action = f"mf datasets list{flags} --operation normalize"
+                next_action = f"ft datasets list{flags} --operation normalize"
             elif logical_run:
-                next_action = f"mf runs show {logical_run}{flags}"
+                next_action = f"ft runs show {logical_run}{flags}"
         status = registration if registering and registration else status_of(result, "execute")
         if status in {"failed", "pending"}:
             if engine_error or (engine == "failed" and verification in {"", "not_started"}):

@@ -1,6 +1,6 @@
 # O04 runtime and transport controls
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/composition/runtime_control.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/composition/runtime_control.md) for the original source links and commands.
 
 Use the [Workshop adapter](runtime_control.py) to check one configuration
 against an independent financial trace. The [Live subject](../../../engine/src/live/examples/runtime_control.rs)
@@ -26,7 +26,7 @@ From the repository root in the Forge test environment with the locked
 Rust dependencies available locally, build the trusted subject once.
 
 ```sh
-cargo build --frozen -j1 -p marketforge-live --features live-trades --example runtime_control
+cargo build --frozen -j1 -p finthesis-live --features live-trades --example runtime_control
 ```
 
 Record the SHA-256 digest after this build. Keep the same pin for each

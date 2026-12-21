@@ -3,12 +3,12 @@
 from decimal import Decimal
 from typing import cast
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 def require(condition: bool, message: str) -> None:
     if not condition:
-        raise MarketForgeError(message)
+        raise FinThesisError(message)
 
 
 def positive_decimal(value: object, field: str) -> str:

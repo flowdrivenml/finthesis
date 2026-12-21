@@ -88,9 +88,9 @@ cold Cargo links and cache contention without serializing unrelated work.
 
 Assume a cold checkout. Use locked offline Forge dev and dev plus Lab
 environments. Check the [editor fixtures](../../../forge/tests/unit/tui/test_editor_sessions.py)
-and [managed binaries](../../../docs/content/reference/cli/engine.md#mf-engine-build).
+and [managed binaries](../../../docs/content/reference/cli/engine.md#ft-engine-build).
 Prepare required normalize, merge and convert copies through
-`mf engine build <target> --offline` in the verification checkout before
+`ft engine build <target> --offline` in the verification checkout before
 TUI coverage. Preserve user configuration and report unavailable fixtures.
 A direct Cargo build does not populate `.bin/`.
 

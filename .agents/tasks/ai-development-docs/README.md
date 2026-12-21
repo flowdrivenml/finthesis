@@ -1,7 +1,7 @@
 # AI-assisted development documentation and Pages recovery
 
 Implement the contributor guide, lavender and cyan theme refresh and GitHub
-Pages workflow recovery specified in the supplied `marketforge-ai-docs-handoff.md`.
+Pages workflow recovery specified in the supplied `finthesis-ai-docs-handoff.md`.
 Start from local `135deb4a`, including the recovery following the handoff's
 `96cce48b` audit. Preserve concurrent changes and the ignored local workflow
 when restoring the Actions-only source from `49f5bdf6^`.

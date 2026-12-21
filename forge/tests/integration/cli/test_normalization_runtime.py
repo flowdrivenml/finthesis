@@ -16,7 +16,7 @@ from forge.cli.commands import normalization_runtime as cli
 from forge.cli.main import main
 from forge.historical.engine.runtime_config import RuntimeConfiguration, typed_value
 from forge.shared.documentation import NORMALIZATION_RUNTIME
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -32,14 +32,16 @@ def readable_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(scope="module")
 def runtime_engine(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
     path = Path(
-        os.environ.get("MF_RUNTIME_TEST_ENGINE", ROOT / "target/debug/marketforge-normalize")
+        os.environ.get("FINTHESIS_RUNTIME_TEST_ENGINE", ROOT / "target/debug/finthesis-normalize")
     )
     if not path.is_file():
-        pytest.skip("Supply MF_RUNTIME_TEST_ENGINE pointing at a built normalization Engine.")
+        pytest.skip(
+            "Supply FINTHESIS_RUNTIME_TEST_ENGINE pointing at a built normalization Engine."
+        )
     probe = subprocess.run([str(path), "--runtime-schema"], capture_output=True, check=False)
     if probe.returncode:
         pytest.skip("Normalization Engine lacks --runtime-schema.")
-    target = tmp_path_factory.mktemp("runtime-engine") / "marketforge-normalize"
+    target = tmp_path_factory.mktemp("runtime-engine") / "finthesis-normalize"
     if shutil.which("strip"):
         stripped = subprocess.run(
             ["strip", "-o", str(target), str(path)], capture_output=True, check=False
@@ -342,7 +344,7 @@ def test_conflicting_replacement_is_never_applied(workspace: Path, runtime: Path
     external = runtime.with_name("other.toml")
     external.write_bytes(original.data + b"# Concurrent edit\n")
     external.replace(runtime)
-    with pytest.raises(MarketForgeError, match="changed"):
+    with pytest.raises(FinThesisError, match="changed"):
         service.apply(pending)
     assert runtime.read_bytes() == original.data + b"# Concurrent edit\n"
 
@@ -355,7 +357,7 @@ def test_apply_revalidates_filesystem_dependent_constraints(
     original = service.snapshot()
     proposed = service.change_field(original, "resources.scratch_path", "future-scratch")
     (workspace / "future-scratch").touch()
-    with pytest.raises(MarketForgeError, match="existing path must be a directory"):
+    with pytest.raises(FinThesisError, match="existing path must be a directory"):
         service.apply(proposed)
     assert runtime.read_bytes() == original.data
     assert not list(runtime.parent.glob(".normalize.toml.*.tmp"))
@@ -390,7 +392,7 @@ def test_missing_engine_and_noninteractive_edit(
     runtime.parent.mkdir(parents=True)
     runtime.write_bytes(RUNTIME.read_bytes())
     assert invoke(workspace, "validate", machine=True) == 1
-    assert "mf engine build normalize" in report(capsys)["error"]["message"]
+    assert "ft engine build normalize" in report(capsys)["error"]["message"]
     assert invoke(workspace, "edit", machine=True) == 1
     assert "incompatible" in report(capsys)["error"]["message"]
     assert invoke(workspace, "edit") == 1

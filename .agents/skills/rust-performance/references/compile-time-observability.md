@@ -154,7 +154,7 @@ Do not use global level filtering to remove mandatory operational
 events.
 
 Explicit conditional compilation remains preferable when precise
-exclusion of MarketForge-owned instrumentation is required.
+exclusion of FinThesis-owned instrumentation is required.
 
 ## 6. Telemetry Dataflow
 
@@ -297,17 +297,17 @@ Illustrative commands, replacing the package and feature names
 with their actual project identifiers:
 
 ~~~bash
-cargo check -p mf-live-instance --no-default-features
+cargo check -p ft-live-instance --no-default-features
 
-cargo check -p mf-live-instance \
+cargo check -p ft-live-instance \
     --no-default-features \
     --features obs-logs
 
-cargo check -p mf-live-instance \
+cargo check -p ft-live-instance \
     --no-default-features \
     --features obs-latency
 
-cargo check -p mf-live-instance \
+cargo check -p ft-live-instance \
     --no-default-features \
     --features obs-detailed
 ~~~
@@ -316,7 +316,7 @@ Inspect the resolved feature graph using the same feature selection
 as the intended executable:
 
 ~~~bash
-cargo tree -p mf-live-instance \
+cargo tree -p ft-live-instance \
     --no-default-features \
     --features obs-latency \
     -e features

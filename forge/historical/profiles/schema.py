@@ -9,7 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from forge.historical.profiles.documentation import field_url
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 class Metadata(BaseModel):
@@ -133,12 +133,12 @@ class ProfileSchema(Metadata):
         return tuple(result)
 
 
-def unknown(label: str, value: str, candidates: list[str]) -> MarketForgeError:
+def unknown(label: str, value: str, candidates: list[str]) -> FinThesisError:
     nearby = get_close_matches(value, candidates, n=3, cutoff=0.38)
     suggestion = f" Did you mean {', '.join(nearby)}?" if nearby else ""
-    return MarketForgeError(
+    return FinThesisError(
         f"Unknown profile schema {label} {value!r}.{suggestion} "
-        "Run mf normalize profiles schema to browse supported parameters."
+        "Run ft normalize profiles schema to browse supported parameters."
     )
 
 

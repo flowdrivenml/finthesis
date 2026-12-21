@@ -22,7 +22,7 @@ from forge.shared.config.loader import ConfigurationLoadError
 from forge.shared.config.models import PresentationSettings
 from forge.shared.database.connection import database_dsn
 from forge.shared.documentation import ACQUISITION_CONFIGURATION
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.acquisition import (
     AcquisitionResult,
@@ -109,7 +109,7 @@ def new_acquisition(
     header(console, "Acquisition Recipe")
     summary(console, (("Created", destination.stem), ("Location", display_path(destination, root))))
     console.print()
-    reference(console, "Next", f"mf acquisition edit {shlex.quote(destination.stem)}")
+    reference(console, "Next", f"ft acquisition edit {shlex.quote(destination.stem)}")
     reference(console, "Configuration reference", ACQUISITION_CONFIGURATION)
 
 
@@ -187,7 +187,7 @@ def execute_acquisition(
     if requests_per_second is not None and (
         not math.isfinite(requests_per_second) or requests_per_second <= 0
     ):
-        raise MarketForgeError("--requests-per-second must be finite and positive.")
+        raise FinThesisError("--requests-per-second must be finite and positive.")
     configuration, submitted = read_acquisition(path)
     dsn = database_dsn(context.paths.root)
     interval = configuration.interval.model_copy(

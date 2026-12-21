@@ -37,7 +37,7 @@ def render_sources(
 ) -> None:
     header(console, "Historical Sources")
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     table = data_table()
     for heading in ("Exchange", "Instrument", "Market", "Scope", "Trades", "L2 Depth"):
         table.add_column(heading)
@@ -64,21 +64,21 @@ def render_inventory(
 ) -> None:
     header(console, "Acquisition Configurations")
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     if not items:
         empty_state(console, "No acquisition configurations found.")
         return
     table = data_table()
-    table.add_column("Configuration", style="mf.identifier")
+    table.add_column("Configuration", style="ft.identifier")
     table.add_column("Requests", justify="right")
     table.add_column("Period (UTC)")
     table.add_column("Structure")
     for item in items:
         if item.request_count is None:
-            table.add_row(item.name, "—", "—", Text("Invalid", style="mf.failure"))
+            table.add_row(item.name, "—", "—", Text("Invalid", style="ft.failure"))
         else:
             table.add_row(
-                item.name, str(item.request_count), item.period, Text("Valid", style="mf.success")
+                item.name, str(item.request_count), item.period, Text("Valid", style="ft.success")
             )
     console.print(table)
     console.print()
@@ -100,12 +100,12 @@ def render_validation(console: Console, item: ConfigurationResult, *, root: Path
     if item.error:
         console.print(status_label("failed", label="Configuration structure invalid"))
         message = item.error.replace(str(item.source), path).removeprefix(f"{path}: ")
-        console.print(Text(message, style="mf.failure"))
+        console.print(Text(message, style="ft.failure"))
         reference(console, "Configuration reference", ACQUISITION_CONFIGURATION)
     else:
         console.print(status_label("valid", label="Configuration structure valid"))
     console.print()
-    console.print("Source support and archive availability were not checked.", style="mf.secondary")
+    console.print("Source support and archive availability were not checked.", style="ft.secondary")
 
 
 def render_result(console: Console, result: AcquisitionResult, *, root: Path | None = None) -> None:
@@ -134,7 +134,7 @@ def render_result(console: Console, result: AcquisitionResult, *, root: Path | N
         discovery = "complete" if row.discovery == "archives" else row.discovery
         values = (
             Text(row.exchange),
-            Text(row.scope, style="mf.identifier"),
+            Text(row.scope, style="ft.identifier"),
             Text(row.market),
             Text(row.data),
             Text(discovery.capitalize(), style=status_style(discovery)),
@@ -154,7 +154,7 @@ def render_result(console: Console, result: AcquisitionResult, *, root: Path | N
     if len(result.requests) > DISPLAY_LIMIT:
         console.print(
             f"Showing {DISPLAY_LIMIT:,} of {len(result.requests):,} requests. See the retained report.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
     issues = result.issues
     if issues:
@@ -162,7 +162,7 @@ def render_result(console: Console, result: AcquisitionResult, *, root: Path | N
         for row in issues[:5]:
             console.print(
                 Text(
-                    f"{row.exchange} · {row.scope} · {row.data}\n  {row.error}", style="mf.failure"
+                    f"{row.exchange} · {row.scope} · {row.data}\n  {row.error}", style="ft.failure"
                 )
             )
         if len(issues) > 5:
@@ -173,13 +173,13 @@ def render_result(console: Console, result: AcquisitionResult, *, root: Path | N
         section(console, "Registration")
         summary(console, (("Distinct registered local archives", str(result.registered_archives)),))
     section(console, "Coverage")
-    console.print(Text(result.coverage), style="mf.secondary")
-    console.print("Market-data coverage has not been established.", style="mf.warning")
+    console.print(Text(result.coverage), style="ft.secondary")
+    console.print("Market-data coverage has not been established.", style="ft.warning")
     if result.warning:
-        console.print(Text(result.warning, style="mf.warning"))
+        console.print(Text(result.warning, style="ft.warning"))
     console.print()
     flags = " --testing" if result.environment == "testing" else ""
-    reference(console, "Run details", f"mf runs report {shlex.quote(result.run_id)}{flags}")
+    reference(console, "Run details", f"ft runs report {shlex.quote(result.run_id)}{flags}")
     reference(console, "Report", display_path(Path(result.report), root or Path.cwd()))
 
 
@@ -231,8 +231,8 @@ def render_plan(
             ("Local ID", "local_archive_id"),
         ),
     )
-    console.print(Text(str(result.get("verification_scope", "")), style="mf.secondary"))
-    console.print("Market-data coverage has not been established.", style="mf.warning")
+    console.print(Text(str(result.get("verification_scope", "")), style="ft.secondary"))
+    console.print("Market-data coverage has not been established.", style="ft.warning")
 
 
 def render_evidence(
@@ -255,7 +255,7 @@ def render_evidence(
     if len(records) > DISPLAY_LIMIT:
         console.print(
             f"Showing {DISPLAY_LIMIT} of {len(records)} entries. Use --json for all entries.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
 
 
@@ -298,14 +298,14 @@ def render_external(
     summary(console, details)
     for key in ("validation", "normalization"):
         if isinstance(message := document.get(key), str):
-            console.print(Text(message, style="mf.secondary"))
+            console.print(Text(message, style="ft.secondary"))
     unresolved = document.get("unresolved")
     if isinstance(unresolved, list):
         console.print(
             Text(
                 "Required declarations: "
                 + ", ".join(str(item) for item in cast(list[object], unresolved)),
-                style="mf.warning",
+                style="ft.warning",
             )
         )
     inputs = rows(document.get("inventory") or document.get("inputs"))

@@ -383,7 +383,7 @@ def storage_checks(root: Path | None) -> tuple[list[Check], dict[str, object]]:
 def doctor(
     *, project_root: Path | None = None, config_file: Path | None = None, testing: bool = False
 ) -> DiagnosticReport:
-    command = f"mf --project-root {quote(str(project_root))}" if project_root else "mf"
+    command = f"ft --project-root {quote(str(project_root))}" if project_root else "ft"
     config_command = f"{command} --config {quote(str(config_file))}" if config_file else command
     checked_at = datetime.now(UTC)
     python = sys.version.split()[0]
@@ -415,7 +415,7 @@ def doctor(
                     "failed",
                     "Workspace unresolved",
                     str(error),
-                    "Select a MarketForge checkout.\nmf --project-root PATH doctor"
+                    "Select a FinThesis checkout.\nft --project-root PATH doctor"
                     + (" --testing" if testing else ""),
                 ),
                 Check(

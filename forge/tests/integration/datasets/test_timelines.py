@@ -15,7 +15,7 @@ from rich.console import Console
 
 from forge.datasets import parquet, query, views
 from forge.shared.database.sqlite import AsyncConnection, AsyncCursor, TupleRow, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.dataset_timelines import render_timeline, render_timelines
 from forge.shared.terminal.theme import build_theme
@@ -228,7 +228,7 @@ async def test_timeline_membership_paging_and_snapshot(
     assert (await query.browse(paths, query.DatasetRequest("show", id=file_id)))["file"][
         "id"
     ] == file_id
-    with pytest.raises(MarketForgeError, match="exact tl1"):
+    with pytest.raises(FinThesisError, match="exact tl1"):
         await query.browse(paths, query.DatasetRequest("timeline", timeline_reference="invalid"))
 
     for width in (80, 120, 160):

@@ -12,7 +12,7 @@ from forge.shared.database.connection import (
     database_environment,
     selected_registry_id,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 @pytest.mark.asyncio
@@ -32,15 +32,15 @@ async def test_work_claim_excludes_a_second_materializing_owner(tmp_path: Path) 
             )
             assert outcomes.count({}) == 1
             loser_error = next(outcome for outcome in outcomes if outcome != {})
-            assert isinstance(loser_error, MarketForgeError)
+            assert isinstance(loser_error, FinThesisError)
             assert "active or requires recovery" in str(loser_error)
             winner, loser = (first, second) if outcomes[0] == {} else (second, first)
             await loser.release([key])
-            with pytest.raises(MarketForgeError, match="ownership changed"):
+            with pytest.raises(FinThesisError, match="ownership changed"):
                 await loser.complete(key, {"path": "wrong"})
             await winner.release([key])
             assert await loser.acquire(candidate) == {}
-            with pytest.raises(MarketForgeError, match="ownership changed"):
+            with pytest.raises(FinThesisError, match="ownership changed"):
                 await winner.complete(key, {"path": "delayed"})
             ready = {"path": "/fixture/data"}
             await loser.complete(key, ready)

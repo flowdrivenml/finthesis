@@ -18,6 +18,7 @@ from forge.orchestration.inspection import MANAGED_RUN
 from forge.orchestration.registry import connection_for
 from forge.orchestration.run_visibility import cleanup_directory, mirror
 from forge.orchestration.runs import safe_reference
+from forge.shared import compatibility
 from forge.shared.database.connection import (
     DatabaseError,
     database_environment,
@@ -25,7 +26,7 @@ from forge.shared.database.connection import (
     pinned_registry,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import OwnershipError, WorkspaceOwnership, acquire_file_lock
 from forge.shared.paths import ProjectPaths
 from forge.storage.cleanup_plans import digest, new_plan_id, write_document
@@ -74,9 +75,10 @@ KNOWN_FILES = {
     "conversion-runtime.json",
     "normalization-runtime.json",
     "merge-runtime.json",
-    "marketforge-normalize",
-    "marketforge-merge",
-    "marketforge-convert",
+    "finthesis-normalize",
+    "finthesis-merge",
+    "finthesis-convert",
+    *compatibility.RETAINED_ENGINES,
 }
 CONSUMER_NAMES = {
     "report.json",
@@ -229,7 +231,7 @@ def verified_root(
 ) -> Path:
     root = Path(row["artifact_root"])
     if root.name != row["run_id"] or not contained(root, paths.data_root):
-        raise MarketForgeError(f"Indexed artifact root has unsafe or mismatched ownership: {root}")
+        raise FinThesisError(f"Indexed artifact root has unsafe or mismatched ownership: {root}")
     if root.parent == paths.runs_dir:
         return root
     storage = root.parent.parent
@@ -242,7 +244,7 @@ def verified_root(
     report = root / "report.json"
     if historical and (resuming or owns(load_evidence(report, root), row, registry)):
         return root
-    raise MarketForgeError(
+    raise FinThesisError(
         f"Historical artifact root lacks registry-bound workspace evidence: {root}"
     )
 
@@ -274,7 +276,7 @@ async def expand(
         (selected,),
     )
     if len(entries) > MAX_RUNS:
-        raise MarketForgeError("The reviewed selection exceeds 1,000 runs.")
+        raise FinThesisError("The reviewed selection exceeds 1,000 runs.")
     parents = {row["id"]: row["parent_run_id"] for row in entries}
     cycles: set[str] = set()
     for identity in parents:
@@ -298,7 +300,7 @@ def inventory(root: Path, *, check_names: bool) -> Tree | None:
             if path.name in PROTECTED_NAMES or (
                 path.name not in KNOWN_FILES and path.suffix not in {".log", ".jsonl"}
             ):
-                raise MarketForgeError(f"No disposable run-artifact contract for {root / path}.")
+                raise FinThesisError(f"No disposable run-artifact contract for {root / path}.")
     return Tree(root=str(root), files=files, directories=dirs)
 
 
@@ -351,7 +353,7 @@ async def dependencies(
         (names, tokens),
     )
     if len(work) > 10000:
-        raise MarketForgeError("Too many matching work references to review safely.")
+        raise FinThesisError("Too many matching work references to review safely.")
     suffix = " in the other registry" if foreign else ""
     for target in targets:
         roots = related[target.run_id]
@@ -405,7 +407,7 @@ async def dependencies(
         (tokens,),
     )
     if len(publications) > 10000:
-        raise MarketForgeError("Too many matching publications to review safely.")
+        raise FinThesisError("Too many matching publications to review safely.")
     legacy = await gather(
         connection,
         """
@@ -419,7 +421,7 @@ async def dependencies(
         (tokens,),
     )
     if len(legacy) > 10000:
-        raise MarketForgeError("Too many matching legacy dataset references to review safely.")
+        raise FinThesisError("Too many matching legacy dataset references to review safely.")
     retained_runs = await gather(
         connection,
         """
@@ -440,7 +442,7 @@ async def dependencies(
         (sorted(ARTIFACT_KINDS), [] if foreign else selected, tokens),
     )
     if len(retained_runs) > 10000:
-        raise MarketForgeError("Too many matching run references to review safely.")
+        raise FinThesisError("Too many matching run references to review safely.")
     for target in targets:
         owned = (
             [
@@ -494,7 +496,7 @@ def local_dependencies(paths: ProjectPaths, targets: list[Target]) -> None:
             children[:] = sorted(name for name in children if base / name not in owned)
             examined += len(children) + len(files)
             if examined > 100000:
-                raise MarketForgeError("Retained dependency inventory exceeds the bounded search.")
+                raise FinThesisError("Retained dependency inventory exceeds the bounded search.")
             for name in sorted(set(files) & CONSUMER_NAMES):
                 path = base / name
                 if not contained(path, directory):
@@ -655,11 +657,11 @@ async def review(
             )
         if row["status"] in ACTIVE or any(item["status"] == "running" for item in own_attempts):
             target.blockers.append(
-                f"Nonterminal run or attempt. After work stops, inspect mf runs reconcile --{database_purpose()}."
+                f"Nonterminal run or attempt. After work stops, inspect ft runs reconcile --{database_purpose()}."
             )
         try:
             root = verified_root(paths, row, registry, resuming=bool(prior))
-        except MarketForgeError as error:
+        except FinThesisError as error:
             target.blockers.append(str(error))
             continue
         target.roots = [str(root)]
@@ -744,7 +746,7 @@ async def review(
                     review_owned_evidence(tree, target, row, registry, paths)
                 # Current per-tree fingerprint validation is done for all roots
                 # immediately before apply, including roots partly removed on retry.
-            except (OSError, MarketForgeError) as error:
+            except (OSError, FinThesisError) as error:
                 target.blockers.append(f"{location}: {error}")
         if prior and identity in previous:
             target.trees = previous[identity].trees
@@ -787,7 +789,7 @@ async def review(
                 await dependencies(foreign_connection, paths, targets, ids, foreign=True)
     except DatabaseError:
         if other_registry is not None:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "The other registry could not complete its dependency check."
             ) from None
     if other_registry is None and database_purpose() == "testing" and mode == "full":
@@ -849,7 +851,7 @@ async def preview(
     history_only: bool = False,
 ) -> dict[str, Any]:
     if not references or len(references) > MAX_RUNS:
-        raise MarketForgeError("Select 1–1,000 explicit run references.")
+        raise FinThesisError("Select 1–1,000 explicit run references.")
     requested = sorted({safe_reference(value)[0] for value in references})
     mode: Literal["full", "history_only"] = "history_only" if history_only else "full"
     async with connection_for(paths) as (connection, registry):
@@ -878,7 +880,7 @@ async def preview(
     from forge.storage.cleanup_plans import canonical
 
     if len(canonical(document).encode()) >= MAX_PLAN:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Run deletion plan exceeds the inspection bound. Review a smaller selection."
         )
     write_document(path, document)
@@ -899,7 +901,7 @@ def load(paths: ProjectPaths, source: Path) -> tuple[Plan, str]:
         or not source.is_file()
         or not source.name.startswith("delete-")
     ):
-        raise MarketForgeError("Use the exact managed run deletion plan printed by preview.")
+        raise FinThesisError("Use the exact managed run deletion plan printed by preview.")
     try:
         with source.open("rb") as file:
             raw = file.read(MAX_PLAN + 1)
@@ -909,14 +911,14 @@ def load(paths: ProjectPaths, source: Path) -> tuple[Plan, str]:
         reviewed_digest = body.pop("plan_digest")
         plan = Plan.model_validate(body)
     except (OSError, ValueError, TypeError, KeyError, AttributeError, ValidationError) as error:
-        raise MarketForgeError("Run deletion plan is missing, invalid or unsafe.") from error
+        raise FinThesisError("Run deletion plan is missing, invalid or unsafe.") from error
     if (
         source.name != f"delete-{plan.plan_id.hex}.json"
         or digest(plan_body(plan)) != reviewed_digest
         or (plan.workspace, plan.storage, plan.environment)
         != (str(paths.root), str(paths.data_root), database_purpose())
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Run deletion plan differs from the reviewed workspace, content or environment."
         )
     return plan, reviewed_digest
@@ -924,7 +926,7 @@ def load(paths: ProjectPaths, source: Path) -> tuple[Plan, str]:
 
 async def locked(connection: AsyncConnection[TupleRow]) -> None:
     if not connection.in_transaction:
-        raise MarketForgeError("Deletion requires a write transaction.")
+        raise FinThesisError("Deletion requires a write transaction.")
 
 
 async def journal_rows(connection: AsyncConnection[TupleRow], plan: Plan) -> list[dict[str, Any]]:
@@ -981,7 +983,7 @@ def check_current_trees(plan: Plan, *, resuming: bool) -> list[dict[str, str]]:
                 ):
                     continue
                 raise FileChanged(f"Artifact inventory differs from the preview: {root}")
-            except (MarketForgeError, OSError) as error:
+            except (FinThesisError, OSError) as error:
                 failures.append({"run_id": target.run_id, "reason": str(error)})
     return failures
 
@@ -1042,7 +1044,7 @@ def result_for(plan: Plan, receipt: Path, plan_path: Path, fingerprint: str) -> 
                 return prior
         except (OSError, ValueError, AttributeError):
             pass
-        raise MarketForgeError("Existing run deletion receipt could not be matched to this plan.")
+        raise FinThesisError("Existing run deletion receipt could not be matched to this plan.")
     return {
         "schema_version": 1,
         "action": "apply",
@@ -1080,8 +1082,10 @@ def install_locks(paths: ProjectPaths, plan: Plan, locks: ExitStack) -> None:
             or storage.parent != paths.data_root / "tests/historical/normalize"
             or not storage.name.startswith("pipeline-")
         ):
-            raise MarketForgeError(f"Unsupported historical workspace in reviewed plan: {storage}")
-        locks.enter_context(acquire_file_lock(storage / ".marketforge.lock"))
+            raise FinThesisError(f"Unsupported historical workspace in reviewed plan: {storage}")
+        locks.enter_context(
+            acquire_file_lock(compatibility.existing_name(storage / ".finthesis.lock"))
+        )
 
 
 async def validate_plan(
@@ -1141,7 +1145,7 @@ async def apply(paths: ProjectPaths, source: Path) -> dict[str, Any]:
     with ExitStack() as locks:
         try:
             install_locks(paths, plan, locks)
-        except (OSError, MarketForgeError) as error:
+        except (OSError, FinThesisError) as error:
             # Another process may be writing this receipt under the workspace lock.
             return {
                 **result_for(plan, receipt, plan_path, fingerprint),
@@ -1153,7 +1157,7 @@ async def apply(paths: ProjectPaths, source: Path) -> dict[str, Any]:
             return finish("blocked", blockers(plan))
         async with connection_for(paths) as (connection, registry):
             if registry != plan.registry_id:
-                raise MarketForgeError("Run deletion plan belongs to a different registry.")
+                raise FinThesisError("Run deletion plan belongs to a different registry.")
             async with connection.transaction():
                 await locked(connection)
                 entries = await journal_rows(connection, plan)
@@ -1219,7 +1223,7 @@ async def apply(paths: ProjectPaths, source: Path) -> dict[str, Any]:
                         for item in plan.targets:
                             try:
                                 clean(item, result, receipt)
-                            except (OSError, MarketForgeError) as error:
+                            except (OSError, FinThesisError) as error:
                                 return finish(
                                     "partial", [{"run_id": item.run_id, "reason": str(error)}]
                                 )
@@ -1246,7 +1250,7 @@ async def apply(paths: ProjectPaths, source: Path) -> dict[str, Any]:
                         """,
                             (registry, plan.plan_id),
                         )
-            except (OSError, MarketForgeError) as error:
+            except (OSError, FinThesisError) as error:
                 return finish("partial", [{"run_id": "", "reason": str(error)}])
             result.update(
                 run_records_removed=len(targets),

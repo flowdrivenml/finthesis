@@ -34,7 +34,7 @@ from forge.shared.database.connection import (
     registry_id,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.paths import ProjectPaths
 
@@ -46,7 +46,7 @@ def inspect(recipe: Recipe, paths: ProjectPaths) -> dict[str, Any]:
         for item in freeze_inputs(config):
             key = (item.device, item.inode)
             if key in seen:
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"inputs.{index}: duplicate physical source selected: {item.reference}"
                 )
             seen.add(key)
@@ -70,20 +70,20 @@ async def prerequisites(
             required_fingerprint=group.specification,
         )
         if canonical != entry["historical_instrument_id"]:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"{group.instrument}: historical and catalogue identities disagree."
             )
         if group.profile not in validated:
             source = profiles.installed(paths, group.profile)
             if not source.is_file():
-                raise MarketForgeError(
-                    f"Profile {group.profile} is missing. Use mf normalize profiles add."
+                raise FinThesisError(
+                    f"Profile {group.profile} is missing. Use ft normalize profiles add."
                 )
             validated[group.profile] = await disk(profiles.validate, paths, source)
         profile = validated[group.profile]
         quantity = profile["definition"]["normalization"]["quantity_encoding"]
         if quantity != definition["quantity_type"]:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Profile {group.profile} quantity encoding conflicts with historical specifications."
             )
         specs = HistoricalSpecs.model_validate(
@@ -127,7 +127,7 @@ async def preflight(
         for index, items in enumerate(frozen_groups)
         for item in items
     ] != result["inventory"]:
-        raise MarketForgeError("Source inventory changed during planning.")
+        raise FinThesisError("Source inventory changed during planning.")
     for index, items in enumerate(frozen_groups):
         group = recipe.inputs[index]
         config = configs[index]
@@ -168,7 +168,7 @@ async def preflight(
                     and prior[3:] != (recipe.coverage.start, recipe.coverage.end)
                 )
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"{item.reference}: source object conflicts with its registered identity or coverage."
                 )
     result["profiles"] = validated
@@ -265,9 +265,7 @@ async def _apply(paths: ProjectPaths, source: Path, *, planning: bool) -> dict[s
             return result
         for profile in result["profiles"].values():
             if await disk(checksum, Path(profile["location"])) != profile["sha256"]:
-                raise MarketForgeError(
-                    f"Installed profile {profile['id']} changed after validation."
-                )
+                raise FinThesisError(f"Installed profile {profile['id']} changed after validation.")
         # Reserve source provenance before copying bytes.
         async with c.transaction():
             cur = await c.execute(
@@ -288,7 +286,7 @@ async def _apply(paths: ProjectPaths, source: Path, *, planning: bool) -> dict[s
                 ),
             )
             if await cur.fetchone() is None:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Source identity/provenance conflicts with existing registration."
                 )
         receipts: list[dict[str, object]] = []
@@ -300,9 +298,7 @@ async def _apply(paths: ProjectPaths, source: Path, *, planning: bool) -> dict[s
                     if action["group"] == index and action["reference"] == item.reference
                 )
                 if await hash_source(item) != intended["sha256"]:
-                    raise MarketForgeError(
-                        "Source bytes changed after frozen registration planning."
-                    )
+                    raise FinThesisError("Source bytes changed after frozen registration planning.")
                 receipt = await import_file(
                     c,
                     config,

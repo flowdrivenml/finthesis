@@ -275,11 +275,11 @@ Do not claim bit-for-bit reproducibility without verification.
 Illustrative CLI:
 
 ```text
-mf build <instance>
-mf build <instance> --backend native
-mf build <instance> --backend docker
-mf build <instance> --target <target>
-mf build <instance> --plan
+ft build <instance>
+ft build <instance> --backend native
+ft build <instance> --backend docker
+ft build <instance> --target <target>
+ft build <instance> --plan
 ```
 
 Integrate with existing Builder and Engine compilation workflows.

@@ -53,7 +53,7 @@ to a specific mismatch without modifying configuration or probing a host.
 
 Linux x86-64, Python 3.13.12, Rust 1.94.1. Used `uv sync --offline --locked --project forge --group dev`
 in a private environment and added `--group lab` in another. Prepared
-normalize, merge and convert with `mf engine build <target> --offline --jobs 6`.
+normalize, merge and convert with `ft engine build <target> --offline --jobs 6`.
 The following integrated selections use `python -m pytest -c forge/pyproject.toml -q`.
 Counts overlap. Builder added `-s -m 'not database'` and private temporary
 roots with offline Cargo. Revisions identify the inputs under test.
@@ -72,10 +72,10 @@ roots with offline Cargo. Revisions identify the inputs under test.
 | `forge/tests/unit/lab forge/tests/integration/cli/test_{template,research,help}.py forge/tests/unit/tui/test_lab_snapshots.py` | 0 | Dev only, 69 passed, 23 skipped for missing PyArrow or nbformat. |
 | Same with Lab plus `forge/tests/unit/datasets/test_{notebook,causal_merge,physical}.py forge/tests/unit/tui/test_{lab_integration,research_workflow}.py` | 0 | 119 passed, none skipped. |
 | `forge/tests/unit/test_deployment.py forge/tests/unit/shared/test_paths.py forge/tests/integration/cli/test_help.py` | 0 | 74 passed in each environment. |
-| `cargo test --frozen -p marketforge-declarations --all-features` and `cargo build` with the same flags plus `--example registry` | 0 | Five tests passed and the adapter built. |
-| `cargo test --frozen -p marketforge-recovery --test bridges` | 0 | 21 passed in each of debug and release. |
-| `cargo check --frozen -p marketforge-live --no-default-features` | 0 | Disabled and separately adding `--features` for live-depth-ws, live-depth and live-trades. |
-| `cargo test --frozen -p marketforge-live --features live-trades,live-depth --test live_trades --test live_depth --test trade_diagnostics` | 0 | Debug and release each passed 28 trades, 20 depth and one diagnostic. Six ignored drivers selected separately per profile. |
+| `cargo test --frozen -p finthesis-declarations --all-features` and `cargo build` with the same flags plus `--example registry` | 0 | Five tests passed and the adapter built. |
+| `cargo test --frozen -p finthesis-recovery --test bridges` | 0 | 21 passed in each of debug and release. |
+| `cargo check --frozen -p finthesis-live --no-default-features` | 0 | Disabled and separately adding `--features` for live-depth-ws, live-depth and live-trades. |
+| `cargo test --frozen -p finthesis-live --features live-trades,live-depth --test live_trades --test live_depth --test trade_diagnostics` | 0 | Debug and release each passed 28 trades, 20 depth and one diagnostic. Six ignored drivers selected separately per profile. |
 | `cargo fmt --all -- --check` and `cargo clippy --frozen ... --no-deps -- -D warnings` | 0 | Declarations registry example with all features, Live trades test with live-trades and seven disposable generated source copies with their matching `--bin`. |
 | `ruff check`, `ruff format --check` with `--config forge/pyproject.toml`, `pyright -p forge/pyproject.toml --pythonpath <lab-python>` | 0 | All 26 changed Python files on final implementation. |
 | `(cd docs && .venv/bin/zensical build --strict)` and `python3 docs/check_links.py` | 0 | Strict build and links across 159 pages. |
@@ -90,7 +90,7 @@ checks on those committed in `1639b126`. Later changes preserved
 these inputs except for the timing test itself.
 
 For the optimized driver a temporary pytest plugin selected the exact
-executable reported by `cargo test --frozen --release -p marketforge-live --features live-trades --test live_trades --no-run --message-format=json`.
+executable reported by `cargo test --frozen --release -p finthesis-live --features live-trades --test live_trades --no-run --message-format=json`.
 Ran `test_{artifact,trade_choice,shared_trio,hybrid_verification,trio_verification}.py`
 with `-k 'test_release or dedicated_release or hybrid_release or trio_release or test_shared_trio or test_exact_trio or test_exact_hybrid or test_integrity'`.
 The shared trio differential ran six scenarios per encoding and decoder
@@ -99,7 +99,7 @@ combination, 24 per driver profile.
 ## Corrections and boundaries
 
 Concurrent trade-only driver compilation replaced Cargo's unqualified
-`target/debug/marketforge-live` after the dual-feature build. The timing
+`target/debug/finthesis-live` after the dual-feature build. The timing
 listener timed out twice (exit 1). The depth command on that binary
 printed offline startup and exited. A dedicated Cargo target directory
 now preserves the dual-feature executable. The same deadlines and

@@ -29,7 +29,7 @@ from forge.orchestration.runs import inspect_run_evidence
 from forge.shared.config.library import resolve_config_file
 from forge.shared.database import backup, migrations, status
 from forge.shared.database.connection import database_connection, database_dsn, database_environment
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.startup.diagnostics import doctor
 from forge.storage import browsing, cleanup, cleanup_plans
@@ -53,7 +53,7 @@ def archive_identity(v: Values) -> int | None:
         return None
     identity = int(ref.removeprefix("local:"))
     if not 0 < identity < 2**63:
-        raise MarketForgeError("Local archive ID must be a positive 64-bit integer.")
+        raise FinThesisError("Local archive ID must be a positive 64-bit integer.")
     return identity
 
 
@@ -99,7 +99,7 @@ async def storage(action: str, v: Values, context: ApplicationContext) -> object
                 archive_id=archive,
             )
             if action == "show" and not result["archives"]:
-                raise MarketForgeError("Local archive is unavailable in this raw root.")
+                raise FinThesisError("Local archive is unavailable in this raw root.")
             return result
 
 
@@ -145,7 +145,7 @@ async def apply_cleanup(
         cleanup_plans.load_plan, context.paths, Path(str(reviewed["preview_path"])), action
     )
     if plan.digest != reviewed["preview_digest"]:
-        raise MarketForgeError("Saved cleanup preview changed; review again.")
+        raise FinThesisError("Saved cleanup preview changed; review again.")
     async with database_connection(database_dsn(context.paths.root)) as connection:
         return await cleanup.apply(connection, context.paths, source, plan)
 
@@ -188,7 +188,7 @@ async def markets(
             availability=optional(v, "availability"),
         )
     if action == "show" and not rows:
-        raise MarketForgeError("Instrument reference was not found.")
+        raise FinThesisError("Instrument reference was not found.")
     return {
         "instruments": rows[:limit],
         "has_more": len(rows) > limit,
@@ -280,7 +280,7 @@ async def ranks(
                     if conversion in {str(entry["position"]), entry["instrument_reference"]}
                 ]
                 if not selected:
-                    raise MarketForgeError("No matching entry in the pinned snapshot.")
+                    raise FinThesisError("No matching entry in the pinned snapshot.")
                 result["selected_conversion"] = selected[0]
             shown = (
                 entries
@@ -392,9 +392,7 @@ async def system(key: str, v: Values, context: ApplicationContext, progress: Pro
         )
         return report.payload()
     if key in {"database backup", "database restore"} and not context.testing:
-        raise MarketForgeError(
-            "This administrative action requires launching Forge with --testing."
-        )
+        raise FinThesisError("This administrative action requires launching Forge with --testing.")
     dsn = database_dsn(paths.root)
     if key == "database migrate":
         return asdict(await disk(migrations.migrate_database, dsn=dsn, testing=context.testing))
@@ -437,7 +435,7 @@ async def system(key: str, v: Values, context: ApplicationContext, progress: Pro
             "migrations": migration,
             "historical_metadata": enrichment,
         }
-    raise MarketForgeError(f"Unknown system action {key}.")
+    raise FinThesisError(f"Unknown system action {key}.")
 
 
 async def execute(

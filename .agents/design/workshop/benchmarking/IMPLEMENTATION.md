@@ -122,7 +122,7 @@ Disabled instrumentation must remain statically eliminable.
 
 ## 7. Existing Implementation Reuse
 
-Inspect and reuse applicable MarketForge historical benchmarking infrastructure.
+Inspect and reuse applicable FinThesis historical benchmarking infrastructure.
 
 Preserve existing historical benchmarking commands and consumers.
 

@@ -1,9 +1,9 @@
 # Tokio WebSocket transport
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/websocket/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/websocket/README.md) for the original source links and commands.
 
-Select `marketforge_websocket::Connection` at composition time and import
-`marketforge_sdk::websocket::WebSocket`. Each connection runs on the caller's
+Select `finthesis_websocket::Connection` at composition time and import
+`finthesis_sdk::websocket::WebSocket`. Each connection runs on the caller's
 Tokio runtime with I/O and timers enabled. The component does not start a
 runtime or worker. The [Live test](../../../../engine/src/live/tests/websocket.rs)
 shows two connections sharing one scheduler. Transport readiness only means
@@ -93,10 +93,10 @@ do not change receipt order. Discard all snapshots on replacement.
 Run from the repository root.
 
 ```sh
-cargo test --locked -p marketforge-websocket
-cargo test --locked -p marketforge-live --features websocket --test websocket
-cargo bench --locked -p marketforge-websocket --bench loopback
-cargo run --locked --release -p marketforge-websocket --example wss
+cargo test --locked -p finthesis-websocket
+cargo test --locked -p finthesis-live --features websocket --test websocket
+cargo bench --locked -p finthesis-websocket --bench loopback
+cargo run --locked --release -p finthesis-websocket --example wss
 ```
 
 The generic ordering case checks independent frame bytes and message

@@ -2,9 +2,9 @@
 
 stage_name="arguments"
 stage() { stage_name=$1; printf '\n%s\n' "$1"; }
-fail() { printf 'MarketForge installer [%s]: %s\n' "$stage_name" "$*" >&2; exit 1; }
+fail() { printf 'FinThesis installer [%s]: %s\n' "$stage_name" "$*" >&2; exit 1; }
 unexpected_failure() {
-    printf 'MarketForge installer [%s]: command failed (exit %s). Earlier completed stages are retained. Resolve the error above and rerun.\n' "$stage_name" "$1" >&2
+    printf 'FinThesis installer [%s]: command failed (exit %s). Earlier completed stages are retained. Resolve the error above and rerun.\n' "$stage_name" "$1" >&2
     exit 1
 }
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -43,7 +43,7 @@ print_plan() {
 
 bootstrap() {
     local script
-    script=$(mktemp "${TMPDIR:-/tmp}/marketforge-install.XXXXXXXX")
+    script=$(mktemp "${TMPDIR:-/tmp}/finthesis-install.XXXXXXXX")
     # Download separately so a failed transfer cannot pass a partial script to sh.
     if ! curl --proto '=https' --tlsv1.2 -fLsS "$1" -o "$script"; then
         unlink "$script"
@@ -112,7 +112,7 @@ install_forge() {
         fail "The checkout's .install path must be a real directory."
     fi
     install_env="$root/.install/$mode"
-    mf_path="$install_env/bin/mf"
+    ft_path="$install_env/bin/ft"
     install_python="$install_env/bin/python"
     local python
     if ! python=$(uv python find '>=3.12') || ! "$python" -c 'import sqlite3,sys; sys.exit(sqlite3.sqlite_version_info < (3,45))'; then
@@ -129,7 +129,7 @@ install_forge() {
         fail "The selected installer environment is not a virtual environment owned by this layout."
     fi
     UV_PROJECT_ENVIRONMENT="$install_env" uv sync --project "$root/forge" --locked --python "$python" "${groups[@]}"
-    mf --version
+    ft --version
     if [[ $mode == dev ]]; then
         "$install_env/bin/jupyter" lab --version
         "$install_python" -c 'import ipykernel, polars, pyarrow, pytest, pytest_asyncio'
@@ -138,7 +138,7 @@ install_forge() {
     fi
 }
 
-mf() { "$mf_path" --project-root "$root" "$@"; }
+ft() { "$ft_path" --project-root "$root" "$@"; }
 
 configure_forge() {
     "$install_python" "$root/scripts/install/setup.py" workspace "$root"
@@ -150,19 +150,19 @@ check_launchers() {
 
 install_launchers() {
     "$install_python" "$root/scripts/install/setup.py" launchers "$root" "$mode"
-    "$HOME/.local/bin/mf" --help >/dev/null
-    "$HOME/.local/bin/marketforge" --help >/dev/null
+    "$HOME/.local/bin/ft" --help >/dev/null
+    "$HOME/.local/bin/finthesis" --help >/dev/null
 }
 
 install_engines() {
     local target
     for target in normalize merge convert; do
-        if mf --json engine status | "$install_python" "$root/scripts/install/setup.py" engine "$target"; then
+        if ft --json engine status | "$install_python" "$root/scripts/install/setup.py" engine "$target"; then
             printf '  %s already installed and verified.\n' "$target"
         else
-            mf engine build "$target" >/dev/null
-            mf --json engine status | "$install_python" "$root/scripts/install/setup.py" engine "$target" ||
-                fail "The installed $target failed verification. Inspect mf engine status and retry."
+            ft engine build "$target" >/dev/null
+            ft --json engine status | "$install_python" "$root/scripts/install/setup.py" engine "$target" ||
+                fail "The installed $target failed verification. Inspect ft engine status and retry."
             printf '  Built and verified %s.\n' "$target"
         fi
     done
@@ -174,7 +174,7 @@ market_init() {
         printf '  Already complete for this registry.\n'
         return
     fi
-    result=$("$install_python" "$root/scripts/install/provision.py" initialize "$root" "$environment" "$mf_path" "$registry_identity") || rc=$?
+    result=$("$install_python" "$root/scripts/install/provision.py" initialize "$root" "$environment" "$ft_path" "$registry_identity") || rc=$?
     status=$(printf '%s' "$result" | "$install_python" "$root/scripts/install/setup.py" initialization)
     case "$rc:$status" in
         0:complete)
@@ -190,7 +190,7 @@ market_init() {
 }
 
 print_next_steps() {
-    printf 'From the checkout:\n  mf --help\n  mf tui --%s\n  mf init --%s  (retry or run market initialization)\n' "$environment" "$environment"
+    printf 'From the checkout:\n  ft --help\n  ft tui --%s\n  ft init --%s  (retry or run market initialization)\n' "$environment" "$environment"
     printf 'CLI directory: %s/.local/bin\n' "$HOME"
     printf 'If it is missing from your PATH, add that directory or invoke the executable there directly.\n'
     if [[ $mode == dev ]]; then

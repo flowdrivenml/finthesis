@@ -1,6 +1,6 @@
 # Depth integrity
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/integrity/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/integrity/README.md) for the original source links and commands.
 
 Use a [D02 decoder](../parsing/depth/README.md) per catalog selection.
 Pass complete, unmodified results and receipt nanoseconds to `Stream::receive`.
@@ -86,11 +86,11 @@ text edits and advance the baseline. This path has synthetic vector coverage.
 Run from the repository root with the B06 inventory available.
 
 ```sh
-cargo test --locked -p marketforge-integrity
-cargo test --locked -p marketforge-live --features integrity --test integrity
+cargo test --locked -p finthesis-integrity
+cargo test --locked -p finthesis-live --features integrity --test integrity
 cases=$(mktemp)
-python3 workshop/components/parsing/depth/oracle.py "$HOME/.local/share/marketforge/fixtures" > "$cases" &&
-  cargo run --locked -p marketforge-integrity --example verify_integrity < "$cases"
+python3 workshop/components/parsing/depth/oracle.py "$HOME/.local/share/finthesis/fixtures" > "$cases" &&
+  cargo run --locked -p finthesis-integrity --example verify_integrity < "$cases"
 rm "$cases"
 ```
 

@@ -9,11 +9,11 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-
 from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, NAMESPACE, PRICE, START, build
+
 from forge.datasets import MarketData
 from forge.lab import Research, handoff, projects
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 REGISTRY = str(uuid4())
@@ -44,7 +44,7 @@ def lab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Research:
     (tmp_path / "engine").mkdir()
     (tmp_path / "forge").mkdir()
     (tmp_path / "forge/pyproject.toml").touch()
-    monkeypatch.delenv("MARKETFORGE_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("FINTHESIS_PROJECT_ROOT", raising=False)
     paths = ProjectPaths.resolve(root=tmp_path)
     projects.initialize(paths, "trial")
     build(paths.data_root)
@@ -144,7 +144,7 @@ async def test_notebook(lab: Research, monkeypatch: pytest.MonkeyPatch) -> None:
         with pytest.raises(ValueError):
             await handoff.validate(lab.paths, groups)
         opened.return_value = merged
-        with pytest.raises(MarketForgeError, match="Stale"):
+        with pytest.raises(FinThesisError, match="Stale"):
             handoff.publish(*args, await handoff.validate(lab.paths, groups[::-1]), plan.preview)
         checked = await handoff.validate(lab.paths, groups)
         assert handoff.publish(*args, checked, plan.preview) == plan
@@ -211,21 +211,21 @@ version="1.0.0"
         checked = await handoff.validate(lab.paths, (trade,))
         first = await handoff.preview(*args, (trade,))
         source.write_text(json.dumps(doc, indent=2))
-        with pytest.raises(MarketForgeError, match="Stale"):
+        with pytest.raises(FinThesisError, match="Stale"):
             handoff.publish(*args, checked, first.preview)
         spec.write_text(header + '[parameters.research_inputs]\ntype="string"\n')
-        with pytest.raises(MarketForgeError, match="Reserved"):
+        with pytest.raises(FinThesisError, match="Reserved"):
             await handoff.preview(*args, (trade,))
         spec.write_text(header)
         doc["metadata"]["kernelspec"]["language"] = "R"
         source.write_text(json.dumps(doc))
-        with pytest.raises(MarketForgeError, match="Python notebook"):
+        with pytest.raises(FinThesisError, match="Python notebook"):
             await handoff.preview(*args, (trade,))
         doc["metadata"]["kernelspec"]["language"] = "python"
         source.write_text(json.dumps(doc))
         latest = await handoff.preview(*args, (trade,))
         lab.directory.rename(lab.directory.with_name("relocated"))
-        with pytest.raises(MarketForgeError, match="Stale"):
+        with pytest.raises(FinThesisError, match="Stale"):
             handoff.publish(*args, checked, latest.preview)
 
 

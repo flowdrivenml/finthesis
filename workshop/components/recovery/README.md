@@ -1,6 +1,6 @@
 # Public depth recovery
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/recovery/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/recovery/README.md) for the original source links and commands.
 
 For disabled recovery call [D08](../integrity/README.md) `Stream::interrupt`
 on the current generation or leave an already invalid stream closed. That
@@ -89,10 +89,10 @@ inspect `failed_transmission()` before starting the next operation.
 Run the [scripted suite](tests/bridges.rs) and optional captured pair locally.
 
 ```sh
-cargo test --locked -p marketforge-recovery -p marketforge-integrity
-cargo test --locked -p marketforge-recovery bounded_loopback_workload -- --nocapture
-MARKETFORGE_B04_DEPTH_RUN="$HOME/.local/share/marketforge/fixtures/b04-19d8a39d" \
-  cargo test --locked -p marketforge-live --features recovery --test recovery
+cargo test --locked -p finthesis-recovery -p finthesis-integrity
+cargo test --locked -p finthesis-recovery bounded_loopback_workload -- --nocapture
+FINTHESIS_B04_DEPTH_RUN="$HOME/.local/share/finthesis/fixtures/b04-19d8a39d" \
+  cargo test --locked -p finthesis-live --features recovery --test recovery
 ```
 
 The workload times 32 loopback requests including local peer scheduling,

@@ -46,6 +46,7 @@ from forge.historical.normalization.datasets import (
 from forge.historical.normalization.execution import run_process, sync_submission
 from forge.historical.normalization.service import write_job
 from forge.orchestration.registry import inherit_recipe, recipe_evidence, retain_recipe
+from forge.shared import compatibility
 from forge.shared.config.loader import configuration_errors
 from forge.shared.config.models import SettingsModel
 from forge.shared.config.toml import dumps
@@ -59,11 +60,11 @@ from forge.shared.database.connection import (
     require_registry,
     selected_registry_id,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.paths import ProjectPaths
 
-MERGE_NAMESPACE = "marketforge:historical:merge:v1"
+MERGE_NAMESPACE = compatibility.MERGE_IDENTITY
 
 TEMPLATE = (
     "# Example registry primary-file IDs in precedence order. Replace before preparing.\n"
@@ -109,9 +110,9 @@ def read_json(path: Path) -> dict[str, Any]:
     try:
         result = json.loads(path.read_bytes())
     except ValueError as error:
-        raise MarketForgeError(f"Invalid JSON artifact {path}: {error}") from error
+        raise FinThesisError(f"Invalid JSON artifact {path}: {error}") from error
     if not isinstance(result, dict):
-        raise MarketForgeError(f"Expected a JSON object in {path}.")
+        raise FinThesisError(f"Expected a JSON object in {path}.")
     return cast(dict[str, Any], result)
 
 
@@ -166,16 +167,16 @@ async def select_inputs(
             assert submitted_files is not None
             candidates = [item.get("dataset_id") for item in submitted_files]
             if any(type(identity) is not int for identity in candidates):
-                raise MarketForgeError("Merge input requires a registered file dataset ID.")
+                raise FinThesisError("Merge input requires a registered file dataset ID.")
             ids = [identity for identity in candidates if isinstance(identity, int)]
         else:
-            raise MarketForgeError("Prepare a new merge from registered file dataset IDs.")
+            raise FinThesisError("Prepare a new merge from registered file dataset IDs.")
     if ids is not None and (
         not ids
         or any(type(i) is not int or not 0 < i < 2**63 for i in ids)
         or len(set(ids)) != len(ids)
     ):
-        raise MarketForgeError("Select valid registered file dataset IDs without duplicates.")
+        raise FinThesisError("Select valid registered file dataset IDs without duplicates.")
 
     async with database_connection(database_dsn(paths.root)) as c:
         query = """SELECT d.id,d.storage_path,d.primary_file,d.file_sha256,d.operation_details,
@@ -193,7 +194,7 @@ async def select_inputs(
         )"""
         if publication_ids is not None:
             if not publication_ids or len(set(publication_ids)) != len(publication_ids):
-                raise MarketForgeError("Select each normalized registry publication once.")
+                raise FinThesisError("Select each normalized registry publication once.")
             cur = await c.execute(
                 query
                 + eligible
@@ -203,7 +204,7 @@ async def select_inputs(
             rows = list(await cur.fetchall())
             missing = set(publication_ids) - {row[12] for row in rows}
             if missing:
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"No eligible normalized primary files for publications {sorted(missing)}."
                 )
         elif ids is not None:
@@ -215,7 +216,7 @@ async def select_inputs(
             )
             records = {r[0]: r for r in await cur.fetchall()}
             if set(records) != set(ids):
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"Select active normalized file dataset IDs. Unavailable: {sorted(set(ids) - records.keys())}."
                 )
             rows = [records[i] for i in ids]
@@ -228,7 +229,7 @@ async def select_inputs(
                 )
                 found = await cur.fetchall()
                 if len(found) != 1 or found[0][8] != str(engine):
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         f"No unique registered file matches {root}/{item['path']}."
                     )
                 rows.append(found[0])
@@ -236,7 +237,7 @@ async def select_inputs(
     if expected_publications is not None and {row[12] for row in rows} != set(
         expected_publications
     ):
-        raise MarketForgeError("The prepared merge no longer selects the reviewed publication IDs.")
+        raise FinThesisError("The prepared merge no longer selects the reviewed publication IDs.")
 
     result: list[dict[str, Any]] = []
     publications: dict[str, dict[str, Any]] = {}
@@ -262,15 +263,15 @@ async def select_inputs(
         publication_id,
     ) in rows:
         if not all((file, relative, root, engine, namespace, sha, manifest_sha, manifest_path)):
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Dataset {db_id} lacks a registered file path, publication identity or fingerprint."
             )
         if not Path(file).is_absolute() or not Path(manifest_path).is_absolute():
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Dataset {db_id} requires absolute registered file and manifest paths."
             )
         if engine in by_engine and by_engine[engine] != root:
-            raise MarketForgeError(f"Ambiguous engine publication ID {engine}.")
+            raise FinThesisError(f"Ambiguous engine publication ID {engine}.")
         by_engine[engine] = root
         if root not in publications:
             publications[root] = await asyncio.to_thread(
@@ -286,7 +287,7 @@ async def select_inputs(
             or file != str(Path(root) / relative)
             or evidence["inventory_sha256"].get(relative) != sha
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Selected dataset {db_id} disagrees with its publication or primary checksum."
             )
         entry = next((f for f in manifest["files"] if f["path"] == relative), None)
@@ -294,11 +295,11 @@ async def select_inputs(
             entry["start_timestamp_ns"],
             entry["end_timestamp_ns"],
         ):
-            raise MarketForgeError(f"Dataset {db_id} is not an exact primary manifest member.")
+            raise FinThesisError(f"Dataset {db_id} is not an exact primary manifest member.")
         metadata = await asyncio.to_thread(Path(file).stat)
         physical_file = (metadata.st_dev, metadata.st_ino)
         if physical_file in file_ids:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Datasets {file_ids[physical_file]} and {db_id} reference the same physical file: {file}"
             )
         file_ids[physical_file] = db_id
@@ -309,7 +310,7 @@ async def select_inputs(
             else evidence["resolved_job"]["streams"]
         )
         if len(owners) != 1:
-            raise MarketForgeError(f"Dataset {db_id} has no unique committed stream owner.")
+            raise FinThesisError(f"Dataset {db_id} has no unique committed stream owner.")
         result.append(
             {
                 "stream_id": owners[0]["stream_id"],
@@ -341,7 +342,7 @@ async def select_inputs(
         item["manifest_sha256"] != expected["manifest_sha256"]
         for item, (_, _, expected) in zip(result, references, strict=True)
     ):
-        raise MarketForgeError("Submitted file selection has stale publication fingerprints.")
+        raise FinThesisError("Submitted file selection has stale publication fingerprints.")
     if submitted_files is not None:
         fields = {"stream_id", "stream_rank", "content_type"}
         legacy = recovery and all(not fields.intersection(item) for item in submitted_files)
@@ -353,17 +354,17 @@ async def select_inputs(
                 declaration = declarations[item["database_id"]]
                 rank = declaration.get("stream_rank")
                 if type(rank) is not int or not 0 <= rank < 2**32:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Invalid or missing stream rank. Regenerate the merge job."
                     )
                 item["stream_rank"] = rank
                 expected_files.append(file_input(item))
         if expected_files != submitted_files:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Submitted file inputs disagree with registered paths or fingerprints."
             )
     if len({item["namespace"] for item in result}) != 1:
-        raise MarketForgeError("Select files from a single instrument namespace.")
+        raise FinThesisError("Select files from a single instrument namespace.")
     return result
 
 
@@ -427,7 +428,7 @@ def describe_publication_selection(
             if item["start_ns"] <= latest["end_ns"] and (
                 item["registry_publication_id"] != latest["registry_publication_id"]
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"Overlapping registry publications for {stream}: "
                     f"{latest['registry_publication_id']} and {item['registry_publication_id']}. "
                     "Select the intended generation explicitly."
@@ -457,7 +458,7 @@ def coverage(inputs: list[dict[str, Any]], start_ns: int, end_ns: int) -> dict[s
     for item in inputs:
         lo, hi = max(start, item["start_ns"]), min(end, item["end_ns"] + 1)
         if lo >= hi:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Registry input {item['database_id']} does not overlap the merge interval."
             )
         for member in item["memberships"]:
@@ -517,7 +518,7 @@ def validate_job(
 ) -> None:
     response = supervised(validation_command(paths, binary, source, config), cwd=paths.root)
     if response.returncode:
-        raise MarketForgeError(f"Production merge validation failed: {response.stdout}")
+        raise FinThesisError(f"Production merge validation failed: {response.stdout}")
 
 
 async def validate_async(
@@ -527,7 +528,7 @@ async def validate_async(
         validation_command(paths, binary, source, config), paths.root, directory, "validation"
     )
     if response.returncode:
-        raise MarketForgeError(f"Production merge validation failed: {response.stdout}")
+        raise FinThesisError(f"Production merge validation failed: {response.stdout}")
 
 
 def source_selection(paths: ProjectPaths, recipe: DerivedRecipe) -> dict[str, Any]:
@@ -590,7 +591,7 @@ def prepare(
         ids = recipe.dataset_ids
     try:
         return prepare_job(paths, recipe, name, identity, directory, ids, result, dry_run=dry_run)
-    except (MarketForgeError, OSError, ValueError) as error:
+    except (FinThesisError, OSError, ValueError) as error:
         if not isinstance(recipe, DerivedRecipe) and not dry_run:
             raise
         result.update(recipe=name, environment=database_purpose())
@@ -668,9 +669,7 @@ async def reviewed_inputs(
             if [item["database_id"] for item in selected] != ids or publication_selection_sha256(
                 selected
             ) != recipe.selection_sha256:
-                raise MarketForgeError(
-                    "The selected publication membership or evidence has changed."
-                )
+                raise FinThesisError("The selected publication membership or evidence has changed.")
             describe_publication_selection(recipe, selected)
             if include_publication_ids:
                 return selected
@@ -694,9 +693,7 @@ def assign_ranks(
     for item in selected:
         groups.setdefault(item["stream_id"], []).append(item)
     if overrides.keys() - groups.keys() or len(set(overrides.values())) != len(overrides):
-        raise MarketForgeError(
-            "Rank overrides must refer to selected streams and use unique ranks."
-        )
+        raise FinThesisError("Rank overrides must refer to selected streams and use unique ranks.")
 
     def requested(stream: str) -> tuple[int, str]:
         return (
@@ -720,7 +717,7 @@ def assign_ranks(
     for stream in order:
         files = groups[stream]
         if len({item["content_type"] for item in files}) != 1:
-            raise MarketForgeError(f"Conflicting content types for stream {stream}.")
+            raise FinThesisError(f"Conflicting content types for stream {stream}.")
         rank = overrides[stream] if stream in overrides else next(available)
         for item in files:
             item["stream_rank"] = rank
@@ -738,10 +735,10 @@ def assign_ranks(
 def effective_runtime(paths: ProjectPaths, binary: Path, config: Path) -> dict[str, Any]:
     result = supervised([str(binary), "--runtime-settings", str(config)], cwd=paths.root)
     if result.returncode:
-        raise MarketForgeError(f"Could not resolve merge runtime: {result.stdout}")
+        raise FinThesisError(f"Could not resolve merge runtime: {result.stdout}")
     settings: object = json.loads(result.stdout)
     if not isinstance(settings, dict):
-        raise MarketForgeError("Expected merge runtime settings from the engine.")
+        raise FinThesisError("Expected merge runtime settings from the engine.")
     return cast(dict[str, Any], settings)
 
 
@@ -863,14 +860,14 @@ async def validate_candidate(
         or checksum(config) != result["configuration_sha256"]
         or checksum(source) != result["submitted_sha256"]
     ):
-        raise MarketForgeError("Retained merge preparation changed before validation.")
+        raise FinThesisError("Retained merge preparation changed before validation.")
     logs = root / f"validation-{uuid4().hex}"
     logs.mkdir()
     try:
         lifecycle("validate")
         await validate_async(paths, executable, source, config, logs)
         finish_preparation(result, executable, source, digest)
-    except (MarketForgeError, OSError) as error:
+    except (FinThesisError, OSError) as error:
         result["validation_error"] = str(error)
         result["report_path"] = str(logs / "prepare-report.json")
     else:
@@ -892,9 +889,7 @@ def copy_runtime(report: dict[str, Any], binary: Path, source: Path, config: Pat
 
 def finish_preparation(report: dict[str, Any], binary: Path, source: Path, digest: str) -> None:
     if checksum(binary) != digest or checksum(source) != report["submitted_sha256"]:
-        raise MarketForgeError(
-            "Managed merge executable or generated job changed during validation."
-        )
+        raise FinThesisError("Managed merge executable or generated job changed during validation.")
     report.update(status="prepared", compatibility="validated", executable_sha256=digest)
 
 
@@ -942,7 +937,7 @@ def assemble_job(
                     for member in candidate["memberships"]
                 ]
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"Registry dataset {item['database_id']} changed during preparation."
                 )
 
@@ -952,7 +947,7 @@ def assemble_job(
     )
     output = (paths.datasets_dir / "merged" / str(identity)).absolute()
     if output.exists() or output.is_symlink():
-        raise MarketForgeError(f"Merge output already exists: {output}")
+        raise FinThesisError(f"Merge output already exists: {output}")
     source = directory / "merge-job.json"
     job: dict[str, Any] = {
         "job_id": identity,
@@ -1029,7 +1024,7 @@ def assemble_job(
                         }
                         write_job(Path(result["report_path"]), result)
                         return result
-        except (MarketForgeError, OSError, ValueError, KeyError) as error:
+        except (FinThesisError, OSError, ValueError, KeyError) as error:
             report["reuse_plan"] = {"status": "blocked", "reason": str(error)}
     if dry_run:
         report.update(
@@ -1051,7 +1046,7 @@ def assemble_job(
             digest = copy_runtime(report, binary, runtime, config)
             validate_job(paths, binary, source, config)
             finish_preparation(report, binary, source, digest)
-        except (MarketForgeError, OSError) as error:
+        except (FinThesisError, OSError) as error:
             report["validation_error"] = str(error)
         write_job(directory / "prepare-report.json", report)
     return report
@@ -1066,7 +1061,7 @@ def verify_output(
 ) -> dict[str, Any]:
     root = source.parent if source.name == "manifest.json" else source
     if root.is_symlink():
-        raise MarketForgeError("Merge dataset must not be a symlink.")
+        raise FinThesisError("Merge dataset must not be a symlink.")
     root = root.resolve()
     manifest_path = root / "manifest.json"
     manifest = read_json(manifest_path)
@@ -1087,14 +1082,14 @@ def verify_output(
         or json.loads((root / "merge-input-checksums.json").read_bytes())
         != [item["manifest_sha256"] for item in publications]
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Committed merge output disagrees with expected job, bounds or inputs."
         )
     response = supervised(
         [str(binary), "--validate-dataset", str(root)], cwd=paths.root, timeout=None
     )
     if response.returncode:
-        raise MarketForgeError(f"Rust merged-output validation failed: {response.stdout}")
+        raise FinThesisError(f"Rust merged-output validation failed: {response.stdout}")
     inventory = verify_inventory(
         root,
         manifest["files"],
@@ -1112,7 +1107,7 @@ def verify_output(
     try:
         memberships = merged_file_memberships(root, manifest, selected)
     except ImportError as error:
-        raise MarketForgeError(str(error)) from error
+        raise FinThesisError(str(error)) from error
     parent_keys = (
         "database_id",
         "namespace",
@@ -1187,16 +1182,16 @@ async def execute_async(
 ) -> dict[str, Any]:
     managed_started = time.monotonic()
     if tui and engine_runner is None and not all(os.isatty(fd) for fd in (0, 1, 2)):
-        raise MarketForgeError("--tui requires an interactive terminal.")
+        raise FinThesisError("--tui requires an interactive terminal.")
     binary = executable or resolve(paths, "merge")
     directory = execution_directory or paths.runs_dir / f"merge-execute-{uuid4().hex}"
     directory.mkdir(parents=True, exist_ok=False)
-    pinned = directory / "marketforge-merge"
+    pinned = directory / "finthesis-merge"
     digest = checksum(binary)
     shutil.copyfile(binary, pinned)
     pinned.chmod(0o755)
     if checksum(pinned) != digest:
-        raise MarketForgeError("Managed merge executable changed during execution preparation.")
+        raise FinThesisError("Managed merge executable changed during execution preparation.")
     submission = directory / "submitted-merge.json"
     await joined_io(lambda: submission.write_bytes(source.read_bytes()))
     submitted_sha = checksum(submission)
@@ -1218,7 +1213,7 @@ async def execute_async(
     if prepared.get("registry_id") is not None:
         require_registry(prepared, registry)
     elif not is_testing():
-        raise MarketForgeError("Prepare this merge job again in production.")
+        raise FinThesisError("Prepare this merge job again in production.")
     with pinned_registry(registry):
         expected_publications = prepared.get("requested_publication_ids")
         if expected_publications is None:
@@ -1239,9 +1234,7 @@ async def execute_async(
             and prepared["configuration_sha256"] != configuration_sha256
         )
     ):
-        raise MarketForgeError(
-            "Prepared merge job, selected inputs, executable or runtime changed."
-        )
+        raise FinThesisError("Prepared merge job, selected inputs, executable or runtime changed.")
     intent = directory / "execution-intent.json"
     result_path = directory / "execution-result.json"
     output = Path(job["output"]["dataset_path"])
@@ -1267,7 +1260,7 @@ async def execute_async(
         "report_path": str(result_path),
         "execution_receipt": str(intent),
         "engine_result_path": str(engine_result_path),
-        "recovery": f"mf merge register {shlex.quote(str(intent))} {database_flag()}",
+        "recovery": f"ft merge register {shlex.quote(str(intent))} {database_flag()}",
         "execution": "running",
         "verification": "not_started",
         "registration": "not_started",
@@ -1312,7 +1305,7 @@ async def execute_async(
             or checksum(pinned) != digest
             or checksum(config) != configuration_sha256
         ):
-            raise MarketForgeError("Validated merge job or executable changed before launch.")
+            raise FinThesisError("Validated merge job or executable changed before launch.")
         write_job(intent, receipt)
     except BaseException:
         await index.release([key])
@@ -1361,7 +1354,7 @@ async def execute_async(
     if engine_result_path.is_file():
         try:
             receipt["engine_result"] = read_json(engine_result_path)
-        except MarketForgeError as error:
+        except FinThesisError as error:
             receipt["error"] = str(error)
     if not interrupted and code != 0:
         receipt["error"] = receipt.get("engine_result", {}).get(
@@ -1382,15 +1375,13 @@ async def execute_async(
                     "dataset_path": str(output),
                     "manifest_path": str(output / "manifest.json"),
                 }:
-                    raise MarketForgeError(
-                        "Merge engine returned inconsistent publication evidence."
-                    )
+                    raise FinThesisError("Merge engine returned inconsistent publication evidence.")
                 evidence = await joined_io(
                     lambda: verify_output(paths, output, pinned, selected, job)
                 )
                 if read_json(output / "merge-runtime.json") != settings:
-                    raise MarketForgeError("Committed merge runtime differs from execution intent.")
-            except (MarketForgeError, OSError, ValueError, KeyError, TypeError) as error:
+                    raise FinThesisError("Committed merge runtime differs from execution intent.")
+            except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
                 receipt.update(verification="failed", error=str(error))
             else:
                 receipt.update(
@@ -1459,7 +1450,7 @@ async def verify_reused_merge(
 ) -> None:
     original_submission = Path(original["submission_path"])
     if checksum(original_submission) != original["submitted_sha256"]:
-        raise MarketForgeError("Canonical merge submission changed.")
+        raise FinThesisError("Canonical merge submission changed.")
     previous_job = read_json(original_submission)
     committed = await joined_io(
         verify_output, paths, Path(original["path"]), binary, selected, previous_job
@@ -1468,7 +1459,7 @@ async def verify_reused_merge(
         committed["manifest_sha256"] != original["dataset"]["manifest_sha256"]
         or read_json(Path(original["path"]) / "merge-runtime.json") != settings
     ):
-        raise MarketForgeError("Canonical merge evidence changed.")
+        raise FinThesisError("Canonical merge evidence changed.")
     await index.verify_registered(original, original["path"], committed["inventory_sha256"])
 
 
@@ -1486,17 +1477,17 @@ async def register(
     if source.name == "execution-intent.json":
         intent = read_json(source)
         if intent.get("operation") != "merge":
-            raise MarketForgeError("Expected a managed merge execution receipt.")
+            raise FinThesisError("Expected a managed merge execution receipt.")
         require_registry(intent, await selected_registry_id(paths.root))
         directory = (await asyncio.to_thread(source.resolve)).parent
-        pinned = directory / "marketforge-merge"
+        pinned = compatibility.existing_name(directory / "finthesis-merge")
         if pinned.is_file() and checksum(pinned) == intent["executable_sha256"]:
             binary = pinned
         elif require_pinned:
-            raise MarketForgeError("Pinned merge executable changed or is unavailable.")
+            raise FinThesisError("Pinned merge executable changed or is unavailable.")
         submission = directory / "submitted-merge.json"
         if checksum(submission) != intent["submitted_sha256"]:
-            raise MarketForgeError("Recovery submission differs from merge execution intent.")
+            raise FinThesisError("Recovery submission differs from merge execution intent.")
         job = read_json(submission)
         source = Path(job["output"]["dataset_path"])
         execution = {
@@ -1517,14 +1508,14 @@ async def register(
     else:
         selected = await select_inputs(paths, job=job, recovery=True)
     if intent is not None and not same_inputs(intent["inputs"], selected):
-        raise MarketForgeError("Recovery inputs differ from merge execution intent.")
+        raise FinThesisError("Recovery inputs differ from merge execution intent.")
     try:
         evidence = await joined_io(lambda: verify_output(paths, source, binary, selected, job))
     except (ValueError, KeyError, TypeError) as error:
-        raise MarketForgeError(f"Invalid merge output evidence: {error}") from error
+        raise FinThesisError(f"Invalid merge output evidence: {error}") from error
     if intent and "effective_runtime" in intent:
         if read_json(Path(evidence["path"]) / "merge-runtime.json") != intent["effective_runtime"]:
-            raise MarketForgeError("Committed merge runtime differs from execution intent.")
+            raise FinThesisError("Committed merge runtime differs from execution intent.")
     if selected_primary is not None:
         evidence["selected_primary"] = selected_primary
     lifecycle("register")

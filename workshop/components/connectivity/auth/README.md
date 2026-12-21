@@ -1,8 +1,8 @@
 # Simulated execution connectivity
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/auth/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/auth/README.md) for the original source links and commands.
 
-`marketforge-auth` provides independent `http` and `websocket` selections above
+`finthesis-auth` provides independent `http` and `websocket` selections above
 the [HTTP](../http/README.md) and [WebSocket](../websocket/README.md) transports.
 The default build contains endpoint and clock policies only. Enable `orders` for the optional [order adapters](#simulated-orders).
 No selection requires a market-data pipeline or trading application.
@@ -48,7 +48,7 @@ ceiling. To check the guard, expect the following negative probe to fail
 with `private WebSocket sessions require log level Info or lower`.
 
 ```sh
-cargo check --locked --release -p marketforge-auth --features websocket,log/release_max_level_trace
+cargo check --locked --release -p finthesis-auth --features websocket,log/release_max_level_trace
 ```
 
 ## Signing and time
@@ -170,10 +170,10 @@ delivery must never imply rejection or trigger an automatic replay.
 ## Local verification
 
 ```sh
-cargo test --locked -p marketforge-auth
-cargo test --locked -p marketforge-auth --features http
-cargo test --locked -p marketforge-auth --features websocket
-cargo test --locked -p marketforge-auth --all-features
+cargo test --locked -p finthesis-auth
+cargo test --locked -p finthesis-auth --features http
+cargo test --locked -p finthesis-auth --features websocket
+cargo test --locked -p finthesis-auth --all-features
 ```
 
 Unit tests replace destinations with literal loopback peers only. Synthetic

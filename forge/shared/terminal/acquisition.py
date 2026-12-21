@@ -97,13 +97,13 @@ class AcquisitionDisplay:
     def render(self, snapshot: ProgressSnapshot) -> Panel:
         width = max(16, self.console.width - 6)
         rows: list[Text] = [
-            Text(_short(f"Configuration: {self.name}", width), style="mf.secondary"),
+            Text(_short(f"Configuration: {self.name}", width), style="ft.secondary"),
             Text(
                 _short(
                     f"UTC [{self.interval.start.isoformat()}, {self.interval.end.isoformat()})",
                     width,
                 ),
-                style="mf.secondary",
+                style="ft.secondary",
             ),
         ]
         if self.download:
@@ -117,7 +117,7 @@ class AcquisitionDisplay:
             rows.append(
                 Text(
                     f"Files resolved {files.resolved}/{total}{provisional}",
-                    style="mf.heading",
+                    style="ft.heading",
                 )
             )
             rows.append(
@@ -125,15 +125,15 @@ class AcquisitionDisplay:
                     f"Downloaded {files.completed} · reused {files.reused} · failed {files.failed} · cancelled {files.cancelled}"
                 )
             )
-            rows.append(Text(f"Remaining {max(0, total - files.resolved)}", style="mf.secondary"))
+            rows.append(Text(f"Remaining {max(0, total - files.resolved)}", style="ft.secondary"))
             for _, identity, activity in snapshot.active:
-                rows.append(Text(_short(f"{activity}: {identity}", width), style="mf.identifier"))
+                rows.append(Text(_short(f"{activity}: {identity}", width), style="ft.identifier"))
         else:
             counts = snapshot.requests
             rows.append(
                 Text(
                     f"Requests finished {counts.finished}/{snapshot.total_requests} · remaining {snapshot.total_requests - counts.finished}",
-                    style="mf.heading",
+                    style="ft.heading",
                 )
             )
             rows.append(
@@ -148,32 +148,32 @@ class AcquisitionDisplay:
             )
             rows.append(Text(f"Archives discovered {counts.archives}"))
         for _, identity, activity in snapshot.active_requests:
-            rows.append(Text(_short(identity, width), style="mf.identifier"))
-            rows.append(Text(_short(activity, width), style="mf.secondary"))
+            rows.append(Text(_short(identity, width), style="ft.identifier"))
+            rows.append(Text(_short(activity, width), style="ft.secondary"))
         rows.append(
             Text(
                 f"Elapsed {int(monotonic() - self.started)}s · Ctrl+C to cancel",
-                style="mf.secondary",
+                style="ft.secondary",
             )
         )
         for result in snapshot.recent[-(3 if width < 70 else 6) :]:
             style = (
-                "mf.failure"
+                "ft.failure"
                 if result.startswith("failed")
-                else "mf.warning"
+                else "ft.warning"
                 if result.startswith(("unsupported", "cancelled", "empty"))
-                else "mf.success"
+                else "ft.success"
             )
             rows.append(Text(_short(result, width), style=style))
         for failure in snapshot.failures[-2:]:
             if failure not in snapshot.recent:
-                rows.append(Text(_short(failure, width), style="mf.failure"))
+                rows.append(Text(_short(failure, width), style="ft.failure"))
         return Panel(
             Group(*rows),
             title=Text(
-                "MarketForge · " + ("Download" if self.download else "Mapping"), style="mf.heading"
+                "FinThesis · " + ("Download" if self.download else "Mapping"), style="ft.heading"
             ),
-            border_style="mf.secondary",
+            border_style="ft.secondary",
             padding=(0, 1),
         )
 
@@ -183,7 +183,7 @@ class AcquisitionDisplay:
         if snapshot is None:
             return
         label = "completed with failures" if status == "failed" else status
-        lines = [f"MarketForge · {'Download' if self.download else 'Mapping'} {label}"]
+        lines = [f"FinThesis · {'Download' if self.download else 'Mapping'} {label}"]
         if self.download:
             f = snapshot.files
             lines.append(
@@ -205,13 +205,13 @@ class AcquisitionDisplay:
             for line in lines:
                 if console.file.isatty():
                     style = (
-                        "mf.heading"
-                        if line.startswith("MarketForge")
-                        else "mf.failure"
+                        "ft.heading"
+                        if line.startswith("FinThesis")
+                        else "ft.failure"
                         if line.startswith("failed:")
-                        else "mf.warning"
+                        else "ft.warning"
                         if line.startswith(("unsupported:", "cancelled:"))
-                        else "mf.body"
+                        else "ft.body"
                     )
                     console.print(line, style=style, overflow="fold")
                 else:
@@ -229,7 +229,7 @@ class _CurrentView:
 
     def __rich__(self) -> Panel | Text:
         if self.display.snapshot is None:
-            return Text("Preparing acquisition…", style="mf.identifier")
+            return Text("Preparing acquisition…", style="ft.identifier")
         try:
             return self.display.render(self.display.snapshot)
         except Exception:

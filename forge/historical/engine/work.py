@@ -14,7 +14,7 @@ from forge.shared.database.connection import (
     pinned_registry,
 )
 from forge.shared.database.sqlite import json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 VERSION = 1
 READY_MESSAGE = "Already ready — reusing verified datasets."
@@ -170,7 +170,7 @@ class WorkIndex:
                                     (path, self.registry, path, path),
                                 )
                                 if await retired.fetchone():
-                                    raise MarketForgeError(
+                                    raise FinThesisError(
                                         f"Output path was explicitly retired: {path}. Prepare a new job."
                                     )
                             continue
@@ -181,10 +181,10 @@ class WorkIndex:
                         )
                         row = await cursor.fetchone()
                         if row is None:
-                            raise MarketForgeError("Equivalent work changed concurrently. Retry.")
+                            raise FinThesisError("Equivalent work changed concurrently. Retry.")
                         owner, original, result = row
                         if result is None:
-                            raise MarketForgeError(
+                            raise FinThesisError(
                                 f"Equivalent {self.operation} work is active or requires recovery. "
                                 f"Inspect attempt {owner} and {original['report_path']}."
                             )
@@ -214,7 +214,7 @@ class WorkIndex:
                     (json_text(result), self.registry, self.operation, key, self.owner),
                 )
                 if cursor.rowcount != 1 and not recovery:
-                    raise MarketForgeError("Resolved work ownership changed before completion.")
+                    raise FinThesisError("Resolved work ownership changed before completion.")
 
     async def release(self, keys: Iterable[str]) -> None:
         """Release only work whose supervisor has stopped and cannot commit an output."""
@@ -249,4 +249,4 @@ class WorkIndex:
                 if {location: file_id for location, file_id, _, _ in rows} != expected or any(
                     not digest or inventory.get(name) != digest for _, _, name, digest in rows
                 ):
-                    raise MarketForgeError("Canonical publication registration has changed.")
+                    raise FinThesisError("Canonical publication registration has changed.")

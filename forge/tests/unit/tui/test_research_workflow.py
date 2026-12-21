@@ -21,7 +21,7 @@ from forge.tui.screens import Confirm, EntityPicker, Form
 
 @pytest.mark.asyncio
 async def test_data_to_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("MARKETFORGE_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("FINTHESIS_PROJECT_ROOT", raising=False)
     app = workspace(tmp_path, monkeypatch, initialize=False)
     paths = app.context.paths
     app.initial_area = "Lab"

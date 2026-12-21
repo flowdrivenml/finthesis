@@ -90,7 +90,7 @@ roots. Bound concurrent Cargo jobs and links to available resources.
 
 Use the [previous verification setup](../26-builder-and-research/RESULT.md#verification)
 with locked offline Forge dev and dev plus Lab environments. Prepare
-managed normalize, merge and convert copies through `mf engine build <target> --offline`
+managed normalize, merge and convert copies through `ft engine build <target> --offline`
 in the verification checkout before TUI coverage. Keep the existing
 schema anchors and editor fixtures. Run focused checks per assignment,
 then on integrated main use the following coverage.

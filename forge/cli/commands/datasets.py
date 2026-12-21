@@ -25,7 +25,7 @@ from forge.datasets.query import (
 )
 from forge.datasets.sorting import STREAMS, VIEWS
 from forge.shared.database.connection import database_purpose
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.normalization import binary_size
 from forge.shared.terminal.console import create_console
@@ -354,9 +354,9 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
     try:
         request = request_from_args(args)
         if request.publication_id is not None and request.publication_id <= 0:
-            raise MarketForgeError("Use a positive registry publication ID.")
+            raise FinThesisError("Use a positive registry publication ID.")
         if request.part is not None and request.output_ref is None:
-            raise MarketForgeError("--part requires --output-ref.")
+            raise FinThesisError("--part requires --output-ref.")
         if request.dataset_action in SEARCH_ACTIONS and request.view is None:
             if not args.as_json:
                 request = replace(
@@ -373,10 +373,10 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
                 or request.target_quote
                 or request.search
             ):
-                raise MarketForgeError("Specify --view to use the new dataset filters in JSON.")
+                raise FinThesisError("Specify --view to use the new dataset filters in JSON.")
         result = asyncio.run(browse(context.paths, request, detailed=not args.as_json))
     except (ImportError, KeyError, OSError, ValueError) as error:
-        raise MarketForgeError(str(error)) from error
+        raise FinThesisError(str(error)) from error
     if args.as_json:
         print(json.dumps(result, default=str))
         return int(bool(result.get("conflict_count")))
@@ -410,15 +410,15 @@ def run_deduplication(args: argparse.Namespace, context: ApplicationContext) -> 
     if args.accept_unverified_legacy_references and not (
         getattr(args, "testing", False) and args.force and args.apply and args.plan
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "--accept-unverified-legacy-references requires --testing --force --apply --plan."
         )
     if args.force and not getattr(args, "testing", False):
-        raise MarketForgeError("--force requires an explicit --testing selection.")
+        raise FinThesisError("--force requires an explicit --testing selection.")
     if args.force and args.apply and not args.plan:
-        raise MarketForgeError("Force apply requires --plan with a saved force preview.")
+        raise FinThesisError("Force apply requires --plan with a saved force preview.")
     if args.plan and not args.apply:
-        raise MarketForgeError("--plan requires --apply.")
+        raise FinThesisError("--plan requires --apply.")
     with WorkspaceOwnership(context.paths) if args.apply else nullcontext():
         if args.apply:
             preview = deduplication.load_preview(context.paths, args.plan) if args.plan else None
@@ -434,7 +434,7 @@ def run_deduplication(args: argparse.Namespace, context: ApplicationContext) -> 
                 )
             else:
                 if preview and preview.get("force"):
-                    raise MarketForgeError("A force preview requires --force when applying.")
+                    raise FinThesisError("A force preview requires --force when applying.")
                 result = asyncio.run(
                     deduplication.apply_inventory(context.paths, args.operation, preview=preview)
                 )
@@ -544,11 +544,11 @@ def run_deduplication(args: argparse.Namespace, context: ApplicationContext) -> 
         if not args.apply:
             location = shlex.quote(result["report_path"])
             console.print(
-                f"mf datasets deduplicate --testing --operation {args.operation} --force --apply --plan {location}",
+                f"ft datasets deduplicate --testing --operation {args.operation} --force --apply --plan {location}",
                 markup=False,
             )
     if groups:
-        table = Table(box=None, header_style="mf.heading")
+        table = Table(box=None, header_style="ft.heading")
         for label in ("Stage", "Registry publications", "Canonical", "Decision"):
             table.add_column(label)
         ordered = sorted(groups, key=lambda group: group["classification"] == "proven_equivalent")
@@ -574,7 +574,7 @@ def run_deduplication(args: argparse.Namespace, context: ApplicationContext) -> 
         reason for group in groups for target in group["targets"] for reason in target["blockers"]
     )
     if blockers:
-        console.print("Physical cleanup blockers", style="mf.heading", markup=False)
+        console.print("Physical cleanup blockers", style="ft.heading", markup=False)
         for reason, count in blockers.most_common(4):
             console.print(f"  {count:,} · {reason}", markup=False)
     if result.get("foreign_ownership_evidence", {}).get("schema_version"):
@@ -582,15 +582,15 @@ def run_deduplication(args: argparse.Namespace, context: ApplicationContext) -> 
         console.print(
             f"Legacy production catalogue v{legacy['schema_version']} · "
             f"{legacy['unanchored_references']} unanchored paths",
-            style="mf.warning",
+            style="ft.warning",
             markup=False,
         )
     elif result["other_registry_error"]:
-        console.print(result["other_registry_error"], style="mf.warning", markup=False)
+        console.print(result["other_registry_error"], style="ft.warning", markup=False)
     if result.get("legacy_risk_targets"):
         console.print(
             "Applying the legacy-risk acknowledgement could break historical production references.",
-            style="mf.warning",
+            style="ft.warning",
             markup=False,
         )
         if args.force and not args.apply:
@@ -603,7 +603,7 @@ def run_deduplication(args: argparse.Namespace, context: ApplicationContext) -> 
     if actions:
         flag = "--testing" if result["environment"] == "testing" else "--production"
         console.print(
-            f"Inspect  mf datasets supersession {actions[0]['publication_id']} {flag} | cpout",
+            f"Inspect  ft datasets supersession {actions[0]['publication_id']} {flag} | cpout",
             markup=False,
         )
     return int(result["status"] in {"partial", "blocked"})
@@ -611,17 +611,17 @@ def run_deduplication(args: argparse.Namespace, context: ApplicationContext) -> 
 
 def run_explicit_delete(args: argparse.Namespace, context: ApplicationContext) -> int:
     if not getattr(args, "testing", False):
-        raise MarketForgeError("Publication deletion requires explicit --testing selection.")
+        raise FinThesisError("Publication deletion requires explicit --testing selection.")
     if args.apply and not args.plan:
-        raise MarketForgeError("Publication deletion apply requires --plan.")
+        raise FinThesisError("Publication deletion apply requires --plan.")
     if args.apply and (
         args.publication_id or args.output_ref or args.retain_publication_id or args.cascade
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Apply takes its exact targets, survivors and cascade policy from the reviewed plan."
         )
     if not args.apply and (args.plan or args.accept_unverified_legacy_references):
-        raise MarketForgeError("A saved plan and legacy risk acknowledgement require --apply.")
+        raise FinThesisError("A saved plan and legacy risk acknowledgement require --apply.")
     if args.apply:
         with WorkspaceOwnership(context.paths):
             reviewed = deduplication.load_preview(context.paths, args.plan)
@@ -661,7 +661,7 @@ def run_explicit_delete(args: argparse.Namespace, context: ApplicationContext) -
             "Explicit deletion leaves historical identities intact and establishes no equivalence.",
             markup=False,
         )
-        table = Table(box=None, header_style="mf.heading")
+        table = Table(box=None, header_style="ft.heading")
         for label in ("Publication or conversion reference", "Stage", "Content", "Action", "Files"):
             table.add_column(label)
         for item, action in [
@@ -709,7 +709,7 @@ def run_explicit_delete(args: argparse.Namespace, context: ApplicationContext) -
             console.print(
                 "The legacy-risk acknowledgement could break unresolved historical production references.",
                 markup=False,
-                style="mf.warning",
+                style="ft.warning",
             )
         for reason, count in blockers.items():
             console.print(f"{count} · {reason}", markup=False)

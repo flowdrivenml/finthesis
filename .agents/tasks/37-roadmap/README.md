@@ -1,4 +1,4 @@
-# MarketForge roadmap implementation
+# FinThesis roadmap implementation
 
 The baseline is `421504ae5826185c6efbe9c25a480985ec8763eb` on local main. Follow the [implementation dependencies](../ROADMAP.md), [public objectives](../../../ROADMAP.md) and [repository architecture](../../design/platform/repository-structure.md) §§3–8. The user authorized continuous local implementation and independent review. Previous task results are reproduction leads. The [Builder review](../36-builder-audit/REVIEW.md) identifies protected boundaries.
 

@@ -1,6 +1,6 @@
 # Public exchange definitions
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/exchanges/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/exchanges/README.md) for the original source links and commands.
 
 Revision `2026-12-14.2` covers the [target inventory](../../../../.agents/design/live/networking/exchange-endpoints.md#4-target-feed-inventory) across 15 spot, linear and inverse profiles. The compiled resources expand to 272 WebSocket variants and 70 market-specific JSON GET definitions.
 
@@ -24,9 +24,9 @@ Reviewed 2026-12-14 against the public sections and linked official sources in [
 Run from the repository root.
 
 ```sh
-cargo test --locked -p marketforge-exchanges
-cargo test --locked -p marketforge-live --features exchanges --test exchanges
-cargo bench --locked -p marketforge-exchanges --bench inventory
+cargo test --locked -p finthesis-exchanges
+cargo test --locked -p finthesis-live --features exchanges --test exchanges
+cargo bench --locked -p finthesis-exchanges --bench inventory
 ```
 
 Unit cases corrupt references, identities and encodings. Inventory cases check family coverage, counts, exact selection, exclusions and REST bounds. Live exercises JSON, mixed SBE and REST independently of transport. The optimized workload validates once before timing 500 complete load, validate and drop cycles on one thread. Timing includes allocation and destruction, excludes reporting and provides no evidence of message throughput or exchange availability.

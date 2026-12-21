@@ -104,7 +104,7 @@ def test_cleanup_preview_renders_full_intervals_and_hidden_review_warning(
             "byte_semantics": "Observed file sizes.",
             "dependency_check": "Completed archives remain blocked.",
             "preview_path": "/managed/preview.json",
-            "apply_command": "marketforge storage delete --apply --preview /managed/preview.json",
+            "apply_command": "finthesis storage delete --apply --preview /managed/preview.json",
         },
     )
     text = stream.getvalue()

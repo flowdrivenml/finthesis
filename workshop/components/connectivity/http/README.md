@@ -1,8 +1,8 @@
 # HTTP transport
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/http/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/http/README.md) for the original source links and commands.
 
-`marketforge-http` implements `marketforge_sdk::http::HttpTransport` using Hyper’s
+`finthesis-http` implements `finthesis_sdk::http::HttpTransport` using Hyper’s
 low-level HTTP/1 client. Tokio supplies I/O and timers through the caller's
 runtime. This choice gives the component control of one request attempt, the
 origin-form target and connection lifetime. The SDK has no Hyper or Tokio types.
@@ -67,9 +67,9 @@ response clears failure state regardless of status.
 Run from the repository root.
 
 ```sh
-cargo test --locked -p marketforge-http --test conformance
-cargo test --locked -p marketforge-live --features http --test http
-cargo bench --locked -p marketforge-http --bench local
+cargo test --locked -p finthesis-http --test conformance
+cargo test --locked -p finthesis-live --features http --test http
+cargo bench --locked -p finthesis-http --bench local
 ```
 
 The conformance suite uses ephemeral loopback peers and in-memory certificates.

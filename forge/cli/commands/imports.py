@@ -92,7 +92,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     result: dict[str, object]
     if o.import_action == "format":
         raise ImportError(
-            "Automatic profile drafting is retired. Author a standalone schema-2 profile and use mf normalize profiles validate/add; migrate declarations with mf acquisition register."
+            "Automatic profile drafting is retired. Author a standalone schema-2 profile and use ft normalize profiles validate/add; migrate declarations with ft acquisition register."
         )
     elif o.import_action == "validate":
         inputs = freeze_inputs(config)

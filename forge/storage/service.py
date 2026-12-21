@@ -5,7 +5,7 @@ from pathlib import Path
 from forge.historical.archives.storage.acquire import reuse_registered, root_key
 from forge.historical.archives.storage.files import contained, disk, fingerprint, validate_file
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 async def inventory(
@@ -18,7 +18,7 @@ async def inventory(
     origin: str | None = None,
 ) -> list[dict[str, object]]:
     if not 1 <= limit <= 10000:
-        raise MarketForgeError("Inventory limit must be 1..10000.")
+        raise FinThesisError("Inventory limit must be 1..10000.")
     async with c.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             """SELECT l.*,CASE WHEN l.external_archive_id IS NULL THEN 'remote' ELSE 'external' END AS origin,

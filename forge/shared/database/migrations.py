@@ -19,7 +19,7 @@ from forge.shared.database.connection import (
     verify_identity,
 )
 from forge.shared.database.sqlite import open_database
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 MIGRATED_SCHEMAS: Final = (
     "catalog",
@@ -29,7 +29,7 @@ MIGRATED_SCHEMAS: Final = (
 )
 
 
-class MigrationError(MarketForgeError):
+class MigrationError(FinThesisError):
     """Raised when migration input or database state is unsuitable."""
 
 

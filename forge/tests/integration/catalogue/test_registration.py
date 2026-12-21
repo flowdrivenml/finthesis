@@ -19,7 +19,7 @@ from forge.shared.config.toml import dumps
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.database.testing import testing_connection as db_connection
 from forge.shared.database.testing import testing_dsn as db_dsn
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -32,9 +32,9 @@ async def test_prerequisites_registration_reuse_and_immutable_specs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     dsn = db_dsn(ROOT)
-    executable = ROOT / ".bin/marketforge-normalize"
+    executable = ROOT / ".bin/finthesis-normalize"
     if not executable.is_file():
-        pytest.skip("Run mf engine build normalize for the integration test")
+        pytest.skip("Run ft engine build normalize for the integration test")
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     venue = "fixture_" + uuid4().hex[:12]
     reference = f"{venue}.equity.equity.SYN"
@@ -112,7 +112,7 @@ async def test_prerequisites_registration_reuse_and_immutable_specs(
         monkeypatch.setattr("forge.shared.database.connection.database_dsn", test_dsn)
 
         async def blocked(reason: str) -> None:
-            with pytest.raises(MarketForgeError, match=reason):
+            with pytest.raises(FinThesisError, match=reason):
                 await registration.apply(paths, recipe)
             assert not paths.raw_dir.exists()
             assert await (
@@ -124,23 +124,23 @@ async def test_prerequisites_registration_reuse_and_immutable_specs(
         with pytest.raises(Rollback):
             async with c.transaction():
                 await blocked("Exchange.*missing")
-                with pytest.raises(MarketForgeError, match="Exchange.*missing"):
+                with pytest.raises(FinThesisError, match="Exchange.*missing"):
                     await profiles.register(paths, f"{venue}.equity.equity.trades", recipe)
-                with pytest.raises(MarketForgeError, match="Exchange.*missing"):
+                with pytest.raises(FinThesisError, match="Exchange.*missing"):
                     await add(c, equity)
                 declaration = Exchange(code=venue, name="Fixture Venue")
                 exchange = await add(c, declaration)
                 assert exchange["id"] > 0 and exchange == await add(c, declaration)
-                with pytest.raises(MarketForgeError, match="conflicts"):
+                with pytest.raises(FinThesisError, match="conflicts"):
                     await add(c, Exchange(code=venue, name="Different"))
                 await blocked("Instrument.*missing")
-                with pytest.raises(MarketForgeError, match="Instrument.*missing"):
+                with pytest.raises(FinThesisError, match="Instrument.*missing"):
                     await add(c, spec)
                 instrument = await add(c, equity)
                 assert instrument == await add(c, equity)
                 assert instrument["id"] > 0 and instrument["historical_instrument_id"] > 0
                 assert instrument["namespace"] == "marketforge:testing:historical:v1"
-                with pytest.raises(MarketForgeError, match="conflicts"):
+                with pytest.raises(FinThesisError, match="conflicts"):
                     await add(c, equity.model_copy(update={"quote_asset": "EUR"}))
                 await blocked("No applicable")
                 current = Specification(
@@ -157,7 +157,7 @@ async def test_prerequisites_registration_reuse_and_immutable_specs(
                 assert first == await add(c, spec)
                 assert Decimal(first["definition"]["tick_size"]) == spec.tick_size
                 assert first["source_observed_at"] is None
-                with pytest.raises(MarketForgeError, match="overlapping"):
+                with pytest.raises(FinThesisError, match="overlapping"):
                     await add(c, spec.model_copy(update={"tick_size": Decimal("0.03")}))
                 later = await add(
                     c,
@@ -195,7 +195,7 @@ async def test_prerequisites_registration_reuse_and_immutable_specs(
                             'ordering = "chronological"', 'ordering = "timestamp_sortable"'
                         )
                     )
-                    with pytest.raises(MarketForgeError, match="Different interpretation"):
+                    with pytest.raises(FinThesisError, match="Different interpretation"):
                         await profiles.register(paths, name, path)
                 depth_id = f"{venue}.equity.equity.depth"
                 installed = profiles.installed(paths, depth_id)

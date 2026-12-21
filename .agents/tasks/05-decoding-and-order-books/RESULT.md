@@ -25,11 +25,11 @@ Stores stage touched rows before committing, with deletes first and effective ch
 
 ## Native evidence
 
-Use `~/.local/share/marketforge/fixtures/` and the [Batch 04 artifact pins](../04-fixtures-registry-and-depth/RESULT.md). All five original runs and the supplemental run replayed offline with identical audits. Classification, native payload availability and financial checks are separate.
+Use `~/.local/share/finthesis/fixtures/` and the [Batch 04 artifact pins](../04-fixtures-registry-and-depth/RESULT.md). All five original runs and the supplemental run replayed offline with identical audits. Classification, native payload availability and financial checks are separate.
 
 - C02 verified 146 JSON WS messages and 29 SBE WS messages, plus 27 REST pages. The original Gate inverse capture ended after two complete updates. No sustained-session or complete-history claim.
 - D02 verified 129 JSON WS, 25 SBE WS and 28 REST variants, with signed XML fields, native and normalized order, time, sequence, counts and exact amounts. This includes Bitget 1/v5 and Gate USDT 1/v1. Missing data affects eight Bitget spot/linear and twelve Gate spot RPI variants.
-- At the baseline, `cargo run --locked -p marketforge-fixtures -- select` recorded five public attempts in `b05-a2d608e9` (170,748 file bytes). Matrix SHA-256 `6b484c005fb8a47e3669421967f2e0722500102098bbf6dce80a629f8c6863d5`. Bitget inverse history returned 40034. Spot books5 and linear books RPI subscriptions returned 30001. Gate spot RPI depth 20 at 500 and 1,000 ms was accepted without data. No restricted access or automatic retries.
+- At the baseline, `cargo run --locked -p finthesis-fixtures -- select` recorded five public attempts in `b05-a2d608e9` (170,748 file bytes). Matrix SHA-256 `6b484c005fb8a47e3669421967f2e0722500102098bbf6dce80a629f8c6863d5`. Bitget inverse history returned 40034. Spot books5 and linear books RPI subscriptions returned 30001. Gate spot RPI depth 20 at 500 and 1,000 ms was accepted without data. No restricted access or automatic retries.
 
 ## Final verification
 
@@ -37,15 +37,15 @@ All commands below exited 0. Combined tests ran on the integration worktree and 
 
 | Commands or selection | Verified outcome |
 |---|---|
-| `cargo test --locked --workspace --exclude marketforge-engine --all-features --no-fail-fast` | 148 passed, including SDK compilation probes and rejection controls |
-| `cargo test --locked -p marketforge-engine --features historical` with 13 individual test targets | 68 book/depth regressions from Batch 04 and 36 historical_normalize_benchmark cases passed |
-| `cargo test --locked -p marketforge-live --features FEATURE --test TARGET` | Separate numerical, subscription, trades, decode, books and depth with numerical. Original captures supplied for both decoder tests. Default startup passed |
-| `cargo test --locked` per affected package, including `marketforge-conformance --features books --test books` | Seven trade and ten depth cases, book debug and release checks, SDK, numerical, subscription, fixture and declaration tests passed |
-| `cargo build --locked -p marketforge-live -p marketforge-sdk --no-default-features`, external SDK consumer and `cargo tree --locked -e normal,build` by feature | Default Live and SDK have no dependencies. No Engine, legacy or verification tools in production paths. All 448 external lock entries unchanged |
-| `cargo run --locked -p marketforge-fixtures -- replay RUN` and `cargo run --locked -p marketforge-trades --example replay -- ROOT` | 370 attempts replayed and independent financial checks passed for the trade matrix |
-| `python workshop/components/parsing/depth/oracle.py ROOT` into `cargo run --locked --release -p marketforge-depth-decoding --example verify_depth` | Both decoding paths passed. Preloaded decoding, normalization and fused loops ran separately |
-| `cargo run --locked -p marketforge-live --features books,decode --example checked_snapshot -- BODY` | Binance spot `b04-19d8a39d/0105/1.bin`. All 100 levels contributed to independent sums. Each policy rejected a late out-of-coverage edit and handled a controlled best deletion |
-| `python -m pytest -c forge/pyproject.toml -q workshop/benchmarking workshop/conformance/test_evidence.py` and `python -m pytest -q scripts/engine/testing/test_live_startup.py` | Eight plus one passed. Verified `marketforge_test` purpose testing, 27 migrations and no missing schemas before rollback-only history checks. No production access |
+| `cargo test --locked --workspace --exclude finthesis-engine --all-features --no-fail-fast` | 148 passed, including SDK compilation probes and rejection controls |
+| `cargo test --locked -p finthesis-engine --features historical` with 13 individual test targets | 68 book/depth regressions from Batch 04 and 36 historical_normalize_benchmark cases passed |
+| `cargo test --locked -p finthesis-live --features FEATURE --test TARGET` | Separate numerical, subscription, trades, decode, books and depth with numerical. Original captures supplied for both decoder tests. Default startup passed |
+| `cargo test --locked` per affected package, including `finthesis-conformance --features books --test books` | Seven trade and ten depth cases, book debug and release checks, SDK, numerical, subscription, fixture and declaration tests passed |
+| `cargo build --locked -p finthesis-live -p finthesis-sdk --no-default-features`, external SDK consumer and `cargo tree --locked -e normal,build` by feature | Default Live and SDK have no dependencies. No Engine, legacy or verification tools in production paths. All 448 external lock entries unchanged |
+| `cargo run --locked -p finthesis-fixtures -- replay RUN` and `cargo run --locked -p finthesis-trades --example replay -- ROOT` | 370 attempts replayed and independent financial checks passed for the trade matrix |
+| `python workshop/components/parsing/depth/oracle.py ROOT` into `cargo run --locked --release -p finthesis-depth-decoding --example verify_depth` | Both decoding paths passed. Preloaded decoding, normalization and fused loops ran separately |
+| `cargo run --locked -p finthesis-live --features books,decode --example checked_snapshot -- BODY` | Binance spot `b04-19d8a39d/0105/1.bin`. All 100 levels contributed to independent sums. Each policy rejected a late out-of-coverage edit and handled a controlled best deletion |
+| `python -m pytest -c forge/pyproject.toml -q workshop/benchmarking workshop/conformance/test_evidence.py` and `python -m pytest -q scripts/engine/testing/test_live_startup.py` | Eight plus one passed. Verified `finthesis_test` purpose testing, 27 migrations and no missing schemas before rollback-only history checks. No production access |
 | `cargo fmt --all -- --check`, strict Clippy and Rustdoc for workspace excluding Engine with `--all-features --no-deps`, Clippy `--all-targets -- -D warnings` | Passed. Existing Engine dead-code warnings and a pytest-asyncio deprecation remain |
 | Ruff format check, Ruff lint and `pyright --project forge` for four changed Python files, strict Zensical, `python docs/check_links.py` | Passed. 158 HTML pages and 58 Workshop links checked |
 
@@ -53,7 +53,7 @@ Updated Workshop guides, public setup and testing documentation. The four named 
 
 ## Local measurement evidence
 
-Ran `python -m workshop.benchmarking.verify_books` and the existing `python -m workshop.benchmarking.verify_cents` on a clean integration checkout. Both exited 0 without database persistence. Under `~/.local/share/marketforge/benchmarks/` the following manifest pins identify the external results.
+Ran `python -m workshop.benchmarking.verify_books` and the existing `python -m workshop.benchmarking.verify_cents` on a clean integration checkout. Both exited 0 without database persistence. Under `~/.local/share/finthesis/benchmarks/` the following manifest pins identify the external results.
 
 | Run | File bytes in run | manifest.json SHA-256 |
 |---|---:|---|

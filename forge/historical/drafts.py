@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from forge.shared.config.toml import dumps
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 def write_new(path: Path, data: str | bytes) -> Path:
@@ -15,7 +15,7 @@ def write_new(path: Path, data: str | bytes) -> Path:
 
 def create_import(path: Path, name: str, source: Path) -> Path:
     if not source.exists():
-        raise MarketForgeError("External input does not exist.")
+        raise FinThesisError("External input does not exist.")
     config = {
         "version": 1,
         "source_key": name,

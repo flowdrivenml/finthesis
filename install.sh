@@ -51,7 +51,7 @@ if "$dry_run"; then
   exit 0
 fi
 
-((EUID != 0)) || fail "Run as the account that will use MarketForge. APT requests elevation separately."
+((EUID != 0)) || fail "Run as the account that will use FinThesis. APT requests elevation separately."
 trap 'unexpected_failure "$?"' ERR
 trap 'fail "Interrupted. Completed stages are retained; rerun to continue."' INT TERM
 
@@ -76,9 +76,9 @@ source "$root/scripts/install/database.sh"
 ensure_database
 
 stage "Installation verification"
-mf config show >/dev/null
-mf --help >/dev/null
-mf --json engine status | "$install_python" "$root/scripts/install/setup.py" engines
+ft config show >/dev/null
+ft --help >/dev/null
+ft --json engine status | "$install_python" "$root/scripts/install/setup.py" engines
 install_launchers
 
 stage "Market initialization"

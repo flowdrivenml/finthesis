@@ -6,7 +6,7 @@ kernel activation, busy polling and comparative experiments remain open.
 
 ## 1. Objective
 
-Investigate Linux network configuration and packet-processing behavior to reduce latency and jitter under representative MarketForge workloads.
+Investigate Linux network configuration and packet-processing behavior to reduce latency and jitter under representative FinThesis workloads.
 
 Preserve financial processing, protocol correctness and connection reliability.
 
@@ -19,7 +19,7 @@ Preserve financial processing, protocol correctness and connection reliability.
 | Linux networking | NAPI, TCP processing and socket delivery |
 | Runtime | Readiness notification and scheduling |
 | Transport | TLS and WebSocket processing |
-| MarketForge | Decoding, normalization and downstream computation |
+| FinThesis | Decoding, normalization and downstream computation |
 
 Establish explicit measurement boundaries for each investigation.
 

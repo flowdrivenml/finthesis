@@ -1,13 +1,13 @@
 # Instrumentation overhead check
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/observe/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/observe/README.md) for the original source links and commands.
 
 Run at repository root on Linux x86-64 with jq and GNU binutils.
 
 ```sh
-cargo test --locked -p marketforge-live --features observability --test live_trades --test trade_diagnostics
-cargo test --locked -p marketforge-observability --features distribution
-cargo test --locked --release -p marketforge-benchmarking --test observability -- --nocapture
+cargo test --locked -p finthesis-live --features observability --test live_trades --test trade_diagnostics
+cargo test --locked -p finthesis-observability --features distribution
+cargo test --locked --release -p finthesis-benchmarking --test observability -- --nocapture
 bash workshop/benchmarking/observe/inspect.sh
 ```
 
@@ -28,7 +28,7 @@ binary hashes with the run record.
 
 ```sh
 export CRITERION_HOME=$(mktemp -d)
-cargo bench --locked -p marketforge-benchmarking --bench observability | tee "$CRITERION_HOME/run.log"
+cargo bench --locked -p finthesis-benchmarking --bench observability | tee "$CRITERION_HOME/run.log"
 ```
 
 The [workload](mod.rs) repeats the deterministic two-row Bitget JSON

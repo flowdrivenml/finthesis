@@ -9,7 +9,7 @@ import pytest
 
 from forge.datasets import query
 from forge.shared.config.library import list_config_names
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.sorting import SortField, SortSpec, ordered
 
@@ -55,7 +55,7 @@ async def test_unsupported_dataset_sort_fails_before_database(
 ) -> None:
     dsn = Mock(side_effect=AssertionError("sort validation must precede registry access"))
     monkeypatch.setattr(query, "database_dsn", dsn)
-    with pytest.raises(MarketForgeError, match="Unsupported sort field 'size'"):
+    with pytest.raises(FinThesisError, match="Unsupported sort field 'size'"):
         await query.browse(
             ProjectPaths(tmp_path, tmp_path / "data"),
             query.DatasetRequest("list", view="timelines", sort="size"),

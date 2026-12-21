@@ -1,8 +1,8 @@
-# MarketForge implementation review plan
+# FinThesis implementation review plan
 
 Baseline: `8b12d6a0633f85fe9da4de80237212306086ad37` on GitHub `main`. Use a targeted local diff when the workstation checkout differs.
 
-Follow [the implementation roadmap](https://github.com/flowdrivenml/marketforge/blob/8b12d6a0633f85fe9da4de80237212306086ad37/.agents/tasks/ROADMAP.md) in order. Use batch `RESULT.md` and `REVIEW.md` files as indexes into the code. Cross-check [Batch 37 acceptance](https://github.com/flowdrivenml/marketforge/blob/8b12d6a0633f85fe9da4de80237212306086ad37/.agents/tasks/37-roadmap/ACCEPTANCE.md) before treating a capability as operational.
+Follow [the implementation roadmap](https://github.com/flowdrivenml/finthesis/blob/8b12d6a0633f85fe9da4de80237212306086ad37/.agents/tasks/ROADMAP.md) in order. Use batch `RESULT.md` and `REVIEW.md` files as indexes into the code. Cross-check [Batch 37 acceptance](https://github.com/flowdrivenml/finthesis/blob/8b12d6a0633f85fe9da4de80237212306086ad37/.agents/tasks/37-roadmap/ACCEPTANCE.md) before treating a capability as operational.
 
 For each stage, answer: **What can I use today? Through which entry point? What remains unverified or deferred?** Trace one representative path from entry point to output. Read additional code where a specific concern, dependency, or documented gap warrants it. Record the revision once and cite paths and symbols instead of copying source into the notes.
 

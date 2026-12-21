@@ -1,4 +1,4 @@
-# MarketForge — Optuna-Driven Live Execution Optimization
+# FinThesis — Optuna-Driven Live Execution Optimization
 
 **Status:** Planned architectural capability  
 **Scope:** Live runtime, networking, protocol implementations, and execution configuration.  
@@ -6,7 +6,7 @@
 
 ## 1. Concept
 
-Optuna acts as an optimization controller that constructs, launches, benchmarks, and compares specialized MarketForge live instances.
+Optuna acts as an optimization controller that constructs, launches, benchmarks, and compares specialized FinThesis live instances.
 
 Optimization operates entirely outside the live execution path.
 
@@ -30,7 +30,7 @@ Optimization operates entirely outside the live execution path.
     Validate Configuration
          │
          ▼
-    MarketForge Builder
+    FinThesis Builder
          │
          ├── Reuse Cached Binary
          └── Generate / Compile Binary
@@ -173,7 +173,7 @@ Record for every trial:
 
 ## 9. Integration
 
-    MARKETFORGE LAB
+    FINTHESIS LAB
           │
           ▼
     Optimization Toolkit (Optuna)
@@ -185,7 +185,7 @@ Record for every trial:
     Pipeline Constructor / Optimizer
           │
           ▼
-    MarketForge Builder
+    FinThesis Builder
           │
           ▼
     Specialized Rust Executable
@@ -197,7 +197,7 @@ Record for every trial:
     Results / Execution Profiles
           │
           ▼
-    MarketForge Runner
+    FinThesis Runner
 
 Optuna controls experimentation; Rust performs execution.
 
@@ -231,10 +231,10 @@ The Builder handles compilation and caching. The benchmark runner handles isolat
 
 ## Architectural Decision
 
-**MarketForge Lab will include an Optuna-driven execution optimization toolkit capable of generating, compiling, launching, and benchmarking alternative live configurations.**
+**FinThesis Lab will include an Optuna-driven execution optimization toolkit capable of generating, compiling, launching, and benchmarking alternative live configurations.**
 
 The system should optimize both numerical parameters and implementation choices through reproducible experiments.
 
 The resulting validated configurations become reusable execution profiles for local or remote deployment.
 
-**Goal:** Replace manual performance tuning and architectural guesswork with automated, evidence-based optimization of MarketForge's live execution infrastructure.
+**Goal:** Replace manual performance tuning and architectural guesswork with automated, evidence-based optimization of FinThesis's live execution infrastructure.

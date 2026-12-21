@@ -1,6 +1,6 @@
 # Public WebSocket heartbeat
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/heartbeat/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/heartbeat/README.md) for the original source links and commands.
 
 Select one `Active<P>` or `Disabled` per physical connection. Pass the
 endpoint's `protocol.heartbeat` to the constructor. The policy checks
@@ -27,7 +27,7 @@ SBE market data does not require binary heartbeat controls.
 
 ## Progress and failure
 
-Drive `marketforge_sdk::heartbeat::Heartbeat` with absolute monotonic
+Drive `finthesis_sdk::heartbeat::Heartbeat` with absolute monotonic
 `Duration` offsets from a single connection origin. Keep independent
 acknowledgment and heartbeat deadlines. Wake at the earliest deadline,
 including while sending. A pending B01 read can yield to a due request.
@@ -56,8 +56,8 @@ Run the deterministic policy cases and [two-connection Live case](../../../../en
 from the workspace root.
 
 ```bash
-cargo test --locked -p marketforge-heartbeat
-cargo test --locked -p marketforge-live --features heartbeat --test heartbeat
+cargo test --locked -p finthesis-heartbeat
+cargo test --locked -p finthesis-live --features heartbeat --test heartbeat
 ```
 
 The first suite checks catalog coverage, exact messages, boundary times,

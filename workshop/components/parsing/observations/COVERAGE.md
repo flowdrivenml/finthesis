@@ -1,14 +1,14 @@
 # Public observation replay
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/observations/COVERAGE.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/observations/COVERAGE.md) for the original source links and commands.
 
 Use the [component rules and venue references](README.md), [public route inventory and XML pins](../../../fixtures/ROUTES.md) and [fixture format](../../../fixtures/FORMAT.md). The [oracle](oracle.py) pins every input matrix and both XML files. Run from the repository root with the original external capture directories.
 
 ```bash
-root="$HOME/.local/share/marketforge/fixtures"
+root="$HOME/.local/share/finthesis/fixtures"
 work=$(mktemp -d)
 python workshop/components/parsing/observations/oracle.py "$root" > "$work/rows.jsonl" 2> "$work/inventory" &&
-cargo run --locked --release -p marketforge-observations --example verify_observations < "$work/rows.jsonl"
+cargo run --locked --release -p finthesis-observations --example verify_observations < "$work/rows.jsonl"
 ```
 
 The inventory lists every attempted variant and each run/connection with its count of nonempty payloads. Inspect the corresponding matrix and manifest for request, acceptance, terminal outcome and ordinal hashes. Use B06 replay first to verify control records too. The verifier checks 418 messages including an empty page, 421 ordered observations and 2,366 numerical fields. It compares tokens or mantissa/exponent pairs, exact normalized decimal values, symbols and timing against Python expectations. Preloaded native, BBO and last-price loops include decoding and consumption. Their elapsed times are smoke checks.

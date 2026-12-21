@@ -44,7 +44,7 @@ def _table(
     if len(entries) > LIMIT:
         console.print(
             f"Showing {LIMIT} of {len(entries)} entries. Use --json for full details.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
 
 
@@ -53,12 +53,12 @@ def render_inventory(
 ) -> None:
     header(console, "Normalization Recipes")
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     if not recipes:
         empty_state(console, "No normalization recipes found.")
         return
     table = data_table()
-    table.add_column("Recipe", style="mf.identifier", overflow="fold")
+    table.add_column("Recipe", style="ft.identifier", overflow="fold")
     table.add_column("Inputs", justify="right")
     table.add_column("Period (UTC)", overflow="fold")
     table.add_column("Status")
@@ -70,7 +70,7 @@ def render_inventory(
             recipe.period(compact=True),
             Text(
                 "Valid" if count is not None else "Invalid",
-                style="mf.success" if count is not None else "mf.failure",
+                style="ft.success" if count is not None else "ft.failure",
             ),
         )
     console.print(table)
@@ -96,32 +96,32 @@ def render_recipe(console: Console, item: RecipeView, *, action: str, root: Path
         if (count := item.count) is not None and count > len(entries):
             console.print(
                 f"Showing {len(entries)} of {count} entries. Use --json for full details.",
-                style="mf.secondary",
+                style="ft.secondary",
             )
         return
     section(console, "Validation")
     if item.error:
         console.print(status_label("failed", label="Recipe structure invalid"))
         message = item.error.replace(str(item.source), display_path(item.source, root))
-        console.print(Text(message, style="mf.failure"))
+        console.print(Text(message, style="ft.failure"))
         console.print("Correct the reported issue and rerun validation.")
     else:
         console.print(status_label("valid", label="Recipe structure valid"))
         console.print(
             "Input availability, instrument resolution, and Engine validation were not checked.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
         if action == "new":
-            reference(console, "Next", f"mf normalize prepare {item.name} --testing --dry-run")
+            reference(console, "Next", f"ft normalize prepare {item.name} --testing --dry-run")
 
 
 def render_batch(console: Console, result: PreparationView, *, root: Path) -> None:
     header(console, "Normalization Preparation", environment=result.environment)
     if result.dry_run:
-        console.print("DRY RUN", style="mf.warning")
+        console.print("DRY RUN", style="ft.warning")
     summary(console, (*result.identity, ("Status", status_label(result.status))))
     if result.error:
-        console.print(Text(result.error, style="mf.failure"))
+        console.print(Text(result.error, style="ft.failure"))
     if result.resolution:
         section(console, "Input Resolution")
         summary(console, result.resolution, numeric=True)
@@ -144,11 +144,11 @@ def render_batch(console: Console, result: PreparationView, *, root: Path) -> No
                 console.print(
                     Text(
                         f"  {example}",
-                        style="mf.failure" if severity == "blocker" else "mf.warning",
+                        style="ft.failure" if severity == "blocker" else "ft.warning",
                     )
                 )
             if len(categories) > 8 or len(examples) > 3:
-                console.print("Use --json for complete diagnostics.", style="mf.secondary")
+                console.print("Use --json for complete diagnostics.", style="ft.secondary")
     if result.ranking:
         section(console, "Ranking Resolution")
         summary(console, result.ranking)
@@ -156,12 +156,12 @@ def render_batch(console: Console, result: PreparationView, *, root: Path) -> No
         section(console, "Rust Validation")
         if result.engine_ready:
             console.print(status_label("valid", label="Prepared batch contract validated"))
-            console.print("Preparation finished before execution.", style="mf.secondary")
+            console.print("Preparation finished before execution.", style="ft.secondary")
         else:
             console.print(
                 Text(
                     result.compatibility or "Prepared batch validation was not confirmed.",
-                    style="mf.warning",
+                    style="ft.warning",
                 )
             )
     if result.artifacts:
@@ -169,7 +169,7 @@ def render_batch(console: Console, result: PreparationView, *, root: Path) -> No
         for label, path in result.artifacts:
             reference(console, label, display_path(Path(path), root))
     elif result.dry_run:
-        console.print("No batch or report was written.", style="mf.secondary")
+        console.print("No batch or report was written.", style="ft.secondary")
 
 
 def render_normalization_outcome(
@@ -183,7 +183,7 @@ def render_normalization_outcome(
     title = "Normalization Registration" if registering else "Normalization"
     header(console, title, environment=result.environment)
     if recovery:
-        console.print("Registration recovery", style="mf.identifier")
+        console.print("Registration recovery", style="ft.identifier")
     details: list[tuple[str, str | Text]] = [
         *result.identity,
         (
@@ -215,7 +215,7 @@ def render_normalization_outcome(
         for row in result.publications[:LIMIT]:
             table.add_row(
                 Text(row.content_type),
-                Text(row.engine_id, style="mf.identifier"),
+                Text(row.engine_id, style="ft.identifier"),
                 number(row.rows),
                 number(row.files),
                 binary_size(row.size_bytes),
@@ -226,7 +226,7 @@ def render_normalization_outcome(
             console.print(
                 f"Showing {LIMIT} of {number(len(result.publications))} datasets. "
                 "See the retained report for all publications.",
-                style="mf.secondary",
+                style="ft.secondary",
             )
     if result.registration_counts:
         section(console, "Registration")
@@ -234,9 +234,9 @@ def render_normalization_outcome(
     if result.diagnostics or result.diagnostic_path:
         section(console, "Diagnostics")
         for issue in result.diagnostics[:8]:
-            console.print(Text(issue, style="mf.warning"))
+            console.print(Text(issue, style="ft.warning"))
         if len(result.diagnostics) > 8:
-            console.print("See the retained report for all issues.", style="mf.secondary")
+            console.print("See the retained report for all issues.", style="ft.secondary")
         if result.diagnostic_path:
             reference(console, "Engine log", display_path(Path(result.diagnostic_path), root))
     if result.artifacts:
@@ -280,7 +280,7 @@ def render_execution(console: Console, result: dict[str, object]) -> None:
     """Render the same durable outcome for foreground and TUI invocations."""
     operation = str(result.get("operation", "processing")).capitalize()
     status = str(result["status"])
-    console.print(f"{operation} · {status}", style="mf.heading", markup=False)
+    console.print(f"{operation} · {status}", style="ft.heading", markup=False)
     console.print(
         f"Run {result.get('run_id', result.get('execution_id'))}"
         f" · Configuration {result.get('recipe') or result.get('submitted_source') or result.get('submission_path')}",
@@ -310,7 +310,7 @@ def render_execution(console: Console, result: dict[str, object]) -> None:
         if failure:
             console.print(
                 f"Job {job['job_id']} failed · {obj(failure).get('message')}",
-                style="mf.warning",
+                style="ft.warning",
                 markup=False,
             )
             continue
@@ -332,7 +332,7 @@ def render_execution(console: Console, result: dict[str, object]) -> None:
     if coverage.get("observed_extent_gaps"):
         console.print(
             "The requested interval extends beyond some observed stream extents.",
-            style="mf.warning",
+            style="ft.warning",
         )
     for key in ("error", "registration_error", "report_path", "execution_receipt", "recovery"):
         if value := result.get(key):

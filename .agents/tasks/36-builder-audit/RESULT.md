@@ -122,15 +122,15 @@ python -m pytest -c forge/pyproject.toml -q -m database workshop/builder/test_pl
 # db-history 7ddc3d529ce5e958eb65800141f7dde3c3e3e661
 python -m pytest -c forge/pyproject.toml -q -m database workshop/builder/test_shared_trio_history.py::test_guarded_history_inspection
 # rust-live 7ddc3d529ce5e958eb65800141f7dde3c3e3e661
-cargo test --frozen -p marketforge-live --features live-trades --test live_trades --test trade_diagnostics --test trade_consumers
+cargo test --frozen -p finthesis-live --features live-trades --test live_trades --test trade_diagnostics --test trade_consumers
 # rust-depth 7ddc3d529ce5e958eb65800141f7dde3c3e3e661
-cargo test --frozen -p marketforge-live --features live-depth --test live_depth independent_rpi_authority_and_ordinary_resubscription -- --exact
+cargo test --frozen -p finthesis-live --features live-depth --test live_depth independent_rpi_authority_and_ordinary_resubscription -- --exact
 # rust-protocol 7ddc3d529ce5e958eb65800141f7dde3c3e3e661
-cargo test --frozen -p marketforge-subscription --test protocol local_and_native_limits_and_incompatible_selections -- --exact
+cargo test --frozen -p finthesis-subscription --test protocol local_and_native_limits_and_incompatible_selections -- --exact
 # rust-check 7ddc3d529ce5e958eb65800141f7dde3c3e3e661
-cargo check --frozen -p marketforge-live --features live-trades,live-depth --test live_trades --test live_depth
+cargo check --frozen -p finthesis-live --features live-trades,live-depth --test live_trades --test live_depth
 # rust-clippy 7ddc3d529ce5e958eb65800141f7dde3c3e3e661
-cargo clippy --frozen -p marketforge-live --features live-trades,live-depth --test live_trades --test live_depth --no-deps -- -D warnings
+cargo clippy --frozen -p finthesis-live --features live-trades,live-depth --test live_trades --test live_depth --no-deps -- -D warnings
 # Lightweight repeat 7ddc3d529ce5e958eb65800141f7dde3c3e3e661
 python -m pytest -c forge/pyproject.toml -q forge/tests/unit/tui/test_build_{inventory,views}.py workshop/conformance/test_{sources,catalog,processes}.py workshop/benchmarking/test_matched.py
 mapfile -t pyfiles < <(git diff --name-only 7ab430c3 7ddc3d529ce5e958eb65800141f7dde3c3e3e661 -- '*.py')

@@ -237,7 +237,7 @@ class Inspection:
         body += "<h4>Arrow schema</h4>" + table(("Field", "Exact type", "Nullable"), fields[:18])
         if self._schema_count > 1:
             body += f"<p>{self._schema_count} distinct Arrow schemas. The table shows the first file.</p>"
-        body += f"<p class=mf-note>Showing {min(18, len(fields))} of {len(fields)} fields.</p>"
+        body += f"<p class=ft-note>Showing {min(18, len(fields))} of {len(fields)} fields.</p>"
         for title, records, headings, keys, numeric in (
             (
                 "Timestamp evidence",
@@ -296,13 +296,13 @@ class Inspection:
                     ],
                     numeric,
                 )
-                body += f"<p class=mf-note>Showing {min(LIMIT, len(records))} of {len(records)} entries.</p>"
+                body += f"<p class=ft-note>Showing {min(LIMIT, len(records))} of {len(records)} entries.</p>"
             else:
                 body += "<p>Unavailable.</p>"
         return panel(
-            "MarketForge · Parquet inspection",
+            "FinThesis · Parquet inspection",
             body
-            + "<p class=mf-note>Footer statistics describe physical files. Recorded integrity retains its original scope. This report performs no fresh verification.</p>",
+            + "<p class=ft-note>Footer statistics describe physical files. Recorded integrity retains its original scope. This report performs no fresh verification.</p>",
         )
 
 

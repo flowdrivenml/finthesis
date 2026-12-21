@@ -6,13 +6,13 @@ from typing import Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 Exchange = Literal["binance", "bybit", "okx", "gateio", "bitget"]
 Market = Literal["spot", "linear", "inverse"]
 
 
-class MarketDataError(MarketForgeError):
+class MarketDataError(FinThesisError):
     """An upstream market response or comparison cannot be interpreted safely."""
 
 

@@ -16,7 +16,7 @@ import pytest
 from forge.lab import Research, projects
 from forge.lab.optimization import StudyDefinition, baselines, compare
 from forge.lab.tracking import files
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -30,7 +30,7 @@ def study(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> StudyDefinition:
     (tmp_path / "engine").mkdir()
     (tmp_path / "forge").mkdir()
     (tmp_path / "forge/pyproject.toml").touch()
-    monkeypatch.delenv("MARKETFORGE_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("FINTHESIS_PROJECT_ROOT", raising=False)
     monkeypatch.chdir(tmp_path)
     project = projects.initialize(ProjectPaths.resolve(root=tmp_path), "liquidity")
     ns: dict[str, Any] = {}
@@ -215,7 +215,7 @@ assert not {'pyarrow','optuna','nbformat'}.intersection(sys.modules)
         )
     assert path.stat().st_mtime_ns == before.st_mtime_ns and path.read_text() == study.export()
     shutil.copytree(current.directory, current.directory.with_name("duplicate"))
-    with pytest.raises(MarketForgeError, match="Duplicate"):
+    with pytest.raises(FinThesisError, match="Duplicate"):
         baselines.reopen(current, study.study_id, digest=study.digest)
 
 

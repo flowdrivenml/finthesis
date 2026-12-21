@@ -17,7 +17,7 @@ from forge.features import workloads
 from forge.features.trades import individual_trades
 from forge.historical.engine import managed, process
 from forge.lab import Research, StreamRequest, projects
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -64,7 +64,7 @@ def test_backtest_replay_cli(workspace: Path, capsys: pytest.CaptureFixture[str]
     assert paper["report"] == {**result, "mode": "paper"}
     assert paper["input_sha256"] != receipt["input_sha256"]
     request["events"][0]["time_ms"] = 3
-    with pytest.raises(MarketForgeError, match="exit"):
+    with pytest.raises(FinThesisError, match="exit"):
         asyncio.run(workloads.run(paths, "paper", request))
     binary.write_text("changed")
     assert main([*args, str(workload)]) == 2
@@ -118,11 +118,11 @@ def test_refuse_ambiguous_request(workspace: Path) -> None:
         '{"version":1,"x":[{"side":"buy","side":"sell"}]}',
     ):
         sample.write_text(value)
-        with pytest.raises(MarketForgeError):
+        with pytest.raises(FinThesisError):
             workloads.read("spectra", sample)
     sample.unlink()
     os.mkfifo(sample)
-    with pytest.raises(MarketForgeError, match="regular"):
+    with pytest.raises(FinThesisError, match="regular"):
         workloads.read("spectra", sample)
 
 
@@ -137,7 +137,7 @@ async def test_failed_or_wrong_engine(workspace: Path) -> None:
         ("exec sleep 60", "timed out"),
     ]:
         install(paths, "paper", program=program)
-        with pytest.raises(MarketForgeError, match=detail):
+        with pytest.raises(FinThesisError, match=detail):
             await workloads.run(paths, "paper", request, deadline_seconds=0.25)
     assert not list(paths.root.glob("*.log"))
 
@@ -217,7 +217,7 @@ async def test_malformed_report_rows(workspace: Path) -> None:
     ):
         body = json.dumps({**valid, field: value})
         install(paths, "paper", program=f"echo '{body}'")
-        with pytest.raises(MarketForgeError, match="v1 contract"):
+        with pytest.raises(FinThesisError, match="v1 contract"):
             await workloads.run(paths, "paper", request)
     config = {
         "version": 1,
@@ -230,7 +230,7 @@ async def test_malformed_report_rows(workspace: Path) -> None:
     for bars, partial in (([{"delta": None}], None), ([], 3)):
         body = json.dumps(dict(config, bars=bars, partial=partial))
         install(paths, "spectra", program=f"echo '{body}'")
-        with pytest.raises(MarketForgeError, match="v1 contract"):
+        with pytest.raises(FinThesisError, match="v1 contract"):
             await workloads.run(paths, "spectra", config)
 
 
@@ -259,13 +259,13 @@ async def test_conserve_source_observations_and_execution_ledger(workspace: Path
     for changes in changed_bars:
         body = json.dumps({**bars, **changes})
         install(paths, "spectra", program=f"echo '{body}'")
-        with pytest.raises(MarketForgeError, match="v1 contract"):
+        with pytest.raises(FinThesisError, match="v1 contract"):
             await workloads.run(paths, "spectra", trades)
     offer = workloads.read("paper", ROOT / "engine/src/research/execution/examples/paper.json")
     install(paths, "paper")
     order = (await workloads.run(paths, "paper", offer))["report"]
     install(paths, "paper", program=f"echo '{json.dumps(order)}'")
-    with pytest.raises(MarketForgeError, match="v1 contract"):
+    with pytest.raises(FinThesisError, match="v1 contract"):
         await workloads.run(paths, "paper", {**offer, "max_position": 9})
     lowered = [{**order["trace"][0], "price": 98}, *order["trace"][1:]]
     ledger_changes: list[dict[str, object]] = [
@@ -279,7 +279,7 @@ async def test_conserve_source_observations_and_execution_ledger(workspace: Path
     for change in ledger_changes:
         body = json.dumps({**order, **change})
         install(paths, "paper", program=f"echo '{body}'")
-        with pytest.raises(MarketForgeError, match="v1 contract"):
+        with pytest.raises(FinThesisError, match="v1 contract"):
             await workloads.run(paths, "paper", offer)
 
     zero = {**offer, "latency_ms": 0}
@@ -287,11 +287,11 @@ async def test_conserve_source_observations_and_execution_ledger(workspace: Path
     immediate[1] = {**immediate[1], "time_ms": 0, "available_ms": 0}
     zero["events"] = [{**offer["events"][0], "ask": 99, "size": 3}, *offer["events"][1:]]
     install(paths, "paper", program=f"echo '{json.dumps({**order, 'trace': immediate})}'")
-    with pytest.raises(MarketForgeError, match="v1 contract"):
+    with pytest.raises(FinThesisError, match="v1 contract"):
         await workloads.run(paths, "paper", zero)
     offer["events"][1]["signal"] = "gap"
     install(paths, "paper", program=f"echo '{json.dumps(order)}'")
-    with pytest.raises(MarketForgeError, match="v1 contract"):
+    with pytest.raises(FinThesisError, match="v1 contract"):
         await workloads.run(paths, "paper", offer)
 
 
@@ -335,7 +335,7 @@ async def test_first_crossing_cannot_be_hidden_by_a_balanced_tail(
     assert unclosed["partial"]["delta"] == 0
     body = json.dumps({**unclosed, "threshold": threshold})
     install(paths, "spectra", program=f"echo '{body}'")
-    with pytest.raises(MarketForgeError, match="v1 contract"):
+    with pytest.raises(FinThesisError, match="v1 contract"):
         await workloads.run(paths, "spectra", request)
 
 
@@ -374,7 +374,7 @@ async def test_paper_cancellation_and_terminal_evidence(workspace: Path) -> None
         (resume, {**resumed, "status": "filled"}),
     ]:
         install(paths, "paper", program=f"echo '{json.dumps(report)}'")
-        with pytest.raises(MarketForgeError, match="v1 contract"):
+        with pytest.raises(FinThesisError, match="v1 contract"):
             await workloads.run(paths, "paper", request)
 
 

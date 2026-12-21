@@ -9,7 +9,7 @@ from sqlite3 import Error
 from typing import Any, cast
 
 from forge.shared.database.connection import database_dsn, expected_database, is_testing
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -19,7 +19,7 @@ def managed_storage(paths: ProjectPaths, candidate: dict[str, Any], registry: st
         candidate["operation"]
     )
     if not root.is_absolute() or root.resolve() != root or root.name in {"", ".", ".."}:
-        raise MarketForgeError("Publication path is not canonical.")
+        raise FinThesisError("Publication path is not canonical.")
     if folder and root.parent == paths.datasets_dir / folder:
         return paths.data_root
     storage = root.parent.parent.parent
@@ -34,7 +34,7 @@ def managed_storage(paths: ProjectPaths, candidate: dict[str, Any], registry: st
         or not storage.name.startswith("pipeline-")
         or storage.resolve() != storage
     ):
-        raise MarketForgeError("Publication is outside every verified managed dataset directory.")
+        raise FinThesisError("Publication is outside every verified managed dataset directory.")
     intent = Path(candidate.get("evidence_source", ""))
     try:
         parts = intent.relative_to(storage / "runs").parts
@@ -59,7 +59,7 @@ def managed_storage(paths: ProjectPaths, candidate: dict[str, Any], registry: st
         ):
             raise ValueError
     except (OSError, ValueError, TypeError, KeyError):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Historical path lacks a registry-bound pipeline report for the exact files."
         ) from None
     return storage
@@ -145,7 +145,7 @@ async def catalogue(paths: ProjectPaths, *, lock: bool = False) -> AsyncGenerato
         )
         row = await identity.fetchone()
         if not row or row[0] or row[1] or not row[2]:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Production is neither a verified Forge registry nor a supported legacy catalogue."
             )
 
@@ -154,12 +154,10 @@ async def catalogue(paths: ProjectPaths, *, lock: bool = False) -> AsyncGenerato
         )
         metadata = dict(await cursor.fetchall())
         if metadata.get("schema_version") != "9":
-            raise MarketForgeError(
-                "Production catalogue schema is unsupported for legacy clearance."
-            )
+            raise FinThesisError("Production catalogue schema is unsupported for legacy clearance.")
         project_root = metadata.get("project_root")
         if project_root and not Path(project_root).is_absolute():
-            raise MarketForgeError("Declared legacy production project root is not absolute.")
+            raise FinThesisError("Declared legacy production project root is not absolute.")
         cursor = await connection.execute(
             """SELECT id,storage_path,data_type,storage_format,status
                FROM catalog_datasets ORDER BY id"""
@@ -186,7 +184,7 @@ async def production_catalogue(paths: ProjectPaths) -> dict[str, Any]:
             return evidence
     except Error as error:
         return {"state": "unavailable", "reason": error.sqlite_errorname}
-    except (MarketForgeError, OSError, ValueError, RuntimeError) as error:
+    except (FinThesisError, OSError, ValueError, RuntimeError) as error:
         return {"state": "unavailable", "reason": str(error)}
 
 

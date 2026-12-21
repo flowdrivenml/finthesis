@@ -47,7 +47,7 @@ from forge.orchestration.registry import (
 from forge.shared.async_work import bounded_map
 from forge.shared.database.connection import DatabaseError, database_connection
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, class_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.http.client import HttpClient
 from forge.shared.http.configured import open_configured_http_client
 from forge.shared.identity import RunId, RunOperation, parse_run_id
@@ -536,7 +536,7 @@ async def _run_acquisition(
 
             def read_effective() -> bytes:
                 if path.is_symlink() or not path.resolve().is_relative_to(execution.root.resolve()):
-                    raise MarketForgeError("Unsafe retained acquisition configuration path.")
+                    raise FinThesisError("Unsafe retained acquisition configuration path.")
                 return path.read_bytes()
 
             retained = await disk(read_effective)
@@ -544,14 +544,14 @@ async def _run_acquisition(
                 hashlib.sha256(retained).hexdigest() != resume_report.get("effective_sha256")
                 or json.loads(retained) != effective
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Acquisition resume requires its original effective configuration."
                 )
 
     if source_file is not None:
         submitted = source_bytes if source_bytes is not None else await disk(source_file.read_bytes)
         if AcquisitionConfig.model_validate(tomllib.loads(submitted.decode())) != configuration:
-            raise MarketForgeError("The acquisition recipe changed before execution.")
+            raise FinThesisError("The acquisition recipe changed before execution.")
         metadata = await disk(
             retain_recipe,
             RunOperation.ACQUISITION,

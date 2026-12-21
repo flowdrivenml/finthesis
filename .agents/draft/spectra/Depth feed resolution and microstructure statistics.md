@@ -1,7 +1,7 @@
 # Depth feed resolution and microstructure statistics
 
 Date: 2026-11-27  
-Project: MarketForge  
+Project: FinThesis
 Status: Research and architecture note
 
 ## Core observation
@@ -77,7 +77,7 @@ Sources:
 - [Binance FIX interfaces](https://github.com/binance/binance-spot-api-docs/blob/master/fix-api.md)
 - [Binance API and institutional services](https://www.binance.com/en/binance-api)
 
-## Implications for MarketForge
+## Implications for FinThesis
 
 - [ ] **Record feed semantics.** Preserve exchange, instrument, channel, depth coverage, advertised cadence, timestamp meanings, and whether messages contain snapshots, resulting quantities, or individual events.
 - [ ] **Retain raw messages.** Preserve exchange timestamps, local receipt timestamps, update IDs, and native message boundaries.

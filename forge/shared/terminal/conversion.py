@@ -44,11 +44,11 @@ def interval(bounds: dict[str, Any]) -> str:
 def render_inventory(console: Console, views: list[RecipeView], *, ordering: str = "") -> None:
     header(console, "Convert · Recipes")
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     if not views:
         empty_state(
             console,
-            "No conversion recipes. Use mf convert new NAME --from-merge SOURCE --target-quote USDT.",
+            "No conversion recipes. Use ft convert new NAME --from-merge SOURCE --target-quote USDT.",
         )
         return
     details = console.width >= 96
@@ -97,7 +97,7 @@ def render_recipe(console: Console, view: RecipeView, root: Path, *, action: str
         ],
     )
     if view.diagnostic:
-        console.print(Text(view.diagnostic, style="mf.warning"))
+        console.print(Text(view.diagnostic, style="ft.warning"))
     recipe = view.recipe
     if recipe:
         section(console, "Upstream Binding")
@@ -180,7 +180,7 @@ def render_recipe(console: Console, view: RecipeView, root: Path, *, action: str
             reference(
                 console,
                 "Next",
-                f"mf convert prepare {shlex.quote(view.path.stem)} --{environment} --dry-run",
+                f"ft convert prepare {shlex.quote(view.path.stem)} --{environment} --dry-run",
             )
     documentation_link(console, CONVERSION_RECIPE)
 
@@ -233,7 +233,7 @@ def render(console: Console, view: ConversionView, root: Path) -> None:
         overview.append(("Mode", "Dry run · paths are prospective"))
     summary(console, overview)
     if view.action in {"prepare", "run"} and report.get("run_id") and view.environment:
-        reference(console, "Inspect run", f"mf runs report {report['run_id']} --{view.environment}")
+        reference(console, "Inspect run", f"ft runs report {report['run_id']} --{view.environment}")
     if report.get("requested_interval"):
         section(console, "Selection")
         summary(
@@ -362,7 +362,7 @@ def render(console: Console, view: ConversionView, root: Path) -> None:
     if view.diagnostics:
         section(console, "Diagnostics")
         for item in view.diagnostics:
-            console.print(Text(item, style="mf.warning"))
+            console.print(Text(item, style="ft.warning"))
     artifacts = [
         ("Recipe or job", report.get("path")),
         ("Forge collection", report.get("collection_path") or report.get("job_path")),
@@ -459,7 +459,7 @@ def render_job(console: Console, job: dict[str, Any], root: Path, environment: s
         )
         console.print(
             "Planned routes describe reachability. Observation freshness is evaluated during execution.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
     details = [
         (label, str(job[key]).replace("_", " "))
@@ -473,7 +473,7 @@ def render_job(console: Console, job: dict[str, Any], root: Path, environment: s
         if key in job
     ]
     if job.get("disposition") == "reused":
-        console.print(Text(job["reuse_message"], style="mf.success"))
+        console.print(Text(job["reuse_message"], style="ft.success"))
     if job.get("execution") == "complete" and not job.get("publication"):
         details.append(("Physical verification", "Failed"))
     if publication := job.get("publication"):
@@ -552,5 +552,5 @@ def render_job(console: Console, job: dict[str, Any], root: Path, environment: s
         and environment in {"testing", "production"}
     ):
         reference(
-            console, "Inspect", f"mf datasets show --output-ref {job['work_key']} --{environment}"
+            console, "Inspect", f"ft datasets show --output-ref {job['work_key']} --{environment}"
         )

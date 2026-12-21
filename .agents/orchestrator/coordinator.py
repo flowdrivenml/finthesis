@@ -50,7 +50,7 @@ def assignment(state: State, task: Task, role: Role, config: Config) -> str:
         starting_revision=state.head,
         worktree=state.workspace,
         parallelism=config.parallelism,
-        branch="mf-dev/" + state.run,
+        branch="ft-dev/" + state.run,
         planning=state.planning,
     )
     data["methodology"] = [
@@ -104,7 +104,7 @@ class Coordinator:
         self.cfg = config
         self.lock = lock
         self.tree = Path(state.workspace)
-        self.branch = "mf-dev/" + state.run
+        self.branch = "ft-dev/" + state.run
         self.tasks = {task.id: task for task in state.manifest.tasks}
 
     def save(self) -> None:

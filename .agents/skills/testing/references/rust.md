@@ -353,7 +353,7 @@ cargo build "${C[@]}" "${P[@]}" "${F[@]}" \
     --bin "$BINARY" 2>&1 | cpout
 ~~~
 
-Example: `marketforge-convert` with `historical`.
+Example: `finthesis-convert` with `historical`.
 
 Execute the actual resulting binary, not an older installed or managed executable.
 
@@ -379,9 +379,9 @@ Do not duplicate all verification across debug/release without justification.
 
 Current benchmarking binaries:
 
-- `marketforge-normalize-benchmark`
-- `marketforge-merge-benchmark`
-- `marketforge-convert-benchmark`
+- `finthesis-normalize-benchmark`
+- `finthesis-merge-benchmark`
+- `finthesis-convert-benchmark`
 
 Inspect actual interfaces:
 

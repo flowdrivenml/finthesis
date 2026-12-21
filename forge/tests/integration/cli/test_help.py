@@ -42,7 +42,7 @@ def test_root_groups_cover_each_registered_command_once() -> None:
     for option in ("-h, --help", "--version", "--project-root", "--config", "--json"):
         assert option in root
     assert "Production is the default" in root
-    assert "mf database status --testing" in root
+    assert "ft database status --testing" in root
     assert "{tui," not in root
 
 
@@ -63,7 +63,7 @@ def test_every_parser_has_help_and_presentation_topics_exist() -> None:
     assert (SUMMARIES.keys() | EXAMPLES.keys() | NOTES.keys() | RELATED.keys()) <= inventory.keys()
     for path, parser in inventory.items():
         output = parser.format_help()
-        assert output.startswith("MarketForge")
+        assert output.startswith("FinThesis")
         assert "Usage" in output
         assert "-h, --help" in output
         if commands := list(children(parser)):
@@ -81,10 +81,10 @@ def test_every_parser_has_help_and_presentation_topics_exist() -> None:
 def test_simple_leaf_help_snapshot() -> None:
     leaf = dict(hierarchy(build_parser()))["engine status"].format_help()
     assert [" ".join(line.split()) for line in leaf.splitlines() if line] == [
-        "MarketForge · Engine · Status",
+        "FinThesis · Engine · Status",
         "Show managed binaries and their installation status.",
         "Usage",
-        "mf engine status [-h]",
+        "ft engine status [-h]",
         "OPTIONS",
         "-h, --help Show help for this command.",
     ]
@@ -139,7 +139,7 @@ def test_help_is_read_only_and_short_help_is_equivalent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("MARKETFORGE_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("FINTHESIS_PROJECT_ROOT", raising=False)
     for path in (
         [],
         ["engine"],
@@ -194,7 +194,7 @@ def test_rendering_fits_terminal_width(width: int, monkeypatch: pytest.MonkeyPat
         output = stream.getvalue()
         assert all(cell_len(line) <= min(100, width) for line in output.splitlines()), path
         assert "\x1b" not in output
-        assert "MarketForge" in output
+        assert "FinThesis" in output
 
 
 class Terminal(io.StringIO):
@@ -234,5 +234,5 @@ def test_color_follows_terminal_and_explicit_configuration(
     output = stream.getvalue()
     assert ("\x1b[" in output) == styled
     plain = re.sub(r"\x1b\[[\d;]*m", "", output)
-    assert "MarketForge · Engine" in plain
+    assert "FinThesis · Engine" in plain
     assert "\x1b" not in plain

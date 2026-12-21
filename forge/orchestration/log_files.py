@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from typing import BinaryIO, cast
 
 from forge.historical.engine.runtime_config import directory_fd
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 @contextmanager
@@ -19,7 +19,7 @@ def open_log(path: Path) -> Generator[BinaryIO, None, None]:
         handle = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         with os.fdopen(handle, "rb") as stream:
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                raise MarketForgeError("Expected a regular retained log file.")
+                raise FinThesisError("Expected a regular retained log file.")
             yield stream
 
 
@@ -33,7 +33,7 @@ def read_lines(
     max_bytes: int = 64_000,
 ) -> str:
     if not 1 <= first <= last or last - first >= 1000:
-        raise MarketForgeError("Select an inclusive range of 1 to 1,000 lines.")
+        raise FinThesisError("Select an inclusive range of 1 to 1,000 lines.")
     output = bytearray()
     with open_log(path) as stream:
         for number in range(1, last + 1):
@@ -42,7 +42,7 @@ def read_lines(
                 break
             if len(line) > max_bytes:
                 if number >= first:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         f"Line {number} exceeds the copy limit. Export the log for the complete line."
                     )
                 while line and not line.endswith(b"\n"):
@@ -66,14 +66,14 @@ def read_lines(
                 ):
                     continue
             if len(output) + len(line) > max_bytes:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "The selected range exceeds 64,000 bytes. Narrow the range or export the full log."
                 )
             output.extend(line)
     try:
         return output.decode()
     except UnicodeError:
-        raise MarketForgeError(
+        raise FinThesisError(
             "The selected bytes are not UTF-8. Export the log for an exact byte copy."
         ) from None
 
@@ -89,7 +89,7 @@ def export_log(source: Path, destination: Path) -> None:
             while remaining:
                 block = stream.read(min(remaining, 1024 * 1024))
                 if not block:
-                    raise MarketForgeError("Log changed while being exported. Retry the export.")
+                    raise FinThesisError("Log changed while being exported. Retry the export.")
                 output.write(block)
                 remaining -= len(block)
             output.flush()

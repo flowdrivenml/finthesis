@@ -4,7 +4,7 @@ Status: Planned architecture.
 
 ## 1. Objective
 
-Prepare independently deployable MarketForge artifacts for transfer between development and execution environments.
+Prepare independently deployable FinThesis artifacts for transfer between development and execution environments.
 
 Support reproducible, versioned and verifiable releases.
 
@@ -29,7 +29,7 @@ release/
 ├── manifest.json
 ├── checksums.sha256
 ├── bin/
-│   └── marketforge-instance
+│   └── finthesis-instance
 ├── config/
 │   ├── instance.toml
 │   └── host.toml

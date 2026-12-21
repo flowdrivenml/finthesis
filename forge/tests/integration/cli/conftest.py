@@ -30,7 +30,7 @@ def workspace(tmp_path: Path) -> Path:
     (root / "forge").mkdir(parents=True)
     (root / "engine").mkdir()
     (root / "forge" / "pyproject.toml").write_text(
-        '[project]\nname = "marketforge"\n',
+        '[project]\nname = "finthesis"\n',
         encoding="utf-8",
     )
     return root
@@ -54,7 +54,7 @@ def isolated_acquisition(request_file: Path) -> Iterator[str]:
     from forge.shared.database.testing import testing_dsn as registry_file
 
     dsn = registry_file()
-    symbol = "MF_TEST_" + uuid4().hex
+    symbol = "FINTHESIS_TEST_" + uuid4().hex
     request_file.write_text(request_file.read_text().replace("BTCUSDT", symbol))
 
     async def cleanup() -> None:

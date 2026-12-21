@@ -15,10 +15,10 @@ from forge.startup.diagnostics import (
 )
 
 STYLE: dict[Status, tuple[str, str, str]] = {
-    "passed": ("✓", "mf.success", "Passed"),
-    "warning": ("!", "mf.warning", "Warnings"),
-    "failed": ("✗", "mf.failure", "Failed"),
-    "unknown": ("?", "mf.secondary", "Unknown"),
+    "passed": ("✓", "ft.success", "Passed"),
+    "warning": ("!", "ft.warning", "Warnings"),
+    "failed": ("✗", "ft.failure", "Failed"),
+    "unknown": ("?", "ft.secondary", "Unknown"),
 }
 
 
@@ -96,12 +96,12 @@ def render_doctor(console: Console, report: DiagnosticReport) -> None:
         header.add_column()
         header.add_column(justify="right")
         header.add_row(
-            Text("MarketForge · Doctor", style="mf.heading"),
-            Text(report.environment.upper(), style="mf.identifier"),
+            Text("FinThesis · Doctor", style="ft.heading"),
+            Text(report.environment.upper(), style="ft.identifier"),
         )
         console.print(header)
         console.print(
-            Text(report.checked_at.strftime("Checked  %Y-%m-%d %H:%M UTC"), style="mf.secondary")
+            Text(report.checked_at.strftime("Checked  %Y-%m-%d %H:%M UTC"), style="ft.secondary")
         )
         if report.project_root:
             console.print(Text(f"Project  {report.project_root}"))
@@ -118,7 +118,7 @@ def render_doctor(console: Console, report: DiagnosticReport) -> None:
         for category, checks in categories.items():
             overview.add_row(
                 badge(highest_status(checks)),
-                Text(category, style="mf.identifier"),
+                Text(category, style="ft.identifier"),
                 Text(category_summary(category, checks)),
             )
         console.print(overview)
@@ -133,7 +133,7 @@ def render_doctor(console: Console, report: DiagnosticReport) -> None:
             if not details:
                 continue
             console.print()
-            console.print(Text(category, style="mf.section"))
+            console.print(Text(category, style="ft.section"))
             table = Table.grid(padding=(0, 2))
             table.add_column(width=1)
             table.add_column(min_width=16, max_width=22)
@@ -141,12 +141,12 @@ def render_doctor(console: Console, report: DiagnosticReport) -> None:
             for check in details:
                 observation = Text(check.observed, style=STYLE[check.status][1])
                 if check.detail:
-                    observation.append(f"\n{check.detail}", style="mf.body")
+                    observation.append(f"\n{check.detail}", style="ft.body")
                 table.add_row(badge(check.status), Text(check.label), observation)
             console.print(table)
 
         console.print()
-        console.print(Text("Diagnostic summary", style="mf.heading"))
+        console.print(Text("Diagnostic summary", style="ft.heading"))
         counts = Text("  ")
         summary = report.summary
         for status in STATUSES:
@@ -171,7 +171,7 @@ def render_doctor(console: Console, report: DiagnosticReport) -> None:
         actions = dict.fromkeys(check.action for check in report.checks if check.action)
         if actions:
             console.print()
-            console.print(Text("Next steps", style="mf.heading"))
+            console.print(Text("Next steps", style="ft.heading"))
             for index, action in enumerate(actions, 1):
                 first, *rest = action.splitlines()
                 console.print(Text(f"  {index}. {first}"))
@@ -179,6 +179,6 @@ def render_doctor(console: Console, report: DiagnosticReport) -> None:
                     console.print(
                         Text(
                             f"     {line}",
-                            style="mf.identifier" if line.startswith("mf ") else "mf.body",
+                            style="ft.identifier" if line.startswith("ft ") else "ft.body",
                         )
                     )

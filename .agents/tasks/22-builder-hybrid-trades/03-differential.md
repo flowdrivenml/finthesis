@@ -90,7 +90,7 @@ environment and the existing Linux GNU release prerequisites.
    of the eight previous single-connection and five dedicated selections
    plus the hybrid matrix. Explicitly select each artifact-dependent
    Rust case through pytest and inspect its count and exit status.
-2. Run `cargo test --frozen -p marketforge-live --features live-trades --test live_trades`.
+2. Run `cargo test --frozen -p finthesis-live --features live-trades --test live_trades`.
    Check the declaration exporter, offline Live startup, disabled Live
    build and default, trade and depth dependency graphs against the
    baseline. Inspect generated source, artifact contents and existing

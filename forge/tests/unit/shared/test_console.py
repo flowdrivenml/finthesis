@@ -20,7 +20,7 @@ def test_redirected_output_is_plain(
         stream=output,
     )
 
-    console.print("Normalization complete", style="mf.success")
+    console.print("Normalization complete", style="ft.success")
 
     assert output.getvalue() == "Normalization complete\n"
 
@@ -32,7 +32,7 @@ def test_explicit_color_emits_styling() -> None:
         stream=output,
     )
 
-    console.print("Registration pending", style="mf.warning")
+    console.print("Registration pending", style="ft.warning")
 
     rendered = output.getvalue()
     assert "\x1b[" in rendered
@@ -49,7 +49,7 @@ def test_explicit_color_overrides_no_color(
         stream=output,
     )
 
-    console.print("Complete", style="mf.success")
+    console.print("Complete", style="ft.success")
 
     assert "\x1b[" in output.getvalue()
 
@@ -66,7 +66,7 @@ def test_automatic_mode_respects_no_color(
     output = TerminalBuffer()
     console = create_console(stream=output)
 
-    console.print("Registration pending", style="mf.warning")
+    console.print("Registration pending", style="ft.warning")
 
     assert output.getvalue() == "Registration pending\n"
 
@@ -139,6 +139,6 @@ def test_console_color_depth_isolated_between_sessions(monkeypatch: pytest.Monke
         PresentationSettings(),
     ):
         output = Terminal()
-        create_console(setting, stream=output).print(Text("Check", style="mf.warning"))
+        create_console(setting, stream=output).print(Text("Check", style="ft.warning"))
         expected = "38;2;224;175;104" if setting.color == "always" else "38;5;"
         assert expected in output.getvalue()

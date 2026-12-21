@@ -14,25 +14,25 @@ if TYPE_CHECKING:
 
 LIMIT = 12
 CSS = """<style>
-.mf-research {color:var(--jp-ui-font-color1,#26344a);background:var(--jp-layout-color0,#fff);
+.ft-research {color:var(--jp-ui-font-color1,#26344a);background:var(--jp-layout-color0,#fff);
  border:1px solid var(--jp-border-color2,#aebbd0);border-inline-start:4px solid #567bb8;
  border-radius:8px;padding:1rem;margin:.6rem 0;font:14px/1.5 system-ui,sans-serif;
  color-scheme:light dark;}
-.mf-research h3,.mf-research h4 {margin:0 0 .4rem;color:inherit;}
-.mf-research h4 {margin-top:.8rem;}
-.mf-research p {margin:.4rem 0;overflow-wrap:anywhere;}
-.mf-research .mf-scroll {overflow-x:auto;max-width:100%;margin:.45rem 0;}
-.mf-research table {border-collapse:collapse;width:100%;margin:0;text-align:left;color:inherit;}
-.mf-research th,.mf-research td {padding:.38rem .55rem;border-bottom:1px solid var(--jp-border-color2,#aebbd0);
+.ft-research h3,.ft-research h4 {margin:0 0 .4rem;color:inherit;}
+.ft-research h4 {margin-top:.8rem;}
+.ft-research p {margin:.4rem 0;overflow-wrap:anywhere;}
+.ft-research .ft-scroll {overflow-x:auto;max-width:100%;margin:.45rem 0;}
+.ft-research table {border-collapse:collapse;width:100%;margin:0;text-align:left;color:inherit;}
+.ft-research th,.ft-research td {padding:.38rem .55rem;border-bottom:1px solid var(--jp-border-color2,#aebbd0);
  text-align:left;vertical-align:top;white-space:normal;color:inherit;overflow-wrap:anywhere;}
-.mf-research th {font-weight:650;background:var(--jp-layout-color2,#eaf0fa);}
-.mf-research .mf-num {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.mf-research details {margin:.3rem 0 .15rem;overflow-wrap:anywhere;}
-.mf-research summary {cursor:pointer;font-weight:600;}
-.mf-research .mf-note {font-size:.9em;}
+.ft-research th {font-weight:650;background:var(--jp-layout-color2,#eaf0fa);}
+.ft-research .ft-num {text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.ft-research details {margin:.3rem 0 .15rem;overflow-wrap:anywhere;}
+.ft-research summary {cursor:pointer;font-weight:600;}
+.ft-research .ft-note {font-size:.9em;}
 @media(prefers-color-scheme:dark) {
-.mf-research {background:var(--jp-layout-color0,#182132);color:var(--jp-ui-font-color1,#eff4ff);}
-.mf-research th {background:var(--jp-layout-color2,#26344e);}
+.ft-research {background:var(--jp-layout-color0,#182132);color:var(--jp-ui-font-color1,#eff4ff);}
+.ft-research th {background:var(--jp-layout-color2,#26344e);}
 }
 </style>"""
 
@@ -51,7 +51,7 @@ def size(value: int) -> str:
 
 
 def panel(title: str, body: str) -> str:
-    return CSS + f'<section class="mf-research"><h3>{text(title)}</h3>{body}</section>'
+    return CSS + f'<section class="ft-research"><h3>{text(title)}</h3>{body}</section>'
 
 
 def table(
@@ -59,14 +59,14 @@ def table(
 ) -> str:
     def cells(values: Sequence[object], tag: str) -> str:
         return "".join(
-            f"<{tag}{' scope=col' if tag == 'th' else ''}{' class=mf-num' if index in numeric else ''}>"
+            f"<{tag}{' scope=col' if tag == 'th' else ''}{' class=ft-num' if index in numeric else ''}>"
             f"{text(value)}</{tag}>"
             for index, value in enumerate(values)
         )
 
     body = "".join("<tr>" + cells(row, "td") + "</tr>" for row in rows)
     return (
-        '<div class="mf-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr>'
+        '<div class="ft-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr>'
         + cells(headers, "th")
         + "</tr></thead><tbody>"
         + body
@@ -121,7 +121,7 @@ def catalog(result: DatasetCatalog) -> str:
     body = (
         f"<p>{text(result.scope)} · {len(result):,} files · {overview['publications']:,} publications · "
         f"{overview['known_streams']:,} known streams · {size(overview['bytes'])}</p>"
-        f"<p class=mf-note>Observed UTC envelope {text(span(overview['observed_start_ns'], overview['observed_end_ns']))}. "
+        f"<p class=ft-note>Observed UTC envelope {text(span(overview['observed_start_ns'], overview['observed_end_ns']))}. "
         f"Showing {len(rows)} of {len(result)} files. Counts describe whole files.</p>"
     )
     if result.filters:
@@ -156,7 +156,7 @@ def catalog(result: DatasetCatalog) -> str:
             [(issue.path, issue.code, issue.message) for issue in result.diagnostics[:LIMIT]],
         )
         body += f"<p>Showing {min(LIMIT, len(result.diagnostics))} of {len(result.diagnostics)}. See .diagnostics.</p></details>"
-    return panel("MarketForge · Dataset catalog", body)
+    return panel("FinThesis · Dataset catalog", body)
 
 
 def handle_details(value: Dataset | Stream) -> str:
@@ -219,7 +219,7 @@ def handle_details(value: Dataset | Stream) -> str:
                 for stream in streams[:LIMIT]
             ],
         )
-        + f"<p class=mf-note>{min(len(streams), LIMIT)} of {len(streams)} known memberships shown.</p>"
+        + f"<p class=ft-note>{min(len(streams), LIMIT)} of {len(streams)} known memberships shown.</p>"
         + "<details><summary>File, publication and evidence</summary>"
         + table(("Field", "Value"), [(key.replace("_", " "), info.get(key)) for key in fields])
         + "</details>"
@@ -234,4 +234,4 @@ def handle(value: Dataset | Stream) -> str:
         if isinstance(value, Dataset)
         else str((value.identity or {}).get("stream_id", value.kind))
     )
-    return panel(f"MarketForge · {title}", handle_details(value))
+    return panel(f"FinThesis · {title}", handle_details(value))

@@ -10,10 +10,10 @@ import termios
 from contextlib import suppress
 from pathlib import Path
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
-class EditorError(MarketForgeError):
+class EditorError(FinThesisError):
     """Raised when an external editor cannot complete successfully."""
 
 

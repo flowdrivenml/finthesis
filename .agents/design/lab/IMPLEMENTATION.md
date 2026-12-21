@@ -1,4 +1,4 @@
-# MarketForge Research — Implementation Plan
+# FinThesis Research — Implementation Plan
 
 R01–R02 provide local [projects](../../../forge/lab/projects/__init__.py)
 and the [notebook API](../../../forge/lab/research.py). R03 publishes
@@ -97,11 +97,11 @@ Implement:
 Commands:
 
 ```text
-mf research init <name>
-mf research list
-mf research show <project>
-mf research notebook <project> <name>
-mf research open <project>
+ft research init <name>
+ft research list
+ft research show <project>
+ft research notebook <project> <name>
+ft research open <project>
 ```
 
 Start with one general-purpose notebook template.
@@ -172,7 +172,7 @@ await project.register_result(...)
 Add:
 
 ```text
-mf research results <project>
+ft research results <project>
 ```
 
 Acceptance criteria:
@@ -255,7 +255,7 @@ contents from changed, missing or unavailable external evidence and
 registered inputs that were never rechecked. Never silently substitute
 another run. Local results remain unregistered.
 
-Use `mf research snapshots` for local inspection without database
+Use `ft research snapshots` for local inspection without database
 access, scientific extras, a notebook or a running kernel. The separate
 [registered results and comparison commands](PROJECTS.md#3-forge-cli)
 use one verified registry. Registration leaves the local label and
@@ -342,7 +342,7 @@ can independently observe the completed count.
 
 Acceptance criteria:
 
-- Optimization works without MarketForge PostgreSQL tracking.
+- Optimization works without FinThesis PostgreSQL tracking.
 - Existing studies resume after kernel restart.
 - Historical trials remain accessible.
 - Incompatible study definitions cannot silently reuse trial history.
@@ -367,7 +367,7 @@ Implement:
 Add:
 
 ```text
-mf research compare <result-id> <result-id>
+ft research compare <result-id> <result-id>
 ```
 
 Acceptance criteria:

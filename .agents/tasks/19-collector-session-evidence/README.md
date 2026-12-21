@@ -80,7 +80,7 @@ startup, existing entry points, feature isolation, both spool formats
 and the canonical Parquet schema. Use disposable private Linux spools
 and read-only local fixtures.
 
-Exclude `mf-dev`, external acquisition, credentials, database access,
+Exclude `ft-dev`, external acquisition, credentials, database access,
 user spools, persistent raw archives, reconnection, backfill, depth,
 bootstrap, deployment, publication and performance work. The native
 issuer, revision mapping and applicability remain unresolved. Real

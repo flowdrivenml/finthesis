@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Literal, LiteralString, Protocol, Self, cast
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 Direction = Literal["asc", "desc"]
 
@@ -49,12 +49,12 @@ class SortSpec:
         requested = field or self.default
         key = self.aliases.get(requested, requested)
         if key not in self.fields:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Unsupported sort field {requested!r}. Choose {', '.join(self.fields)}."
             )
         spec = self.fields[key]
         if order not in (None, "asc", "desc"):
-            raise MarketForgeError("Sort direction must be asc or desc.")
+            raise FinThesisError("Sort direction must be asc or desc.")
         return SortOrder(key, order or spec.default, spec, self.tie)
 
 

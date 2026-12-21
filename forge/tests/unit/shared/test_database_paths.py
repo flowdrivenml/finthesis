@@ -26,9 +26,9 @@ def root(tmp_path: Path) -> Path:
 
 @pytest.mark.parametrize("testing", [False, True])
 def test_paths(root: Path, monkeypatch: pytest.MonkeyPatch, testing: bool) -> None:
-    monkeypatch.delenv("MARKETFORGE_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("FINTHESIS_PROJECT_ROOT", raising=False)
     monkeypatch.chdir(root / "engine")
-    name = "marketforge_test" if testing else "marketforge"
+    name = "finthesis_test" if testing else "finthesis"
     with database_environment(testing=testing):
         assert (
             database_dsn()
@@ -93,3 +93,22 @@ def test_independent_repeatable_initialization(root: Path) -> None:
         assert status.database_id and status.initialized
         ids.add(status.database_id)
     assert len(ids) == 2
+
+
+@pytest.mark.parametrize("testing", [False, True])
+def test_legacy_registry_reopens_in_place_and_refuses_a_split(root: Path, testing: bool) -> None:
+    from forge.shared.errors import FinThesisError
+
+    migrate_database(project_root=root, testing=testing)
+    identity = inspect_database(project_root=root, testing=testing).database_id
+    fresh = Path(database_dsn(root, testing=testing))
+    old = fresh.with_name("marketforge_test.sqlite3" if testing else "marketforge.sqlite3")
+    fresh.rename(old)
+    original = old.read_bytes()
+    assert database_dsn(root, testing=testing) == str(old)
+    assert inspect_database(project_root=root, testing=testing).database_id == identity
+    assert not fresh.exists()
+    fresh.touch()
+    with pytest.raises(FinThesisError, match="Both current and legacy"):
+        database_dsn(root, testing=testing)
+    assert old.read_bytes() == original

@@ -104,12 +104,12 @@ profile, debug and `--release`. Suites overlap.
 
 | Command | Passed | Ignored |
 |---|---:|---:|
-| `cargo test --frozen -p marketforge-collector` | 23 library + 6 integration | 0 |
+| `cargo test --frozen -p finthesis-collector` | 23 library + 6 integration | 0 |
 | Same with `--features loopback` | 73 library + 6 integration | 1 B04 |
-| `cargo test --frozen -p marketforge-collector --features loopback --lib -- tests::sources:: tests::epochs:: interrupted_tail_is_invisible_to_a_fresh_reader portable_archive_round_trip --nocapture --test-threads=1` | 6 | 0 |
+| `cargo test --frozen -p finthesis-collector --features loopback --lib -- tests::sources:: tests::epochs:: interrupted_tail_is_invisible_to_a_fresh_reader portable_archive_round_trip --nocapture --test-threads=1` | 6 | 0 |
 | [Explicit B04 replay](../../../engine/src/collector/README.md#archived-spot-replay) with `--lib b04_spot_archive_round_trip -- --ignored --nocapture` | 1 | 0 |
-| `cargo test --frozen -p marketforge-live --no-default-features --features collector-projection --test collector_projection` | 8 | 0 |
-| `cargo test --frozen -p marketforge-engine --no-default-features --features parquet --no-fail-fast` | 278 | 0 |
+| `cargo test --frozen -p finthesis-live --no-default-features --features collector-projection --test collector_projection` | 8 | 0 |
+| `cargo test --frozen -p finthesis-engine --no-default-features --features parquet --no-fail-fast` | 278 | 0 |
 | Same with `--features historical` for Lab | 1,433 | 10 |
 
 The focused runs filtered 68 and 73 other library tests respectively.
@@ -120,13 +120,13 @@ matched all 16 input files before and after the runs. Lab skipped eight
 opt-in recorded publication checks, one cursor benchmark and one dashboard
 export. No required check was unavailable.
 
-- Both profiles passed `cargo build --frozen -p marketforge-collector --features loopback`.
-  `cargo run --frozen -p marketforge-collector` reported five accepted
-  and committed. `cargo run --frozen -p marketforge-live` started offline.
+- Both profiles passed `cargo build --frozen -p finthesis-collector --features loopback`.
+  `cargo run --frozen -p finthesis-collector` reported five accepted
+  and committed. `cargo run --frozen -p finthesis-live` started offline.
 - `cargo fmt --all -- --check` passed. Both default and `--features loopback`
-  passed `cargo clippy --frozen -p marketforge-collector --all-targets --no-deps -- -D warnings`
-  and `RUSTDOCFLAGS="-D warnings" cargo doc --frozen -p marketforge-collector --no-deps`.
-  Live passed `cargo clippy --frozen -p marketforge-live --no-default-features --features collector-projection --test collector_projection --no-deps -- -D warnings`.
+  passed `cargo clippy --frozen -p finthesis-collector --all-targets --no-deps -- -D warnings`
+  and `RUSTDOCFLAGS="-D warnings" cargo doc --frozen -p finthesis-collector --no-deps`.
+  Live passed `cargo clippy --frozen -p finthesis-live --no-default-features --features collector-projection --test collector_projection --no-deps -- -D warnings`.
   Other builds reported existing Engine warnings about unused reference
   helpers and an unused `temp` binding.
 - `cargo tree --frozen -p <package> -e normal,build,features` matched the

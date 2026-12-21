@@ -25,7 +25,7 @@ from forge.cli.help_content import (
     SUMMARIES,
 )
 from forge.shared.config.models import PresentationSettings
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.terminal.console import create_console
 from forge.shared.terminal.presentation import documentation_link
 from forge.startup.context import build_context
@@ -77,7 +77,7 @@ class HelpParser(argparse.ArgumentParser):
         ):
             message = (
                 "The new conversion recipe needs a name. Example: "
-                "mf convert new getting_started_usdt --from-merge getting_started "
+                "ft convert new getting_started_usdt --from-merge getting_started "
                 "--target-quote USDT --testing"
             )
         super().error(message)
@@ -145,7 +145,7 @@ class HelpParser(argparse.ArgumentParser):
                 project_root=getattr(selected, "project_root", None),
                 config_file=getattr(selected, "config_file", None),
             ).settings.presentation
-        except (MarketForgeError, OSError, ValueError, RuntimeError):
+        except (FinThesisError, OSError, ValueError, RuntimeError):
             # Help remains available to diagnose an invalid or missing workspace.
             return PresentationSettings()
 
@@ -170,7 +170,7 @@ class HelpParser(argparse.ArgumentParser):
 
 def _heading(console: Console, title: str) -> None:
     console.print()
-    text = Text(title, style="mf.identifier")
+    text = Text(title, style="ft.identifier")
     text.stylize("bold")
     console.print(text)
 
@@ -206,7 +206,7 @@ def _rows(
                 console.print(Text(" " * indent).append_text(line))
 
 
-def _lines(console: Console, lines: Iterable[str], *, style: str = "mf.body") -> None:
+def _lines(console: Console, lines: Iterable[str], *, style: str = "ft.body") -> None:
     for line in lines:
         console.print(Text(line, style=style), overflow="fold")
 
@@ -236,7 +236,7 @@ def _commands(console: Console, path: str, commands: list[Command]) -> None:
         ]
         if rows:
             _heading(console, title)
-            _rows(console, rows, style="mf.success", label_width=11 if not path else 0)
+            _rows(console, rows, style="ft.success", label_width=11 if not path else 0)
 
 
 def _usage(
@@ -246,9 +246,9 @@ def _usage(
     has_commands: bool,
 ) -> None:
     _heading(console, "Usage")
-    command = " ".join(("mf", *parser.help_path))
+    command = " ".join(("ft", *parser.help_path))
     if not parser.help_path:
-        _lines(console, ("  mf [global options] <command> [options]", "  mf <command> --help"))
+        _lines(console, ("  ft [global options] <command> [options]", "  ft <command> --help"))
         return
     if parser.usage is not None:
         _lines(console, (f"  {parser.usage % {'prog': command}}",))
@@ -303,9 +303,9 @@ def render(parser: HelpParser, console: Console) -> None:
     console.width = min(console.width, 100)
     path = " ".join(parser.help_path)
     title = " · ".join(
-        ("MarketForge", *(name.replace("-", " ").title() for name in parser.help_path))
+        ("FinThesis", *(name.replace("-", " ").title() for name in parser.help_path))
     )
-    console.print(Text(title, style="mf.heading"))
+    console.print(Text(title, style="ft.heading"))
     summary = (
         SUMMARIES.get(path, parser.help_summary or parser.description or "")
         if path
@@ -333,7 +333,7 @@ def render(parser: HelpParser, console: Console) -> None:
         ]
         if rows:
             _heading(console, title)
-            _rows(console, rows, style="mf.warning")
+            _rows(console, rows, style="ft.warning")
 
     behavior = [
         paragraph
@@ -350,13 +350,13 @@ def render(parser: HelpParser, console: Console) -> None:
 
     if examples := EXAMPLES.get(path):
         _heading(console, "EXAMPLES" if path else "QUICK START")
-        _lines(console, (f"  {example}" for example in examples), style="mf.success")
+        _lines(console, (f"  {example}" for example in examples), style="ft.success")
     if related := RELATED.get(path):
         _heading(console, "SEE ALSO")
         _lines(
             console,
-            (f"  mf {path + ' ' if commands else ''}{topic} --help" for topic in related),
-            style="mf.success",
+            (f"  ft {path + ' ' if commands else ''}{topic} --help" for topic in related),
+            style="ft.success",
         )
     if documentation := DOCUMENTATION.get(path):
         documentation_link(console, documentation)
@@ -368,7 +368,7 @@ def render(parser: HelpParser, console: Console) -> None:
                 "Production is the default for database-backed commands. Where offered,",
                 "use --testing or --production to select one environment explicitly.",
                 "",
-                "  mf database status",
-                "  mf database status --testing",
+                "  ft database status",
+                "  ft database status --testing",
             ),
         )

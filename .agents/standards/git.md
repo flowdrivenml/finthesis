@@ -1,8 +1,8 @@
-# MarketForge — Git Standard
+# FinThesis — Git Standard
 
 ## 1. Repository
 
-- Repository: `flowdrivenml/marketforge`
+- Repository: `flowdrivenml/finthesis`
 - Remote: `origin`
 - Primary branch: `main`
 - Never manually modify `gh-pages`.

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 
 [project]
-name = "marketforge"
+name = "finthesis"
 version = "0.1.0"
 description = "Historical market-data acquisition and Rust engine orchestration."
 requires-python = ">=3.12"
@@ -22,18 +22,29 @@ dependencies = [
 
 
 [project.scripts]
-marketforge = "forge.cli.main:main"
-mf = "forge.cli.main:main"
+finthesis = "forge.cli.main:main"
+ft = "forge.cli.main:main"
 
 
 [dependency-groups]
 dev = ["pyright", "pytest", "pytest-asyncio", "ruff", "types-PyYAML"]
+lab = ["finthesis[lab]"]
+studio = ["finthesis[studio]"]
+
+
+[project.optional-dependencies]
+studio = ["finthesis[lab]", "fastapi>=0.120,<1", "uvicorn>=0.34,<1"]
 lab = [
     "optuna>=4.9,<5",
     "pyarrow>=18",
     "polars>=1",
     "ipykernel>=7.4.0",
     "jupyterlab>=4,<5",
+    "jupyterlab-lsp>=5,<6",
+    "python-lsp-server>=1.12,<2",
+    "python-lsp-ruff>=2,<3",
+    "ruff",
+    "jupyterlab-code-formatter>=3,<4",
 ]
 
 
@@ -46,6 +57,7 @@ dev-mode-dirs = [".."]
 # Explicitly select application packages.
 # Tests, helper scripts, and project configuration are not wheel contents.
 [tool.hatch.build.targets.wheel]
+artifacts = ["/studio/assets/**"]
 only-include = [
   "__init__.py",
   "startup",
@@ -60,6 +72,7 @@ only-include = [
   "lab",
   "cli",
   "tui",
+  "studio",
 ]
 
 

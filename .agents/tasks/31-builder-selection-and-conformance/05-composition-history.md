@@ -63,7 +63,7 @@ used by 06 and keep case selection with the suite owners.
   Supply B and D with actual checked observations.
 - [x] Add a separately marked `database` round-trip and rollback control
   with [testing guards](../../../forge/shared/database/testing.py), an
-  existing migrated `marketforge_test` and an outer forced rollback.
+  existing migrated `finthesis_test` and an outer forced rollback.
   Run only when authorized and available. Never run DDL or provision a
   service. Record an unavailable check as blocked. Offline tests alone
   leave PostgreSQL behavior unverified.

@@ -48,6 +48,7 @@ from forge.historical.normalization.resolution import require
 from forge.historical.normalization.service import default_output_paths, output_paths, write_job
 from forge.markets.models import obj
 from forge.markets.ranking.service import find_latest_snapshot
+from forge.shared import compatibility
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.connection import (
     database_connection,
@@ -57,7 +58,7 @@ from forge.shared.database.connection import (
     require_registry,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.coverage import CoverageGroup
 from forge.storage.models import StorageFilters, interval
@@ -82,14 +83,14 @@ SourceGroups = dict[str, dict[tuple[SourceIdentity, str], tuple[SourceOrder, Res
 def source_order(row: dict[str, object], path: object) -> SourceOrder:
     bounds, issue = interval(row.get("start_at"), row.get("end_at"))
     if bounds is None:
-        raise MarketForgeError(f"Archive {row['id']} has {issue}.")
+        raise FinThesisError(f"Archive {row['id']} has {issue}.")
     provider = str(row.get("raw_source_key") or row.get("external_source_key") or "")
     key = str(row.get("source_object_key") or "")
     # The Bitget adapter retains the exchange's numbered trade part in the
     # registered object key. Parts share the same declared daily coverage.
     part = (
         re.fullmatch(r"history/trades/.+_\d{8}_(\d+)\.zip", key)
-        if provider == "marketforge.exchange.bitget"
+        if provider == compatibility.BITGET
         else None
     )
     return (*bounds, provider, int(part[1]) if part else 0, key, str(path))
@@ -347,7 +348,7 @@ async def plan_batch(
                     }
                 )
             except (
-                MarketForgeError,
+                FinThesisError,
                 OSError,
                 ValueError,
             ) as exc:
@@ -466,7 +467,7 @@ def build_plan(
         suffix += 1
         run = paths.runs_dir / f"{run_id}-{suffix}"
     run_id = run.name
-    executable = paths.bin_dir / "marketforge-normalize"
+    executable = paths.bin_dir / "finthesis-normalize"
     instrument_definitions: dict[str, dict[str, object]] = {}
     for content_inputs in groups.values():
         for _, resolved in content_inputs.values():
@@ -510,7 +511,7 @@ def build_plan(
         "ranking_snapshot": snapshot,
         "ranking_policy": ranking.details["policy"] if ranking else policy,
         "requested_interval": requested_interval,
-        "instrument_namespace": "marketforge:testing:historical:v1",
+        "instrument_namespace": compatibility.INSTRUMENT_NAMESPACE,
         "instruments": [
             instrument_definitions[key] for key in sorted(instrument_definitions, key=int)
         ],
@@ -554,7 +555,7 @@ def build_plan(
         "execution": (
             "Engine execution did not start. Resolve preparation blockers and prepare again."
             if blocked
-            else "Not executed; use mf normalize run on the saved JSON."
+            else "Not executed; use ft normalize run on the saved JSON."
         ),
     }
     if blocked:
@@ -604,11 +605,11 @@ async def resolve_exact_archive(
 ) -> tuple[str, str, SourceOrder, ResolvedArchive, dict[str, object]]:
     rows = await scan(c, parameters(paths.raw_dir, StorageFilters(), archive_id), 0)
     if len(rows) != 1:
-        raise MarketForgeError(f"Local archive {archive_id} is not registered in this raw root.")
+        raise FinThesisError(f"Local archive {archive_id} is not registered in this raw root.")
     row = rows[0]
     kind = {"trades": "trades", "order_book_l2": "depth"}.get(str(row.get("data_type")))
     if kind is None:
-        raise MarketForgeError(f"Unsupported normalization data kind for archive {archive_id}.")
+        raise FinThesisError(f"Unsupported normalization data kind for archive {archive_id}.")
     resolved = await resolve_archive(
         c, paths, row, kind, profile_root=profile_root, executable=executable
     )
@@ -630,7 +631,7 @@ async def inspect_exact_archives(
         for archive_id in archive_ids:
             _, profile, _, resolved, row = await resolve_exact_archive(c, paths, archive_id)
             if profile not in fingerprints:
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"Missing compatible profile {profile} for archive {archive_id}."
                 )
             evidence = exact_archive_evidence(row, resolved)
@@ -762,7 +763,7 @@ async def plan_manual_batch(
                     ),
                 }
             )
-        except (MarketForgeError, OSError, ValueError) as exc:
+        except (FinThesisError, OSError, ValueError) as exc:
             blocked = True
             diagnostic: dict[str, object] = {"local_id": selection.archive_id, "reason": str(exc)}
             if isinstance(exc, FamilyResolutionError):
@@ -865,7 +866,7 @@ async def prepare_batch(
 
             try:
                 engine = executable or resolve(paths)
-            except MarketForgeError:
+            except FinThesisError:
                 engine = None
             if engine is not None:
                 try:
@@ -880,7 +881,7 @@ async def prepare_batch(
                             dict[str, tuple[int, str]] | None, plan.report.get("exact_raw_inputs")
                         ),
                     )
-                except (MarketForgeError, OSError, ValueError) as error:
+                except (FinThesisError, OSError, ValueError) as error:
                     report["reuse_plan_error"] = str(error)
                 else:
                     report["reuse_plan"] = states
@@ -971,7 +972,7 @@ def stage_batch(
         return None
     try:
         binary = executable or resolve(paths)
-    except MarketForgeError as error:
+    except FinThesisError as error:
         report.update(
             status="blocked",
             failed_stage="Engine binary resolution",

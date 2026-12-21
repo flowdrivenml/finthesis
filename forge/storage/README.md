@@ -1,14 +1,14 @@
 # Local historical storage browsing
 
 ```sh
-marketforge storage --testing
-marketforge storage coverage --testing --exchange okx --instrument-type future
-marketforge storage list --testing --exchange okx --instrument-type future --data-type trades --status complete
-marketforge storage list --testing --market spot --match 'ETH*' --quote-asset USDT --limit 30
-marketforge storage coverage --testing --base-asset ETH --quote-asset BTC
-marketforge storage coverage --testing --exchange gateio --market linear --data-type order_book_l2 --feed snapshot --start 2026-10-27T00:00:00Z --end 2026-10-30T00:00:00Z --gaps
-marketforge storage show local:536 --testing
-marketforge --json storage coverage --testing --base-asset ETH
+finthesis storage --testing
+finthesis storage coverage --testing --exchange okx --instrument-type future
+finthesis storage list --testing --exchange okx --instrument-type future --data-type trades --status complete
+finthesis storage list --testing --market spot --match 'ETH*' --quote-asset USDT --limit 30
+finthesis storage coverage --testing --base-asset ETH --quote-asset BTC
+finthesis storage coverage --testing --exchange gateio --market linear --data-type order_book_l2 --feed snapshot --start 2026-10-27T00:00:00Z --end 2026-10-30T00:00:00Z --gaps
+finthesis storage show local:536 --testing
+finthesis --json storage coverage --testing --base-asset ETH
 ```
 
 Bare `storage --testing` selects coverage. Browsing uses the configured raw root,
@@ -98,15 +98,15 @@ registered intervals, not file validity, successful parsing or event completenes
 
 ## Failed-download cleanup and filtered deletion
 
-`mf` and `marketforge` are equivalent console entry points.
+`ft` and `finthesis` are equivalent console entry points.
 
 ```sh
-mf storage prune --testing
-mf storage prune --testing --apply
+ft storage prune --testing
+ft storage prune --testing --apply
 
-mf storage delete local:536 --testing
-mf storage delete --testing --instrument BTCUSDT --all
-mf storage delete --testing --exchange bybit --instrument BTCUSDT --start 2026-10-30T00:00:00Z --all
+ft storage delete local:536 --testing
+ft storage delete --testing --instrument BTCUSDT --all
+ft storage delete --testing --exchange bybit --instrument BTCUSDT --start 2026-10-30T00:00:00Z --all
 ```
 
 Prune defaults to failed attempts; `--status failed` is optional. Normal prune is
@@ -136,9 +136,9 @@ Outcomes distinguish records from files, for example:
 ### Saved previews for scripts
 
 ```sh
-mf --json storage prune --testing
+ft --json storage prune --testing
 # Review the JSON and copy its apply_command, including the exact managed path:
-mf storage prune --testing --apply --preview /absolute/printed/preview.json
+ft storage prune --testing --apply --preview /absolute/printed/preview.json
 ```
 
 The placeholder path must be replaced with the exact path printed by the preview.

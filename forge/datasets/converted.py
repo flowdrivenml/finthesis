@@ -11,7 +11,7 @@ from forge.historical.archives.storage.files import disk
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import registry_id
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 
@@ -178,7 +178,7 @@ def checked_path(root: Path, name: str) -> Path:
         or path.resolve() != path
         or not path.is_file()
     ):
-        raise MarketForgeError("Indexed converted artifact is missing or its path is unsafe.")
+        raise FinThesisError("Indexed converted artifact is missing or its path is unsafe.")
     return path
 
 
@@ -189,10 +189,10 @@ def verify_output(row: dict[str, Any], part: int | None) -> dict[str, Any]:
     names = [files[part - 1]["path"], "manifest.json"] if part is not None else list(pins)
     required = {"manifest.json", "execution.json", "conversion-runtime.json"}
     if part is None and set(pins) != required | {file["path"] for file in files}:
-        raise MarketForgeError("Indexed conversion fingerprint inventory is incomplete.")
+        raise FinThesisError("Indexed conversion fingerprint inventory is incomplete.")
     for name in names:
         if checksum(checked_path(root, name)) != pins.get(name):
-            raise MarketForgeError("Converted artifact differs from its indexed fingerprint.")
+            raise FinThesisError("Converted artifact differs from its indexed fingerprint.")
     return {
         "status": "verified",
         "scope": "selected converted file and manifest checksums"

@@ -227,7 +227,7 @@ def test_existing_local_id_syntax(value: str) -> None:
 def test_custom_storage_root_is_read_only_and_not_created(
     workspace: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    config = workspace / "data/.config/forge/marketforge.toml"
+    config = workspace / "data/.config/forge/finthesis.toml"
     config.parent.mkdir(parents=True)
     config.write_text('[storage]\ndata_root = "alternate-data"\n')
     expected = workspace / "alternate-data/raw"

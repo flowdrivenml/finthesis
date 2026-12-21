@@ -6,6 +6,7 @@ from typing import LiteralString
 
 from forge.historical.archives.storage.acquire import root_key
 from forge.markets.filters import symbol_pattern
+from forge.shared import compatibility
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
 from forge.shared.sorting import SortOrder
 from forge.storage.models import StorageFilters
@@ -14,7 +15,8 @@ from forge.storage.sorting import ARCHIVES, GROUP_FIELDS
 # Gate's canonical registry intentionally omits source_feed for incremental depth;
 # archive_scope_document adds it only for snapshot depth. Bitget's canonical
 # depth product keys identify the snapshot-only workbooks used by BITGET-B1.
-REGISTRY: LiteralString = """
+REGISTRY: LiteralString = (
+    """
 WITH identities AS (
  SELECT l.*, o.raw_source_id,o.acquisition_method,provider.source_key AS raw_source_key,provider.provider,provider.product,provider.provenance AS source_provenance, CASE WHEN l.external_archive_id IS NULL THEN 'remote' ELSE 'external' END AS origin,
    r.filename, a.source_object_key AS external_object, a.normalization_readiness,a.identity_json,
@@ -46,7 +48,9 @@ WITH identities AS (
  UNION ALL SELECT 'bitget','snapshot','canonical_bitget_snapshot_product'
  ) native ON native.code=e.code AND ((e.code='gateio' AND r.data_type='order_book_l2'
   ) OR (e.code='bitget' AND r.data_type='order_book_l2'
-     AND provider.source_key='marketforge.exchange.bitget'
+     AND provider.source_key='"""
+    + compatibility.BITGET
+    + """'
      AND ((r.scope_json->>'instrument_type'='spot'
            AND r.source_object_key REGEXP '^history/order_book_l2/.+_1_[0-9]{8}[.]zip$')
        OR (r.scope_json->>'instrument_type'='perpetual'
@@ -109,6 +113,7 @@ WITH identities AS (
        AND (:end IS NULL OR CASE WHEN :containment THEN end_at<=:end ELSE start_at<:end END))
 )
 """
+)
 
 
 def parameters(

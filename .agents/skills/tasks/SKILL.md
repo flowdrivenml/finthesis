@@ -1,7 +1,7 @@
 ---
 name: tasks
 description: >
-  Plan, execute, review, and revise MarketForge development tasks
+  Plan, execute, review, and revise FinThesis development tasks
   with selective architectural context resolution, local Git integration,
   optional parallel agents, automated verification, and implementation
   attachments.

@@ -34,7 +34,7 @@ from forge.historical.normalization.service import write_job
 from forge.shared.config.loader import configuration_errors
 from forge.shared.config.models import SettingsModel
 from forge.shared.database.connection import database_purpose, pinned_registry, selected_registry_id
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 COLLECTION = "forge-conversion-collection"
@@ -61,7 +61,7 @@ def catalog_snapshot(sources: list[dict[str, Any]]) -> Catalog:
                 quote_currency=stream["quote_currency"],
             )
             if items.setdefault(identity, entry) != entry:
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"Conflicting historical currencies for {identity.exchange} {identity.symbol}."
                 )
     return Catalog(
@@ -83,7 +83,7 @@ def catalog_pin(paths: ProjectPaths, snapshot: Catalog) -> dict[str, str] | None
     if not path.exists():
         return None
     if path.resolve() != path or not path.is_file():
-        raise MarketForgeError(f"Invalid preparation catalog path {path}.")
+        raise FinThesisError(f"Invalid preparation catalog path {path}.")
     data = path.read_bytes()
     installed = Catalog.model_validate_json(data)
     identities = {
@@ -96,7 +96,7 @@ def catalog_pin(paths: ProjectPaths, snapshot: Catalog) -> dict[str, str] | None
         or any(item.base_currency == item.quote_currency for item in installed.instruments)
         or not set(snapshot.instruments) <= set(installed.instruments)
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Fixed engine catalog {path} disagrees with the pinned historical instrument metadata."
         )
     return {"path": str(path), "sha256": hashlib.sha256(data).hexdigest()}
@@ -144,7 +144,7 @@ def load_runtime(source: Path, data: bytes) -> ConversionRuntime:
     with configuration_errors(source):
         document = read_document(source, data)
         if type(document.get("schema_version")) is not int:
-            raise MarketForgeError(f"{source}: schema_version must be the integer 1")
+            raise FinThesisError(f"{source}: schema_version must be the integer 1")
         parquet = document.get("parquet")
         if isinstance(parquet, dict) and "compression_level" not in parquet:
             document["parquet"] = {"compression_level": 3, **cast(dict[str, Any], parquet)}
@@ -155,7 +155,7 @@ def prepared_binding(publication: dict[str, Any]) -> PublicationBinding:
     root = Path(publication["root"])
     index = (root / "publication-checksums.json").read_bytes()
     if json.loads(index) != publication["fingerprints"]:
-        raise MarketForgeError(f"Publication checksum inventory changed at {root}.")
+        raise FinThesisError(f"Publication checksum inventory changed at {root}.")
     fields = (
         "stream_id",
         "stream_rank",
@@ -199,13 +199,13 @@ def validate_prepared_job(binary: Path, job: Path, plan: Path | None = None) -> 
                 command, cwd=job.parent, capture_output=True, text=True, check=False, timeout=60
             )
         except subprocess.TimeoutExpired as error:
-            raise MarketForgeError(f"Engine validation timed out for {job}.") from error
+            raise FinThesisError(f"Engine validation timed out for {job}.") from error
 
     result = run([*argv, "--validation-plan", str(plan)] if plan else argv)
     if plan and result.returncode and "unknown argument: --validation-plan" in result.stderr:
         result = run(argv)
     if result.returncode:
-        raise MarketForgeError(f"Engine validation failed for {job}: {result.stderr.strip()}")
+        raise FinThesisError(f"Engine validation failed for {job}: {result.stderr.strip()}")
     return result.stdout
 
 
@@ -276,7 +276,7 @@ async def prepare(
                         recipe.reference_stream_ids,
                         resolution,
                     )
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 resolution["failure"] = str(error)
                 raise
             selections.append(selected)
@@ -298,7 +298,7 @@ async def prepare(
         try:
             binary = executable or resolve(paths, "convert")
             artifact_pins["executable"] = {"path": str(binary), "sha256": checksum(binary)}
-        except (MarketForgeError, OSError) as error:
+        except (FinThesisError, OSError) as error:
             compatibility.append(str(error))
         if platform.system() != "Linux":
             compatibility.append(
@@ -391,7 +391,7 @@ async def prepare(
                                     "reuse_message": READY_MESSAGE,
                                 }
                             )
-                except (MarketForgeError, OSError, ValueError, KeyError) as error:
+                except (FinThesisError, OSError, ValueError, KeyError) as error:
                     report.setdefault("reuse_plan", {})[str(job.job_id)] = {
                         "work_key": key,
                         "status": "blocked",
@@ -413,7 +413,7 @@ async def prepare(
         if isinstance(upstream, LoadedSource):
             upstream_data = await asyncio.to_thread(Path(upstream.declaration.path).read_bytes)
             if hashlib.sha256(upstream_data).hexdigest() != upstream.declaration.sha256:
-                raise MarketForgeError("Upstream recipe changed during conversion preparation.")
+                raise FinThesisError("Upstream recipe changed during conversion preparation.")
             snapshots.append(("upstream_snapshot", "upstream.toml", upstream_data))
         for name, filename, data in snapshots:
             path = directory / filename
@@ -470,7 +470,7 @@ async def prepare(
                                 f"compatibility-validation-{entry['job_id']}",
                             )
                         if result.returncode:
-                            raise MarketForgeError(
+                            raise FinThesisError(
                                 f"Engine validation failed for {prepared}: {result.stdout}"
                             )
                         entry["validation_output"] = result.stdout
@@ -481,11 +481,11 @@ async def prepare(
                     if plan_path.is_file():
                         plan = read_object(plan_path)
                         if plan.get("schema_version") != 1:
-                            raise MarketForgeError(f"Unsupported validation plan: {plan_path}")
+                            raise FinThesisError(f"Unsupported validation plan: {plan_path}")
                         entry["planned_routes"] = plan["streams"]
                     entry["engine_validation"] = "passed"
                     entry["reference_resolution"]["validation"] = "passed"
-                except (MarketForgeError, OSError, subprocess.TimeoutExpired) as error:
+                except (FinThesisError, OSError, subprocess.TimeoutExpired) as error:
                     entry["engine_validation"] = "failed"
                     entry["reference_resolution"]["validation"] = "failed"
                     compatibility.append(str(error))
@@ -524,7 +524,7 @@ async def prepare(
         if not embedded:
             raise
         report.update(status="interrupted")
-    except (MarketForgeError, OSError, ValueError, KeyError, TypeError) as error:
+    except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
         report["blockers"].append(str(error))
         return finish_report(report, directory, dry_run)
     return finish_report(report, directory, dry_run)
@@ -534,13 +534,13 @@ def retained_collection(source: Path) -> tuple[Path, dict[str, Any], dict[str, A
     collection = source if source.name == "convert.json" else source.with_name("convert.json")
     report_path = collection.with_name("prepare-report.json")
     if any(path.resolve() != path for path in (collection, report_path)):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Retained conversion collection and report must use their original paths."
         )
     report = read_object(report_path)
     data = collection.read_bytes()
     if report.get("artifacts", {}).get("collection") != file_pin(collection, data):
-        raise MarketForgeError("Retained conversion collection or report fingerprint changed.")
+        raise FinThesisError("Retained conversion collection or report fingerprint changed.")
     document = read_object(collection)
     if (
         set(document) - {"registry_id"}
@@ -560,7 +560,7 @@ def retained_collection(source: Path) -> tuple[Path, dict[str, Any], dict[str, A
         or not isinstance(document.get("jobs"), list)
         or not document["jobs"]
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Expected a retained Forge conversion collection or its exact per-job document."
         )
     return collection, document, report
@@ -572,7 +572,7 @@ def collection_publication_source(document: dict[str, Any]) -> PublicationSource
     if not bound:
         return None
     if len(sources) != 1:
-        raise MarketForgeError("A publication-bound collection must have exactly one source.")
+        raise FinThesisError("A publication-bound collection must have exactly one source.")
     return PublicationSource.model_validate(bound[0])
 
 
@@ -592,7 +592,7 @@ def validate_reference(paths: ProjectPaths, source: Path) -> dict[str, Any]:
             if source == collection or entry["path"] == str(source)
         ]
         if not entries:
-            raise MarketForgeError("Per-job document is absent from the retained collection.")
+            raise FinThesisError("Per-job document is absent from the retained collection.")
         jobs = [
             read_pin(entry, collection.parent, expected=f"job-{entry['job_id']}.json")[0]
             for entry in entries

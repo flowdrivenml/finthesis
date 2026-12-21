@@ -280,19 +280,19 @@ A new variant must not automatically inherit successful verification evidence fr
 
 Illustrative commands:
 
-    mf workshop new connectivity/websocket/my-transport \
+    ft workshop new connectivity/websocket/my-transport \
         --template minimal
 
-    mf workshop new connectivity/websocket/my-transport \
+    ft workshop new connectivity/websocket/my-transport \
         --template standard \
         --runtime compio
 
-    mf workshop new connectivity/websocket/my-transport \
+    ft workshop new connectivity/websocket/my-transport \
         --template extended \
         --runtime tokio \
         --preview
 
-    mf workshop variant new market-state/order-book/dense bitmap \
+    ft workshop variant new market-state/order-book/dense bitmap \
         --template standard
 
 Interactive creation must distinguish mandatory facilities from optional facilities.

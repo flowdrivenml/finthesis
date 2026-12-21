@@ -208,6 +208,6 @@ def test_run_summary_keeps_processing_and_indexing_separate(
     output = capsys.readouterr()
     assert state.upper() in output.out
     assert "reconciliation required" in output.out
-    assert "mf runs reconcile --run-id" in output.out
+    assert "ft runs reconcile --run-id" in output.out
     assert (reference in output.out) is (state == "complete")
     assert not output.err

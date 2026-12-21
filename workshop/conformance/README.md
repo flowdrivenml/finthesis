@@ -1,6 +1,6 @@
 # Contract verification
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/conformance/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/conformance/README.md) for the original source links and commands.
 
 Use ordinary Rust tests and the implementation's construction adapter.
 The [shared cases](src/lib.rs) exercise SDK interfaces. Enable only
@@ -32,7 +32,7 @@ for one row establishes no result for another.
 | B05.1 | heartbeat | periodic_public_probes_match_exact_controls | Specification-derived requests and matched responses |
 | B05.2 | heartbeat | expiry_has_priority_and_is_terminal | Deterministic absolute clock and timeout priority |
 | B04.2, B04.3, B05.2 | Live composition | protocols / independent_deadlines_and_shared_frames | Bitget text controls, JSON and SBE observations, partial acceptance and independent expiry |
-| B04.2, B05.2 | WebSocket | marketforge-websocket / tests::acknowledgment_expiry_during_heartbeat_backpressure | Acknowledgment expires during a partial write on a bounded duplex stream |
+| B04.2, B05.2 | WebSocket | finthesis-websocket / tests::acknowledgment_expiry_during_heartbeat_backpressure | Acknowledgment expires during a partial write on a bounded duplex stream |
 | C01.1 | numerical.decode | conformance package cents / signed_fixed_cents | Synthetic hand-calculated cents for signed scale two. See [other numerical guarantees](../components/numerical/README.md). |
 | BAR.1, BAR.2 | spectra.trade_bars | declarations example registry / financial::cases::{close, order} | Exact two-tick OHLC, volume, delta, notional and closing time. Decreasing time preserves the open bar. |
 | PAPER.1 | execution.spot_paper | declarations example registry / financial::cases::{direct_fill, reprice_fill} | Same five local quotes. Direct spends 990 units. Reprice spends 1010 after cancellation. Both pay ten basis points. |
@@ -44,9 +44,9 @@ to obtain individual evidence scopes for the bound configurations.
 Run from the root after installing locked dependencies.
 
 ```sh
-cargo test --locked -p marketforge-sdk --test composition
-cargo test --locked -p marketforge-conformance -p marketforge-numerical -p marketforge-websocket -p marketforge-http --all-features
-cargo test --locked -p marketforge-exchanges -p marketforge-heartbeat -p marketforge-subscription -p marketforge-live --all-features
+cargo test --locked -p finthesis-sdk --test composition
+cargo test --locked -p finthesis-conformance -p finthesis-numerical -p finthesis-websocket -p finthesis-http --all-features
+cargo test --locked -p finthesis-exchanges -p finthesis-heartbeat -p finthesis-subscription -p finthesis-live --all-features
 ```
 
 Compiler diagnostics depend on the toolchain. Inspect the error and the
@@ -56,12 +56,12 @@ authentic captures. These cases cannot establish native support.
 
 ## Simulated account boundaries
 
-Run `cargo test --locked -p marketforge-conformance --features http --test execution`.
+Run `cargo test --locked -p finthesis-conformance --features http --test execution`.
 The [development cases](tests/execution.rs) exercise G01 session fencing and G02.3 account isolation with a scripted [wallet delta](https://bybit-exchange.github.io/docs/v5/websocket/private/wallet). A loopback GET demonstrates uncertain transmission. A separate scripted acknowledgment and [execution](https://bybit-exchange.github.io/docs/v5/websocket/private/execution) establish distinct request and fill facts. No credential lookup, order operation or native verification occurs.
 
 ## Synthetic perpetual admission
 
-Run `cargo test --locked -p marketforge-conformance --test g08_admission`
+Run `cargo test --locked -p finthesis-conformance --test g08_admission`
 and repeat with `--release`. The [test](tests/g08_admission.rs) reads the
 [pinned SYN fixture](../../.agents/tasks/13-hyperliquid-testnet-integration/fixture.json).
 It exercises the existing decimal and fixed-tick decoders. The test-local
@@ -102,8 +102,8 @@ remain ordinary tests until explicitly recorded with their own scopes.
 ## Book cases
 
 Enable the development-only `books` feature. Run
-`cargo test --locked -p marketforge-conformance --features books --test books`
-and `cargo test --locked -p marketforge-sdk --test depth`. The latter checks
+`cargo test --locked -p finthesis-conformance --features books --test books`
+and `cargo test --locked -p finthesis-sdk --test depth`. The latter checks
 narrow access and rejects unsupported capabilities and overlapping borrows.
 
 | Revision 1 cases | Requirement and independent expectation |
