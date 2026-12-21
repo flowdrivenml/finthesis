@@ -1,4 +1,4 @@
-"""Read-only settings and exact, single-use local maintenance reviews."""
+"""Reviewed configuration and exact, single-use local maintenance reviews."""
 
 import asyncio
 import shutil
@@ -13,8 +13,6 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.historical.engine import managed
-from forge.historical.engine.pipeline_runtime import PipelineConfiguration
-from forge.historical.engine.runtime_config import RuntimeConfiguration, parse_document
 from forge.shared.database.backup import backup
 from forge.shared.database.connection import (
     database_connection,
@@ -29,67 +27,10 @@ from forge.startup.context import ApplicationContext
 from forge.storage import browsing, cleanup, cleanup_plans
 from forge.storage.models import StorageFilters
 from forge.storage.service import maintain
+from forge.studio import configuration
 from forge.studio.doctor import checks
 
 type Operation = Literal["verify", "reconcile", "prune", "delete", "backup"]
-type Section = Literal["application", "normalize", "merge", "convert", "pipeline"]
-
-
-class Setting(BaseModel):
-    field: str
-    value: str
-    source: str
-
-
-def settings(ctx: ApplicationContext, section: Section) -> list[Setting]:
-    if section == "application":
-        app = ctx.settings
-        sources = ctx.configuration_report()["setting_sources"]
-        # Never return a user-defined path, editor command or arbitrary TOML.
-        values = {
-            "version": app.version,
-            "presentation.mode": app.presentation.mode,
-            "presentation.color": app.presentation.color,
-            "presentation.editor": "Configured" if app.presentation.editor else "Automatic",
-            "storage.data_root": "Workspace data"
-            if app.storage.data_root == "data"
-            else "Custom location",
-            **{"http." + name: value for name, value in app.http.model_dump().items()},
-        }
-        return [
-            Setting(
-                field=name,
-                value=str(value),
-                source="Application TOML" if sources[name] else "Default",
-            )
-            for name, value in values.items()
-        ]
-    if section == "pipeline":
-        pipeline = PipelineConfiguration(ctx.paths)
-        fields = pipeline.fields(pipeline.snapshot())
-    else:
-        config = RuntimeConfiguration(ctx.paths, section)
-        data = config.snapshot().data
-        document = parse_document(data)
-        effective = config.validate(data)
-        fields = [
-            config.describe(field, document, effective) for field in config.schema()["fields"]
-        ]
-    result: list[Setting] = []
-    for field in fields:
-        key = str(field["path"])
-        value = field["effective"]
-        if key.endswith("scratch_path"):
-            value = "Configured location"
-        source = (
-            f"{section}.toml"
-            if field["configured_path"]
-            else ("Inherited" if section == "pipeline" else "Engine default")
-        )
-        result.append(
-            Setting(field=key, value=str(value) if value is not None else "Unset", source=source)
-        )
-    return result
 
 
 class ArchivePage(BaseModel):
@@ -263,15 +204,7 @@ def router(context: ApplicationContext) -> APIRouter:
     reviews: OrderedDict[str, Pending] = OrderedDict()
     lock = Lock()
 
-    @api.get("/configuration")
-    def configuration(section: Section = "application") -> list[Setting]:
-        try:
-            return settings(context, section)
-        except (FinThesisError, OSError, ValueError) as error:
-            raise HTTPException(
-                409,
-                "Cannot validate these settings. Check the managed Engine and its runtime TOML.",
-            ) from error
+    api.include_router(configuration.router(context))
 
     @api.get("/diagnostics")
     def diagnostics() -> dict[str, str]:
