@@ -1,3 +1,3 @@
 # Workflow Explorer
 
-Follow historical trades and Level 2 updates from exchange archives or local recordings to Parquet, Polars and marimo.
+Follow trades and order book updates from exchange archives to Parquet, then test the checks behind each stage.

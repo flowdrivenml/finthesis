@@ -5,6 +5,7 @@ import { sharing } from "@/lib/metadata";
 import Tools from "@/components/tools";
 import Explorer from "@/components/explorer/explorer";
 import "./explorer.css";
+import "./integrity.css";
 
 const entry = pages.find((page) => page.slug === "workflows/explorer")!;
 export const metadata = sharing(entry.title, entry.description, entry.slug);
@@ -28,10 +29,10 @@ export default function WorkflowExplorer() {
         </header>
         <div className="we-intro">
           <div className="we-label">
-            Research workflows　/　Interactive guide
+            Workflow Explorer　/　Interactive guide
           </div>
           <h1 id="workflow-explorer">
-            One research environment. <em>Many workflows.</em>
+            Follow the data. <em>Inspect the evidence.</em>
           </h1>
           <p>{entry.description}</p>
         </div>

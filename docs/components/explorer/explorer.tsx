@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { Integrity, Shield, areas, fragment, type Area } from "./integrity";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Mark } from "../diagrams/mark";
 import { Inputs } from "./inputs";
@@ -23,17 +24,46 @@ import {
 const nodes = {
   normalized: [
     "normalization",
-    "Map source events to a canonical schema.",
-    "Per-stream files",
+    "Decode trades and rebuild book state.",
+    "Canonical Parquet",
+    "Gaps and duplicates",
+    "Timestamps and units",
+    "Integrity policies",
   ],
-  merged: ["merge", "Order compatible streams together.", "Merged publication"],
+  merged: [
+    "merge",
+    "Order events without breaking dependencies.",
+    "Merged timeline",
+    "Input compatibility",
+    "Causal ordering",
+    "Replay order",
+  ],
   converted: [
     "conversion",
-    "Add valuations in a common quote currency.",
+    "Add quote values using eligible trades.",
     "Indexed output",
+    "Reference age",
+    "Source preservation",
+    "Valuation checks",
   ],
-  research: ["research", "Explore selected data with Python and Polars.", ""],
+  research: [
+    "research",
+    "Trace events back to their inputs.",
+    "",
+    "File fingerprints",
+    "Stream provenance",
+    "Trace a row",
+  ],
 } as const;
+
+const suggestions: Record<string, Area> = {
+  "Acquire only": "inputs",
+  "Cross-exchange": "merged",
+  "Quote conversion": "converted",
+  "Your recordings": "inputs",
+  "Reuse files": "merged",
+  "Open a dataset": "research",
+};
 
 export default function Explorer() {
   const initial = "Multi-instrument";
@@ -42,9 +72,40 @@ export default function Explorer() {
   const [selected, select] = useState<Output>();
   const [editor, setEditor] = useState<Editor>("marimo");
   const [focus, inspect] = useState<Focus>();
+  const [area, activate] = useState<Area>("normalized");
+  const [revision, reset] = useState(0);
+  function openArea(id: Area, scroll = true) {
+    activate(id);
+    inspect(undefined);
+    if (scroll)
+      requestAnimationFrame(() => {
+        document.getElementById(fragment(id))?.focus({ preventScroll: true });
+        document.getElementById("integrity")?.scrollIntoView({
+          block: "start",
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+            .matches
+            ? "instant"
+            : "smooth",
+        });
+      });
+  }
+  useEffect(() => {
+    function follow() {
+      const target = areas.find((a) => location.hash === "#" + fragment(a));
+      if (target) openArea(target);
+    }
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
   const trigger = useRef<HTMLButtonElement | null>(null);
   function showDetails(id: Focus, button: HTMLButtonElement) {
     trigger.current = button;
+    activate(
+      id === "inputs" && !["exchange", "local"].includes(workflow.source)
+        ? "publication"
+        : id,
+    );
     inspect(focus === id ? undefined : id);
   }
   const { source, enabled, inputs, target } = workflow;
@@ -60,6 +121,8 @@ export default function Explorer() {
   function choose(name: string) {
     setWorkflow(scenarios[name]);
     setPreset(name);
+    activate(suggestions[name] ?? "normalized");
+    reset((old) => old + 1);
     select(undefined);
     inspect(undefined);
   }
@@ -84,6 +147,7 @@ export default function Explorer() {
             " · Requires eligible reference trades and Linux",
   };
   const locked = plan.initial === "raw" ? -1 : stages.indexOf(plan.initial);
+  const acquisition = source === "exchange" || source === "local";
   return (
     <>
       <nav className="we-presets" aria-label="Example scenarios">
@@ -105,6 +169,11 @@ export default function Explorer() {
               value={source}
               onChange={(e) => {
                 change(startWith(e.target.value as Source, workflow));
+                activate(
+                  ["exchange", "local"].includes(e.target.value)
+                    ? "inputs"
+                    : "publication",
+                );
                 inspect(undefined);
               }}
             >
@@ -153,12 +222,26 @@ export default function Explorer() {
             count={plan.count}
             expanded={focus === "inputs"}
             inspect={(button) => showDetails("inputs", button)}
-          />
+          >
+            <button
+              className="we-jump"
+              aria-controls="integrity"
+              onClick={() => openArea(acquisition ? "inputs" : "publication")}
+            >
+              {source === "exchange"
+                ? "Archive integrity"
+                : source === "local"
+                  ? "Source identity"
+                  : "Input evidence"}{" "}
+              <span aria-hidden="true">↘</span>
+            </button>
+          </Inputs>
           {([...stages, "research"] as const).map((id, i) => {
             const research = id === "research";
             const active = research ? output !== "raw" : enabled.includes(id);
             const issue = research ? undefined : plan.errors[id];
-            const [icon, description, result] = nodes[id];
+            const [icon, description, result, first, second, action] =
+              nodes[id];
             let status = "Skipped";
             if (research) status = active ? "View" : "Storage";
             else if (issue) status = "Needs input";
@@ -170,12 +253,14 @@ export default function Explorer() {
                 className="we-node"
                 data-stage={id}
                 data-port={id}
+                data-selected={area === id}
                 data-state={issue ? "blocked" : active ? "active" : "off"}
               >
                 <button
                   className="we-inspect"
                   aria-label={operations[id] + " details · " + status}
                   aria-expanded={focus === id}
+                  aria-controls="integrity"
                   onClick={(event) => showDetails(id, event.currentTarget)}
                 >
                   <span className="we-spread">
@@ -186,23 +271,48 @@ export default function Explorer() {
                   </span>
                   <strong>{operations[id]}</strong>
                   <span className="we-description">{description}</span>
-                  {active && !issue && (
-                    <span className="we-status">
-                      {research ? editor : result}
+                  <span className="we-cues">
+                    <span>
+                      <Shield />
+                      {first}
                     </span>
-                  )}
+                    <span>
+                      <Shield />
+                      {second}
+                    </span>
+                  </span>
                 </button>
-                {id === "converted" && active && (
-                  <select
-                    aria-label="Target currency"
-                    value={target}
-                    onChange={(e) => change({ target: e.target.value })}
-                  >
-                    {["USDT", "USDC", "USD", "BTC", "ETH"].map((q) => (
-                      <option key={q}>{q}</option>
-                    ))}
-                  </select>
-                )}
+                <div className="we-status">
+                  {id === "converted" && active
+                    ? "Target"
+                    : research
+                      ? active
+                        ? editor
+                        : "Raw inputs only"
+                      : issue
+                        ? "Blocked"
+                        : status === "Skipped"
+                          ? "No output"
+                          : result}
+                  {id === "converted" && active && (
+                    <select
+                      aria-label="Target currency"
+                      value={target}
+                      onChange={(e) => change({ target: e.target.value })}
+                    >
+                      {["USDT", "USDC", "USD", "BTC", "ETH"].map((q) => (
+                        <option key={q}>{q}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <button
+                  className="we-jump"
+                  onClick={() => openArea(id)}
+                  aria-controls="integrity"
+                >
+                  {action} <span aria-hidden="true">↘</span>
+                </button>
               </section>
             );
           })}
@@ -217,6 +327,13 @@ export default function Explorer() {
             {summaries[plan.last]}
           </div>
           <small>SQLite · metadata　/　Parquet · events</small>
+          <button
+            className="we-jump"
+            aria-controls="integrity"
+            onClick={() => openArea("publication")}
+          >
+            Check publication ↘
+          </button>
           {Object.keys(plan.errors).length > 0 && (
             <div className="we-errors">
               {stages.map(
@@ -231,6 +348,8 @@ export default function Explorer() {
             </div>
           )}
         </div>
+      </section>
+      <Integrity key={revision} area={area} choose={openArea}>
         {focus && (
           <Context
             focus={focus}
@@ -241,6 +360,8 @@ export default function Explorer() {
             }}
           />
         )}
+      </Integrity>
+      <section className="we-box" aria-label="Retained data and configuration">
         <Retained
           workflow={workflow}
           plan={plan}
@@ -249,7 +370,7 @@ export default function Explorer() {
           editor={editor}
           setEditor={setEditor}
         />
-        <Configuration workflow={workflow} plan={plan} />
+        <Configuration key={revision} workflow={workflow} plan={plan} />
       </section>
       <footer className="we-spread">
         <p>

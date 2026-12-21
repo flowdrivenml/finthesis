@@ -133,12 +133,14 @@ export function Inputs({
   inspect,
   count,
   expanded,
+  children,
 }: {
   workflow: Workflow;
   change: (inputs: Instrument[]) => void;
   inspect: (button: HTMLButtonElement) => void;
   count: number;
   expanded: boolean;
+  children: React.ReactNode;
 }) {
   const [edit, pick] = useState<number>();
   const { source, inputs } = workflow;
@@ -254,6 +256,7 @@ export function Inputs({
           ＋ Add instrument
         </button>
       )}
+      {children}
       {edit !== undefined && (
         <Picker
           index={edit}
