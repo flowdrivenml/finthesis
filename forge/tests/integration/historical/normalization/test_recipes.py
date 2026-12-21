@@ -319,7 +319,7 @@ async def test_family_assets_use_persisted_members_and_historical_specs(
     task = obj(tasks[0])
     scope = obj(task["scope"])
     assert scope["kind"] == "family" and scope["identifier"] == family
-    assert [member["archive_member"] for member in scope["members"]] == [
+    assert [obj(member)["archive_member"] for member in array(scope["members"])] == [
         "first-contract.csv",
         "second-contract.csv",
     ]
@@ -439,7 +439,7 @@ async def test_bitget_pair_preserves_provenance_and_uses_resolved_ranking(
     selected = obj(array(obj(array(report["requests"])[0])["selected_archives"])[0])
     assert selected["instrument_id"] == resolved_id
     identity = obj(selected["identity_resolution"])
-    assert identity["specification_evidence"]["kind"] == "historical_declaration"
+    assert obj(identity["specification_evidence"])["kind"] == "historical_declaration"
     assert {
         key: identity[key]
         for key in ("archive_identifier", "method", "resolved_symbol", "parsed_assets")

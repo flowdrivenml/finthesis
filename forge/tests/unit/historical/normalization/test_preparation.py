@@ -19,6 +19,7 @@ from forge.historical.normalization.mapping import resolve_archive
 from forge.markets.models import array, obj
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
 from forge.shared.errors import FinThesisError
+from forge.shared.identity import RunOperation
 from forge.shared.paths import ProjectPaths
 from forge.storage.dependencies import prepared_references
 
@@ -28,6 +29,12 @@ FORBIDDEN = {
     "archive_member",
     "source_compression",
 }
+
+
+def unindexed_execution(
+    paths: ProjectPaths, operation: RunOperation, action: str, reference: str
+) -> nullcontext[None]:
+    return nullcontext()
 
 
 @pytest.fixture(autouse=True)
@@ -368,7 +375,7 @@ archive_member="second.csv"
         "forge.historical.normalization.batch.registry_id",
         AsyncMock(return_value="registry-fixture"),
     )
-    monkeypatch.setattr("forge.cli.commands.normalization.cli_execution", lambda *_: nullcontext())
+    monkeypatch.setattr("forge.cli.commands.normalization.cli_execution", unindexed_execution)
     monkeypatch.setattr("forge.historical.normalization.batch.database_connection", connect)
 
     def dsn(root: Path) -> str:
@@ -471,7 +478,7 @@ end=2026-10-28T00:00:00Z
         "forge.historical.normalization.batch.registry_id",
         AsyncMock(return_value="registry-fixture"),
     )
-    monkeypatch.setattr("forge.cli.commands.normalization.cli_execution", lambda *_: nullcontext())
+    monkeypatch.setattr("forge.cli.commands.normalization.cli_execution", unindexed_execution)
     monkeypatch.setattr("forge.historical.normalization.batch.database_connection", connect)
     monkeypatch.setattr("forge.historical.normalization.batch.database_dsn", dsn)
     # Preparation reads persisted ranking evidence without refreshing it.
