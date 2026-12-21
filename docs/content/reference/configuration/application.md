@@ -1,6 +1,6 @@
 # Application settings
 
-Forge reads an explicit global `--config PATH` relative to the caller's directory, or the workspace's default `data/.config/forge/finthesis.toml`. Upgrades recognize the previous filename in the same directory. If both names are present, resolve the conflict before continuing. If the default is absent, Forge uses built-in settings. A legacy default without its migrated counterpart produces a migration diagnostic. An explicit missing path is an error. Select the workspace with `--project-root`, then `FINTHESIS_PROJECT_ROOT`, then discovery from the current directory. A workspace has `forge/pyproject.toml` and `engine/`. Storage path values are resolved from the workspace. The recipe libraries continue to live under its configuration directory.
+Forge reads an explicit global `--config PATH` relative to the caller's directory, or the workspace's default `data/.config/forge/finthesis.toml`. Upgrades recognize the previous filename in the same directory. If both names are present, resolve the conflict before continuing. If the default is absent, Forge uses built-in settings. A settings file left one directory higher under `data/.config/` can trigger a migration diagnostic if the managed file is absent. An explicit missing path is an error. Select the workspace with `--project-root`, then `FINTHESIS_PROJECT_ROOT`, then discovery from the current directory. Outside a checkout, managed launchers fall back to their installation root. A workspace has `forge/pyproject.toml` and `engine/`. Storage path values are resolved from the workspace. The recipe libraries continue to live under its configuration directory.
 
 ## Fields and defaults
 
@@ -17,6 +17,10 @@ All fields below are optional. Unknown keys and unintended type coercions are re
 | <a id="setting-http.max_concurrent"></a>`http.max_concurrent` | Integer 1–64 | `4` concurrent requests |
 | <a id="setting-http.timeout_seconds"></a>`http.timeout_seconds` | Finite positive number in seconds | `30.0` |
 | <a id="setting-http.max_attempts"></a>`http.max_attempts` | Integer 1–10 | `3` attempts |
+
+## Edit from Studio
+
+Open **Configuration → Application**. For the default managed application file you can review HTTP limits, terminal mode and color one field at a time. Review the current and proposed values, then apply. Restart Studio to pick up saved application changes. Custom files, storage paths and editor commands require the local editor or terminal workspace.
 
 ## Edit from the TUI
 

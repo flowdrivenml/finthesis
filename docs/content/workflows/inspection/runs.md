@@ -78,6 +78,8 @@ The attempt records an interruption. This evidence alone cannot tell you which s
 
 ### Inspect errors in the workspace
 
+In [Studio](../studio.md), open **Runs** and choose the matching run. Compare **Report** with **Diagnostics** and **Logs**. Increase **Record limit** to see up to 500 records. These views use bounded reads. Continue in `ft tui` or inspect retained artifacts if the relevant evidence is missing.
+
 In the Textual **Runs** workspace, open a run and select **Errors** beside
 **Open JSON** above the inspection sections, or press **F4**. Press **Esc**
 to return to the section you were viewing. The Errors button shows a count

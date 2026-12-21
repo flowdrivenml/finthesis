@@ -37,3 +37,25 @@ test("workspace screenshots open and zoom from the keyboard", async ({
   await expect(dialog).toHaveCount(0);
   await expect(preview).toBeFocused();
 });
+
+test("Studio and managed editor captures load from the exported site", async ({
+  page,
+}) => {
+  for (const [path, names] of [
+    ["workflows/studio/", ["studio-dataset", "studio-review"]],
+    ["research/marimo/", ["marimo-preview", "marimo-events"]],
+    ["research/notebooks/", ["lab-stream"]],
+  ] as const) {
+    await page.goto(path);
+    for (const name of names) {
+      const file = "/finthesis/assets/screens/" + name + ".webp";
+      const link = page.locator(`a[href="${file}"]`);
+      await link.scrollIntoViewIfNeeded();
+      const image = link.getByRole("img");
+      await expect(image).toHaveAttribute("alt", /\S/);
+      await expect
+        .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBeGreaterThan(0);
+    }
+  }
+});

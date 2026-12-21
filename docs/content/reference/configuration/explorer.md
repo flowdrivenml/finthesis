@@ -1,6 +1,6 @@
 # Configuration Explorer
 
-Open **Configs** in the Forge TUI. Each tab opens its workspace configuration directly.
+For browser editing, see [Studio configuration](../../workflows/studio.md#inspect-local-settings-and-storage). Open **Configs** in the Forge TUI for full draft editing. Each tab opens its workspace configuration directly.
 
 | Tab | Configuration | Reference |
 | --- | --- | --- |

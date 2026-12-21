@@ -63,6 +63,8 @@ In Studio, open a project with **Open Lab** or [create a notebook from a selecte
 
 *After explicit execution, the setup cell reopened the synthetic trade stream. The next cell returned one instrument ID. The original [instrument namespace](../reference/data-formats/prepared-normalization.md#why-is-a-namespace-necessary) remains part of its identity.*
 
+For a reviewed selection, the built-in `exploration` template samples the first file member of up to eight groups. It displays up to five matching instrument IDs from the first 4,096 physical rows per sampled member. An empty sample can miss events later in the file. Use a [projected query](querying.md) to investigate.
+
 Try the editor in a scratch code cell.
 
 ```python

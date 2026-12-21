@@ -78,6 +78,8 @@ Lineage separates sources proven to contribute to the selected file from inputs 
 
 ## Verifying datasets
 
+For the browser workflow, see [Check a dataset in Studio](../../maintenance/publications.md#check-a-dataset-in-studio). Verify the intended file or converted inventory before considering any metadata changes.
+
 Check the selected primary file and shared manifest against their registered fingerprints.
 
 ```bash registry

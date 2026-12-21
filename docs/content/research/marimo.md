@@ -30,6 +30,14 @@ Open the `exploration` notebook created from the synthetic Binance stream in Stu
 
 Running a changed cell marks dependent cells stale under the managed lazy setting. Run a summary when you need the updated value. Its stale prerequisites can run too. Check the [marimo runtime settings](https://docs.marimo.io/guides/configuration/runtime_configuration/) before enabling automatic reactivity. Keep downloads, processing, expensive scans and registry writes outside reactive cells.
 
+## Compare event counts
+
+In the two-stream `exploration` notebook, run the sampling and analysis cells with both instruments and event kinds included. The synthetic window contains one depth update and two trades. Compare the counts with the table before narrowing the filter.
+
+![A marimo event count chart with one depth update and two trades in the synthetic sample](../assets/screens/marimo-events.webp)
+
+*The bars count rows. They tell us how often each event type appears in this sample. A volume comparison would also need quantities and their units.*
+
 ## Choose a template
 
 | Template | What to inspect |

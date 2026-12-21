@@ -37,8 +37,8 @@ disable color.
 | Option | Behavior |
 | --- | --- |
 | `-h`, `--help` | Show help for the parser at that position and exit. Running `ft` by itself prints root help. |
-| `--version` | Print the installed Forge package version and exit. |
-| `--project-root PATH` | Select a checkout containing `forge/pyproject.toml` and `engine/`. The default is `FINTHESIS_PROJECT_ROOT` if set, then the nearest enclosing checkout. |
+| `--version` | Print the installed FinThesis package version and exit. |
+| `--project-root PATH` | Select a checkout containing `forge/pyproject.toml` and `engine/`. Resolution checks `FINTHESIS_PROJECT_ROOT`, then the nearest enclosing checkout, then the checkout owning a managed launcher. |
 | `--config PATH` | Select an application TOML file relative to the caller's working directory. The workspace default is `data/.config/forge/finthesis.toml`. A missing workspace default uses built-in settings. An explicit missing file is an error. |
 | `--json` | Print the command result as JSON on stdout where supported. CLI-handled errors are JSON on stderr. Argparse usage errors retain standard usage text. |
 

@@ -15,6 +15,16 @@ Use this reference after [inspecting the run](../workflows/inspection/runs.md) o
 > [!WARNING]
 > Review the registry, affected IDs and file paths before applying a deletion plan. A testing registry can still refer to real files.
 
+## Check a dataset in Studio
+
+Open [Datasets](../workflows/studio.md#choose-a-publication), select a processed dataset and inspect **Integrity**. Use [Storage](../workflows/storage.md) for a raw archive.
+
+- For normalized or merged data, select **Primary file** and choose **Verify file**. This checks its SHA-256 and the shared manifest. Check other files separately.
+- For a conversion, **Verify converted output** checks every artifact in the indexed inventory. Reading large files can take time.
+- For stale file metadata, choose **Review summary refresh**. Check the registry, file and memberships before confirming. This rebuilds the SQLite summary from publication evidence. It cannot repair corrupt Parquet bytes.
+
+**Registration migration** has registry-wide scope. Preview the affected legacy entries in the selected registry before applying. FinThesis checks the reviewed evidence again before writing. If the inventory changed, inspect a fresh preview. The migration ignores inventory filters and commits each eligible registration separately. Review conflicts individually.
+
 ## Recover run index metadata
 
 Legacy indexing anchors older report directories to the selected registry. It checks the supported identity and operation, matching registry UUID and environment, and valid retained start and finish timing when available. Canonical Forge run directories are outside legacy indexing. A matching existing entry is reported as indexed. A managed retained running intent without conclusive liveness evidence is left for review.

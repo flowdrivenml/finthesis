@@ -2,6 +2,8 @@
 
 Storage is the catalogue of locally managed raw copies. Use it after [historical acquisition](acquisition/historical-data.md) to find raw files by instrument, check their state and assess nominal archive coverage. For canonical or merged Parquet, use [Datasets](inspection/datasets.md).
 
+In [Studio](studio.md#inspect-local-settings-and-storage), select **Storage** for verification, reconciliation and cleanup. The dataset explorer can show raw inventory separately from the normalized and merged publications. Verify the raw copy from Storage.
+
 ## Find a copy and check its coverage
 
 Choose the registry that managed the data and use a local archive ID returned by the list command.

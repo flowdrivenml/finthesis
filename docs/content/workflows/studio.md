@@ -75,7 +75,9 @@ For local inputs, [bind recordings](acquisition/external-data.md#bind-local-reco
 
 ## Inspect local settings and storage
 
-**Diagnostics** shows the environment and managed Engine status. In **Configuration**, compare the effective values with their sources before editing a runtime file in the [terminal workspace](forge-tui.md). A pipeline can inherit its operation settings.
+**Diagnostics** shows the environment and managed Engine status. In **Configuration**, compare an effective value with its source. Select an editable field, review the proposed change and apply it. Reset is available for eligible explicit settings and can restore an inherited pipeline value. If the file changed during review, refresh and check the new values before trying again.
+
+Studio allows selected HTTP and terminal presentation settings and a subset of numeric and enumerated Engine settings. Restart Studio to use new application settings. Saved Engine settings apply to subsequent operations. For paths, editor commands, processing semantics, integrity controls and changes across multiple fields, use the [terminal Configuration Explorer](../reference/configuration/explorer.md).
 
 Open **Storage** to inspect raw archives and their recorded sizes. Check the selected registry and exact local copy before confirming verification or reconciliation. Both can change recorded status. Pruning or deleting a copy removes local bytes. Review its identity and the proposed action before confirming. See [storage maintenance](storage.md) for cleanup plans and [testing backups](../maintenance/database.md) for the limits of a registry copy.
 
