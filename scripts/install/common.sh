@@ -12,12 +12,18 @@ need() { have "$1" || fail "Cannot find $1 on PATH. Install it or make it availa
 
 usage() {
     cat <<'HELP'
-Usage: ./install.sh [--dev | --minimal] [--dry-run] [--skip-market-init]
-  Default             Install Studio, JupyterLab, CLI and TUI.
-  --minimal           Install only CLI and TUI with the managed Engine.
-  --dev               Install the full profile and contributor tools and select the testing registry.
+Usage: ./install.sh [--dev | --minimal] [--dry-run] [--no-launch]
+                    [--skip-market-init | --init-markets] [--desktop | --remove-desktop]
+  Default             Set up local Studio, Python, marimo, JupyterLab, CLI and Engine.
+                      Open Studio on an interactive desktop. Defer provider collection.
+  --minimal           Install the CLI, core Python API and managed Engine only.
+  --dev               Add contributor tools and select the testing registry.
+  --no-launch         Finish without starting Studio.
+  --desktop           Add a Linux application menu entry for the selected registry.
+  --remove-desktop    Remove this installation's Linux application menu entry.
   --dry-run           Inspect executable availability and print the plan.
-  --skip-market-init  Finish local setup without provider collection or rankings.
+  --init-markets      Request full provider collection, enrichment and rankings.
+  --skip-market-init  Explicitly skip provider collection and rankings.
   --help              Show this help.
 HELP
 }
@@ -38,11 +44,15 @@ print_plan() {
         printf '  Plan: dev group, Rust formatting/lint components.\n'
     fi
     printf '  Plan: initialize, migrate and verify the %s SQLite registry in data/database.\n' "$environment"
-    if "$skip_market_init"; then
+    if "$init_markets"; then
+        printf '  Plan: initialize %s market metadata and rankings.\n' "$environment"
+    elif "$skip_market_init"; then
         printf '  Plan: skip market initialization.\n'
     else
-        printf '  Plan: initialize %s market metadata and rankings.\n' "$environment"
+        printf '  Plan: defer market synchronization.\n'
     fi
+    if [[ $desktop != none ]]; then printf '  Plan: %s.\n' "$desktop"; fi
+    if should_launch; then printf '  Plan: open Studio after installation.\n'; fi
     printf 'Dry run complete. No changes made.\n'
 }
 
@@ -142,16 +152,40 @@ install_forge() {
     if [[ $mode != minimal ]]; then
         groups+=(--group studio)
     fi
+    if [[ -f "$install_env/pyvenv.cfg" ]]; then
+        local pth
+        for pth in "$install_env"/lib/python*/site-packages/_finthesis.pth; do
+            if [[ -f $pth && ! -L $pth && $(cat "$pth") != "$root" ]]; then
+                printf '  Refreshing entry points after checkout relocation.\n'
+                # Older releases recorded their absolute path only in the
+                # editable install. Preserve that evidence before uv rewrites it.
+                local marker="$root/.install/launcher-root"
+                if [[ ! -e $marker && ! -L $marker ]]; then
+                    (set -o noclobber; printf '%s' "$(<"$pth")" > "$marker")
+                fi
+                groups+=(--reinstall)
+                break
+            fi
+        done
+    fi
     UV_PROJECT_ENVIRONMENT="$install_env" uv sync --project "$root/forge" --locked --python "$python" "${groups[@]}"
-    ft --version
+    if ! verify_forge; then
+        printf '  Repairing incomplete environment from the lockfile.\n'
+        UV_PROJECT_ENVIRONMENT="$install_env" uv sync --project "$root/forge" --locked --python "$python" "${groups[@]}" --reinstall
+        verify_forge
+    fi
+}
+
+verify_forge() {
+    ft --version || return 1
+    "$install_env/bin/finthesis" --version >/dev/null || return 1
     if [[ $mode != minimal ]]; then
-        "$install_env/bin/jupyter" lab --version
-        "$install_python" -I -c 'import fastapi, uvicorn, ipykernel, polars, pyarrow, optuna, pylsp, jupyter_lsp, jupyterlab_code_formatter'
-        "$install_python" -I -c 'import marimo, numpy, scipy, matplotlib, altair, plotly, duckdb'
-        "$install_env/bin/ruff" --version
+        "$install_env/bin/jupyter" lab --version || return 1
+        "$install_python" -I -c 'import fastapi, uvicorn, ipykernel, polars, pyarrow, optuna, pylsp, jupyter_lsp, jupyterlab_code_formatter, marimo, numpy, scipy, matplotlib, altair, plotly, duckdb' || return 1
+        "$install_env/bin/ruff" --version || return 1
     fi
     if [[ $mode == dev ]]; then
-        "$install_python" -I -c 'import pytest, pytest_asyncio'
+        "$install_python" -I -c 'import pytest, pytest_asyncio' || return 1
         "$install_env/bin/pyright" --version
     fi
 }
@@ -173,47 +207,44 @@ install_launchers() {
 }
 
 install_engines() {
-    local target
-    for target in normalize merge convert; do
-        if ft --json engine status | "$install_python" "$root/scripts/install/setup.py" engine "$target"; then
-            printf '  %s already installed and verified.\n' "$target"
-        else
-            ft engine build "$target" >/dev/null
-            ft --json engine status | "$install_python" "$root/scripts/install/setup.py" engine "$target" ||
-                fail "The installed $target failed verification. Inspect ft engine status and retry."
-            printf '  Built and verified %s.\n' "$target"
-        fi
-    done
+    "$install_python" -I "$root/scripts/install/builds.py" engine "$root"
 }
 
 market_init() {
-    local result rc=0 status
-    if "$install_python" "$root/scripts/install/setup.py" already-initialized "$root" "$environment" "$registry_identity"; then
-        printf '  Already complete for this registry.\n'
-        return
+    local rc=0
+    "$install_python" "$root/scripts/install/provision.py" initialize "$root" "$environment" "$ft_path" "$registry_identity" || rc=$?
+    if [[ $rc != 0 ]]; then
+        printf '  Market initialization failed or incomplete (exit %s). Local installation and migrations completed.\n' "$rc" >&2
+        print_next_steps >&2
+        if [[ $rc == 130 ]]; then exit 130; fi
+        exit 3
     fi
-    result=$("$install_python" "$root/scripts/install/provision.py" initialize "$root" "$environment" "$ft_path" "$registry_identity") || rc=$?
-    status=$(printf '%s' "$result" | "$install_python" "$root/scripts/install/setup.py" initialization)
-    case "$rc:$status" in
-        0:complete)
-            "$install_python" "$root/scripts/install/setup.py" record-initialization "$root" "$environment" "$registry_identity"
-            printf '  Complete.\n'
-            ;;
-        *)
-            printf '  %s (init exit %s). Local installation and migrations completed.\n' "$status" "$rc" >&2
-            print_next_steps >&2
-            if [[ $rc == 130 ]]; then exit 130; fi
-            exit 3 ;;
+    printf '  Market catalogue and rankings ready.\n'
+}
+
+should_launch() {
+    "$launch" && [[ $mode != minimal && -z ${CI-} && -z ${SSH_CONNECTION-} && -t 0 && -t 1 ]] || return 1
+    case "$(uname -s)" in
+        Linux) [[ -n ${DISPLAY-} || -n ${WAYLAND_DISPLAY-} ]] ;;
+        Darwin) [[ $(stat -f %u /dev/console) == "$EUID" ]] ;;
+        *) return 1 ;;
     esac
 }
 
 print_next_steps() {
-    if [[ $mode != minimal ]]; then
-        printf 'Open FinThesis Studio:\n  ft studio --%s\n' "$environment"
+    local resolved
+    resolved=$(PATH="${original_path:-$PATH}" type -P ft || :)
+    if [[ $resolved != "$HOME/.local/bin/ft" ]]; then
+        printf 'Use ~/.local/bin/ft directly or put it first on PATH in your shell:\n'
+        case "${SHELL-}" in
+            */fish) printf '  fish_add_path --prepend "$HOME/.local/bin"\n' ;;
+            *) printf '  export PATH="$HOME/.local/bin:$PATH"\n' ;;
+        esac
     fi
-    printf 'From the checkout:\n  ft --help\n  ft tui --%s\n  ft init --%s  (retry or run market initialization)\n' "$environment" "$environment"
-    printf 'CLI directory: %s/.local/bin\n' "$HOME"
-    printf 'If it is missing from your PATH, add that directory or invoke the executable there directly.\n'
+    if [[ $mode != minimal ]]; then
+        printf 'Open Studio: ft studio --%s\n' "$environment"
+    fi
+    printf 'CLI: ft --help\nFull market synchronization: ft init --%s\n' "$environment"
     if [[ $mode == dev ]]; then
         printf 'Development tools: %s/bin\nDocumentation setup: %s/docs/README.md\n' "$install_env" "$root"
     fi

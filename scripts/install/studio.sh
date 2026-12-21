@@ -34,16 +34,26 @@ with open(sys.argv[1], "rb") as f:
 }
 
 build_studio() (
-    if ! have node || [[ $(node --version) != "v$studio_node_version" ]] || ! have npm; then
-        scratch=$(mktemp -d "$root/.install/node.XXXXXXXX")
-        trap 'rm -rf -- "$scratch"' EXIT
-        provision_node "$scratch"
-    fi
-    printf '  Building Studio with Node %s.\n' "$(node --version)"
-    for package in "$root/studio" "$root/studio/lab-theme"; do
+    local tools component fingerprint package
+    tools="$studio_node_version"
+    for component in studio lab-theme; do
+        fingerprint=$("$install_python" -I "$root/scripts/install/builds.py" "$component" "$root" "$tools")
+        if [[ $fingerprint == verified ]]; then
+            printf '  Reusing verified %s assets.\n' "$component"
+            continue
+        fi
+        if ! have node || [[ $(node --version) != "v$studio_node_version" ]] || ! have npm; then
+            scratch=$(mktemp -d "$root/.install/node.XXXXXXXX")
+            trap 'rm -rf -- "$scratch"' EXIT
+            provision_node "$scratch"
+        fi
+        printf '  Building %s with Node %s.\n' "$component" "$(node --version)"
+        package="$root/studio"
+        if [[ $component == lab-theme ]]; then package="$package/lab-theme"; fi
         cd "$package"
         npm ci --include=dev --no-audit --no-fund || fail "Could not install locked dependencies in $package."
         FINTHESIS_LAB_PREFIX="$install_env" npm run build || fail "Build failed in $package. Review the build output and rerun ./install.sh."
+        "$install_python" -I "$root/scripts/install/builds.py" "$component" "$root" "$tools" "$fingerprint"
     done
     [[ -s "$root/forge/studio/assets/index.html" ]] || fail "Studio build did not produce the application."
     [[ -s "$root/forge/studio/labextension/package.json" ]] || fail "Missing JupyterLab theme."

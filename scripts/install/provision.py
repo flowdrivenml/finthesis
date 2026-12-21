@@ -47,9 +47,7 @@ def registry_command(
         raise FinThesisError(
             "The selected database changed since installation verification."
         )
-    return subprocess.run(
-        [*command, "--json", "init", flag, "--silent"], check=False
-    ).returncode
+    return subprocess.run([*command, "init", flag], check=False).returncode
 
 
 def main() -> int:
