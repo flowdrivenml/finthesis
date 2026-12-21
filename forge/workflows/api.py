@@ -91,6 +91,11 @@ class Workflows:
         return cls(session)
 
     @property
+    def project_root(self) -> Path:
+        """Resolved checkout containing the managed configuration and examples."""
+        return self._session.paths.root
+
+    @property
     def testing(self) -> bool:
         return self._session.context.testing
 
