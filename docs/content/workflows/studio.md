@@ -63,6 +63,8 @@ print(rows.head(3))
 
 Compare the event time with your preview. The notebook refers to the reviewed inputs, so it still needs the original files and registry. See [reopen a reviewed selection](../research/reviewed-selection.md) to check the scope after a kernel restart and [JupyterLab tools](../research/notebooks.md#work-in-finthesis-research) for completion, formatting and debugging.
 
+When you use a custom Jupyter template in Studio, choose a Python notebook. Studio sets the FinThesis Research kernel in the new copy before review. The original template stays unchanged.
+
 ## Review a workflow
 
 **Run the Bybit example** on Overview opens the pipeline recipe. Check `bybit_quickstart` in **Workflows**. Use **Validate** first. Review the action, registry and recipe digest, then confirm. Planning and validation can finish without creating an indexed run. The optional conversion preview leaves the saved recipe unchanged.

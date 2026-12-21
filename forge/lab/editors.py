@@ -70,5 +70,5 @@ def notebook(
         return projects.notebook(paths, selector, name)
     reference = template or ("blank" if editor == "marimo" else "exploration")
     args = (paths, selector, name, reference, parameters or {})
-    plan = templates.generate(*args, editor=editor)
-    return templates.generate(*args, confirm=plan.preview, editor=editor).notebook
+    plan = templates.generate(*args, editor=editor, managed=True)
+    return templates.generate(*args, confirm=plan.preview, editor=editor, managed=True).notebook

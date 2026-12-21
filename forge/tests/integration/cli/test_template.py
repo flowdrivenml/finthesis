@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from forge.cli.main import main
-from forge.lab import projects
+from forge.lab import editors, projects
 from forge.lab.projects import templates
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -344,3 +344,25 @@ def test_plain_template_identity(paths: ProjectPaths, stem: str) -> None:
     with pytest.raises(FinThesisError, match="plain notebook template name"):
         templates.inventory(paths, project)
     assert file.read_bytes() == original
+
+
+def test_managed_template_uses_installed_kernel_without_altering_source(
+    paths: ProjectPaths,
+) -> None:
+    pytest.importorskip("nbformat")
+    source = example(paths)
+    doc = json.loads(source.read_text())
+    spec = doc["metadata"]["kernelspec"]
+    spec["name"] = "external-python"
+    source.write_text(json.dumps(doc))
+    custom = templates.create(paths, None, "foreign", source)
+    original = custom.read_bytes()
+    notebook = editors.notebook(paths, "trial", "new", "jupyter", "foreign")
+    assert json.loads(notebook.read_bytes())["metadata"]["kernelspec"] == projects.RESEARCH_KERNEL
+    assert custom.read_bytes() == original
+    spec["language"] = "julia"
+    source.write_text(json.dumps(doc))
+    templates.create(paths, None, "unsupported", source)
+    with pytest.raises(FinThesisError, match="Python template"):
+        editors.notebook(paths, "trial", "other", "jupyter", "unsupported")
+    assert not (notebook.parent / "other.ipynb").exists()

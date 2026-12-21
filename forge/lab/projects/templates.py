@@ -298,7 +298,7 @@ class Preview:
 
 
 def _jupyter(
-    item: Notebook, params: dict[str, templates.Scalar], selection: str | None
+    item: Notebook, params: dict[str, templates.Scalar], selection: str | None, *, managed: bool
 ) -> tuple[str, int]:
     doc = _prepared(item)
     cells = cast(list[dict[str, object]], doc["cells"])
@@ -320,11 +320,14 @@ def _jupyter(
                 "execution_count": None,
             },
         )
-    if selection is not None:
+    if managed or selection is not None:
         kernel = cast(dict[str, object], meta.get("kernelspec", {}))
-        if kernel.get("language") != "python":
-            raise FinThesisError("Expected a Python notebook with a free forge-data cell ID.")
+        language = cast(dict[str, object], meta.get("language_info", {}))
+        declared = [str(x).casefold() for x in (kernel.get("language"), language.get("name")) if x]
+        if not declared or any(name != "python" for name in declared):
+            raise FinThesisError("Managed notebooks require a Python template.")
         meta["kernelspec"] = RESEARCH_KERNEL
+    if selection is not None:
         display_import = ""
         if item.scope == "builtin":
             display_import = "from IPython.display import display\n\n"
@@ -380,6 +383,7 @@ def generate(
     *,
     selection: str | None = None,
     editor: Editor = "jupyter",
+    managed: bool = False,
 ) -> Preview:
     validate_name(name)
     project = resolve(paths, selector)
@@ -392,7 +396,7 @@ def generate(
         count = content.count("\n@app.cell")
         extension = ".py"
     else:
-        content, count = _jupyter(item, params, selection)
+        content, count = _jupyter(item, params, selection, managed=managed)
         extension = ".ipynb"
     check_size(content.encode())
     dest = project.directory / "notebooks" / (name + extension)
