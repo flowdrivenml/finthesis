@@ -4,6 +4,8 @@
 
 Find the [Bybit Quick Start](../../getting-started/quickstart.md) in Forge history, check which stages finished and follow the merged output to its Parquet files. For an interrupted run, start with the last recorded stage before you decide whether to resume.
 
+[Compare registration failure and interrupted registration](../explorer.md#inspect-publication) before choosing a recovery action.
+
 <a id="find-the-run-and-read-its-lifecycle"></a>
 
 ## Find a run

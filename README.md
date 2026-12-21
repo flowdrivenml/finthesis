@@ -11,9 +11,9 @@ FinThesis turns historical trades and Level 2 order book updates into reproducib
 
 [**Explore interactive workflows →**](https://flowdrivenml.github.io/finthesis/workflows/explorer/)
 
-Compare exchange archives, local recordings and existing datasets. See which streams you can query separately or combine in a single timeline.
+Follow trades and depth from source to publication. Test how FinThesis handles a missing update or stale reference, trace an event to its source rows and inspect the evidence needed to reproduce a result.
 
-[![Workflow Explorer showing five Bybit, Binance and OKX streams feeding a merged timeline for research in marimo](docs/content/assets/screens/workflow-explorer.webp)](https://flowdrivenml.github.io/finthesis/workflows/explorer/)
+[![Workflow Explorer showing five streams, a causal merge and the integrity checks for a missing book update](docs/content/assets/screens/workflow-explorer.webp)](https://flowdrivenml.github.io/finthesis/workflows/explorer/)
 
 <a name="getting-started"></a>
 

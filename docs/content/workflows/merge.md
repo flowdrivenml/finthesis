@@ -6,6 +6,8 @@ Merge builds one ordered timeline from registered normalized trade and order-boo
 
 See [three events in replay order](../concepts/ordering.md#chronological-and-causal-merge) for an example where a depth update must follow its initialization.
 
+[Try a causal replay](explorer.md#inspect-merge) and see what happens if a required depth file is missing.
+
 ## 1. Find normalized inputs
 
 Following the Quick Start? It already runs Merge in the default registry. Use the [parent pipeline report](inspection/runs.md#find-the-resulting-dataset) to locate its output.

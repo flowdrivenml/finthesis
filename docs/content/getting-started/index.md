@@ -2,6 +2,8 @@
 
 Try the [Workflow Explorer](../workflows/explorer.md) before installing FinThesis. Start with exchange archives, local recordings or an existing dataset and see which outputs you can open in Python.
 
+In the [archive example](../workflows/explorer.md#inspect-acquire), change the bytes without changing the file size. Compare the digest before deciding whether to reuse the copy.
+
 - [Installation](installation.md) sets up FinThesis locally. Choose when to synchronize a market catalogue.
 - [Quick Start](quickstart.md) runs a historical Bybit pipeline and inspects the resulting dataset.
 - [FinThesis Studio](../workflows/studio.md) takes you from a registered publication to a notebook in your browser.

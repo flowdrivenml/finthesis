@@ -2,6 +2,8 @@
 
 Use Python to discover historical outputs, inspect their provenance, and read the events needed for your research. The public entry point is `forge.datasets.MarketData`. It provides read-only access to normalized, merged, and converted Parquet data.
 
+[Trace a timeline observation](../workflows/explorer.md#inspect-research) from its merged file to the contributing normalized rows. Use [Python workflows](../python/index.md) to plan processing or reopen the result.
+
 For a guided first notebook, [select data in Studio](../workflows/studio.md). Studio recommends [marimo](marimo.md) for new notebooks. The CLI keeps [JupyterLab](notebooks.md) as its default for existing automation. For direct access from Python, start here.
 
 1. [Set up Python](getting-started.md) and preview the output of the historical Quick Start.

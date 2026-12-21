@@ -21,13 +21,13 @@ const stages = [
   [
     "normalization",
     "Normalize",
-    "Map source fields to a common trade or depth schema.",
+    "Check sequence gaps and map trades and depth to canonical events.",
     "workflows/normalization",
   ],
   [
     "merge",
     "Merge",
-    "Order events across streams and publish a Parquet dataset.",
+    "Preserve stream dependencies and trace each event to its inputs.",
     "workflows/merge",
   ],
   [

@@ -25,6 +25,8 @@ These hypothetical prices illustrate units. A rate multiplies an amount in the s
 
 Each eligible trade supplies a price for its bound reference stream. This relationship uses real configured trades at eligible times. USDC and USDT carry separate identities.
 
+[Move the reference trade in time](../workflows/explorer.md#inspect-convert) to test the five-second freshness boundary.
+
 ## How references become eligible
 
 Forge resolves configured trade stream IDs and pins the publication and instrument bindings. A combined input may supply its own selected trade references. Combined inputs can use a distinct trade-only merge for external references. Depth-only preparation requires a distinct trade-only external publication used by at least one non-identity route. Trade-only conversion uses internal references and rejects selected streams with no planned route. Combined can retain events without a route as unavailable. Internal combined trade identities take precedence over conflicting external identities. A depth stream for the same instrument supplies book observations. Trade references supply prices.

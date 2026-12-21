@@ -2,6 +2,8 @@
 
 Use Conversion to value historical trades and order-book changes in a target quote currency. The output keeps the original market observations and appends target values and valuation evidence. See [historical quote conversion](../concepts/conversion.md) for how the Engine computes those values.
 
+[Try the valuation checks](explorer.md#inspect-convert) with direct and two-leg routes, stale prices and identity conversion.
+
 ## Before you start
 
 > [!IMPORTANT]

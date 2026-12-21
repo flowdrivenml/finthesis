@@ -2,6 +2,8 @@
 
 Evidence answers specific questions about an input, interpretation, submission or output. The strongest conclusion depends on which fields were recorded and verified.
 
+[Inspect a publication](../workflows/explorer.md#inspect-publication) after a registry interruption or a checksum change. Then [trace an observation](../workflows/explorer.md#inspect-research) to its source rows.
+
 | Evidence | Question it can answer |
 | --- | --- |
 | Source key, revision and local content fingerprint | Which provider object and exact local bytes were selected? |

@@ -6,6 +6,8 @@ Normalization converts acquired or registered historical archives into canonical
 
 [Follow one CSV trade](../../concepts/normalization.md#read-one-trade) from its four source fields to a canonical observation.
 
+[Test a missing update and change the permitted loss](../explorer.md#inspect-normalize) without modifying your local policy.
+
 | Input or result | Role |
 | --- | --- |
 | Raw archive | Preserves the original bytes selected through acquisition or external registration. |

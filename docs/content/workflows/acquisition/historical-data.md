@@ -2,6 +2,8 @@
 
 Acquisition finds historical market-data archives and preserves the original provider bytes in managed raw storage. Once the files are available locally, normalization reads them and builds canonical datasets.
 
+[Check archive reuse](../explorer.md#inspect-acquire) when the size matches but the checksum differs.
+
 ```flow
 acquisition
 ```
