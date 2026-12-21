@@ -1,3 +1,4 @@
+import { RunMaintenance } from "./Administration";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, RefreshCw, Square, Workflow } from "lucide-react";
@@ -260,6 +261,7 @@ function Runs({ navigate }: Nav) {
         </label>
       )}
       {selected && <Monitor key={selected} id={selected} navigate={navigate} />}
+      <RunMaintenance />
       <section className="panel stack pad">
         <div>
           <h2>Registry history</h2>

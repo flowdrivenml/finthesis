@@ -261,7 +261,8 @@ def router(context: ApplicationContext) -> APIRouter:
                 return {"name": body.name}
         except (FinThesisError, ValueError, OSError) as exc:
             raise HTTPException(
-                409, "Check the selected files and template name. Existing templates are protected."
+                409,
+                "Choose standalone files without project-bound data cells and a new template name.",
             ) from exc
 
     @api.get("/research/bundles")

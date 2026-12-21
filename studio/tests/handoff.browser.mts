@@ -1,3 +1,5 @@
+import { verifyMarkets } from "./markets.mts";
+import { adminChecks } from "./admin.mts";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -94,6 +96,7 @@ test(
     await page.goto(
       await redirect(server, "Open once (valid for 2 minutes): "),
     );
+    await verifyMarkets(page);
     await select(page);
     const cli = (...args: string[]) =>
       python(["-m", "forge.cli.main", ...args]);
@@ -275,6 +278,32 @@ test(
     await page
       .getByRole("button", { name: "Open in marimo", exact: true })
       .waitFor();
+    await page.goto(new URL("/projects", page.url()).href);
+    await button(page, "New Jupyter notebook").click();
+    await page.getByLabel("Notebook name", { exact: true }).fill("plain");
+    await button(page, "Create notebook").click();
+    await page.getByText("Created notebooks/plain.ipynb").waitFor();
+    await page.getByText("Templates and local replay").click();
+    await page.getByLabel("Template scope").selectOption("bundle");
+    await page
+      .getByLabel("Project files, one per line")
+      .fill("notebooks/plain.ipynb");
+    await page.getByLabel("Template name", { exact: true }).fill("starter");
+    await button(page, "Save template").click();
+    await page.getByText("Saved starter").waitFor();
+    await page
+      .getByRole("combobox", { name: "Project template" })
+      .selectOption({ index: 1 });
+    await page.getByLabel("New project name").fill("CopiedProject");
+    await button(page, "Preview project").click();
+    await button(page, "Create reviewed project").click();
+    await page.getByRole("heading", { name: "CopiedProject" }).waitFor();
+    const notebookPath = join(
+      root,
+      "workspace/research/CopiedProject/notebooks/plain.ipynb",
+    );
+    assert.ok(JSON.parse(await readFile(notebookPath, "utf8")).cells.length);
+    await adminChecks(page);
     assert.deepEqual(errors, []);
     // Test CLI foreground launch without relying on cookies from Studio.
     for (const ext of ["py", "ipynb"]) {

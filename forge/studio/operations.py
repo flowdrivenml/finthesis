@@ -34,7 +34,7 @@ from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.redaction import sensitive_field
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
-from forge.studio import inventory, operation_runs
+from forge.studio import administration, inventory, operation_runs
 from forge.studio import operation_recipes as recipes
 
 _controllers: WeakSet[Controller] = WeakSet()
@@ -233,6 +233,7 @@ def router(context: ApplicationContext) -> APIRouter:
 
     owner = Controller(context, invoke=execute)
     routes.include_router(inventory.router(context, owner))
+    routes.include_router(administration.router(context, owner))
     _controllers.add(owner)
     reviews: dict[str, Review] = {}
 
