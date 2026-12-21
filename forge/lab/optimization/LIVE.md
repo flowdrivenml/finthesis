@@ -50,8 +50,14 @@ from forge.lab.optimization import live
 from workshop.benchmarking.composition.optimization import Archive
 
 study = live.Study(
-    study_id=UUID(study_uuid), revision=1, protocol="e08-depth-v1",
-    rate=1000, host=host, checkout=commit, node=node, affinity=allowed_cpus,
+    study_id=UUID(study_uuid),
+    revision=1,
+    protocol="e08-depth-v1",
+    rate=1000,
+    host=host,
+    checkout=commit,
+    node=node,
+    affinity=allowed_cpus,
 )
 archive = Archive(Path(archive_root))
 search = live.Campaign(attempt=UUID(search_uuid), manifest=search_sha256, receipt=search_receipt)
@@ -75,10 +81,16 @@ campaign at each step, including handwritten controls and unselected rates.
 The following example assumes the retained decision supports prefix.
 
 ```python
-holdout = live.Campaign(attempt=UUID(validation_uuid), manifest=validation_sha256, receipt=validation_receipt)
+holdout = live.Campaign(
+    attempt=UUID(validation_uuid), manifest=validation_sha256, receipt=validation_receipt
+)
 profile = live.validate(
-    study, option="prefix", search=search, selected_digest=selected_digest,
-    validation=holdout, audit=archive.audit,
+    study,
+    option="prefix",
+    search=search,
+    selected_digest=selected_digest,
+    validation=holdout,
+    audit=archive.audit,
 )
 pin = live.register(Path(profile_root), profile, audit=archive.audit)
 assert live.reopen(Path(profile_root), pin, audit=archive.audit) == profile

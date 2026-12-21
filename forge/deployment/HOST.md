@@ -26,18 +26,24 @@ from forge.deployment import host
 observed = host.Capabilities(
     node="fixture",
     kernel="6.8.0",
-    facts=facts.model_copy(update={
-        "online": (0, 1, 2, 3, 4),
-        "processors": {i: ("popcnt", "sse2") for i in range(5)},
-    }),
+    facts=facts.model_copy(
+        update={
+            "online": (0, 1, 2, 3, 4),
+            "processors": {i: ("popcnt", "sse2") for i in range(5)},
+        }
+    ),
     allowed=(1, 2, 3, 4),
     cores=((0,), (1, 3), (2, 4)),
     reserved=(1, 2, 3, 4),
     affinity_writable=True,
     reversible_nice=(0, 5),
     interface=host.Interface(
-        name="fixture0", driver="synthetic", dedicated=True,
-        writable=True, adaptive=False, fixed_rx_usecs=(0, 16),
+        name="fixture0",
+        driver="synthetic",
+        dedicated=True,
+        writable=True,
+        adaptive=False,
+        fixed_rx_usecs=(0, 16),
     ),
 )
 original = host.Settings(affinity=(1, 2, 3, 4), nice=0, rx_usecs=16)

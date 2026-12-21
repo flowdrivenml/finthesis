@@ -8,9 +8,9 @@ from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from docs.content.examples.notebooks.dataset_fixtures import START, build
 from textual.widgets import Input
 
-from docs.content.examples.notebooks.dataset_fixtures import START, build
 from forge.datasets import MarketData, workspace_inventory
 from forge.lab import handoff, projects
 from forge.shared.ownership import WorkspaceOwnership

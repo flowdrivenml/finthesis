@@ -9,8 +9,10 @@ Use a fresh study UUID for the following small objective. Set the workload, inpu
 ```python
 from forge.lab.optimization.sessions import open_study
 
+
 def objective(trial):
     return abs(trial.suggest_int("x", 0, 10) - 5)
+
 
 digest = study.digest
 with open_study(project, study) as session:
@@ -36,9 +38,14 @@ from uuid import UUID, uuid4
 from forge.lab.tracking import Metric, prepare, publish, registry
 
 run = uuid4()
-snapshot = publish(project, prepare(project, run, metrics={
-    "error": Metric(value=1, meaning="Synthetic absolute error", unit="ticks")
-}))
+snapshot = publish(
+    project,
+    prepare(
+        project,
+        run,
+        metrics={"error": Metric(value=1, meaning="Synthetic absolute error", unit="ticks")},
+    ),
+)
 digest = snapshot.manifest["sha256"]
 saved = await project.register_result(connection, run, digest=digest)
 page = await registry.results(connection, UUID(project.project.id))
