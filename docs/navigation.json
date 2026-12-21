@@ -61,7 +61,8 @@
     "research/partitions",
     "research/querying",
     "research/arrow-polars",
-    "research/python-api"
+    "research/python-api",
+    "research/replay"
   ],
   "Reference": [
     "reference",
@@ -155,7 +156,6 @@
   "Archive": [
     "workflows/offline-live",
     "workflows/rehearsal",
-    "research/replay",
     "development/archive-setup",
     "development/archive-testing",
     "development/archive-merge",

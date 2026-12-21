@@ -1,8 +1,9 @@
 # Replay a local financial workload
 
-Use the optional Rust engines to compute completed bars or simulate a
-spot order. Both accept one bounded JSON request, read no credentials and
-have no route to a venue. Run from a MarketForge checkout with a populated
+This experimental example runs two local fixtures retained under `engine/src/research/` after the project split. Spectra aggregates a supplied trade stream into bars. The paper fixture simulates a single spot order against supplied observations. The examples establish the behavior of these two workloads only. General strategy backtesting remains a [research goal](https://github.com/flowdrivenml/finthesis/blob/main/ROADMAP.md).
+
+Both accept one bounded JSON request, read no credentials and
+have no route to a venue. Run from a FinThesis checkout with a populated
 Cargo cache. Install each engine once outside your trial loop.
 
 ```bash
@@ -77,10 +78,10 @@ Narrow the interval if the input or output exceeds the capture limit.
 ## Inspect a simulated order
 
 ```bash
-mf --json research replay paper workshop/components/execution/examples/paper.json
+mf --json research replay paper engine/src/research/execution/examples/paper.json
 ```
 
-The example buys 10 units for 997 before fees, with a fee numerator of
+The [replay check](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/integration/cli/test_replay.py) verifies the result. The example buys 10 units for 997 before fees, with a fee numerator of
 9,970 in ten-thousandths and zero remaining reservation. Change the
 request's `mode` from `replay` to `paper` to drive the same decision code
 one observation at a time. Both modes use supplied events and simulated

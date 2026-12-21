@@ -9,3 +9,5 @@ Use Python to discover historical outputs, inspect their provenance, and read th
 5. [Reopen a reviewed selection](reviewed-selection.md) in a second kernel and compare registered trials.
 
 Use the [Python API reference](python-api.md) for supported arguments and return types. For operational dataset management and verification, see the [Forge dataset workflow](../workflows/inspection/datasets.md).
+
+For a bounded experiment with synthetic input, [replay the local research fixtures](replay.md). They run separately from dataset discovery and have no exchange connection.
