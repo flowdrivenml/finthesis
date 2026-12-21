@@ -24,6 +24,22 @@ Structural validity concerns document shape and constraints. Semantic validation
 
 Publication-level lineage records selected inputs. File-level contribution evidence is more specific when available. Read the lineage scope before concluding that a given source contributed to one physical file.
 
+## What Forge registers
+
+When the Engine commits a publication, it returns evidence for the submitted job. The registration response has its own version. It can evolve independently of the manifest format on disk.
+
+| Operation | Evidence from the Engine | What Forge persists |
+| --- | --- | --- |
+| Normalize | Source digests and sizes, resolved tasks, runtime, manifest and file summaries | Publication and primary file IDs with links to the matching local archives |
+| Merge | Input pins, ordered output inventory, contributing files and stream bounds | Publication and file IDs, selected inputs and exact file relationships |
+| Convert | Validated output inventory, fingerprints and conversion accounting | An indexed work reference, separate from a catalogue publication |
+
+**Fresh execution.** Forge binds the result to the original job, registry and input selection. It prepares the metadata before requesting the SQLite writer. A single transaction records the publication, files and relationships. Forge then saves the registration receipt. This path does not read the archive or Parquet payloads again in Python.
+
+**Reuse and recovery.** An old receipt establishes what happened at commit time. A fresh physical check uses the Engine. It can verify older supported publications and supply registration metadata without replaying the computation. Keep the original job, runtime, source archives, manifests and sidecars intact. Use [explicit dataset verification](../workflows/inspection/datasets.md#verifying-datasets) to check retained files.
+
+If a write is interrupted, [inspect the registration checkpoints](../workflows/inspection/runs.md#locate-a-registration-delay) before deciding whether to recover. The [registration benchmark](../development/registration-benchmark.md) measures the reads and transaction times for two publication sizes.
+
 ## Reproduce the result you need
 
 To reproduce an interpretation, retain the same source revisions, specifications, profiles, accepted policies and ordering choices. Physical packaging also depends on the runtime, format, partition planning and writer settings. Byte identity is an independently checkable property of the resulting artifacts. A recipe name alone carries none of that evidence. A changed executable fingerprint can affect reuse even if the documented behavior appears similar.

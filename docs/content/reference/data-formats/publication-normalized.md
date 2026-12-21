@@ -4,7 +4,7 @@ Canonical Arrow rows, manifest and auxiliary evidence emitted by historical norm
 
 A managed run records Engine execution, committed publication verification, and SQLite registration as separate outcomes. A publication has an Engine `dataset_id` and a shared manifest. Registration assigns a publication ID and a separate catalogue ID to each eligible primary Parquet file. Use the primary-file ID with [dataset inspection](../../workflows/inspection/datasets.md), including `ft datasets verify ID --testing`. Use the [logical run ID](../cli/runs.md) for execution history and the execution result for attempt-specific report and intent paths.
 
-Forge checks the committed job destination, manifest inventory, Parquet and auxiliary evidence, and applicable provenance hashes before registration. The registry links the publication and primary files to their source archives in the selected database. Keep the manifest, `processing-job.json`, `processing-runtime.json`, checksum companions, and auxiliary files with the publication. See [registration and recovery](../cli/normalize.md#registration-and-recovery) for the retained intent and original registry requirements.
+The Engine checks the manifest inventory, Parquet and auxiliary evidence and applicable provenance hashes. Forge matches the destination and submission to the prepared job. The registry links the publication and primary files to their source archives in the selected database. Keep the manifest, `processing-job.json`, `processing-runtime.json`, checksum companions, and auxiliary files with the publication. See [registration and recovery](../cli/normalize.md#registration-and-recovery) for the retained intent and original registry requirements.
 
 ## Physical Parquet Layout
 
@@ -2724,9 +2724,11 @@ A successfully committed publication and a registered dataset are related but di
 
 Rust commits the physical dataset and its manifest.
 
-### Forge verification
+<a id="forge-verification"></a>
 
-Forge verifies the applicable committed output.
+### Engine evidence
+
+The Engine returns the verified publication with its file summaries, inventory digests, raw fingerprints and source task associations. Forge checks the response version and submission identity. For an older commit, the managed Engine can regenerate the evidence from the original publication. See [registration evidence](../../concepts/evidence.md#what-forge-registers).
 
 <a id="postgresql-registration"></a>
 
@@ -2743,7 +2745,7 @@ Rust Execution
 Committed Publication
       |
       v
-Forge Verification
+Engine Evidence Received
       |
       v
 Database Registration
@@ -2802,7 +2804,7 @@ You may want to register the complete publication or a particular supported prim
 
 No.
 
-It verifies existing committed output and registers the applicable files.
+The Engine may read the original archive bytes to confirm their fingerprints during recovery. It does not repeat normalization. Forge registers the applicable files.
 
 ### Can I register incomplete staging output?
 

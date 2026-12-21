@@ -43,7 +43,7 @@ Forge requests October 27–29, 2026 UTC. The end boundary, midnight UTC on Octo
 
 1. **Acquire.** Forge reuses suitable catalogue information or requests missing information for Bybit’s linear market. It discovers and downloads the required archives or verifies matching local copies.
 2. **Normalize.** Forge checks the applicable specifications for the selected archives and their dependencies. The [evidence report](../development/metadata-resolution.md) distinguishes historical verification from inference based on catalogue observations. Without a published turnover ranking, preparation uses deterministic stream identity ordering.
-3. **Merge.** The Engine combines compatible streams in Parquet. Forge verifies the result and registers the publication and its primary files in SQLite. This recipe ends at Merge.
+3. **Merge.** The Engine combines compatible streams in Parquet. The Engine verifies the files. Forge registers the publication and its primary files in SQLite. This recipe ends at Merge.
 
 On success, save the **Run ID** and **Merge registry publication** from the summary.
 

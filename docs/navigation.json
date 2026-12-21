@@ -156,6 +156,7 @@
     "development/architecture",
     "development/forge",
     "development/metadata-resolution",
+    "development/registration-benchmark",
     "development/normalize",
     "development/merge",
     "development/convert",

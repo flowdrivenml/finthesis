@@ -14,7 +14,7 @@ export { Previews as Configuration } from "./previews";
 const descriptions = {
   normalized: [
     "Verified raw copies, format profiles and instrument specifications",
-    "Forge resolves the inputs and stream ranks. The Engine publishes canonical trade and depth files, which Forge verifies and registers.",
+    "Forge resolves the inputs and stream ranks. The Engine verifies and publishes canonical trade and depth files. Forge registers their identities.",
     "/workflows/normalization",
   ],
   merged: [

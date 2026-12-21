@@ -172,6 +172,17 @@ A new request can reuse an earlier verified output. These fields come from `stag
 
 Here, `disposition` explains why all three outcomes can be successful without a new Merge execution. The retained report points to registry publication `3` and primary files `5`, `6` and `7` in that fixture. Follow the IDs in your own report instead of assuming the newest publication belongs to the newest request.
 
+## Locate a registration delay
+
+Start with the execution report and the registration directory it names. A committed publication, a committed SQLite transaction and a saved receipt are three distinct events.
+
+- `registration-intent.json` records the proposed registration. An older interrupted report can say `not_started` even when this file exists.
+- `registration_phase` identifies the checkpoint. Current reports separate registry lookup, metadata preparation, SQLite writer acquisition, publication and file inserts, lineage, commit and receipt persistence. During a write, progress remains at the writer checkpoint until the transaction closes.
+- `registration_timings_ms` records elapsed milliseconds. The parent report can include the final receipt write once it returns. A suspended process or delayed worker can extend elapsed time. The timings alone cannot identify the cause.
+- `registration-result.json` records the outcome. If `transaction` is `uncertain` or the receipt is missing, keep the original registry and intent. Recovery checks existing publication and file identities before inserting missing records. A successful commit can survive a lost receipt.
+
+For conversion, check `indexing` and the output reference. The conversion job report records index and receipt durations separately from Engine processing.
+
 ## Recover incomplete operations
 
 | Last established fact | Next action |

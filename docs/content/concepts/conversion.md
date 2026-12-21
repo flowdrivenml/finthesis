@@ -54,15 +54,15 @@ Historical event valuation and [current-market ranking valuation](../reference/c
 
 ## Execution and reuse
 
-Forge resolves whole source and reference publications before handing standalone jobs to the managed Engine. A persisted preparation can run Rust input validation and record planned routes. Execution determines the valuation for each source event, then validates staged output and publishes it with an atomic no-replace commit on Linux. Forge verifies the committed output and associates it with a durable work reference. Registry-backed indexing records that reference separately from catalogue registration.
+Forge resolves whole source and reference publications before handing standalone jobs to the managed Engine. A persisted preparation can run Rust input validation and record planned routes. Execution determines the valuation for each source event, then validates staged output and publishes it with an atomic no-replace commit on Linux. Forge associates the verified output with a durable work reference. Registry-backed indexing records that reference separately from catalogue registration.
 
-Forge processes jobs in order and stops on a blocked, interrupted, or failed job. Later jobs appear as not attempted. A job may finish Engine execution and still fail Forge verification or indexing. Output validation verifies source preservation and layout-specific conversion constraints. A verified result can include unavailable valuations.
+Forge processes jobs in order and stops on a blocked, interrupted, or failed job. Later jobs appear as not attempted. A job may finish Engine execution and still fail evidence binding or indexing. Output validation verifies source preservation and layout-specific conversion constraints. A verified result can include unavailable valuations.
 
 | Disposition | Physical work |
 | --- | --- |
 | Newly executed | Forge claims the work, retains submission evidence, and invokes the converter. |
-| Reused | Forge verifies matching completed output and saves a receipt pointing to the canonical result. The Engine skips physical conversion. |
-| Recovered | Forge verifies a previously committed result against the original intent, pinned job and executable, then completes the original index entry. The requesting run can reuse that entry. |
+| Reused | The Engine verifies the existing output. Forge saves a receipt pointing to the canonical result. The Engine skips physical conversion. |
+| Recovered | Forge binds the original intent, job and executable. After Engine verification, Forge completes the original index entry. The requesting run can reuse that entry. |
 
 The work key includes the registry, executable checksum, and resolved job content, including input paths and fingerprints, reference selection, policy, embedded metadata, resources and Parquet settings. The generated job ID and output destination are excluded. Changing an effective job field or the binary can change the key. Forge also checks live input eligibility and verifies the retained output before reuse. A pathname alone establishes neither equivalence nor integrity.
 

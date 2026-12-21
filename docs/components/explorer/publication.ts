@@ -15,7 +15,7 @@ export const publication: Lesson = {
       tone: "success",
       title: "The merge is registered",
       explanation:
-        "Forge verified the committed output and recorded the publication and its primary files. Use the registry publication ID to inspect all streams or a file ID to inspect one part.",
+        "The Engine verified the files. Forge recorded the publication and its primary files. Use the registry publication ID to inspect all streams or a file ID to inspect one part.",
     },
     {
       label: "Registration failed",

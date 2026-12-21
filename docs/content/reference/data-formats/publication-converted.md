@@ -1,6 +1,6 @@
 # Converted publications
 
-Conversion writes staging beside the destination, uses `execution.json` for counts and `conversion-runtime.json` for effective settings and job evidence, and publishes a validated manifest and primary Parquet inventory. The Engine supports atomic no-replace publication on Linux. Staged publish requires the matching job and worker override. Forge verifies output and currently has no conversion registry registration step. [Conversion guide](../../workflows/conversion.md) · [Prepared job](prepared-conversion.md)
+Conversion writes staging beside the destination, uses `execution.json` for counts and `conversion-runtime.json` for effective settings and job evidence, and publishes a validated manifest and primary Parquet inventory. The Engine supports atomic no-replace publication on Linux. Staged publish requires the matching job and worker override. The Engine supplies output fingerprints and verification evidence. Forge indexes the output reference separately from catalogue registration. Retain the publication checksum companion when present. [Conversion guide](../../workflows/conversion.md) · [Prepared job](prepared-conversion.md)
 
 ## Manifest
 

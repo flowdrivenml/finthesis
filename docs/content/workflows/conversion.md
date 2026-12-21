@@ -89,7 +89,7 @@ ft datasets schema --output-ref OUTPUT_REF --part 1 --testing
 ft datasets verify --output-ref OUTPUT_REF --testing
 ```
 
-Copy the Forge run ID from Runs and the full indexed output reference from execution output or Datasets. The processed input has a registry publication ID. The converted result has a durable output reference and a manifest with its conversion job ID and physical inventory. Forge verifies and indexes conversion outputs without catalogue registration. For this identity case, expect identity valuations on selected BTCUSDT observations. Review status totals and the verified file inventory before consumption. See [converted outputs](../reference/data-formats/publication-converted.md), [Runs](inspection/runs.md), and [Datasets](inspection/datasets.md).
+Copy the Forge run ID from Runs and the full indexed output reference from execution output or Datasets. The processed input has a registry publication ID. The converted result has a durable output reference and a manifest with its conversion job ID and physical inventory. Forge indexes Engine-verified conversion outputs without catalogue registration. For this identity case, expect identity valuations on selected BTCUSDT observations. Review status totals and the verified file inventory before consumption. See [converted outputs](../reference/data-formats/publication-converted.md), [Runs](inspection/runs.md), and [Datasets](inspection/datasets.md).
 
 For blocked preparation, unavailable valuations, or interrupted execution, see [Conversion troubleshooting](../maintenance/conversion.md).
 

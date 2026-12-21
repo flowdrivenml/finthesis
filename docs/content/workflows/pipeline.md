@@ -83,7 +83,7 @@ resolution can write evidence in offline mode.
 Forge runs processing stages sequentially to preserve their configured engine
 budgets. Acquisition uses the usual HTTP concurrency and source rate limits.
 Preparation and validation are distinct phases. A processing stage completes
-only once Forge verifies and records its required outputs. Normalization and Merge register their publications. Conversion indexes a verified output reference. This can come from a new execution or [verified reuse](../reference/cli/merge.md#completed-work-reuse). Archive discovery, nominal archive intervals, verified
+only once Forge records the required Engine evidence. Normalization and Merge register their publications. Conversion indexes a verified output reference. This can come from a new execution or [verified reuse](../reference/cli/merge.md#completed-work-reuse). Archive discovery, nominal archive intervals, verified
 local files, and observed event extents describe different evidence.
 
 Acquisition passes its exact verified local archive IDs, paths, checksums, and

@@ -2,7 +2,7 @@
 
 # Merge normalized data
 
-Merge builds one ordered timeline from registered normalized trade and order-book files. Forge resolves the selection and prepares the job. The Rust Engine writes a committed Parquet publication, then Forge verifies it and registers its primary files. One publication can contain trades and L2 depth from several exchanges and instruments in the same instrument namespace. Rows retain their stream and normalized event provenance. Merge combines compatible inputs in timeline order. It rejects unsupported overlaps and does not provide general event deduplication.
+Merge builds one ordered timeline from registered normalized trade and order-book files. Forge resolves the selection and prepares the job. The Rust Engine verifies and commits the Parquet publication. Forge registers its primary files and lineage from the returned evidence. One publication can contain trades and L2 depth from several exchanges and instruments in the same instrument namespace. Rows retain their stream and normalized event provenance. Merge combines compatible inputs in timeline order. It rejects unsupported overlaps and does not provide general event deduplication.
 
 See [three events in replay order](../concepts/ordering.md#chronological-and-causal-merge) for an example where a depth update must follow its initialization.
 

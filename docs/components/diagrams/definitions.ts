@@ -175,14 +175,14 @@ export const diagrams = {
       ["RAW", "ENG", "Normalize inputs"],
       ["PUB", "ENG", "Merge or Convert inputs", "lineage"],
       ["ENG", "PUB", "Finalize output"],
-      ["PUB", "F", "Verify and register", "lineage"],
+      ["PUB", "F", "Verified evidence", "lineage"],
       ["PUB", "READ", "Scan files and manifests", "lineage"],
       ["DB", "READ", "Registry-backed inspection"],
     ],
   },
   forge: {
     caption:
-      "Forge prepares inputs, supervises the Engine and verifies committed output before registration.",
+      "The Engine verifies physical files. Forge binds the returned evidence to the selected registry.",
     view: "layers",
     groups: {
       Requests: ["Entry", "Forge"],
@@ -202,7 +202,7 @@ export const diagrams = {
       Preparation: ["configuration", "Preparation and evidence checks"],
       Engine: ["processing", "Managed Rust processes"],
       Publications: ["publication", "Publication files and manifests"],
-      Verification: ["verification", "Forge output verification"],
+      Verification: ["verification", "Engine verification evidence"],
       Readers: ["research", "Dataset and lab APIs"],
       Runs: ["evidence", "Run reports and retained inputs"],
     },
@@ -503,7 +503,7 @@ export const diagrams = {
       E: ["processing", "Engine validates and processes"],
       F: ["failure", "Result and diagnostics"],
       O: ["publication", "Committed publications"],
-      V: ["verification", "Forge verifies inventory"],
+      V: ["verification", "Engine inventory and lineage"],
       D: ["registry", "Registry publication and files"],
     },
     edges: [
@@ -535,7 +535,7 @@ export const diagrams = {
       E: ["merge", "Merge partition execution"],
       B: ["failure", "Retain generated job and report"],
       O: ["publication", "Committed merge"],
-      D: ["registry", "Forge verifies and registers"],
+      D: ["registry", "Forge registers file identities"],
     },
     edges: [
       ["R", "S", undefined, "dependency"],

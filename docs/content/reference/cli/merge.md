@@ -121,7 +121,7 @@ A recipe reference runs the full prepare, execute, verify, and register sequence
 
 Add `--tui` to `ft merge run` in an interactive terminal to see the [native execution monitor](engine.md#native-execution-monitor). Input checks, event processing and partition validation have different units. An existing verified publication may be reused without Engine execution. Omit the flag for JSON output.
 
-Engine commit is followed by Forge verification and registration. In ordinary runs Forge captures Engine stdout and stderr in the execution directory where available and prints the final Forge result on stdout. The result points to the retained intent, submission, Engine outcome and Forge execution report. For standalone Forge execution, look under the configured run root in `merge-execute-…/execution-result.json`. Engine diagnostics can include `engine-stderr.log`. An interruption can leave only partial evidence or a committed output. Check the output and retained state before retrying.
+After commit, Forge matches the verified Engine receipt to the submission and registers the files. In ordinary runs Forge captures Engine stdout and stderr in the execution directory where available and prints the final Forge result on stdout. The result points to the retained intent, submission, Engine outcome and Forge execution report. For standalone Forge execution, look under the configured run root in `merge-execute-…/execution-result.json`. Engine diagnostics can include `engine-stderr.log`. An interruption can leave only partial evidence or a committed output. Check the output and retained state before retrying.
 
 ## Completed-work reuse
 
