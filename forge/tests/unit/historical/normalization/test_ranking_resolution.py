@@ -100,17 +100,13 @@ async def test_missing_collects_once_builds_only_requested_policy(
     monkeypatch.setattr(workflow, "collect", collect)
     monkeypatch.setattr(workflow, "build", build)
     monkeypatch.setattr(workflow, "database_connection", connect)
-    monkeypatch.setattr(
-        workflow,
-        "show",
-        AsyncMock(
-            return_value={"snapshot": {"created_at": "2001-01-01", "partial_universe": True}}
-        ),
-    )
+    header = AsyncMock(return_value={"created_at": "2001-01-01", "partial_universe": True})
+    monkeypatch.setattr(workflow, "snapshot_header", header)
     selected = await ranking.ensure_ranking(
         c, "dsn", ROOT / "scripts/install/rankings", "turnover", HttpSettings(), dry_run=False
     )
     assert selected.details["decision"] == "created" and selected.snapshot == SNAPSHOT
+    header.assert_awaited_once_with(c, SNAPSHOT)
     assert builds == ["turnover"] and collect.await_count == 1
     assert collect.call_args.kwargs["metadata"] is False
 

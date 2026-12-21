@@ -207,14 +207,22 @@ class AsyncConnection[T]:
         self.target: str | None = None
         raw.create_function("maintenance_target", 0, lambda: self.target)
 
-    async def run[R](self, fn: Callable[..., R], *args: Any) -> R:
+    async def run[R](self, fn: Callable[..., R], *args: Any, interruptible: bool = True) -> R:
         async with self.lock:
             task = asyncio.create_task(asyncio.to_thread(fn, *args))
             try:
                 return await asyncio.shield(task)
             except asyncio.CancelledError:
-                self.raw.interrupt()
-                await asyncio.gather(task, return_exceptions=True)
+                # close() may have completed before its Future delivers the result.
+                # Interrupting an already closed handle masks the cancellation.
+                if interruptible:
+                    self.raw.interrupt()
+                drained = asyncio.gather(task, return_exceptions=True)
+                while not drained.done():
+                    try:
+                        await asyncio.shield(drained)
+                    except asyncio.CancelledError:
+                        continue
                 raise
 
     @property
@@ -290,4 +298,4 @@ async def open_registry_file(
     try:
         yield connection
     finally:
-        await connection.run(raw.close)
+        await connection.run(raw.close, interruptible=False)
