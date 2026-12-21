@@ -414,20 +414,24 @@ def test_merge_runtime_uses_real_engine(
     import subprocess
 
     from forge.historical.engine.runtime_config import RuntimeConfiguration
-    from forge.shared.errors import MarketForgeError
+    from forge.shared.errors import FinThesisError
 
     root = Path(__file__).resolve().parents[4]
-    binary = Path(os.environ.get("MF_MERGE_TEST_ENGINE", root / "target/debug/marketforge-merge"))
+    binary = Path(
+        os.environ.get("FINTHESIS_MERGE_TEST_ENGINE", root / "target/debug/finthesis-merge")
+    )
     if (
         not binary.is_file()
         or subprocess.run(
             [str(binary), "--runtime-schema"], capture_output=True, check=False
         ).returncode
     ):
-        pytest.skip("Build the merge Engine with --runtime-schema or set MF_MERGE_TEST_ENGINE.")
+        pytest.skip(
+            "Build the merge Engine with --runtime-schema or set FINTHESIS_MERGE_TEST_ENGINE."
+        )
     destination = workspace / ".bin"
     destination.mkdir()
-    executable = destination / "marketforge-merge"
+    executable = destination / "finthesis-merge"
     if shutil.which("strip"):
         stripped = subprocess.run(
             ["strip", "-o", str(executable), str(binary)], capture_output=True, check=False
@@ -484,7 +488,7 @@ partitions_per_worker = 2
     snapshot = runtime.snapshot()
     change = runtime.change_field(snapshot, "resources.workers", "3")
     config.write_bytes(snapshot.data + b"# concurrent writer\n")
-    with pytest.raises(MarketForgeError, match="changed"):
+    with pytest.raises(FinThesisError, match="changed"):
         runtime.apply(change)
     assert b"# concurrent writer" in config.read_bytes()
 

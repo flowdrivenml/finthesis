@@ -1,8 +1,8 @@
 # Public observations
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/observations/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/observations/README.md) for the original source links and commands.
 
-`marketforge-observations` consumes one application frame or REST body at a time. The caller retains the connection generation, channel cadence, instrument revision, request parameters (including statistics interval and page bounds), receive time and raw provenance. Construct `Route` from that binding. Only public non-option instruments are in scope. See the [fixture format](../../../fixtures/FORMAT.md) and [subscription classification](../../connectivity/subscription/README.md#classification).
+`finthesis-observations` consumes one application frame or REST body at a time. The caller retains the connection generation, channel cadence, instrument revision, request parameters (including statistics interval and page bounds), receive time and raw provenance. Construct `Route` from that binding. Only public non-option instruments are in scope. See the [fixture format](../../../fixtures/FORMAT.md) and [subscription classification](../../connectivity/subscription/README.md#classification).
 
 ## Composition
 
@@ -23,4 +23,4 @@
 
 REST `ticker-rest` binds to the B06 single-instrument 24h ticker request for each venue. `interest-rest` is Binance derivative open interest and `liquidations-rest` is a bounded Gate order history page, possibly empty. Percentage changes on Gate and Binance are converted to ratios. Funding tokens already represent fractions. SBE timestamps retain microseconds through `nanos()`. Delivery scope never implies historical continuity.
 
-Run `cargo test --locked -p marketforge-observations` and `cargo test --locked -p marketforge-live --features observations --test observations`. Offline shape tests alone establish no native availability. Consult the [Batch 06 fixture inventory](COVERAGE.md) for financial verification and gaps.
+Run `cargo test --locked -p finthesis-observations` and `cargo test --locked -p finthesis-live --features observations --test observations`. Offline shape tests alone establish no native availability. Consult the [Batch 06 fixture inventory](COVERAGE.md) for financial verification and gaps.

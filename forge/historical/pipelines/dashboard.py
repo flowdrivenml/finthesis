@@ -41,7 +41,7 @@ def render(run: PipelineSnapshot, width: int, height: int) -> RenderableType:
     def utc(value: datetime) -> str:
         return value.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%SZ")
 
-    header = Text("MarketForge / Pipeline", style=f"bold {palette.BLUE}")
+    header = Text("FinThesis / Pipeline", style=f"bold {palette.BLUE}")
     header.append(f"  {run.state.upper()}", style=COLORS.get(run.state, palette.FG))
     name = Text(f"{run.name} · {run.run_id} · {run.environment}", overflow="ellipsis", no_wrap=True)
     duration = elapsed(run.started_at, run.finished_at)

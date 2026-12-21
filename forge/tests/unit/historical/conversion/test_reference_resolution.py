@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from forge.historical.conversion import resolution
 from forge.historical.conversion.contract import Policy
 from forge.historical.conversion.selection import ReferenceOptions, ReferenceSelection
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -124,7 +124,7 @@ async def test_parallel_alternatives_require_ranking_only_for_primary(
     assert report["routes"]["USDC"]["preference_order"] is None
 
     primary = all_routes.model_copy(update={"path_policy": "primary"})
-    with pytest.raises(MarketForgeError, match="Ambiguous.*USDC"):
+    with pytest.raises(FinThesisError, match="Ambiguous.*USDC"):
         await resolution.resolve_references(
             paths, source, None, primary, ReferenceSelection(), [], {}
         )
@@ -153,7 +153,7 @@ async def test_missing_route_and_combined_internal_precedence(tmp_path: Path) ->
     )
     external = publication(pair, registry_publication_id=222, root="/merged/222")
     report: dict[str, Any] = {}
-    with pytest.raises(MarketForgeError, match="No eligible.*USDC.*ETHUSDC"):
+    with pytest.raises(FinThesisError, match="No eligible.*USDC.*ETHUSDC"):
         await resolution.resolve_references(
             paths,
             source,
@@ -166,7 +166,7 @@ async def test_missing_route_and_combined_internal_precedence(tmp_path: Path) ->
     assert "internal trade precedence" in report["candidates"][-1]["reason"]
     depth = publication(source["streams"][0], mode="depth")
     future = {**pair, "observed_interval_inclusive": {"start_ns": 1795305600000000001}}
-    with pytest.raises(MarketForgeError, match="No eligible automatic reference route"):
+    with pytest.raises(FinThesisError, match="No eligible automatic reference route"):
         await resolution.resolve_references(
             paths,
             depth,

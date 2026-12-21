@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any, cast
 
 from forge.historical.engine.process import ProcessControl
-from forge.shared.errors import MarketForgeError
+from forge.shared import compatibility
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths
 
@@ -41,25 +42,25 @@ class Target:
 TARGETS = {
     "normalize": Target(
         "normalize",
-        "marketforge-engine",
-        "marketforge-normalize",
-        "marketforge-normalize",
+        "finthesis-engine",
+        "finthesis-normalize",
+        "finthesis-normalize",
         ("historical", "monitor-tui"),
     ),
     "merge": Target(
         "merge",
-        "marketforge-engine",
-        "marketforge-merge",
-        "marketforge-merge",
+        "finthesis-engine",
+        "finthesis-merge",
+        "finthesis-merge",
         ("historical", "monitor-tui"),
         default=False,
         smoke_expected="--validate-job",
     ),
     "convert": Target(
         "convert",
-        "marketforge-engine",
-        "marketforge-convert",
-        "marketforge-convert",
+        "finthesis-engine",
+        "finthesis-convert",
+        "finthesis-convert",
         ("historical", "monitor-tui"),
         default=False,
         smoke_expected="--job",
@@ -71,21 +72,21 @@ TARGETS = {
 RESEARCH_TARGETS = {
     "spectra": Target(
         "spectra",
-        "marketforge-spectra",
-        "marketforge-spectra",
-        "marketforge-spectra",
+        "finthesis-spectra",
+        "finthesis-spectra",
+        "finthesis-spectra",
         (),
         default=False,
-        smoke_expected="marketforge-spectra",
+        smoke_expected="finthesis-spectra",
     ),
     "paper": Target(
         "paper",
-        "marketforge-execution",
-        "marketforge-paper",
-        "marketforge-paper",
+        "finthesis-execution",
+        "finthesis-paper",
+        "finthesis-paper",
         ("paper",),
         default=False,
-        smoke_expected="marketforge-paper",
+        smoke_expected="finthesis-paper",
     ),
 }
 
@@ -116,7 +117,7 @@ def supervised(
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
             if isinstance(error, subprocess.TimeoutExpired):
-                raise MarketForgeError("Bounded engine/toolchain check timed out.") from None
+                raise FinThesisError("Bounded engine/toolchain check timed out.") from None
             raise
         output.seek(0, os.SEEK_END)
         size = output.tell()
@@ -129,7 +130,7 @@ def select(name: str | None) -> list[Target]:
         return [target for target in TARGETS.values() if target.enabled and target.default]
     target = TARGETS.get(name) or RESEARCH_TARGETS.get(name)
     if target is None or not target.enabled:
-        raise MarketForgeError(f"Unknown or disabled engine target: {name}")
+        raise FinThesisError(f"Unknown or disabled engine target: {name}")
     return [target]
 
 
@@ -150,19 +151,19 @@ def _native_settings(cwd: Path) -> tuple[str, str | None]:
             with config.open("rb") as stream:
                 options = tomllib.load(stream).get("build", {})
         except (OSError, ValueError) as error:
-            raise MarketForgeError(f"Cannot read Cargo configuration: {config}") from error
+            raise FinThesisError(f"Cannot read Cargo configuration: {config}") from error
         if not isinstance(options, dict):
-            raise MarketForgeError(f"Invalid Cargo build table: {config}")
+            raise FinThesisError(f"Invalid Cargo build table: {config}")
         settings = cast(dict[str, object], options)
         if target is None and "target" in settings:
             configured = settings["target"]
             if not isinstance(configured, str):
-                raise MarketForgeError("Managed builds require one native Cargo target.")
+                raise FinThesisError("Managed builds require one native Cargo target.")
             target = configured
         if compiler is None and "rustc" in settings:
             tool = settings["rustc"]
             if not isinstance(tool, str) or not tool:
-                raise MarketForgeError(f"Invalid Cargo rustc setting: {config}")
+                raise FinThesisError(f"Invalid Cargo rustc setting: {config}")
             # Executable paths in config are relative to the parent of .cargo.
             compiler = str(directory.parent / tool) if "/" in tool else tool
     command = compiler or "rustc"
@@ -176,9 +177,9 @@ def plan(
     paths: ProjectPaths, target: Target, *, offline: bool = False, jobs: int | None = None
 ) -> dict[str, Any]:
     if jobs is not None and jobs <= 0:
-        raise MarketForgeError("Compilation jobs must be positive.")
+        raise FinThesisError("Compilation jobs must be positive.")
     if platform.system() not in {"Linux", "Darwin"}:
-        raise MarketForgeError("Managed native builds support Linux and macOS.")
+        raise FinThesisError("Managed native builds support Linux and macOS.")
     cwd = paths.root / "engine"
     compiler, configured_target = _native_settings(cwd)
     argv = [
@@ -286,8 +287,8 @@ def verified(paths: ProjectPaths, target: str) -> tuple[Path, str]:
         if item["target"] == target
     )
     if result["status"] != "verified":
-        raise MarketForgeError(
-            f"Managed engine {target}: {result['status']}; run mf engine build {target}."
+        raise FinThesisError(
+            f"Managed engine {target}: {result['status']}; run ft engine build {target}."
         )
     return Path(result["path"]), result["installation"]["sha256"]
 
@@ -308,10 +309,10 @@ def build(
 
     proposed = plan(paths, target, offline=offline, jobs=jobs)
     if proposed["missing_prerequisites"]:
-        raise MarketForgeError(f"Missing build prerequisites: {proposed['missing_prerequisites']}")
+        raise FinThesisError(f"Missing build prerequisites: {proposed['missing_prerequisites']}")
     if paths.bin_dir.is_symlink() or (paths.bin_dir.exists() and not paths.bin_dir.is_dir()):
-        raise MarketForgeError("Unsafe .bin installation root.")
-    lock = acquire_file_lock(paths.root / ".marketforge-engine.lock")
+        raise FinThesisError("Unsafe .bin installation root.")
+    lock = acquire_file_lock(compatibility.existing_name(paths.root / ".finthesis-engine.lock"))
     staged: Path | None = None
     try:
         compiler = proposed["compiler"]
@@ -326,11 +327,11 @@ def build(
             or len(hosts) != 1
             or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", hosts[0])
         ):
-            raise MarketForgeError("Cannot determine Rust host.")
+            raise FinThesisError("Cannot determine Rust host.")
         host = hosts[0]
         configured = proposed["configured_target"]
         if configured not in (None, host, "host-tuple"):
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Configured Cargo target {configured!r} is incompatible with native host {host}."
             )
         # Cargo artifact messages identify the executable but omit the compilation host.
@@ -355,7 +356,7 @@ def build(
                     if not line:
                         break
                     if not line.endswith("\n") and len(line) >= 16 * 1024 * 1024:
-                        raise MarketForgeError(
+                        raise FinThesisError(
                             "Cargo JSON message exceeds the bounded message limit."
                         )
                     try:
@@ -390,14 +391,14 @@ def build(
                 if process.stdout:
                     process.stdout.close()
         if code:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Cargo build failed; previous installation retained.\n" + "".join(errors)
             )
         if len(artifacts) != 1:
-            raise MarketForgeError("Cargo did not report one unambiguous approved executable.")
+            raise FinThesisError("Cargo did not report one unambiguous approved executable.")
         artifact = artifacts.pop()
         if artifact.is_symlink() or not artifact.is_file() or artifact.stat().st_size == 0:
-            raise MarketForgeError("Cargo executable is not a nonempty regular file.")
+            raise FinThesisError("Cargo executable is not a nonempty regular file.")
         paths.bin_dir.mkdir(exist_ok=True)
         destination = paths.bin_dir / target.installed_filename
         metadata = paths.bin_dir / "manifest.json"
@@ -410,7 +411,7 @@ def build(
             )
             or (destination.exists() and not destination.is_file())
         ):
-            raise MarketForgeError("Unsafe installation destination.")
+            raise FinThesisError("Unsafe installation destination.")
         descriptor, filename = tempfile.mkstemp(prefix=f".{target.binary}-", dir=paths.bin_dir)
         staged = Path(filename)
         with os.fdopen(descriptor, "wb") as output, artifact.open("rb") as source:
@@ -420,10 +421,10 @@ def build(
             os.fsync(output.fileno())
         digest = checksum(staged)
         if digest != checksum(artifact) or not stat.S_ISREG(staged.stat().st_mode):
-            raise MarketForgeError("Staged executable copy verification failed.")
+            raise FinThesisError("Staged executable copy verification failed.")
         smoke = supervised([str(staged), *target.smoke], cwd=paths.root)
         if smoke.returncode or target.smoke_expected not in smoke.stdout:
-            raise MarketForgeError("Non-processing engine smoke check failed.")
+            raise FinThesisError("Non-processing engine smoke check failed.")
         git = supervised(["git", "rev-parse", "HEAD"], cwd=paths.root)
         dirty = supervised(
             [
@@ -441,7 +442,7 @@ def build(
         )
         cargo = supervised(["cargo", "--version"], cwd=paths.root / "engine")
         if cargo.returncode or not cargo.stdout.strip():
-            raise MarketForgeError("Cannot determine Cargo version.")
+            raise FinThesisError("Cannot determine Cargo version.")
         entry = {
             **asdict(target),
             "release_profile": "release",

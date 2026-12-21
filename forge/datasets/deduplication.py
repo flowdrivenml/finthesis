@@ -14,6 +14,7 @@ from forge.historical.engine.work import VERSION, identity, normalize_key
 from forge.historical.normalization.execution import committed_job
 from forge.historical.normalization.service import write_job
 from forge.historical.profiles.service import discover_at
+from forge.shared import compatibility
 from forge.shared.database.connection import (
     database_connection,
     database_dsn,
@@ -26,7 +27,7 @@ from forge.shared.database.connection import (
     selected_registry_id,
 )
 from forge.shared.database.sqlite import json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -48,7 +49,7 @@ def execution_directory(paths: ProjectPaths, root: Path, owner: str, stage: str)
         if match.is_file() and match.resolve() == match
     }
     if len(candidates) != 1:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Expected one retained {stage} intent for {owner}; found {len(candidates)}."
         )
     return next(iter(candidates))
@@ -77,7 +78,7 @@ def verify_registration_receipt(
                 and registration["files"] == {f["path"]: f["id"] for f in candidate["files"]}
             ):
                 return
-    raise MarketForgeError(
+    raise FinThesisError(
         "No retained registration receipt binds the legacy intent to the exact testing file identities."
     )
 
@@ -88,12 +89,12 @@ def normalize_evidence(
     execution: dict[str, Any] = candidate["execution"] or {}
     owner = execution.get("execution_id", "")
     if not owner or Path(owner).name != owner:
-        raise MarketForgeError("No attributable managed execution.")
+        raise FinThesisError("No attributable managed execution.")
     root = Path(candidate["path"])
     directory = execution_directory(paths, root, owner, "normalize")
     intent = read(directory / "execution-intent.json")
     if intent.get("execution_id") != owner or intent.get("operation") != "normalize":
-        raise MarketForgeError("Retained execution identity disagrees with registration.")
+        raise FinThesisError("Retained execution identity disagrees with registration.")
     if intent.get("registry_id") is not None:
         require_registry(intent, registry)
     else:
@@ -102,17 +103,17 @@ def normalize_evidence(
     if checksum(submission) != intent["submitted_sha256"] or (
         execution.get("submitted_sha256") != intent["submitted_sha256"]
     ):
-        raise MarketForgeError("Submitted normalization hashes disagree.")
-    binary = directory / "marketforge-normalize"
+        raise FinThesisError("Submitted normalization hashes disagree.")
+    binary = compatibility.existing_name(directory / "finthesis-normalize")
     if checksum(binary) != intent["executable_sha256"]:
-        raise MarketForgeError("Pinned executable fingerprint disagrees.")
+        raise FinThesisError("Pinned executable fingerprint disagrees.")
     available = [
         item
         for item in (directory / "normalize.toml", directory / "general.toml")
         if item.is_file() and checksum(item) == intent["configuration_sha256"]
     ]
     if len(available) != 1:
-        raise MarketForgeError("Pinned runtime fingerprint disagrees.")
+        raise FinThesisError("Pinned runtime fingerprint disagrees.")
     batch = read(submission)
     job = next(
         entry
@@ -121,21 +122,19 @@ def normalize_evidence(
         and str(paths.root / entry["output"]["dataset_path"]) == candidate["path"]
     )
     if batch["instrument_namespace"] != candidate["namespace"]:
-        raise MarketForgeError("Instrument namespace disagrees.")
+        raise FinThesisError("Instrument namespace disagrees.")
     evidence = committed_job(paths, binary, batch, job, intent["submitted_sha256"])
     settings = read(root / "processing-runtime.json")
     if evidence["inventory_sha256"] != candidate["inventory_sha256"]:
-        raise MarketForgeError("Registered publication and physical inventory disagree.")
+        raise FinThesisError("Registered publication and physical inventory disagree.")
     if any(
         evidence["inventory_sha256"].get(file["primary"]) != file["sha256"]
         for file in candidate["files"]
     ):
-        raise MarketForgeError("Registered primary file fingerprints disagree.")
+        raise FinThesisError("Registered primary file fingerprints disagree.")
     raw = intent["source_sha256_by_job"][str(job["job_id"])]
     if raw != candidate["registered_raw_sha256"]:
-        raise MarketForgeError(
-            "Registered raw input fingerprints disagree with the retained intent."
-        )
+        raise FinThesisError("Registered raw input fingerprints disagree with the retained intent.")
     profiles = [
         {"id": item["id"], "sha256": item["sha256"]}
         for item in discover_at(directory / "historical" / "profiles")
@@ -144,7 +143,7 @@ def normalize_evidence(
     if sorted(profiles, key=lambda item: item["id"]) != sorted(
         recorded, key=lambda item: item["id"]
     ):
-        raise MarketForgeError("Retained profile bytes disagree with the intent.")
+        raise FinThesisError("Retained profile bytes disagree with the intent.")
     key = normalize_key(
         registry, intent["executable_sha256"], batch, job, raw, settings, intent["profiles"]
     )
@@ -218,14 +217,14 @@ def merge_evidence(paths: ProjectPaths, registry: str, candidate: dict[str, Any]
     execution: dict[str, Any] = candidate["execution"] or {}
     owner = execution.get("execution_id")
     if not isinstance(owner, str) or not owner or Path(owner).name != owner:
-        raise MarketForgeError("No attributable managed merge execution.")
+        raise FinThesisError("No attributable managed merge execution.")
     root = Path(candidate["path"])
     directory = execution_directory(paths, root, owner, "merge")
     source = directory / "execution-intent.json"
     intent = read(source)
     require_registry(intent, registry)
     submission = directory / "submitted-merge.json"
-    executable = directory / "marketforge-merge"
+    executable = compatibility.existing_name(directory / "finthesis-merge")
     if (
         intent.get("execution_id") != owner
         or intent.get("operation") != "merge"
@@ -233,11 +232,11 @@ def merge_evidence(paths: ProjectPaths, registry: str, candidate: dict[str, Any]
         or checksum(submission) != intent["submitted_sha256"]
         or checksum(executable) != intent["executable_sha256"]
     ):
-        raise MarketForgeError("Submitted merge evidence or executable disagrees with the intent.")
+        raise FinThesisError("Submitted merge evidence or executable disagrees with the intent.")
     job = read(submission)
     runtime = read(root / "merge-runtime.json")
     if runtime != intent["effective_runtime"]:
-        raise MarketForgeError("Merged runtime sidecar disagrees with the pinned settings.")
+        raise FinThesisError("Merged runtime sidecar disagrees with the pinned settings.")
     verified = verify_output(paths, root, executable, intent["inputs"], job)
     if (
         verified["engine_dataset_id"] != candidate["engine_publication_id"]
@@ -248,11 +247,11 @@ def merge_evidence(paths: ProjectPaths, registry: str, candidate: dict[str, Any]
             for f in candidate["files"]
         )
     ):
-        raise MarketForgeError("Registered merge identities or inventory disagree.")
+        raise FinThesisError("Registered merge identities or inventory disagree.")
     manifest = verified["manifest"]
     receipt = read(directory / "execution-result.json")
     if receipt.get("submitted_sha256") != intent["submitted_sha256"]:
-        raise MarketForgeError("Merge execution result is not bound to the verified submission.")
+        raise FinThesisError("Merge execution result is not bound to the verified submission.")
     return {
         "verification": "verified",
         "work_key": merge_key(
@@ -308,7 +307,7 @@ def verify_candidate(paths: ProjectPaths, registry: str, item: dict[str, Any]) -
         return normalize_evidence(paths, registry, item)
     if item["operation"] == "merge":
         return merge_evidence(paths, registry, item)
-    raise MarketForgeError("No verified historical work adapter for this publication.")
+    raise FinThesisError("No verified historical work adapter for this publication.")
 
 
 def inspect_unindexed_conversion(paths: ProjectPaths, root: Path) -> dict[str, Any]:
@@ -350,7 +349,7 @@ async def inventory(paths: ProjectPaths, operation: str, *, apply: bool) -> dict
     with database_environment(testing=not selected_testing), pinned_registry(None):
         try:
             other_registry = await selected_registry_id(paths.root)
-        except MarketForgeError as error:
+        except FinThesisError as error:
             other_registry_error = str(error)
 
     async with database_connection(database_dsn(paths.root)) as connection:
@@ -431,7 +430,7 @@ async def inventory(paths: ProjectPaths, operation: str, *, apply: bool) -> dict
                     await asyncio.to_thread(verify_candidate, paths, registry, candidate)
                 )
             except (
-                MarketForgeError,
+                FinThesisError,
                 OSError,
                 ValueError,
                 KeyError,
@@ -542,7 +541,7 @@ async def inventory(paths: ProjectPaths, operation: str, *, apply: bool) -> dict
                                 )
                             if blocker_reasons:
                                 target["review"] = None
-                        except (MarketForgeError, OSError, ValueError) as error:
+                        except (FinThesisError, OSError, ValueError) as error:
                             target["review"] = None
                             blocker_reasons.append(str(error))
                     targets.append(target)
@@ -625,14 +624,14 @@ def load_preview(paths: ProjectPaths, source: Path) -> dict[str, Any]:
         or not source.parent.name.startswith(("deduplicate-", "publication-delete-"))
         or source.name != "cleanup-report.json"
     ):
-        raise MarketForgeError("Use an exact managed publication cleanup preview report.")
+        raise FinThesisError("Use an exact managed publication cleanup preview report.")
     report = read(source)
     if (
         report.get("mode") != "preview"
         or report.get("environment") != database_purpose()
         or report.get("plan_digest") != report_digest(report)
     ):
-        raise MarketForgeError("The preview changed or belongs to another environment.")
+        raise FinThesisError("The preview changed or belongs to another environment.")
     return report
 
 
@@ -708,14 +707,14 @@ async def foreign_clearance(
     managed = report.get("other_registry_id")
     if not managed:
         if not is_testing() or not force_plan or not force_plan.get("legacy_ownership"):
-            raise MarketForgeError("Other registry identity and references could not be verified.")
+            raise FinThesisError("Other registry identity and references could not be verified.")
         from sqlite3 import Error
 
         reviewed = force_plan["legacy_ownership"]
         try:
             async with legacy_storage.catalogue(paths, lock=True) as evidence:
                 if report_digest(evidence) != reviewed["catalogue_digest"]:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Legacy production storage references changed after review."
                     )
                 ownership = await asyncio.to_thread(
@@ -730,10 +729,10 @@ async def foreign_clearance(
                         and reviewed["risk_acknowledged"]
                     )
                 ):
-                    raise MarketForgeError("Legacy production references prevent physical cleanup.")
+                    raise FinThesisError("Legacy production references prevent physical cleanup.")
                 yield
         except Error as error:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Could not lock or verify the legacy production catalogue (SQLite {error.sqlite_errorname or 'unavailable'})."
             ) from None
         return
@@ -753,14 +752,12 @@ async def foreign_clearance(
                             )
                         )
                 if foreign:
-                    raise MarketForgeError(
-                        f"Other registry references the publication: {foreign[0]}"
-                    )
+                    raise FinThesisError(f"Other registry references the publication: {foreign[0]}")
                 active = await other.execute(
                     "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
                 )
                 if await active.fetchone():
-                    raise MarketForgeError("Other registry has an active historical run.")
+                    raise FinThesisError("Other registry has an active historical run.")
                 with (
                     database_environment(testing=not other_testing),
                     pinned_registry(report["registry_id"]),
@@ -787,19 +784,17 @@ async def guarded_removal(
         foreign_clearance(paths, report, root, target, force_plan),
     ):
         if report["registry_id"] != await registry_id(local):
-            raise MarketForgeError("Selected registry changed after review.")
+            raise FinThesisError("Selected registry changed after review.")
         aliases = await publication_cleanup.referenced_paths(
             local, root, target["publication_id"], excluded_output_ref=target.get("output_ref")
         )
         if aliases:
-            raise MarketForgeError(
-                f"Selected registry also references this directory: {aliases[0]}"
-            )
+            raise FinThesisError(f"Selected registry also references this directory: {aliases[0]}")
         active = await local.execute(
             "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
         )
         if await active.fetchone():
-            raise MarketForgeError("Selected registry has an active historical run.")
+            raise FinThesisError("Selected registry has an active historical run.")
         if force_plan is not None:
             dependencies = await asyncio.to_thread(
                 publication_cleanup.cascade_artifact_dependencies,
@@ -812,13 +807,13 @@ async def guarded_removal(
 
                 current = await dependency_graph(local, target["publication_id"])
                 if current["edges"] or current["conversion_references"]:
-                    raise MarketForgeError("New dependencies prevent resuming force cleanup.")
+                    raise FinThesisError("New dependencies prevent resuming force cleanup.")
         else:
             dependencies = await asyncio.to_thread(
                 publication_cleanup.local_artifact_dependencies, paths, target
             )
         if dependencies:
-            raise MarketForgeError(f"Local artifact refers to the publication: {dependencies[0]}")
+            raise FinThesisError(f"Local artifact refers to the publication: {dependencies[0]}")
         if not resume:
             storage = Path(force_plan["managed_storage"]) if force_plan else paths.data_root
             fresh = await asyncio.to_thread(
@@ -827,7 +822,7 @@ async def guarded_removal(
                 target,
             )
             if fresh != review:
-                raise MarketForgeError("Physical inventory changed after review.")
+                raise FinThesisError("Physical inventory changed after review.")
             await publication_cleanup.claim(
                 local,
                 target,
@@ -839,14 +834,14 @@ async def guarded_removal(
             )
         await asyncio.to_thread(publication_cleanup.remove_reviewed_tree, review)
         if await asyncio.to_thread(root.exists):
-            raise MarketForgeError("Directory still exists after removal.")
+            raise FinThesisError("Directory still exists after removal.")
         survivors = [canonical] if canonical else (force_plan or {}).get("retained", [])
         for survivor in survivors:
             check = await asyncio.to_thread(
                 verify_candidate, paths, report["registry_id"], survivor
             )
             if check["manifest_sha256"] != survivor["manifest_sha256"]:
-                raise MarketForgeError("Retained publication manifest changed during removal.")
+                raise FinThesisError("Retained publication manifest changed during removal.")
         if output_ref := target.get("output_ref"):
             await local.execute(
                 """UPDATE historical_converted_output_deletions
@@ -862,9 +857,9 @@ async def apply_inventory(
     paths: ProjectPaths, operation: str, *, preview: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     if preview and preview.get("operation") == "explicit_delete":
-        raise MarketForgeError("Use datasets delete to apply an explicit deletion plan.")
+        raise FinThesisError("Use datasets delete to apply an explicit deletion plan.")
     if preview and preview.get("force"):
-        raise MarketForgeError("A force preview cannot be applied by ordinary deduplication.")
+        raise FinThesisError("A force preview cannot be applied by ordinary deduplication.")
     report = await inventory(paths, operation, apply=True)
     cleanup_id = uuid4()
     report["cleanup_id"] = str(cleanup_id)
@@ -876,7 +871,7 @@ async def apply_inventory(
     write_document(report_path, report)
     registry = report["registry_id"]
     if preview and (preview["registry_id"], preview["operation"]) != (registry, operation):
-        raise MarketForgeError("The preview belongs to another registry or operation.")
+        raise FinThesisError("The preview belongs to another registry or operation.")
     reviewed = {
         item["publication_id"]: (
             group["canonical_publication_id"],
@@ -889,7 +884,7 @@ async def apply_inventory(
         for group in (preview or report)["groups"]
         for item in group["targets"]
     }
-    errors = (MarketForgeError, OSError, ValueError, KeyError, TypeError)
+    errors = (FinThesisError, OSError, ValueError, KeyError, TypeError)
     async with database_connection(database_dsn(paths.root)) as connection:
         pending = await connection.execute(
             """SELECT s.cleanup_id,s.evidence FROM historical_publication_supersessions s
@@ -942,7 +937,7 @@ async def apply_inventory(
                         for item in candidates
                     ],
                 ):
-                    raise MarketForgeError("Candidate differs from the reviewed preview.")
+                    raise FinThesisError("Candidate differs from the reviewed preview.")
                 verify = [target, canonical] if plan["review"] else []
                 for item in verify:
                     fresh = await asyncio.to_thread(verify_candidate, paths, registry, item)
@@ -954,7 +949,7 @@ async def apply_inventory(
                             "contract_sha256",
                         )
                     ):
-                        raise MarketForgeError("Verified publication changed after review.")
+                        raise FinThesisError("Verified publication changed after review.")
                 if plan["review"]:
                     await guarded_removal(
                         paths, report, target, canonical, cleanup_id, plan["review"]
@@ -1070,7 +1065,7 @@ async def inspect_supersession(paths: ProjectPaths, publication: int) -> dict[st
                     "evidence": evidence,
                 }
     if record is None:
-        raise MarketForgeError(f"Registry publication {publication} has no recorded supersession.")
+        raise FinThesisError(f"Registry publication {publication} has no recorded supersession.")
     canonical, state, cleanup, evidence, recorded, removed = record
     return {
         "schema_version": 1,

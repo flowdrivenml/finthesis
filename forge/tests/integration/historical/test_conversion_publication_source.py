@@ -12,7 +12,7 @@ from forge.historical.conversion.evidence import checked_binding, resolve_bindin
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import database_environment, registry_id
 from forge.shared.database.sqlite import json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
@@ -84,7 +84,7 @@ async def test_exact_publication_binding_and_eligibility(
     ).fetchone()
     assert row is not None
     publication_id = int(row[0])
-    with pytest.raises(MarketForgeError, match="no complete registered files"):
+    with pytest.raises(FinThesisError, match="no complete registered files"):
         await registry.selectable_publication(database, publication_id)
     await database.execute(
         """INSERT INTO historical_datasets(data_type,start_timestamp_ns,end_timestamp_ns,
@@ -110,7 +110,7 @@ async def test_exact_publication_binding_and_eligibility(
         "UPDATE historical_datasets SET file_sha256=? WHERE publication_id=?",
         ("0" * 64, publication_id),
     )
-    with pytest.raises(MarketForgeError, match="inconsistent committed evidence"):
+    with pytest.raises(FinThesisError, match="inconsistent committed evidence"):
         await checked_binding(database, pub, selected_registry)
     await database.execute(
         "UPDATE historical_datasets SET file_sha256=? WHERE publication_id=?",
@@ -123,22 +123,22 @@ async def test_exact_publication_binding_and_eligibility(
     assert await resolve_binding(database, binding) == pub
     with (
         database_environment(testing=False),
-        pytest.raises(MarketForgeError, match="Select --testing"),
+        pytest.raises(FinThesisError, match="Select --testing"),
     ):
         await resolve_binding(database, binding)
-    with pytest.raises(MarketForgeError, match="different testing registry"):
+    with pytest.raises(FinThesisError, match="different testing registry"):
         await resolve_binding(database, binding.model_copy(update={"registry_id": str(uuid4())}))
-    with pytest.raises(MarketForgeError, match="not a registered merge"):
+    with pytest.raises(FinThesisError, match="not a registered merge"):
         await registry.selectable_publication(database, 2**63 - 1)
     job_path.write_text("{}")
-    with pytest.raises(MarketForgeError, match="metadata differs"):
+    with pytest.raises(FinThesisError, match="metadata differs"):
         await resolve_binding(database, binding)
     job_path.write_text(json.dumps(job))
     await database.execute(
         "UPDATE historical_dataset_publications SET operation='normalize' WHERE id=?",
         (publication_id,),
     )
-    with pytest.raises(MarketForgeError, match="not a registered merge"):
+    with pytest.raises(FinThesisError, match="not a registered merge"):
         await resolve_binding(database, binding)
     await database.execute(
         "UPDATE historical_dataset_publications SET operation='merge' WHERE id=?",
@@ -158,7 +158,7 @@ async def test_exact_publication_binding_and_eligibility(
            (publication_id,source_publication_id,cleanup_id,evidence) VALUES(?,?,?,'{}')""",
         (publication_id, other[0], uuid4()),
     )
-    with pytest.raises(MarketForgeError, match="invalidated"):
+    with pytest.raises(FinThesisError, match="invalidated"):
         await resolve_binding(database, binding)
     await database.execute(
         "DELETE FROM historical_publication_invalidations WHERE publication_id=?",
@@ -170,5 +170,5 @@ async def test_exact_publication_binding_and_eligibility(
            VALUES(?,?,'removed',?,'{}',utc_now())""",
         (publication_id, other[0], uuid4()),
     )
-    with pytest.raises(MarketForgeError, match="superseded, retired"):
+    with pytest.raises(FinThesisError, match="superseded, retired"):
         await resolve_binding(database, binding)

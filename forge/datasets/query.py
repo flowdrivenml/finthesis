@@ -24,7 +24,7 @@ from forge.shared.database.connection import (
     registry_id,
 )
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.sorting import ordered
 
@@ -92,7 +92,7 @@ def selected_path(row: dict[str, Any]) -> Path:
         or not file.is_relative_to(root)
         or not file.is_file()
     ):
-        raise MarketForgeError("Registered primary file is missing or its path has changed.")
+        raise FinThesisError("Registered primary file is missing or its path has changed.")
     return file
 
 
@@ -143,26 +143,26 @@ async def open_registered(
     context = f"{database_purpose()}:{await registry_id(connection)}"
     identities = (args.id, args.publication_id, args.output_ref)
     if sum(value is not None for value in identities) != 1:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Choose exactly one registered file, publication, or conversion output."
         )
     if any(
         value is not None and (type(value) is not int or not 0 < value < 2**63)
         for value in (args.id, args.publication_id)
     ):
-        raise MarketForgeError("Use a positive signed-64-bit registry ID.")
+        raise FinThesisError("Use a positive signed-64-bit registry ID.")
     if args.output_ref is not None:
         if not re.fullmatch(r"[0-9a-f]{64}", args.output_ref):
-            raise MarketForgeError("Use the full lowercase 64-digit indexed output reference.")
+            raise FinThesisError("Use the full lowercase 64-digit indexed output reference.")
         outputs, capability, unavailable = await converted.indexed_outputs(
             connection, args.output_ref
         )
         if capability == "unavailable":
-            raise MarketForgeError("The selected registry has no converted output index.")
+            raise FinThesisError("The selected registry has no converted output index.")
         if unavailable:
-            raise MarketForgeError("The indexed conversion manifest is missing or invalid.")
+            raise FinThesisError("The indexed conversion manifest is missing or invalid.")
         if not outputs:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"No conversion output {args.output_ref} in the selected registry."
             )
         row = outputs[0]
@@ -191,15 +191,15 @@ async def open_registered(
                 if args.publication_id is not None
                 else f"primary file {args.id}"
             )
-            raise MarketForgeError(f"No {label} in the {database_purpose()} registry.")
+            raise FinThesisError(f"No {label} in the {database_purpose()} registry.")
         row = rows[0]
         label = f"Registry publication {row['publication_id']}"
         if row["retired"] in {"retiring", "removed"}:
-            raise MarketForgeError(f"{label} is {row['retired']}.")
+            raise FinThesisError(f"{label} is {row['retired']}.")
         if row["invalidated"] is not None:
-            raise MarketForgeError(f"{label} has been invalidated.")
+            raise FinThesisError(f"{label} has been invalidated.")
         if any(r["status"] != "complete" for r in rows):
-            raise MarketForgeError(f"{label} has an incomplete or unavailable primary file.")
+            raise FinThesisError(f"{label} has an incomplete or unavailable primary file.")
         root = Path(row["storage_root"])
         records = {Path(r["storage_path"]): {**r, "registry_context": context} for r in rows}
         expected = set(records)
@@ -335,7 +335,7 @@ async def browse(
 ) -> dict[str, Any]:
     action = args.dataset_action
     if not 1 <= args.limit <= 1000:
-        raise MarketForgeError("Dataset limits must be between 1 and 1000.")
+        raise FinThesisError("Dataset limits must be between 1 and 1000.")
     if action not in SEARCH_ACTIONS | {
         "show",
         "streams",
@@ -348,7 +348,7 @@ async def browse(
         "timeline",
         "partitions",
     }:
-        raise MarketForgeError(f"Unsupported dataset action: {action}.")
+        raise FinThesisError(f"Unsupported dataset action: {action}.")
     if action == "migrate-registration":
         return await migrate(paths, dry_run=args.dry_run)
     order = LEGACY_FILES.resolve().sql()
@@ -389,7 +389,7 @@ async def browse(
                 if args.offset < 0 or (
                     args.start is not None and args.end is not None and args.start >= args.end
                 ):
-                    raise MarketForgeError("Require nonnegative offset and start < end.")
+                    raise FinThesisError("Require nonnegative offset and start < end.")
                 await cur.execute(
                     """SELECT """
                     + COLUMNS
@@ -450,7 +450,7 @@ async def browse(
                     "interval_semantics": "inclusive observed envelopes, query end exclusive; continuity not established",
                 }
             if args.id is None or args.id <= 0:
-                raise MarketForgeError("A positive registry primary-file ID is required.")
+                raise FinThesisError("A positive registry primary-file ID is required.")
             await cur.execute(
                 "SELECT " + COLUMNS + " FROM historical_datasets d "
                 "JOIN historical_dataset_publications p ON d.publication_id=p.id WHERE d.id=?",
@@ -471,7 +471,7 @@ async def browse(
                         "status": "superseded",
                         "replacement_files": replacements,
                     }
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"No active file dataset {args.id}. Aggregate IDs require migration."
                 )
             if action == "lineage":
@@ -543,7 +543,7 @@ async def browse(
                     or not shared
                     or await disk(checksum, manifest) != row["manifest_sha256"]
                 ):
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Selected file or shared manifest checksum disagrees with registration."
                     )
                 return {
@@ -631,22 +631,22 @@ async def browse_projection(
         if args.offset < 0 or (
             args.start is not None and args.end is not None and args.start >= args.end
         ):
-            raise MarketForgeError("Require nonnegative offset and start < end.")
+            raise FinThesisError("Require nonnegative offset and start < end.")
         return await views.page(c, args)
     if action not in SEARCH_ACTIONS and args.output_ref:
         outputs, capability, unavailable = await converted.indexed_outputs(c, args.output_ref)
         if capability == "unavailable":
-            raise MarketForgeError("The selected registry has no conversion output index.")
+            raise FinThesisError("The selected registry has no conversion output index.")
         if unavailable:
-            raise MarketForgeError("The indexed conversion manifest is unavailable or invalid.")
+            raise FinThesisError("The indexed conversion manifest is unavailable or invalid.")
         if not outputs:
-            raise MarketForgeError("No indexed conversion output matches this reference.")
+            raise FinThesisError("No indexed conversion output matches this reference.")
         return await inspect_converted(outputs[0], args, detailed=detailed)
     if action in {"show", "streams"} and args.publication_id is not None:
         selection = replace(args, view="publications", limit=1)
         result = await views.page(c, selection, inspect=True)
         if not result["publications"]:
-            raise MarketForgeError(f"No registry publication {args.publication_id}.")
+            raise FinThesisError(f"No registry publication {args.publication_id}.")
         publication = result["publications"][0]
         if action == "streams":
             return {
@@ -658,7 +658,7 @@ async def browse_projection(
             }
         files = await views.page(c, replace(args, view="files"), inspect=True)
         return {"publication": publication, "files": files}
-    raise MarketForgeError("An explicit dataset view or inspection reference is required.")
+    raise FinThesisError("An explicit dataset view or inspection reference is required.")
 
 
 def sort_streams(members: list[dict[str, Any]], args: DatasetRequest) -> list[dict[str, Any]]:
@@ -727,7 +727,7 @@ async def inspect_converted(
     files = row["files"]
     part = args.part
     if part is not None and not 1 <= part <= len(files):
-        raise MarketForgeError(f"Choose a converted file part from 1 to {len(files)}.")
+        raise FinThesisError(f"Choose a converted file part from 1 to {len(files)}.")
     if action == "show":
         return {"output": row}
     if action == "streams":
@@ -742,7 +742,7 @@ async def inspect_converted(
         result = await disk(converted.verify_output, row, part)
         return {**result, **({"file": row} if detailed else {})}
     if part is None:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Specify --part using the file numbers from datasets show --output-ref."
         )
     file = await disk(converted.checked_path, Path(row["storage_root"]), files[part - 1]["path"])
@@ -846,7 +846,7 @@ async def publications(
 ) -> dict[str, Any]:
     """List retained publication evidence once per registry publication."""
     if not 1 <= limit <= 100 or offset < 0 or file_offset < 0:
-        raise MarketForgeError("Invalid publication page.")
+        raise FinThesisError("Invalid publication page.")
     query = filters or DatasetRequest("list")
     ordering = REGISTERED_PUBLICATIONS.resolve(
         sort,

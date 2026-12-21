@@ -4,9 +4,9 @@ Status — [Offline profile evaluation](remote-deployment-implementation.md#11-o
 
 ## Objective
 
-Deploy a compiled MarketForge instance from the workstation to an enrolled Linux host with one command.
+Deploy a compiled FinThesis instance from the workstation to an enrolled Linux host with one command.
 
-Proposed CLI: `mf deploy <target> <instance>`. Provide `--plan` to probe compatibility and report the intended build and activation without changing remote state.
+Proposed CLI: `ft deploy <target> <instance>`. Provide `--plan` to probe compatibility and report the intended build and activation without changing remote state.
 
 ## Ownership
 

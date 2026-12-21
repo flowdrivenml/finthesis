@@ -14,11 +14,11 @@ from forge.shared.paths import (
 
 @pytest.fixture
 def workspace(tmp_path: Path) -> Path:
-    root = tmp_path / "marketforge"
+    root = tmp_path / "finthesis"
     (root / "forge").mkdir(parents=True)
     (root / "engine").mkdir()
     (root / "forge" / "pyproject.toml").write_text(
-        '[project]\nname = "marketforge"\n',
+        '[project]\nname = "finthesis"\n',
         encoding="utf-8",
     )
     return root
@@ -73,5 +73,5 @@ def test_relative_data_root_is_relative_to_workspace(
 
 
 def test_invalid_explicit_root_is_rejected(tmp_path: Path) -> None:
-    with pytest.raises(PathConfigurationError, match="Invalid MarketForge"):
+    with pytest.raises(PathConfigurationError, match="Invalid FinThesis"):
         resolve_project_root(tmp_path)

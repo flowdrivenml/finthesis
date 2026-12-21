@@ -24,7 +24,7 @@ Lab and CLI cases and the research getting-started and Python API guides.
 ## Requirements
 
 Expose bounded local discovery through Python and
-`mf research snapshots <project> [<run-uuid>]`. Support human and versioned
+`ft research snapshots <project> [<run-uuid>]`. Support human and versioned
 JSON output, paging, issue reporting and explicit detail verification.
 Reuse project resolution, canonical manifest validation and safe file
 access. Preserve publication bytes and retry semantics. Exclude database

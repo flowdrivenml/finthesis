@@ -13,8 +13,9 @@ from forge.historical.merge.config import DerivedRecipe, normalization_path
 from forge.historical.normalization.batch import utc_timestamp
 from forge.historical.normalization.config import NormalizationRecipe, NormalizationSource
 from forge.historical.normalization.mapping import bitget_spot_pair
+from forge.shared import compatibility
 from forge.shared.database.connection import database_connection, database_dsn, database_purpose
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 SubmissionBinding = tuple[str, str, str, str]
@@ -74,7 +75,7 @@ def linked_submissions(
                 members.add((binding, intent["execution_id"]))
             if cohorts is not None:
                 resolutions.append((intent, members))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, MarketForgeError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, FinThesisError):
             # Old or incomplete receipts cannot establish ownership. Their files
             # can still be discovered and explicitly approved by publication ID.
             continue
@@ -190,7 +191,7 @@ def matches(
     ):
         return False
     sources: list[dict[str, Any]] = [
-        t.get("raw_schema", {}).get("marketforge_source", {}) for t in tasks
+        t.get("raw_schema", {}).get(compatibility.SOURCE, {}) for t in tasks
     ]
     identifier = request.scope.identifier
     assets: list[dict[str, Any]] = [source.get("instrument") or {} for source in sources]
@@ -299,7 +300,7 @@ async def discover(
     for pub, (engine, namespace, root, evidence) in publications.items():
         tasks_by_publication[pub] = contributing_tasks(evidence)
         digests = {
-            task.get("raw_schema", {}).get("marketforge_submission_sha256")
+            task.get("raw_schema", {}).get(compatibility.SUBMISSION)
             for task in evidence["resolved_job"]["tasks"]
         }
         if len(digests) == 1:

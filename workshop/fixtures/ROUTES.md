@@ -1,6 +1,6 @@
 # Public fixture routes
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/ROUTES.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/ROUTES.md) for the original source links and commands.
 
 The [inventory](src/routes.rs) expands the [exchange catalog](../components/connectivity/exchanges/README.md) at acquisition time. The public specifications below were checked on 2026-12-14. Routes are experimental. A variant identifies a request shape. The exact URL, subscription, acquisition revision and captured bytes identify each observation.
 
@@ -43,7 +43,7 @@ Use one owner per exchange across every market and transport, with one outstandi
 | [OKX](https://www.okx.com/docs-v5/en/#overview-websocket) | Three connections per second per IP and 480 subscription or login operations per hour per connection. The selected GETs allow at least ten requests per two seconds. |
 | [Gate](https://www.gate.com/docs/developers/apiv4/en/) | At most 300 connections per IP. Stay below the [catalog](../components/connectivity/exchanges/README.md) public budget of 200 requests per ten seconds per endpoint even where newer limits are higher. |
 
-Run `cargo test --locked -p marketforge-fixtures routes::tests` for offline coverage of request planning, exclusions, history units and priority.
+Run `cargo test --locked -p finthesis-fixtures routes::tests` for offline coverage of request planning, exclusions, history units and priority.
 
 ## Inventory revisions
 

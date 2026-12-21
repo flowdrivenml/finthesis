@@ -8,7 +8,7 @@
 ## Objective
 
 Identify cost-effective AWS deployment targets for statically compiled
-MarketForge instances through reproducible latency, throughput, and
+FinThesis instances through reproducible latency, throughput, and
 resource benchmarks.
 
 ## Hosting Candidates

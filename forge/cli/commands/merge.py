@@ -27,7 +27,7 @@ from forge.shared.config.library import (
 from forge.shared.config.loader import ConfigurationLoadError
 from forge.shared.config.recipe_editing import edit_recipe as edit_recipe_draft
 from forge.shared.config.toml import dumps
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.merge import MergeView, RecipeView
@@ -90,7 +90,7 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
     if action == "list":
         return inventory(context, as_json=args.as_json, sort=args.sort, order=args.order)
     if args.as_json and getattr(args, "tui", False):
-        raise MarketForgeError("--tui is incompatible with global --json.")
+        raise FinThesisError("--tui is incompatible with global --json.")
     if action == "register":
         with (
             WorkspaceOwnership(context.paths),
@@ -127,10 +127,10 @@ def run_operation(
             recipe = None
         if action == "new":
             if recipe is None:
-                raise MarketForgeError("Use a managed recipe name with merge new.")
+                raise FinThesisError("Use a managed recipe name with merge new.")
             recipe = library / config_filename(reference)
             if recipe.exists() or recipe.is_symlink():
-                raise MarketForgeError(f"Merge recipe already exists: {recipe}")
+                raise FinThesisError(f"Merge recipe already exists: {recipe}")
             result = {"status": "template_created", "path": str(recipe)}
             document = service.TEMPLATE
             if args.from_normalize:
@@ -146,7 +146,7 @@ def run_operation(
                 )
                 result.update(service.source_selection(paths, derived), recipe=reference)
                 if result["source"]["sha256"] != fingerprint:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Normalization configuration changed during recipe creation."
                     )
                 document = (
@@ -171,7 +171,7 @@ def run_operation(
                         with os.fdopen(handle, "w", encoding="utf-8") as output:
                             output.write(document)
             except FileExistsError as error:
-                raise MarketForgeError(f"Merge recipe already exists: {recipe}") from error
+                raise FinThesisError(f"Merge recipe already exists: {recipe}") from error
             if not args.as_json and all(
                 stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)
             ):
@@ -193,7 +193,7 @@ def run_operation(
             else:
                 source = supplied if explicit else recipe
                 if source is None or not source.is_file():
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         f"Merge recipe file is unavailable: {source or library / reference}"
                     )
                 submitted = False
@@ -207,7 +207,7 @@ def run_operation(
                     if args.as_json or not all(
                         stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)
                     ):
-                        raise MarketForgeError(
+                        raise FinThesisError(
                             "Merge recipe editing requires a terminal and is incompatible with --json."
                         )
                     edit_recipe(context, source)
@@ -216,7 +216,7 @@ def run_operation(
                         request = service.load_recipe(source, retain=False)
                         if action != "show":
                             service.validate_recipe(paths, request)
-                    except (ConfigurationLoadError, MarketForgeError, OSError) as error:
+                    except (ConfigurationLoadError, FinThesisError, OSError) as error:
                         if args.as_json:
                             raise
                         render_recipe(

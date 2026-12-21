@@ -36,7 +36,7 @@ from forge.historical.conversion.evidence import stream_metadata, verify_merge_i
 from forge.historical.conversion.planning import references
 from forge.historical.engine.managed import checksum, plan, select
 from forge.historical.normalization.config import NormalizationRecipe
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 START = 1_793_059_200_000_000_000
@@ -359,7 +359,7 @@ def test_explicit_trade_reference_selection(paths: ProjectPaths) -> None:
     chosen = references(source, None, ["bybit.BTCUSDT.trade", "bybit.BTCUSDC.trade"])
     assert [item["stream_id"] for item in chosen] == ["bybit.BTCUSDT.trade", "bybit.BTCUSDC.trade"]
     assert all(item["provider"] == "internal" for item in chosen)
-    with pytest.raises(MarketForgeError, match="No observed trade reference"):
+    with pytest.raises(FinThesisError, match="No observed trade reference"):
         references(source, None, ["bybit.BTCUSDT.depth"])
 
 
@@ -403,7 +403,7 @@ async def test_file_selectors_deduplicate_parent_publication(
     ] == [
         (60, ENGINE_ID, 65),
     ]
-    with pytest.raises(MarketForgeError, match="complete registered merge"):
+    with pytest.raises(FinThesisError, match="complete registered merge"):
         await registry.publications(connection, file_ids=[360, 362])
 
 
@@ -443,7 +443,7 @@ def test_normalization_and_acquisition_require_retained_lineage(paths: ProjectPa
         {("namespace", ENGINE_ID, "/norm", "submitted"): "normalize-execute-fixture"},
     )
     assert discovery.match_normalization(parent, normalize_context, [task], {}) == {1}
-    with pytest.raises(MarketForgeError, match="no matching retained"):
+    with pytest.raises(FinThesisError, match="no matching retained"):
         discovery.match_normalization(parent, discovery.Lineage(normalize, {}, {}), [task], {})
     request = config.requests[0]
     raw = {
@@ -457,11 +457,11 @@ def test_normalization_and_acquisition_require_retained_lineage(paths: ProjectPa
         "end_at": datetime(2026, 10, 28, tzinfo=UTC),
     }
     assert discovery.match_acquisition(parent, config, [task], {path: raw}) == {1}
-    with pytest.raises(MarketForgeError, match="stale raw provenance"):
+    with pytest.raises(FinThesisError, match="stale raw provenance"):
         discovery.match_acquisition(
             parent, config, [task], {path: raw | {"input_sha256": "changed"}}
         )
-    with pytest.raises(MarketForgeError, match="outside the acquisition scope"):
+    with pytest.raises(FinThesisError, match="outside the acquisition scope"):
         discovery.match_acquisition(
             parent, config, [task], {path: raw | {"scope_key": "another scope"}}
         )
@@ -498,7 +498,7 @@ def test_historical_instrument_matches_exact_task() -> None:
     metadata = stream_metadata(declared, parent)
     assert metadata["quote_currency"] == "USDC"
     assert metadata["instrument_namespace"] == "namespace"
-    with pytest.raises(MarketForgeError, match="Conflicting historical"):
+    with pytest.raises(FinThesisError, match="Conflicting historical"):
         stream_metadata(declared | {"quote_currency": "USDT"}, parent)
 
 
@@ -526,7 +526,7 @@ def test_whole_scope_and_competing_publications(paths: ProjectPaths) -> None:
     narrower = recipe.model_copy(
         update={"interval": recipes.Interval(start_ns=START, end_ns=END - 1)}
     )
-    with pytest.raises(MarketForgeError, match="whole_publication"):
+    with pytest.raises(FinThesisError, match="whole_publication"):
         discovery.check_scope(narrower, pub)
     discovery.check_scope(
         narrower.model_copy(update={"selection": recipes.Selection(whole_publication=True)}), pub
@@ -594,7 +594,7 @@ def test_complete_merge_manifest_and_fingerprints(paths: ProjectPaths) -> None:
     )
     assert verify_merge_inventory(entry) == hashes
     (root / files[1]["path"]).write_bytes(b"changed")
-    with pytest.raises(MarketForgeError, match="inventory"):
+    with pytest.raises(FinThesisError, match="inventory"):
         verify_merge_inventory(entry)
 
 
@@ -602,7 +602,7 @@ def test_managed_convert_target_is_explicit(paths: ProjectPaths) -> None:
     assert "convert" not in {target.name for target in select(None)}
     target = select("convert")[0]
     assert target.smoke == ("--help",) and target.smoke_expected == "--job"
-    assert "marketforge-convert" in plan(paths, target)["command"]
+    assert "finthesis-convert" in plan(paths, target)["command"]
 
 
 def prepare_fixture(paths: ProjectPaths) -> Path:
@@ -733,7 +733,7 @@ async def test_collection_submits_original_single_job_bytes(
     assert report["status"] == "generated" and report["compatibility"] == "validated"
     assert report["jobs"][0]["reference_resolution"]["ranking"]["snapshot"]["id"] == snapshot
     assert ranking.await_count == 2
-    ranking.side_effect = MarketForgeError("The ranking snapshot is now unavailable.")
+    ranking.side_effect = FinThesisError("The ranking snapshot is now unavailable.")
     submitted = [await asyncio.to_thread(Path(job["path"]).read_bytes) for job in report["jobs"]]
     monkeypatch.setattr(
         service,
@@ -776,7 +776,7 @@ async def test_collection_submits_original_single_job_bytes(
 
     async def blocked(_index: object, work: dict[str, Any]) -> dict[str, Any]:
         if second_key in work:
-            raise MarketForgeError("Equivalent work is already in progress.")
+            raise FinThesisError("Equivalent work is already in progress.")
         return await acquire(_index, work)
 
     monkeypatch.setattr(execution.WorkIndex, "acquire", blocked)
@@ -787,7 +787,7 @@ async def test_collection_submits_original_single_job_bytes(
 
     job_path = Path(report["jobs"][0]["path"])
     await asyncio.to_thread(job_path.write_bytes, submitted[0] + b" ")
-    with pytest.raises(MarketForgeError, match="Retained artifact changed"):
+    with pytest.raises(FinThesisError, match="Retained artifact changed"):
         await execution.execute(paths, job_path)
 
 
@@ -842,10 +842,10 @@ async def test_direct_merge_requires_exact_registered_and_retained_inputs(
     _, retained = await discovery.prove_source(connection, paths, pub, context, [])
     assert retained["merge_submission_sha256"] == digest
     proof["selected_dataset_inputs"] = [22, 21]
-    with pytest.raises(MarketForgeError, match="normalized file selection"):
+    with pytest.raises(FinThesisError, match="normalized file selection"):
         await discovery.prove_source(connection, paths, pub, context, [])
     await asyncio.to_thread(submitted.write_bytes, b"{}")
-    with pytest.raises(MarketForgeError, match="retained|Retained"):
+    with pytest.raises(FinThesisError, match="retained|Retained"):
         await discovery.prove_source(connection, paths, pub, context, [])
 
 
@@ -871,7 +871,7 @@ async def test_parent_namespaces_must_match(
         root / "manifest.json",
         {"selected_dataset_inputs": [21, 22]},
     )
-    with pytest.raises(MarketForgeError, match="cross instrument namespaces"):
+    with pytest.raises(FinThesisError, match="cross instrument namespaces"):
         await registry.parents(cast(registry.Connection, object()), pub)
 
 
@@ -882,9 +882,9 @@ def test_forge_prepared_job_runs_in_real_engine(
     tmp_path: Path,
     kind: recipes.SourceKind,
 ) -> None:
-    configured = os.environ.get("MARKETFORGE_TEST_CONVERT_BINARY")
+    configured = os.environ.get("FINTHESIS_TEST_CONVERT_BINARY")
     if not configured:
-        pytest.skip("set MARKETFORGE_TEST_CONVERT_BINARY to the freshly built converter")
+        pytest.skip("set FINTHESIS_TEST_CONVERT_BINARY to the freshly built converter")
     binary = Path(configured).resolve(strict=True)
     prepare_fixture(paths)
     recipe = Path(str(recipes.create(paths, f"from-{kind}", kind, "example", "USDT")["path"]))
@@ -932,7 +932,7 @@ def test_forge_prepared_job_runs_in_real_engine(
     assert service.validate_reference(paths, first_path)["validation_layers"]["engine"] == "passed"
     first_bytes = first_path.read_bytes()
     first_path.write_bytes(first_bytes + b" ")
-    with pytest.raises(MarketForgeError, match="Retained artifact changed"):
+    with pytest.raises(FinThesisError, match="Retained artifact changed"):
         service.validate_reference(paths, first_path)
     first_path.write_bytes(first_bytes)
     first_job = Job.model_validate_json(first_path.read_bytes())
@@ -1020,7 +1020,7 @@ def test_forge_prepared_job_runs_in_real_engine(
             paths.root,
         )
         rendered = sink.getvalue()
-        assert rendered.count("MarketForge · Convert · Run") == 1
+        assert rendered.count("FinThesis · Convert · Run") == 1
         assert "Verified" in rendered and "Catalogue registration" in rendered
         assert "Identity valuations" in rendered and "Indexed output reference" in rendered
         assert "\x1b" not in rendered
@@ -1094,14 +1094,14 @@ def test_local_recipe_lifecycle(
 def test_conversion_runtime_cli_validates_with_rust(
     paths: ProjectPaths, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    configured = os.environ.get("MARKETFORGE_TEST_CONVERT_BINARY")
+    configured = os.environ.get("FINTHESIS_TEST_CONVERT_BINARY")
     if not configured:
-        pytest.skip("set MARKETFORGE_TEST_CONVERT_BINARY to the freshly built converter")
+        pytest.skip("set FINTHESIS_TEST_CONVERT_BINARY to the freshly built converter")
     prepare_fixture(paths)
     binary = Path(configured).resolve(strict=True)
     installed = paths.root / ".bin"
     installed.mkdir()
-    executable = installed / "marketforge-convert"
+    executable = installed / "finthesis-convert"
     shutil.copy2(binary, executable)
     (installed / "manifest.json").write_text(
         json.dumps(
@@ -1150,7 +1150,7 @@ def test_recipe_editor_keeps_original_when_draft_cannot_apply(
 
     def editor(draft: Path, **_: object) -> Path:
         if change == "cancel":
-            raise MarketForgeError("Editor exited unsuccessfully")
+            raise FinThesisError("Editor exited unsuccessfully")
         if change == "conflict":
             recipe.write_bytes(concurrent)
             draft.write_bytes(original.replace(b"USDT", b"USDC"))
@@ -1159,7 +1159,7 @@ def test_recipe_editor_keeps_original_when_draft_cannot_apply(
         return draft
 
     monkeypatch.setattr("forge.shared.config.recipe_editing.edit_file", editor)
-    with pytest.raises(MarketForgeError, match="Retained draft:") as error:
+    with pytest.raises(FinThesisError, match="Retained draft:") as error:
         cli_conversion.edit(build_context(project_root=paths.root), recipe)
     draft = Path(str(error.value).rsplit("Retained draft: ", 1)[1])
     assert draft.is_file()
@@ -1258,7 +1258,7 @@ def test_publication_recipe_local_lifecycle(
     configured["interval"]["end_ns"] -= 1
     with pytest.raises(ValidationError, match="cropping is unsupported"):
         recipes.Recipe.model_validate(configured)
-    resolve_binding.side_effect = MarketForgeError("ineligible publication")
+    resolve_binding.side_effect = FinThesisError("ineligible publication")
     assert (
         invoke(
             paths,
@@ -1282,9 +1282,9 @@ def test_publication_preparation_keeps_standalone_job_and_work_key(
     from forge.historical.engine.work import convert_key
     from forge.shared.database.connection import database_environment
 
-    configured = os.environ.get("MARKETFORGE_TEST_CONVERT_BINARY")
+    configured = os.environ.get("FINTHESIS_TEST_CONVERT_BINARY")
     if not configured:
-        pytest.skip("set MARKETFORGE_TEST_CONVERT_BINARY to the managed converter")
+        pytest.skip("set FINTHESIS_TEST_CONVERT_BINARY to the managed converter")
     binary = Path(configured).resolve(strict=True)
     recipe_route = prepare_fixture(paths)
     source = publication(paths, combined=False)
@@ -1447,6 +1447,6 @@ async def test_publication_discovery_requires_normalized_parent_verification(
     select_parents.assert_awaited_once_with(connection, record)
     verify.assert_awaited_once_with(connection, paths, record, parent_rows)
     assert result["sources"][0]["lineage"] == {"selection": "bound_registry_publication"}
-    verify.side_effect = MarketForgeError("Normalized parent fingerprint changed")
-    with pytest.raises(MarketForgeError, match="Normalized parent fingerprint changed"):
+    verify.side_effect = FinThesisError("Normalized parent fingerprint changed")
+    with pytest.raises(FinThesisError, match="Normalized parent fingerprint changed"):
         await discovery.discover(paths, recipe, declaration)

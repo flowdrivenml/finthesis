@@ -182,7 +182,7 @@ async def test_window_completion(execution: Execution, stage: str, mode: str) ->
         assert outcome["error"] == "retained diagnostic"
     request, cwd, title, window = launcher.launches[0]
     assert not request.parent.exists() and window.worker.done()
-    assert cwd == Path.cwd() and title.startswith("MarketForge · ") and title.endswith(" · fixture")
+    assert cwd == Path.cwd() and title.startswith("FinThesis · ") and title.endswith(" · fixture")
     assert len(list(execution.outcome.parent.glob("stage-windows/*.json"))) == 1
 
 
@@ -245,17 +245,17 @@ async def test_ghostty_uses_new_instance_and_worker_argv(
 ) -> None:
     monkeypatch.setenv("TMUX", "/tmp/tmux/socket")
     monkeypatch.setenv("TMUX_PANE", "%1")
-    monkeypatch.setenv("MARKETFORGE_TUI_HOLD", "1")
+    monkeypatch.setenv("FINTHESIS_TUI_HOLD", "1")
     launch = AsyncMock()
     monkeypatch.setattr(asyncio, "create_subprocess_exec", launch)
     request = tmp_path / "request with space.json"
-    await Ghostty("/usr/bin/ghostty").launch(request, cwd=tmp_path, title="MarketForge · Merge")
+    await Ghostty("/usr/bin/ghostty").launch(request, cwd=tmp_path, title="FinThesis · Merge")
     call = launch.await_args
     assert call is not None
     args, kwargs = call.args, call.kwargs
     assert args[0] == "/usr/bin/ghostty"
     assert "--gtk-single-instance=false" in args and "--wait-after-command=false" in args
-    assert "--title=MarketForge · Merge" in args and f"--working-directory={tmp_path}" in args
+    assert "--title=FinThesis · Merge" in args and f"--working-directory={tmp_path}" in args
     assert args[-5:] == (
         "-e",
         sys.executable,
@@ -264,7 +264,7 @@ async def test_ghostty_uses_new_instance_and_worker_argv(
         str(request),
     )
     assert kwargs["cwd"] == tmp_path and kwargs["start_new_session"]
-    assert not {"TMUX", "TMUX_PANE", "MARKETFORGE_TUI_HOLD"} & kwargs["env"].keys()
+    assert not {"TMUX", "TMUX_PANE", "FINTHESIS_TUI_HOLD"} & kwargs["env"].keys()
 
 
 @pytest.mark.parametrize("platform,expected", (("darwin", "macOS"), ("linux", "graphical display")))

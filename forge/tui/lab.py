@@ -23,7 +23,7 @@ from forge.shared.database.connection import (
     pinned_registry,
     registry_id,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 from forge.shared.presentation.redaction import redact_fields
@@ -132,7 +132,7 @@ def columns(row: Row) -> tuple[Cell, ...]:
 
 def current(paths: ProjectPaths, project: projects.Project) -> projects.Project:
     if projects.resolve(paths, project.id) != project:
-        raise MarketForgeError("The project moved or changed. Refresh before continuing.")
+        raise FinThesisError("The project moved or changed. Refresh before continuing.")
     return project
 
 
@@ -140,7 +140,7 @@ def _parameters(text: str) -> dict[str, object]:
     def unique(items: list[tuple[str, object]]) -> dict[str, object]:
         values = dict(items)
         if len(values) != len(items):
-            raise MarketForgeError("Duplicate template parameters.")
+            raise FinThesisError("Duplicate template parameters.")
         return values
 
     try:
@@ -148,7 +148,7 @@ def _parameters(text: str) -> dict[str, object]:
     except (ValueError, RecursionError):
         values = None
     if not isinstance(values, dict):
-        raise MarketForgeError("Enter template parameters as a JSON object.")
+        raise FinThesisError("Enter template parameters as a JSON object.")
     return cast(dict[str, object], values)
 
 
@@ -196,7 +196,7 @@ async def create(app: "ForgeApp") -> None:
                     Field(
                         "template",
                         "Template (optional)",
-                        placeholder="Reference from mf template list",
+                        placeholder="Reference from ft template list",
                     ),
                     Field("parameters", "Parameters (JSON object)", placeholder="{}"),
                 ),
@@ -235,7 +235,7 @@ async def create(app: "ForgeApp") -> None:
             scope += "\n" + requirements(preview.parameters, preview.dependencies)
             scope += f"\n{preview.reference}\n{summary}\nFingerprint {preview.fingerprint}"
         elif inputs:
-            raise MarketForgeError("Choose a template before supplying parameters.")
+            raise FinThesisError("Choose a template before supplying parameters.")
         if version != app.version or not await app.push_screen_wait(
             Confirm(title, scope, confirm_label="Create")
         ):
@@ -250,7 +250,7 @@ async def create(app: "ForgeApp") -> None:
             app.state.selection = identity
             app.request_query()
         app.notify(f"Created {target.name}")
-    except (MarketForgeError, OSError) as exc:
+    except (FinThesisError, OSError) as exc:
         if version == app.version:
             app.push_screen(Detail(title, str(exc), raw=True, error=True))
 
@@ -311,7 +311,7 @@ async def inspect_snapshot(app: "ForgeApp", row: Row) -> None:
     try:
         message = await disk(verify, paths, identity, row.value)
         failed = False
-    except (MarketForgeError, OSError, ValueError) as error:
+    except (FinThesisError, OSError, ValueError) as error:
         message = f"Cannot verify snapshot {row.name}\n{error}\nRefresh with Ctrl+R."
         failed = True
     if (
@@ -348,13 +348,13 @@ async def inspect(app: "ForgeApp", row: Row, *, details: bool = False) -> None:
         location = project.directory
         if row.kind == "Notebook":
             if row.name not in projects.notebooks(project):
-                raise MarketForgeError("Notebook no longer available.")
+                raise FinThesisError("Notebook no longer available.")
             location = location / "notebooks" / row.name
         return f"{project.name}\n{project.id}\n{location}"
 
     try:
         message = await disk(describe)
-    except (MarketForgeError, OSError) as error:
+    except (FinThesisError, OSError) as error:
         if version == app.version:
             app.request_query()
             app.notify(str(error), severity="error")
@@ -389,15 +389,15 @@ async def launch(app: "ForgeApp", project: projects.Project) -> None:
         window = await disk(GhosttyWindow.detect)
         fresh, argv = await disk(projects.lab_command, paths, project.id)
         if version != app.version or paths != app.context.paths or fresh != project:
-            raise MarketForgeError("The project changed. Refresh before retrying.")
+            raise FinThesisError("The project changed. Refresh before retrying.")
         await window.launch_command(
             argv, cwd=project.directory, title="JupyterLab", detached_lifetime=True
         )
         app.notify("Terminal launch requested. Check that window for server status.")
-    except (MarketForgeError, OSError) as exc:
+    except (FinThesisError, OSError) as exc:
         if version == app.version:
             command = join(
-                ["mf", "--project-root", str(paths.root), "research", "open", project.id]
+                ["ft", "--project-root", str(paths.root), "research", "open", project.id]
             )
             app.push_screen(
                 Detail(
@@ -474,12 +474,12 @@ async def history_page(
                 async with database_connection(await disk(database_dsn, paths.root)) as connection:
                     identity = await registry_id(connection)
                     if expected is not None and expected != identity:
-                        raise MarketForgeError("The selected registry changed.")
+                        raise FinThesisError("The selected registry changed.")
                     summaries = await registry.results(
                         connection, UUID(selected), limit=size + 1, offset=offset
                     )
             if not fresh() or app.database_id not in (None, identity):
-                raise MarketForgeError("The selected registry changed.")
+                raise FinThesisError("The selected registry changed.")
             app.database_id = app.controller.registry_identity = identity
             app.database_indicator = "connected"
             app.registry_checked = datetime.now(UTC)
@@ -495,7 +495,7 @@ async def history_page(
                 for s in summaries[:size]
             ]
             records = Page(rows, len(summaries) > size, research.project)
-        except MarketForgeError:
+        except FinThesisError:
             if fresh():
                 app.database_indicator = "disconnected"
                 app.registry_checked = datetime.now(UTC)
@@ -601,7 +601,7 @@ async def inspect_history(
                 actions["Next trials"] = lambda: app.run_worker(
                     inspect_history(app, row, offset=offset + 10)
                 )
-    except (MarketForgeError, OSError, ValueError, ImportError):
+    except (FinThesisError, OSError, ValueError, ImportError):
         failed = True
         message = "Cannot reopen this history. Check the registry or local Lab storage and refresh with Ctrl+R."
     if (

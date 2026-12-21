@@ -10,7 +10,7 @@ from forge.historical.archives.operation import failure_message
 from forge.historical.archives.storage.acquire import download_filename, root_key
 from forge.shared.database.connection import registry_id
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 from forge.storage.cleanup_plans import (
@@ -53,13 +53,13 @@ def validate_selection(
     operation: str, filters: StorageFilters, archive_id: int | None, overlap: bool
 ) -> None:
     if overlap and (operation != "delete" or (filters.start is None and filters.end is None)):
-        raise MarketForgeError("--overlap requires a date bound on storage delete.")
+        raise FinThesisError("--overlap requires a date bound on storage delete.")
     if (
         operation == "delete"
         and archive_id is None
         and not any(getattr(filters, field) is not None for field in SELECTORS)
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Delete requires local:ID or an explicit instrument/identity/date selector; status-only selection is not allowed."
         )
 
@@ -314,27 +314,27 @@ async def apply(
     c: AsyncConnection[TupleRow], paths: ProjectPaths, source: Path, plan: CleanupPlan
 ) -> dict[str, object]:
     if not plan.review_complete:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Every selected target must be visible in the reviewed preview before apply."
         )
     # One acquisition/import/prepare-compatible lock for the complete operation.
     with WorkspaceOwnership(paths):
         source, reviewed = load_plan(paths, source, plan.operation)
         if reviewed.digest != plan.digest:
-            raise MarketForgeError("Supplied plan differs from the saved reviewed preview.")
+            raise FinThesisError("Supplied plan differs from the saved reviewed preview.")
         plan = reviewed
         if plan.registry_id != await registry_id(c):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Preview database identity differs or is missing; review a new preview."
             )
         receipt_path = source.with_suffix(".apply.json")
         receipts: dict[str, object] = {}
         if receipt_path.is_symlink():
-            raise MarketForgeError("Apply receipt must not be a symlink.")
+            raise FinThesisError("Apply receipt must not be a symlink.")
         if receipt_path.exists():
             receipts = cast(dict[str, object], json.loads(receipt_path.read_text()))
         if receipts and receipts.get("plan_digest") != plan.digest:
-            raise MarketForgeError("Apply receipt does not belong to this reviewed preview.")
+            raise FinThesisError("Apply receipt does not belong to this reviewed preview.")
         saved = receipts.get("targets", {})
         entries = cast(dict[str, str], saved)
         receipts = {"plan_digest": plan.digest, "targets": entries}
@@ -493,7 +493,7 @@ async def apply(
                 result.update(
                     status="removed_registry_pending" if file_removed else "failed",
                     reason=str(error)
-                    if isinstance(error, MarketForgeError)
+                    if isinstance(error, FinThesisError)
                     else failure_message(error),
                     recovery="Retain the preview and receipt. Reapply the same preview; an absent reviewed file with a durable intent can finalize the registry without removing another file.",
                 )

@@ -20,6 +20,7 @@ from forge.historical.normalization.service import write_job
 from forge.historical.pipelines import service
 from forge.historical.pipelines.terminal import STAGE_LABELS, StageRequest
 from forge.orchestration.registry import Execution, active
+from forge.shared import compatibility
 from forge.shared.config.models import AppSettings
 from forge.shared.database.connection import (
     DatabaseError,
@@ -27,7 +28,7 @@ from forge.shared.database.connection import (
     database_environment,
     require_registry,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.console import create_console
@@ -36,13 +37,18 @@ from forge.startup.context import ApplicationContext
 
 def verify_locks(paths: ProjectPaths, descriptors: list[int]) -> None:
     locks = tuple(
-        dict.fromkeys((paths.root / ".marketforge.lock", paths.data_root / ".marketforge.lock"))
+        dict.fromkeys(
+            (
+                compatibility.existing_name(paths.root / ".finthesis.lock"),
+                compatibility.existing_name(paths.data_root / ".finthesis.lock"),
+            )
+        )
     )
     if len(descriptors) != len(locks):
-        raise MarketForgeError("Stage worker did not receive both workspace ownership locks.")
+        raise FinThesisError("Stage worker did not receive both workspace ownership locks.")
     for path, fd in zip(locks, descriptors, strict=True):
         if not os.path.samestat(os.fstat(fd), path.stat(follow_symlinks=False)):
-            raise MarketForgeError("Stage workspace ownership changed before execution.")
+            raise FinThesisError("Stage workspace ownership changed before execution.")
 
 
 async def prepare(
@@ -50,7 +56,7 @@ async def prepare(
 ) -> tuple[service.PipelineRun, Execution]:
     artifacts = service.artifacts_for(paths, request.run_id)
     if checksum(artifacts.report) != request.report_sha256:
-        raise MarketForgeError("The pipeline checkpoint changed before the stage started.")
+        raise FinThesisError("The pipeline checkpoint changed before the stage started.")
     report = service.status(paths, request.run_id)
     attempt = UUID(request.pipeline_attempt)
     intent_path = artifacts.root / "attempts" / str(attempt) / "intent.json"
@@ -69,7 +75,7 @@ async def prepare(
         or Path(request.outcome)
         != intent_path.parent / "stage-windows" / f"{request.stage}-{request.dispatch_id}.json"
     ):
-        raise MarketForgeError("Stage worker request does not match the retained pipeline attempt.")
+        raise FinThesisError("Stage worker request does not match the retained pipeline attempt.")
     retained = service.retained(artifacts.resolved_plan, report["resolved_sha256"])
     settings = AppSettings.model_validate(service.read(retained)["settings"])
     context = ApplicationContext(
@@ -111,11 +117,11 @@ def verify_engine_request(request: StageRequest, run: service.PipelineRun) -> No
     if (
         request.stage not in {"normalize", "merge", "convert"}
         or not directory.resolve().is_relative_to(run.paths.runs_dir.resolve())
-        or binary != directory / f"marketforge-{request.stage}"
+        or binary != directory / f"finthesis-{request.stage}"
         or checksum(intent_path) != engine.intent_sha256
         or stage["phase"] != "execute"
     ):
-        raise MarketForgeError("Engine command does not match the retained stage execution.")
+        raise FinThesisError("Engine command does not match the retained stage execution.")
     intent = service.read(intent_path)
     submitted = intent.get("submission", {})
     input_path = Path(submitted.get("path") or intent["submission_path"])
@@ -129,11 +135,11 @@ def verify_engine_request(request: StageRequest, run: service.PipelineRun) -> No
         or request.stage != "convert"
         and stage.get("execution_intent") != str(intent_path)
     ):
-        raise MarketForgeError("Engine submission differs from the retained stage intent.")
+        raise FinThesisError("Engine submission differs from the retained stage intent.")
     if runtime_digest := intent.get("configuration_sha256"):
         runtime = Path(engine.argv[engine.argv.index("--config") + 1])
         if runtime.parent != directory or checksum(runtime) != runtime_digest:
-            raise MarketForgeError("Engine runtime differs from the retained stage intent.")
+            raise FinThesisError("Engine runtime differs from the retained stage intent.")
 
 
 async def run_worker(
@@ -157,10 +163,10 @@ async def run_worker(
         run, execution = await prepare(request, paths)
         engine = request.engine
         if engine is None and request.stage != "acquire":
-            raise MarketForgeError("An Engine stage requires a pinned execution command.")
+            raise FinThesisError("An Engine stage requires a pinned execution command.")
         if engine is not None:
             await joined_io(verify_engine_request, request, run)
-    except (MarketForgeError, OSError, ValueError, KeyError, TypeError) as error:
+    except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
         write_job(startup_error, {"error": str(error)})
         raise
     channel.setblocking(False)
@@ -181,7 +187,7 @@ async def run_worker(
     console = run.context.error_console
     console.print(
         Text(
-            f"MarketForge · {STAGE_LABELS[request.stage]} · {run.report['name']} · {request.environment.upper()}"
+            f"FinThesis · {STAGE_LABELS[request.stage]} · {run.report['name']} · {request.environment.upper()}"
         )
     )
     console.print(Text(f"Pipeline run {request.run_id}"))
@@ -215,7 +221,7 @@ async def run_worker(
         )
     except (service.Blocked, service.ArchiveSelectionError, DatabaseError) as error:
         state, message = "blocked", str(error)
-    except (MarketForgeError, OSError, ValueError, KeyError, TypeError) as error:
+    except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
         state, message = "failed", str(error)
     finally:
         # Cancel the watcher after disabling its cancellation callback.
@@ -274,7 +280,7 @@ def main(path: Path) -> int:
     if request.environment not in {"testing", "production"} or Path.cwd() != Path(
         request.working_directory
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Stage worker environment or working directory does not match its request."
         )
     paths = ProjectPaths.resolve(
@@ -289,7 +295,7 @@ def main(path: Path) -> int:
             stack.callback(os.close, descriptor)
             os.set_inheritable(descriptor, False)
         if message != b"L" or flags & socket.MSG_CTRUNC:
-            raise MarketForgeError("Invalid stage worker ownership message.")
+            raise FinThesisError("Invalid stage worker ownership message.")
         verify_locks(paths, descriptors)
         stack.enter_context(database_environment(testing=request.environment == "testing"))
         signal.signal(signal.SIGTSTP, signal.SIG_IGN)
@@ -303,6 +309,6 @@ if __name__ == "__main__":
         raise SystemExit(2)
     try:
         raise SystemExit(main(Path(sys.argv[1])))
-    except (MarketForgeError, OSError, ValueError, KeyError, TypeError) as error:
+    except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
         print(f"Stage worker: {error}", file=sys.stderr)
         raise SystemExit(2) from None

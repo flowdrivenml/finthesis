@@ -71,21 +71,21 @@ Avoid mandatory project-level configuration for datasets, optimizers or tracking
 
 ## 3. Forge CLI
 
-Expose research management through the existing `mf` entry point.
+Expose research management through the existing `ft` entry point.
 
 | Command | Responsibility |
 |---|---|
-| `mf research init <name>` | Scaffold a research project |
-| `mf research list` | Discover local projects |
-| `mf research show <project>` | Inspect project metadata |
-| `mf research notebook <project> <name>` | Create a notebook from a template |
-| `mf research open <project>` | Launch JupyterLab |
-| `mf research snapshots <project> [run]` | List or verify local snapshots |
-| `mf research studies <project>` | List local declarations and storage availability |
-| `mf research trials <project> <study> --digest <digest>` | Inspect an inactive study using the retained definition digest |
-| `mf research results <project>` | Query registered results |
-| `mf research result <id>` | Inspect one registered result |
-| `mf research compare <id> <id>` | Compare registered results |
+| `ft research init <name>` | Scaffold a research project |
+| `ft research list` | Discover local projects |
+| `ft research show <project>` | Inspect project metadata |
+| `ft research notebook <project> <name>` | Create a notebook from a template |
+| `ft research open <project>` | Launch JupyterLab |
+| `ft research snapshots <project> [run]` | List or verify local snapshots |
+| `ft research studies <project>` | List local declarations and storage availability |
+| `ft research trials <project> <study> --digest <digest>` | Inspect an inactive study using the retained definition digest |
+| `ft research results <project>` | Query registered results |
+| `ft research result <id>` | Inspect one registered result |
+| `ft research compare <id> <id>` | Compare registered results |
 
 Support existing global CLI conventions, including machine-readable JSON output where applicable.
 
@@ -171,7 +171,7 @@ Extract reusable functions when required by:
 
 Do not require research studies or optimization objectives to be implemented as standalone Python applications.
 
-Reusable financial components intended for broader MarketForge consumption follow Workshop development and registration procedures.
+Reusable financial components intended for broader FinThesis consumption follow Workshop development and registration procedures.
 
 ## 7. Version Control
 

@@ -667,7 +667,7 @@ class ConfigurationEditor(Vertical):
         key, field = active if active else (self.component, None)
         if global_link:
             key, field = "", None
-        base = os.environ.get("MARKETFORGE_DOCS_URL", SITE_URL)
+        base = os.environ.get("FINTHESIS_DOCS_URL", SITE_URL)
         parsed = urlsplit(base)
         if (
             parsed.scheme not in {"http", "https"}

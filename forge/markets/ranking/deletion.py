@@ -6,7 +6,7 @@ from uuid import UUID
 
 from forge.markets.ranking.coordination import ranking_lock
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 REFERENCE_KEYS = {"ranking_snapshot", "ranking_snapshot_id", "snapshot_id"}
@@ -76,7 +76,7 @@ async def dependencies(c: AsyncConnection[TupleRow], paths: ProjectPaths) -> dic
 
 def selection(selector: str | None, all_snapshots: bool) -> tuple[UUID | None, str | None]:
     if (selector is None) == (not all_snapshots):
-        raise MarketForgeError("Select exactly one policy name, snapshot UUID, or --all.")
+        raise FinThesisError("Select exactly one policy name, snapshot UUID, or --all.")
     if selector is None:
         return None, None
     try:
@@ -109,7 +109,7 @@ async def delete_snapshots(
                 )
                 rows = list(await cursor.fetchall())
             if expected is not None and frozenset(str(row["id"]) for row in rows) != expected:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Ranking selection changed after review; create a new preview."
                 )
             references = await dependencies(c, paths)
@@ -118,7 +118,7 @@ async def delete_snapshots(
                 and frozenset(str(row["id"]) for row in rows if not references.get(str(row["id"])))
                 != expected_eligible
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Ranking dependency evidence changed after review; create a new preview."
                 )
             results: list[dict[str, object]] = []

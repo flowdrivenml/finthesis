@@ -406,7 +406,7 @@ Keep configuration availability independent of optimization search-space selecti
 
 Preserve architectural separation between reusable infrastructure and financial semantics.
 
-| General-purpose infrastructure | MarketForge-specific responsibilities |
+| General-purpose infrastructure | FinThesis-specific responsibilities |
 |---|---|
 | Component SDK | Financial domain contracts |
 | Scaffolding | Financial implementations |
@@ -422,7 +422,7 @@ Preserve architectural separation between reusable infrastructure and financial 
 
 Avoid introducing unnecessary financial dependencies into reusable infrastructure.
 
-Preserve the possibility of extracting an independent computational component framework, with MarketForge Live serving as its first domain-specific application.
+Preserve the possibility of extracting an independent computational component framework, with FinThesis Live serving as its first domain-specific application.
 
 Do not extract a separate project prematurely.
 
@@ -1273,7 +1273,7 @@ Extension eligibility should be established by family contracts and refined by i
 
 ### 1. Pipeline termination
 
-Allow users to terminate the standard MarketForge pipeline at explicitly supported boundaries and assume responsibility for all subsequent processing.
+Allow users to terminate the standard FinThesis pipeline at explicitly supported boundaries and assume responsibility for all subsequent processing.
 
 Example:
 
@@ -1294,7 +1294,7 @@ Exclude unused downstream components and dependencies from static composition.
 
 ### 2. Pipeline segment replacement
 
-Allow users to replace a contiguous section of the standard pipeline with custom processing and subsequently rejoin MarketForge at a compatible downstream boundary.
+Allow users to replace a contiguous section of the standard pipeline with custom processing and subsequently rejoin FinThesis at a compatible downstream boundary.
 
 Example:
 
@@ -1566,7 +1566,7 @@ Measure:
 - Behaviour under sustained saturation.
 - End-to-end instance performance.
 
-Include realistic MarketForge payloads covering trades, depth updates, feature vectors and order intents.
+Include realistic FinThesis payloads covering trades, depth updates, feature vectors and order intents.
 
 Compare equivalent delivery semantics, payload sizes, CPU placement and waiting strategies.
 
@@ -2386,11 +2386,11 @@ Defer implementation, dependency adoption and downstream modifications until ded
 
 Investigate and adapt FutureSDR's component development patterns for the Workshop SDK, scaffolding, conformance, benchmarking and execution infrastructure.
 
-Preserve MarketForge's static composition, constrained financial pipeline and performance-oriented execution model.
+Preserve FinThesis's static composition, constrained financial pipeline and performance-oriented execution model.
 
 ### 1. Architectural references
 
-| FutureSDR concept | MarketForge application | Priority |
+| FutureSDR concept | FinThesis application | Priority |
 |---|---|---|
 | `#[derive(Block)]` | Automatic component integration | Very high |
 | `Kernel` | Component lifecycle contracts | Very high |
@@ -2672,7 +2672,7 @@ Investigate reusable design patterns independently of adopting its runtime or de
 
 Review applicable licensing requirements before directly reusing upstream source code.
 
-Preserve MarketForge-specific architectural decisions:
+Preserve FinThesis-specific architectural decisions:
 
 - Constrained financial processing topology.
 - Static Rust application generation.

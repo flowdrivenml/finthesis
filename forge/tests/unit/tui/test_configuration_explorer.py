@@ -224,7 +224,7 @@ def test_schema_coverage_and_anchors(managed: ApplicationContext) -> None:
         if component in {"normalize", "merge", "convert"}:
             schema: dict[str, Any] = json.loads(
                 subprocess.check_output(
-                    [str(managed.paths.bin_dir / f"marketforge-{component}"), "--runtime-schema"]
+                    [str(managed.paths.bin_dir / f"finthesis-{component}"), "--runtime-schema"]
                 )
             )
             assert {field["path"] for field in fields} == {
@@ -322,7 +322,7 @@ def test_future_fields_are_discoverable(
 def test_pinned_configuration_uses_retained_fingerprint(workspace: ApplicationContext) -> None:
     from hashlib import sha256
 
-    from forge.shared.errors import MarketForgeError
+    from forge.shared.errors import FinThesisError
     from forge.tui.configuration import retained_pipeline_settings
 
     run_id = "pipeline-12345678-1234-5678-1234-567812345678"
@@ -343,10 +343,10 @@ def test_pinned_configuration_uses_retained_fingerprint(workspace: ApplicationCo
     )
     result = retained_pipeline_settings(workspace, run_id, "test-registry-fixture")
     assert result["Run"] == run_id
-    with pytest.raises(MarketForgeError, match="different or unverified registry"):
+    with pytest.raises(FinThesisError, match="different or unverified registry"):
         retained_pipeline_settings(workspace, run_id, "another-registry")
     path.write_bytes(pinned.replace(b"8", b"2"))
-    with pytest.raises(MarketForgeError, match="fingerprint"):
+    with pytest.raises(FinThesisError, match="fingerprint"):
         retained_pipeline_settings(workspace, run_id, "test-registry-fixture")
 
 
@@ -507,13 +507,13 @@ async def test_configs_missing_managed_engine_keeps_runtime_tabs(
         editor = app.query_one(ConfigurationEditor)
         status = str(editor.query_one("#configuration-status", Static).content)
         assert "data/.config/engine/normalize.toml" in status
-        assert "mf engine build normalize" in status
+        assert "ft engine build normalize" in status
         assert len(app.query("#views Button")) == 5
         assert not editor.visible_fields
         await pilot.click("#view-3")
         await pilot.pause(0.2)
         status = str(editor.query_one("#configuration-status", Static).content)
-        assert "mf engine build convert" in status
+        assert "ft engine build convert" in status
 
 
 @pytest.mark.asyncio

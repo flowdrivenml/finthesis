@@ -1,4 +1,4 @@
-# MarketForge Lab — Bar research, backtesting and ML
+# FinThesis Lab — Bar research, backtesting and ML
 
 Working outline · Open for revision as the first studies develop.
 

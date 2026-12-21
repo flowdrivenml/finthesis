@@ -51,5 +51,5 @@ def create_console(
     )
     # Rich caches ANSI codes on shared style objects. Include the resolved
     # palette in the base style identity when consoles share one interpreter.
-    console.style = console.get_style("mf.body") + Style(meta={"palette": console.color_system})
+    console.style = console.get_style("ft.body") + Style(meta={"palette": console.color_system})
     return console

@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from forge.lab import projects
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -30,11 +30,11 @@ def test_discovery_conflicts(paths: ProjectPaths) -> None:
     copied = shutil.copytree(moved, moved.with_name("copy"))
     assert {issue.directory for issue in projects.discover(paths).issues} == {moved, copied}
     for ref in (first.id, "trial"):
-        with pytest.raises(MarketForgeError, match="Duplicate"):
+        with pytest.raises(FinThesisError, match="Duplicate"):
             projects.notebook(paths, ref, "draft")
     descriptor = copied / "project.toml"
     descriptor.write_text(descriptor.read_text().replace(first.id, str(uuid4())))
-    with pytest.raises(MarketForgeError, match="Ambiguous"):
+    with pytest.raises(FinThesisError, match="Ambiguous"):
         projects.resolve(paths, "trial")
     assert projects.resolve(paths, first.id).directory == moved
 
@@ -68,10 +68,10 @@ def test_discovery_preserves_unmanaged_and_reports_bad_descriptors(paths: Projec
     ["", ".", "..", "a/b", "/root", "../leak", "x.ipynb", "f31f55c0-3604-4c48-bb56-dde9d63bda90"],
 )
 def test_bad_names(paths: ProjectPaths, name: str) -> None:
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         projects.initialize(paths, name)
     projects.initialize(paths, "trial")
-    with pytest.raises(MarketForgeError):
+    with pytest.raises(FinThesisError):
         projects.notebook(paths, "trial", name)
 
 
@@ -130,8 +130,8 @@ def test_configuration_and_inventory(paths: ProjectPaths) -> None:
     notebook = projects.notebook(paths, project.id, "draft")
     (notebook.parent / "link.ipynb").symlink_to(notebook)
     assert projects.notebooks(project) == ("draft.ipynb",)
-    with pytest.raises(MarketForgeError, match="limit"):
+    with pytest.raises(FinThesisError, match="limit"):
         projects.discover(paths, limit=0)
     descriptor.write_text(descriptor.read_text().replace(project.id, str(uuid4())))
-    with pytest.raises(MarketForgeError, match="changed"):
+    with pytest.raises(FinThesisError, match="changed"):
         projects.configuration(project)

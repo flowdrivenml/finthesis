@@ -11,7 +11,7 @@ from typing import Literal
 from uuid import uuid4
 
 from forge.shared.config.library import config_filename, resolve_config_file
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 
@@ -77,12 +77,12 @@ def delete_recipe(
     dependencies: Callable[[Path], RecipeDependencies],
 ) -> RecipeDeletion:
     if force and not apply:
-        raise MarketForgeError("--force requires --apply.")
+        raise FinThesisError("--force requires --apply.")
     filename = config_filename(name)
     directory = recipe_directory(paths, family)
     source = directory / filename
     if expected_path is not None and expected_path != source:
-        raise MarketForgeError("The selected file is outside its managed recipe library.")
+        raise FinThesisError("The selected file is outside its managed recipe library.")
     missing = f"{family.title()} recipe {source.stem!r} was not found."
     with WorkspaceOwnership(paths) if apply else nullcontext(), ExitStack() as stack:
         try:
@@ -90,19 +90,19 @@ def delete_recipe(
             original = os.stat(filename, dir_fd=fd, follow_symlinks=False)
         except FileNotFoundError:
             resolve_config_file(directory, name)  # Keep migration diagnostics for legacy recipes.
-            raise MarketForgeError(missing) from None
+            raise FinThesisError(missing) from None
         if not stat.S_ISREG(original.st_mode) or original.st_nlink != 1:
-            raise MarketForgeError(f"Expected a regular recipe file with one link: {source}")
+            raise FinThesisError(f"Expected a regular recipe file with one link: {source}")
         opened = os.open(filename, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=fd)
         stack.callback(os.close, opened)
         if resolve_config_file(directory, name) != source or _identity(
             os.fstat(opened)
         ) != _identity(original):
-            raise MarketForgeError(f"Recipe changed while it was being inspected: {source}")
+            raise FinThesisError(f"Recipe changed while it was being inspected: {source}")
         with os.fdopen(os.dup(opened), "rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         if expected_sha256 is not None and digest != expected_sha256:
-            raise MarketForgeError(f"Recipe changed since review: {source}")
+            raise FinThesisError(f"Recipe changed since review: {source}")
         if apply:
             from forge.historical.authoring import recipe_writer
 
@@ -131,7 +131,7 @@ def delete_recipe(
         except FileNotFoundError:
             unchanged = False
         if not unchanged:
-            raise MarketForgeError(f"Recipe changed while it was being inspected: {source}")
+            raise FinThesisError(f"Recipe changed while it was being inspected: {source}")
         archive = directory / ".archive"
         archive.mkdir(exist_ok=True)
         archive_fd = _directory(stack, archive)
@@ -158,20 +158,20 @@ def restore_recipe(paths: ProjectPaths, family: RecipeFamily, archived: Path) ->
         len(archived.parent.name) == 32
         and all(char in "0123456789abcdef" for char in archived.parent.name)
     ):
-        raise MarketForgeError("Expected a managed archived recipe.")
+        raise FinThesisError("Expected a managed archived recipe.")
     filename = config_filename(archived.name)
     with WorkspaceOwnership(paths), ExitStack() as stack:
         source = _directory(stack, archived.parent)
         target = _directory(stack, directory)
         if not stat.S_ISREG(os.stat(filename, dir_fd=source, follow_symlinks=False).st_mode):
-            raise MarketForgeError("Expected a regular archived recipe.")
+            raise FinThesisError("Expected a regular archived recipe.")
         try:
             os.link(filename, filename, src_dir_fd=source, dst_dir_fd=target, follow_symlinks=False)
         except FileExistsError as error:
             existing = os.stat(filename, dir_fd=target, follow_symlinks=False)
             original = os.stat(filename, dir_fd=source, follow_symlinks=False)
             if not os.path.samestat(existing, original):
-                raise MarketForgeError(f"An active recipe already exists: {filename}") from error
+                raise FinThesisError(f"An active recipe already exists: {filename}") from error
         os.fsync(target)
         os.unlink(filename, dir_fd=source)
         os.fsync(source)

@@ -6,7 +6,7 @@ from tomlkit.items import InlineTable, Table
 
 from forge.shared.config.models import AppSettings
 from forge.shared.config.toml import configuration_item
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.tui.controller import document
 
 UNITS = {"http.timeout_seconds": "seconds", "http.requests_per_second": "requests per second"}
@@ -54,7 +54,7 @@ def change_toml(data: bytes, path: str, value: object) -> bytes:
             node[name] = configuration_item({}, inline=isinstance(node, InlineTable))
         child = node[name]
         if not isinstance(child, (Table, InlineTable, OutOfOrderTableProxy)):
-            raise MarketForgeError(f"Expected a TOML table at {name}.")
+            raise FinThesisError(f"Expected a TOML table at {name}.")
         node = child
     key = members[-1]
     if value is None:

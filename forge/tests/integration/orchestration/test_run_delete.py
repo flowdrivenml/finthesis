@@ -13,7 +13,7 @@ from forge.orchestration.registry_maintenance import index_legacy, reconcile
 from forge.orchestration.runs import inspect_run
 from forge.shared.database.connection import database_environment
 from forge.shared.database.sqlite import json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
@@ -24,7 +24,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.database]
 @pytest.fixture
 def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ProjectPaths:
     (tmp_path / "forge").mkdir()
-    (tmp_path / "forge/pyproject.toml").write_text('[project]\nname = "marketforge"\n')
+    (tmp_path / "forge/pyproject.toml").write_text('[project]\nname = "finthesis"\n')
     (tmp_path / "engine").mkdir()
     return ProjectPaths(tmp_path, tmp_path / "data")
 
@@ -239,7 +239,7 @@ async def test_stale_new_claim_new_dependency_and_interrupted_retry(
 async def test_plan_environment_must_match(paths: ProjectPaths) -> None:
     target = await run(paths)
     plan = await run_delete.preview(paths, [target.id])
-    with database_environment(testing=False), pytest.raises(MarketForgeError, match="environment"):
+    with database_environment(testing=False), pytest.raises(FinThesisError, match="environment"):
         await run_delete.apply(paths, Path(plan["plan_path"]))
     assert target.root.is_dir()
 
@@ -334,7 +334,7 @@ async def test_stale_attempt_requires_retained_reconciliation(
     target = await run(paths, state="running")
 
     async def database_unavailable(*args: object) -> None:
-        raise MarketForgeError("Fixture interrupted index finalization")
+        raise FinThesisError("Fixture interrupted index finalization")
 
     with monkeypatch.context() as patch:
         patch.setattr(registry, "finalize", database_unavailable)

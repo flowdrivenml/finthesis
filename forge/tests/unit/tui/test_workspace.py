@@ -48,7 +48,7 @@ def test_explicit_action_inventory_and_shell_quoting() -> None:
                 "quote": "USDT",
             }
         )
-        == "mf convert new demo --from-normalize 'source has spaces' --target-quote USDT"
+        == "ft convert new demo --from-normalize 'source has spaces' --target-quote USDT"
     )
 
 
@@ -77,7 +77,7 @@ def test_non_terminal_does_not_launch(
 ) -> None:
     (context.paths.root / "forge").mkdir()
     (context.paths.root / "engine").mkdir()
-    (context.paths.root / "forge/pyproject.toml").write_text('[project]\nname="marketforge"\n')
+    (context.paths.root / "forge/pyproject.toml").write_text('[project]\nname="finthesis"\n')
     assert main(["--project-root", str(context.paths.root), "--json", "tui", "--testing"]) == 2
     assert "interactive terminal" in capsys.readouterr().err
 

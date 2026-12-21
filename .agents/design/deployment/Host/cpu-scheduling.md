@@ -9,7 +9,7 @@ and performance evaluation remain planned.
 
 Reduce scheduling interference, CPU migrations, cache contention and execution jitter through configurable Linux execution profiles.
 
-Evaluate improvements empirically against representative MarketForge workloads.
+Evaluate improvements empirically against representative FinThesis workloads.
 
 ## 2. Optimization Parameters
 
@@ -46,7 +46,7 @@ lock = false
 mode = "none"
 ```
 
-These are proposed MarketForge configuration fields.
+These are proposed FinThesis configuration fields.
 
 ## 4. CPU Placement
 

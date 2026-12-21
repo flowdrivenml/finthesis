@@ -75,11 +75,11 @@ All commands below exited 0. Counts are per profile, debug and
 
 | Command | Passed | Ignored |
 |---|---:|---:|
-| `cargo test --frozen -p marketforge-collector` | 23 library + 6 integration | 0 |
+| `cargo test --frozen -p finthesis-collector` | 23 library + 6 integration | 0 |
 | Same with `--features loopback` | 60 library + 6 integration | 1 B04 |
 | [Explicit B04 replay](../../../engine/src/collector/README.md#archived-spot-replay) | 1 | 0 |
-| `cargo test --frozen -p marketforge-live --no-default-features --features collector-projection --test collector_projection` | 8 | 0 |
-| `cargo test --frozen -p marketforge-engine --no-default-features --features parquet --no-fail-fast` | 278 | 0 |
+| `cargo test --frozen -p finthesis-live --no-default-features --features collector-projection --test collector_projection` | 8 | 0 |
+| `cargo test --frozen -p finthesis-engine --no-default-features --features parquet --no-fail-fast` | 278 | 0 |
 | Same with `--features historical` for Lab | 1,433 | 10 |
 
 The explicit archive test filtered 60 other library cases. It verified
@@ -89,15 +89,15 @@ back using fresh C04 receipts. SHA-256 checks matched all 16 input files
 before and after replay. Lab left eight recorded publication checks, one
 cursor benchmark and one dashboard export ignored.
 
-- In debug, `cargo test --frozen -p marketforge-collector --features loopback --lib loopback::variable::`
+- In debug, `cargo test --frozen -p finthesis-collector --features loopback --lib loopback::variable::`
   passed 19 with one ignored at baseline. The same target with
   `-- tests::epochs:: interrupted_tail_is_invisible_to_a_fresh_reader --nocapture`
   passed all three focused integration cases during development.
-- Both profiles passed `cargo build --frozen -p marketforge-collector --features loopback`.
-  `cargo run --frozen -p marketforge-collector` drained five accepted and
-  committed rows. `cargo run --frozen -p marketforge-live` started offline.
-- `cargo fmt --all -- --check`, `cargo clippy --frozen -p marketforge-collector --all-targets --no-deps -- -D warnings`
-  and `RUSTDOCFLAGS="-D warnings" cargo doc --frozen -p marketforge-collector --no-deps`
+- Both profiles passed `cargo build --frozen -p finthesis-collector --features loopback`.
+  `cargo run --frozen -p finthesis-collector` drained five accepted and
+  committed rows. `cargo run --frozen -p finthesis-live` started offline.
+- `cargo fmt --all -- --check`, `cargo clippy --frozen -p finthesis-collector --all-targets --no-deps -- -D warnings`
+  and `RUSTDOCFLAGS="-D warnings" cargo doc --frozen -p finthesis-collector --no-deps`
   passed. Clippy and Rustdoc ran with and without `--features loopback`.
   Scoped Clippy also passed for the Live projection target above with
   `--no-deps -- -D warnings`. Engine emitted existing warnings for unused

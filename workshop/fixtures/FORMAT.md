@@ -1,6 +1,6 @@
 # Public fixture format v1
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/FORMAT.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/FORMAT.md) for the original source links and commands.
 
 The development library captures one public GET or one physical WebSocket
 session per fresh directory. The caller supplies public route, instrument,
@@ -50,4 +50,4 @@ monotonic offset, size and digest, then returns the manifest and raw records.
 Pin the manifest SHA-256 independently in evidence to detect substitution of
 both files. Local digests alone do not authenticate the source.
 
-Run `cargo test --locked -p marketforge-fixtures --lib` for offline checks.
+Run `cargo test --locked -p finthesis-fixtures --lib` for offline checks.

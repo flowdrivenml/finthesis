@@ -8,9 +8,9 @@ Reference: https://github.com/sercanatalik
 
 Galata is a modular Rust-based algorithmic trading ecosystem covering market data acquisition, quantitative research, portfolio risk, execution, monitoring and operational management.
 
-Retain as an architectural reference throughout MarketForge development. Investigate individual implementations when developing corresponding subsystems.
+Retain as an architectural reference throughout FinThesis development. Investigate individual implementations when developing corresponding subsystems.
 
-Preserve MarketForge's static composition, independent executable instances, component-oriented architecture and hardware-aware optimization.
+Preserve FinThesis's static composition, independent executable instances, component-oriented architecture and hardware-aware optimization.
 
 ## 1. Spectra — Quantitative Mathematics
 
@@ -71,7 +71,7 @@ Investigate:
 - Deterministic replay of adapter behaviour.
 - Separation of financial arithmetic from statistical computation.
 
-Ensure existing MarketForge mechanisms are evaluated before introducing additional abstractions.
+Ensure existing FinThesis mechanisms are evaluated before introducing additional abstractions.
 
 ## 4. Workshop — Portfolio Risk Governance
 
@@ -184,7 +184,7 @@ Investigate AI-assisted diagnostics, research access and operational inspection 
 
 ## 9. Architectural Considerations
 
-Preserve MarketForge's independent robot architecture.
+Preserve FinThesis's independent robot architecture.
 
 Investigate optional shared infrastructure only where justified by:
 
@@ -204,7 +204,7 @@ For every relevant concept:
 
 1. Identify the problem being solved.
 2. Inspect the actual implementation and tests.
-3. Compare against existing MarketForge mechanisms.
+3. Compare against existing FinThesis mechanisms.
 4. Identify missing capabilities and failure modes.
 5. Evaluate performance and architectural compatibility.
 6. Adopt independently justified concepts.

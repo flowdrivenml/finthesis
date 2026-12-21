@@ -17,7 +17,7 @@ from forge.historical.authoring import (
     recipe_writer,
 )
 from forge.shared.config.models import AppSettings
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
 from forge.tui.app import ForgeApp
@@ -41,10 +41,10 @@ def request(symbol: str, kind: str = "trades") -> ArchiveRequest:
 def test_authoring_preserves_comments_interval_and_external_edits(tmp_path: Path) -> None:
     path = create_pipeline(tmp_path, "pipeline")
     before = path.read_bytes()
-    with pytest.raises(MarketForgeError, match="already exists"):
+    with pytest.raises(FinThesisError, match="already exists"):
         create_pipeline(tmp_path, "pipeline")
     intent = (request("ETHUSDT"), request("ETHUSDT", "order_book_l2"))
-    with recipe_writer(path), pytest.raises(MarketForgeError, match="being edited"):
+    with recipe_writer(path), pytest.raises(FinThesisError, match="being edited"):
         add_requests(tmp_path, "pipeline", intent, pipeline=True, expected=before)
     change = add_requests(tmp_path, "pipeline", intent, pipeline=True, expected=before)
     assert change.added == 2
@@ -57,7 +57,7 @@ def test_authoring_preserves_comments_interval_and_external_edits(tmp_path: Path
         == 2
     )
     assert path.read_bytes() == after
-    with pytest.raises(MarketForgeError, match="changed"):
+    with pytest.raises(FinThesisError, match="changed"):
         add_requests(tmp_path, "pipeline", intent, pipeline=True, expected=before)
     assert path.read_bytes() == after
     created = create_with_requests(

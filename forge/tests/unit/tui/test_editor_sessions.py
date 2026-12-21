@@ -163,7 +163,7 @@ async def test_normalize_toml_rust_review_and_apply(
     app = workspace
     paths = app.context.paths
     config = ROOT / "data" / ".config" / "engine"
-    if not config.is_dir() or not (ROOT / ".bin" / "marketforge-normalize").is_file():
+    if not config.is_dir() or not (ROOT / ".bin" / "finthesis-normalize").is_file():
         pytest.skip("Managed engine fixtures unavailable")
     shutil.copytree(config, paths.engine_config_dir)
     shutil.copytree(ROOT / ".bin", paths.bin_dir)

@@ -14,7 +14,7 @@ from forge.historical.normalization.config import NormalizationRecipe
 from forge.historical.normalization.recipes import recipe_path
 from forge.shared.config.loader import configuration_errors
 from forge.shared.config.models import SettingsModel
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 DatabaseID = Annotated[int, Field(strict=True, gt=0, lt=2**63)]
@@ -92,12 +92,12 @@ def normalization_path(paths: ProjectPaths, source: str) -> Path:
 def normalization_source(paths: ProjectPaths, source: str) -> tuple[Path, NormalizationRecipe, str]:
     path = normalization_path(paths, source)
     if not path.is_file():
-        raise MarketForgeError(f"Unknown normalization configuration {source!r}: {path}")
+        raise FinThesisError(f"Unknown normalization configuration {source!r}: {path}")
     data = path.read_bytes()
     with configuration_errors(path):
         document = tomllib.loads(data.decode("utf-8"))
         if {"inputs", "job_id", "archive_pins"} & document.keys():
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Source-derived merge requires a normalization recipe with requests and an interval. "
                 "For an exact archive selection, select the registered file dataset IDs explicitly."
             )

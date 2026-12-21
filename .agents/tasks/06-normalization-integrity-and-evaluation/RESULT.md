@@ -13,7 +13,7 @@ D08 and D12 now reject obsolete Bybit restarts. The [D08 rules](../../../worksho
 
 All revision checks exited 0. No selected failures or skips.
 
-- `cargo test --locked` for integrity, observations and depth decoding passed 21, 16 and 10 tests respectively. Isolated Live integrity and observations passed one and two cases. `cargo test --locked -p marketforge-live --all-features --tests` passed 17 including those consumers.
+- `cargo test --locked` for integrity, observations and depth decoding passed 21, 16 and 10 tests respectively. Isolated Live integrity and observations passed one and two cases. `cargo test --locked -p finthesis-live --all-features --tests` passed 17 including those consumers.
 - Rustfmt, strict Clippy for all targets of those four packages, strict rustdoc for the two changed packages, dependency isolation, local links and Git whitespace checks passed.
 - Regenerated both pinned oracles and ran release examples `verify_integrity` and `verify_observations`. The original frame, field and decision counts below were unchanged. The 185 recorded Bybit depth messages include the 30 level-one observations. None had `u=1`. Restart evidence is scripted.
 - D11 remains specific to `439ab472`. The report and three manifest SHA-256 pins matched. Book implementations, benchmark sources and Cargo.lock are unchanged. No comparative measurements were repeated or attributed to the revision.
@@ -33,7 +33,7 @@ D08 holds exclusive access while reconciling. A failed tail clears pending autho
 
 ## Native evidence limits
 
-All five original runs, the Batch 05 supplement and three new public runs replayed against their saved audits. Under `~/.local/share/marketforge/fixtures/`, the [oracle](../../../workshop/components/parsing/observations/oracle.py) pins each new matrix. Use the original `run.json` selections with the [B06 runner](../../../workshop/fixtures/README.md) for sampling in fresh directories. The initial local URL check refused the new paths before transmission. Only exact reviewed targets were enabled. No retries, private endpoints or access workarounds.
+All five original runs, the Batch 05 supplement and three new public runs replayed against their saved audits. Under `~/.local/share/finthesis/fixtures/`, the [oracle](../../../workshop/components/parsing/observations/oracle.py) pins each new matrix. Use the original `run.json` selections with the [B06 runner](../../../workshop/fixtures/README.md) for sampling in fresh directories. The initial local URL check refused the new paths before transmission. Only exact reviewed targets were enabled. No retries, private endpoints or access workarounds.
 
 - `b06-b0ccf1f6-rest` supplied 15 tickers. `b06-b0ccf1f6-stream` made 13 selected attempts including liquidation streams across five venues. `b06-cf1a31d8-derivatives` added two Binance open-interest snapshots, five Gate linear liquidation orders and an empty inverse page.
 - D12 verified payloads on 60 JSON streams, five SBE streams and 18 GETs. Twenty-three attempted variants lack financial evidence. Subscription acceptance alone provides none. Bitget linear uses USDT. The OKX SWAP subscription spans instruments, so cross-unit liquidation conversion is disabled.
@@ -45,12 +45,12 @@ All final commands exited 0 on the integrated worktree and again on local main a
 
 | Selection | Outcome |
 |---|---|
-| `cargo test --locked --workspace --exclude marketforge-engine --all-features --no-fail-fast` | 198 passed including SDK compile probes, rejection controls and offline Live |
-| `cargo test --locked -p marketforge-engine --features historical` with 13 selected test targets | 68 book/depth and 36 historical normalization benchmark tests passed. Existing dead-code warnings |
-| `cargo test --locked -p marketforge-live --features FEATURE --test TARGET` and focused package runs | Separate normalize, integrity, observations, trades, decode, numerical, subscription, books and depth with numerical. Eight trade normalization, 19 integrity and 15 observation regression cases passed |
-| `cargo build --locked -p marketforge-live -p marketforge-sdk --no-default-features`, external SDK consumer, `cargo tree --locked -e normal,build` by feature | Both defaults dependency-free. No production Engine or verification tooling. No trade dependency for observations. All 448 external lock entries unchanged |
+| `cargo test --locked --workspace --exclude finthesis-engine --all-features --no-fail-fast` | 198 passed including SDK compile probes, rejection controls and offline Live |
+| `cargo test --locked -p finthesis-engine --features historical` with 13 selected test targets | 68 book/depth and 36 historical normalization benchmark tests passed. Existing dead-code warnings |
+| `cargo test --locked -p finthesis-live --features FEATURE --test TARGET` and focused package runs | Separate normalize, integrity, observations, trades, decode, numerical, subscription, books and depth with numerical. Eight trade normalization, 19 integrity and 15 observation regression cases passed |
+| `cargo build --locked -p finthesis-live -p finthesis-sdk --no-default-features`, external SDK consumer, `cargo tree --locked -e normal,build` by feature | Both defaults dependency-free. No production Engine or verification tooling. No trade dependency for observations. All 448 external lock entries unchanged |
 | `cargo run --locked --release` with trade replay, depth, integrity and observation verifiers | 191,152 depth levels and results above. Depth and observation JSONL hashes `78fd973d8bff862ef20f78d1b54e395bfbdc08be7cf2ba594e4d699bfb34961f` and `33bee8b327389cd36a656afdce745e30e01eb73bd8532b539ede96f8557e7209` include original paths |
-| `pytest` Live startup, Workshop benchmarking and conformance evidence | One startup and 13 evidence tests passed. Guarded `marketforge_test` reported testing purpose and 27 applied migrations, no pending migrations or missing schemas. No production DB use |
+| `pytest` Live startup, Workshop benchmarking and conformance evidence | One startup and 13 evidence tests passed. Guarded `finthesis_test` reported testing purpose and 27 applied migrations, no pending migrations or missing schemas. No production DB use |
 | Rustfmt, strict Clippy and rustdoc on non-Engine workspace, Ruff format/check, Pyright, Git whitespace and Markdown links | Passed. Pyright reported no errors or warnings using the shared environment despite the missing worktree-local venv notice |
 | `zensical build --strict` and `python docs/check_links.py` | Passed across 158 pages. Setup and testing guidance updated. The referenced documentation, style, structure and publishing standards are absent under `.agents/standards/`. No replacement policy introduced |
 
@@ -58,7 +58,7 @@ All final commands exited 0 on the integrated worktree and again on local main a
 
 Original benchmark revision `439ab472e0dbdb443c4fef927790895e8d2b8cd5`.
 
-Use `~/.local/share/marketforge/benchmarks/`. Full matrix and 100 pairwise sweeps in `d11-439ab472-20261214T200701Z.md`, SHA-256 `c32f802b93edab2ae984e61a2131088d58179d6474916da37795cdbfe86f41b4`. Each pin gives the directory UUID and SHA-256 of its `manifest.json`. These manifests bind the verification and timing executables separately, configuration, workload, case, conformance, source, environment and five files per case.
+Use `~/.local/share/finthesis/benchmarks/`. Full matrix and 100 pairwise sweeps in `d11-439ab472-20261214T200701Z.md`, SHA-256 `c32f802b93edab2ae984e61a2131088d58179d6474916da37795cdbfe86f41b4`. Each pin gives the directory UUID and SHA-256 of its `manifest.json`. These manifests bind the verification and timing executables separately, configuration, workload, case, conformance, source, environment and five files per case.
 
 - `1ee856ce-960c-485f-99c8-71a1ecb35353:248a7ece3d93a6b59b21a453e9d9cabb3f0990647a0953ccd03dac25b2e4aa06`
 - `0721b775-d195-4af0-be56-648f7d5d1ada:69d4a9b1171303c6353ac5f98c3386b132a7ecf1f490f9e1a802d6a7306943fc`
@@ -69,8 +69,8 @@ Measured in the retained clean `/tmp/mff-stage` worktree on Linux x86-64, Ryzen 
 ```bash
 export CARGO_BUILD_JOBS=6 CARGO_TARGET_DIR="$HOME/.cache/mff-d11-target"
 export CARGO_NET_OFFLINE=true TMPDIR="$HOME/.cache"
-cargo test --locked --release -p marketforge-benchmarking --test book_traces --no-run
-cargo bench --locked -p marketforge-benchmarking --bench books --no-run
+cargo test --locked --release -p finthesis-benchmarking --test book_traces --no-run
+cargo bench --locked -p finthesis-benchmarking --bench books --no-run
 taskset -c 7 python -m workshop.benchmarking.evaluate_books --run
 ```
 

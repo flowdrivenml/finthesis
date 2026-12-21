@@ -3,17 +3,17 @@
 **Priority:** High  
 **Verified at:** `8b12d6a0`
 
-Workshop lacks a supported workflow for starting a custom component. The `mf workshop` CLI browses existing records. The Python Registry API can register an already-written implementation via `Inventory(provider)` and `register()`. Builder generates instance wiring for supported components. Neither API scaffolds a new component crate.
+Workshop lacks a supported workflow for starting a custom component. The `ft workshop` CLI browses existing records. The Python Registry API can register an already-written implementation via `Inventory(provider)` and `register()`. Builder generates instance wiring for supported components. Neither API scaffolds a new component crate.
 
 ### Proposed workflow
 
-1. **`mf workshop component new`** scaffolds a Rust crate outside MarketForge core for a supported SDK contract. Generate `Cargo.toml`, a trait implementation skeleton, a declaration exporter, and starter tests that reuse shared Conformance cases where available. The user supplies the implementation.
-2. **`mf workshop component register`** validates the local declaration and registers the binding with source, dependency lock, and feature provenance. Show the binding identity and distinguish registration from Conformance verification.
+1. **`ft workshop component new`** scaffolds a Rust crate outside FinThesis core for a supported SDK contract. Generate `Cargo.toml`, a trait implementation skeleton, a declaration exporter, and starter tests that reuse shared Conformance cases where available. The user supplies the implementation.
+2. **`ft workshop component register`** validates the local declaration and registers the binding with source, dependency lock, and feature provenance. Show the binding identity and distinguish registration from Conformance verification.
 3. Expose both operations through the same Python service so a Jupyter notebook can scaffold and register a component too.
 
 ### Acceptance
 
-- A user can scaffold one supported component type into an empty directory without editing MarketForge core.
+- A user can scaffold one supported component type into an empty directory without editing FinThesis core.
 - The scaffold identifies the implementation work required. After implementing the contract, the user can run the included tests and register the component through the CLI.
 - The registered binding appears in Workshop. Scaffold creation and registration alone never produce a Conformance pass.
 - Existing files are preserved on naming or destination conflicts.
@@ -29,7 +29,7 @@ A Workshop implementation and a Rust crate have separate identities. A crate can
 
 | Mode | Behavior |
 |---|---|
-| New crate | Default for user extensions. Create a standalone Rust crate, which may live outside the MarketForge checkout. Generate `Cargo.toml`, the SDK contract skeleton, an implementation-level `default.toml`, a declaration exporter, and an entry point for applicable Conformance tests. |
+| New crate | Default for user extensions. Create a standalone Rust crate, which may live outside the FinThesis checkout. Generate `Cargo.toml`, the SDK contract skeleton, an implementation-level `default.toml`, a declaration exporter, and an entry point for applicable Conformance tests. |
 | Existing crate | Add an implementation to a user-selected crate. Generate a module, its own `default.toml`, declaration, and Conformance entry point. Preview changes to module wiring or dependencies and refuse collisions. Preserve existing implementations and their configuration. |
 
 ### Acceptance

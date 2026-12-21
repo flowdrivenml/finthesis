@@ -20,7 +20,7 @@ def compact(text: str, limit: int) -> str:
 
 
 def render_source_sample(console: Console, sample: SourceSample, *, fields_only: bool) -> None:
-    console.print("MarketForge · Source Sample", style="mf.heading")
+    console.print("FinThesis · Source Sample", style="ft.heading")
     is_csv = sample.layout == "csv"
     metadata = [
         ("File", safe_text(sample.filename)),
@@ -47,11 +47,11 @@ def render_source_sample(console: Console, sample: SourceSample, *, fields_only:
     entries(console, iter(metadata))
 
     if sample.reason:
-        console.print(Text(sample.reason, style="mf.warning"))
+        console.print(Text(sample.reason, style="ft.warning"))
     if sample.members:
         console.print(Text("Members: " + ", ".join(safe_text(name) for name in sample.members)))
     for warning in sample.warnings:
-        console.print(Text(warning, style="mf.warning"))
+        console.print(Text(warning, style="ft.warning"))
 
     if sample.fields:
         section(console, "Source structure")
@@ -63,7 +63,7 @@ def render_source_sample(console: Console, sample: SourceSample, *, fields_only:
             "Missing",
             *(() if is_csv else ("Null",)),
         )
-        table.columns[0].style = "mf.section"
+        table.columns[0].style = "ft.section"
         for column in table.columns:
             column.overflow = "fold"
         example_limit = max(18, console.width // 2 - 10)
@@ -83,7 +83,7 @@ def render_source_sample(console: Console, sample: SourceSample, *, fields_only:
             if is_csv
             else 'Quote dotted paths as TOML keys, for example [fields."data.ts"]. Confirm timestamp encoding, quantity units and event meaning against the source.'
         )
-        console.print(Text(note, style="mf.secondary"))
+        console.print(Text(note, style="ft.secondary"))
     render_documentation(console)
 
 
@@ -107,9 +107,9 @@ def render_preview(console: Console, sample: SourceSample, is_csv: bool) -> None
     else:
         limit = 12
         if len(names) > limit:
-            console.print(f"Showing the first {limit} fields per record.", style="mf.secondary")
+            console.print(f"Showing the first {limit} fields per record.", style="ft.secondary")
         for number, row in enumerate(sample.preview, 1):
-            console.print(f"#{number}", style="mf.section")
+            console.print(f"#{number}", style="ft.section")
             entries(
                 console,
                 (

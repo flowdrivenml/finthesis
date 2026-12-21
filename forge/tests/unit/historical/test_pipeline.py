@@ -20,7 +20,7 @@ from forge.historical.normalization.service import write_job
 from forge.historical.pipelines import dashboard, service
 from forge.historical.pipelines.config import load_recipe
 from forge.shared.config.models import AppSettings
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
 
@@ -139,7 +139,7 @@ def test_failed_registration_and_partial_engine_result_are_distinct(
                 "registration_error": "offline",
             },
         )
-    with pytest.raises(MarketForgeError, match="Processing"):
+    with pytest.raises(FinThesisError, match="Processing"):
         run.finish(
             "normalize",
             {

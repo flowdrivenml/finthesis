@@ -68,7 +68,7 @@ async def run_in_terminal(
         str(reviewed[0]) if reviewed else None,
         sha256(reviewed[1]).hexdigest() if reviewed else None,
     )
-    with TemporaryDirectory(prefix="mf-terminal-", dir="/tmp") as temporary:
+    with TemporaryDirectory(prefix="ft-terminal-", dir="/tmp") as temporary:
         directory = Path(temporary)
         write_job(directory / "request.json", asdict(request))
         loop = asyncio.get_running_loop()
@@ -125,7 +125,7 @@ async def run_in_terminal(
                 launcher.launch_command(
                     (sys.executable, "-m", "forge.tui.execution_worker", temporary),
                     cwd=context.paths.root,
-                    title=f"MarketForge · {action.key} · {request.reference}",
+                    title=f"FinThesis · {action.key} · {request.reference}",
                     detached_lifetime=True,
                     hold=True,
                     diagnostics=diagnostics,

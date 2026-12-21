@@ -39,7 +39,7 @@ def actions(console: Console, commands: tuple[str, ...]) -> None:
     if commands:
         section(console, "Inspect")
         for value in commands:
-            console.print(Text("  " + safe_text(value), style="mf.identifier"), soft_wrap=True)
+            console.print(Text("  " + safe_text(value), style="ft.identifier"), soft_wrap=True)
 
 
 def show_table(console: Console, view: TableView) -> None:
@@ -70,7 +70,7 @@ def show_table(console: Console, view: TableView) -> None:
             for nested in long[1:]:
                 if row[nested] and row[nested] != "—":
                     table.add_row(
-                        Text(safe_text(row[nested])), Text(view.columns[nested], "mf.secondary")
+                        Text(safe_text(row[nested])), Text(view.columns[nested], "ft.secondary")
                     )
     else:
         for name in view.columns:
@@ -82,21 +82,21 @@ def show_table(console: Console, view: TableView) -> None:
         console.print(
             Text(
                 f"Showing {len(view.records):,} of {view.total:,} returned records.",
-                style="mf.secondary",
+                style="ft.secondary",
             )
         )
 
 
 def render_inventory(console: Console, view: RunInventory, environment: str) -> None:
     header(console, "Runs", environment=environment)
-    console.print(Text(view.ordering, style="mf.secondary"))
+    console.print(Text(view.ordering, style="ft.secondary"))
     finish = view.sort_field == "end"
     if view.filters:
         console.print(
             Text(
                 "Filters · "
                 + " · ".join(f"{key} {safe_text(value)}" for key, value in view.filters),
-                style="mf.secondary",
+                style="ft.secondary",
             )
         )
     if not view.rows:
@@ -104,7 +104,7 @@ def render_inventory(console: Console, view: RunInventory, environment: str) -> 
     else:
         wide = console.width >= 132
         table = data_table()
-        table.add_column("Run ID", no_wrap=True, style="mf.identifier")
+        table.add_column("Run ID", no_wrap=True, style="ft.identifier")
         if wide:
             for title in (
                 "Operation",
@@ -159,7 +159,7 @@ def render_inventory(console: Console, view: RunInventory, environment: str) -> 
     )
     if view.next_command:
         console.print(
-            Text("Next · " + safe_text(view.next_command), style="mf.identifier"), soft_wrap=True
+            Text("Next · " + safe_text(view.next_command), style="ft.identifier"), soft_wrap=True
         )
 
 
@@ -184,7 +184,7 @@ def render_detail(console: Console, view: RunDetail, environment: str) -> None:
     facts(console, view.artifacts, "Artifacts")
     show_table(console, view.attempt_evidence)
     for value in view.messages:
-        console.print(Text(value, style="mf.secondary"))
+        console.print(Text(value, style="ft.secondary"))
     actions(console, view.commands)
 
 
@@ -217,7 +217,7 @@ def render_logs(console: Console, view: LogView, environment: str) -> None:
             console.print(
                 Text(
                     "The event prefix reached the selected event or 1 MiB read limit.",
-                    style="mf.warning",
+                    style="ft.warning",
                 )
             )
     for stream in view.streams:
@@ -226,7 +226,7 @@ def render_logs(console: Console, view: LogView, environment: str) -> None:
             console.print(
                 Text(
                     "Showing the last 12 KiB. The first displayed line may be partial.",
-                    style="mf.warning",
+                    style="ft.warning",
                 )
             )
         if stream.content:
@@ -275,7 +275,7 @@ def render_report(
             console.print(Text("  " + value))
         if view.unknown_fields:
             console.print(
-                Text("Retained fields · " + ", ".join(view.unknown_fields), style="mf.secondary")
+                Text("Retained fields · " + ", ".join(view.unknown_fields), style="ft.secondary")
             )
     if selected in {"all", "artifacts"}:
         facts(console, view.artifacts, "Artifacts")
@@ -324,9 +324,9 @@ def render_deletion(console: Console, result: Document) -> None:
             if view.status == "preview"
             else "Reviewed files already absent during retry"
         )
-        console.print(Text(f"{message} · {view.missing:,}", style="mf.secondary"))
+        console.print(Text(f"{message} · {view.missing:,}", style="ft.secondary"))
     if result.get("action") == "apply" and view.mode == "full":
-        console.print(Text("Physical storage reclamation was not measured.", style="mf.secondary"))
+        console.print(Text("Physical storage reclamation was not measured.", style="ft.secondary"))
     if view.command:
         section(console, "Apply reviewed plan" if view.status == "preview" else "Retry exact plan")
         console.print(Text(view.command), soft_wrap=True)

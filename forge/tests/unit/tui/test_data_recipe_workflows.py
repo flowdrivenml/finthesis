@@ -333,7 +333,7 @@ async def test_one_normalized_stream_extends_exact_merge_file_subset(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from forge.historical.merge import service
-    from forge.shared.errors import MarketForgeError
+    from forge.shared.errors import FinThesisError
     from forge.tui.resources import Row
 
     first = "bybit.spot.spot.BTCUSDT.trades"
@@ -434,7 +434,7 @@ async def test_one_normalized_stream_extends_exact_merge_file_subset(
     assert config.dataset_ids == [101, 102]
     assert (config.start_ns, config.end_ns) == (before.start_ns, before.end_ns)
     assert calls and all(ids in ([101], [101, 102]) for ids in calls)
-    with pytest.raises(MarketForgeError, match="original verified database identity"):
+    with pytest.raises(FinThesisError, match="original verified database identity"):
         await service.reviewed_inputs(
             app.context.paths, config, config.dataset_ids, str(UUID(int=2))
         )
@@ -446,7 +446,7 @@ async def test_one_normalized_stream_extends_exact_merge_file_subset(
         {"primary_files": [104], "stream": first},
         "970",
     )
-    with pytest.raises(MarketForgeError, match="Overlapping registry publications"):
+    with pytest.raises(FinThesisError, match="Overlapping registry publications"):
         await data_recipes.merge(
             app.context.paths, (revision,), REGISTRY, config.model_dump(mode="json")
         )

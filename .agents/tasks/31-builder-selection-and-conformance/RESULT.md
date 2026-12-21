@@ -63,7 +63,7 @@ assessment SHA-256 was
 - **D.** Observing `Exhausted` issued one attempt. Completion issued
   `Accepted`, `Rejected`, `Malformed`, `Short` and `CrossSymbol` in
   that order. Warm completion added no rows. The transaction double
-  and guarded, pre-migrated `marketforge_test` both returned the six
+  and guarded, pre-migrated `finthesis_test` both returned the six
   original observations through the archive adapter. The fresh session
   missed all six. Database checks used an outer forced rollback.
   There was no provisioning or DDL.
@@ -112,7 +112,7 @@ and with the guarded database. The temporary combined harnesses and
 individual command outputs are available locally under `/tmp/mf31-coord`.
 
 For the optimized repeat, the executable from
-`cargo test --frozen --release -p marketforge-live --features live-trades
+`cargo test --frozen --release -p finthesis-live --features live-trades
 --test live_trades --no-run --message-format=json` supplied the driver
 before pytest collection. Selected the OKX differential, both exact
 shared cases, all four shared aggregates and the dedicated/hybrid release

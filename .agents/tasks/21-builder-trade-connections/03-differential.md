@@ -79,7 +79,7 @@ After implementation, use locked offline Cargo and the locked Forge
    including existing trade selections, depth, timing and cache regressions.
    Explicitly select the artifact-dependent Rust cases through pytest for
    every new release selection. Check the actual case count and exit code.
-2. Exercise `marketforge-live` with `live-trades` and the `live_trades`
+2. Exercise `finthesis-live` with `live-trades` and the `live_trades`
    target, including existing control, generation and timing cases.
    Check the declaration exporter, ordinary offline startup and disabled
    Live feature graph. Inspect generated source, dependencies and artifact

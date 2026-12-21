@@ -34,7 +34,7 @@ def grid(*headings: str) -> Table:
     return Table(
         *headings,
         box=None,
-        header_style="mf.secondary",
+        header_style="ft.secondary",
         padding=(0, 1),
         pad_edge=False,
         show_header=bool(headings),
@@ -71,7 +71,7 @@ def pairs(values: Mapping[str, object], prefix: str = "") -> Iterator[tuple[str,
 
 def entries(console: Console, rows: Iterator[tuple[str, str]]) -> None:
     table = grid()
-    table.add_column(style="mf.warning", max_width=max(12, console.width // 2), overflow="fold")
+    table.add_column(style="ft.warning", max_width=max(12, console.width // 2), overflow="fold")
     table.add_column(overflow="fold")
     for key, value in rows:
         table.add_row(Text(key), Text(value))
@@ -86,9 +86,9 @@ def render_inventory(
     *,
     ordering: str = "",
 ) -> None:
-    console.print("MarketForge · Acquisition Profiles", style="mf.heading")
+    console.print("FinThesis · Acquisition Profiles", style="ft.heading")
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     active = ", ".join(
         f"{key.replace('_', '-')}={value}" for key, value in filters.items() if value is not None
     )
@@ -105,9 +105,9 @@ def render_inventory(
         f"{label}  ·  {types['trades']} Trades  ·  {types['depth']} Depth  ·  {exchanges} {venue_label}"
     )
     if active:
-        console.print(f"Filters: {active}", style="mf.secondary")
+        console.print(f"Filters: {active}", style="ft.secondary")
     if not profiles:
-        console.print("No matching profiles.", style="mf.secondary")
+        console.print("No matching profiles.", style="ft.secondary")
         render_documentation(console)
         return
     console.print()
@@ -119,7 +119,7 @@ def render_inventory(
             else ("Exchange", "Instrument", "Market", "Data", "Format", "Profile")
         )
     )
-    table.columns[-1].style = "mf.identifier"
+    table.columns[-1].style = "ft.identifier"
     table.columns[-1].overflow = "fold"
     previous = None
     for profile, (exchange, instrument, market, kind) in zip(profiles, tokens, strict=True):
@@ -141,12 +141,12 @@ def render_inventory(
         previous = exchange
     console.print(table)
     console.print(
-        "Inspect source: mf normalize profiles inspect PROFILE_ID\nRead settings: mf normalize profiles show PROFILE_ID",
-        style="mf.secondary",
+        "Inspect source: ft normalize profiles inspect PROFILE_ID\nRead settings: ft normalize profiles show PROFILE_ID",
+        style="ft.secondary",
     )
     console.print(
-        "Explore fields: mf normalize profiles schema\nCompile: mf normalize profiles validate PROFILE_ID",
-        style="mf.secondary",
+        "Explore fields: ft normalize profiles schema\nCompile: ft normalize profiles validate PROFILE_ID",
+        style="ft.secondary",
     )
 
     render_documentation(console)
@@ -174,7 +174,7 @@ def omitted_defaults(definition: Mapping[str, Any], kind: str) -> list[tuple[str
 
 
 def render_profile(console: Console, profile: dict[str, Any]) -> None:
-    console.print("MarketForge · Acquisition Profile", style="mf.heading")
+    console.print("FinThesis · Acquisition Profile", style="ft.heading")
     definition = profile["definition"]
     header = {
         key: value
@@ -197,7 +197,7 @@ def render_profile(console: Console, profile: dict[str, Any]) -> None:
         section(console, "Omitted settings with schema defaults")
         entries(console, iter(defaults))
         console.print(
-            "Rule compilation can supply values from other declarations.", style="mf.secondary"
+            "Rule compilation can supply values from other declarations.", style="ft.secondary"
         )
     section(console, "Definition")
     entries(console, iter([("File", profile["location"]), ("SHA-256", profile["sha256"])]))
@@ -206,9 +206,9 @@ def render_profile(console: Console, profile: dict[str, Any]) -> None:
     console.print(
         "Rust semantic validation has not run. Settings above are explicitly configured values."
     )
-    console.print(f"Compile: mf normalize profiles validate {profile['id']}", style="mf.secondary")
+    console.print(f"Compile: ft normalize profiles validate {profile['id']}", style="ft.secondary")
     console.print(
-        "Defaults and conditional settings: mf normalize profiles schema", style="mf.secondary"
+        "Defaults and conditional settings: ft normalize profiles schema", style="ft.secondary"
     )
 
     render_documentation(console)
@@ -236,7 +236,7 @@ def render_field(console: Console, field: Field) -> None:
             ),
         )
         if variant.allowed_values:
-            console.print("Accepted values", style="mf.section")
+            console.print("Accepted values", style="ft.section")
             entries(
                 console,
                 ((value_text(choice.value), choice.meaning) for choice in variant.allowed_values),
@@ -246,13 +246,13 @@ def render_field(console: Console, field: Field) -> None:
             ("Constraints and common mistakes", variant.constraints),
         ):
             if values:
-                console.print(title, style="mf.section")
+                console.print(title, style="ft.section")
                 for detail in values:
                     console.print(Text(f"  • {detail}"))
         if variant.related:
             console.print("Related  " + ", ".join(variant.related))
         if variant.examples:
-            console.print("TOML", style="mf.section")
+            console.print("TOML", style="ft.section")
             for example in variant.examples:
                 console.print(Text(f"  {example}"))
     if field.children:
@@ -277,7 +277,7 @@ def render_schema(
     selected: Section | None = None,
     profile_type: str | None = None,
 ) -> None:
-    console.print("MarketForge · Normalization Profile Schema", style="mf.heading")
+    console.print("FinThesis · Normalization Profile Schema", style="ft.heading")
     console.print(
         f"Schema {schema.schema_version}  ·  {(profile_type or 'Trades and depth').capitalize()}  ·  {schema.authority}"
     )
@@ -289,7 +289,7 @@ def render_schema(
     scope = f" --type {profile_type}" if profile_type else ""
     example: str | None = None
     overview = grid("Section", "Applies to", "Parameters")
-    overview.columns[0].style = "mf.section"
+    overview.columns[0].style = "ft.section"
     overview.columns[2].justify = "right"
     for group in groups:
         fields = schema.parameters(section=group.id, profile_type=profile_type)
@@ -306,7 +306,7 @@ def render_schema(
             table = grid("Parameter", "Type", "Required")
             for column in table.columns:
                 column.overflow = "fold"
-            table.columns[0].style = "mf.warning"
+            table.columns[0].style = "ft.warning"
             for item in fields:
                 if not selected and not compact_path(item.path):
                     continue
@@ -335,12 +335,12 @@ def render_schema(
 
     section(console, "Explore further")
     if example:
-        console.print(Text(f"Field details  mf normalize profiles schema{scope} --field {example}"))
+        console.print(Text(f"Field details  ft normalize profiles schema{scope} --field {example}"))
     else:
         choice = "normalization" if profile_type else "source"
-        console.print(f"Browse  mf normalize profiles schema{scope} --section {choice}")
+        console.print(f"Browse  ft normalize profiles schema{scope} --section {choice}")
     if profile_type:
-        console.print(f"Authoring guide  mf normalize profiles guide {profile_type}")
+        console.print(f"Authoring guide  ft normalize profiles guide {profile_type}")
     else:
-        console.print("Authoring guides  mf normalize profiles guide --help")
+        console.print("Authoring guides  ft normalize profiles guide --help")
     render_documentation(console)

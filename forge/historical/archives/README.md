@@ -3,9 +3,9 @@
 Use saved TOML configurations in `data/.config/workflows/data_engineering/acquisition/`:
 
 ```console
-marketforge acquisition map september --testing
-marketforge acquisition download september --testing --silent
-marketforge --json acquisition download september --testing --refresh --requests-per-second 1
+finthesis acquisition map september --testing
+finthesis acquisition download september --testing --silent
+finthesis --json acquisition download september --testing --refresh --requests-per-second 1
 ```
 
 `NAME` and `NAME.toml` resolve through the existing managed configuration library.
@@ -13,7 +13,7 @@ marketforge --json acquisition download september --testing --refresh --requests
 `--testing` is required. The only database connection key is
 `TEST_DATABASE_KEY`, from the environment or the workspace's literal
 `.secrets/postgres.env` file. Shell expressions are never executed. The connection
-must explicitly name `marketforge_test`; the server database name and testing
+must explicitly name `finthesis_test`; the server database name and testing
 identity are verified before acquisition mutations. Production has no fallback.
 Apply numbered migrations through the existing migration runner before use.
 

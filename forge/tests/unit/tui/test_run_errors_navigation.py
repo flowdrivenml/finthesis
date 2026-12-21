@@ -160,7 +160,7 @@ async def test_errors_control_on_workspace_run_routes(
         assert json_button.region.right == errors_button.region.x
         assert errors_button.region.right <= size[0]
         assert json_button.region.y < size[1] // 2
-        if directory := os.getenv("MF_RUN_NAV_SCREENSHOTS"):
+        if directory := os.getenv("FINTHESIS_RUN_NAV_SCREENSHOTS"):
             await asyncio.to_thread(
                 Path(directory, f"{route.lower()}-summary.svg").write_text, app.export_screenshot()
             )
@@ -176,7 +176,7 @@ async def test_errors_control_on_workspace_run_routes(
         assert identity in inspector.heading
         if identity == SUCCESS:
             assert str(inspector.query_one("#inspect-errors", Button).label) == "Errors (0)"
-        if directory := os.getenv("MF_RUN_NAV_SCREENSHOTS"):
+        if directory := os.getenv("FINTHESIS_RUN_NAV_SCREENSHOTS"):
             await asyncio.to_thread(
                 Path(directory, f"{route.lower()}-errors.svg").write_text, app.export_screenshot()
             )

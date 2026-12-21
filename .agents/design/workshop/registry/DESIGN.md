@@ -182,7 +182,7 @@ Builder owns final compatibility resolution, compiler validation, implementation
 
 ## 11. Persistence
 
-Reuse existing MarketForge PostgreSQL infrastructure and applicable database configuration and migration mechanisms.
+Reuse existing FinThesis PostgreSQL infrastructure and applicable database configuration and migration mechanisms.
 
 Introduce independent Workshop schemas:
 

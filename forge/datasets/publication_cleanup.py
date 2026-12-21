@@ -13,7 +13,7 @@ from uuid import UUID
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import registry_id
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.managed_files import FileChanged, FileSnapshot, snapshot, unlink_reviewed
 
@@ -161,7 +161,7 @@ async def claim(
     """Persist the canonical replacement and remove a ready target from selection."""
     explicit = bool(force_plan and force_plan.get("explicit_delete"))
     if canonical is None and not explicit:
-        raise MarketForgeError("Deduplication requires a verified canonical publication.")
+        raise FinThesisError("Deduplication requires a verified canonical publication.")
     target_id = target["publication_id"]
     survivor = canonical["publication_id"] if canonical else None
     async with connection.transaction():
@@ -187,10 +187,10 @@ async def claim(
                 item["manifest_sha256"],
                 sorted(file["id"] for file in item["files"]),
             ):
-                raise MarketForgeError("Publication registration changed after review.")
+                raise FinThesisError("Publication registration changed after review.")
         if explicit and target.get("output_ref"):
             if not review or force_plan is None:
-                raise MarketForgeError("Explicit deletion requires a reviewed physical target.")
+                raise FinThesisError("Explicit deletion requires a reviewed physical target.")
             await claim_converted(connection, target, cleanup_id, review, force_plan)
             return True
         previous_aliases: list[dict[str, Any]] = []
@@ -202,14 +202,14 @@ async def claim(
                     (target_id, target_id),
                 )
                 if await prior.fetchone():
-                    raise MarketForgeError("Publication already participates in a supersession.")
+                    raise FinThesisError("Publication already participates in a supersession.")
                 active_work = await connection.execute(
                     """SELECT 1 FROM historical_resolved_work
                        WHERE evidence->>'path'=? AND result IS NULL""",
                     (target["path"],),
                 )
                 if await active_work.fetchone():
-                    raise MarketForgeError("An existing work claim still owns the publication.")
+                    raise FinThesisError("An existing work claim still owns the publication.")
                 await connection.execute(
                     """DELETE FROM historical_resolved_work
                        WHERE registry_id=? AND operation=? AND result->>'path'=?""",
@@ -230,7 +230,7 @@ async def claim(
             prior_rows = await prior.fetchall()
             for publication, replacement, state in prior_rows:
                 if publication == survivor or replacement != survivor or state != "retained":
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "A conflicting canonical selection or cleanup already exists."
                     )
             if not review and prior_rows:
@@ -242,17 +242,17 @@ async def claim(
             )
             index = await work.fetchone()
             if index is not None and index[0] != canonical["path"]:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "The work index has an active owner or another canonical path."
                 )
         if force_plan and not review:
-            raise MarketForgeError("Force cascade requires a reviewed physical target.")
+            raise FinThesisError("Force cascade requires a reviewed physical target.")
         if review:
             active = await connection.execute(
                 "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
             )
             if await active.fetchone():
-                raise MarketForgeError("Selected registry has an active historical run.")
+                raise FinThesisError("Selected registry has an active historical run.")
             if force_plan is not None:
                 from forge.datasets.force_cleanup import (
                     dependency_graph,
@@ -268,7 +268,7 @@ async def claim(
                     graph,
                     set(force_plan["protected_ids"] if explicit else force_plan["equivalent_ids"]),
                 ):
-                    raise MarketForgeError("Registered dependencies changed since force preview.")
+                    raise FinThesisError("Registered dependencies changed since force preview.")
                 for node in graph["dependents"]:
                     await connection.execute(
                         """INSERT INTO historical_publication_invalidations
@@ -293,7 +293,7 @@ async def claim(
                     ),
                 )
                 if await deps.fetchone():
-                    raise MarketForgeError("A registered dependency appeared after review.")
+                    raise FinThesisError("A registered dependency appeared after review.")
             await connection.execute(
                 "UPDATE historical_datasets SET status='superseded' WHERE publication_id=? AND status='complete'",
                 (target_id,),
@@ -366,7 +366,7 @@ async def prepare_canonical_switch(
             or canonical not in equivalent_ids
             or (publication == survivor_id and canonical != target_id)
         ):
-            raise MarketForgeError("A historical canonical link cannot be safely reassigned.")
+            raise FinThesisError("A historical canonical link cannot be safely reassigned.")
         previous.append(evidence)
     await connection.execute(
         "DELETE FROM historical_publication_supersessions WHERE publication_id=? AND canonical_id=?",
@@ -389,7 +389,7 @@ async def prepare_canonical_switch(
         )
         old = await cursor.fetchone()
         if old is not None and old[0] not in {target["path"], survivor["path"]}:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "The work index has an active owner or an unrelated canonical path."
             )
         if old == (survivor["path"],):
@@ -433,7 +433,7 @@ async def claim_converted(
         "SELECT 1 FROM historical_execution_runs WHERE status IN ('pending','running') LIMIT 1"
     )
     if await active.fetchone():
-        raise MarketForgeError("Selected registry has an active historical run.")
+        raise FinThesisError("Selected registry has an active historical run.")
     identity = await registry_id(connection)
     ref = target["output_ref"]
     row = await connection.execute(
@@ -442,7 +442,7 @@ async def claim_converted(
         (identity, ref),
     )
     if await row.fetchone() != (target["path"], target["indexed_result"]):
-        raise MarketForgeError("Indexed conversion changed after review.")
+        raise FinThesisError("Indexed conversion changed after review.")
     inserted = await connection.execute(
         """INSERT INTO historical_converted_output_deletions
            (registry_id,work_key,cleanup_id,state,evidence) VALUES (?,?,?,'retiring',?)
@@ -469,7 +469,7 @@ async def claim_converted(
         ),
     )
     if inserted.rowcount != 1:
-        raise MarketForgeError("A conversion deletion is already in progress.")
+        raise FinThesisError("A conversion deletion is already in progress.")
     await connection.execute(
         """DELETE FROM historical_resolved_work
            WHERE registry_id=? AND operation='convert' AND work_key=?""",
@@ -599,7 +599,7 @@ def conversion_creation_reference(file: Path, document: object, target: dict[str
             return not contains_reference(
                 {**prepared, "jobs": jobs}, Path(target["path"]), set(), None
             )
-    except (MarketForgeError, OSError, KeyError, TypeError, ValueError):
+    except (FinThesisError, OSError, KeyError, TypeError, ValueError):
         return False
     return False
 

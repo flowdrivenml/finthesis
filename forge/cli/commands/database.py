@@ -34,18 +34,18 @@ def migrate_database(
         return
 
     console = create_console(presentation)
-    console.print("MarketForge · Database migrations", style="mf.heading")
-    console.print(f"Database: {result.database}", style="mf.body")
+    console.print("FinThesis · Database migrations", style="ft.heading")
+    console.print(f"Database: {result.database}", style="ft.body")
 
     if result.applied:
         versions = ", ".join(str(version) for version in result.applied)
-        console.print(f"Applied migrations: {versions}", style="mf.success")
+        console.print(f"Applied migrations: {versions}", style="ft.success")
     else:
-        console.print("Database is up to date.", style="mf.success")
+        console.print("Database is up to date.", style="ft.success")
 
     if result.already_applied:
         versions = ", ".join(str(version) for version in result.already_applied)
-        console.print(f"Previously applied: {versions}", style="mf.secondary")
+        console.print(f"Previously applied: {versions}", style="ft.secondary")
 
 
 def show_database_status(
@@ -78,29 +78,29 @@ def show_database_status(
         return
 
     console = create_console(presentation)
-    console.print("MarketForge · Database status", style="mf.heading")
-    console.print(f"Database: {status.database}", style="mf.body")
+    console.print("FinThesis · Database status", style="ft.heading")
+    console.print(f"Database: {status.database}", style="ft.body")
 
     if status.initialized:
         console.print(
             f"Identity: {status.database_id}",
-            style="mf.secondary",
+            style="ft.secondary",
         )
-        console.print(f"Purpose: {status.purpose}", style="mf.body")
+        console.print(f"Purpose: {status.purpose}", style="ft.body")
     else:
         console.print(
             "Forge migration metadata is not initialized.",
-            style="mf.warning",
+            style="ft.warning",
         )
 
     if status.missing_schemas:
-        console.print(f"Missing schemas: {', '.join(status.missing_schemas)}", style="mf.warning")
+        console.print(f"Missing schemas: {', '.join(status.missing_schemas)}", style="ft.warning")
 
     applied = ", ".join(str(version) for version in status.applied) or "none"
-    console.print(f"Applied migrations: {applied}", style="mf.body")
+    console.print(f"Applied migrations: {applied}", style="ft.body")
 
     if status.pending:
         pending = ", ".join(str(version) for version in status.pending)
-        console.print(f"Pending migrations: {pending}", style="mf.warning")
+        console.print(f"Pending migrations: {pending}", style="ft.warning")
     elif status.initialized and not status.missing_schemas:
-        console.print("Database is up to date.", style="mf.success")
+        console.print("Database is up to date.", style="ft.success")

@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -48,7 +48,7 @@ class Inventory:
 
 def _validate(name: str) -> None:
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", name):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Use letters, digits, hyphens or underscores, starting with a letter or digit."
         )
     # Reserve UUIDs for unambiguous lookup even when a project changes name.
@@ -56,7 +56,7 @@ def _validate(name: str) -> None:
         UUID(name)
     except ValueError:
         return
-    raise MarketForgeError("UUIDs are reserved for project identities.")
+    raise FinThesisError("UUIDs are reserved for project identities.")
 
 
 validate_name = _validate
@@ -83,17 +83,17 @@ def _descriptor(directory: Path, fd: int) -> tuple[Project, dict[str, Any]]:
     descriptor = os.open("project.toml", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
     with os.fdopen(descriptor, "rb") as stream:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-            raise MarketForgeError("Expected a regular project.toml file.")
+            raise FinThesisError("Expected a regular project.toml file.")
         try:
             document = tomllib.load(stream)
             version = document.get("schema_version")
             if type(version) is not int:
-                raise MarketForgeError("Expected an integer project.toml schema version.")
+                raise FinThesisError("Expected an integer project.toml schema version.")
             if version != 1:
-                raise MarketForgeError("Unsupported project.toml schema version.")
+                raise FinThesisError("Unsupported project.toml schema version.")
             project = _Identity.model_validate(document.get("project"))
         except (ValueError, RecursionError) as error:
-            raise MarketForgeError("Invalid project.toml descriptor.") from error
+            raise FinThesisError("Invalid project.toml descriptor.") from error
     _validate(project.name)
     return Project(str(project.id), project.name, directory), document
 
@@ -107,7 +107,7 @@ def configuration(project: Project) -> dict[str, Any]:
     with ExitStack() as stack:
         current, document = _descriptor(project.directory, _directory(stack, project.directory))
         if current != project:
-            raise MarketForgeError("Project changed during selection.")
+            raise FinThesisError("Project changed during selection.")
         return document
 
 
@@ -115,7 +115,7 @@ def _names(fd: int, limit: int | None) -> list[str]:
     with os.scandir(fd) as entries:
         names = [entry.name for entry in islice(entries, None if limit is None else limit + 1)]
     if limit is not None and len(names) > limit:
-        raise MarketForgeError("Directory exceeds the local inventory limit.")
+        raise FinThesisError("Directory exceeds the local inventory limit.")
     return sorted(names)
 
 
@@ -157,14 +157,14 @@ def discover(paths: ProjectPaths, *, limit: int | None = None) -> Inventory:
             try:
                 mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
                 if stat.S_ISLNK(mode):
-                    raise MarketForgeError("Linked project directories are unsupported.")
+                    raise FinThesisError("Linked project directories are unsupported.")
                 if not stat.S_ISDIR(mode):
                     continue
                 with ExitStack() as child:
                     projects.append(_read(directory, _directory(child, directory)))
             except FileNotFoundError:
                 continue
-            except (MarketForgeError, OSError) as error:
+            except (FinThesisError, OSError) as error:
                 issues.append(Issue(directory, str(error)))
     counts = Counter(p.id for p in projects)
     issues.extend(
@@ -177,12 +177,12 @@ def resolve(paths: ProjectPaths, selector: str) -> Project:
     projects = discover(paths).projects
     matches = [p for p in projects if selector in (p.id, p.name)]
     if not matches:
-        raise MarketForgeError("Unknown research project. Check mf research list.")
+        raise FinThesisError("Unknown research project. Check ft research list.")
     identity = matches[0].id
     if sum(p.id == identity for p in projects) > 1:
-        raise MarketForgeError("Duplicate project UUID. Check mf research list.")
+        raise FinThesisError("Duplicate project UUID. Check ft research list.")
     if len(matches) > 1:
-        raise MarketForgeError("Ambiguous project name. Use the project UUID.")
+        raise FinThesisError("Ambiguous project name. Use the project UUID.")
     return matches[0]
 
 
@@ -205,7 +205,7 @@ def descriptor(project: Project) -> str:
 def initialize(paths: ProjectPaths, name: str) -> Project:
     _validate(name)
     if any(p.name == name for p in discover(paths).projects):
-        raise MarketForgeError("Project name already exists.")
+        raise FinThesisError("Project name already exists.")
     project = Project(str(uuid4()), name, _root(paths) / name)
     text = descriptor(project)
     with ExitStack() as stack:
@@ -227,7 +227,7 @@ def initialize(paths: ProjectPaths, name: str) -> Project:
 def _checked(stack: ExitStack, project: Project) -> int:
     fd = _directory(stack, project.directory)
     if _read(project.directory, fd) != project:
-        raise MarketForgeError("Project changed during selection.")
+        raise FinThesisError("Project changed during selection.")
     return fd
 
 
@@ -271,12 +271,12 @@ def notebook(paths: ProjectPaths, selector: str, name: str) -> Path:
 def lab_command(paths: ProjectPaths, selector: str) -> tuple[Project, list[str]]:
     project = resolve(paths, selector)
     if find_spec("jupyterlab") is None:
-        raise MarketForgeError("Install the Forge lab dependency group to open JupyterLab.")
+        raise FinThesisError("Install the Forge lab dependency group to open JupyterLab.")
     with ExitStack() as stack:
         fd = _checked(stack, project)
         with suppress(FileNotFoundError):
             if not stat.S_ISDIR(os.stat("notebooks", dir_fd=fd, follow_symlinks=False).st_mode):
-                raise MarketForgeError("Expected a regular notebooks directory.")
+                raise FinThesisError("Expected a regular notebooks directory.")
     return project, [
         sys.executable,
         "-I",
@@ -291,7 +291,7 @@ def open_lab(paths: ProjectPaths, selector: str) -> None:
     project, argv = lab_command(paths, selector)
     result = subprocess.run(argv, cwd=project.directory, check=False)
     if result.returncode:
-        raise MarketForgeError(f"JupyterLab exited with status {result.returncode}.")
+        raise FinThesisError(f"JupyterLab exited with status {result.returncode}.")
 
 
 # Shared directory and publication boundaries for notebook template generation.

@@ -1,7 +1,7 @@
 # Independent Forge services
 
-The public command remains `marketforge`. Use repository-root `.venv/bin/marketforge`
-or `uv run --project forge --locked marketforge`. Global `--json` goes **before**
+The public command remains `finthesis`. Use repository-root `.venv/bin/finthesis`
+or `uv run --project forge --locked finthesis`. Global `--json` goes **before**
 the command. Production uses `PRODUCTION_DATABASE_KEY` by default. Pass `--testing` to
 select `TEST_DATABASE_KEY`. The literal dotenv loader checks the selected
 process key first, then the same key in `.secrets/postgres.env`.
@@ -9,9 +9,9 @@ process key first, then the same key in `.secrets/postgres.env`.
 ## Acquisition scheduling
 
 ```console
-marketforge acquisition map NAME --testing --refresh --requests-per-second 1
-marketforge acquisition download NAME --testing --silent
-marketforge acquisition plan NAME --cache-only --verify-local --testing --limit 100
+finthesis acquisition map NAME --testing --refresh --requests-per-second 1
+finthesis acquisition download NAME --testing --silent
+finthesis acquisition plan NAME --cache-only --verify-local --testing --limit 100
 ```
 
 One workspace/data-root owner encloses the historical operation. Three request
@@ -52,15 +52,15 @@ Incremental `orderbooks/*.csv.gz` identities are unchanged. Snapshot
 `orderbooks_slice/*.gz` has a separate scope/cache identity. The current adapter
 version includes the source-calendar fix; old discovery snapshots are not reused.
 Only the four sanitized `bitget_*.json` fixture files are unignored. A regenerated
-Forge Repomix export at `/tmp/marketforge-forge-services.xml` included all four.
+Forge Repomix export at `/tmp/finthesis-forge-services.xml` included all four.
 
 ## Markets and retained statistics
 
 ```console
-marketforge markets sync --exchange bybit --market spot --instrument BTCUSDT --testing
-marketforge markets refresh --exchange bybit --market spot --instrument BTCUSDT --testing
-marketforge markets list --exchange bybit --market spot --sort freshness --limit 50 --testing
-marketforge markets show bybit.spot.BTCUSDT --testing
+finthesis markets sync --exchange bybit --market spot --instrument BTCUSDT --testing
+finthesis markets refresh --exchange bybit --market spot --instrument BTCUSDT --testing
+finthesis markets list --exchange bybit --market spot --sort freshness --limit 50 --testing
+finthesis markets show bybit.spot.BTCUSDT --testing
 ```
 
 Without filters, metadata/statistics cover Binance, Bybit, OKX, and Gate spot,
@@ -94,11 +94,11 @@ Official sources audited: [Binance COIN-M ticker](https://developers.binance.com
 ## Immutable ranking and standalone streams
 
 ```console
-marketforge markets rank new default
-marketforge markets rank validate default
-marketforge markets rank build default --testing
-marketforge markets rank list --limit 50 --testing
-marketforge markets rank show RANKING_UUID --testing
+finthesis markets rank new default
+finthesis markets rank validate default
+finthesis markets rank build default --testing
+finthesis markets rank list --limit 50 --testing
+finthesis markets rank show RANKING_UUID --testing
 ```
 
 Policies resolve under `data/.config/markets/rankings/`. Example:
@@ -144,15 +144,15 @@ duplicate streams are rejected. No Rust job schema is assumed.
 ## External import walkthrough
 
 ```console
-marketforge acquisition import new my-recording --from /path/to/recording
+finthesis acquisition import new my-recording --from /path/to/recording
 # Edit data/.config/workflows/data_engineering/import/my-recording.toml explicitly.
-marketforge acquisition import inspect my-recording
-marketforge acquisition import validate my-recording
-marketforge acquisition import plan my-recording
-marketforge acquisition import format new my-recording --profile my-recorder-trades-v1 --input trades.csv --header
-marketforge acquisition import run my-recording --testing
+finthesis acquisition import inspect my-recording
+finthesis acquisition import validate my-recording
+finthesis acquisition import plan my-recording
+finthesis acquisition import format new my-recording --profile my-recorder-trades-v1 --input trades.csv --header
+finthesis acquisition import run my-recording --testing
 # The next invocation verifies and reuses the same registered copy.
-marketforge acquisition import run my-recording --testing
+finthesis acquisition import run my-recording --testing
 ```
 
 `new` deliberately leaves identity unresolved instead of inferring an exchange
@@ -199,7 +199,7 @@ compatibility with the installed catalogue. Use the active profile source
 under `data/.config/engine/normalize/profiles/`.
 
 The task's real tiny walkthrough is retained under
-`/tmp/marketforge-import-walkthrough-uj5_rngh`: one CSV was imported, its second run
+`/tmp/finthesis-import-walkthrough-uj5_rngh`: one CSV was imported, its second run
 reused one copy, and a real physical/profile draft was created with unresolved
 mappings. Originals and managed bytes remain present. A one-instrument current
 ranking smoke snapshot is `5941f501-0e6d-414d-a3f4-a61500f6fa96` in testing only.
@@ -207,17 +207,17 @@ ranking smoke snapshot is `5941f501-0e6d-414d-a3f4-a61500f6fa96` in testing only
 ## Inventory, runs, doctor, backup
 
 ```console
-marketforge storage list --origin external --limit 100 --testing
-marketforge storage show local:123 --testing
-marketforge storage verify --archive local:123 --testing
-marketforge storage reconcile --archive local:123 --testing
-marketforge runs list --limit 50
-marketforge runs show RUN_UUID
-marketforge runs logs RUN_UUID --limit 100
-marketforge runs report RUN_UUID
-marketforge doctor --testing
-marketforge database backup /new/backup/directory --testing
-marketforge database restore /existing/backup/directory --testing --disposable-testing --destination marketforge_restore_0123456789ab
+finthesis storage list --origin external --limit 100 --testing
+finthesis storage show local:123 --testing
+finthesis storage verify --archive local:123 --testing
+finthesis storage reconcile --archive local:123 --testing
+finthesis runs list --limit 50
+finthesis runs show RUN_UUID
+finthesis runs logs RUN_UUID --limit 100
+finthesis runs report RUN_UUID
+finthesis doctor --testing
+finthesis database backup /new/backup/directory --testing
+finthesis database restore /existing/backup/directory --testing --disposable-testing --destination finthesis_restore_0123456789ab
 ```
 
 Cache-only planning does no HTTP, writes no registry rows, and distinguishes
@@ -235,12 +235,12 @@ separately. Configuration references are returned for explicit review/activation
 restore does not overwrite a workspace's active configuration. Backups may retain
 upstream locations already stored in the registry; protect the backup accordingly.
 
-Restore refuses `marketforge_test`, production, and existing databases. Only a
-new explicitly named `marketforge_restore_<8..32 hex>` destination is eligible.
+Restore refuses `finthesis_test`, production, and existing databases. Only a
+new explicitly named `finthesis_restore_<8..32 hex>` destination is eligible.
 Checksums are checked before creation, restore is transactional, and restored
 identity must be testing. Failed disposable destinations are retained for inspection.
 A real backup succeeded at
-`/tmp/marketforge-services-backup-06c4f9547b54475fa4b0e0d67a6d55ac`.
+`/tmp/finthesis-services-backup-06c4f9547b54475fa4b0e0d67a6d55ac`.
 **Live restore verification was blocked:** the authorized testing role has
 `CREATEDB = false`. No role privileges were changed and no database was reset,
 replaced, or dropped. Deterministic restore-guard tests passed; a successful live

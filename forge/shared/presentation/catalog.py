@@ -209,7 +209,7 @@ def listing(entity: str, result: Row, *, compact: bool) -> tuple[Section, ...]:
                 "Exchanges",
                 columns=("Exchange ID", "Code", "Name"),
                 rows=rows,
-                note="No exchanges registered. Use mf catalog exchange add --help.",
+                note="No exchanges registered. Use ft catalog exchange add --help.",
             ),
         )
     if entity == "instrument":
@@ -247,7 +247,7 @@ def listing(entity: str, result: Row, *, compact: bool) -> tuple[Section, ...]:
                 "Instruments",
                 columns=columns,
                 rows=rows,
-                note="No instruments registered. Use mf catalog instrument add --help.",
+                note="No instruments registered. Use ft catalog instrument add --help.",
             ),
         )
     current = tuple(
@@ -443,6 +443,6 @@ def project(
             sections,
             "registered",
             source,
-            f"mf catalog {entity} show {shlex.quote(ref)} --{environment}",
+            f"ft catalog {entity} show {shlex.quote(ref)} --{environment}",
         )
     return CatalogView(name, environment, sections)

@@ -131,7 +131,7 @@ Evaluate both predictive and economic performance.
 
 Classification metrics alone are insufficient. Include realized net returns, turnover, drawdown, execution quality, capacity and sensitivity to transaction costs.
 
-Final evaluation should use MarketForge historical replay and execution models.
+Final evaluation should use FinThesis historical replay and execution models.
 
 ## References
 

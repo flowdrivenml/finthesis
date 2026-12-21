@@ -1,6 +1,6 @@
-# MarketForge development orchestrator
+# FinThesis development orchestrator
 
-`./mf-dev` coordinates local development from the repository root. It uses
+`./ft-dev` coordinates local development from the repository root. It uses
 Python 3.12+, Pydantic 2 from the existing Forge environment, Git and POSIX
 process groups and locks. The launcher prefers `forge/.venv/bin/python` and
 otherwise uses `python3`. It adds no runtime package, Forge command or service.
@@ -12,10 +12,10 @@ prints JSON without creating worktrees, checkpoints or provider sessions.
 Local edits can affect previews. Real runs freeze **committed** local main.
 
 ```sh
-./mf-dev run --task E04.3 --dry-run
-./mf-dev run --batch 14 --dry-run
-./mf-dev run --from 14 --until 20 --dry-run
-./mf-dev run --roadmap --pause-every 2 --dry-run
+./ft-dev run --task E04.3 --dry-run
+./ft-dev run --batch 14 --dry-run
+./ft-dev run --from 14 --until 20 --dry-run
+./ft-dev run --roadmap --pause-every 2 --dry-run
 ```
 
 The range example reports an unmapped batch until all seven batches exist
@@ -75,14 +75,14 @@ The following commands illustrate future authorized work with a synthetic
 inventory. Each invocation starts a separate run. Choose one selector.
 
 ```sh
-policy="$HOME/.config/mf-dev.toml"
-./mf-dev run --task Z99 --config "$policy"
-./mf-dev run --batch 99 --config "$policy"
-./mf-dev run --from 98 --until 99 --config "$policy"
-./mf-dev run --milestone M99 --config "$policy"
-./mf-dev run --task Z99 --plan --config "$policy"
-./mf-dev run --roadmap --pause-every 2 --config "$policy"
-./mf-dev audit --task Z99 --base "$BASE" --candidate "$COMMIT" --config "$policy"
+policy="$HOME/.config/ft-dev.toml"
+./ft-dev run --task Z99 --config "$policy"
+./ft-dev run --batch 99 --config "$policy"
+./ft-dev run --from 98 --until 99 --config "$policy"
+./ft-dev run --milestone M99 --config "$policy"
+./ft-dev run --task Z99 --plan --config "$policy"
+./ft-dev run --roadmap --pause-every 2 --config "$policy"
+./ft-dev audit --task Z99 --base "$BASE" --candidate "$COMMIT" --config "$policy"
 ```
 
 `audit` reads an existing assignment in the candidate checkout and generates
@@ -148,8 +148,8 @@ commit on main and stops further scheduling. Inspect the checkpoint before
 continuing. No automatic rollback or history rewriting occurs.
 
 ```sh
-./mf-dev status "$RUN_ID"
-./mf-dev resume "$RUN_ID" --config "$policy"
+./ft-dev status "$RUN_ID"
+./ft-dev resume "$RUN_ID" --config "$policy"
 ```
 
 The CLI prints a run ID on stderr and a JSON summary on stdout. Exit 0 means
@@ -158,8 +158,8 @@ indicates incomplete work or a non-acceptable audit. Exit 2 indicates a
 command, configuration or setup error. Status shows the recorded phase,
 candidate, checks, retries, provider events and remaining blockers.
 
-Checkpoints live under the Git common directory in `mf-dev/<run>.json`.
-Candidate diffs are archived under `mf-dev/<run>/<task>/<candidate>/`.
+Checkpoints live under the Git common directory in `ft-dev/<run>.json`.
+Candidate diffs are archived under `ft-dev/<run>/<task>/<candidate>/`.
 The batch directory receives CHANGES.diff and applicable REVISION.diff.
 Interleaved batches use assignment-specific comparisons. When accepted
 assignments leave no net implementation change, CHANGES.diff shows the
@@ -167,7 +167,7 @@ last assignment's reviewed change. Each candidate comparison remains in
 the archive. Empty individual comparisons and failed Git commands still
 stop the run. Displaced local attachments are preserved in the run's
 `previous/` directory.
-Worktrees live in `~/.local/state/mf-dev/<run>/tree` on branch `mf-dev/<run>`.
+Worktrees live in `~/.local/state/ft-dev/<run>/tree` on branch `ft-dev/<run>`.
 Clean, preserved worktrees can be removed automatically. Retained worktrees
 may contain evidence, caches or incomplete work.
 

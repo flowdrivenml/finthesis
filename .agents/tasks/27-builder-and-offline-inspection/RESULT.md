@@ -56,7 +56,7 @@ Linux x86-64, Python 3.13.12, Rust 1.94.1 and uv 0.13.7.
 Used `uv sync --offline --locked --project forge --group dev` with a
 private environment and the same command with `--group lab` added for
 optional tests and full TUI. Built normalize, merge and convert with
-`mf engine build <target> --offline --jobs 8`. Pytest rows use
+`ft engine build <target> --offline --jobs 8`. Pytest rows use
 `python -m pytest -c forge/pyproject.toml -q`. Counts overlap.
 
 Live, optimized controls and CPU/profile work started at
@@ -73,15 +73,15 @@ Repeated Python checks and Lab selections with the added tests in
 | `forge/tests/unit/tui -p no:cacheprovider --basetemp=<scratch>/full-tui` | 0 | 280 passed with Lab in 336.52 s. |
 | `forge/tests/unit/lab forge/tests/integration/cli/test_{template,research,help}.py` | 0 | Dev only, 57 passed, 21 skipped for missing PyArrow or nbformat. |
 | Same selection with Lab plus `forge/tests/unit/datasets/test_{notebook,causal_merge,physical}.py forge/tests/unit/tui/test_{lab_integration,research_workflow}.py` | 0 | 105 passed without skips. |
-| `cargo fmt --all -- --check` and `cargo check --frozen -p marketforge-live --no-default-features` | 0 | Disabled, then separately adding `--features live-depth-ws` and `--features live-depth`. |
-| `cargo test --frozen -p marketforge-live --features live-trades,live-depth --test live_trades --test live_depth --test trade_diagnostics` | 0 | Debug and `--release` each passed 28 trades, 20 depth and 1 diagnostics. Five generated drivers ignored in each ordinary run. |
+| `cargo fmt --all -- --check` and `cargo check --frozen -p finthesis-live --no-default-features` | 0 | Disabled, then separately adding `--features live-depth-ws` and `--features live-depth`. |
+| `cargo test --frozen -p finthesis-live --features live-trades,live-depth --test live_trades --test live_depth --test trade_diagnostics` | 0 | Debug and `--release` each passed 28 trades, 20 depth and 1 diagnostics. Five generated drivers ignored in each ordinary run. |
 | `workshop/builder/test_{artifact,hybrid_verification,trade_choice}.py -k 'test_release or dedicated_release or hybrid_release or trio_release or test_exact_hybrid or test_integrity'` | 0 | 24 passed, 38 deselected with a temporary pytest plugin selecting the release driver. Full Builder uses the debug driver. |
-| `cargo clippy --frozen -p marketforge-live --features live-trades --test live_trades --no-deps -- -D warnings` | 0 | Also ran `cargo clippy --frozen --target-dir <scratch>/lint --bin generated-<kind> --no-deps -- -D warnings` on all five disposable generated copies. |
+| `cargo clippy --frozen -p finthesis-live --features live-trades --test live_trades --no-deps -- -D warnings` | 0 | Also ran `cargo clippy --frozen --target-dir <scratch>/lint --bin generated-<kind> --no-deps -- -D warnings` on all five disposable generated copies. |
 | `ruff check`, `ruff format --check` with `--config forge/pyproject.toml`, `pyright -p forge/pyproject.toml --pythonpath "$PWD/forge/.venv/bin/python"` | 0 | 26 changed Python files, no diagnostics. |
 | `(cd docs && .venv/bin/zensical build --strict)` and `python3 docs/check_links.py` | 0 | No build issues. Local links, assets and fragments across 159 HTML pages. |
 
 The release plugin used the executable reported by
-`cargo test --frozen --release -p marketforge-live --features live-trades --test live_trades --no-run --message-format=json`.
+`cargo test --frozen --release -p finthesis-live --features live-trades --test live_trades --no-run --message-format=json`.
 The explicit selection covered differential (8), dedicated (5), hybrid
 (5), exact hybrid and integrity (2) and dedicated trio (4). The trio
 driver checks nine cases for each JSON/SBE and Decimal/fixed combination

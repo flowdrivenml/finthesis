@@ -27,7 +27,7 @@ A02 and B01. Own optional primitives under `engine/src/shared/measurement/`, `wo
 
 - [ ] Run bounded B01 loopback distributions and equivalent C01 workloads across representations after exact correctness checks. Preserve HTTP fresh/reused and catalog initialization workloads. Verify counts, units, histogram bounds, failures and sample boundaries.
 - [ ] Report repeated measurements and uncertainty. Refuse equivalent-performance comparisons with mismatched guarantees, workloads or missing correctness evidence. Round-trip historical results on the guarded test database without overwriting prior runs.
-- [ ] Run `cargo test --locked -p marketforge-engine --features historical --test historical_normalize_benchmark` and smoke-check normalize, merge and convert benchmark entry points. Verify unaffected consumers and reports. Inspect uninstrumented builds for dependency isolation and disabled measurement code.
+- [ ] Run `cargo test --locked -p finthesis-engine --features historical --test historical_normalize_benchmark` and smoke-check normalize, merge and convert benchmark entry points. Verify unaffected consumers and reports. Inspect uninstrumented builds for dependency isolation and disabled measurement code.
 - [ ] Document reproducible commands, backend selection and unavailable optional profiling capabilities. No performance claim from smoke samples.
 
 ## Out of scope

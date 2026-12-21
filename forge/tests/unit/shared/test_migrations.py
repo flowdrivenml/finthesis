@@ -84,8 +84,8 @@ def test_rejects_history_missing_a_local_predecessor(tmp_path: Path) -> None:
 
 
 def test_requires_testing_connection_without_production_fallback(tmp_path: Path) -> None:
-    production = tmp_path / "marketforge.sqlite3"
-    with pytest.raises(MigrationError, match="marketforge_test"):
+    production = tmp_path / "finthesis.sqlite3"
+    with pytest.raises(MigrationError, match="finthesis_test"):
         migrate_testing_database(dsn=str(production))
     assert not production.exists()
 
@@ -100,7 +100,7 @@ def test_migration_cannot_commit_partial_schema(tmp_path: Path) -> None:
     import sqlite3
     from contextlib import closing
 
-    path = tmp_path / "marketforge_test.sqlite3"
+    path = tmp_path / "finthesis_test.sqlite3"
     (tmp_path / "0001_invalid.sql").write_text(
         "CREATE TABLE partial(id INTEGER); COMMIT; SELECT * FROM absent;"
     )

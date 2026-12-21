@@ -1,4 +1,4 @@
-# MarketForge — Profile-Guided Optimization (PGO)
+# FinThesis — Profile-Guided Optimization (PGO)
 
 **Status:** Experimental generated shared-trio infrastructure. Representative training and timing are deferred.
 **Difficulty:** 4/10
@@ -81,11 +81,11 @@ Market data, feature values, and trading predictions are not the profiling infor
 
 Actual improvements depend on workload characteristics and compiler optimization opportunities.
 
-## 5. MarketForge Integration
+## 5. FinThesis Integration
 
 Each statically compiled live pipeline can optionally undergo PGO.
 
-    MarketForge Builder
+    FinThesis Builder
            |
            v
     Generated Static Rust Pipeline
@@ -169,14 +169,14 @@ PGO can become an optional final optimization pass rather than requiring full pr
 ## 9. Architectural Decision
 
 - Apply PGO exclusively to generated static live executables.
-- Reuse MarketForge historical datasets as representative profiling inputs.
+- Reuse FinThesis historical datasets as representative profiling inputs.
 - Execute the actual live component implementations during profiling.
 - Keep LLVM profiling outside production execution.
 - Preserve profiling provenance for reproducibility.
 - Always validate improvements against ordinary release builds.
-- Integrate PGO into MarketForge Builder as an optional compilation stage.
+- Integrate PGO into FinThesis Builder as an optional compilation stage.
 
-**Goal:** Automatically produce machine code optimized for the observed execution patterns of each MarketForge live pipeline.
+**Goal:** Automatically produce machine code optimized for the observed execution patterns of each FinThesis live pipeline.
 
 ## Reference
 

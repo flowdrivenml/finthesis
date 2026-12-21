@@ -1,4 +1,4 @@
-# MarketForge Lab — Multiscale trendlines and confluence
+# FinThesis Lab — Multiscale trendlines and confluence
 
 Research outline · Extends [Price action](price-action.md) and [Bar research](bar-research.md).
 

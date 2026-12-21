@@ -12,7 +12,7 @@ from forge.markets.ranking.workflow import refresh_and_publish
 from forge.shared.config.library import resolve_config_file
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 @dataclass
@@ -21,7 +21,7 @@ class RankingSelection:
     details: dict[str, object]
 
 
-class RankingPreparationError(MarketForgeError):
+class RankingPreparationError(FinThesisError):
     def __init__(self, details: dict[str, object]) -> None:
         self.details = details
         super().__init__("Ranking preparation failed: " + json.dumps(details, default=str))
@@ -45,7 +45,7 @@ async def ensure_ranking(
         try:
             configured = load_policy(path)
             if configured.metric != "turnover_24h":
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Normalization priorities require a turnover policy; grouped volume is not comparable across assets."
                 )
             if dry_run:
@@ -78,7 +78,7 @@ async def ensure_ranking(
             decision = "created"
         except RankingPreparationError:
             raise
-        except (MarketForgeError, OSError, ValueError) as exc:
+        except (FinThesisError, OSError, ValueError) as exc:
             raise RankingPreparationError(
                 {
                     "decision": "failed",
@@ -94,9 +94,9 @@ async def ensure_ranking(
         )
         header = await cursor.fetchone()
     if header is None:
-        raise MarketForgeError(f"Resolved ranking snapshot disappeared: {snapshot}.")
+        raise FinThesisError(f"Resolved ranking snapshot disappeared: {snapshot}.")
     if header["metric"] == "volume":
-        raise MarketForgeError("Normalization priorities cannot use grouped volume rankings.")
+        raise FinThesisError("Normalization priorities cannot use grouped volume rankings.")
     return RankingSelection(
         snapshot,
         {

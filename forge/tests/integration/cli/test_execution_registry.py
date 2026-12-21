@@ -15,7 +15,7 @@ from forge.orchestration.runs import inspect_run
 from forge.shared.database.connection import DatabaseError, database_environment
 from forge.shared.database.testing import testing_connection as registry_connection
 from forge.shared.database.testing import testing_dsn as registry_dsn
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation, new_run_id
 from forge.shared.paths import ProjectPaths
 
@@ -74,7 +74,7 @@ async def test_each_operation_is_indexed_with_bounded_attempt_evidence(
             managed_paths, limit=1, recipe="fixture", operation=operation
         )
         assert page["runs"]
-        with pytest.raises(MarketForgeError, match="does not match"):
+        with pytest.raises(FinThesisError, match="does not match"):
             await registry.begin(
                 managed_paths,
                 operation,
@@ -376,7 +376,7 @@ async def test_four_stage_completion_and_exact_reconciliation(
                     ["convert", "unknown_kind", reference],
                     ["merge", "conversion_output_ref", reference],
                 ):
-                    with pytest.raises(MarketForgeError, match="resource association"):
+                    with pytest.raises(FinThesisError, match="resource association"):
                         await registry.finalize(
                             connection, {**outcome, "resources": [invalid]}, execution.outcome
                         )
@@ -384,7 +384,7 @@ async def test_four_stage_completion_and_exact_reconciliation(
                     await registry.finalize(
                         connection, {**outcome, "registry_id": str(uuid4())}, execution.outcome
                     )
-                with pytest.raises(MarketForgeError, match="indexed execution attempt"):
+                with pytest.raises(FinThesisError, match="indexed execution attempt"):
                     await registry.finalize(
                         connection, {**outcome, "attempt_id": str(uuid4())}, execution.outcome
                     )

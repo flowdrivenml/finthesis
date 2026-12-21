@@ -1,4 +1,4 @@
-"""Versioned standalone execution contract shared with marketforge-convert."""
+"""Versioned standalone execution contract shared with finthesis-convert."""
 
 from pathlib import Path
 from typing import Annotated, Literal, Self

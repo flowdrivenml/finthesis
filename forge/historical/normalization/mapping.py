@@ -11,8 +11,9 @@ from forge.historical.metadata.resolution import family, profile_fingerprints, s
 from forge.historical.normalization.resolution import positive_decimal, require
 from forge.historical.normalization.selection import RegisteredInput
 from forge.markets.models import array, obj
+from forge.shared import compatibility
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -262,7 +263,7 @@ async def resolve_archive(
                     try:
                         number = Decimal(str(value))
                     except InvalidOperation as exc:
-                        raise MarketForgeError(
+                        raise FinThesisError(
                             f"Invalid external historical {key} metadata."
                         ) from exc
                     require(
@@ -363,7 +364,7 @@ async def resolve_archive(
         )
         cur = await connection.execute(
             "SELECT instrument_id FROM historical_instrument_authority WHERE namespace=? AND identity_key=?",
-            ("marketforge:testing:historical:v1", key),
+            (compatibility.INSTRUMENT_NAMESPACE, key),
         )
         authority = await cur.fetchone()
         require(
@@ -372,7 +373,7 @@ async def resolve_archive(
         )
         assert authority is not None
         task["instrument_id"] = authority[0]
-        resolution["namespace"] = "marketforge:testing:historical:v1"
+        resolution["namespace"] = compatibility.INSTRUMENT_NAMESPACE
     return ResolvedArchive(
         task,
         instrument_id,

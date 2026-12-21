@@ -14,7 +14,7 @@ from pathlib import Path
 
 from forge.historical.archives.storage.files import disk as joined_io
 from forge.historical.archives.storage.files import join_after_cancel
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 Lifecycle = Callable[[str], None]
 EngineRunner = Callable[[list[str], Path, Path, bool], Awaitable[tuple[int, bool]]]
@@ -68,7 +68,7 @@ def signal_isolated_child(pid: int, number: int) -> None:
             os.killpg(pid, number)
 
 
-class EngineOutcomeUnknown(MarketForgeError):
+class EngineOutcomeUnknown(FinThesisError):
     """Keep the work claim for reconciliation when an Engine may have run."""
 
 
@@ -213,7 +213,7 @@ async def check(
     async with asyncio.timeout(30) as duration:
         code, interrupted = await supervise(argv, root, directory, log_prefix=label)
     if duration.expired():
-        raise MarketForgeError(f"Engine {label} timed out; inspect {directory}.")
+        raise FinThesisError(f"Engine {label} timed out; inspect {directory}.")
     if interrupted:
         raise asyncio.CancelledError
     output = await joined_io(

@@ -16,7 +16,7 @@ from forge.historical.engine.runtime_config import (
     parse_document,
     read_snapshot,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.terminal.editor import edit_file
 from forge.shared.terminal.runtime_config import OVERVIEW_LABELS, render_runtime
 from forge.startup.context import ApplicationContext
@@ -92,7 +92,7 @@ def inspection(service: RuntimeConfiguration, args: argparse.Namespace) -> dict[
     if section:
         fields = [field for field in fields if field["path"].startswith(f"{section}.")]
         if not fields:
-            raise MarketForgeError(f"Unsupported {service.label} runtime section: {section}")
+            raise FinThesisError(f"Unsupported {service.label} runtime section: {section}")
     overview = action == "show" and not (args.all or section)
     if overview and service.operation == "normalize":
         fields = [service.field(path) for path in OVERVIEW_LABELS]
@@ -103,7 +103,7 @@ def inspection(service: RuntimeConfiguration, args: argparse.Namespace) -> dict[
         snapshot = service.snapshot()
         effective = service.validate(snapshot.data)
         configured = parse_document(snapshot.data)
-    except MarketForgeError as error:
+    except FinThesisError as error:
         if action in {"show", "get"}:
             raise
         warning = str(error)
@@ -120,11 +120,11 @@ def inspection(service: RuntimeConfiguration, args: argparse.Namespace) -> dict[
 
 def edit(service: RuntimeConfiguration, context: ApplicationContext, result: dict[str, Any]) -> int:
     if not all(stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)):
-        raise MarketForgeError(
+        raise FinThesisError(
             f"{service.label.capitalize()} runtime edit requires an interactive terminal."
         )
     original = service.snapshot()
-    directory = Path(mkdtemp(prefix=f"marketforge-{service.operation}-edit-")).resolve()
+    directory = Path(mkdtemp(prefix=f"finthesis-{service.operation}-edit-")).resolve()
     draft = directory / service.path.name
     saved = False
     try:
@@ -174,20 +174,20 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
     try:
         if action == "edit":
             if args.as_json:
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"{service.label.capitalize()} runtime edit is incompatible with global --json."
                 )
             code = edit(service, context, report)
         elif action in {"set", "unset"}:
             if args.acknowledge_risk and not args.apply:
-                raise MarketForgeError("--acknowledge-risk requires --apply.")
+                raise FinThesisError("--acknowledge-risk requires --apply.")
             raw = args.value if action == "set" else None
             change = service.change_field(service.snapshot(), args.field, raw)
             changed = change.candidate != change.original.data
             report.update(change.report(status="ready_to_apply" if changed else "unchanged"))
             report["field"] = args.field
             if changed:
-                command = ["mf"]
+                command = ["ft"]
                 if args.project_root is not None:
                     command.extend(["--project-root", str(context.paths.root)])
                 command.extend([service.operation, "config", action, args.field])
@@ -203,7 +203,7 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
                 report.pop("apply_command", None)
         else:
             report.update(inspection(service, args))
-    except (MarketForgeError, OSError, ValueError, EOFError) as error:
+    except (FinThesisError, OSError, ValueError, EOFError) as error:
         report.update(status="failed", error={"message": str(error)})
         code = 1
     except KeyboardInterrupt:

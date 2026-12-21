@@ -25,7 +25,7 @@ def utc(value: object) -> str:
 
 def record_state(value: object) -> Text:
     if value in {"missing", "corrupt", "failed"}:
-        return Text(str(value), style="mf.failure")
+        return Text(str(value), style="ft.failure")
     return state(value)
 
 
@@ -37,11 +37,11 @@ def identity(row: dict[str, object]) -> Text:
     name = known(row.get("scope_identifier"))
     if row.get("scope_kind") != "instrument":
         name = known(row.get("scope_kind")) + ": " + name
-    result = Text(name, style="mf.identifier")
+    result = Text(name, style="ft.identifier")
     origin = str(row.get("origin", ""))
     if row.get("external_source_key"):
         origin += ":" + str(row["external_source_key"])
-    result.append("\n" + origin, style="mf.secondary")
+    result.append("\n" + origin, style="ft.secondary")
     return result
 
 
@@ -72,9 +72,9 @@ def render_storage(
     wide: bool = False,
     ordering: str = "",
 ) -> None:
-    console.print(Text("Storage · " + action, style="mf.heading"))
+    console.print(Text("Storage · " + action, style="ft.heading"))
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     if action == "show":
         render_details(console, obj(array(value["archives"])[0]))
         return
@@ -85,7 +85,7 @@ def render_storage(
         if val is not None and key not in {"limit", "offset", "start", "end"}
     ]
     if active:
-        console.print(Text("Filters: " + ", ".join(active), style="mf.secondary"))
+        console.print(Text("Filters: " + ", ".join(active), style="ft.secondary"))
     narrow = console.width < 110
     rows = [
         obj(row) for row in array(value["coverage"] if action == "coverage" else value["archives"])
@@ -98,7 +98,7 @@ def render_storage(
                 "No matching complete local archive groups."
                 if action == "coverage"
                 else "No matching local archives.",
-                style="mf.warning",
+                style="ft.warning",
             )
         )
     elif action == "coverage":
@@ -121,10 +121,10 @@ def render_storage(
         for row in rows:
             source = identity(row)
             gap = row["gap_count"]
-            gap_text = Text(known(gap), style="mf.success" if gap == 0 else "mf.warning")
+            gap_text = Text(known(gap), style="ft.success" if gap == 0 else "ft.warning")
             if narrow:
                 source.append(
-                    "\n" + known(row["exchange"]) + " · " + product(row), style="mf.secondary"
+                    "\n" + known(row["exchange"]) + " · " + product(row), style="ft.secondary"
                 )
                 t.add_row(
                     source,
@@ -161,7 +161,7 @@ def render_storage(
                         + ", "
                         + utc(row["evaluation_end_exclusive"])
                         + ")",
-                        style="mf.secondary",
+                        style="ft.secondary",
                     )
                 )
             if row.get("metadata_conflicts"):
@@ -170,14 +170,14 @@ def render_storage(
                         known(row["scope_identifier"])
                         + ": inconsistent asset metadata: "
                         + ", ".join(str(key) for key in array(row["metadata_conflicts"])),
-                        style="mf.warning",
+                        style="ft.warning",
                     )
                 )
             if row.get("diagnostics"):
                 console.print(
                     Text(
                         known(row["scope_identifier"]) + ": " + "; ".join(obj(row["diagnostics"])),
-                        style="mf.warning",
+                        style="ft.warning",
                     )
                 )
             for raw in array(row.get("gaps") or []):
@@ -192,7 +192,7 @@ def render_storage(
                         + ", "
                         + utc(gap["end_exclusive"])
                         + ")",
-                        style="mf.warning",
+                        style="ft.warning",
                     )
                 )
     else:
@@ -218,13 +218,13 @@ def render_storage(
             t.columns[1].min_width = 23
             t.columns[2].justify = "right"
         for row in rows:
-            local = Text(str(row["local_id"]), style="mf.identifier")
+            local = Text(str(row["local_id"]), style="ft.identifier")
             source = identity(row)
             if narrow:
                 local.append("\n")
                 local.append(source)
                 local.append(
-                    "\n" + known(row["exchange"]) + " · " + product(row), style="mf.secondary"
+                    "\n" + known(row["exchange"]) + " · " + product(row), style="ft.secondary"
                 )
                 status_text = Text(size(row["bytes_written"]) + "\n")
                 status_text.append(record_state(row["status"]))
@@ -252,11 +252,11 @@ def render_storage(
             for row in rows:
                 console.print(
                     Text.assemble(
-                        Text(str(row["local_id"]), style="mf.identifier"),
+                        Text(str(row["local_id"]), style="ft.identifier"),
                         Text(
                             " · filename: "
                             + known(row.get("filename") or row.get("external_object")),
-                            style="mf.secondary",
+                            style="ft.secondary",
                         ),
                     )
                 )
@@ -281,18 +281,18 @@ def render_storage(
         console.print(
             f"Unusable intervals omitted by date filters: {totals['unusable_intervals_before_date_filter']}"
         )
-    console.print(Text(str(value["semantics"]), style="mf.secondary"))
+    console.print(Text(str(value["semantics"]), style="ft.secondary"))
     if action == "coverage":
         console.print(
             Text(
                 "Gaps are inside the observed envelope unless bounded; use --gaps for missing intervals. Coverage includes every matching file before group pagination.",
-                style="mf.secondary",
+                style="ft.secondary",
             )
         )
 
 
 def render_details(console: Console, row: dict[str, object]) -> None:
-    console.print(Text(str(row["local_id"]), style="mf.identifier"))
+    console.print(Text(str(row["local_id"]), style="ft.identifier"))
     sections: list[tuple[str, tuple[str, ...]]] = [
         (
             "Source identity and scope",
@@ -338,7 +338,7 @@ def render_details(console: Console, row: dict[str, object]) -> None:
         ),
     ]
     for heading, fields in sections:
-        console.print(Text(heading, style="mf.heading"))
+        console.print(Text(heading, style="ft.heading"))
         t = table("Field", "Value")
         for key in fields:
             raw = row.get(key)
@@ -350,13 +350,13 @@ def render_details(console: Console, row: dict[str, object]) -> None:
                 else known(raw)
             )
             style = (
-                "mf.warning"
+                "ft.warning"
                 if raw is None
-                else "mf.failure"
+                else "ft.failure"
                 if key == "failure_message"
-                else "mf.identifier"
+                else "ft.identifier"
                 if key in {"sha256", "resolved_path"}
-                else "mf.body"
+                else "ft.body"
             )
             t.add_row(
                 key.replace("_", " "),
@@ -364,10 +364,10 @@ def render_details(console: Console, row: dict[str, object]) -> None:
             )
         console.print(t)
     for item in array(row.get("diagnostics", [])):
-        console.print(Text(str(item), style="mf.warning"))
+        console.print(Text(str(item), style="ft.warning"))
     console.print(
         Text(
             "Stored registry details only; no file, checksum, or event verification performed.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
     )

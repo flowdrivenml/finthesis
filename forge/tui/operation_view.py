@@ -341,7 +341,7 @@ class OperationView(Screen[None]):
         self.errors = errors
 
     def compose(self) -> ComposeResult:
-        yield Static("MarketForge / Operation", classes="screen-heading", markup=False)
+        yield Static("FinThesis / Operation", classes="screen-heading", markup=False)
         yield Static("", classes="workspace-monitor", markup=False)
         if self.errors is not None:
             yield RunEvidenceActions(StructuredValue(self.evidence()))

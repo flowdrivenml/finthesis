@@ -9,7 +9,7 @@ daemon, host tuning, trading route or performance measurement path.
 
 ## Stage a workload
 
-Use an existing, trusted `mf engine build paper` installation and the checked-in
+Use an existing, trusted `ft engine build paper` installation and the checked-in
 [synthetic offers](../../workshop/components/execution/examples/paper.json).
 The executable SHA-256 must come from the approved installation and the
 workload SHA-256 from the reviewed file. Retain these independently of target

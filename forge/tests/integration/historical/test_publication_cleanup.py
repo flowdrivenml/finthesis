@@ -18,7 +18,7 @@ from forge.shared.database.connection import (
     selected_registry_id,
 )
 from forge.shared.database.sqlite import json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 pytestmark = pytest.mark.asyncio
@@ -174,7 +174,7 @@ async def test_retirement_recovery_and_independent_protected_target(
             from forge.shared.database.connection import is_testing
 
             def selected(root: Path) -> str:
-                return database_dsn(root) if is_testing() else str(tmp_path / "marketforge.sqlite3")
+                return database_dsn(root) if is_testing() else str(tmp_path / "finthesis.sqlite3")
 
             environment.setattr("forge.shared.database.connection.database_dsn", selected)
             missing = await deduplication.inventory(paths, "normalize", apply=False)
@@ -278,7 +278,7 @@ async def test_retirement_recovery_and_independent_protected_target(
             affected,
         }
         assert (await deduplication.inspect_supersession(paths, affected))["state"] == "invalidated"
-        with pytest.raises(MarketForgeError, match="retired testing publications"):
+        with pytest.raises(FinThesisError, match="retired testing publications"):
             await require_live_prepared_inputs(paths, reviewed["registry_id"], {affected})
         ordinary = await deduplication.apply_inventory(paths, "normalize")
         assert ordinary["physical_files_removed"] == 0
@@ -311,13 +311,13 @@ async def test_refuses_unreviewed_changes_and_multiple_links(tmp_path: Path) -> 
     }
     foreign = root / "foreign"
     foreign.write_bytes(b"unrelated")
-    with pytest.raises(MarketForgeError, match="changed"):
+    with pytest.raises(FinThesisError, match="changed"):
         await asyncio.to_thread(publication_cleanup.remove_reviewed_tree, review)
     assert foreign.exists() and path.exists()
     foreign.unlink()
     link = root / "alias"
     link.hardlink_to(path)
-    with pytest.raises(MarketForgeError, match="multiple hard links"):
+    with pytest.raises(FinThesisError, match="multiple hard links"):
         await asyncio.to_thread(publication_cleanup.scan_tree, root)
 
 
@@ -518,9 +518,9 @@ async def test_explicit_deletion_keeps_non_equivalent_survivor_and_resumes(
             == {retired, survivor}
             for group in audit["groups"]
         )
-        with pytest.raises(MarketForgeError, match="not registered"):
+        with pytest.raises(FinThesisError, match="not registered"):
             await explicit_delete.preview(paths, [retired], [], [2**62], cascade=True)
-        with pytest.raises(MarketForgeError, match="distinct"):
+        with pytest.raises(FinThesisError, match="distinct"):
             await explicit_delete.preview(paths, [retired], [], [retired], cascade=True)
         no_cascade = await explicit_delete.preview(paths, [retired], [], [survivor], cascade=False)
         assert no_cascade["targets"][0]["review"] is None
@@ -530,7 +530,7 @@ async def test_explicit_deletion_keeps_non_equivalent_survivor_and_resumes(
         assert await asyncio.to_thread(Path(retired_disk["path"]).is_dir)
         deduplication.save_preview(paths, plan)
         corrupted = {**plan, "cascade": False}
-        with pytest.raises(MarketForgeError, match="exact reviewed"):
+        with pytest.raises(FinThesisError, match="exact reviewed"):
             await explicit_delete.apply(paths, corrupted)
 
         def interrupt(_: dict[str, Any]) -> None:
@@ -555,7 +555,7 @@ async def test_explicit_deletion_keeps_non_equivalent_survivor_and_resumes(
         assert await asyncio.to_thread(Path(dependent_disk["path"]).is_dir)
         assert (await deduplication.inspect_supersession(paths, retired))["state"] == "removed"
         index = WorkIndex(paths.root, plan["registry_id"], "normalize", "retired-destination")
-        with pytest.raises(MarketForgeError, match="explicitly retired"):
+        with pytest.raises(FinThesisError, match="explicitly retired"):
             await index.acquire({"b" * 64: {"path": retired_disk["path"]}})
         repeated = await explicit_delete.apply(paths, plan)
         assert repeated["physical_files_removed"] == 0
@@ -613,6 +613,6 @@ async def test_explicit_indexed_conversion_has_no_registry_publication_id(tmp_pa
         assert applied["physical_files_removed"] == 4
         assert not await asyncio.to_thread(root.exists)
         assert (await explicit_delete.inspect_conversion(paths, key))["state"] == "removed"
-        with pytest.raises(MarketForgeError, match="not a complete indexed output"):
+        with pytest.raises(FinThesisError, match="not a complete indexed output"):
             await explicit_delete.preview(paths, [], [key], [], cascade=False)
         assert (await explicit_delete.apply(paths, plan))["physical_files_removed"] == 0

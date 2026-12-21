@@ -10,11 +10,11 @@ from forge.startup.context import build_context
 
 @pytest.fixture
 def workspace(tmp_path: Path) -> Path:
-    root = tmp_path / "marketforge"
+    root = tmp_path / "finthesis"
     (root / "forge").mkdir(parents=True)
     (root / "engine").mkdir()
     (root / "forge" / "pyproject.toml").write_text(
-        '[project]\nname = "marketforge"\n',
+        '[project]\nname = "finthesis"\n',
         encoding="utf-8",
     )
     return root
@@ -41,7 +41,7 @@ def test_loads_default_settings_from_outside_workspace(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    source = workspace / "data" / ".config" / "forge" / "marketforge.toml"
+    source = workspace / "data" / ".config" / "forge" / "finthesis.toml"
     _write_settings(
         source,
         '[storage]\ndata_root = "archives"\n\n[presentation]\nmode = "silent"\n',
@@ -61,7 +61,7 @@ def test_explicit_configuration_overrides_default_selection(
     workspace: Path,
     tmp_path: Path,
 ) -> None:
-    default = workspace / "data" / ".config" / "forge" / "marketforge.toml"
+    default = workspace / "data" / ".config" / "forge" / "finthesis.toml"
     explicit = tmp_path / "selected.toml"
 
     _write_settings(default, '[presentation]\nmode = "progress"\n')
@@ -90,7 +90,7 @@ def test_missing_explicit_configuration_fails(
 def test_invalid_default_does_not_fall_back_to_defaults(
     workspace: Path,
 ) -> None:
-    source = workspace / "data" / ".config" / "forge" / "marketforge.toml"
+    source = workspace / "data" / ".config" / "forge" / "finthesis.toml"
     _write_settings(source, '[presentation]\nmode = "background"\n')
 
     with pytest.raises(ConfigurationLoadError, match="presentation.mode"):
@@ -104,7 +104,7 @@ def test_consoles_use_separate_output_streams(
     context = build_context(project_root=workspace)
 
     context.console.print("Result")
-    context.error_console.print("Diagnostic", style="mf.failure")
+    context.error_console.print("Diagnostic", style="ft.failure")
 
     captured = capsys.readouterr()
 
@@ -115,7 +115,7 @@ def test_consoles_use_separate_output_streams(
 def test_legacy_default_requires_migration_but_explicit_file_still_works(workspace: Path) -> None:
     from forge.shared.paths import PathConfigurationError
 
-    source = workspace / "data/.config/marketforge.toml"
+    source = workspace / "data/.config/finthesis.toml"
     _write_settings(source, '[presentation]\nmode = "silent"\n')
     with pytest.raises(PathConfigurationError, match="migration required"):
         build_context(project_root=workspace)
@@ -123,3 +123,23 @@ def test_legacy_default_requires_migration_but_explicit_file_still_works(workspa
         build_context(project_root=workspace, config_file=source).settings.presentation.mode
         == "silent"
     )
+
+
+def test_existing_installation_settings_and_launcher(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    from forge.shared.errors import FinThesisError
+
+    old = workspace / "data/.config/forge/marketforge.toml"
+    _write_settings(old, '[presentation]\nmode = "silent"\n')
+    monkeypatch.delenv("FINTHESIS_PROJECT_ROOT", raising=False)
+    monkeypatch.chdir(workspace.parent)
+    monkeypatch.setattr(sys, "prefix", str(workspace / ".install/runtime"))
+    context = build_context()
+    assert context.settings_file == old
+    assert context.settings.presentation.mode == "silent"
+    old.with_name("finthesis.toml").touch()
+    with pytest.raises(FinThesisError, match="Both current and legacy"):
+        build_context()

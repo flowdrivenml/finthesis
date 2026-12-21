@@ -27,7 +27,7 @@ from forge.shared.config.library import config_filename, resolve_config_file
 from forge.shared.config.loader import configuration_errors
 from forge.shared.config.models import SettingsModel
 from forge.shared.config.toml import dumps
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.paths import ProjectPaths
 
@@ -169,7 +169,7 @@ def load_source(paths: ProjectPaths, kind: SourceKind, reference: str) -> Loaded
             )
         elif kind == "normalize":
             if {"inputs", "job_id"} & document.keys():
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Legacy archive-ID normalization requests cannot establish conversion recipe lineage."
                 )
             config = NormalizationRecipe.model_validate(document)
@@ -203,7 +203,7 @@ def validate_binding(
         return recipe.source
     source = load_source(paths, recipe.source.kind, recipe.source.reference)
     if source.declaration != recipe.source:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"{path}: source path or fingerprint changed ({source.declaration.path}). Review and recreate the conversion recipe."
         )
     return source
@@ -244,7 +244,7 @@ def create_bound(
     destination = resolve_config_file(library(paths), name)
     entry = library(paths).resolve() / config_filename(name)
     if destination != entry or entry.exists() or entry.is_symlink():
-        raise MarketForgeError(f"Conversion recipe already exists: {destination}")
+        raise FinThesisError(f"Conversion recipe already exists: {destination}")
     publication = isinstance(source, PublicationSource)
     recipe = Recipe(
         version=2,
@@ -274,7 +274,7 @@ def create_bound(
             with os.fdopen(handle, "w", encoding="utf-8") as output:
                 output.write(document)
     except FileExistsError as error:
-        raise MarketForgeError(f"Conversion recipe already exists: {destination}") from error
+        raise FinThesisError(f"Conversion recipe already exists: {destination}") from error
     result: dict[str, object] = {
         "status": "template_created",
         "path": str(destination),

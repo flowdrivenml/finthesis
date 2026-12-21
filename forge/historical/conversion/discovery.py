@@ -31,8 +31,9 @@ from forge.historical.merge.discovery import (
 )
 from forge.historical.merge.service import Recipe as DirectMerge
 from forge.historical.normalization.config import NormalizationRecipe
+from forge.shared import compatibility
 from forge.shared.database.connection import database_connection, database_dsn, database_purpose
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -45,7 +46,7 @@ def verify_raw_task(parent: dict[str, Any], task: dict[str, Any], raw: dict[str,
         or pin not in evidence["selected_raw_inputs"]
         or evidence["raw_sha256"].get(path) != pin[1]
     ):
-        raise MarketForgeError(f"Normalized file {parent['id']} has stale raw provenance.")
+        raise FinThesisError(f"Normalized file {parent['id']} has stale raw provenance.")
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,7 @@ def merge_submission(paths: ProjectPaths, pub: Publication) -> tuple[dict[str, A
     execution = pub.evidence["execution"]
     name = execution["execution_id"]
     if not name.startswith("merge-execute-") or Path(name).name != name:
-        raise MarketForgeError("Invalid retained merge execution ID.")
+        raise FinThesisError("Invalid retained merge execution ID.")
     directory = paths.runs_dir / name
     intent = read_object(directory / "execution-intent.json")
     submission = directory / "submitted-merge.json"
@@ -97,7 +98,7 @@ def merge_submission(paths: ProjectPaths, pub: Publication) -> tuple[dict[str, A
         or checksum(submission) != execution["submitted_sha256"]
         or read_object(submission) != pub.evidence["resolved_job"]
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Retained merge submission disagrees with registered execution evidence."
         )
     return intent, submission, execution["submitted_sha256"]
@@ -123,9 +124,9 @@ def match_normalization(
         or not digest
         or context.normalization_links.get(link) != run.get("execution_id")
         or link not in context.normalization_links
-        or any(task["raw_schema"].get("marketforge_submission_sha256") != digest for task in tasks)
+        or any(task["raw_schema"].get(compatibility.SUBMISSION) != digest for task in tasks)
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Normalized file {parent['id']} has no matching retained normalization submission."
         )
     keys = {path: item["source_key"] for path, item in raw.items()}
@@ -140,7 +141,7 @@ def match_normalization(
         for member in members
     ]
     if not hits or any(not matched for matched in hits):
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Normalized file {parent['id']} contains streams outside the upstream request."
         )
     return {index for matched in hits for index in matched}
@@ -155,7 +156,7 @@ def acquisition_scope(
     if scope != archive_scope_document(request):
         # OKX expands an option base-coin request to concrete archive families.
         # Check the persisted family and base asset from the exact normalized task.
-        stored: dict[str, Any] = task["raw_schema"].get("marketforge_source", {})
+        stored: dict[str, Any] = task["raw_schema"].get(compatibility.SOURCE, {})
         instrument: dict[str, Any] = stored.get("instrument") or {}
         stored_scope: dict[str, Any] = stored.get("scope") or {}
         if not (
@@ -189,13 +190,13 @@ def match_acquisition(
 ) -> set[int]:
     found: set[int] = set()
     if not tasks:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Normalized file {parent['id']} has no contributing acquisition tasks."
         )
     for task in tasks:
         archive = raw.get(task["input_path"])
         if not archive:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Normalized file {parent['id']} lacks a verified raw archive contribution."
             )
         verify_raw_task(parent, task, archive)
@@ -207,7 +208,7 @@ def match_acquisition(
             and archive["end_at"] > config.interval.start
         }
         if not hits:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Raw archive {archive['local_archive_id']} is outside the acquisition scope."
             )
         found.update(hits)
@@ -228,30 +229,30 @@ async def prove_source(
         pins.update(merge_submission=str(submission), merge_submission_sha256=digest)
         source = context.upstream.declaration
         if pub.manifest["time_range"] != context.upstream.interval.model_dump():
-            raise MarketForgeError("Merge interval differs from the upstream merge recipe.")
+            raise FinThesisError("Merge interval differs from the upstream merge recipe.")
         job = pub.evidence["resolved_job"]
         if (
             config.timeline_ordering is not None
             and job.get("timeline_ordering", "chronological") != config.timeline_ordering
         ):
-            raise MarketForgeError("Upstream merge ordering differs from the committed job.")
+            raise FinThesisError("Upstream merge ordering differs from the committed job.")
         ranks = {item["stream_id"]: item["stream_rank"] for item in pub.manifest["streams"]}
         if any(ranks.get(stream) != rank for stream, rank in config.stream_ranks.items()):
-            raise MarketForgeError("Upstream stream ranks differ from the committed job.")
+            raise FinThesisError("Upstream stream ranks differ from the committed job.")
         if isinstance(config, DirectMerge):
             if config.dataset_ids != pub.parent_ids:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Selected merge parents differ from the direct recipe's normalized file selection."
                 )
             if intent.get("recipe") and source_path(paths, "merge", intent["recipe"]) != Path(
                 source.path
             ):
-                raise MarketForgeError("Retained merge execution names a different recipe.")
+                raise FinThesisError("Retained merge execution names a different recipe.")
             return set(), pins
         if not intent.get("recipe") or source_path(paths, "merge", intent["recipe"]) != Path(
             source.path
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Retained merge execution does not identify the upstream merge recipe."
             )
         report_path = paths.runs_dir / f"merge-prepare-{pub.engine_id}" / "prepare-report.json"
@@ -264,7 +265,7 @@ async def prove_source(
             or config.selection.publication_ids is not None
             and set(config.selection.publication_ids) != {p["publication_id"] for p in parent_rows}
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Retained merge preparation does not match the upstream normalization selection."
             )
         pins.update(
@@ -290,7 +291,7 @@ async def prove_source(
                     not in allowed
                     for member in parent["summary"]["memberships"]
                 ):
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         f"Normalized file {parent['id']} is outside the upstream instrument selection."
                     )
         hits.update(indexes)
@@ -330,14 +331,14 @@ def check_scope(recipe: Recipe, pub: Publication) -> None:
     scope = pub.manifest["time_range"]
     lo, hi = recipe.interval.start_ns, recipe.interval.end_ns
     if lo >= scope["end_ns"] or hi <= scope["start_ns"]:
-        raise MarketForgeError("Publication and recipe intervals are disjoint.")
+        raise FinThesisError("Publication and recipe intervals are disjoint.")
     if not recipe.selection.whole_publication and (
         scope["start_ns"] < lo
         or scope["end_ns"] > hi
         or pub.manifest["start_timestamp_ns"] < lo
         or pub.manifest["end_timestamp_ns"] >= hi
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Publication exceeds the recipe interval. Set selection.whole_publication=true to approve its complete scope."
         )
 
@@ -391,7 +392,7 @@ async def discover(
                     and isinstance(context.upstream.config, DirectMerge)
                     and context.upstream.config.dataset_ids != pub.parent_ids
                 ):
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Selected normalized input file IDs differ from the upstream merge recipe."
                     )
                 parent_rows = await parents(connection, pub)
@@ -400,7 +401,7 @@ async def discover(
                     if context is not None
                     else (set[int](), {"selection": "bound_registry_publication"})
                 )
-            except (MarketForgeError, ValueError, OSError, KeyError, TypeError) as error:
+            except (FinThesisError, ValueError, OSError, KeyError, TypeError) as error:
                 reason = f"Merge publication {pub.id} ({pub.engine_id}): {error}"
                 candidate.update(reason=reason, eligible=False)
                 if explicit:
@@ -450,7 +451,7 @@ async def discover(
                     require_external_reference_mode(source_item["mode"])
                 ref = await selectable_publication(connection, recipe.reference_publication_id)
                 if ref.id in {pub.id for pub, *_ in allowed} or ref.manifest["mode"] != "trades":
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "External references require a distinct, registered trade-only merge publication."
                     )
                 external = await verify_publication(
@@ -460,7 +461,7 @@ async def discover(
                     external["source_instrument_namespace"]
                     != verified[0]["source_instrument_namespace"]
                 ):
-                    raise MarketForgeError("External and source instrument namespaces differ.")
+                    raise FinThesisError("External and source instrument namespaces differ.")
     return {
         "candidates": candidates,
         "blockers": blockers,

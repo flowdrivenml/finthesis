@@ -13,7 +13,8 @@ from forge.features import reports
 from forge.historical.archives.storage.files import disk
 from forge.historical.engine import managed
 from forge.historical.engine.process import supervise
-from forge.shared.errors import MarketForgeError
+from forge.shared import compatibility
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths
 
@@ -26,7 +27,7 @@ type Cause = Literal[
 ]
 
 
-class ReplayError(MarketForgeError):
+class ReplayError(FinThesisError):
     """Keep the CLI diagnostic separate from fields safe for durable trial status."""
 
     def __init__(self, cause: Cause, message: str, returncode: int | None = None):
@@ -46,7 +47,7 @@ class Interrupted(asyncio.CancelledError):
 def verified(paths: ProjectPaths, target: str) -> tuple[Path, str]:
     try:
         return managed.verified(paths, target)
-    except MarketForgeError as exc:
+    except FinThesisError as exc:
         raise ReplayError("executable", str(exc)) from exc
 
 
@@ -84,11 +85,11 @@ def _decode(data: bytes, kind: Literal["engine report", "workload"]) -> dict[str
 def read(target: str, path: Path) -> dict[str, Any]:
     """Accept only a bounded, ordinary JSON file. Never wait for a pipe writer."""
     if target not in _LIMITS:
-        raise MarketForgeError("Unknown research engine.")
+        raise FinThesisError("Unknown research engine.")
     fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
     with os.fdopen(fd, "rb") as stream:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise MarketForgeError("Expected a regular workload file.")
+            raise FinThesisError("Expected a regular workload file.")
         data = stream.read(_LIMITS[target] + 1)
     return decode(target, data)
 
@@ -96,7 +97,7 @@ def read(target: str, path: Path) -> dict[str, Any]:
 def decode(target: str, data: bytes) -> dict[str, Any]:
     """Decode bounded workload bytes after their source identity has been verified."""
     if target not in _LIMITS:
-        raise MarketForgeError("Unknown research engine.")
+        raise FinThesisError("Unknown research engine.")
     if len(data) > _LIMITS[target]:
         raise ReplayError("invalid-input", "Workload exceeds the engine input limit.")
     return _decode(data, "workload")
@@ -105,7 +106,7 @@ def decode(target: str, data: bytes) -> dict[str, Any]:
 def encode(target: str, request: dict[str, Any]) -> bytes:
     """Bound and canonicalize a request for execution or identity verification."""
     if target not in _LIMITS:
-        raise MarketForgeError("Unknown research engine.")
+        raise FinThesisError("Unknown research engine.")
     try:
         data = json.dumps(request, allow_nan=False, sort_keys=True, separators=(",", ":")).encode()
     except (TypeError, ValueError, RecursionError) as exc:
@@ -161,16 +162,16 @@ async def run(
 ) -> dict[str, Any]:
     """Replay a JSON workload and return the exact input and executable identities."""
     if target not in _LIMITS or not 0 < deadline_seconds <= 300:
-        raise MarketForgeError("Expected a research target and a deadline of up to 300 seconds.")
+        raise FinThesisError("Expected a research target and a deadline of up to 300 seconds.")
     data = encode(target, request)
     expected = _decode(data, "workload")
-    with TemporaryDirectory(prefix="mf-replay-") as tmp:
+    with TemporaryDirectory(prefix="ft-replay-") as tmp:
         directory = Path(tmp)
         source = directory / "request.json"
         await disk(source.write_bytes, data)
         # Exclude an engine replacement between verification and execution.
         with (
-            acquire_file_lock(paths.root / ".marketforge-engine.lock"),
+            acquire_file_lock(compatibility.existing_name(paths.root / ".finthesis-engine.lock")),
             source.open("rb") as stream,
         ):
             binary, digest = await disk(verified, paths, target)

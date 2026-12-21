@@ -8,7 +8,7 @@ Reference: https://github.com/avhz/RustQuant
 
 Study RustQuant for financial formulas, numerical methods and validation ideas. No fork or integration is planned.
 
-Implement useful methods within MarketForge’s canonical contracts and intended computational architecture. Parallel scheduling, reusable intermediates and dataset alignment remain MarketForge responsibilities.
+Implement useful methods within FinThesis’s canonical contracts and intended computational architecture. Parallel scheduling, reusable intermediates and dataset alignment remain FinThesis responsibilities.
 
 ## Methods to investigate
 
@@ -37,7 +37,7 @@ Implement useful methods within MarketForge’s canonical contracts and intended
 
 ## Validation
 
-RustQuant can provide a comparison implementation after its conventions are reconciled with MarketForge’s.
+RustQuant can provide a comparison implementation after its conventions are reconciled with FinThesis’s.
 
 Validate against independent references and mathematical properties, including:
 

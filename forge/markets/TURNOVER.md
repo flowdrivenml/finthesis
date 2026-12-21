@@ -72,13 +72,13 @@ legacy/missing evidence honestly. Window incompatibility diagnostics include the
 observed end, comparison end and configured tolerance.
 
 ```sh
-marketforge markets show bitget.spot.RSPYUSDT --testing
-marketforge markets rank validate all-markets
-marketforge markets rank build all-markets --testing
-marketforge markets rank show SNAPSHOT_ID --testing --conversion bitget.spot.RSPYUSDT
-marketforge markets rank show SNAPSHOT_ID --testing --conversion okx.linear.AAVE-USDT-SWAP
-marketforge markets rank show SNAPSHOT_ID --testing --excluded
-marketforge --json markets rank show SNAPSHOT_ID --testing
+finthesis markets show bitget.spot.RSPYUSDT --testing
+finthesis markets rank validate all-markets
+finthesis markets rank build all-markets --testing
+finthesis markets rank show SNAPSHOT_ID --testing --conversion bitget.spot.RSPYUSDT
+finthesis markets rank show SNAPSHOT_ID --testing --conversion okx.linear.AAVE-USDT-SWAP
+finthesis markets rank show SNAPSHOT_ID --testing --excluded
+finthesis --json markets rank show SNAPSHOT_ID --testing
 ```
 
 ## Verification: 2026-11-05

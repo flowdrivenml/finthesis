@@ -38,7 +38,7 @@ def choose(form: Form, key: str, value: str) -> None:
 
 
 def snapshot(app: ForgeApp, name: str) -> None:
-    destination = os.getenv("MARKETFORGE_FORM_SNAPSHOTS")
+    destination = os.getenv("FINTHESIS_FORM_SNAPSHOTS")
     if destination:
         Path(destination, f"{name}.svg").write_text(app.export_screenshot(title=name))
 

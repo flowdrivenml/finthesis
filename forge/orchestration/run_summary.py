@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 @dataclass(frozen=True)
@@ -119,7 +119,7 @@ def matches(summary: RunSummary, identity: str, filters: Mapping[str, str]) -> b
         if value := filters.get(key):
             stamp = when(value)
             if stamp is None:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Run start bounds require ISO-8601 timestamps with a timezone."
                 )
             if summary.start is None or (

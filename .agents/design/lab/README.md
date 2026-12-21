@@ -1,4 +1,4 @@
-# MarketForge Research
+# FinThesis Research
 
 The [local implementation](IMPLEMENTATION.md) includes research projects,
 notebooks, exact data selection, snapshot publication, explicit registration,
@@ -9,7 +9,7 @@ for supported workflows. Section 6 lists future integrations.
 
 Provide an integrated environment for financial research, feature development, statistical analysis, parameter optimization, strategy evaluation and future machine learning development.
 
-Research must remain notebook-native, independently executable and compatible with existing MarketForge financial datasets.
+Research must remain notebook-native, independently executable and compatible with existing FinThesis financial datasets.
 
 ## 2. Architectural Ownership
 

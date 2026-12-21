@@ -1,6 +1,6 @@
 # Simulated execution contracts
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/execution/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/execution/README.md) for the original source links and commands.
 
 The [SDK](../../sdk/src/execution.rs) separates financial identities, intents, request results, order reports, executions and account observations. This component validates typed fields after a caller identifies their native meaning. The validator has no client, credentials, signing or submission capability. A separate local tracker owns order state. The offline paper owner composes both with a simulated account.
 
@@ -45,9 +45,9 @@ Keep Bybit envelope milliseconds separate from OKX gateway microseconds and opti
 [Contract cases](tests/contract.rs) cover G02.1 identity and the product matrix, G02.2 numerical and fill semantics and G02.3 request and account boundaries. [Compile probes](../../sdk/tests/execution.rs) verify type separation. The [wallet example](examples/account.rs) consumes a sparse update without authentication or order tracking.
 
 ~~~sh
-cargo test --locked -p marketforge-execution -p marketforge-sdk
-cargo run --locked -p marketforge-execution --example account
-cargo tree --locked -p marketforge-execution -e normal,build
+cargo test --locked -p finthesis-execution -p finthesis-sdk
+cargo run --locked -p finthesis-execution --example account
+cargo tree --locked -p finthesis-execution -e normal,build
 ~~~
 
 ## Local order lifecycle
@@ -310,7 +310,7 @@ Native order history and venue acceptance remain unverified.
 ### Measuring the owner
 
 Run the two [auth examples](../connectivity/auth/examples/) separately
-with `cargo run --locked --release -p marketforge-auth --features orders
+with `cargo run --locked --release -p finthesis-auth --features orders
 --example classify` and `--example lifecycle`. Pin one CPU and repeat
 three times without competing workloads. Each case warms 512 iterations
 then measures 8192 operations with a monotonic clock and thread-local
@@ -343,8 +343,8 @@ observation. Four more start after four units have filled and include
 an amendment below that quantity. The last pairs an agreeing price
 with a competing dual-field change. Each configuration uses four possible
 revisions per action. Enumerate sets of three or four observations by
-default. Set `MARKETFORGE_G04_EXTENDED=1` to include five and six.
-Run `cargo test --locked --release -p marketforge-execution --test contract
+default. Set `FINTHESIS_G04_EXTENDED=1` to include five and six.
+Run `cargo test --locked --release -p finthesis-execution --test contract
 lifecycle::evidence:: -- --nocapture` to inspect counts.
 
 The extended run covers 19,448 cases and 6,188,160 deliveries. It checks
@@ -363,9 +363,9 @@ The binary has no venue adapter, account access or submission path.
 Run from the repository root with a local input file.
 
 ```sh
-cargo build --frozen -p marketforge-execution --features paper --bin marketforge-paper
-target/debug/marketforge-paper < workshop/components/execution/examples/paper.json
-cargo test --frozen -p marketforge-execution --features paper --test paper
+cargo build --frozen -p finthesis-execution --features paper --bin finthesis-paper
+target/debug/finthesis-paper < workshop/components/execution/examples/paper.json
+cargo test --frozen -p finthesis-execution --features paper --test paper
 ```
 
 The [sample](examples/paper.json) buys 3 units at 99, then 2 at 100
@@ -435,7 +435,7 @@ root. The [generator](../../builder/generate_paper.py) binds one concrete
 policy and one set of risk limits at build time. The executable runs either
 recorded replay or incremental paper admission. Both use the same local
 spot owner, financial units, cancellation rules and evidence limits described
-above. The existing `marketforge-paper` request interface is unchanged.
+above. The existing `finthesis-paper` request interface is unchanged.
 
 ```python
 import asyncio

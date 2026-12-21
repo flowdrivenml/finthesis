@@ -240,7 +240,7 @@ as direct metadata validation.
 ~~~
 
 This example is illustrative, not a claim about implemented
-MarketForge functionality.
+FinThesis functionality.
 
 Prefer source paths and stable symbol names over line numbers alone.
 

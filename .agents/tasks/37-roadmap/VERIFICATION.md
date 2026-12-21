@@ -27,30 +27,30 @@ excluded from the counts. The Parquet-only graph still warns about unused
 Engine functions. All commands exited zero.
 
 ```bash
-cargo fmt -p marketforge-spectra -p marketforge-execution --check
-cargo test --frozen -p marketforge-spectra --tests
-cargo test --frozen -p marketforge-execution --test contract
-cargo test --frozen -p marketforge-execution --features paper --test paper
-cargo build --frozen -p marketforge-spectra -p marketforge-execution --features marketforge-execution/paper --bins
-cargo test --frozen -p marketforge-auth --features orders,http,websocket --lib --test orders
-cargo test --frozen -p marketforge-conformance --features http --test execution --test g08_admission
-cargo clippy --frozen -p marketforge-execution -p marketforge-spectra --features marketforge-execution/paper --all-targets --no-deps -- -D warnings
-export MARKETFORGE_B04_FIXTURES="$HOME/.local/share/marketforge/fixtures"
-export MARKETFORGE_B04_DEPTH_RUN="$MARKETFORGE_B04_FIXTURES/b04-19d8a39d"
-test -d "$MARKETFORGE_B04_DEPTH_RUN/0051"
+cargo fmt -p finthesis-spectra -p finthesis-execution --check
+cargo test --frozen -p finthesis-spectra --tests
+cargo test --frozen -p finthesis-execution --test contract
+cargo test --frozen -p finthesis-execution --features paper --test paper
+cargo build --frozen -p finthesis-spectra -p finthesis-execution --features finthesis-execution/paper --bins
+cargo test --frozen -p finthesis-auth --features orders,http,websocket --lib --test orders
+cargo test --frozen -p finthesis-conformance --features http --test execution --test g08_admission
+cargo clippy --frozen -p finthesis-execution -p finthesis-spectra --features finthesis-execution/paper --all-targets --no-deps -- -D warnings
+export FINTHESIS_B04_FIXTURES="$HOME/.local/share/finthesis/fixtures"
+export FINTHESIS_B04_DEPTH_RUN="$FINTHESIS_B04_FIXTURES/b04-19d8a39d"
+test -d "$FINTHESIS_B04_DEPTH_RUN/0051"
 export CARGO_PROFILE_TEST_DEBUG=0 CARGO_PROFILE_DEV_DEBUG=0
-cargo test --frozen -p marketforge-live --features trade-recovery,live-depth,admission,ordering,causal,observability --test connectivity --test numerical --test causal --test live_depth --test recovery --test ordering --test observations --test admission --test trade_recovery --test live_trades --test books --test integrity --test normalize -- --test-threads=1
-cargo test --frozen -p marketforge-conformance --features books --test books
+cargo test --frozen -p finthesis-live --features trade-recovery,live-depth,admission,ordering,causal,observability --test connectivity --test numerical --test causal --test live_depth --test recovery --test ordering --test observations --test admission --test trade_recovery --test live_trades --test books --test integrity --test normalize -- --test-threads=1
+cargo test --frozen -p finthesis-conformance --features books --test books
 python -m pytest -c forge/pyproject.toml -q -rs workshop/conformance/test_evidence.py workshop/registry/test_registry.py::test_discovery_and_typed_validation
-cargo fmt -p marketforge-collector --check
-cargo test --frozen -p marketforge-collector --features loopback --lib -- bootstrap:: depth:: evidence::tests:: loopback::variable::tests::epochs:: loopback::variable::tests::sources:: --test-threads=1
-cargo clippy --frozen -p marketforge-collector --features loopback --lib --tests --no-deps -- -D warnings
-cargo test --frozen -p marketforge-collector --lib depth:: -- --test-threads=1
-cargo check --frozen -p marketforge-collector --no-default-features
-cargo fmt -p marketforge-collector -p marketforge-live --check
-cargo test --frozen -p marketforge-collector --features loopback --test walkthrough
-cargo clippy --frozen -p marketforge-live -p marketforge-collector --features marketforge-live/bootstrap-fixture --bins --lib --test walkthrough --no-deps -- -D warnings
-cargo build --frozen -p marketforge-live -p marketforge-collector --features marketforge-live/bootstrap-fixture --bins
+cargo fmt -p finthesis-collector --check
+cargo test --frozen -p finthesis-collector --features loopback --lib -- bootstrap:: depth:: evidence::tests:: loopback::variable::tests::epochs:: loopback::variable::tests::sources:: --test-threads=1
+cargo clippy --frozen -p finthesis-collector --features loopback --lib --tests --no-deps -- -D warnings
+cargo test --frozen -p finthesis-collector --lib depth:: -- --test-threads=1
+cargo check --frozen -p finthesis-collector --no-default-features
+cargo fmt -p finthesis-collector -p finthesis-live --check
+cargo test --frozen -p finthesis-collector --features loopback --test walkthrough
+cargo clippy --frozen -p finthesis-live -p finthesis-collector --features finthesis-live/bootstrap-fixture --bins --lib --test walkthrough --no-deps -- -D warnings
+cargo build --frozen -p finthesis-live -p finthesis-collector --features finthesis-live/bootstrap-fixture --bins
 ```
 
 Run the [handover example](../../../docs/content/workflows/offline-live.md)
@@ -67,17 +67,17 @@ Normal dependency inspection excluded both dev-only components. Exit 0.
 
 ```bash
 unset CARGO_PROFILE_DEV_DEBUG CARGO_PROFILE_TEST_DEBUG
-cargo fmt -p marketforge-live --check
-cargo test --frozen -p marketforge-live --features observability --bin marketforge-live --test live_trades --test trade_diagnostics -- --test-threads=1
-cargo clippy --frozen -p marketforge-live --features observability --bin marketforge-live --test live_trades --no-deps -- -D warnings
-cargo test --frozen -p marketforge-live --features live-trades --test live_trades --test trade_diagnostics -- --test-threads=1
-cargo test --frozen -p marketforge-observability --features distribution --test policies
-cargo fmt -p marketforge-declarations --check
-cargo test --frozen -p marketforge-declarations --all-features --example registry -- --test-threads=1
-cargo test --frozen -p marketforge-declarations --all-features --test consumer
-cargo check --frozen -p marketforge-declarations --no-default-features
-cargo clippy --frozen -p marketforge-declarations --all-features --example registry --no-deps -- -D warnings
-if cargo tree --frozen -p marketforge-declarations --all-features --edges normal,build | grep -E 'marketforge-(spectra|execution) '; then exit 1; fi
+cargo fmt -p finthesis-live --check
+cargo test --frozen -p finthesis-live --features observability --bin finthesis-live --test live_trades --test trade_diagnostics -- --test-threads=1
+cargo clippy --frozen -p finthesis-live --features observability --bin finthesis-live --test live_trades --no-deps -- -D warnings
+cargo test --frozen -p finthesis-live --features live-trades --test live_trades --test trade_diagnostics -- --test-threads=1
+cargo test --frozen -p finthesis-observability --features distribution --test policies
+cargo fmt -p finthesis-declarations --check
+cargo test --frozen -p finthesis-declarations --all-features --example registry -- --test-threads=1
+cargo test --frozen -p finthesis-declarations --all-features --test consumer
+cargo check --frozen -p finthesis-declarations --no-default-features
+cargo clippy --frozen -p finthesis-declarations --all-features --example registry --no-deps -- -D warnings
+if cargo tree --frozen -p finthesis-declarations --all-features --edges normal,build | grep -E 'finthesis-(spectra|execution) '; then exit 1; fi
 ```
 
 ## Compiler and evidence controls
@@ -233,8 +233,8 @@ The offline producer build at `e78150a1` exited zero. Only files in an
 explicitly selected local directory are used.
 
 ```bash
-CARGO_PROFILE_DEV_DEBUG=0 cargo build --frozen -p marketforge-live -p marketforge-collector --features marketforge-live/bootstrap-fixture,marketforge-live/observability --bins
-export MF_OBSERVATION_BIN="$PWD/target/debug"
+CARGO_PROFILE_DEV_DEBUG=0 cargo build --frozen -p finthesis-live -p finthesis-collector --features finthesis-live/bootstrap-fixture,finthesis-live/observability --bins
+export FINTHESIS_OBSERVATION_BIN="$PWD/target/debug"
 ```
 
 ### Report inspection and SQL handoff

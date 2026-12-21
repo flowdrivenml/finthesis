@@ -17,7 +17,7 @@ from forge.lab.optimization import baselines
 from forge.lab.projects import bundles, templates
 from forge.lab.tracking import registry
 from forge.shared.database.connection import database_connection, database_dsn, registry_id
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.presentation.redaction import redact_fields
 from forge.shared.presentation.template import requirements
 from forge.startup.context import ApplicationContext
@@ -94,7 +94,7 @@ def _identity(value: str) -> UUID:
             raise ValueError
         return key
     except ValueError as exc:
-        raise MarketForgeError("Expected a canonical UUID.") from exc
+        raise FinThesisError("Expected a canonical UUID.") from exc
 
 
 async def _registered(
@@ -130,7 +130,7 @@ def _history(
     action = arguments.research_command
     if action in {"studies", "trials", "results"}:
         if not 1 <= arguments.limit <= 100 or not 0 <= arguments.offset < 2**63 - 101:
-            raise MarketForgeError("Use a nonnegative page offset and a limit from 1 to 100.")
+            raise FinThesisError("Use a nonnegative page offset and a limit from 1 to 100.")
     try:
         if action in {"studies", "trials"}:
             project = Research.open(arguments.project, root=paths.root, data_root=paths.data_root)
@@ -152,16 +152,16 @@ def _history(
         else:
             asyncio.run(_registered(arguments, context, payload))
     except ImportError as exc:
-        raise MarketForgeError("Install Forge's lab group to inspect Optuna trials.") from exc
+        raise FinThesisError("Install Forge's lab group to inspect Optuna trials.") from exc
     except (ValueError, KeyError) as exc:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Cannot verify research history. Check the identifiers, digest and storage."
         ) from exc
     payload.update({key: redact_fields(value) for key, value in payload.items()})
     try:
         return json.dumps(payload, indent=2, allow_nan=False)
     except ValueError as exc:
-        raise MarketForgeError("History contains a nonfinite value. Inspect it in Python.") from exc
+        raise FinThesisError("History contains a nonfinite value. Inspect it in Python.") from exc
 
 
 def _line(project: projects.Project) -> str:
@@ -175,17 +175,17 @@ def _snapshots(
     project = Research.open(arguments.project, root=paths.root, data_root=paths.data_root)
     if arguments.run is not None:
         if arguments.offset is not None or arguments.limit is not None:
-            raise MarketForgeError("Paging options apply only to snapshot listings.")
+            raise FinThesisError("Paging options apply only to snapshot listings.")
         try:
             run = UUID(arguments.run)
             if str(run) != arguments.run:
                 raise ValueError
         except ValueError as exc:
-            raise MarketForgeError("Expected a canonical run UUID.") from exc
+            raise FinThesisError("Expected a canonical run UUID.") from exc
         try:
             saved = tracking.inspect(project, run)
         except (ValueError, OSError) as exc:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Cannot verify snapshot {run}. Check its manifest and files."
             ) from exc
         payload.update(manifest=redact_fields(saved.manifest), changes=saved.changes)
@@ -197,7 +197,7 @@ def _snapshots(
             limit=arguments.limit if arguments.limit is not None else 25,
         )
     except ValueError as exc:
-        raise MarketForgeError(str(exc)) from exc
+        raise FinThesisError(str(exc)) from exc
     payload.update(asdict(page))
     lines = ["Unregistered local snapshots (manifest only)"]
     lines.extend(
@@ -220,12 +220,12 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     payload: dict[str, object] = {"schema_version": 1}
     if action == "open":
         if arguments.as_json:
-            raise MarketForgeError("Interactive JupyterLab is incompatible with --json.")
+            raise FinThesisError("Interactive JupyterLab is incompatible with --json.")
         projects.open_lab(paths, arguments.project)
         return 0
     if action in {"init", "notebook"} and arguments.template is None:
         if arguments.param or arguments.preview or arguments.confirm is not None:
-            raise MarketForgeError("Specify --template for template options.")
+            raise FinThesisError("Specify --template for template options.")
     if action in {"studies", "trials", "results", "result", "compare"}:
         message = _history(arguments, context, payload)
     elif action == "replay":
@@ -242,7 +242,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
         message = "\n".join(lines) or "No local research projects."
     elif action in {"init", "notebook"} and arguments.template is not None:
         if not arguments.preview and arguments.confirm is None:
-            raise MarketForgeError("Choose --preview or --confirm DIGEST with --template.")
+            raise FinThesisError("Choose --preview or --confirm DIGEST with --template.")
         inputs = parameters(arguments.param)
         if action == "init":
             result = bundles.generate(

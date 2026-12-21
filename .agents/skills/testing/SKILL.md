@@ -1,7 +1,7 @@
 ---
 name: testing
 description: >
-  Design, implement, execute, and evaluate MarketForge tests using
+  Design, implement, execute, and evaluate FinThesis tests using
   selectively loaded verification methodologies and language-specific
   workflows.
 ---

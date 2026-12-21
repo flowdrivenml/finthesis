@@ -94,7 +94,7 @@ implementation revision.
 | `forge/tests/unit/tui -p no:cacheprovider --basetemp=<scratch>/full-tui` | 0 | 230 passed in 281.72 s. No skips. |
 | `forge/tests/unit/lab forge/tests/integration/cli/test_{research,help,template}.py forge/tests/unit/tui/test_lab_integration.py -rs` | 0 | Dev only, 43 passed. 13 PyArrow and 4 nbformat cases skipped. |
 | Same selection with `forge/tests/unit/datasets/test_{notebook,causal_merge,physical}.py` added | 0 | Dev plus Lab, 85 passed including all optional cases. |
-| `cargo fmt --all -- --check` and `cargo check --frozen -p marketforge-live --no-default-features` | 0 | Formatting and disabled-feature isolation passed. No Live source or feature changes. |
+| `cargo fmt --all -- --check` and `cargo check --frozen -p finthesis-live --no-default-features` | 0 | Formatting and disabled-feature isolation passed. No Live source or feature changes. |
 | `cargo clippy --frozen --target-dir <scratch>/lint --bin generated-<kind> --no-deps -- -D warnings` | 0 | Copies of generated trade and depth sources for all three profiles passed. |
 | `ruff check`, `ruff format --check` with `--config forge/pyproject.toml`, `pyright -p forge/pyproject.toml --pythonpath "$PWD/forge/.venv/bin/python"` | 0 | All 28 changed Python files. No diagnostics. |
 | `(cd docs && .venv/bin/zensical build --strict)` and `python3 docs/check_links.py` | 0 | No build issues. Links, fragments and assets across 159 HTML pages. |

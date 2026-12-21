@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from forge.features import workloads
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.tests.integration.cli.test_replay import install
 
@@ -33,5 +33,5 @@ async def test_named_spectra_replay(workspace: Path) -> None:
         valid.replace('"ticks"', '{"ticks":null}'),
     ):
         path.write_text(bad)
-        with pytest.raises(MarketForgeError):
+        with pytest.raises(FinThesisError):
             await workloads.run(paths, "spectra", workloads.read("spectra", path))

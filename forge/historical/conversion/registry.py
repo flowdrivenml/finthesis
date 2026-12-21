@@ -13,7 +13,7 @@ from forge.historical.merge.discovery import (
 )
 from forge.shared.database.connection import database_flag
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 Connection = AsyncConnection[TupleRow]
@@ -65,7 +65,7 @@ async def publications(
         if {row["id"] for row in found} != set(file_ids) or any(
             row["publication_id"] is None for row in found
         ):
-            raise MarketForgeError("Select complete registered merge file_dataset_ids.")
+            raise FinThesisError("Select complete registered merge file_dataset_ids.")
         ids = sorted({row["publication_id"] for row in found})
 
     records = await rows(
@@ -95,7 +95,7 @@ async def publications(
         ),
     )
     if ids and {row["id"] for row in records} != set(ids):
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Unknown merge registry publication IDs: {sorted(set(ids) - {row['id'] for row in records})}."
         )
     return [
@@ -113,7 +113,7 @@ async def publications(
 
 def require_external_reference_mode(content_type: str) -> None:
     if content_type in {"trade", "trades"}:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Trade-only conversion uses internal reference trades. "
             "Use a depth or combined source publication for external references."
         )
@@ -132,21 +132,21 @@ async def selectable_publication(connection: Connection, publication_id: int) ->
         (publication_id,),
     )
     if not records or records[0]["operation"] != "merge":
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Registry publication {publication_id} is not a registered merge in this environment. "
-            f"Find its registry publication ID with mf datasets list --view publications --operation merge {database_flag()}."
+            f"Find its registry publication ID with ft datasets list --view publications --operation merge {database_flag()}."
         )
     record = records[0]
     if record["supersession"] is not None or record["invalidation"] is not None:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Registry merge publication {publication_id} is superseded, retired or invalidated. "
-            "Inspect its recorded state with mf datasets show --publication-id "
+            "Inspect its recorded state with ft datasets show --publication-id "
             f"{publication_id} {database_flag()} and select an eligible publication explicitly."
         )
     try:
         return (await publications(connection, ids=[publication_id]))[0]
-    except MarketForgeError as error:
-        raise MarketForgeError(
+    except FinThesisError as error:
+        raise FinThesisError(
             f"Registry merge publication {publication_id} has no complete registered files."
         ) from error
 
@@ -154,7 +154,7 @@ async def selectable_publication(connection: Connection, publication_id: int) ->
 async def parents(connection: Connection, pub: Publication) -> list[dict[str, Any]]:
     ids = pub.parent_ids
     if not ids or len(set(ids)) != len(ids):
-        raise MarketForgeError("Merge lacks distinct registry-selected input file IDs.")
+        raise FinThesisError("Merge lacks distinct registry-selected input file IDs.")
     records = await rows(
         connection,
         """
@@ -169,7 +169,7 @@ async def parents(connection: Connection, pub: Publication) -> list[dict[str, An
     if {row["id"] for row in records} != set(ids) or len(
         {row["instrument_namespace"] for row in records}
     ) != 1:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Selected normalized input files are unavailable or cross instrument namespaces."
         )
     by_id = {row["id"]: row for row in records}
@@ -203,8 +203,8 @@ async def raw_for_files(
     for row in records:
         path = paths.raw_dir / row.pop("relative_path")
         if path.resolve() != path or not path.is_relative_to(paths.raw_dir):
-            raise MarketForgeError("Unsafe registered raw archive path.")
+            raise FinThesisError("Unsafe registered raw archive path.")
         if str(path) in result[row["dataset_id"]]:
-            raise MarketForgeError("Ambiguous registered raw archive path.")
+            raise FinThesisError("Ambiguous registered raw archive path.")
         result[row["dataset_id"]][str(path)] = row
     return result

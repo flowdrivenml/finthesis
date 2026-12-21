@@ -41,7 +41,7 @@ No outstanding blocking or required corrections.
 
 The supplied candidate passed 15 selected variable tests in debug with
 B04 ignored. With the new reproductions,
-`cargo test --frozen -p marketforge-collector --features loopback --lib -- reject_inconsistent_row_groups variable_selection_is_revalidated`
+`cargo test --frozen -p finthesis-collector --features loopback --lib -- reject_inconsistent_row_groups variable_selection_is_revalidated`
 exited 101 with both assertions failing. After correction it exited 0
 with two passed. A first invocation placed both filters before `--` and
 exited 1 without running tests. It contributes no test evidence.

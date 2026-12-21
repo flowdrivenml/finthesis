@@ -23,7 +23,7 @@ After applying the fix, the following commands exited 0.
 | `ruff format --config forge/pyproject.toml --check .agents/orchestrator` | 13 files formatted |
 | `ruff check --config forge/pyproject.toml .agents/orchestrator` | Clean |
 | `pyright -p forge/pyproject.toml .agents/orchestrator` | Strict, zero errors or warnings |
-| `sh -n mf-dev`, `./mf-dev --help`, `git diff --cached --check` | Passed |
+| `sh -n ft-dev`, `./ft-dev --help`, `git diff --cached --check` | Passed |
 
 Used tasks, testing (Python, lifecycle and integration), local Git and
 documentation (authoring, Development). The design sections below still
@@ -57,7 +57,7 @@ E04.4 and E04.5. No collector implementation was run or changed by this task.
 - The [guide](../../orchestrator/README.md) and example cover all three
   provider routes. Subscription gates were exercised with fake CLIs only.
   No hosted inference, existing development run, exchange connection,
-  full MarketForge suite, model download or configuration change.
+  full FinThesis suite, model download or configuration change.
 - One local smoke invocation through Codex CLI 0.178.0 used
   `qwen4:35b-a3b`, digest
   `2590105c1e3ff8b0af8a47323af2ad954b1d4d547ff93b56ec765f9967d397cd`.
@@ -80,8 +80,8 @@ The selected tools came from the existing Forge development environment.
 | `ruff format --config forge/pyproject.toml --check .agents/orchestrator` | 13 files formatted |
 | `ruff check --config forge/pyproject.toml .agents/orchestrator` | Clean |
 | `pyright -p forge/pyproject.toml .agents/orchestrator` | Strict, zero errors or warnings |
-| `sh -n mf-dev` and `./mf-dev --help` | Valid launcher and command list |
-| `./mf-dev run --task E04.3 --dry-run --config .agents/orchestrator/example.toml` | One historical assignment, no dispatch |
+| `sh -n ft-dev` and `./ft-dev --help` | Valid launcher and command list |
+| `./ft-dev run --task E04.3 --dry-run --config .agents/orchestrator/example.toml` | One historical assignment, no dispatch |
 
 Checked local Markdown links and both example role configurations.
 An illustrative link was corrected and checked in its batch directory

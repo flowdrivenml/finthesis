@@ -20,7 +20,7 @@ from forge.orchestration.registry_maintenance import bounded_json
 from forge.orchestration.run_summary import mapping
 from forge.orchestration.run_visibility import hidden_names, marker
 from forge.shared.database.connection import DatabaseError
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import parse_run_id
 from forge.shared.paths import ProjectPaths
 
@@ -31,7 +31,7 @@ def safe_reference(reference: str) -> tuple[str, bool]:
     try:
         parsed = parse_run_id(reference)
     except ValueError:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Expected a canonical run ID or a supported retained reference."
         ) from None
     return str(parsed), parsed.operation is None
@@ -40,7 +40,7 @@ def safe_reference(reference: str) -> tuple[str, bool]:
 def safe_report(path: Path, root: Path, *, exact: bool = False) -> dict[str, Any]:
     # The indexed path is a pointer. Read the original bytes, with the same inspection bounds.
     if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-        raise MarketForgeError("Unsafe indexed report path.")
+        raise FinThesisError("Unsafe indexed report path.")
     if not path.is_file():
         return {"status": "report_missing_or_interrupted"}
     with path.open("rb") as stream:
@@ -48,7 +48,7 @@ def safe_report(path: Path, root: Path, *, exact: bool = False) -> dict[str, Any
     if len(data) > 4 * 1024 * 1024:
         if exact:
             return {"status": "report_exceeds_preview_limit"}
-        raise MarketForgeError("Run report exceeds 4 MiB inspection limit.")
+        raise FinThesisError("Run report exceeds 4 MiB inspection limit.")
     try:
         payload: object = json.loads(data, parse_float=Decimal if exact else float)
     except (ValueError, UnicodeError):
@@ -109,7 +109,7 @@ async def inspect_run_evidence(
         if not legacy:
             raise
         if name in hidden_names(root):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "History was removed. Select its original registry to inspect retained evidence."
             ) from None
         record = None
@@ -122,7 +122,7 @@ async def inspect_run_evidence(
     report_sources = report_files if editor_targets and action != "logs" else None
     if record is None:
         if not legacy:
-            raise MarketForgeError("Run is absent from the selected registry.")
+            raise FinThesisError("Run is absent from the selected registry.")
         if action == "logs":
             evidence = (
                 read_managed_logs(
@@ -226,7 +226,7 @@ def conversion_receipts(
             continue
         try:
             receipt = safe_report(path, root)
-        except (OSError, MarketForgeError):
+        except (OSError, FinThesisError):
             unavailable += 1
             continue
         if (
@@ -262,7 +262,7 @@ def retained_evidence(
     report_sources: dict[str, Path] | None = None,
 ) -> dict[str, Any]:
     if Path(record["artifact_root"]).resolve() != (root / name).resolve():
-        raise MarketForgeError("Run evidence belongs to a different workspace.")
+        raise FinThesisError("Run evidence belongs to a different workspace.")
     report = record["report_path"]
     if action == "report":
         if report:

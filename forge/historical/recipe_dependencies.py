@@ -13,7 +13,7 @@ from forge.historical.conversion.recipes import Source, source_path
 from forge.historical.merge.config import DerivedRecipe, normalization_path
 from forge.shared.config.deletion import RecipeDependencies, RecipeFamily, recipe_directory
 from forge.shared.config.library import list_config_names, resolve_config_file
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -50,7 +50,7 @@ def inspect_references(
                 if source == target:
                     referenced.append(path)
             except (
-                MarketForgeError,
+                FinThesisError,
                 ValidationError,
                 tomllib.TOMLDecodeError,
                 OSError,
@@ -95,7 +95,7 @@ def execution_references(
                 continue
             attempt = intent.parent
             run = attempt.parents[1]
-        except (OSError, ValueError, TypeError, MarketForgeError, AttributeError):
+        except (OSError, ValueError, TypeError, FinThesisError, AttributeError):
             continue
         try:
             if retained_original(paths.runs_dir, run, attempt):

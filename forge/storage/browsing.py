@@ -4,7 +4,7 @@ from pathlib import Path
 
 from forge.historical.archives.storage.files import contained
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.storage.coverage import CoverageGroup
 from forge.storage.models import StorageFilters, interval
 from forge.storage.registry import counts, coverage_rows, page, parameters
@@ -29,7 +29,7 @@ def archive_document(row: dict[str, object], root: Path) -> dict[str, object]:
     diagnostics: list[str] = []
     try:
         result["resolved_path"] = str(contained(root, str(row["relative_path"])).resolve())
-    except MarketForgeError as error:
+    except FinThesisError as error:
         result["resolved_path"] = None
         diagnostics.append(str(error))
     _, issue = interval(row.get("start_at"), row.get("end_at"))

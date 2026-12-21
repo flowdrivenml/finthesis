@@ -7,7 +7,7 @@ from typing import Any
 
 from forge.shared.database.connection import database_purpose, registry_id
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.cleanup_plans import write_document
 
@@ -16,7 +16,7 @@ def cleanup_directory(paths: ProjectPaths) -> Path:
     parent = paths.data_root / ".jobs"
     directory = parent / "run-cleanup"
     if any(path.is_symlink() for path in (paths.data_root, parent, directory)):
-        raise MarketForgeError("Run cleanup records require a non-symlink managed directory.")
+        raise FinThesisError("Run cleanup records require a non-symlink managed directory.")
     return directory
 
 

@@ -18,7 +18,7 @@ from forge.lab import projects
 from forge.lab.projects.templates import check_size, clean_notebook, plain_descriptor, read_source
 from forge.lab.tracking import files
 from forge.shared import templates
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 _CATEGORY = "research/projects"
@@ -54,18 +54,18 @@ def validate(item: Bundle) -> dict[str, bytes]:
 
 def _contents(root: Path, names: list[str], *, clean: bool = True) -> dict[str, bytes]:
     if not 1 <= len(names) <= 64 or len({name.casefold() for name in names}) != len(names):
-        raise MarketForgeError("Choose 1 to 64 distinct project files.")
+        raise FinThesisError("Choose 1 to 64 distinct project files.")
     result: dict[str, bytes] = {}
     budget = 16 * 1024 * 1024
     for name in sorted(names):
         if not _ALLOWED.fullmatch(name):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Unsupported project file. Select notebooks, helpers, example config or README.md."
             )
         data = read_source(root / name)
         budget -= len(data)
         if budget < 0:
-            raise MarketForgeError("Project template exceeds 16 MiB.")
+            raise FinThesisError("Project template exceeds 16 MiB.")
         result[name] = data
     return _validate(result) if clean else result
 
@@ -86,10 +86,10 @@ def _validate(sources: dict[str, bytes]) -> dict[str, bytes]:
             else:
                 data.decode()
         except (ValueError, RecursionError) as exc:
-            raise MarketForgeError("Invalid project source or example config.") from exc
+            raise FinThesisError("Invalid project source or example config.") from exc
         budget -= len(data)
         if budget < 0:
-            raise MarketForgeError("Project template exceeds 16 MiB.")
+            raise FinThesisError("Project template exceeds 16 MiB.")
         result[name] = data
     return result
 
@@ -114,7 +114,7 @@ def _publish(parent: Path, name: str, content: dict[str, bytes]) -> None:
             ) or not os.path.samestat(
                 os.fstat(folder), os.stat(stage, dir_fd=root, follow_symlinks=False)
             ):
-                raise MarketForgeError("Template destination changed.")
+                raise FinThesisError("Template destination changed.")
             files.commit(root, stage, name)
 
 
@@ -122,13 +122,13 @@ def create(paths: ProjectPaths, name: str, source: Path, include: list[str]) -> 
     """Import an explicit list. Never walk the user's research tree."""
     projects.validate_name(name)
     if len(name) > 96:
-        raise MarketForgeError("Template name too long.")
+        raise FinThesisError("Template name too long.")
     selected = _contents(source.absolute(), include)
     raw = f'schema_version = 1\n[template]\nname = "{name}"\ncategory = "{_CATEGORY}"\nversion = "1.0.0"\n'
     incoming = len(raw) + sum(map(len, selected.values()))
     for item in inventory(paths, incoming_bytes=incoming):
         if item.descriptor.template.name == name and item.descriptor.template.version == "1.0.0":
-            raise MarketForgeError("Project template already exists.")
+            raise FinThesisError("Project template already exists.")
     _publish(
         _root(paths),
         name,
@@ -141,7 +141,7 @@ def _entries(folder: int) -> list[str]:
     with os.scandir(folder) as listing:
         names = sorted(e.name for e in islice(listing, 65))
     if len(names) > 64:
-        raise MarketForgeError("Too many project template entries.")
+        raise FinThesisError("Too many project template entries.")
     return names
 
 
@@ -155,7 +155,7 @@ def inventory(paths: ProjectPaths, *, incoming_bytes: int = 0) -> list[Bundle]:
             return []
         entries = _entries(parent)
         if incoming_bytes and len(entries) >= 64:
-            raise MarketForgeError("Too many project template entries.")
+            raise FinThesisError("Too many project template entries.")
         for name in entries:
             if name.startswith("."):
                 continue
@@ -164,9 +164,9 @@ def inventory(paths: ProjectPaths, *, incoming_bytes: int = 0) -> list[Bundle]:
             try:
                 meta = templates.Descriptor.model_validate(tomllib.loads(raw.decode()))
             except (ValueError, RecursionError) as exc:
-                raise MarketForgeError("Invalid project template descriptor.") from exc
+                raise FinThesisError("Invalid project template descriptor.") from exc
             if meta.template.category != _CATEGORY:
-                raise MarketForgeError("Expected research/projects template.")
+                raise FinThesisError("Expected research/projects template.")
             names: list[str] = []
             with ExitStack() as child:
                 root = projects.open_directory(child, path / "files")
@@ -179,7 +179,7 @@ def inventory(paths: ProjectPaths, *, incoming_bytes: int = 0) -> list[Bundle]:
             sources = _contents(path / "files", names, clean=False)
             budget -= len(raw) + sum(map(len, sources.values()))
             if budget < 0:
-                raise MarketForgeError("Project template inventory exceeds 32 MiB.")
+                raise FinThesisError("Project template inventory exceeds 32 MiB.")
             digest = hashlib.sha256(raw)
             for key, data in sources.items():
                 digest.update(key.encode() + b"\x00" + hashlib.sha256(data).digest())
@@ -206,7 +206,7 @@ def generate(
     params = item.descriptor.resolve(inputs)
     directory = paths.root / "workspace/research" / name
     if any(p.name == name for p in projects.discover(paths).projects) or os.path.lexists(directory):
-        raise MarketForgeError("Project destination already exists.")
+        raise FinThesisError("Project destination already exists.")
     provenance = dict(template=item.reference, fingerprint=item.fingerprint, parameters=params)
     token = hashlib.sha256(
         json.dumps([str(directory), provenance], sort_keys=True).encode()
@@ -215,7 +215,7 @@ def generate(
     contents = validate(item)
     if confirm is not None:
         if confirm != token:
-            raise MarketForgeError("Stale project preview. Preview again.")
+            raise FinThesisError("Stale project preview. Preview again.")
         project = projects.Project(str(uuid4()), name, directory)
         contents["project.toml"] = projects.descriptor(project).encode()
         contents["generation.json"] = json.dumps(

@@ -14,8 +14,8 @@ The [loopback regression](../../../workshop/components/recovery/tests/bridges.rs
 
 Final checks after independent review exited 0 with no failures or ignored tests. Selections overlap.
 
-- `cargo test --locked` for marketforge-recovery, marketforge-http, marketforge-depth-decoding and marketforge-integrity passed 20, 9, 10 and 23 tests respectively. All 20 recovery cases passed again with `--release`.
-- `cargo test --locked -p marketforge-live --features recovery --test recovery` passed the isolated check with the existing captured pair. The Live run with `--all-features --tests` passed 33 tests. No new acquisition.
+- `cargo test --locked` for finthesis-recovery, finthesis-http, finthesis-depth-decoding and finthesis-integrity passed 20, 9, 10 and 23 tests respectively. All 20 recovery cases passed again with `--release`.
+- `cargo test --locked -p finthesis-live --features recovery --test recovery` passed the isolated check with the existing captured pair. The Live run with `--all-features --tests` passed 33 tests. No new acquisition.
 - Recovery formatting, locked check, strict rustdoc, strict all-target Clippy for recovery and Live, dependency isolation, local links and Git whitespace checks passed.
 - Repeating the release recovery command below on CPU 7 took 1.707017 ms for 32 loopback requests with commits and checks. This single diagnostic establishes no speedup. Other original measurements and native evidence limits remain scoped as recorded.
 
@@ -38,21 +38,21 @@ Shared, archived code, design documents, previous reports and D11 workloads were
 
 ## Original verification at `a6aac92e`
 
-Successful commands exited 0 on the integration worktree and local main. Counts overlap across feature selections. No failed or ignored cases in these suites. Cargo used the offline cache and locked dependencies. For captured checks set `MARKETFORGE_B04_FIXTURES=$HOME/.local/share/marketforge/fixtures` and `MARKETFORGE_B04_DEPTH_RUN=$MARKETFORGE_B04_FIXTURES/b04-19d8a39d`.
+Successful commands exited 0 on the integration worktree and local main. Counts overlap across feature selections. No failed or ignored cases in these suites. Cargo used the offline cache and locked dependencies. For captured checks set `FINTHESIS_B04_FIXTURES=$HOME/.local/share/finthesis/fixtures` and `FINTHESIS_B04_DEPTH_RUN=$FINTHESIS_B04_FIXTURES/b04-19d8a39d`.
 
 | Commands and selections | Result |
 |---|---|
-| `cargo test --locked --workspace --exclude marketforge-engine --all-features --no-fail-fast` | 264 passed, including SDK harnesses with two positive and three negative compilation probes. |
-| `cargo test --locked -p marketforge-live --all-features --tests` and [individual checks](../../../docs/content/development/testing.md#typed-live-trades-and-depth-recovery) | 33 passed together. Ten isolated C04 cases, one admission, one recovery, two causal and four pairings of `trade_consumers`. Also three causal tests with normalization and observations. |
-| `cargo test --locked -p marketforge-conversion -p marketforge-admission -p marketforge-recovery --all-features` | 13 conversion, 15 admission, 18 recovery. Also exercised admission with trades and liquidations independently. |
-| `cargo test --locked -p marketforge-engine --features historical` with selected `--test` targets | 68 across five book and seven depth targets, 36 historical normalization benchmark tests, 67 Shared conversion tests. |
-| `cargo build --locked -p marketforge-live -p marketforge-sdk --no-default-features`, standalone SDK consumer, `cargo tree -e normal,build`, `python -m pytest -q scripts/engine/testing/test_live_startup.py` | Both default trees dependency-free. Feature graphs checked separately and together. One fresh-build and isolated startup test passed. |
+| `cargo test --locked --workspace --exclude finthesis-engine --all-features --no-fail-fast` | 264 passed, including SDK harnesses with two positive and three negative compilation probes. |
+| `cargo test --locked -p finthesis-live --all-features --tests` and [individual checks](../../../docs/content/development/testing.md#typed-live-trades-and-depth-recovery) | 33 passed together. Ten isolated C04 cases, one admission, one recovery, two causal and four pairings of `trade_consumers`. Also three causal tests with normalization and observations. |
+| `cargo test --locked -p finthesis-conversion -p finthesis-admission -p finthesis-recovery --all-features` | 13 conversion, 15 admission, 18 recovery. Also exercised admission with trades and liquidations independently. |
+| `cargo test --locked -p finthesis-engine --features historical` with selected `--test` targets | 68 across five book and seven depth targets, 36 historical normalization benchmark tests, 67 Shared conversion tests. |
+| `cargo build --locked -p finthesis-live -p finthesis-sdk --no-default-features`, standalone SDK consumer, `cargo tree -e normal,build`, `python -m pytest -q scripts/engine/testing/test_live_startup.py` | Both default trees dependency-free. Feature graphs checked separately and together. One fresh-build and isolated startup test passed. |
 | `cargo fmt --all -- --check`, `git diff --check 1825cd8c HEAD`, strict Clippy and rustdoc for the workspace excluding Engine | Passed with all features, Clippy all targets, dependencies excluded and warnings denied. |
 | `zensical build --strict` in docs, `python docs/check_links.py` and local Markdown target checks | 158 HTML pages and 77 local links including reports passed. |
 
 ## Native evidence
 
-- Replayed nine fixture directories using `marketforge-fixtures replay` and compared saved audits. Ran [trade replay](../../../workshop/components/parsing/trades/README.md), `verify_admission`, `checked_snapshot`, both Python oracles, `verify_depth`, `verify_integrity` and `verify_observations`.
+- Replayed nine fixture directories using `finthesis-fixtures replay` and compared saved audits. Ran [trade replay](../../../workshop/components/parsing/trades/README.md), `verify_admission`, `checked_snapshot`, both Python oracles, `verify_depth`, `verify_integrity` and `verify_observations`.
 - Original 770 trades passed across 146 text and 29 binary messages and 27 REST pages. C04 replay used original acknowledgments and trades on loopback. Of 23 WebSocket selections across five venues, 21 delivered 159 frames and 224 rows. Four pre-acknowledgment OKX rows were excluded. Two [Gate futures](https://www.gate.com/docs/developers/futures/ws/en/) JSON selections used integer sizes and were rejected. Negotiated fractional contract support is scripted only.
 - Preserved [Batch 06 gaps](../06-normalization-integrity-and-evaluation/RESULT.md#native-evidence-limits), including unavailable inverse conversions and the Bitget history error. Depth matched 1,434 frames, 191,152 levels, 182 variants and 597 adjacent links. Twenty depth variants remain unverified. The pinned REST/WS pair failed reconciliation as expected. No authentic successful bridge. D12 matched 2,366 fields across 421 rows in 418 frames with [23 unverified variants](../../../workshop/components/parsing/observations/COVERAGE.md).
 - Verified both Batch 06 diff checksums, original D11 report and three manifest SHA-256 pins. Measurements stay scoped to `439ab472`. No new book comparison.
@@ -63,10 +63,10 @@ At `a6aac92e`, Linux x86_64, rustc 1.94.1. Prebuilt release targets ran sequenti
 
 | Selection | Observed work |
 |---|---|
-| `cargo test --locked --release -p marketforge-live --features live-trades --test live_trades executable_dedicated_and_multiplexed -- --nocapture` | 395,126 ns total decoding and inline consumption of 159 delivered captured frames, including first-row formatting. Peer waits, control handling and printing excluded. |
-| `cargo test --locked --release -p marketforge-recovery --test bridges bounded_loopback_workload -- --nocapture` | 1.77497 ms for 32 loopback requests, decoding, reconciliation, tree commits and assertions. |
-| `cargo run --locked --release -p marketforge-conversion --features causal --example evaluate` | With 64 retained observations, 100,000 operations each took 3,206,916 ns for selection, 11,477,140 ns for validated arithmetic and 14,925,655 ns combined. |
-| `cargo test --locked --release -p marketforge-admission --lib profile -- --nocapture` | Dense increasing numeric keys, window 512, 512 samples per operation. Complete batches had 15 new rows and one repeat. Results below. |
+| `cargo test --locked --release -p finthesis-live --features live-trades --test live_trades executable_dedicated_and_multiplexed -- --nocapture` | 395,126 ns total decoding and inline consumption of 159 delivered captured frames, including first-row formatting. Peer waits, control handling and printing excluded. |
+| `cargo test --locked --release -p finthesis-recovery --test bridges bounded_loopback_workload -- --nocapture` | 1.77497 ms for 32 loopback requests, decoding, reconciliation, tree commits and assertions. |
+| `cargo run --locked --release -p finthesis-conversion --features causal --example evaluate` | With 64 retained observations, 100,000 operations each took 3,206,916 ns for selection, 11,477,140 ns for validated arithmetic and 14,925,655 ns combined. |
+| `cargo test --locked --release -p finthesis-admission --lib profile -- --nocapture` | Dense increasing numeric keys, window 512, 512 samples per operation. Complete batches had 15 new rows and one repeat. Results below. |
 
 | Policy | Insert p50/p99 ns | Lookup | Insert with eviction | Batch of 16 | Inline / heap payload bytes |
 |---|---|---|---|---|---|

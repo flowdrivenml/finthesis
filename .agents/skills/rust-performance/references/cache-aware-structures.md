@@ -395,7 +395,7 @@ Illustrative Linux profiling:
 ~~~bash
 perf stat \
     -e cycles,instructions,cache-references,cache-misses \
-    -- ./target/release/marketforge-benchmark
+    -- ./target/release/finthesis-benchmark
 ~~~
 
 The executable name is illustrative.

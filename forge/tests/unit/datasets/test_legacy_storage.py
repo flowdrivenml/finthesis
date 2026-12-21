@@ -8,7 +8,7 @@ import pytest
 from forge.datasets.legacy_storage import classify_references, ownership
 from forge.datasets.publication_cleanup import review_tree
 from forge.historical.engine.managed import checksum
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -77,7 +77,7 @@ def test_review_includes_only_exact_committed_legacy_sidecars(tmp_path: Path) ->
     assert "processing-job.sha256" in review_tree(paths, candidate)["files"]
     assert str(sidecar.relative_to(root)) in review_tree(paths, candidate)["files"]
     sidecar.write_text("{}")
-    with pytest.raises(MarketForgeError, match="provenance disagrees"):
+    with pytest.raises(FinThesisError, match="provenance disagrees"):
         review_tree(paths, candidate)
 
 
@@ -103,5 +103,5 @@ def test_acknowledgement_requires_the_complete_destructive_invocation(options: l
         ["deduplicate", *options, "--accept-unverified-legacy-references"]
     )
     # Rejection must occur before inspecting the application or opening a registry.
-    with pytest.raises(MarketForgeError, match="requires --testing --force --apply --plan"):
+    with pytest.raises(FinThesisError, match="requires --testing --force --apply --plan"):
         run_deduplication(arguments, cast(ApplicationContext, None))

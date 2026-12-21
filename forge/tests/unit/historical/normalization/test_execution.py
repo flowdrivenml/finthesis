@@ -12,7 +12,7 @@ from forge.historical.normalization import execution
 from forge.historical.normalization.datasets import verify_inventory
 from forge.shared.config.library import ConfigurationNameError, run_reference
 from forge.shared.database.connection import database_environment
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -91,7 +91,7 @@ def test_finish_requires_valid_verified_registrations(
 
     def verify(_paths: Any, _binary: Any, _document: Any, job: Any, _sha: str) -> dict[str, Any]:
         if invalid:
-            raise MarketForgeError("Checksum mismatch")
+            raise FinThesisError("Checksum mismatch")
         record = next(row for row in records if row["job_id"] == job["job_id"])
         return {
             "manifest": {**record, "integrity_status": "clean"},
@@ -174,7 +174,7 @@ def test_inventory_rejects_same_size_mutation(tmp_path: Path) -> None:
     (tmp_path / "publication-checksums.json").write_text(json.dumps(hashes))
     assert verify_inventory(tmp_path, entries, (), require_commit_checksums=True) == hashes
     output.write_bytes(b"cba")
-    with pytest.raises(MarketForgeError, match="checksums"):
+    with pytest.raises(FinThesisError, match="checksums"):
         verify_inventory(tmp_path, entries, (), require_commit_checksums=True)
 
 
@@ -246,7 +246,7 @@ async def test_register_from_intent_never_runs_processing(
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     dataset = tmp_path / "committed"
     dataset.mkdir()
-    binary = tmp_path / "marketforge-normalize"
+    binary = tmp_path / "finthesis-normalize"
     binary.touch()
     submission = tmp_path / "submitted-batch.json"
     submission.write_text(
@@ -290,9 +290,9 @@ async def test_register_from_intent_never_runs_processing(
     assert (await execution.recover(paths, intent))["catalogue_dataset_id"] == 91
     with (
         database_environment(testing=True),
-        pytest.raises(MarketForgeError, match="original verified database identity"),
+        pytest.raises(FinThesisError, match="original verified database identity"),
     ):
         await execution.recover(paths, intent)
     submission.write_text("{}")
-    with pytest.raises(MarketForgeError, match="fingerprint"):
+    with pytest.raises(FinThesisError, match="fingerprint"):
         await execution.recover(paths, intent)

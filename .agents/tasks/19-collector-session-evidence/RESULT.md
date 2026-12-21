@@ -106,28 +106,28 @@ individually to debug and `--release`. Selections overlap. Each row uses
 
 | Package and selection | Passed | Ignored |
 |---|---:|---:|
-| `marketforge-collector` | 23 library + 6 integration | 0 |
-| `marketforge-collector --features loopback` | 81 library + 6 integration | 1 B04 |
+| `finthesis-collector` | 23 library + 6 integration | 0 |
+| `finthesis-collector --features loopback` | 81 library + 6 integration | 1 B04 |
 | Same with `--lib -- tests::observed:: variable::startup:: variable::oracle::run_tests:: --nocapture --test-threads=1` | 11 | 0 |
 | Same loopback feature with `--lib -- tests::sources:: tests::epochs:: interrupted_tail_is_invisible_to_a_fresh_reader portable_archive_round_trip --nocapture --test-threads=1` | 6 | 0 |
 | Same loopback feature with `--lib b04_spot_archive_round_trip -- --ignored --nocapture` | 1 | 0 |
-| `marketforge-live --features live-trades --test live_trades --test public_receipt --test trade_diagnostics --test trade_consumers` | 24 + 2 + 1 + 1 | 1 generated |
-| `marketforge-live --features live-trades,admission,causal --test trade_consumers` | 1 | 0 |
-| `marketforge-live --features trade-recovery --test trade_recovery` | 5 | 0 |
-| `marketforge-live --no-default-features --features collector-projection --test collector_projection` | 8 | 0 |
-| `marketforge-websocket --lib` | 14 | 0 |
-| `marketforge-engine --no-default-features --features parquet --no-fail-fast` | 278 | 0 |
+| `finthesis-live --features live-trades --test live_trades --test public_receipt --test trade_diagnostics --test trade_consumers` | 24 + 2 + 1 + 1 | 1 generated |
+| `finthesis-live --features live-trades,admission,causal --test trade_consumers` | 1 | 0 |
+| `finthesis-live --features trade-recovery --test trade_recovery` | 5 | 0 |
+| `finthesis-live --no-default-features --features collector-projection --test collector_projection` | 8 | 0 |
+| `finthesis-websocket --lib` | 14 | 0 |
+| `finthesis-engine --no-default-features --features parquet --no-fail-fast` | 278 | 0 |
 | Same with `--features historical` | 1,433 | 10 |
 
 The three focused collector selections filtered 71, 76 and 81 other
 library tests. Portable replay reproduced one trade after one early row.
-With `MARKETFORGE_B04_FIXTURES` set to the local cache, the pinned
+With `FINTHESIS_B04_FIXTURES` set to the local cache, the pinned
 `b04-19d8a39d/0005` replay reproduced ten admissions and commits with
 fresh C04 receipts. SHA-256 checks matched all 16 inputs before and
 after verification. Lab skipped eight opt-in recorded publication cases,
 one cursor benchmark and one dashboard export.
 
-- `cargo check --frozen -p marketforge-declarations --all-features --example registry`
+- `cargo check --frozen -p finthesis-declarations --all-features --example registry`
   passed. The [Builder test](../../../workshop/builder/test_artifact.py)
   ran a generated Bitget spot JSON release binary with one decimal
   binding against the independent driver. `generated::differential`
@@ -136,15 +136,15 @@ one cursor benchmark and one dashboard export.
 - With Cargo and uv offline, `uv run --project forge --locked --group dev python -m pytest -c forge/pyproject.toml -q -s 'workshop/builder/test_artifact.py::test_release[False-1-json]'`
   passed one test. The same runner with `-q scripts/engine/testing/test_live_startup.py`
   passed one test in a fresh target and isolated runtime directory.
-- Both profiles passed `cargo build --frozen -p marketforge-collector --features loopback`.
-  Default `cargo run --frozen -p marketforge-collector` reported five
-  accepted and committed. `cargo run --frozen -p marketforge-live`
+- Both profiles passed `cargo build --frozen -p finthesis-collector --features loopback`.
+  Default `cargo run --frozen -p finthesis-collector` reported five
+  accepted and committed. `cargo run --frozen -p finthesis-live`
   started offline.
 - `cargo fmt --all -- --check` passed. Collector default and loopback
-  passed `cargo clippy --frozen -p marketforge-collector --all-targets --no-deps -- -D warnings`
-  and `RUSTDOCFLAGS="-D warnings" cargo doc --frozen -p marketforge-collector --no-deps`.
-  Live passed `cargo clippy --frozen -p marketforge-live` with
-  `--no-deps -- -D warnings` for `--features live-trades --bin marketforge-live`
+  passed `cargo clippy --frozen -p finthesis-collector --all-targets --no-deps -- -D warnings`
+  and `RUSTDOCFLAGS="-D warnings" cargo doc --frozen -p finthesis-collector --no-deps`.
+  Live passed `cargo clippy --frozen -p finthesis-live` with
+  `--no-deps -- -D warnings` for `--features live-trades --bin finthesis-live`
   and the four trade test targets above, then for
   `--no-default-features --features collector-projection --test collector_projection`.
   Dependencies and Engine tests reported existing warnings about unused reference

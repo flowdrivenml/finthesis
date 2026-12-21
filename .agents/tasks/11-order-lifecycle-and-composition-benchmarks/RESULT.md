@@ -13,7 +13,7 @@ first. SHA-256 identities in application order follow.
 Before applying fixes and again on settled sources, ran
 
 ~~~sh
-MARKETFORGE_G04_EXTENDED=1 cargo test --locked --release -p marketforge-execution -p marketforge-auth --all-features --lib --tests --no-fail-fast -- --nocapture
+FINTHESIS_G04_EXTENDED=1 cargo test --locked --release -p finthesis-execution -p finthesis-auth --all-features --lib --tests --no-fail-fast -- --nocapture
 ~~~
 
 Baseline reproduced 12 failures (9 execution, 3 auth), including 18
@@ -29,7 +29,7 @@ Each row covers 2431 distinct sets and 773520 deliveries. Split means
 multiple actionable quantity and price pairs for the same observations.
 Available counts individual deliveries with an actionable pair. Final
 debug and release results agree. Reproduce the isolated sweep with
-`MARKETFORGE_G04_EXTENDED=1 cargo test --locked -p marketforge-execution --test contract bounded_delivery_orders -- --nocapture`
+`FINTHESIS_G04_EXTENDED=1 cargo test --locked -p finthesis-execution --test contract bounded_delivery_orders -- --nocapture`
 and add `--release` for the optimized run.
 
 | Configuration | Available before | Available after | Split before | Split after |
@@ -64,11 +64,11 @@ benchmarking and conformance, Rustdoc for execution and auth, Zensical,
 158-page site validation and whitespace checks passed. The historical
 Engine dependency dead-code warning remains. Benchmarking pytest passed
 33 including four guarded database cases on local socket PostgreSQL 18
-(marketforge_test, testing). The database stopped before measurements.
+(finthesis_test, testing). The database stopped before measurements.
 
 ### Release measurements
 
-Built `cargo build --locked --release -p marketforge-auth --features orders --examples`.
+Built `cargo build --locked --release -p finthesis-auth --features orders --examples`.
 Two series each ran three processes per example sequentially on CPU 10,
 512 warmups and 8192 timed samples per case. First series below.
 Used denotes occupancy or attempts. Retained-byte checks passed.
@@ -106,7 +106,7 @@ Classification still allocated 20 times and 2022 bytes. Historical
 comparisons cannot isolate the cause. First retirement under capacity
 pressure and the new bounded validation passes were not timed separately.
 
-Local scripts, logs and samples are in `~/.cache/marketforge/11.8-abc54aff`.
+Local scripts, logs and samples are in `~/.cache/finthesis/11.8-abc54aff`.
 Workshop and docs implementation attachments through abc54aff round-tripped
 against 110cd49b and 37f8da1c respectively, excluding the separate G08
 conformance commit. SHA-256 identities follow.
@@ -131,7 +131,7 @@ Independent controls then exposed further failures. See [review](REVIEW.md#corre
 
 ### Seven configurations
 
-Run `MARKETFORGE_G04_EXTENDED=1 cargo test --locked --release -p marketforge-execution --test contract bounded_delivery_orders -- --nocapture`.
+Run `FINTHESIS_G04_EXTENDED=1 cargo test --locked --release -p finthesis-execution --test contract bounded_delivery_orders -- --nocapture`.
 Omit `--release` for debug. Each row represents 2431 sets and 773520
 deliveries of three to six distinct observations. Available counts
 deliveries yielding an executable quantity and price. Split counts
@@ -165,14 +165,14 @@ historical Engine passed 588 with the existing C06-dependent
 campaign or full Registry and Builder rerun. [Feature and SDK evidence](../13-hyperliquid-testnet-integration/RESULT.md#revision-132)
 includes the disabled graphs and optimized checks. Benchmarking pytest
 passed 33 including four guarded cases on socket-only PostgreSQL 18
-(marketforge_test, testing). The server stopped before measurement.
+(finthesis_test, testing). The server stopped before measurement.
 All checks used synthetic local resources.
 
 ### Release measurements
 
 Serialized three processes per orders example pinned to CPU 10, followed
 by an independent repeat of three per example. Built with
-`cargo build --locked --release -p marketforge-auth --features orders --examples`.
+`cargo build --locked --release -p finthesis-auth --features orders --examples`.
 512 warmups and 8192 measured operations per case. The first settled
 series follows. Used means occupancy or attempt count.
 
@@ -207,7 +207,7 @@ and 1354295 versus 1393139. Tracking was 307919 and 313860 versus
 317795. Classification allocations stayed 20 / 2022 bytes. Historical
 comparisons cannot isolate the cost of the new validation from run noise.
 
-Local logs and samples are in `~/.cache/marketforge/11.7-88691221`.
+Local logs and samples are in `~/.cache/finthesis/11.7-88691221`.
 Combined Workshop and docs attachments through a8e00080 round-tripped
 against f20e691b and 37f8da1c respectively. SHA-256 identities follow.
 
@@ -222,14 +222,14 @@ Both patches passed `git apply --check`. Lifecycle input SHA-256
 `831289b514cda1630c148d86ce698d33f78f22dbe7727291dca51418f93d9a6f`.
 Applied execution tests only with `--include`. Before applying the rest
 with `--exclude`, all eight new tests failed in debug and release using
-`cargo test --locked -p marketforge-execution --test contract evidence::`
+`cargo test --locked -p finthesis-execution --test contract evidence::`
 (add `--release`). The extended release baseline also failed.
 The candidate passed the supplied tests but failed three additional
 controls. Follow-up review reproduced two more. See [disposition](REVIEW.md#corrective-revision-116).
 
 ### Delivery-order measurements
 
-Run `MARKETFORGE_G04_EXTENDED=1 cargo test --locked --release -p marketforge-execution --test contract bounded_delivery_orders -- --nocapture`.
+Run `FINTHESIS_G04_EXTENDED=1 cargo test --locked --release -p finthesis-execution --test contract bounded_delivery_orders -- --nocapture`.
 Debug and release gave identical final counts. Each configuration covers
 2,431 sets of 3–6 distinct positive observations over three attempts
 and four revisions, with all 773,520 permutations. Available counts
@@ -266,14 +266,14 @@ dependencies for execution, auth, benchmarking and conformance,
 execution Rustdoc, Zensical, 158-page site validation and whitespace
 passed. Historical Engine dependency dead-code warning remains.
 Benchmarking pytest passed 33 including four guarded cases on local
-socket PostgreSQL 18 (marketforge_test, testing). No new generated
+socket PostgreSQL 18 (finthesis_test, testing). No new generated
 campaign, full Registry or Builder run. No external operations.
 
 ### Release measurements
 
 Stopped PostgreSQL and serialized three independent runs each of
 `target/release/examples/{classify,lifecycle}` pinned to CPU 10 after
-`cargo build --locked --release -p marketforge-auth --features orders --examples`.
+`cargo build --locked --release -p finthesis-auth --features orders --examples`.
 512 warmups, 8192 timed samples per case. Used denotes occupancy or
 attempt count. All retained-byte checks passed.
 
@@ -304,7 +304,7 @@ to 290 ns for 32 (+11.5%). The latter throughput fell from 3436034 to
 3109846 ops/s. These are historical comparisons without paired attribution.
 First-time veto and interrupted scan costs were not isolated.
 
-Local logs and samples are in `~/.cache/marketforge/11.6-7abcf9d6`.
+Local logs and samples are in `~/.cache/finthesis/11.6-7abcf9d6`.
 Implementation attachments round-tripped against 8093a354 and 37f8da1c
 respectively through a temporary index before G08 integration. SHA-256
 identities follow.
@@ -319,7 +319,7 @@ Main baseline `2c312da91dea577591698d022c4a0c8720512701`, implementation
 `git apply --check`. Lifecycle patch SHA-256
 `b1079f71c4b59ecd12c97085986c92f4d4ac46446d9e4cbaf7e447d71f4ccd52`.
 Applied only `workshop/components/execution/tests/lifecycle/mod.rs` with
-`--include`. In each profile `cargo test --locked -p marketforge-execution --test contract`
+`--include`. In each profile `cargo test --locked -p finthesis-execution --test contract`
 (add `--release`) passed 85 and failed all eight additions. Applied the
 remainder with `--exclude`. Candidate debug passed 93. Six new controls
 failed on that candidate and a seventh failed after the first repairs.
@@ -346,7 +346,7 @@ and 2059 in lifecycle. Rustfmt, warnings-denied all-target all-feature
 Clippy for execution, auth and benchmarking without dependencies,
 execution Rustdoc, Zensical, 158-page link validation and whitespace
 checks passed. Benchmarking pytest passed 33 including four guarded
-cases on local socket PostgreSQL 18 (marketforge_test, testing).
+cases on local socket PostgreSQL 18 (finthesis_test, testing).
 
 ### Release workloads
 
@@ -383,7 +383,7 @@ the added precedence checks on the cold bounded pass. No timing claim
 for first conflict, historical collision search or aborted joins.
 Historical measurements are descriptive, without paired attribution.
 
-Local evidence under `~/.cache/marketforge/11.5-c38f2cc3` includes the
+Local evidence under `~/.cache/finthesis/11.5-c38f2cc3` includes the
 verification scripts, logs and process samples. Local implementation
 attachments round-tripped through a temporary index against 2c312da9
 and 37f8da1c respectively (workshop and docs). SHA-256 follows.
@@ -481,7 +481,7 @@ conservative rejection floors and unresolved native authority are
 documented in the [component contract](../../../workshop/components/execution/README.md).
 
 Logs, both inputs and prior attachments retained outside Git under
-`~/.cache/marketforge/11.4-7fe9f141/`. Both updated local attachments
+`~/.cache/finthesis/11.4-7fe9f141/`. Both updated local attachments
 applied and reversed in a temporary Git index.
 
 - `.agents/tasks/11-order-lifecycle-and-composition-benchmarks/REVISION.diff` SHA-256 `aed0707d6bc867fb5610ca5f6c6143d928728ea1e2d98e41f3bcf6130086af78`
@@ -516,7 +516,7 @@ all-target all-feature Clippy for execution, auth and benchmarking with
 warnings denied, execution Rustdoc, Zensical, 158-page local link check
 and Git whitespace checks passed. Benchmarking passed 33 tests including
 four database tests on socket-only PostgreSQL 18 with verified
-`marketforge_test` testing identity. Server stopped before timing.
+`finthesis_test` testing identity. Server stopped before timing.
 No Registry or persistence changes. No full Builder/Registry rerun.
 The disabled auth graph excluded execution. Optimized standalone classify
 had zero lifecycle matches under nm and objdump, positive controls 41 and
@@ -560,7 +560,7 @@ conflicts/s. Its high-occupancy report rate was 5928902/s (−2.0%).
 Treat these as same-host observations with visible variation. The harness
 does not measure worst-case fan-out across tied amendments.
 
-Local logs and both patches are under `~/.cache/marketforge/11.3-83b8783c/`.
+Local logs and both patches are under `~/.cache/finthesis/11.3-83b8783c/`.
 Both workshop attachments applied and reversed in a temporary Git index.
 
 - `.agents/tasks/11-order-lifecycle-and-composition-benchmarks/REVISION.diff` SHA-256 `a7d058aa1f29efacc3265941f8ac384a9467cb9242279e2f45ceb9f4d07b5e1d`
@@ -597,7 +597,7 @@ Clippy for execution, auth and benchmarking with warnings denied,
 execution Rustdoc, changed Python Ruff format and lint, strict Pyright,
 Zensical build, local links across 158 pages and whitespace checks passed.
 
-- PostgreSQL 18, socket only, verified `marketforge_test` testing identity.
+- PostgreSQL 18, socket only, verified `finthesis_test` testing identity.
   Combined Registry, Builder, conformance and benchmarking database tests
   passed 16 (98 deselected), Registry concurrency 3 (7 deselected).
   Final benchmarking suite passed 33 including four guarded tests.
@@ -648,7 +648,7 @@ down 31.0% and 31.4%. Median duplicate latency stayed at 260 ns.
 Recovery p50 per page was 3680 ns and about 3491 ns amortized, including
 the final join. These separate runs establish local costs only.
 
-Local evidence retained under `~/.cache/marketforge/11.2-376fadf4/`.
+Local evidence retained under `~/.cache/finthesis/11.2-376fadf4/`.
 Both local patches were applied and reversed in a temporary Git index.
 
 - `.agents/tasks/11-order-lifecycle-and-composition-benchmarks/REVISION.diff` SHA-256 `7e82d9fc2870e33acc55aface2304fc2149bce8b7299adf4d3c647f5acc6dbb7`
@@ -666,7 +666,7 @@ The original execution record below remains historical.
 
 Before implementation, the supplied working-tree patch had SHA-256
 `93d957c9669e170ca09d6ba65c5089588e157769d02e1f998d3b2ae60e9bee36`.
-All seven Rust cases failed with `cargo test --locked -p marketforge-execution audit_`.
+All seven Rust cases failed with `cargo test --locked -p finthesis-execution audit_`.
 All four Python cases failed with pytest on `workshop/benchmarking/test_matched.py`
 selecting `retained_trial_failure or unreversed or failed_attempt`.
 A further guarded reproduction confirmed renamed and reserialized copies
@@ -690,7 +690,7 @@ execution Rustdoc, Ruff lint and format, strict Pyright and whitespace
 checks passed.
 
 - Guarded PostgreSQL 18 used the verified testing identity of
-  `marketforge_test` over a private Unix socket without TCP listeners.
+  `finthesis_test` over a private Unix socket without TCP listeners.
   The combined Registry, Builder, conformance and benchmarking database
   selection passed 14 cases with 96 deselected. Registry concurrency passed
   3 with 7 deselected. The final benchmarking selection passed 30 cases,
@@ -727,7 +727,7 @@ UUID, manifest or unchanged trial hashes. Fully reserialized historical
 data without a previously stored canonical digest cannot be identified
 by old byte hashes alone. No exchange requests, G05/G06, workers or remote
 publication. Logs and original patch retained outside Git under
-`~/.cache/marketforge/11.1-2e4f18a6/`.
+`~/.cache/finthesis/11.1-2e4f18a6/`.
 
 The local attachments cover implementation and related documentation
 through the settled source. Both applied forward and in reverse with
@@ -859,7 +859,7 @@ Registry races passed 3 with 7 deselected. Benchmarking passed 24 including
 guarded rollback, duplicate publication, failed evidence and retry. Startup
 passed one with a pytest-asyncio fixture-scope warning. PostgreSQL 18 used
 the private Unix socket, empty listen addresses and verified
-`marketforge_test` testing marker. Rustfmt, scoped Clippy with warnings
+`finthesis_test` testing marker. Rustfmt, scoped Clippy with warnings
 denied, individual Live feature lints, Rustdoc with warnings denied,
 Ruff check and formatting, strict Pyright, Zensical strict build, local
 links across 158 pages and Git whitespace checks passed.
@@ -1009,7 +1009,7 @@ The short cancellation control proves teardown only.
 
 Raw timing samples, projected sources, recipes, executable hashes and
 correctness controls remain outside Git at
-`~/.cache/marketforge/eed02631-8be6-4115-ab23-5dad92ab3ebd/`.
+`~/.cache/finthesis/eed02631-8be6-4115-ab23-5dad92ab3ebd/`.
 The audit verified current bindings and workloads, checked each binary
 and its correctness receipt, then archived 32 throughput measurements
 in one guarded local test transaction. The database was stopped afterward.

@@ -1,21 +1,21 @@
 # Markets, dated contracts, and terminal views
 
-The public command remains `marketforge`. No filters means all 14 supported
+The public command remains `finthesis`. No filters means all 14 supported
 exchange/market scopes; repeat `--exchange` and `--market` to select subsets:
 
 ```sh
-marketforge markets sync --testing
-marketforge markets refresh --testing
-marketforge markets sync --exchange bybit --testing
-marketforge markets sync --market linear --testing
-marketforge markets refresh --exchange okx --market inverse --testing
-marketforge markets list --exchange okx --market inverse --sort turnover --limit 30 --testing
-marketforge markets show okx.inverse.BTC-USD-261127 --testing
-marketforge markets rank list --testing
-marketforge markets rank show SNAPSHOT_ID --testing --limit 50
-marketforge markets rank show SNAPSHOT_ID --testing --excluded --all
-marketforge --json markets list --testing
-marketforge --json markets rank show SNAPSHOT_ID --testing
+finthesis markets sync --testing
+finthesis markets refresh --testing
+finthesis markets sync --exchange bybit --testing
+finthesis markets sync --market linear --testing
+finthesis markets refresh --exchange okx --market inverse --testing
+finthesis markets list --exchange okx --market inverse --sort turnover --limit 30 --testing
+finthesis markets show okx.inverse.BTC-USD-261127 --testing
+finthesis markets rank list --testing
+finthesis markets rank show SNAPSHOT_ID --testing --limit 50
+finthesis markets rank show SNAPSHOT_ID --testing --excluded --all
+finthesis --json markets list --testing
+finthesis --json markets rank show SNAPSHOT_ID --testing
 ```
 
 Run sync first after upgrading: older completion records do not certify the new
@@ -143,7 +143,7 @@ color settings remain respected. Rendering failures cannot alter collection writ
 ## Verification and limits
 
 Deterministic tests use controlled events/transports, plus real guarded
-`marketforge_test` connections with rollback or UUID-scoped cleanup. Coverage
+`finthesis_test` connections with rollback or UUID-scoped cleanup. Coverage
 includes actual independent exchange overlap, worker bounds, shared client and
 excessive-cooldown admission, cancellation, connection ownership, membership,
 partial pagination, exact ticker type matching, failed-cache publication,
@@ -195,16 +195,16 @@ unrelated checkout changes were left untouched.
 ## Asset and native-symbol inspection filters
 
 ```sh
-marketforge markets list --testing --market spot --match 'ETH*'
-marketforge markets list --testing --base-asset ETH --quote-asset USDT
-marketforge markets list --testing --base-asset ETH --match '*BTC'
+finthesis markets list --testing --market spot --match 'ETH*'
+finthesis markets list --testing --base-asset ETH --quote-asset USDT
+finthesis markets list --testing --base-asset ETH --match '*BTC'
 ```
 
 `markets list` and `markets rank show` share `--base-asset`, `--quote-asset` and
 `--match`. Both asset selectors are exact, case-insensitive metadata comparisons.
 All filters combine with AND. `--match` is a case-insensitive glob over the full
 native symbol: `*` matches zero or more characters and `?` one character. Quote
-patterns in the shell so it cannot expand them before MarketForge receives them.
+patterns in the shell so it cannot expand them before FinThesis receives them.
 SQL `%` and `_` are literal, as are brackets and backslashes; patterns are escaped
 and bound as query parameters. `--instrument` keeps its existing exact,
 case-sensitive native-symbol behavior.

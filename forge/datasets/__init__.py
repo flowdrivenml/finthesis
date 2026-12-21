@@ -1,4 +1,4 @@
-"""Read-only discovery and access to MarketForge Parquet datasets."""
+"""Read-only discovery and access to FinThesis Parquet datasets."""
 
 from .catalog import DatasetCatalog, MarketData
 from .dataset import Dataset, Stream

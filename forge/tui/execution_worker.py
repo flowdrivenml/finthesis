@@ -22,7 +22,7 @@ from forge.shared.database.connection import (
     pinned_registry,
     selected_registry_id,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.console import create_console
 from forge.startup.context import ApplicationContext
@@ -78,7 +78,7 @@ def run(directory: Path, control: socket.socket) -> int:
     authorized = False
     try:
         if not all(os.isatty(fd) for fd in (0, 1, 2)):
-            raise MarketForgeError("Ghostty did not provide a terminal to the CLI worker.")
+            raise FinThesisError("Ghostty did not provide a terminal to the CLI worker.")
         with database_environment(testing=request.testing), pinned_registry(request.registry):
             registry = asyncio.run(selected_registry_id(paths.root))
             control.sendall(b"R")
@@ -89,11 +89,11 @@ def run(directory: Path, control: socket.socket) -> int:
                 sha256(Path(request.reviewed_file).read_bytes()).hexdigest()
                 != request.reviewed_sha256
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "The input changed after review. Reopen it and confirm the current version."
                 )
             context.console.print(
-                f"MarketForge · {'TESTING' if request.testing else 'PRODUCTION'} · "
+                f"FinThesis · {'TESTING' if request.testing else 'PRODUCTION'} · "
                 f"{request.reference}\nRegistry {registry}\n"
                 "Ctrl+C or closing this window interrupts the operation.\n",
                 markup=False,
@@ -104,7 +104,7 @@ def run(directory: Path, control: socket.socket) -> int:
     except KeyboardInterrupt:
         exit_status = 130
         diagnostic = "Execution interrupted."
-    except (MarketForgeError, OSError, ValueError) as error:
+    except (FinThesisError, OSError, ValueError) as error:
         if interrupted and isinstance(error, OSError) and error.errno in (errno.EIO, errno.EPIPE):
             exit_status = 130
             diagnostic = "The execution terminal closed during interruption."

@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from forge.historical.merge import service
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -150,7 +150,7 @@ async def test_selection_uses_registry_order_and_paths(
     monkeypatch.setattr(service, "database_connection", connect)
     monkeypatch.setattr(service, "verify", lambda paths, source, **kwargs: evidence[str(source)])
     if expected:
-        with pytest.raises(MarketForgeError, match=expected):
+        with pytest.raises(FinThesisError, match=expected):
             await service.select_inputs(paths, ids=[7, 4])
     else:
         selected = await service.select_inputs(paths, ids=[7, 4])
@@ -163,10 +163,10 @@ async def test_selection_uses_registry_order_and_paths(
         inputs = [service.file_input(item) for item in selected]
         assert [item["path"] for item in inputs] == [row[1] for row in reversed(records)]
         assert await service.select_inputs(paths, job={"inputs": inputs}) == selected
-        with pytest.raises(MarketForgeError, match="without duplicates"):
+        with pytest.raises(FinThesisError, match="without duplicates"):
             await service.select_inputs(paths, job={"inputs": inputs + inputs[:1]})
         inputs[0]["publication"]["manifest_sha256"] = "tampered"
-        with pytest.raises(MarketForgeError, match="registered paths or fingerprints"):
+        with pytest.raises(FinThesisError, match="registered paths or fingerprints"):
             await service.select_inputs(paths, job={"inputs": inputs})
 
 
@@ -250,7 +250,7 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
     runtime.parent.mkdir(parents=True)
     original_runtime = b"[resources]\nworkers = 2\n"
     runtime.write_bytes(original_runtime)
-    binary = tmp_path / "marketforge-merge"
+    binary = tmp_path / "finthesis-merge"
     binary.touch()
     selected = {
         "database_id": 3,
@@ -320,10 +320,10 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
     job = service.read_json(source)
     job["inputs"][0]["stream_rank"] = 3
     source.write_text(json.dumps(job))
-    with pytest.raises(MarketForgeError, match="Prepared merge job.*changed"):
+    with pytest.raises(FinThesisError, match="Prepared merge job.*changed"):
         service.execute(paths, source)
     job["inputs"][0]["stream_rank"] = 7
     source.write_text(json.dumps(job))
     source.with_name(runtime.name).write_text("[resources]\nworkers = 1\n")
-    with pytest.raises(MarketForgeError, match="Prepared merge job.*changed"):
+    with pytest.raises(FinThesisError, match="Prepared merge job.*changed"):
         service.execute(paths, source)

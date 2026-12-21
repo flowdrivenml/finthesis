@@ -16,8 +16,9 @@ from uuid import uuid4
 
 from forge.historical.engine.managed import checksum, resolve, supervised
 from forge.historical.normalization.service import write_job
+from forge.shared import compatibility
 from forge.shared.config.toml import dumps
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths, require_migrated
 from forge.shared.sorting import NAMES, ordered
@@ -33,7 +34,7 @@ def catalogue(paths: ProjectPaths) -> Path:
 
 def identity(value: str) -> str:
     if not PATTERN.fullmatch(value):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Profile ID must be exchange.instrument_type.market_category.trades|depth."
         )
     return value
@@ -44,12 +45,12 @@ def require_safe_path(paths: ProjectPaths, path: Path) -> Path:
     try:
         relative = path.relative_to(paths.root)
     except ValueError:
-        raise MarketForgeError(f"Profile path must be inside the workspace: {path}") from None
+        raise FinThesisError(f"Profile path must be inside the workspace: {path}") from None
     current = paths.root
     for part in relative.parts:
         current /= part
         if part == ".." or current.is_symlink():
-            raise MarketForgeError(f"Unsafe profile path: {current}")
+            raise FinThesisError(f"Unsafe profile path: {current}")
     return path
 
 
@@ -64,20 +65,20 @@ def installed(paths: ProjectPaths, profile_id: str) -> Path:
 
 def inspect(path: Path) -> dict[str, Any]:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 1024 * 1024:
-        raise MarketForgeError(f"Profile must be a regular bounded TOML file: {path}")
+        raise FinThesisError(f"Profile must be a regular bounded TOML file: {path}")
     try:
         value = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeError) as error:
-        raise MarketForgeError(f"Invalid profile TOML: {path}") from error
+        raise FinThesisError(f"Invalid profile TOML: {path}") from error
     profile_id = identity(str(value.get("id", "")))
     if path.name != f"{profile_id}.toml":
-        raise MarketForgeError(f"{path}: profile filename must exactly match its declared ID.")
+        raise FinThesisError(f"{path}: profile filename must exactly match its declared ID.")
     tokens = profile_id.split(".")
     for field, token in zip(
         ("exchange", "instrument_type", "market_category"), tokens, strict=False
     ):
         if value.get(field) != token:
-            raise MarketForgeError(f"{path}: profile {field} contradicts namespaced ID.")
+            raise FinThesisError(f"{path}: profile {field} contradicts namespaced ID.")
     return {
         "id": profile_id,
         "location": str(path),
@@ -104,18 +105,18 @@ def discover_at(
 ) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     if root.is_symlink():
-        raise MarketForgeError(f"Profile catalogue symlinks are unsupported: {root}")
+        raise FinThesisError(f"Profile catalogue symlinks are unsupported: {root}")
     for kind in ("trades", "depth"):
         directory = root / kind
         if directory.is_symlink():
-            raise MarketForgeError(f"Profile catalogue symlinks are unsupported: {directory}")
+            raise FinThesisError(f"Profile catalogue symlinks are unsupported: {directory}")
         for path in sorted(directory.glob("*.toml")):
             if not PATTERN.fullmatch(path.stem):
                 continue
             entry = inspect(path)
             tokens = entry["id"].split(".")
             if tokens[-1] != kind:
-                raise MarketForgeError(f"Profile kind contradicts its directory: {path}")
+                raise FinThesisError(f"Profile kind contradicts its directory: {path}")
             fields: dict[str, str] = dict(
                 zip(("exchange", "instrument_type", "market_category", "type"), tokens, strict=True)
             )
@@ -135,17 +136,17 @@ def create_draft(paths: ProjectPaths, profile_id: str) -> Path:
         entry["definition"].get("schema_version") != 2
         or entry["definition"].get("kind") != "profile"
     ):
-        raise MarketForgeError("Draft creation requires an installed schema-2 profile.")
+        raise FinThesisError("Draft creation requires an installed schema-2 profile.")
     data = source.read_bytes()
     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-        raise MarketForgeError("Installed profile changed during draft creation. Retry.")
+        raise FinThesisError("Installed profile changed during draft creation. Retry.")
     return write_draft(paths, profile_id, data)
 
 
 def new_draft(paths: ProjectPaths, profile_id: str) -> Path:
     exchange, instrument, market, kind = identity(profile_id).split(".")
     if installed(paths, profile_id).exists():
-        raise MarketForgeError("Profile is already installed. Use mf normalize profiles edit.")
+        raise FinThesisError("Profile is already installed. Use ft normalize profiles edit.")
     template = files("forge.historical.profiles").joinpath(f"template-{kind}.toml")
     body = template.read_text(encoding="utf-8")
     header = (
@@ -177,7 +178,7 @@ def write_draft(paths: ProjectPaths, profile_id: str, data: bytes) -> Path:
         try:
             os.link(frozen.name, draft)
         except FileExistsError:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Draft already exists: {draft}. Open it directly with nvim to continue editing."
             ) from None
     return draft
@@ -191,7 +192,7 @@ def validate_catalogue(
         cwd=paths.root,
     )
     if response.returncode:
-        raise MarketForgeError(response.stdout)
+        raise FinThesisError(response.stdout)
     return json.loads(response.stdout)
 
 
@@ -199,7 +200,7 @@ def validate(paths: ProjectPaths, path: Path) -> dict[str, Any]:
     entry = inspect(path)
     # Stage outside active discovery, preserving all installed definitions to test
     # catalogue ambiguity as well as compilation of the candidate itself.
-    with tempfile.TemporaryDirectory(prefix="marketforge-profiles-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="finthesis-profiles-") as temporary:
         root = Path(temporary)
         for item in discover(paths):
             source = Path(item["location"])
@@ -210,11 +211,11 @@ def validate(paths: ProjectPaths, path: Path) -> dict[str, Any]:
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, destination)
         if checksum(destination) != entry["sha256"]:
-            raise MarketForgeError("Profile changed while staging Rust validation.")
+            raise FinThesisError("Profile changed while staging Rust validation.")
         compiled = validate_catalogue(paths, root)
         engine = next(item for item in compiled["profiles"] if item["id"] == entry["id"])
         if engine.get("unsupported_reason"):
-            raise MarketForgeError(f"Inventory-only profile: {engine['unsupported_reason']}")
+            raise FinThesisError(f"Inventory-only profile: {engine['unsupported_reason']}")
         return {
             **entry,
             "validation": "production Rust semantic compilation and candidate catalogue compatibility",
@@ -242,24 +243,24 @@ def _install(
     identity(profile_id)
     entry = inspect(source)
     if expected_sha256 is not None and entry["sha256"] != expected_sha256:
-        raise MarketForgeError("Profile draft changed since review.")
+        raise FinThesisError("Profile draft changed since review.")
     if entry["id"] != profile_id:
-        raise MarketForgeError("Requested profile ID differs from submitted definition.")
-    lock = acquire_file_lock(paths.root / ".marketforge-profiles.lock")
+        raise FinThesisError("Requested profile ID differs from submitted definition.")
+    lock = acquire_file_lock(compatibility.existing_name(paths.root / ".finthesis-profiles.lock"))
     try:
         destination = installed(paths, profile_id)
         if destination.is_symlink():
-            raise MarketForgeError("Unsafe profile destination.")
+            raise FinThesisError("Unsafe profile destination.")
         if destination.exists():
             current = validate(paths, destination)
             candidate = validate(paths, source)
             if current["engine"]["fingerprint"] != candidate["engine"]["fingerprint"]:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Different interpretation already installed under this profile ID."
                 )
             return {**current, "publication": "reused", "submitted_sha256": entry["sha256"]}
         # Validate frozen bytes, then install those same bytes. Never change source.
-        with tempfile.TemporaryDirectory(prefix="marketforge-profile-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="finthesis-profile-") as temporary:
             frozen = Path(temporary) / source.name
             before = source.stat()
             shutil.copyfile(source, frozen)
@@ -270,7 +271,7 @@ def _install(
                 after.st_ctime_ns,
                 after.st_ino,
             ) or checksum(frozen) != entry["sha256"]:
-                raise MarketForgeError("Submitted profile changed during publication preparation.")
+                raise FinThesisError("Submitted profile changed during publication preparation.")
             candidate = validate(paths, frozen)
             operation = paths.runs_dir / f"profile-install-{uuid4().hex}"
             operation.mkdir(parents=True, exist_ok=False)
@@ -286,7 +287,7 @@ def _install(
             write_job(operation / "intent.json", evidence)
             destination.parent.mkdir(parents=True, exist_ok=True)
             if any(parent.is_symlink() for parent in (destination.parent, catalogue(paths))):
-                raise MarketForgeError("Unsafe catalogue symlink.")
+                raise FinThesisError("Unsafe catalogue symlink.")
             fd, filename = tempfile.mkstemp(prefix=".profile-", dir=destination.parent)
             try:
                 with os.fdopen(fd, "wb") as output:

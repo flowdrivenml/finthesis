@@ -10,10 +10,10 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from forge.shared.config.models import AppSettings
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
-class ConfigurationLoadError(MarketForgeError, ValueError):
+class ConfigurationLoadError(FinThesisError, ValueError):
     """Raised when a configuration file cannot be read or parsed."""
 
 

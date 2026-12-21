@@ -119,7 +119,7 @@ def inspection_table(console: Console, fields: Sequence[dict[str, Any]], *, sche
             for reason in field["inactive_reasons"]
         )
         for reason in reasons:
-            console.print(Text(f"Activation condition · {reason}", style="mf.secondary"))
+            console.print(Text(f"Activation condition · {reason}", style="ft.secondary"))
 
 
 def field_detail(console: Console, field: dict[str, Any]) -> None:
@@ -194,7 +194,7 @@ def render_changes(console: Console, report: dict[str, Any]) -> None:
             console.print(Text(purpose))
     if report.get("requires_risk_acknowledgement"):
         console.print(
-            "Integrity-critical changes require explicit acknowledgement.", style="mf.warning"
+            "Integrity-critical changes require explicit acknowledgement.", style="ft.warning"
         )
 
 
@@ -228,12 +228,12 @@ def render_runtime(
     if merge and action in {"show", "schema"}:
         console.print(
             "Prepared jobs and pipeline stages can use pinned runtime snapshots and overrides.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
     if report.get("error"):
-        console.print(Text(report["error"]["message"], style="mf.failure"))
+        console.print(Text(report["error"]["message"], style="ft.failure"))
     if report.get("warning"):
-        console.print(Text(report["warning"], style="mf.warning"))
+        console.print(Text(report["warning"], style="ft.warning"))
     if "fields" in report:
         fields = report["fields"]
         if len(fields) == 1 and action in {"schema", "get"}:
@@ -267,7 +267,7 @@ def render_runtime(
                     inspection_table(console, selected, schema=action == "schema")
     if report.get("validation", {}).get("rust") and action in {"validate", "set", "unset", "edit"}:
         section(console, "Validation")
-        console.print("✓ Complete runtime configuration accepted by Rust", style="mf.success")
+        console.print("✓ Complete runtime configuration accepted by Rust", style="ft.success")
     if action in {"set", "unset", "edit"}:
         render_changes(console, report)
     if report.get("apply_command"):
@@ -279,7 +279,7 @@ def render_runtime(
     if convert and action in {"show", "schema"}:
         console.print(
             "Changes apply to future preparation. Prepared jobs retain their settings.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
     if documentation and convert:
         documentation_link(console, CONVERSION_RUNTIME)

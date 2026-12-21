@@ -75,7 +75,7 @@ Forge `dev` environment with the existing Linux GNU release prerequisites.
    `python -m pytest -c forge/pyproject.toml -q -s workshop/builder -m 'not database'`.
    Confirm actual paired binaries, single controls, existing trade
    comparisons, depth recovery, revocation, timing and cache coverage.
-2. Run `cargo test --frozen -p marketforge-live --features live-depth --test live_depth`
+2. Run `cargo test --frozen -p finthesis-live --features live-depth --test live_depth`
    with synthetic fixtures only. Check the declaration registry example,
    offline Live startup, disabled build and `live-depth-ws` build.
    Compare default, trade, WS-only and full depth dependency graphs to

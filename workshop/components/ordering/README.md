@@ -1,6 +1,6 @@
 # Whole-message ordering
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/ordering/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/ordering/README.md) for the original source links and commands.
 
 The optional Live feature `ordering` makes these components available to handwritten consumers. No component owns an executor, task, channel, socket or clock. The caller binds stable source indices to subscriptions, fences retired producers and chooses a timestamp for each whole message. Preserve the native precision and the original local availability coordinate. Releasing a frame later never updates either coordinate.
 
@@ -37,9 +37,9 @@ The Shared package compiles the existing merge source independently. Lab retains
 | E01.3 atomicity and causality | Live `tests/ordering.rs` uses two local C04 peers, a Bybit depth snapshot and an E02 query across reversed release and knowledge order. |
 
 ```sh
-cargo test --locked -p marketforge-merge-core -p marketforge-ordering
-cargo test --locked -p marketforge-live --features ordering,live-trades,decode,causal --test ordering
-cargo run --locked --release -p marketforge-ordering --example ordering_cost
+cargo test --locked -p finthesis-merge-core -p finthesis-ordering
+cargo test --locked -p finthesis-live --features ordering,live-trades,decode,causal --test ordering
+cargo run --locked --release -p finthesis-ordering --example ordering_cost
 ```
 
 Run the last command in an isolated measurement window. It measures selection alone and admission through complete delivery for four continuously replenished sources with one inline two-value frame per slot. Both configurations require all heads, validate time, use rank ties and disable deadlines, inactivity and watermarks. Each phase checks 25,000 outputs against an independent sequence. B10 HDR estimates include clock overhead. This synthetic workload excludes decoding, sockets and initialization.

@@ -21,7 +21,7 @@ from forge.shared.terminal.presentation import (
 def render(console: Console, view: CatalogView, root: Path, *, ordering: str = "") -> None:
     header(console, f"Catalog · {view.title}", environment=view.environment)
     if ordering:
-        console.print(Text(ordering, style="mf.secondary"))
+        console.print(Text(ordering, style="ft.secondary"))
     if view.status:
         summary(console, [("Status", status_label(view.status))])
     if view.source is not None:
@@ -40,7 +40,7 @@ def render(console: Console, view: CatalogView, root: Path, *, ordering: str = "
             for row in part.rows:
                 table.add_row(*(Text(value) for value in row))
             console.print(table)
-            console.print(Text(f"{len(part.rows):,} displayed", style="mf.secondary"))
+            console.print(Text(f"{len(part.rows):,} displayed", style="ft.secondary"))
         if part.note and not part.rows:
             empty_state(console, part.note)
     if view.inspect:

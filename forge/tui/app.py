@@ -63,7 +63,7 @@ from forge.shared.database.connection import (
     selected_registry_id,
 )
 from forge.shared.documentation import SITE_URL
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.terminal.editor import EditorError
 from forge.shared.terminal.editor_window import (
@@ -204,7 +204,7 @@ class Commands(Provider):
 
 
 class ForgeApp(App[str]):
-    TITLE = "MarketForge / Forge"
+    TITLE = "FinThesis / Forge"
     CSS_PATH = "workspace.tcss"
     COMMANDS = {Commands}
     BINDINGS = [
@@ -291,7 +291,7 @@ class ForgeApp(App[str]):
         return self.states.setdefault(destination.state_key, ViewState())
 
     def workspace_header(self) -> str:
-        return f"MarketForge Workspace · {self.area}"
+        return f"FinThesis Workspace · {self.area}"
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="workspace-title-bar"):
@@ -2148,7 +2148,7 @@ class ForgeApp(App[str]):
 
         async def load_diagnostics() -> DiagnosticPage:
             if self.context is not selected_context or self.database_id != selected_registry:
-                raise MarketForgeError("Reopen the run in its original registry environment.")
+                raise FinThesisError("Reopen the run in its original registry environment.")
             assert reader is not None
             with (
                 database_environment(testing=selected_context.testing),
@@ -3026,7 +3026,7 @@ class ForgeApp(App[str]):
                         for field in fields
                     }
                     return validation_issues(error, keys)
-                except (MarketForgeError, ValueError) as error:
+                except (FinThesisError, ValueError) as error:
                     return {"": str(error)}
                 return {}
 
@@ -3657,7 +3657,7 @@ class ForgeApp(App[str]):
             return
         try:
             await disk(restore_recipe, paths, family, choices[selected])
-        except (MarketForgeError, OSError) as error:
+        except (FinThesisError, OSError) as error:
             self.push_screen(Inspection("Restore unavailable", {"Error": str(error)}))
         else:
             self.request_query()
@@ -4327,7 +4327,7 @@ class ForgeApp(App[str]):
             return
         try:
             original = await disk(path.read_bytes)
-            with TemporaryDirectory(prefix="marketforge-catalogue-") as directory:
+            with TemporaryDirectory(prefix="finthesis-catalogue-") as directory:
                 frozen = Path(directory) / path.name
                 await disk(frozen.write_bytes, original)
                 submitted = original
@@ -4500,7 +4500,7 @@ class ForgeApp(App[str]):
                 if errors:
                     return errors
                 try:
-                    with TemporaryDirectory(prefix="marketforge-profile-form-") as folder:
+                    with TemporaryDirectory(prefix="finthesis-profile-form-") as folder:
                         draft = Path(folder) / path.name
                         await disk(draft.write_bytes, candidate)
                         await disk(profiles.validate, self.context.paths, draft)
@@ -5570,7 +5570,7 @@ class ForgeApp(App[str]):
         self.inspection_sessions.add(identity)
         origin = self.screen
         try:
-            with TemporaryDirectory(prefix="marketforge-inspect-") as directory:
+            with TemporaryDirectory(prefix="finthesis-inspect-") as directory:
                 path, filetype, size = await disk(stage_inspection, target, Path(directory))
                 self.mark_missing_inspection(origin, target, missing=False)
                 if self.screen is not origin:
@@ -6187,7 +6187,7 @@ class ForgeApp(App[str]):
                     "acquisition import",
                     "acquisition register",
                 }:
-                    with TemporaryDirectory(prefix="marketforge-form-") as folder:
+                    with TemporaryDirectory(prefix="finthesis-form-") as folder:
                         draft = Path(folder) / target.name
                         await disk(draft.write_text, render(candidate))
                         with database_environment(testing=testing), pinned_registry(registry):
@@ -6209,7 +6209,7 @@ class ForgeApp(App[str]):
                 if family == "convert" and (removal_review is not None or verify_conversion_plan):
                     from forge.historical.conversion.service import prepare
 
-                    with TemporaryDirectory(prefix="marketforge-conversion-review-") as folder:
+                    with TemporaryDirectory(prefix="finthesis-conversion-review-") as folder:
                         draft = Path(folder) / target.name
                         await disk(draft.write_text, render(candidate))
                         with database_environment(testing=testing), pinned_registry(registry):
@@ -6573,7 +6573,7 @@ class ForgeApp(App[str]):
             if isinstance(candidate, str):
                 try:
                     return safe_reference(candidate)[0]
-                except MarketForgeError:
+                except FinThesisError:
                     continue
         return None
 
@@ -6637,11 +6637,11 @@ class ForgeApp(App[str]):
             confirmed = await self.push_screen_wait(
                 Confirm(
                     "Emergency Stop",
-                    "Stop all processing owned by this MarketForge session?\n\n"
+                    "Stop all processing owned by this FinThesis session?\n\n"
                     f"Active operations: {int(self.controller.active())}\n"
                     f"Observed managed processes: {self.controller.shutdown.process_count()}\n\n"
                     "Processing will be interrupted. Existing committed datasets are kept. "
-                    "The MarketForge TUI will exit after shutdown. "
+                    "The FinThesis TUI will exit after shutdown. "
                     "Editable Neovim windows stay open. Their private drafts can be recovered "
                     "from the editor buffer path.",
                     destructive=True,

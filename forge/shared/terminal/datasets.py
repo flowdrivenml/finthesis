@@ -27,7 +27,7 @@ CONTENT = {
     "trade_l2": "Trades + Depth",
     "combined": "Trades + Depth",
 }
-INTEGRITY = {"clean": "mf.success", "degraded": "mf.warning", "failed": "mf.failure"}
+INTEGRITY = {"clean": "ft.success", "degraded": "ft.warning", "failed": "ft.failure"}
 
 
 def _label(value: object) -> str:
@@ -56,8 +56,8 @@ def _market(identity: tuple[Any, ...]) -> str:
 def _instrument(identity: tuple[Any, ...], *, exchange: bool = True) -> Text:
     text = Text()
     if exchange:
-        text.append(_label(identity[0]).upper() + " / ", "mf.identifier")
-    text.append(_label(identity[1]), "bold mf.body")
+        text.append(_label(identity[0]).upper() + " / ", "ft.identifier")
+    text.append(_label(identity[1]), "bold ft.body")
     return text
 
 
@@ -75,9 +75,9 @@ def _integrity(row: Row) -> Text:
     integrity = summary.get("integrity")
     value = state(row.get("status") or "Unknown status")
     value.append(" · ")
-    value.append(_label(integrity), INTEGRITY.get(integrity, "mf.secondary"))
+    value.append(_label(integrity), INTEGRITY.get(integrity, "ft.secondary"))
     if scope := summary.get("integrity_scope"):
-        value.append(f" ({scope})", "mf.secondary")
+        value.append(f" ({scope})", "ft.secondary")
     return value
 
 
@@ -86,8 +86,8 @@ def _table(*headers: str) -> Table:
         box=box.SIMPLE,
         padding=(0, 1),
         pad_edge=False,
-        header_style="mf.heading",
-        border_style="mf.secondary",
+        header_style="ft.heading",
+        border_style="ft.secondary",
     )
     for header in headers:
         table.add_column(
@@ -99,18 +99,18 @@ def _table(*headers: str) -> Table:
 
 
 def _heading(console: Console, title: str) -> None:
-    console.print(Text(f"MARKETFORGE  /  {title}", style="mf.section"))
-    console.print(Rule(style="mf.secondary"))
+    console.print(Text(f"FINTHESIS  /  {title}", style="ft.section"))
+    console.print(Rule(style="ft.secondary"))
 
 
 def _section(console: Console, title: str) -> None:
     console.print()
-    console.print(Text(title, "mf.heading"))
+    console.print(Text(title, "ft.heading"))
 
 
 def _details(console: Console, fields: list[tuple[str, str | Text]]) -> None:
     grid = Table.grid(padding=(0, 2))
-    grid.add_column(style="mf.secondary", no_wrap=True)
+    grid.add_column(style="ft.secondary", no_wrap=True)
     grid.add_column(overflow="fold")
     for key, value in fields:
         grid.add_row(key, value if isinstance(value, Text) else Text(value))
@@ -124,21 +124,21 @@ def _content(value: object) -> str:
 def _file_identity(console: Console, file: Row) -> None:
     identities = _members(file)
     if not identities:
-        console.print(Text("Membership unresolved", "mf.warning"))
+        console.print(Text("Membership unresolved", "ft.warning"))
     elif len(identities) > 1:
         console.print(
-            Text(f"Mixed membership · {len(identities)} canonical identities", "mf.secondary")
+            Text(f"Mixed membership · {len(identities)} canonical identities", "ft.secondary")
         )
     for identity in identities:
         label = _instrument(identity)
-        label.append(f" · {_market(identity)}", "mf.identifier_detail")
+        label.append(f" · {_market(identity)}", "ft.identifier_detail")
         console.print(label)
-    console.print(Text(_content(file.get("data_type")), "mf.secondary"))
+    console.print(Text(_content(file.get("data_type")), "ft.secondary"))
 
 
 def _responsive_table(console: Console, headers: tuple[str, ...], rows: list[list[Text]]) -> None:
     if not rows:
-        console.print(Text("No records", "mf.secondary"))
+        console.print(Text("No records", "ft.secondary"))
         return
     needed = (
         sum(
@@ -166,13 +166,13 @@ def _responsive_table(console: Console, headers: tuple[str, ...], rows: list[lis
 
 def _identity_cell(members: tuple[tuple[Any, ...], ...]) -> Text:
     if not members:
-        return Text("Unresolved membership", "mf.warning")
+        return Text("Unresolved membership", "ft.warning")
     result = Text()
     for index, member in enumerate(members):
         if index:
             result.append("\n")
         result.append_text(_instrument(member))
-        result.append(f" · {_market(member)}", "mf.identifier_detail")
+        result.append(f" · {_market(member)}", "ft.identifier_detail")
     return result
 
 
@@ -203,7 +203,7 @@ def _show(console: Console, result: Row) -> None:
                 "Rows",
                 Text(
                     f"{summary['rows']:,}" if summary.get("rows") is not None else "Unknown",
-                    "mf.success",
+                    "ft.success",
                 ),
             ),
             ("Size", size(summary.get("size_bytes"))),
@@ -239,7 +239,7 @@ def _show(console: Console, result: Row) -> None:
     )
     _section(console, "ACTIONS")
     for action in ("streams", "lineage", "schema", "head", "verify"):
-        console.print(Text(f"mf datasets {action} {file['id']} {database_flag()}", "mf.identifier"))
+        console.print(Text(f"ft datasets {action} {file['id']} {database_flag()}", "ft.identifier"))
 
 
 def _streams(console: Console, result: Row) -> None:
@@ -248,22 +248,22 @@ def _streams(console: Console, result: Row) -> None:
         Text(
             f"{len(members)} stream {'membership' if len(members) == 1 else 'memberships'}"
             f" · Scope {result['scope']}",
-            "mf.secondary",
+            "ft.secondary",
         )
     )
     data_type = result["file"].get("data_type")
     rows = [
         [
             _instrument(_identity(member)),
-            Text(_market(_identity(member)), "mf.identifier_detail"),
+            Text(_market(_identity(member)), "ft.identifier_detail"),
             Text(_content(member.get("kind") or (None if data_type == "trade_l2" else data_type))),
-            Text(_label(member.get("instrument_id")), "mf.dataset_id"),
+            Text(_label(member.get("instrument_id")), "ft.dataset_id"),
             Text(
                 _observed(member.get("start_timestamp_ns"))
                 + "\n"
                 + _observed(member.get("end_timestamp_ns"))
             ),
-            Text(_label(member.get("stream_id")), "mf.identifier"),
+            Text(_label(member.get("stream_id")), "ft.identifier"),
         ]
         for member in members
     ]
@@ -288,19 +288,19 @@ def _lineage_rows(console: Console, raw: list[Row], parents: list[Row], *, check
         for archive in raw:
             console.print(
                 Text.assemble(
-                    (f"#{archive['id']}", "mf.dataset_id"),
+                    (f"#{archive['id']}", "ft.dataset_id"),
                     " · ",
-                    (_label(archive.get("exchange")).upper(), "mf.identifier"),
+                    (_label(archive.get("exchange")).upper(), "ft.identifier"),
                     " · ",
                     _label(archive.get("filename")),
                 )
             )
             scope = f"{_label(archive.get('scope_kind'))} {_label(archive.get('scope'))}"
             console.print(
-                Text(f"    {scope} · Source interval {_archive_extent(archive)}", "mf.secondary")
+                Text(f"    {scope} · Source interval {_archive_extent(archive)}", "ft.secondary")
             )
             if checksums:
-                console.print(Text(f"    SHA-256 {_label(archive.get('sha256'))}", "mf.secondary"))
+                console.print(Text(f"    SHA-256 {_label(archive.get('sha256'))}", "ft.secondary"))
     if parents:
         _section(console, "INPUT DATASETS")
         for parent in parents:
@@ -308,7 +308,7 @@ def _lineage_rows(console: Console, raw: list[Row], parents: list[Row], *, check
             filename = PurePosixPath(path).name if path else "Unresolved file"
             console.print(
                 Text.assemble(
-                    (f"#{parent['id']}", "mf.dataset_id"),
+                    (f"#{parent['id']}", "ft.dataset_id"),
                     f" · {_content(parent.get('data_type'))} · {filename}",
                 )
             )
@@ -329,7 +329,7 @@ def _lineage(console: Console, result: Row, *, include_identity: bool) -> None:
     counts = result["counts"]
     console.print(
         Text(
-            f"{counts['raw']:,} raw archives · {counts['datasets']:,} parent datasets", "mf.success"
+            f"{counts['raw']:,} raw archives · {counts['datasets']:,} parent datasets", "ft.success"
         )
     )
     _lineage_rows(console, result["raw"], result["parents"], checksums=result["checksums"])
@@ -345,7 +345,7 @@ def _lineage(console: Console, result: Row, *, include_identity: bool) -> None:
     console.print(
         Text(
             "Selection is shared publication evidence. File contributions are listed separately.",
-            "mf.secondary",
+            "ft.secondary",
         )
     )
     if "publication_raw" in result:
@@ -356,11 +356,11 @@ def _lineage(console: Console, result: Row, *, include_identity: bool) -> None:
             checksums=result["checksums"],
         )
     else:
-        console.print(Text("Use --publication to expand the selection.", "mf.identifier"))
+        console.print(Text("Use --publication to expand the selection.", "ft.identifier"))
     console.print(
         Text(
             f"Up to {result['limit']} rows per section · Adjust --limit or use global --json for complete evidence",
-            "mf.secondary",
+            "ft.secondary",
         )
     )
 
@@ -374,17 +374,17 @@ def _schema(console: Console, result: Row) -> None:
             [
                 Text(
                     name,
-                    "mf.identifier"
+                    "ft.identifier"
                     if name.endswith("_timestamp_ns") or type_name.startswith("timestamp")
-                    else "bold mf.body",
+                    else "bold ft.body",
                 ),
                 Text(
                     type_name,
-                    "mf.success" if type_name.startswith("decimal") else "mf.identifier_detail",
+                    "ft.success" if type_name.startswith("decimal") else "ft.identifier_detail",
                 ),
                 Text(
                     "Yes" if column["nullable"] else "No",
-                    "mf.secondary" if column["nullable"] else "mf.success",
+                    "ft.secondary" if column["nullable"] else "ft.success",
                 ),
             ]
         )
@@ -394,7 +394,7 @@ def _schema(console: Console, result: Row) -> None:
         for row, column in zip(rows, columns, strict=True):
             row.append(Text(column.get("meaning") or "—"))
     _responsive_table(console, headers, rows)
-    console.print(Text(f"{len(columns)} columns", "mf.secondary"))
+    console.print(Text(f"{len(columns)} columns", "ft.secondary"))
 
 
 def _preview_value(value: Any) -> str:
@@ -425,11 +425,11 @@ def _preview(console: Console, result: Row, *, include_identity: bool) -> None:
             f"{len(records)} of {total:,} stored rows"
             if total is not None
             else f"{len(records)} stored rows",
-            "mf.secondary",
+            "ft.secondary",
         )
     )
     if not records:
-        console.print(Text("No rows in preview", "mf.warning"))
+        console.print(Text("No rows in preview", "ft.warning"))
         return
     names: list[str] = result["projection"] or list(records[0])
     if result["compact"]:
@@ -466,7 +466,7 @@ def _preview(console: Console, result: Row, *, include_identity: bool) -> None:
         for name in names:
             value = record.get(name)
             if name.endswith("_timestamp_ns") and isinstance(value, int):
-                cells.append(Text(_observed(value, precise=result["precise"]), "mf.body"))
+                cells.append(Text(_observed(value, precise=result["precise"]), "ft.body"))
             elif result["compact"] and name == "event_kind":
                 cells.append(Text({0: "Trades", 1: "Depth (L2)"}.get(value, _preview_value(value))))
             elif result["compact"] and name == "trade" and isinstance(value, dict):
@@ -487,18 +487,18 @@ def _preview(console: Console, result: Row, *, include_identity: bool) -> None:
                     Text(
                         value.upper(),
                         {
-                            "buy": "mf.success",
-                            "bid": "mf.success",
-                            "sell": "mf.failure",
-                            "ask": "mf.failure",
-                        }.get(value.lower(), "mf.body"),
+                            "buy": "ft.success",
+                            "bid": "ft.success",
+                            "sell": "ft.failure",
+                            "ask": "ft.failure",
+                        }.get(value.lower(), "ft.body"),
                     )
                 )
             else:
                 cells.append(
                     Text(
                         _preview_value(value),
-                        "mf.success" if isinstance(value, Decimal) else "mf.body",
+                        "ft.success" if isinstance(value, Decimal) else "ft.body",
                     )
                 )
         rows.append(cells)
@@ -506,7 +506,7 @@ def _preview(console: Console, result: Row, *, include_identity: bool) -> None:
     _responsive_table(console, headers, rows)
     if not result["precise"] and any(name.endswith("_timestamp_ns") for name in names):
         console.print(
-            Text("Displayed to whole seconds · Use --precise for nanoseconds", "mf.secondary")
+            Text("Displayed to whole seconds · Use --precise for nanoseconds", "ft.secondary")
         )
 
 
@@ -518,9 +518,9 @@ def render_inspection(
             _heading(console, f"DATASET #{result['legacy_dataset_id']}")
         else:
             console.print(Text(f"Former registry file reference · {result['legacy_dataset_id']}"))
-        console.print(Text("Superseded aggregate · Select a replacement file ID", "mf.warning"))
+        console.print(Text("Superseded aggregate · Select a replacement file ID", "ft.warning"))
         rows = [
-            [Text(str(file["id"]), "mf.dataset_id"), Text(file["primary_file"])]
+            [Text(str(file["id"]), "ft.dataset_id"), Text(file["primary_file"])]
             for file in result["replacement_files"]
         ]
         _responsive_table(console, ("ID", "PRIMARY FILE"), rows)

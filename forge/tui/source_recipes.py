@@ -9,7 +9,7 @@ from forge.historical.authoring import publish_new
 from forge.historical.normalization.config import ExactRecipe
 from forge.shared.config.recipe_editing import update_recipe
 from forge.shared.config.toml import dumps
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -79,7 +79,7 @@ def conversion_candidate(
             continue
         table = before.get(section, {})
         if not isinstance(table, dict):
-            raise MarketForgeError(f"Expected a TOML table for {section}.")
+            raise FinThesisError(f"Expected a TOML table for {section}.")
         candidate[section] = {**cast(dict[str, object], table), **updates}
     if reference_selection is not None:
         candidate["reference_selection"] = reference_selection

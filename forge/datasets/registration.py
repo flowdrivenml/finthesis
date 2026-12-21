@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any
 
 from forge.historical.archives.storage.files import disk
+from forge.shared import compatibility
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 
 def file_task_ids(manifest: dict[str, Any], *, normalize: bool) -> Iterator[tuple[str, set[int]]]:
@@ -51,9 +52,9 @@ def file_summaries(evidence: dict[str, Any]) -> list[dict[str, Any]]:
         for task_id in sorted(ids):
             task = tasks.get(task_id)
             if task is None:
-                raise MarketForgeError(f"Unknown source task {task_id} in {name}.")
+                raise FinThesisError(f"Unknown source task {task_id} in {name}.")
             instrument: dict[str, Any] = (
-                task.get("raw_schema", {}).get("marketforge_source", {}).get("instrument") or {}
+                task.get("raw_schema", {}).get(compatibility.SOURCE, {}).get("instrument") or {}
             )
             membership = {
                 "stream_id": stream["stream_id"] if stream else task["stream_id"],
@@ -178,14 +179,14 @@ async def register_files(
     root, operation = evidence["path"], evidence["operation"]
     raw = raw or set()
     if not c.in_transaction:
-        raise MarketForgeError("Publication registration requires a write transaction.")
+        raise FinThesisError("Publication registration requires a write transaction.")
     if parents:
         cursor = await c.execute(
             "SELECT id FROM historical_datasets WHERE id IN (SELECT value FROM json_each(?)) AND status='complete'",
             (parents,),
         )
         if {row[0] for row in await cursor.fetchall()} != set(parents):
-            raise MarketForgeError("A selected upstream file is no longer available.")
+            raise FinThesisError("A selected upstream file is no longer available.")
     shared = {
         **{
             k: v
@@ -221,14 +222,14 @@ async def register_files(
                 and key in previous[1]
                 and json.loads(json.dumps(value)) != previous[1][key]
             ):
-                raise MarketForgeError(f"Publication {engine} conflicts on {key}.")
+                raise FinThesisError(f"Publication {engine} conflicts on {key}.")
     retired = await c.execute(
         """SELECT 1 FROM historical_datasets
            WHERE publication_id=? AND status='superseded' LIMIT 1""",
         (publication,),
     )
     if await retired.fetchone():
-        raise MarketForgeError("This registry publication has been superseded.")
+        raise FinThesisError("This registry publication has been superseded.")
     if legacy_id is None:
         cur = await c.execute(
             """SELECT d.id FROM historical_datasets d
@@ -239,7 +240,7 @@ async def register_files(
             (namespace, engine),
         )
         if await cur.fetchone():
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Migrate the existing aggregate registration before registering its files."
             )
     results = {}
@@ -291,7 +292,7 @@ async def register_files(
                 )
             for parent in summary["contributing_dataset_ids"]:
                 if parent not in (parents or []):
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "File contribution is missing from the publication selection."
                     )
                 await c.execute(
@@ -306,14 +307,14 @@ async def register_files(
             )
             row = await cur.fetchone()
             if row is None or row[1:] != (digest, filepath):
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"File identity conflicts with registered evidence: {relative}"
                 )
             dataset = row[0]
             states[filepath] = "reused"
         results[filepath] = dataset
     if not results:
-        raise MarketForgeError("Requested file is not a primary manifest member.")
+        raise FinThesisError("Requested file is not a primary manifest member.")
     if legacy_id is not None:
         await c.execute(
             """INSERT INTO historical_dataset_registration_migrations VALUES(?,?)

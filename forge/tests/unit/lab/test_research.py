@@ -10,12 +10,12 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
-
 from docs.content.examples.notebooks.dataset_fixtures import ID_BASE, NAMESPACE, PRICE, START, build
+
 from forge.cli.main import main
 from forge.datasets import MarketData
 from forge.lab import RegisteredSource, Research, StreamRequest, projects
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 TRADE = StreamRequest(
@@ -41,7 +41,7 @@ def test_local_project(
     workspace: ProjectPaths, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root = workspace.root
-    monkeypatch.delenv("MARKETFORGE_PROJECT_ROOT", raising=False)
+    monkeypatch.delenv("FINTHESIS_PROJECT_ROOT", raising=False)
     assert main(["--project-root", str(root), "--json", "research", "show", "liquidity"]) == 0
     identity = json.loads(capsys.readouterr().out)["project"]["id"]
     note = projects.notebook(workspace, identity, "draft")
@@ -67,7 +67,7 @@ def test_local_project(
         with pytest.raises(ValueError):
             Research.open(identity, notebook=name)
     shutil.copytree(moved, moved.with_name("copy"), symlinks=True)
-    with pytest.raises(MarketForgeError, match="Duplicate"):
+    with pytest.raises(FinThesisError, match="Duplicate"):
         Research.open("liquidity")
 
 
@@ -172,8 +172,8 @@ async def test_registered_source(research: Research) -> None:
         converted = RegisteredSource(registry=registry, environment="testing", output_ref="b" * 64)
         opened.return_value = replace(dataset, output_ref=converted.output_ref)
         assert (await research.select_registered(converted, TRADE)).source == converted
-        opened.side_effect = MarketForgeError("Unavailable output")
-        with pytest.raises(MarketForgeError, match="Unavailable"):
+        opened.side_effect = FinThesisError("Unavailable output")
+        with pytest.raises(FinThesisError, match="Unavailable"):
             await research.select_registered(converted, TRADE)
 
 
@@ -184,7 +184,7 @@ def test_same_numeric_identity_in_another_namespace(research: Research) -> None:
     )
     path = other / "manifest.json"
     manifest = json.loads(path.read_bytes())
-    manifest["instrument_namespace"] = "marketforge:other:historical:v1"
+    manifest["instrument_namespace"] = "finthesis:other:historical:v1"
     path.write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="namespace"):
         research.select(other, TRADE)

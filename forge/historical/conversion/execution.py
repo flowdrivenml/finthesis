@@ -39,6 +39,7 @@ from forge.historical.engine.process import (
 from forge.historical.engine.work import READY_MESSAGE, WorkIndex, convert_key, output_present
 from forge.historical.normalization.execution import run_process, sync_submission
 from forge.historical.normalization.service import write_job
+from forge.shared import compatibility
 from forge.shared.database.connection import (
     database_connection,
     database_dsn,
@@ -46,7 +47,7 @@ from forge.shared.database.connection import (
     require_registry,
     selected_registry_id,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -60,17 +61,17 @@ def read_pin(
         or expected is not None
         and path.name != expected
     ):
-        raise MarketForgeError(f"Invalid retained artifact path: {path}.")
+        raise FinThesisError(f"Invalid retained artifact path: {path}.")
     data = path.read_bytes()
     if pin["sha256"] != file_pin(path, data)["sha256"]:
-        raise MarketForgeError(f"Retained artifact changed: {path}.")
+        raise FinThesisError(f"Retained artifact changed: {path}.")
     return path, data
 
 
 def verify_output(job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
     output = Path(job.output.dataset_path)
     if output.resolve() != output or output.with_suffix(".staging").exists():
-        raise MarketForgeError("Converter did not commit an unaliased output directory.")
+        raise FinThesisError("Converter did not commit an unaliased output directory.")
     manifest_path = output / "manifest.json"
     manifest = read_object(manifest_path)
     receipt = read_object(output / "execution.json")
@@ -79,7 +80,7 @@ def verify_output(job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
         "workers": job.resources.workers,
         "parquet": job.parquet.model_dump(),
     }:
-        raise MarketForgeError("Effective conversion job or runtime differs from the submission.")
+        raise FinThesisError("Effective conversion job or runtime differs from the submission.")
     stats, out, integrity = (manifest[key] for key in ("statistics", "output", "integrity"))
     if (
         (manifest["protocol_version"], manifest["conversion_schema_version"], receipt["version"])
@@ -110,7 +111,7 @@ def verify_output(job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
         )
         or receipt.get("skipped_events", 0) != stats.get("skipped", 0)
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Converted manifest and execution receipt disagree with the submitted job."
         )
     fingerprints = {
@@ -130,7 +131,7 @@ def verify_output(job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
             or str(relative) in fingerprints
             or path.suffix != ".parquet"
         ):
-            raise MarketForgeError("Invalid primary path in converted manifest.")
+            raise FinThesisError("Invalid primary path in converted manifest.")
         partitions.add(relative.parts[0])
         physical = footer(path)
         if (physical.size, physical.metadata.num_rows, physical.metadata.num_row_groups) != (
@@ -138,7 +139,7 @@ def verify_output(job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
             entry["rows"],
             entry["row_groups"],
         ):
-            raise MarketForgeError("Converted primary file disagrees with its manifest.")
+            raise FinThesisError("Converted primary file disagrees with its manifest.")
         fingerprints[str(relative)] = checksum(path)
         total_rows += entry["rows"]
         total_groups += entry["row_groups"]
@@ -147,7 +148,7 @@ def verify_output(job: Job, pinned: dict[str, Any]) -> dict[str, Any]:
         stats["events_written"],
         out["row_groups"],
     ):
-        raise MarketForgeError("Converted output file totals disagree.")
+        raise FinThesisError("Converted output file totals disagree.")
     return {
         "manifest": str(manifest_path),
         "fingerprints": fingerprints,
@@ -185,7 +186,7 @@ async def verify_reused_conversion(
     if any(saved[key] != publication[key] for key in ("manifest", "fingerprints", "events")) or any(
         publication.get(key) != value for key, value in saved.items()
     ):
-        raise MarketForgeError("Canonical conversion evidence changed.")
+        raise FinThesisError("Canonical conversion evidence changed.")
     return publication
 
 
@@ -201,7 +202,7 @@ async def require_live_prepared_inputs(paths: ProjectPaths, registry: str, ids: 
             )
             invalid = [row[0] for row in await cursor.fetchall()]
     if invalid:
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Prepared conversion references retired testing publications: {sorted(invalid)}."
         )
 
@@ -263,7 +264,7 @@ async def execute(
     if source != collection:
         entries = [entry for entry in entries if entry["path"] == str(source)]
         if len(entries) != 1:
-            raise MarketForgeError("Per-job document is absent from the retained collection.")
+            raise FinThesisError("Per-job document is absent from the retained collection.")
     prepared: list[tuple[Job, bytes, dict[str, Any]]] = []
     sources = {item["registry_publication_id"]: item for item in document["sources"]}
     external = document["external_reference"]
@@ -272,7 +273,7 @@ async def execute(
         try:
             job = Job.model_validate_json(submitted)
         except ValidationError as error:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Invalid prepared conversion job {entry['path']}; re-prepare with Forge: {error}"
             ) from error
         pinned = sources[entry["source_registry_publication_id"]]
@@ -284,7 +285,7 @@ async def execute(
             or Path(job.output.dataset_path) != paths.datasets_dir / "converted" / str(job.job_id)
             or job.conversion.reference_merge != (external["root"] if external else None)
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Submitted conversion job disagrees with its pinned inputs and destination."
             )
         prepared.append((job, submitted, pinned))
@@ -308,21 +309,21 @@ async def execute(
             or job.source.publication_checksums_sha256 != direct.publication_checksums_sha256
             for job, _, pinned in prepared
         ):
-            raise MarketForgeError("Prepared job disagrees with the bound registry publication.")
+            raise FinThesisError("Prepared job disagrees with the bound registry publication.")
     await require_live_prepared_inputs(paths, document["registry_id"], input_ids)
 
     if tui and engine_runner is None and not all(os.isatty(fd) for fd in (0, 1, 2)):
-        raise MarketForgeError("--tui requires an interactive terminal.")
+        raise FinThesisError("--tui requires an interactive terminal.")
     binary = executable or resolve(paths, "convert")
     if pins["executable"] != {"path": str(binary), "sha256": checksum(binary)}:
-        raise MarketForgeError("Managed converter changed since preparation. Prepare again.")
+        raise FinThesisError("Managed converter changed since preparation. Prepare again.")
     if tui and executable is None:
         installation = next(
             row for row in inventory(paths)["targets"] if row["target"] == "convert"
         )
         if "monitor-tui" not in installation["installation"].get("features", []):
-            raise MarketForgeError(
-                "This managed converter was built without monitor-tui. Run mf engine build convert."
+            raise FinThesisError(
+                "This managed converter was built without monitor-tui. Run ft engine build convert."
             )
     if tui:
         help_result = await joined_io(
@@ -331,8 +332,8 @@ async def execute(
             )
         )
         if "--managed-output" not in help_result.stdout:
-            raise MarketForgeError(
-                "Managed converter cannot hand off the TUI result. Run mf engine build convert and prepare again."
+            raise FinThesisError(
+                "Managed converter cannot hand off the TUI result. Run ft engine build convert and prepare again."
             )
     completed: list[dict[str, Any]] = []
     resolutions = {entry["job_id"]: entry.get("reference_resolution") for entry in entries}
@@ -354,10 +355,10 @@ async def execute(
                 or retained["executable_sha256"] != pins["executable"]["sha256"]
                 or retained.get("registry_id") != document["registry_id"]
             ):
-                raise MarketForgeError("Retained conversion intent disagrees with work ownership.")
-            recovered_binary = intent.parent / "marketforge-convert"
+                raise FinThesisError("Retained conversion intent disagrees with work ownership.")
+            recovered_binary = compatibility.existing_name(intent.parent / "finthesis-convert")
             if checksum(recovered_binary) != retained["executable_sha256"]:
-                raise MarketForgeError("Pinned conversion executable changed.")
+                raise FinThesisError("Pinned conversion executable changed.")
             submission, payload = read_pin(
                 retained["submission"], intent.parent, expected="submitted-job.json"
             )
@@ -370,7 +371,7 @@ async def execute(
                 )
                 != work_key
             ):
-                raise MarketForgeError("Retained conversion job disagrees with work key.")
+                raise FinThesisError("Retained conversion job disagrees with work key.")
             await joined_io(validate_prepared_job, recovered_binary, submission)
             publication = await joined_io(verify_output, canonical, retained["input"])
             retained.update(
@@ -415,7 +416,7 @@ async def execute(
                 completed.append(receipt)
                 continue
         except (
-            MarketForgeError,
+            FinThesisError,
             OSError,
             ValueError,
             KeyError,
@@ -431,11 +432,11 @@ async def execute(
             )
             break
         directory.mkdir(parents=True, exist_ok=False)
-        executable = directory / "marketforge-convert"
+        executable = directory / "finthesis-convert"
         shutil.copyfile(binary, executable)
         executable.chmod(0o755)
         if checksum(executable) != pins["executable"]["sha256"]:
-            raise MarketForgeError("Managed converter changed while being pinned.")
+            raise FinThesisError("Managed converter changed while being pinned.")
         submission = directory / "submitted-job.json"
         submission.write_bytes(submitted)
         sync_submission(submission)
@@ -464,7 +465,7 @@ async def execute(
         try:
             output_available(Path(job.output.dataset_path))
             if checksum(submission) != receipt["submission"]["sha256"]:
-                raise MarketForgeError("Local submitted job changed before execution.")
+                raise FinThesisError("Local submitted job changed before execution.")
             lifecycle("validate")
             if embedded or engine_runner is not None:
                 validation = await check(
@@ -474,7 +475,7 @@ async def execute(
                     "validation",
                 )
                 if validation.returncode:
-                    raise MarketForgeError(validation.stdout)
+                    raise FinThesisError(validation.stdout)
                 receipt["validation_output"] = validation.stdout
             else:
                 receipt["validation_output"] = await joined_io(
@@ -508,7 +509,7 @@ async def execute(
         except (KeyboardInterrupt, asyncio.CancelledError):
             receipt.update(status="interrupted", execution="interrupted")
         except (
-            MarketForgeError,
+            FinThesisError,
             OSError,
             ValueError,
             KeyError,
@@ -520,7 +521,7 @@ async def execute(
         if receipt["status"] == "complete":
             try:
                 await index.complete(key, {**receipt, "indexing": "complete"})
-            except (MarketForgeError, OSError) as error:
+            except (FinThesisError, OSError) as error:
                 receipt.update(status="failed", indexing="failed", error=str(error))
                 write_job(directory / "execution-result.json", receipt, replace_existing=True)
             else:

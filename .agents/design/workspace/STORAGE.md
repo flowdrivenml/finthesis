@@ -29,7 +29,7 @@ Apply existing repository policies and domain-specific requirements.
 
 Owns mutable user development materials, experimental inputs and applicable generated outputs.
 
-### MarketForge Data Storage
+### FinThesis Data Storage
 
 Owns managed financial datasets, archives, financial publications and applicable storage metadata.
 

@@ -9,7 +9,7 @@ from forge.historical.archives.storage.files import disk
 from forge.historical.normalization.datasets import verify
 from forge.shared.database.connection import database_connection, database_dsn
 from forge.shared.database.sqlite import dict_row
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -31,7 +31,7 @@ async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
             plans.append(plan)
             try:
                 if item["operation"] != "normalize":
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Legacy merge migration requires resolvable historical merge input evidence."
                     )
                 evidence = await disk(verify, paths, Path(item["storage_path"]))
@@ -44,12 +44,12 @@ async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
                     "instrument_namespace",
                 ):
                     if details.get(key) != evidence[key]:
-                        raise MarketForgeError(
+                        raise FinThesisError(
                             f"Legacy dataset {ident} disagrees with freshly verified {key}."
                         )
                 for name, digest in details.get("inventory_sha256", {}).items():
                     if evidence["inventory_sha256"].get(name) != digest:
-                        raise MarketForgeError(
+                        raise FinThesisError(
                             f"Legacy dataset {ident} has changed inventory: {name}."
                         )
                 cur = await c.execute(
@@ -95,7 +95,7 @@ async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
                 if not dry_run:
                     async with c.transaction():
                         plan.update(await register_files(c, evidence, legacy_id=ident, raw=raw))
-            except (MarketForgeError, OSError, ValueError, KeyError) as error:
+            except (FinThesisError, OSError, ValueError, KeyError) as error:
                 plan["conflict"] = str(error)
     return {
         "dry_run": dry_run,

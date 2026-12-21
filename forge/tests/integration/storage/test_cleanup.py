@@ -17,7 +17,7 @@ from forge.historical.engine.managed import checksum
 from forge.markets.models import array, obj
 from forge.markets.repository import json_value
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 from forge.storage import cleanup
@@ -261,7 +261,7 @@ async def test_delete_retirement_retries_after_unlink_and_registry_failure(
         nonlocal calls
         calls += 1
         if calls == 1:
-            raise MarketForgeError("simulated registry update failure")
+            raise FinThesisError("simulated registry update failure")
         await original(c, local_id)
 
     monkeypatch.setattr(cleanup, "retire_failed", fail_once)
@@ -294,9 +294,9 @@ async def test_old_plan_cannot_follow_status_change_or_hidden_targets(
     source, plan = await f.preview(
         "prune", StorageFilters(status="failed", limit=1), all_targets=False
     )
-    with pytest.raises(MarketForgeError, match="pagination"):
+    with pytest.raises(FinThesisError, match="pagination"):
         load_plan(f.paths, source, "prune")
-    with pytest.raises(MarketForgeError, match="visible"):
+    with pytest.raises(FinThesisError, match="visible"):
         await cleanup.apply(database, f.paths, source, plan)
     assert part.exists()
     source, plan = await f.preview("prune")
@@ -306,7 +306,7 @@ async def test_old_plan_cannot_follow_status_change_or_hidden_targets(
     applied = await cleanup.apply(database, f.paths, source, plan)
     assert obj(array(applied["outcomes"])[0])["status"] == "skipped_changed" and part.exists()
     with WorkspaceOwnership(f.paths):
-        with pytest.raises(MarketForgeError, match="Another historical application"):
+        with pytest.raises(FinThesisError, match="Another historical application"):
             await cleanup.apply(database, f.paths, source, plan)
 
 
@@ -547,7 +547,7 @@ async def test_completed_file_registry_failure_recovers_and_does_not_delete_repl
         nonlocal calls
         calls += 1
         if calls == 1:
-            raise MarketForgeError("simulated archive registry failure")
+            raise FinThesisError("simulated archive registry failure")
         await original(c, local_id, status)
 
     monkeypatch.setattr(cleanup, "retire_archive", fail_once)
@@ -592,7 +592,7 @@ async def test_completed_file_staleness_and_active_managed_operation_block(
     assert obj(array(result["outcomes"])[0])["status"] == "skipped_changed"
     assert final.read_bytes() == b"changed archive"
     with WorkspaceOwnership(f.paths):
-        with pytest.raises(MarketForgeError, match="Another historical application"):
+        with pytest.raises(FinThesisError, match="Another historical application"):
             await cleanup.apply(database, f.paths, source, plan)
 
 

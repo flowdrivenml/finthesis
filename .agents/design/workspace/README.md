@@ -1,10 +1,10 @@
-# MarketForge Workspace
+# FinThesis Workspace
 
 Status: Planned architecture.
 
 ## 1. Objective
 
-Workspace provides the user-managed development environment for MarketForge.
+Workspace provides the user-managed development environment for FinThesis.
 
 It supports financial research, experimental development, custom components, pipeline composition, model development, Live instance configuration and deployment preparation.
 

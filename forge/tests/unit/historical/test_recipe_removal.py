@@ -13,7 +13,7 @@ from forge.historical.normalization.config import ExactRecipe
 from forge.historical.pipelines.config import PipelineRecipe
 from forge.historical.recipe_removal import configured_removals
 from forge.orchestration.artifacts import retain_bytes
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 INTERVAL = {"start": datetime(2026, 9, 1, tzinfo=UTC), "end": datetime(2026, 9, 2, tzinfo=UTC)}
 
@@ -123,7 +123,7 @@ def test_configuration_artifact_is_never_replaced(tmp_path: Path) -> None:
     def store(data: bytes) -> bytes | None:
         try:
             retain_bytes(destination, data)
-        except MarketForgeError:
+        except FinThesisError:
             return None
         return data
 
@@ -254,5 +254,5 @@ def test_prepared_recipe_lineage_survives_loss_of_managed_file(tmp_path: Path) -
         assert snapshot.read_bytes() == original
         assert retained["sha256"] == metadata["sha256"]
         snapshot.write_bytes(b"changed")
-        with pytest.raises(MarketForgeError, match="fingerprint differs"):
+        with pytest.raises(FinThesisError, match="fingerprint differs"):
             inherit_recipe(RunOperation.MERGE, metadata)

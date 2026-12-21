@@ -1,4 +1,4 @@
-# MarketForge Optimization
+# FinThesis Optimization
 
 [Local studies](STUDIES.md) support sequential Optuna research and
 explicit Python objectives. The [Live adapter](../../../forge/lab/optimization/LIVE.md)

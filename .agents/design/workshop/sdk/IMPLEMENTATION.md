@@ -132,7 +132,7 @@ Correctness-critical operational validation remains independent of optional meas
 
 ## 7. Production and Workspace Integration
 
-Integrate justified SDK crates into the existing MarketForge Cargo workspace. Reuse workspace dependency versions and compilation conventions.
+Integrate justified SDK crates into the existing FinThesis Cargo workspace. Reuse workspace dependency versions and compilation conventions.
 
 Keep implementation details private and expose only intentionally supported interfaces. Avoid universal preludes and incidental dependency types leaking into public contracts.
 

@@ -128,7 +128,7 @@ def lifecycle(document: Document) -> Fields:
 
 def command(action: str, identity: str, environment: str, *, machine: bool = False) -> str:
     return shlex.join(
-        ["mf", *(["--json"] if machine else []), "runs", action, identity, f"--{environment}"]
+        ["ft", *(["--json"] if machine else []), "runs", action, identity, f"--{environment}"]
     )
 
 
@@ -226,7 +226,7 @@ def inventory(
     offset = payload.get("offset")
     offset = offset if type(offset) is int else 0
     args = [
-        "mf",
+        "ft",
         "runs",
         "list",
         f"--{environment}",
@@ -1273,7 +1273,7 @@ def deletion(result: Document) -> DeletionView:
         facts += (("Receipt", receipt),)
     can_apply = (preview and status == "preview") or (not preview and status == "partial")
     command_text = (
-        shlex.join(["mf", "runs", "delete", f"--{environment}", "--apply", "--plan", plan_path])
+        shlex.join(["ft", "runs", "delete", f"--{environment}", "--apply", "--plan", plan_path])
         if plan_path and can_apply
         else ""
     )

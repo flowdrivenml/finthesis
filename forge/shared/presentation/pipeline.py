@@ -10,7 +10,7 @@ from forge.historical.pipelines.config import PipelineRecipe, load_recipe_file
 from forge.markets.ranking.policy import DEFAULT_TURNOVER_POLICY
 from forge.orchestration.run_summary import mapping, when
 from forge.shared.config.library import resolve_config_file
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import PIPELINE_STAGE_LABELS, PIPELINE_STAGES
 
 Fields = tuple[tuple[str, str], ...]
@@ -60,7 +60,7 @@ def library_entry(name: str, directory: Path) -> RecipeLine:
     try:
         source = resolve_config_file(directory, name)
         recipe = load_recipe_file(source, source.read_bytes())
-    except (OSError, ValueError, MarketForgeError) as error:
+    except (OSError, ValueError, FinThesisError) as error:
         return RecipeLine(name, "—", "—", "—", "—", "invalid", str(error))
     return recipe_line(name, recipe)
 
@@ -153,7 +153,7 @@ def project(record: Mapping[str, object], action: str, *, index_state: str = "")
     if isinstance(blockers, list):
         diagnostics.extend(str(item) for item in cast(list[object], blockers))
     if run_id and flag:
-        commands.append(join(["mf", "runs", "report", str(run_id), flag]))
+        commands.append(join(["ft", "runs", "report", str(run_id), flag]))
 
     stage_data = mapping(record.get("stages"))
     options = mapping(recipe.get("convert"))
@@ -215,7 +215,7 @@ def project(record: Mapping[str, object], action: str, *, index_state: str = "")
                 outputs.append((f"{name_label} registry publication", str(pub)))
                 if flag:
                     commands.append(
-                        join(["mf", "datasets", "show", "--publication-id", str(pub), flag])
+                        join(["ft", "datasets", "show", "--publication-id", str(pub), flag])
                     )
         for job_result in entries(result.get("jobs")):
             if (
@@ -227,7 +227,7 @@ def project(record: Mapping[str, object], action: str, *, index_state: str = "")
                     outputs.append(("Indexed conversion output", str(ref)))
                     if flag:
                         commands.append(
-                            join(["mf", "datasets", "show", "--output-ref", str(ref), flag])
+                            join(["ft", "datasets", "show", "--output-ref", str(ref), flag])
                         )
             if q := mapping(job_result.get("publication")).get("target_quote"):
                 outputs.append(("Target quote", str(q)))
@@ -279,9 +279,9 @@ def project(record: Mapping[str, object], action: str, *, index_state: str = "")
         )
     if run_id and flag:
         if state in {"stopped", "interrupted", "blocked", "failed"}:
-            commands.append(join(["mf", "pipeline", "resume", str(run_id), flag]))
+            commands.append(join(["ft", "pipeline", "resume", str(run_id), flag]))
         if index_state == "reconciliation required":
-            commands.append(join(["mf", "runs", "reconcile", "--run-id", str(run_id), flag]))
+            commands.append(join(["ft", "runs", "reconcile", "--run-id", str(run_id), flag]))
     return PipelineView(
         action,
         environment,

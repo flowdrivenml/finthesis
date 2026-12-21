@@ -1,4 +1,4 @@
-# MarketForge — Parser Component Variants & Byte-Oriented Processing
+# FinThesis — Parser Component Variants & Byte-Oriented Processing
 
 **Status:** Architectural decision — Planned
 **Scope:** Component SDK, parser contracts, static Builder, Optuna.
@@ -200,7 +200,7 @@ The buffer must not be overwritten while downstream components retain references
 
 SIMD parsing uses CPU vector instructions to accelerate parts of JSON processing.
 
-MarketForge should support `simd-json` as an alternative implementation of compatible JSON parser contracts.
+FinThesis should support `simd-json` as an alternative implementation of compatible JSON parser contracts.
 
 ### Basic Mechanism
 
@@ -740,7 +740,7 @@ Include:
 - Canonical event creation.
 - Required normalization.
 
-This determines whether SIMD actually improves MarketForge's processing pipeline.
+This determines whether SIMD actually improves FinThesis's processing pipeline.
 
 A SIMD implementation must not be declared faster based solely on a benchmark that excludes a copy required in production.
 
@@ -819,7 +819,7 @@ Avoid implementing every parser variant prematurely.
 - Specialized depth-limited processing requires verified feed and reconstruction guarantees.
 - Downstream components remain independent of parser implementation details.
 
-**Goal:** Enable MarketForge to generate efficient, statically compiled ingestion pipelines using the fastest validated parser and buffer strategy for each exchange, protocol, message type, and target CPU.
+**Goal:** Enable FinThesis to generate efficient, statically compiled ingestion pipelines using the fastest validated parser and buffer strategy for each exchange, protocol, message type, and target CPU.
 
 ## References
 

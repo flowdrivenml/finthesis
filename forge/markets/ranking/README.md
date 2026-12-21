@@ -7,7 +7,7 @@ ranked together. Only spot observations supply conversion prices.
 
 ## A valid policy
 
-Create a named policy with `marketforge markets rank new automatic`. Names resolve
+Create a named policy with `finthesis markets rank new automatic`. Names resolve
 under `data/.config/markets/rankings/`. Existing files are never overwritten.
 The generated version-2 template enables automatic conversion and remains strict
 about incomplete universes. Here is an example that explicitly permits reported
@@ -166,21 +166,21 @@ force inclusion. Strict failures summarize reasons and suggest a spot refresh.
 ## CLI and migration from old policies
 
 ```sh
-marketforge database migrate --testing
-marketforge markets sync --testing
-marketforge markets refresh --testing
-marketforge markets rank new automatic
+finthesis database migrate --testing
+finthesis markets sync --testing
+finthesis markets refresh --testing
+finthesis markets rank new automatic
 # Edit automatic.toml to select the intended universe / partial policy.
-marketforge markets rank validate automatic
-marketforge markets rank build automatic --testing
-marketforge markets rank show SNAPSHOT_ID --testing
-marketforge markets rank show SNAPSHOT_ID --testing --conversion bybit.spot.BTCEUR
-marketforge markets rank show SNAPSHOT_ID --testing --conversion 2
-marketforge --json markets rank show SNAPSHOT_ID --testing
+finthesis markets rank validate automatic
+finthesis markets rank build automatic --testing
+finthesis markets rank show SNAPSHOT_ID --testing
+finthesis markets rank show SNAPSHOT_ID --testing --conversion bybit.spot.BTCEUR
+finthesis markets rank show SNAPSHOT_ID --testing --conversion 2
+finthesis --json markets rank show SNAPSHOT_ID --testing
 ```
 
 Refresh prices before a new build when necessary:
-`marketforge markets refresh --market spot --testing`. Existing statistics for the
+`finthesis markets refresh --market spot --testing`. Existing statistics for the
 selected derivatives must also satisfy freshness/completeness; no hidden refresh
 is performed by ranking commands. Broad strict policies may reject incomplete
 universes or unavailable conversions; use explicit reported partial behavior only
@@ -247,8 +247,8 @@ published snapshot `719d5d62-64a8-401d-9287-4383fd8de07a` in testing:
 Inspect the retained demonstration:
 
 ```sh
-marketforge markets rank show 719d5d62-64a8-401d-9287-4383fd8de07a --testing --conversion bybit.spot.BTCEUR
-marketforge --json markets rank show 719d5d62-64a8-401d-9287-4383fd8de07a --testing
+finthesis markets rank show 719d5d62-64a8-401d-9287-4383fd8de07a --testing --conversion bybit.spot.BTCEUR
+finthesis --json markets rank show 719d5d62-64a8-401d-9287-4383fd8de07a --testing
 ```
 
 Its policy is a separate new local file; `default` was left unchanged. Its 300-second
@@ -271,12 +271,12 @@ passes **400 tests with zero skips**. No live exchange requests were needed.
 ## Standard CLI workflow
 
 ```sh
-marketforge init --testing
-marketforge markets rank show turnover --testing --instrument-type perpetual --limit 30
-marketforge markets rank update --testing
-marketforge markets rank update turnover --testing
-marketforge markets rank update volume --testing
-marketforge markets rank show volume --testing
+finthesis init --testing
+finthesis markets rank show turnover --testing --instrument-type perpetual --limit 30
+finthesis markets rank update --testing
+finthesis markets rank update turnover --testing
+finthesis markets rank update volume --testing
+finthesis markets rank show volume --testing
 ```
 
 `init` creates missing application directories, applies pending Python core
@@ -317,11 +317,11 @@ The preset's default `estimates = "exclude"` omits reference-price estimates;
 an explicit `estimates = "allow"` admits them with retained estimate evidence.
 
 ```sh
-marketforge markets rank validate volume
-marketforge markets rank build volume --testing
-marketforge markets rank show volume --testing --base-asset ETH --limit 30
-marketforge markets rank update --testing
-marketforge init --testing
+finthesis markets rank validate volume
+finthesis markets rank build volume --testing
+finthesis markets rank show volume --testing --base-asset ETH --limit 30
+finthesis markets rank update --testing
+finthesis init --testing
 ```
 
 Quantities compare only within their base asset. ETHBTC, ETHUSDT and ETH
@@ -372,9 +372,9 @@ does not rewrite a published snapshot or fabricate missing upstream quantities.
 ## Filtering published snapshots
 
 ```sh
-marketforge markets rank show turnover --testing --instrument-type perpetual --quote-asset USDT --limit 30
-marketforge markets rank show turnover --testing --base-asset ETH --quote-asset USDT
-marketforge markets rank show volume --testing --base-asset ETH --match '*BTC' --limit 15
+finthesis markets rank show turnover --testing --instrument-type perpetual --quote-asset USDT --limit 30
+finthesis markets rank show turnover --testing --base-asset ETH --quote-asset USDT
+finthesis markets rank show volume --testing --base-asset ETH --match '*BTC' --limit 15
 ```
 
 Both turnover and volume inspection accept the same asset/symbol filters as
@@ -407,14 +407,14 @@ rewritten or backfilled by the migration.
 ## Snapshot maintenance deletion
 
 ```sh
-mf markets rank delete turnover --testing          # preview every published turnover snapshot
-mf markets rank delete volume --testing            # preview every published volume snapshot
-mf markets rank delete SNAPSHOT_UUID --testing     # preview exactly one UUID, including drafts
-mf markets rank delete --all --testing             # preview every snapshot, including drafts
-mf markets rank delete turnover --testing --apply
-mf markets rank delete volume --testing --apply
-mf markets rank delete SNAPSHOT_UUID --testing --apply
-mf markets rank delete --all --testing --apply
+ft markets rank delete turnover --testing          # preview every published turnover snapshot
+ft markets rank delete volume --testing            # preview every published volume snapshot
+ft markets rank delete SNAPSHOT_UUID --testing     # preview exactly one UUID, including drafts
+ft markets rank delete --all --testing             # preview every snapshot, including drafts
+ft markets rank delete turnover --testing --apply
+ft markets rank delete volume --testing --apply
+ft markets rank delete SNAPSHOT_UUID --testing --apply
+ft markets rank delete --all --testing --apply
 ```
 
 Exactly one policy/UUID/`--all` selector is required. Both guarded database environments are supported. The examples select testing explicitly. See the [snapshot maintenance reference](../../../docs/content/reference/cli/markets.md#snapshot-deletion).

@@ -15,7 +15,7 @@ from forge.historical.profiles import service as profiles
 from forge.historical.profiles.schema import load_schema
 from forge.shared.config.toml import value
 from forge.shared.documentation import SITE_URL
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.terminal.profiles import pairs
 from forge.tui.actions import Field, Value, Values
@@ -181,12 +181,12 @@ def clone_profile(paths: ProjectPaths, original: Path, profile_id: str) -> Path:
     exchange, instrument_type, market_category, kind = profiles.identity(profile_id).split(".")
     entry = profiles.inspect(original)
     if profile_id == entry["id"] or kind != str(entry["id"]).rsplit(".", 1)[1]:
-        raise MarketForgeError("Use a new profile ID with the same trades or depth kind.")
+        raise FinThesisError("Use a new profile ID with the same trades or depth kind.")
     if profiles.installed(paths, profile_id).exists():
-        raise MarketForgeError("A profile with that ID is already installed.")
+        raise FinThesisError("A profile with that ID is already installed.")
     original_bytes = original.read_bytes()
     if sha256(original_bytes).hexdigest() != entry["sha256"]:
-        raise MarketForgeError("Source profile changed while cloning.")
+        raise FinThesisError("Source profile changed while cloning.")
     draft = tomlkit.parse(original_bytes.decode())
     draft["id"] = profile_id
     draft["exchange"] = exchange
@@ -260,7 +260,7 @@ def profile_choices(key: str, definition: Mapping[str, object]) -> tuple[str, ..
 
 def change_profile_field(source: bytes, key: str, text: str) -> str:
     if any(token in key for token in ("<", "[")):
-        raise MarketForgeError("Edit repeated mappings and dynamic source field names in Neovim.")
+        raise FinThesisError("Edit repeated mappings and dynamic source field names in Neovim.")
     definition = tomlkit.parse(source.decode())
     parent = cast(MutableMapping[str, object], definition)
     *parents, leaf = key.split(".")

@@ -63,7 +63,7 @@ async def test_two_forge_jobs_three_tasks_deduplicated_and_no_engine(
     tmp_path: Path,
 ) -> None:
     paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
-    symbol = "MF_RECIPE_" + uuid4().hex
+    symbol = "FINTHESIS_RECIPE_" + uuid4().hex
     await save_instrument(
         database,
         Instrument(
@@ -183,7 +183,7 @@ async def test_two_forge_jobs_three_tasks_deduplicated_and_no_engine(
     # Published IDs are unreserved but a later batch avoids their on-disk collisions.
     next_plan = await plan_batch(database, paths, recipe)
     assert set(next_plan.jobs).isdisjoint(plan.jobs)
-    assert not (paths.bin_dir / "marketforge-normalize").exists()
+    assert not (paths.bin_dir / "finthesis-normalize").exists()
     # Missing one input is diagnosed; resolved tasks in both content jobs survive.
     next(paths.raw_dir.rglob("input.bin")).unlink()
     partial = await plan_batch(database, paths, recipe)
@@ -199,7 +199,7 @@ async def test_family_assets_use_persisted_members_and_historical_specs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
-    family = "MF_FAMILY_" + uuid4().hex
+    family = "FINTHESIS_FAMILY_" + uuid4().hex
     symbols = [f"{family}-{index}" for index in range(2)]
     for index in range(2):
         await save_instrument(
@@ -348,7 +348,7 @@ async def test_bitget_pair_preserves_provenance_and_uses_resolved_ranking(
 ) -> None:
     paths = ProjectPaths(root=tmp_path, data_root=tmp_path / "data")
     unique = uuid4().hex
-    base = "Mf" + unique
+    base = "Ft" + unique
     native = "ZZ_NATIVE_" + unique
     historical = f"{base.swapcase()}/uSdT"
     resolved_id = await save_instrument(

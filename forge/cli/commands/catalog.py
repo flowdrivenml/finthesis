@@ -14,7 +14,7 @@ from forge.cli.environment import add_database_options
 from forge.cli.sorting import add_sorting
 from forge.shared.config.loader import configuration_errors
 from forge.shared.database.connection import database_connection, database_dsn, database_purpose
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.presentation.catalog import NAMES, project
 from forge.shared.terminal.catalog import render
 from forge.shared.terminal.presentation import display_path, header, reference
@@ -51,7 +51,7 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
         return run_operation(args, context)
     try:
         return run_operation(args, context)
-    except (MarketForgeError, OSError) as error:
+    except (FinThesisError, OSError) as error:
         environment = "" if args.catalog_action == "validate" else database_purpose()
         header(
             context.error_console,
@@ -66,7 +66,7 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
                 display_path(source, context.paths.root),
             )
             message = message.removeprefix(f"{source}: ")
-        context.error_console.print(Text(message, style="mf.failure"))
+        context.error_console.print(Text(message, style="ft.failure"))
         return 2
 
 

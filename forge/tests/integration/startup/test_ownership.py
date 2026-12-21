@@ -40,7 +40,7 @@ def _make_workspace(root: Path) -> Path:
     (root / "forge").mkdir(parents=True)
     (root / "engine").mkdir()
     (root / "forge" / "pyproject.toml").write_text(
-        '[project]\nname = "marketforge"\n',
+        '[project]\nname = "finthesis"\n',
         encoding="utf-8",
     )
     return root
@@ -79,8 +79,8 @@ def test_workspace_blocks_another_process_until_release(
     result = _attempt(root, other_storage)
     assert result.returncode == 0, result.stderr
 
-    assert (root / ".marketforge.lock").exists()
-    assert (paths.data_root / ".marketforge.lock").exists()
+    assert (root / ".finthesis.lock").exists()
+    assert (paths.data_root / ".finthesis.lock").exists()
 
 
 def test_shared_storage_blocks_other_workspace_and_rolls_back(

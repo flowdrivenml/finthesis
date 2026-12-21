@@ -98,7 +98,7 @@ For each item retain a bounded failing regression on the uncorrected execution b
 
 | Scope | Required verification after authorization |
 |---|---|
-| 01/07 | Forge pytest Builder, Registry, conformance and benchmarking, including separate database and non-database selections. Guard migrated disposable `marketforge_test` by name and testing purpose, isolate transactions and roll back. Repeat both Registry races. Ruff format/lint and strict Pyright. |
+| 01/07 | Forge pytest Builder, Registry, conformance and benchmarking, including separate database and non-database selections. Guard migrated disposable `finthesis_test` by name and testing purpose, isolate transactions and roll back. Repeat both Registry races. Ruff format/lint and strict Pyright. |
 | 02/03/04/08 | Locked debug and release depth decoding, integrity, recovery, books, analytics, trades native and normalize, admission, WebSocket, heartbeat, subscription and Live. Exercise `live-depth-ws`, `live-depth`, `live-trades` and combined features. Check Gate null sides, Bitget sequence rules, cooperative drain, named rows and malformed tails. |
 | 05/06 | Locked debug and release HTTP, WebSocket, auth with neither transport, each and both, repeated with orders off/on. Run execution contracts, SDK compile probes and combined Workshop conformance including execution. Verify redaction, blocked writes, cooldowns and no ambiguous replay. |
 | Integrated | Repeat affected suites on settled inputs, Rustfmt, scoped Clippy, Rustdoc, documentation and whitespace checks. Verify offline startup and normal/build graphs for default, individual, combined and generated paths. Preserve dependency-free SDK/default Live, WS-only depth isolation and separation from orders and development tools. |

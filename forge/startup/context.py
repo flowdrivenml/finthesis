@@ -8,6 +8,7 @@ from typing import Any
 
 from rich.console import Console
 
+from forge.shared import compatibility
 from forge.shared.config.loader import configuration_errors, load_settings
 from forge.shared.config.models import AppSettings
 from forge.shared.paths import ProjectPaths, require_migrated
@@ -108,7 +109,9 @@ def load_workspace_settings(
     if config_file is not None:
         selected_file = config_file.expanduser().resolve()
     else:
-        default_file = require_migrated(paths.settings_file, paths.config_dir / "marketforge.toml")
+        default_file = require_migrated(
+            paths.settings_file, compatibility.existing_name(paths.config_dir / "finthesis.toml")
+        )
         selected_file = default_file if default_file.exists() or default_file.is_symlink() else None
 
     if selected_file is None:

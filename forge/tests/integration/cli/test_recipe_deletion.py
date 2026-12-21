@@ -9,7 +9,7 @@ import pytest
 
 from forge.cli.main import main
 from forge.shared.config.deletion import RecipeDependencies, delete_recipe
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 
@@ -130,7 +130,7 @@ def test_rejects_replaced_file_and_symlinked_library(workspace: Path, request_fi
         path.write_text("replacement")
         return RecipeDependencies()
 
-    with pytest.raises(MarketForgeError, match="changed while"):
+    with pytest.raises(FinThesisError, match="changed while"):
         delete_recipe(paths, "acquisition", "request", apply=True, dependencies=replace)
     assert request_file.read_text() == "replacement"
     assert request_file.with_suffix(".original").is_file()
@@ -155,7 +155,7 @@ def test_recoverable_archive_and_restore_conflict(workspace: Path, request_file:
     assert archived_recipes(paths, "acquisition") == (result.archived_path,)
     assert result.archived_path.read_bytes() == original
     request_file.write_bytes(b"# newer recipe")
-    with pytest.raises(MarketForgeError, match="already exists"):
+    with pytest.raises(FinThesisError, match="already exists"):
         restore_recipe(paths, "acquisition", result.archived_path)
     assert request_file.read_bytes() == b"# newer recipe"
     request_file.unlink()
@@ -196,7 +196,7 @@ def test_pending_recipe_dependency_and_review_fingerprint(
     preview = delete_recipe(paths, "acquisition", "request", dependencies=dependencies)
     assert preview.status == "ready_to_delete"
     request_file.write_bytes(request_file.read_bytes() + b"\n# External edit\n")
-    with pytest.raises(MarketForgeError, match="changed since review"):
+    with pytest.raises(FinThesisError, match="changed since review"):
         delete_recipe(
             paths,
             "acquisition",

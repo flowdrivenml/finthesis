@@ -102,7 +102,7 @@ async def test_registered_market_into_existing_recipes(
 
     dsn = registry_file()
 
-    base = f"MF{uuid4().hex[:12].upper()}"
+    base = f"FT{uuid4().hex[:12].upper()}"
     symbol = f"{base}USD_270326" if exchange == "binance" else f"{base}USDT"
     async with registry_connection(dsn) as connection:
         await add(

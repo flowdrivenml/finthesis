@@ -155,7 +155,7 @@ Applicable workloads include:
 - Recorded live market-data sessions.
 - Previously observed regression datasets.
 
-Reuse existing MarketForge fixtures and workload definitions.
+Reuse existing FinThesis fixtures and workload definitions.
 
 Treat authoritative source archives and committed publications
 as read-only.
@@ -686,7 +686,7 @@ Distinguish:
 Replay-derived processing measurements must not be presented
 as measured exchange-to-strategy live latency.
 
-## 25. Existing MarketForge Workloads
+## 25. Existing FinThesis Workloads
 
 Inspect the current repository before selecting historical
 workload commands.

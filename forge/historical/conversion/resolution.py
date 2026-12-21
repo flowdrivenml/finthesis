@@ -13,7 +13,7 @@ from forge.historical.conversion.selection import ReferenceSelection
 from forge.markets.ranking.historical import turnover_entry_issue, turnover_evidence
 from forge.markets.ranking.policy import DEFAULT_TURNOVER_POLICY
 from forge.shared.database.connection import database_connection, database_dsn
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 Stream = dict[str, Any]
@@ -106,7 +106,7 @@ def potential_routes(
                 for neighbor, stream_id in edges[current]:
                     budget -= 1
                     if budget < 0:
-                        raise MarketForgeError(
+                        raise FinThesisError(
                             f"Automatic route search exceeded its budget for {quote}. "
                             "Reduce max_hops or select references manually."
                         )
@@ -118,7 +118,7 @@ def potential_routes(
         for route in walk((quote,), ()):
             routes.append(route)
             if len(routes) > 1024:
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"Too many potential routes for {quote}. Reduce max_hops or select references manually."
                 )
         return routes
@@ -288,7 +288,7 @@ async def resolve_references(
             affected = ", ".join(
                 item["stream_id"] for item in sources if item["quote_currency"] == quote
             )
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"No eligible automatic reference route from {quote} to {policy.target_quote} "
                 f"for {affected}. Review the eligible trades or provide compatible references."
             )
@@ -316,7 +316,7 @@ async def resolve_references(
         "historical",
         "ex_post",
     }:
-        raise MarketForgeError(f"Requested ranking snapshot cannot be used. {evidence['status']}")
+        raise FinThesisError(f"Requested ranking snapshot cannot be used. {evidence['status']}")
 
     chosen: dict[str, Route] = {}
     selected_ids: set[str] = set()
@@ -329,7 +329,7 @@ async def resolve_references(
             if preferred is None:
                 comparable = False
                 if not ordered and policy.path_policy == "primary":
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         f"Ambiguous automatic primary reference route from {quote} to "
                         f"{policy.target_quote}. Comparable ranking evidence is unavailable "
                         f"for {', '.join(sorted({leg for _, legs in group for leg in legs}))}. "
@@ -358,26 +358,26 @@ async def resolve_references(
     selected = {key: candidates[key] for key in sorted(selected_ids)}
     for quote, alternatives in potential_routes(selected, set(routes), policy).items():
         if len(alternatives) > 32:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"The Engine allows at most 32 routes for {quote}. Select references manually."
             )
         if quote in chosen and alternatives[0] != chosen[quote]:
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Preferred primary routes conflict for {quote} under Engine ordering. "
                 "Select a compatible set of references manually."
             )
     if source["mode"] == "depth" and not selected:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Depth conversion requires an external trade reference used by a conversion path."
         )
     if external is not None and not any(
         stream["provider"] == "external" for stream in selected.values()
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "The configured external publication supplies no reference on a selected route."
         )
     if source["mode"] == "depth" and external is None:
-        raise MarketForgeError("Depth conversion requires an eligible external trade publication.")
+        raise FinThesisError("Depth conversion requires an eligible external trade publication.")
     for candidate in decisions:
         if candidate["eligible"]:
             stream_id = candidate["stream_id"]

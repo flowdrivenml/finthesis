@@ -36,13 +36,13 @@ async def test_passes_request_parameters_and_uses_limiter() -> None:
         response = await client.get(
             "https://exchange.test/instruments",
             params={"symbol": "BTCUSDT"},
-            headers={"X-Test": "marketforge"},
+            headers={"X-Test": "finthesis"},
         )
 
     assert response.status_code == 200
     assert len(requests) == 1
     assert requests[0].url.params["symbol"] == "BTCUSDT"
-    assert requests[0].headers["X-Test"] == "marketforge"
+    assert requests[0].headers["X-Test"] == "finthesis"
     assert limiter.admissions == 1
 
 

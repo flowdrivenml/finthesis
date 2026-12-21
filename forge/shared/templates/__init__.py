@@ -8,7 +8,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 type Scalar = str | int | float | bool
 
@@ -29,10 +29,10 @@ class Parameter(Schema):
     def check(self, value: object) -> Scalar:
         expected = {"string": str, "integer": int, "float": float, "boolean": bool, "enum": str}
         if not isinstance(value, (str, int, float)) or type(value) is not expected[self.type]:
-            raise MarketForgeError(f"Expected {self.type} parameter.")
+            raise FinThesisError(f"Expected {self.type} parameter.")
         if isinstance(value, str):
             if len(value) > 4096:
-                raise MarketForgeError("Parameter string too long.")
+                raise FinThesisError("Parameter string too long.")
         elif (
             isinstance(value, float)
             and not math.isfinite(value)
@@ -41,9 +41,9 @@ class Parameter(Schema):
             or self.maximum is not None
             and value > self.maximum
         ):
-            raise MarketForgeError("Parameter outside bounds.")
+            raise FinThesisError("Parameter outside bounds.")
         if self.allowed and value not in self.allowed:
-            raise MarketForgeError("Parameter outside allowed values.")
+            raise FinThesisError("Parameter outside allowed values.")
         return value
 
     @model_validator(mode="after")
@@ -105,13 +105,13 @@ class Descriptor(Schema):
 
     def resolve(self, supplied: dict[str, object]) -> dict[str, Scalar]:
         if supplied.keys() - self.parameters.keys():
-            raise MarketForgeError("Unknown template parameter.")
+            raise FinThesisError("Unknown template parameter.")
         result: dict[str, Scalar] = {}
         for name, spec in sorted(self.parameters.items()):
             if name in supplied:
                 result[name] = spec.check(supplied[name])
             elif spec.required:
-                raise MarketForgeError(f"Missing parameter {name}.")
+                raise FinThesisError(f"Missing parameter {name}.")
             elif spec.default is not None:
                 result[name] = spec.default
         return result
@@ -139,7 +139,7 @@ def resolve[T: Template](options: Sequence[T], reference: str) -> T:
         }:
             matches.append(item)
     if not matches:
-        raise MarketForgeError("No matching template.")
+        raise FinThesisError("No matching template.")
     if len(matches) != 1:
-        raise MarketForgeError("Ambiguous template. Choose a unique scope, name and version.")
+        raise FinThesisError("Ambiguous template. Choose a unique scope, name and version.")
     return matches[0]

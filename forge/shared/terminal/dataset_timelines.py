@@ -21,14 +21,14 @@ EVIDENCE = {
 
 
 def inspect_command(row: Row, environment: str) -> str:
-    return f"mf datasets timeline show {row['timeline_reference']} --{environment}"
+    return f"ft datasets timeline show {row['timeline_reference']} --{environment}"
 
 
 def publication_command(publication: Row, environment: str) -> str:
     identity = publication["registry_publication_id"]
     if identity is not None:
-        return f"mf datasets show --publication-id {identity} --{environment}"
-    return f"mf datasets show --output-ref {publication['output_ref']} --{environment}"
+        return f"ft datasets show --publication-id {identity} --{environment}"
+    return f"ft datasets show --output-ref {publication['output_ref']} --{environment}"
 
 
 def render_timelines(console: Console, result: Row, request: DatasetRequest) -> None:
@@ -37,7 +37,7 @@ def render_timelines(console: Console, result: Row, request: DatasetRequest) -> 
     console.print(
         Text(
             VIEWS[result["view"]].resolve(request.sort, request.order).description,
-            style="mf.secondary",
+            style="ft.secondary",
         )
     )
     stats = result["timeline_counts"]
@@ -112,12 +112,12 @@ def render_timelines(console: Console, result: Row, request: DatasetRequest) -> 
             )
         else:
             cells = (stage, exchange, symbol, market_label, kind, observed, refs)
-        table.add_row(*(Text(cell, "mf.heading" if i == 0 else "") for i, cell in enumerate(cells)))
+        table.add_row(*(Text(cell, "ft.heading" if i == 0 else "") for i, cell in enumerate(cells)))
     if rows:
         console.print(table)
     for index, row in enumerate(indexed, 1):
         console.print(Text(f"Indexed output {index} · exact reference"))
-        console.print(Text(row["variant"], "mf.identifier"), soft_wrap=True)
+        console.print(Text(row["variant"], "ft.identifier"), soft_wrap=True)
     console.print(
         Text(
             f"{len(rows):,} timeline segments shown of {result['total']:,} · offset {result['offset']:,}"
@@ -126,7 +126,7 @@ def render_timelines(console: Console, result: Row, request: DatasetRequest) -> 
     console.print(
         Text(
             "Bounds show observed extents. Separation between spans leaves coverage unknown.",
-            "mf.secondary",
+            "ft.secondary",
         )
     )
     if rows and (request.wide or len(rows) == 1):
@@ -138,7 +138,7 @@ def render_timelines(console: Console, result: Row, request: DatasetRequest) -> 
         console.print(
             Text(
                 "Timeline references · Add --wide for inspection commands or global --json for all IDs.",
-                "mf.secondary",
+                "ft.secondary",
             ),
             soft_wrap=True,
         )

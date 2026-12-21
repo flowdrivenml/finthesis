@@ -35,9 +35,9 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
         result = {"status": "draft_created", "path": str(path)}
     elif action == "edit":
         if args.as_json:
-            from forge.shared.errors import MarketForgeError
+            from forge.shared.errors import FinThesisError
 
-            raise MarketForgeError("Interactive editing is incompatible with --json.")
+            raise FinThesisError("Interactive editing is incompatible with --json.")
         edit_file(path, editor=context.settings.presentation.editor)
         result = inspect(load(path), context.paths)
     elif action in {"plan", "run"}:

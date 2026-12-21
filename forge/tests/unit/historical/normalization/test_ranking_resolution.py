@@ -152,14 +152,14 @@ async def test_real_failures_are_not_missing_snapshot_fallbacks(
 
 @pytest.mark.asyncio
 async def test_actual_collection_failure_is_retained(monkeypatch: pytest.MonkeyPatch) -> None:
-    from forge.shared.errors import MarketForgeError
+    from forge.shared.errors import FinThesisError
 
     c, _ = connection()
     monkeypatch.setattr(ranking, "find_latest_snapshot", AsyncMock(return_value=None))
     monkeypatch.setattr(
         workflow,
         "collect",
-        AsyncMock(side_effect=MarketForgeError("Controlled upstream statistics failure")),
+        AsyncMock(side_effect=FinThesisError("Controlled upstream statistics failure")),
     )
     build = AsyncMock()
     monkeypatch.setattr(workflow, "build", build)

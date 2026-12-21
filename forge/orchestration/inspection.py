@@ -10,13 +10,13 @@ from pathlib import Path
 
 from forge.orchestration.run_summary import RunSummary, matches, summarize, value_for_sort
 from forge.orchestration.run_visibility import hidden_names
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import parse_run_id
 
 
 def list_runs(root: Path, limit: int = 50) -> list[dict[str, object]]:
     if not 1 <= limit <= 1000:
-        raise MarketForgeError("Run limit must be 1..1000.")
+        raise FinThesisError("Run limit must be 1..1000.")
     if not root.exists():
         return []
     items: list[tuple[float, str]] = []
@@ -24,7 +24,7 @@ def list_runs(root: Path, limit: int = 50) -> list[dict[str, object]]:
     with os.scandir(root) as entries:
         for index, entry in enumerate(entries):
             if index >= 100000:
-                raise MarketForgeError("Run inventory exceeds bounded scan limit.")
+                raise FinThesisError("Run inventory exceeds bounded scan limit.")
             if entry.name in hidden or not entry.is_dir(follow_symlinks=False):
                 continue
             try:
@@ -40,10 +40,10 @@ def run_root(root: Path, run_id: str) -> Path:
     try:
         name = str(parse_run_id(run_id))
     except ValueError:
-        raise MarketForgeError("Expected an operation-prefixed run ID or legacy UUID.") from None
+        raise FinThesisError("Expected an operation-prefixed run ID or legacy UUID.") from None
     path = root / name
     if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-        raise MarketForgeError("Unsafe run artifact location.")
+        raise FinThesisError("Unsafe run artifact location.")
     return path
 
 
@@ -53,7 +53,7 @@ def read_report(
     path = run_root(root, run_id)
     report = path / "report.json"
     if report.is_symlink():
-        raise MarketForgeError("Unsafe retained report location.")
+        raise FinThesisError("Unsafe retained report location.")
     if not report.is_file():
         return {
             "run_id": run_id,
@@ -65,7 +65,7 @@ def read_report(
     if report.stat().st_size > 4 * 1024 * 1024:
         if sources is not None:
             return {"run_id": run_id, "status": "report_exceeds_preview_limit"}
-        raise MarketForgeError("Run report exceeds 4 MiB inspection limit.")
+        raise FinThesisError("Run report exceeds 4 MiB inspection limit.")
     try:
         with report.open(encoding="utf-8") as source:
             value: object = json.load(source, parse_float=Decimal if sources is not None else float)
@@ -86,9 +86,9 @@ def read_events(
     path: Path, run_id: str, limit: int, *, sources: dict[str, Path] | None = None
 ) -> dict[str, object]:
     if not 1 <= limit <= 1000:
-        raise MarketForgeError("Log limit must be 1..1000.")
+        raise FinThesisError("Log limit must be 1..1000.")
     if path.is_symlink():
-        raise MarketForgeError("Unsafe retained event location.")
+        raise FinThesisError("Unsafe retained event location.")
     if not path.is_file():
         return {"run_id": run_id, "events": [], "status": "events_missing"}
     if sources is not None:
@@ -122,7 +122,7 @@ def read_managed_report(
         return read_report(root, run_id, sources=sources)
     directory = root / run_id
     if directory.is_symlink() or directory.resolve().parent != root.resolve():
-        raise MarketForgeError("Unsafe managed execution directory.")
+        raise FinThesisError("Unsafe managed execution directory.")
     for filename in (
         "execution-result.json",
         "registration-result.json",
@@ -136,7 +136,7 @@ def read_managed_report(
             if path.stat().st_size > 4 * 1024 * 1024:
                 if sources is not None:
                     return {"run_id": run_id, "status": "report_exceeds_preview_limit"}
-                raise MarketForgeError("Managed report exceeds 4 MiB inspection limit.")
+                raise FinThesisError("Managed report exceeds 4 MiB inspection limit.")
             from forge.markets.models import obj
 
             try:
@@ -197,7 +197,7 @@ def run_page(
 ) -> tuple[list[dict[str, object]], bool]:
     """Search retained report identities before applying a bounded result page."""
     if not 1 <= limit <= 100 or offset < 0:
-        raise MarketForgeError("Invalid retained run page.")
+        raise FinThesisError("Invalid retained run page.")
     if not root.is_dir():
         return [], False
     candidates: list[tuple[float, str]] = []
@@ -205,7 +205,7 @@ def run_page(
     with os.scandir(root) as items:
         for index, entry in enumerate(items):
             if index >= 100000:
-                raise MarketForgeError("Run inventory exceeds bounded scan limit.")
+                raise FinThesisError("Run inventory exceeds bounded scan limit.")
             if entry.name in hidden or not entry.is_dir(follow_symlinks=False):
                 continue
             if managed_prefix is not None and not entry.name.startswith(managed_prefix):
@@ -234,7 +234,7 @@ def run_page(
                 report = (
                     read_managed_report(root, name) if include_managed else read_report(root, name)
                 )
-        except (MarketForgeError, OSError, ValueError) as error:
+        except (FinThesisError, OSError, ValueError) as error:
             report = {"status": "unavailable", "error": str(error)}
             if full:
                 summary = summarize(report)
@@ -283,10 +283,10 @@ def read_managed_logs(
 ) -> dict[str, object]:
     """Read a bounded tail from the fixed engine log names."""
     if not MANAGED_RUN.fullmatch(run_id):
-        raise MarketForgeError("Expected a managed execution identity.")
+        raise FinThesisError("Expected a managed execution identity.")
     directory = root / run_id
     if directory.is_symlink() or directory.resolve().parent != root.resolve():
-        raise MarketForgeError("Unsafe managed execution directory.")
+        raise FinThesisError("Unsafe managed execution directory.")
     return read_engine_logs(
         directory, truncated=truncated, supplemental=supplemental, sources=sources
     )

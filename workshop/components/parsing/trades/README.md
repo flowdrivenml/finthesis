@@ -1,8 +1,8 @@
 # Native public trades
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/trades/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/trades/README.md) for the original source links and commands.
 
-`marketforge-trades` decodes one complete public data frame or REST page.
+`finthesis-trades` decodes one complete public data frame or REST page.
 Choose a JSON `Route` from the exact request, or reuse the subscription
 `Plan` for binary data. Keep the connection, selection, receipt timestamp,
 instrument specification, quantity denomination and both field settings
@@ -109,14 +109,14 @@ present and equal. Reject inconsistent fields or sub-nanosecond precision.
 Run the synthetic suite and optional offline B06 replay at the workspace root.
 
 ~~~sh
-cargo test --locked -p marketforge-numerical -p marketforge-trades
-cargo test --locked -p marketforge-live --features trades --test trades
-export MARKETFORGE_B04_FIXTURES="$HOME/.local/share/marketforge/fixtures"
-cargo run --locked -p marketforge-trades --example replay -- "$MARKETFORGE_B04_FIXTURES"
-cargo test --locked -p marketforge-trades --features normalize
-cargo run --locked --release -p marketforge-trades --features normalize --example replay -- "$MARKETFORGE_B04_FIXTURES"
-cargo test --locked -p marketforge-live --features normalize --test normalize
-cargo test --locked -p marketforge-live --features trades --test trades
+cargo test --locked -p finthesis-numerical -p finthesis-trades
+cargo test --locked -p finthesis-live --features trades --test trades
+export FINTHESIS_B04_FIXTURES="$HOME/.local/share/finthesis/fixtures"
+cargo run --locked -p finthesis-trades --example replay -- "$FINTHESIS_B04_FIXTURES"
+cargo test --locked -p finthesis-trades --features normalize
+cargo run --locked --release -p finthesis-trades --features normalize --example replay -- "$FINTHESIS_B04_FIXTURES"
+cargo test --locked -p finthesis-live --features normalize --test normalize
+cargo test --locked -p finthesis-live --features trades --test trades
 ~~~
 
 The [replay](examples/replay.rs) pins the Batch 04 trade index, matrices,

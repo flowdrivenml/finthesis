@@ -650,11 +650,11 @@ Component scaffolding must support:
 
 Illustrative implementation creation:
 
-    mf workshop new market-state/order-book/dense
+    ft workshop new market-state/order-book/dense
 
 Illustrative variant creation:
 
-    mf workshop variant new market-state/order-book/dense bitmap
+    ft workshop variant new market-state/order-book/dense bitmap
 
 Provide equivalent operations through the public Python API.
 
@@ -696,7 +696,7 @@ Do not infer successful implementation, registration, compatibility or verificat
 - [ ] Preserve implementation-specific and variant-specific verification extensions.
 - [ ] Distinguish implementation, variant, configuration and evidence identities.
 - [ ] Preserve independent Cargo consumption and development dependency isolation.
-- [ ] Support external component development without requiring relocation into MarketForge.
+- [ ] Support external component development without requiring relocation into FinThesis.
 - [ ] Preserve simple implementation authoring without requiring explicit variant or specialization declarations.
 - [ ] Avoid mandatory enumeration of combinatorial specialization spaces.
 

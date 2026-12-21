@@ -192,7 +192,7 @@ Production instances must not require access to benchmarking databases.
 
 ## 11. Implementation Strategy
 
-1. Investigate Metabench and existing MarketForge benchmarking infrastructure.
+1. Investigate Metabench and existing FinThesis benchmarking infrastructure.
 2. Establish representative generic component workloads.
 3. Integrate the selected statistical timing backend.
 4. Introduce allocation, instruction and hardware-counter measurements where required.

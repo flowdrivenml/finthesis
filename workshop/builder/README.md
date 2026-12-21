@@ -1,6 +1,6 @@
 # Inspect and build a typed Live trade or depth composition
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/builder/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/builder/README.md) for the original source links and commands.
 
 From the repository root, use the Forge environment and the locked local
 Cargo cache. Planning opens no sockets and performs no database writes.
@@ -248,7 +248,7 @@ export_snapshot(plan, folder / "pair.json")
 ```
 
 Open **Instances → Plans** in Forge, or run
-`mf workshop plans --id pair.json` from the project root. See the
+`ft workshop plans --id pair.json` from the project root. See the
 [inspection workflow](../../forge/orchestration/WORKSHOP.md#inspect-a-saved-plan).
 A refusal that occurs before resolution returns a Plan, such as an
 invalid typed specification or a failed native declaration export,
@@ -547,7 +547,7 @@ profiles are outside this verifier's contract.
 ```sh
 python -m pytest -c forge/pyproject.toml workshop/builder -m 'not database'
 python -m pytest -c forge/pyproject.toml workshop/builder workshop/registry -m database
-cargo test --locked -p marketforge-live --features live-trades --test live_trades
+cargo test --locked -p finthesis-live --features live-trades --test live_trades
 ```
 
 The non-database suite builds eight single-connection Bitget spot
@@ -570,7 +570,7 @@ with `-s` to print the case identities. Use `nm -C` and `objdump -Cd` on
 the returned executable to inspect the selected protocol specialization,
 preflight and direct projection calls.
 
-The database cases require migrated, guarded `marketforge_test` storage.
+The database cases require migrated, guarded `finthesis_test` storage.
 They roll back every change.
 
 ## Depth selections

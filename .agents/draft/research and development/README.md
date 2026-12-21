@@ -1,4 +1,4 @@
-# MarketForge Research and Development — Architectural Reference
+# FinThesis Research and Development — Architectural Reference
 
 ## 1. Status
 
@@ -10,12 +10,12 @@ Location:
 .agents/research-and-development/README.md
 ```
 
-MarketForge Research and Development is a planned extension of the
-MarketForge ecosystem.
+FinThesis Research and Development is a planned extension of the
+FinThesis ecosystem.
 
 Its objective is to establish an integrated environment for financial
 research, custom component development, experimentation, verification
-and subsequent deployment through existing MarketForge execution
+and subsequent deployment through existing FinThesis execution
 environments.
 
 This document preserves the architectural direction.
@@ -30,7 +30,7 @@ Live, Bootstrap, Static or Spectra milestones.
 
 ## 2. Vision
 
-MarketForge should evolve beyond financial data acquisition and
+FinThesis should evolve beyond financial data acquisition and
 processing infrastructure into an extensible quantitative research
 and development framework.
 
@@ -62,7 +62,7 @@ or computational algorithm.
 ## 3. Architectural Overview
 
 ```text
-MarketForge
+FinThesis
 │
 ├── Forge
 │   ├── Workspace management
@@ -105,7 +105,7 @@ MarketForge
 ```
 
 Research and Development should consume the capabilities established
-by the other MarketForge subsystems rather than introduce independent
+by the other FinThesis subsystems rather than introduce independent
 implementations of them.
 
 ---
@@ -132,7 +132,7 @@ execution engine.
 
 ## 5. Workspace Organization
 
-MarketForge should eventually provide a dedicated user workspace for
+FinThesis should eventually provide a dedicated user workspace for
 research, development and execution recipes.
 
 The existing `data/` directory must remain in its current location.
@@ -144,7 +144,7 @@ pipeline and execution implementations.
 Proposed organization:
 
 ```text
-marketforge/
+finthesis/
 │
 ├── data/
 │   ├── raw/
@@ -190,12 +190,12 @@ marketforge/
 This organization is conceptual.
 
 The exact workspace structure must be established using the completed
-MarketForge implementation.
+FinThesis implementation.
 
 The research datasets directory may contain experiment-specific datasets,
 references and derived research artifacts.
 
-It must not become a duplicate of the authoritative MarketForge data
+It must not become a duplicate of the authoritative FinThesis data
 storage infrastructure.
 
 Existing pipeline recipes and configuration locations must not be moved
@@ -206,7 +206,7 @@ without an explicit compatibility and migration plan.
 ## 6. User-Owned Development Space
 
 Users should be able to develop their own components without modifying
-the MarketForge engine source code.
+the FinThesis engine source code.
 
 The development workspace should provide an independently maintainable
 environment for custom implementations.
@@ -276,7 +276,7 @@ Potential capabilities include:
 - Experiment comparison.
 - Research result visualization.
 
-Research should consume existing MarketForge datasets and financial
+Research should consume existing FinThesis datasets and financial
 representations wherever practical.
 
 Do not introduce a separate acquisition and normalization system
@@ -310,16 +310,16 @@ Users should be able to develop:
 - Custom publication mechanisms.
 
 The framework must not restrict custom development to the capabilities
-already implemented by MarketForge.
+already implemented by FinThesis.
 
-MarketForge should provide reusable infrastructure so that users can
+FinThesis should provide reusable infrastructure so that users can
 concentrate primarily on their own computational logic.
 
 ---
 
-## 9. MarketForge SDK
+## 9. FinThesis SDK
 
-MarketForge should eventually expose a development SDK.
+FinThesis should eventually expose a development SDK.
 
 The SDK should provide independently usable financial and operational
 building blocks.
@@ -347,7 +347,7 @@ The SDK must not require the complete Dynamic Live daemon merely to
 execute an individual financial component.
 
 Where possible, it should expose the same reusable implementations
-consumed internally by MarketForge.
+consumed internally by FinThesis.
 
 The exact public Rust interfaces, Python interfaces and package
 organization remain deferred.
@@ -417,17 +417,17 @@ Reference prices ──┘
 
 The component developer should not need to independently implement
 the acquisition, financial interpretation and delivery mechanisms
-already provided by MarketForge.
+already provided by FinThesis.
 
 ---
 
 ## 11. Reusable Component Library
 
-MarketForge should establish a unified component library.
+FinThesis should establish a unified component library.
 
 The library may contain:
 
-- Built-in MarketForge components.
+- Built-in FinThesis components.
 - Spectra components.
 - User-developed components.
 - Research-derived components.
@@ -461,7 +461,7 @@ Component definitions and configured instances must remain distinct.
 
 ## 12. Persistent Component Registration
 
-Custom components should be registered within the MarketForge database.
+Custom components should be registered within the FinThesis database.
 
 The persistent component catalogue should establish an authoritative
 inventory of available reusable implementations.
@@ -632,7 +632,7 @@ User-developed feature component
 User-developed inference component
         │
         ▼
-MarketForge publication
+FinThesis publication
 ```
 
 The Static execution-plan compiler must validate component compatibility
@@ -682,7 +682,7 @@ should be investigated before introducing dynamic plugin loading.
 Conceptually:
 
 ```text
-MarketForge reusable library
+FinThesis reusable library
         +
 User-developed component crates
         │
@@ -726,7 +726,7 @@ compilation or runtime code generation without a demonstrated requirement.
 ## 18. Component Trust and Execution Isolation
 
 User-defined components execute computational logic supplied outside
-the core MarketForge implementation.
+the core FinThesis implementation.
 
 The framework must distinguish:
 
@@ -742,7 +742,7 @@ Custom native components linked into a Rust executable generally operate
 with the permissions of that process.
 
 They must not be described as sandboxed merely because they implement
-a MarketForge component interface.
+a FinThesis component interface.
 
 Potential future requirements include:
 
@@ -817,7 +817,7 @@ Potential facilities include:
 - Input and output compatibility testing.
 - Historical and continuous execution comparison.
 
-Verification should reuse existing MarketForge financial fixtures,
+Verification should reuse existing FinThesis financial fixtures,
 datasets and correctness contracts wherever applicable.
 
 The framework should facilitate verification without claiming that
@@ -928,14 +928,14 @@ Forge should eventually provide development-oriented orchestration.
 Potential operations include:
 
 ```text
-mf development new
-mf development inspect
-mf development validate
-mf development test
-mf development benchmark
-mf development build
-mf development register
-mf development list
+ft development new
+ft development inspect
+ft development validate
+ft development test
+ft development benchmark
+ft development build
+ft development register
+ft development list
 ```
 
 These commands are illustrative.
@@ -966,7 +966,7 @@ Forge TUI.
 Conceptually:
 
 ```text
-MARKETFORGE
+FINTHESIS
 │
 ├── Historical
 ├── Live
@@ -998,7 +998,7 @@ The component library should integrate directly with the Historical
 and Static pipeline constructors.
 
 Users should be able to select registered custom components in the
-same general manner as built-in MarketForge components.
+same general manner as built-in FinThesis components.
 
 The TUI should make sophisticated configuration and development
 workflows intuitive.
@@ -1087,7 +1087,7 @@ The following decisions remain intentionally unresolved:
 - Unified TUI integration.
 
 These decisions should be established through dedicated architectural
-discussions after the prerequisite MarketForge infrastructure has
+discussions after the prerequisite FinThesis infrastructure has
 been completed.
 
 ---
@@ -1120,7 +1120,7 @@ architectural reference.
 
 ## 28. Final Architectural Principle
 
-MarketForge should provide an extensible financial construction
+FinThesis should provide an extensible financial construction
 environment.
 
 ```text
@@ -1152,7 +1152,7 @@ Forge
     Makes the entire environment accessible.
 ```
 
-MarketForge should provide as many useful reusable components as
+FinThesis should provide as many useful reusable components as
 practical while preserving the freedom to develop new ones.
 
 The built-in component population must not define the limits of what

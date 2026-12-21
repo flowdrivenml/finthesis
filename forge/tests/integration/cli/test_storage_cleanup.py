@@ -308,10 +308,10 @@ def test_prune_interactive_review_confirms_once_or_skips_prompt(
     assert "\x1b" not in captured.out
 
 
-def test_mf_console_alias_is_the_same_cli() -> None:
+def test_ft_console_alias_is_the_same_cli() -> None:
     import tomllib
 
     root = Path(__file__).resolve().parents[4]
     with (root / "forge/pyproject.toml").open("rb") as source:
         scripts = tomllib.load(source)["project"]["scripts"]
-    assert scripts["mf"] == scripts["marketforge"] == "forge.cli.main:main"
+    assert scripts["ft"] == scripts["finthesis"] == "forge.cli.main:main"

@@ -50,8 +50,8 @@ def test_prepared_stop_resume_and_new_run(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    if os.getenv("MARKETFORGE_TEST_PIPELINE") != "1":
-        pytest.skip("Set MARKETFORGE_TEST_PIPELINE=1 for managed engines and the testing registry.")
+    if os.getenv("FINTHESIS_TEST_PIPELINE") != "1":
+        pytest.skip("Set FINTHESIS_TEST_PIPELINE=1 for managed engines and the testing registry.")
     root = ProjectPaths.resolve()
     from forge.shared.database import connection as registry_paths
     from forge.shared.database.migrations import migrate_database
@@ -83,8 +83,8 @@ def test_prepared_stop_resume_and_new_run(
         engine = resolve(root, target)
         shutil.copy2(engine, bin_dir / engine.name)
     manifest = json.loads((root.bin_dir / "manifest.json").read_bytes())
-    if merge_override := os.environ.get("MARKETFORGE_TEST_MERGE_BINARY"):
-        fixture_binary = bin_dir / "marketforge-merge"
+    if merge_override := os.environ.get("FINTHESIS_TEST_MERGE_BINARY"):
+        fixture_binary = bin_dir / "finthesis-merge"
         shutil.copy2(merge_override, fixture_binary)
         manifest["targets"]["merge"]["sha256"] = checksum(fixture_binary)
     if convert:
@@ -92,7 +92,7 @@ def test_prepared_stop_resume_and_new_run(
             manifest["targets"][target]["features"] = []
     (bin_dir / "manifest.json").write_text(json.dumps(manifest))
     storage = workspace / "output"
-    settings = workspace / "data/.config/forge/marketforge.toml"
+    settings = workspace / "data/.config/forge/finthesis.toml"
     settings.parent.mkdir()
     settings.write_text(f"[storage]\ndata_root={json.dumps(str(storage))}\n")
     exchange = "binance" if automatic else "bybit"
@@ -665,7 +665,7 @@ raise SystemExit(main(Path(sys.argv[1])))
 
         assert asyncio.run(parent_identity()) == run_id
         output = (workspace / "fixture-window.log").read_text()
-        assert "MarketForge · Normalization" in output and "MarketForge · Conversion" in output
+        assert "FinThesis · Normalization" in output and "FinThesis · Conversion" in output
         assert "Forge is checking and recording the output" in output
 
     recipe.write_bytes(original_recipe)

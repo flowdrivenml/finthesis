@@ -25,7 +25,7 @@ with Python filesystem, lifecycle, CLI and notebook integration tests.
 
 Implement the §9 template list, show, validate and create-from-file
 operations for single notebooks. Add explicit selection and typed inputs
-to `mf research notebook` with a write-free preview and a way to publish
+to `ft research notebook` with a write-free preview and a way to publish
 against that preview. Support text, JSON and help. Preserve default R01
 output. Keep domain rendering separate from generic resolution. Exclude
 multi-file project scaffolds, retained outputs and dependency installation.

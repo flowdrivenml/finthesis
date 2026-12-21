@@ -105,7 +105,7 @@ skips, corrections and outstanding prerequisites.
   research CLI, template and help tests in both. Include notebook,
   dataset and handoff regressions with Lab. Before full headless TUI
   coverage prepare normalize, merge and convert in the verification
-  checkout via `mf engine build <target> --offline`.
+  checkout via `ft engine build <target> --offline`.
 - Check changed Python with Ruff lint, formatting and strict Pyright.
   Build public docs with strict Zensical and run `python3 docs/check_links.py`.
   Exercise the maintained examples. Keep cumulative implementation

@@ -12,7 +12,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from forge.historical.archives.storage.files import publish
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.managed_files import FileSnapshot
 
@@ -94,7 +94,7 @@ def plan_directory(paths: ProjectPaths) -> Path:
     for part in (".jobs", "storage"):
         directory = directory / part
         if directory.is_symlink():
-            raise MarketForgeError("Storage preview directory must not be a symlink.")
+            raise FinThesisError("Storage preview directory must not be a symlink.")
     return directory
 
 
@@ -102,10 +102,10 @@ def write_document(path: Path, value: object, *, replace: bool = False) -> None:
     # Only private plan/receipt paths call this, never archive or external paths.
     for parent in (path.parent.parent, path.parent):
         if parent.is_symlink():
-            raise MarketForgeError("Storage preview directory must not be a symlink.")
+            raise FinThesisError("Storage preview directory must not be a symlink.")
         parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
-        raise MarketForgeError("Storage preview/receipt must not be a symlink.")
+        raise FinThesisError("Storage preview/receipt must not be a symlink.")
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
@@ -155,7 +155,7 @@ def load_plan(paths: ProjectPaths, path: Path, operation: str) -> tuple[Path, Cl
         or source.is_symlink()
         or not source.name.startswith(operation + "-")
     ):
-        raise MarketForgeError("Use the exact managed preview path printed by this operation.")
+        raise FinThesisError("Use the exact managed preview path printed by this operation.")
     plan = CleanupPlan.model_validate_json(source.read_bytes())
     if (plan.operation, plan.project_root, plan.data_root, plan.raw_root) != (
         operation,
@@ -163,13 +163,13 @@ def load_plan(paths: ProjectPaths, path: Path, operation: str) -> tuple[Path, Cl
         str(paths.data_root),
         str(paths.raw_dir),
     ):
-        raise MarketForgeError("Preview belongs to another operation or configured storage root.")
+        raise FinThesisError("Preview belongs to another operation or configured storage root.")
     if source.name != f"{plan.operation}-{plan.plan_id}.json" or plan.digest != digest(
         plan_payload(plan)
     ):
-        raise MarketForgeError("Preview content changed; create and review a new preview.")
+        raise FinThesisError("Preview content changed; create and review a new preview.")
     if not plan.review_complete:
-        raise MarketForgeError(
+        raise FinThesisError(
             "Preview hid targets behind pagination. Run the preview again with --all or --json before applying."
         )
     return source, plan

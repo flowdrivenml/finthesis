@@ -22,7 +22,7 @@ from forge.historical.archives.templates import ACQUISITION_TEMPLATE
 from forge.historical.pipelines.config import PipelineRecipe
 from forge.shared.config.library import resolve_config_file
 from forge.shared.config.toml import append_entry, dumps
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -34,7 +34,7 @@ def recipe_writer(path: Path) -> Generator[None]:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise MarketForgeError(f"{path.name} is being edited by Forge.") from None
+            raise FinThesisError(f"{path.name} is being edited by Forge.") from None
         yield
 
 
@@ -57,7 +57,7 @@ def publish_new(path: Path, content: str) -> Path:
         try:
             os.link(candidate, path)
         except FileExistsError:
-            raise MarketForgeError(f"Recipe already exists: {path.name}") from None
+            raise FinThesisError(f"Recipe already exists: {path.name}") from None
     return path
 
 
@@ -104,7 +104,7 @@ def add_requests(
     path = resolve_config_file(directory, name)
     with recipe_writer(path):
         if path.read_bytes() != expected:
-            raise MarketForgeError("Recipe changed since review. Reload it before applying.")
+            raise FinThesisError("Recipe changed since review. Reload it before applying.")
         draft, additions = request_addition(expected, requests, pipeline=pipeline)
         if additions:
             replace_reviewed(path, expected, draft)
@@ -133,7 +133,7 @@ def request_addition(
         return expected.decode(), ()
     entries = source["requests"]
     if not isinstance(entries, (AoT, Array)):
-        raise MarketForgeError("Recipe requests must be an array.")
+        raise FinThesisError("Recipe requests must be an array.")
     for request in additions:
         append_entry(entries, request.model_dump(exclude_none=True), ("requests",))
     model.model_validate(source.unwrap())
@@ -150,9 +150,7 @@ def replace_reviewed(path: Path, expected: bytes, text: str) -> None:
             os.fsync(stream.fileno())
         candidate.chmod(mode)
         if path.read_bytes() != expected:
-            raise MarketForgeError(
-                "Recipe changed during editing. External changes were preserved."
-            )
+            raise FinThesisError("Recipe changed during editing. External changes were preserved.")
         candidate.replace(path)
 
 
@@ -163,22 +161,22 @@ def replace_merge_source(paths: ProjectPaths, name: str, source: str, expected: 
     path = resolve_config_file(paths.workflow_dir("merge"), name)
     with recipe_writer(path):
         if path.read_bytes() != expected:
-            raise MarketForgeError("Merge recipe changed since review.")
+            raise FinThesisError("Merge recipe changed since review.")
         data = tomlkit.parse(expected.decode())
         current = DerivedRecipe.model_validate(data.unwrap())
         _, upstream, _ = normalization_source(paths, source)
         if current.selection.publication_ids:
-            raise MarketForgeError("Choose a merge recipe without pinned publication IDs.")
+            raise FinThesisError("Choose a merge recipe without pinned publication IDs.")
         if (
             not upstream.interval.start
             <= current.interval.start
             < current.interval.end
             <= upstream.interval.end
         ):
-            raise MarketForgeError("The replacement must cover the existing merge interval.")
+            raise FinThesisError("The replacement must cover the existing merge interval.")
         selection = data["selection"]
         if not isinstance(selection, (Table, InlineTable)):
-            raise MarketForgeError("Merge recipe requires a selection table.")
+            raise FinThesisError("Merge recipe requires a selection table.")
         selection["source"] = source
         DerivedRecipe.model_validate(data.unwrap())
         if current.selection.source != source:

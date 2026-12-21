@@ -78,7 +78,7 @@ added `--group lab` for notebook checks. Pytest entries use
 | `python -IS` with only Forge added to the standard library path | 0 | Workshop unavailable. All 345 pre-existing trade and depth receipts read without metadata errors. |
 | `forge/tests/unit/tui/test_build*.py forge/tests/unit/lab forge/tests/integration/cli/test_{research,help}.py` | 0 | 58 passed on the final implementation revision. |
 | `cargo clippy --frozen --target-dir <scratch> --bin generated-<kind> --no-deps -- -D warnings` | 0 | Copies of both profile workspaces for trades and depth passed. |
-| `cargo check --frozen -p marketforge-live --no-default-features` and `cargo fmt --all -- --check` | 0 | Disabled feature build and formatting passed. No Live source or feature changes. |
+| `cargo check --frozen -p finthesis-live --no-default-features` and `cargo fmt --all -- --check` | 0 | Disabled feature build and formatting passed. No Live source or feature changes. |
 | `ruff format --check`, `ruff check` with Forge config and `pyright -p forge/pyproject.toml --pythonpath "$PWD/forge/.venv/bin/python"` | 0 | 21 changed Python files. No diagnostics. |
 | `(cd docs && .venv/bin/zensical build --strict)`, `python3 docs/check_links.py` | 0 | 159 HTML pages. Builder guide resolution printed two owners and 1600 slots. |
 

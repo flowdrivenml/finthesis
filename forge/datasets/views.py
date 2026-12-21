@@ -9,7 +9,7 @@ from forge.datasets import timelines
 from forge.datasets.converted import indexed_outputs
 from forge.shared.database.connection import database_purpose, registry_id
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 if TYPE_CHECKING:
     from forge.datasets.query import DatasetRequest
@@ -247,7 +247,7 @@ async def page(
     is_timeline = view == "timelines"
     registry = await registry_id(connection) if is_timeline else ""
     if timeline_ref and timeline_ref.registry != registry:
-        raise MarketForgeError("This timeline reference belongs to a different registry.")
+        raise FinThesisError("This timeline reference belongs to a different registry.")
     include_converted = (
         args.operation in {None, "convert"}
         and args.publication_id is None
@@ -442,7 +442,7 @@ async def page(
         for entry in items:
             fingerprint = timelines.publication_fingerprint(entry["publications"])
             if timeline_ref and timeline_ref.fingerprint != fingerprint:
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Timeline membership changed. Browse the current timelines for a new reference."
                 )
             entry.update(zip(timelines.IDENTITY_FIELDS, entry.pop("identity"), strict=True))
@@ -485,7 +485,7 @@ async def page(
                 )
             ).encode()
         if timeline_ref and not items:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Timeline evidence is no longer selectable. Browse the current timelines for a new reference."
             )
     key = {

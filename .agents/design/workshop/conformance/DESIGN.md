@@ -120,7 +120,7 @@ Expected results must originate from authoritative specifications, independently
 
 Do not derive expected results exclusively from the implementation under test.
 
-Reuse applicable existing MarketForge fixtures and tests where authorized by component specifications.
+Reuse applicable existing FinThesis fixtures and tests where authorized by component specifications.
 
 Keep ordinary conformance execution deterministic and offline.
 
@@ -235,7 +235,7 @@ Conditional guarantees retain their applicability conditions.
 
 ## 11. Evidence Persistence
 
-Reuse existing MarketForge PostgreSQL infrastructure.
+Reuse existing FinThesis PostgreSQL infrastructure.
 
 Store structured correctness evidence within the `workshop_conformance` schema.
 

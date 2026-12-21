@@ -36,17 +36,17 @@ The original baseline and prior results follow unchanged.
 
 ### Revision verification
 
-The workers ran failing regressions before correction. Replaying only the final test changes on `0ecaef1e` with `cargo test --locked --no-fail-fast -p marketforge-auth -p marketforge-execution --all-features` independently reproduced the failures. Authentication had 25 passes and two failures. Execution had 11 passes and four failures. Both Bybit environments admitted contradictory item and envelope outcomes and all five contradictory OKX combinations passed validation incorrectly.
+The workers ran failing regressions before correction. Replaying only the final test changes on `0ecaef1e` with `cargo test --locked --no-fail-fast -p finthesis-auth -p finthesis-execution --all-features` independently reproduced the failures. Authentication had 25 passes and two failures. Execution had 11 passes and four failures. Both Bybit environments admitted contradictory item and envelope outcomes and all five contradictory OKX combinations passed validation incorrectly.
 
 After review, all positive checks below exited 0 on the integration branch and local `main`. Counts overlap across feature selections. No selected tests were skipped. Existing Engine dead-code and pytest-asyncio fixture-scope warnings remain.
 
 | Check | Debug | Release |
 |---|---|---|
-| `cargo test --locked -p marketforge-auth --no-default-features` with no features, `http`, `websocket`, then both | 3, 15, 16, 27 passed | 3, 15, 16, 27 passed |
-| `cargo test --locked -p marketforge-execution -p marketforge-sdk` | 15 financial cases and 3 SDK suites passed | 15 financial cases and 3 SDK suites passed |
-| `cargo test --locked -p marketforge-conformance --features http --test execution` | 2 passed | 2 passed |
+| `cargo test --locked -p finthesis-auth --no-default-features` with no features, `http`, `websocket`, then both | 3, 15, 16, 27 passed | 3, 15, 16, 27 passed |
+| `cargo test --locked -p finthesis-execution -p finthesis-sdk` | 15 financial cases and 3 SDK suites passed | 15 financial cases and 3 SDK suites passed |
+| `cargo test --locked -p finthesis-conformance --features http --test execution` | 2 passed | 2 passed |
 
-- SDK suites exercised three positive and four negative compile probes per selection. The standalone SDK consumer and wallet example passed. The deliberate `cargo check --locked --release -p marketforge-auth --features websocket,log/release_max_level_trace` negative check failed with E0080 at the production guard as required.
+- SDK suites exercised three positive and four negative compile probes per selection. The standalone SDK consumer and wallet example passed. The deliberate `cargo check --locked --release -p finthesis-auth --features websocket,log/release_max_level_trace` negative check failed with E0080 at the production guard as required.
 - `cargo tree --locked -e normal,build` confirmed independent transport selections, no G01/G02 cross-dependency, dependency-free SDK and default Live, and unchanged production isolation. `python -m pytest -q scripts/engine/testing/test_live_startup.py` passed. Cargo manifests, lockfile and SDK were unchanged.
 - `cargo fmt --all -- --check`, Git whitespace checks, Clippy on all affected targets and feature selections with warnings denied, strict rustdoc, strict Zensical build and `python docs/check_links.py` passed across 158 HTML pages. Component guides were updated. The four missing documentation standards remain unavailable.
 - C06 and E03 source, fixtures and measurement inputs were unchanged. Rechecked the eight existing artifact identities and all 389 analytics evidence checksums. No regeneration or retiming. The original measurements, coverage and limitations below remain scoped to `a2789563`.
@@ -76,13 +76,13 @@ Successful selections below exited 0. Workspace, Live, merge, startup, graph, Py
 
 | Command or selection | Result |
 |---|---|
-| `cargo test --locked --workspace --exclude marketforge-engine --all-features --no-fail-fast` | 354 passed, one artifact-dependent Rust driver ignored here and run separately through Builder. |
-| `cargo test --locked -p marketforge-live --all-features --tests -- --nocapture` | 55 passed, same one driver ignored. Individual Live and component feature checks also passed. |
+| `cargo test --locked --workspace --exclude finthesis-engine --all-features --no-fail-fast` | 354 passed, one artifact-dependent Rust driver ignored here and run separately through Builder. |
+| `cargo test --locked -p finthesis-live --all-features --tests -- --nocapture` | 55 passed, same one driver ignored. Individual Live and component feature checks also passed. |
 | [Focused checks](../../../docs/content/development/testing.md#simulated-execution) | 82 overlapping passes. G01 default, HTTP, WebSocket and combined selections. Eleven execution cases, eight analytics checks per selection including compile-fail, two joint tests. Three SDK harnesses include positive and negative compiler probes. |
-| `cargo test --locked --release -p marketforge-auth --all-features` | 23 passed. Separate `cargo check --locked --release -p marketforge-auth --features websocket,log/release_max_level_trace` intentionally failed with E0080 at the production guard. |
-| `cargo test --locked -p marketforge-engine --features historical` on affected book, depth, normalization, conversion and merge targets | 501 passed. Nine existing recorded-data and cursor benchmark opt-ins ignored. Existing Engine dead-code warning remains. |
+| `cargo test --locked --release -p finthesis-auth --all-features` | 23 passed. Separate `cargo check --locked --release -p finthesis-auth --features websocket,log/release_max_level_trace` intentionally failed with E0080 at the production guard. |
+| `cargo test --locked -p finthesis-engine --features historical` on affected book, depth, normalization, conversion and merge targets | 501 passed. Nine existing recorded-data and cursor benchmark opt-ins ignored. Existing Engine dead-code warning remains. |
 | Default builds, `cargo tree -e normal,build`, external SDK consumer and `python -m pytest -q scripts/engine/testing/test_live_startup.py` | Default Live and SDK have no dependencies. Isolated startup passed. Trade and depth production graphs exclude authenticated connectivity, execution, indexing and development tooling. G01 and G02 remain independent. |
-| `python -m pytest -c forge/pyproject.toml -q -s workshop/registry workshop/builder workshop/benchmarking workshop/conformance/test_evidence.py` | 52 passed. Private disposable PostgreSQL 18 cluster on a Unix socket, synthetic local role, verified `marketforge_test` purpose testing, 27 migrations, all schemas present. Shut down and removed after testing. No stored credentials or production database access. |
+| `python -m pytest -c forge/pyproject.toml -q -s workshop/registry workshop/builder workshop/benchmarking workshop/conformance/test_evidence.py` | 52 passed. Private disposable PostgreSQL 18 cluster on a Unix socket, synthetic local role, verified `finthesis_test` purpose testing, 27 migrations, all schemas present. Shut down and removed after testing. No stored credentials or production database access. |
 | Rustfmt including standalone session and writer, strict all-target Clippy and rustdoc on workspace excluding Engine, Ruff lint and format, Pyright and Git whitespace checks | Passed. Generated crate also checked separately. |
 | `zensical build --strict` in docs, `python docs/check_links.py` and internal links | 158 HTML pages passed. The four documentation standards referenced by AGENTS.md were absent. Used established component and public documentation conventions. |
 

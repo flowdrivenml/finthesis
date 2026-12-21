@@ -395,9 +395,9 @@ class MergeView:
         if next_action:
             next_action += " 2>&1 | cpout"
         if recovering and not mapping and result.get("registration") != "registered":
-            next_action = f"mf merge register {shlex.quote(reference)}{flags} 2>&1 | cpout"
+            next_action = f"ft merge register {shlex.quote(reference)}{flags} 2>&1 | cpout"
         if mapping:
-            next_action = f"mf datasets show {next(iter(mapping.values()))}{flags} | cpout"
+            next_action = f"ft datasets show {next(iter(mapping.values()))}{flags} | cpout"
         return cls(
             title,
             status,

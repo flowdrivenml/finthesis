@@ -74,14 +74,14 @@ def authoring_guide(kind: ProfileType) -> Guide:
                 "Sample the input",
                 "Check archive packaging, the inner record format, and the "
                 "actual source fields before declaring source layout and order.",
-                f"mf normalize profiles sample --file {source}",
+                f"ft normalize profiles sample --file {source}",
             ),
             Step(
                 "Create a starting draft",
                 "Choose a new profile ID for your own source. The "
                 "example ID below follows the synthetic walkthrough. Edit with nvim and resolve "
                 "the required format code and source mappings.",
-                f"mf normalize profiles new {identity}",
+                f"ft normalize profiles new {identity}",
             ),
             *fields,
             Step(
@@ -89,20 +89,20 @@ def authoring_guide(kind: ProfileType) -> Guide:
                 "Identify the source's epoch unit or ISO 8601 encoding. "
                 "Set encoding on the raw field referenced by event_timestamp and confirm the "
                 "decoded instant. Check the system timestamp separately if supplied.",
-                f"mf normalize profiles schema --type {kind} --field fields.timestamp.encoding",
+                f"ft normalize profiles schema --type {kind} --field fields.timestamp.encoding",
             ),
             Step(
                 "Compile with Rust",
                 "Compilation checks supported structure and effective rule "
                 "relationships. It does not establish that the raw records match your interpretation.",
-                f"mf normalize profiles validate --file {draft}",
+                f"ft normalize profiles validate --file {draft}",
             ),
             Step(
                 "Install in a test workspace",
                 "Publish through the guarded installer using a workspace and catalogue reserved "
                 "for testing. The selected catalogue must contain the venue. A changed "
                 "interpretation under an installed ID is rejected.",
-                f"mf normalize profiles add {identity} --from {draft} --testing",
+                f"ft normalize profiles add {identity} --from {draft} --testing",
             ),
             Step(
                 "Verify a bounded normalization",

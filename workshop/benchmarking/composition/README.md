@@ -1,13 +1,13 @@
 # E08 fixed comparison protocol
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/composition/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/composition/README.md) for the original source links and commands.
 
 Run from the repository root in the Forge test environment on Linux LP64 with
 CPUs 10 and 11 available. Keep the UUID directory outside the checkout.
 Build and verify first. Stop other workloads before measurement.
 
 ```sh
-out="$HOME/.cache/marketforge/$(cat /proc/sys/kernel/random/uuid)"
+out="$HOME/.cache/finthesis/$(cat /proc/sys/kernel/random/uuid)"
 python -m workshop.benchmarking.composition.build "$out"
 python -m workshop.benchmarking.composition.run "$out" check
 python -m workshop.benchmarking.composition.run "$out" measure

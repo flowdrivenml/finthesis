@@ -27,6 +27,7 @@ from forge.historical.engine.work import READY_MESSAGE, WorkIndex, normalize_key
 from forge.historical.normalization.datasets import pin_raw_inputs, register_verified, verify
 from forge.historical.normalization.service import write_job
 from forge.historical.profiles.service import discover, discover_at
+from forge.shared import compatibility
 from forge.shared.database.connection import (
     database_flag,
     database_purpose,
@@ -35,7 +36,7 @@ from forge.shared.database.connection import (
     require_registry,
     selected_registry_id,
 )
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
@@ -90,15 +91,15 @@ async def execute_async(
 ) -> dict[str, Any]:
     binary = executable or resolve(paths)
     if tui and engine_runner is None and not (os.isatty(0) and os.isatty(1) and os.isatty(2)):
-        raise MarketForgeError("--tui requires an interactive terminal.")
+        raise FinThesisError("--tui requires an interactive terminal.")
     operation = directory or paths.runs_dir / f"normalize-execute-{uuid4().hex}"
     operation.mkdir(parents=True, exist_ok=False)
     expected_binary = checksum(binary)
-    pinned_binary = operation / "marketforge-normalize"
+    pinned_binary = operation / "finthesis-normalize"
     shutil.copyfile(binary, pinned_binary)
     pinned_binary.chmod(0o755)
     if checksum(pinned_binary) != expected_binary:
-        raise MarketForgeError("Managed executable changed during execution preparation.")
+        raise FinThesisError("Managed executable changed during execution preparation.")
     binary = pinned_binary
     protocol_argv = [str(binary), "--protocol"]
     protocol = (
@@ -110,15 +111,13 @@ async def execute_async(
     if 4 not in capabilities.get("batch_schema_versions", []) or not capabilities.get(
         "result_file"
     ):
-        raise MarketForgeError(
-            "Run mf engine build normalize to install the managed result protocol."
+        raise FinThesisError(
+            "Run ft engine build normalize to install the managed result protocol."
         )
     if tui and not capabilities.get("managed_output") and engine_runner is not None:
         tui = False
     if tui and not capabilities.get("managed_output"):
-        raise MarketForgeError(
-            "Run mf engine build normalize to install managed TUI output support."
-        )
+        raise FinThesisError("Run ft engine build normalize to install managed TUI output support.")
     submission = operation / "submitted-batch.json"
     # read_bytes preserves all edits and integer/decimal lexical representations.
     await joined_io(lambda: submission.write_bytes(source.read_bytes()))
@@ -144,30 +143,30 @@ async def execute_async(
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(original, target)
         if checksum(target) != item["sha256"]:
-            raise MarketForgeError("Profile changed while freezing execution interpretation.")
+            raise FinThesisError("Profile changed while freezing execution interpretation.")
         profile_evidence.append({"id": item["id"], "sha256": checksum(target)})
     try:
         parsed: object = json.loads(submission.read_bytes())
     except ValueError as error:
-        raise MarketForgeError(f"Invalid prepared normalization batch: {error}") from error
+        raise FinThesisError(f"Invalid prepared normalization batch: {error}") from error
     if not isinstance(parsed, dict):
-        raise MarketForgeError("Expected a prepared normalization batch object.")
+        raise FinThesisError("Expected a prepared normalization batch object.")
     document = cast(dict[str, Any], parsed)
     if document.get("status") != "prepared":
-        raise MarketForgeError("Only fully prepared normalization requests can be executed.")
+        raise FinThesisError("Only fully prepared normalization requests can be executed.")
     registry = await selected_registry_id(paths.root)
     if evidence:
         if evidence.get("registry_id") is not None:
             require_registry(evidence, registry)
         elif not is_testing():
-            raise MarketForgeError("Prepare this normalization batch again in production.")
+            raise FinThesisError("Prepare this normalization batch again in production.")
         if (
             evidence.get("profile_evidence") != profile_evidence
             or evidence.get("configuration_sha256") != checksum(config)
             or evidence.get("executable_sha256", expected_binary) != expected_binary
             or evidence.get("submitted_sha256", checksum(submission)) != checksum(submission)
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "The batch, executable, profiles or runtime changed after preparation. Prepare the recipe again."
             )
     argv = [
@@ -198,13 +197,13 @@ async def execute_async(
         else await check(validation_argv, paths.root, operation, "validation")
     )
     if validation.returncode:
-        raise MarketForgeError(f"Production batch validation failed: {validation.stdout}")
+        raise FinThesisError(f"Production batch validation failed: {validation.stdout}")
     if "exact_raw_inputs" in evidence:
         retained_raw = {
             path: (entry[0], entry[1]) for path, entry in evidence["exact_raw_inputs"].items()
         }
         if expected_raw is not None and expected_raw != retained_raw:
-            raise MarketForgeError("Conflicting exact archive selections in prepared evidence.")
+            raise FinThesisError("Conflicting exact archive selections in prepared evidence.")
         expected_raw = retained_raw
     with pinned_registry(registry):
         pinned_raw = await pin_raw_inputs(paths, document["jobs"], expected=expected_raw)
@@ -224,7 +223,7 @@ async def execute_async(
         for job in requested
     }
     if len(set(keys.values())) != len(keys):
-        raise MarketForgeError("The submitted batch repeats equivalent normalization jobs.")
+        raise FinThesisError("The submitted batch repeats equivalent normalization jobs.")
     index = WorkIndex(paths.root, registry, "normalize", operation.name)
 
     async def recover_candidate(_key: str, _owner: str, intent: Path) -> None:
@@ -255,7 +254,7 @@ async def execute_async(
             for name in ("dataset_path", "staging_path"):
                 destination = paths.root / job["output"][name]
                 if destination.exists() or destination.is_symlink():
-                    raise MarketForgeError(f"Execution output already exists: {destination}")
+                    raise FinThesisError(f"Execution output already exists: {destination}")
             missing.append(job)
     except BaseException:
         await index.release(owned)
@@ -374,14 +373,14 @@ async def verify_reuse(
     source = Path(original["submission_path"])
     data = await joined_io(source.read_bytes)
     if hashlib.sha256(data).hexdigest() != original["submitted_sha256"]:
-        raise MarketForgeError("Canonical normalization submission changed.")
+        raise FinThesisError("Canonical normalization submission changed.")
     batch = json.loads(data)
     job = next(
         (entry for entry in batch["jobs"] if entry["job_id"] == original["entry"]["job_id"]),
         None,
     )
     if job is None:
-        raise MarketForgeError("Canonical job is absent from its submitted batch.")
+        raise FinThesisError("Canonical job is absent from its submitted batch.")
     verified = await joined_io(
         committed_job,
         paths,
@@ -394,7 +393,7 @@ async def verify_reuse(
         verified["path"] != original["path"]
         or verified["manifest_sha256"] != original["entry"]["manifest_sha256"]
     ):
-        raise MarketForgeError("Canonical normalization manifest changed.")
+        raise FinThesisError("Canonical normalization manifest changed.")
     await index.verify_registered(original, original["path"], verified["inventory_sha256"])
 
 
@@ -513,14 +512,14 @@ def committed_job(
         or manifest["content_type"] != job["output"]["content_type"]
         or evidence["instrument_namespace"] != document["instrument_namespace"]
         or any(
-            task.get("raw_schema", {}).get("marketforge_submission_sha256") != submitted_sha256
+            task.get("raw_schema", {}).get(compatibility.SUBMISSION) != submitted_sha256
             for task in resolved["tasks"]
         )
         or Path(resolved["output"]["staging_path"]) != paths.root / job["output"]["staging_path"]
         or {Path(task["input_path"]) for task in resolved["tasks"]}
         != {paths.root / task["input_path"] for task in job["tasks"]}
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             f"Committed dataset identity differs from submitted job {job['job_id']}."
         )
     return evidence
@@ -571,26 +570,26 @@ async def finish_async(
             or result["schema_version"] != 1
             or result["run_id"] != document["run_id"]
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Engine did not report a definitive outcome for the submitted jobs."
             )
         if result["error"] is not None:
-            raise MarketForgeError(result["error"]["message"])
+            raise FinThesisError(result["error"]["message"])
         if len(result["jobs"]) != len(expected):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Engine did not report a definitive outcome for the submitted jobs."
             )
         for job in result["jobs"]:
             submitted = expected.pop(job["job_id"], None)
             if submitted is None or job["dataset_id"] != submitted["dataset_id"]:
-                raise MarketForgeError("Unexpected engine job or dataset identity.")
+                raise FinThesisError("Unexpected engine job or dataset identity.")
             entry = dict(job, path=str(paths.root / submitted["output"]["dataset_path"]))
             receipt["jobs"].append(entry)
             if job["status"] == "failed" and job["failure"]:
                 failures += 1
                 entry["registration"] = "omitted"
                 if job["failure"]["code"] in {"invalid_job", "output_failure"}:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         f"Job {job['job_id']} encountered a configuration or publication failure."
                     )
                 continue
@@ -599,7 +598,7 @@ async def finish_async(
                 or job["failure"]
                 or (Path(job["manifest_path"]) != Path(entry["path"]) / "manifest.json")
             ):
-                raise MarketForgeError("Invalid success evidence in engine job result.")
+                raise FinThesisError("Invalid success evidence in engine job result.")
             evidence = await joined_io(
                 partial(
                     committed_job, paths, binary, document, submitted, receipt["submitted_sha256"]
@@ -614,9 +613,7 @@ async def finish_async(
                 "end_timestamp_ns",
             ):
                 if manifest[key] != job[key]:
-                    raise MarketForgeError(
-                        f"Engine result and committed manifest disagree on {key}."
-                    )
+                    raise FinThesisError(f"Engine result and committed manifest disagree on {key}.")
             metrics = manifest.get("processing_metrics", {}).get("counters", {})
             entry.update(
                 content_type=manifest.get("content_type"),
@@ -635,8 +632,8 @@ async def finish_async(
         if (receipt["exit_code"] == 0) != (failures == 0) or result["status"] != (
             "failed" if failures else "complete"
         ):
-            raise MarketForgeError("Engine exit status and structured outcome disagree.")
-    except (MarketForgeError, OSError, ValueError, KeyError, TypeError) as error:
+            raise FinThesisError("Engine exit status and structured outcome disagree.")
+    except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
         receipt.update(verification="failed", error=str(error))
         receipt["counts"].update(successful=len(verified), failed=failures)
         return
@@ -695,7 +692,7 @@ async def finish_async(
 
 
 def recovery_command(intent: Path) -> str:
-    return f"mf normalize register {shlex.quote(str(intent))} {database_flag()}"
+    return f"ft normalize register {shlex.quote(str(intent))} {database_flag()}"
 
 
 async def recover(
@@ -707,19 +704,19 @@ async def recover(
 ) -> dict[str, Any]:
     intent = json.loads(await asyncio.to_thread(source.read_bytes))
     if intent.get("operation") != "normalize":
-        raise MarketForgeError("Expected a managed normalization execution-intent.json receipt.")
+        raise FinThesisError("Expected a managed normalization execution-intent.json receipt.")
     require_registry(intent, await selected_registry_id(paths.root))
     intent_path = await asyncio.to_thread(source.resolve)
     directory = intent_path.parent
     submission = directory / "submitted-batch.json"
     if checksum(submission) != intent["submitted_sha256"]:
-        raise MarketForgeError("Recovery submission fingerprint differs from execution intent.")
+        raise FinThesisError("Recovery submission fingerprint differs from execution intent.")
     document = json.loads(submission.read_bytes())
-    restored = directory / "marketforge-normalize"
+    restored = compatibility.existing_name(directory / "finthesis-normalize")
     if require_all and (
         not restored.is_file() or checksum(restored) != intent["executable_sha256"]
     ):
-        raise MarketForgeError("Pinned normalization executable changed or is unavailable.")
+        raise FinThesisError("Pinned normalization executable changed or is unavailable.")
     binary = (
         restored
         if restored.is_file() and checksum(restored) == intent["executable_sha256"]
@@ -740,13 +737,13 @@ async def recover(
     try:
         verified = await joined_io(recover_outputs)
     except (ValueError, KeyError, TypeError) as error:
-        raise MarketForgeError(f"Invalid normalization recovery evidence: {error}") from error
+        raise FinThesisError(f"Invalid normalization recovery evidence: {error}") from error
     aliases = intent.get("reused_outputs", {})
     index = WorkIndex(paths.root, intent["registry_id"], "normalize", intent["execution_id"])
     for original in aliases.values():
         await verify_reuse(paths, index, binary, original)
     if (not verified and not aliases) or (require_all and len(verified) != len(document["jobs"])):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Required committed outputs are unavailable for registration recovery."
         )
     if not verified:
@@ -866,7 +863,7 @@ async def preview_reuse(
             continue
         try:
             await verify_reuse(paths, index, binary, result)
-        except (MarketForgeError, ValueError, OSError, KeyError, TypeError) as error:
+        except (FinThesisError, ValueError, OSError, KeyError, TypeError) as error:
             states[job_id] = {"work_key": key, "status": "blocked", "reason": str(error)}
         else:
             states[job_id] = {"work_key": key, "status": "would_reuse", "path": result["path"]}

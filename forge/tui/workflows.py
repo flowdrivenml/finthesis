@@ -42,7 +42,7 @@ from forge.orchestration.registry import begin_operation, checkpoint, complete_c
 from forge.shared.config.library import list_config_names, resolve_config_file, run_reference
 from forge.shared.config.toml import dumps
 from forge.shared.database.connection import database_connection, database_dsn, selected_registry_id
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.presentation.conversion import inspect_recipe
 from forge.startup.context import ApplicationContext
@@ -112,7 +112,7 @@ async def workflow_operation(
         if v.get("stage_terminal") == "window":
             descriptors = PIPELINE_DESCRIPTORS.get()
             if not descriptors:
-                raise MarketForgeError("Pipeline windows require owned workspace execution.")
+                raise FinThesisError("Pipeline windows require owned workspace execution.")
             try:
                 launcher = await disk(Ghostty.detect)
             except WindowUnavailable as error:
@@ -226,7 +226,7 @@ async def workflow_operation(
         if action in {"add", "register"}:
             return await profiles.register(paths, reference, file(v, "source", context))
         if bool(reference) == bool(v.get("file")):
-            raise MarketForgeError("Choose one installed profile ID or a profile TOML file.")
+            raise FinThesisError("Choose one installed profile ID or a profile TOML file.")
         source = file(v, "file", context) if v.get("file") else profiles.installed(paths, reference)
         return (
             await disk(profiles.validate, paths, source)
@@ -309,16 +309,14 @@ async def workflow_operation(
                 if v.get("preview_only"):
                     return {**evidence, "recipe": recipe_data, "path": str(path)}
                 if v.get("selection_sha256") != recipe.selection_sha256:
-                    raise MarketForgeError(
-                        "Reviewed publication selection changed. Review it again."
-                    )
+                    raise FinThesisError("Reviewed publication selection changed. Review it again.")
                 await disk(publish_new, path, dumps(recipe_data))
                 return {**evidence, "status": "recipe_saved", "path": str(path)}
             return await disk(new_merge, context, reference, value(v, "from_normalize"), v)
         source, submitted = await disk(resolve_submission, directory, reference)
         if submitted:
             if action != "run":
-                raise MarketForgeError("Choose a merge recipe TOML for this action.")
+                raise FinThesisError("Choose a merge recipe TOML for this action.")
             return await merge.execute_async(paths, source, tui=engine_tui, lifecycle=progress)
         recipe = await disk(merge.load_recipe, source)
         if action == "show":
@@ -374,7 +372,7 @@ async def workflow_operation(
 
                 reference_id = value(v, "source")
                 if not reference_id.isascii() or not reference_id.isdecimal():
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Use the decimal registry publication ID for the merged source."
                     )
                 source_id = TypeAdapter(DatabaseID).validate_python(int(reference_id))
@@ -388,7 +386,7 @@ async def workflow_operation(
                     value(v, "quote"),
                 )
             if route not in {"merge", "normalize", "acquisition"}:
-                raise MarketForgeError("Choose a conversion source route.")
+                raise FinThesisError("Choose a conversion source route.")
             from typing import cast
 
             return await disk(
@@ -404,7 +402,7 @@ async def workflow_operation(
         )
         if action == "show":
             if submitted:
-                raise MarketForgeError("Choose a conversion recipe TOML for inspection.")
+                raise FinThesisError("Choose a conversion recipe TOML for inspection.")
             return await disk(lambda: inspect_recipe(paths, source).document())
         if submitted:
             if action == "run":
@@ -413,7 +411,7 @@ async def workflow_operation(
                 )
             if action == "validate":
                 return await disk(conversion.validate_reference, paths, source)
-            raise MarketForgeError("Choose a conversion recipe TOML for preparation.")
+            raise FinThesisError("Choose a conversion recipe TOML for preparation.")
         if action == "validate":
             recipe, upstream, _ = await disk(
                 lambda: conversion_recipes.load_recipe(paths, source, retain=False)
@@ -445,7 +443,7 @@ async def workflow_operation(
             if action == "run" and result["status"] == "generated"
             else result
         )
-    raise MarketForgeError(f"Unknown workflow {key}.")
+    raise FinThesisError(f"Unknown workflow {key}.")
 
 
 async def raw_normalized(paths: object, source: Path) -> object:
@@ -505,7 +503,7 @@ def new_merge(
         )
         evidence = merge.source_selection(paths, recipe)
         if evidence["source"]["sha256"] != fingerprint:
-            raise MarketForgeError("Normalization configuration changed during recipe creation.")
+            raise FinThesisError("Normalization configuration changed during recipe creation.")
         document = dumps(recipe.model_dump(exclude_none=True))
     return {**evidence, "status": "template_created", "path": str(write_new(path, document))}
 

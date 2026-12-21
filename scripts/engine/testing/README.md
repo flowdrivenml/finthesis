@@ -73,7 +73,7 @@ below.
 
 Run these commands from the repository root. Keep source publications and raw
 archives read-only. The conversion fixture declares its source publication and
-prepared evidence. Set `MARKETFORGE_RECORDED_CONVERT_INPUT` to the absolute
+prepared evidence. Set `FINTHESIS_RECORDED_CONVERT_INPUT` to the absolute
 location of an exact copy only if the source publication was relocated.
 
 ```sh
@@ -118,8 +118,8 @@ Recorded normalization checks use whole logical events from selected archives
 through the canonical batch and profiles. Recorded merge windows retain depth
 initialization and reconstruction context, including events before the window.
 Merge still verifies the selected normalized files and sidecars against their
-committed metadata. Set `MARKETFORGE_MERGE_FIXTURE_FROM` and
-`MARKETFORGE_MERGE_FIXTURE_TO` to absolute prefix paths when relocating those
+committed metadata. Set `FINTHESIS_MERGE_FIXTURE_FROM` and
+`FINTHESIS_MERGE_FIXTURE_TO` to absolute prefix paths when relocating those
 publications.
 
 Full archives and the large parallel workload require `historical-full-tests`.

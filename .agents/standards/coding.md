@@ -1,4 +1,4 @@
-# MarketForge — Coding Standard
+# FinThesis — Coding Standard
 
 ## 1. Engineering Principles
 

@@ -21,7 +21,7 @@ from forge.orchestration.sorting import RUNS
 from forge.shared.config.library import resolve_config_file
 from forge.shared.database.backup import backup, restore
 from forge.shared.database.connection import database_connection, database_dsn, database_purpose
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation import runs as run_views
@@ -173,7 +173,7 @@ def configure_backup(parser: argparse.ArgumentParser, *, restoring: bool) -> Non
         parser.add_argument(
             "--destination",
             required=True,
-            help="Fresh marketforge_restore_<hex> disposable database only.",
+            help="Fresh finthesis_restore_<hex> disposable database only.",
         )
         parser.add_argument("--disposable-testing", required=True, action="store_true")
 
@@ -200,13 +200,13 @@ def run_history(
                 or arguments.history_only
                 or arguments.with_children
             ):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Apply requires --plan and takes selection and mode from that plan."
                 )
             value = asyncio.run(run_delete.apply(context.paths, arguments.plan))
         else:
             if arguments.plan:
-                raise MarketForgeError("--plan requires --apply.")
+                raise FinThesisError("--plan requires --apply.")
             value = asyncio.run(
                 run_delete.preview(
                     context.paths,
@@ -275,7 +275,7 @@ def run_history(
                 console, run_views.maintenance(value, action, collected), environment
             )
     elif options.run_id is None:
-        raise MarketForgeError("Run ID required.")
+        raise FinThesisError("Run ID required.")
     else:
         inspection = asyncio.run(
             inspect_run_evidence(
@@ -327,13 +327,13 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     dsn = database_dsn(context.paths.root)
     if o.command == "database":
         if o.backup_path is None:
-            raise MarketForgeError("Backup path is required.")
+            raise FinThesisError("Backup path is required.")
         with WorkspaceOwnership(context.paths):
             if o.database_command == "backup":
                 value = backup(dsn, context.paths, o.backup_path)
             else:
                 if o.destination is None:
-                    raise MarketForgeError("Disposable destination is required.")
+                    raise FinThesisError("Disposable destination is required.")
                 value = restore(dsn, o.backup_path, o.destination)
         emit(context, value, o.as_json)
         return 0
@@ -342,7 +342,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
         async with database_connection(dsn) as c:
             if o.maintenance_action == "plan":
                 if o.configuration_name is None:
-                    raise MarketForgeError("Acquisition name is required.")
+                    raise FinThesisError("Acquisition name is required.")
                 config = load_acquisition(
                     resolve_config_file(context.paths.acquisition_config_dir, o.configuration_name)
                 )
@@ -354,9 +354,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
                 try:
                     archive_id = int(o.archive_reference.removeprefix("local:"))
                 except ValueError:
-                    raise MarketForgeError(
-                        "Archive reference must be a local registry ID."
-                    ) from None
+                    raise FinThesisError("Archive reference must be a local registry ID.") from None
             if o.maintenance_action in {"verify", "reconcile"}:
                 return await maintain(
                     c,

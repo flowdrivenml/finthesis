@@ -6,7 +6,7 @@ package nor a local compiler.
 
 ## Follow a verification
 
-1. Run `mf workshop components --testing` or open **Workshop → Components**
+1. Run `ft workshop components --testing` or open **Workshop → Components**
    in the testing workspace. A registered row represents one compiler,
    configuration and capability binding. Its timestamp belongs to the source
    revision. An unbound revision uses the revision digest as its row ID.
@@ -15,11 +15,11 @@ package nor a local compiler.
    with the full row ID. Verify the registry UUID against the original
    inspection when repeating a command.
 3. Use **F2 → Search validation by binding** or
-   `mf workshop validation --testing --search BINDING`. Compare the
+   `ft workshop validation --testing --search BINDING`. Compare the
    verification UUID, fixture, suite, requirement and configuration.
    Clear the search to include results without registered bindings.
 4. In **Validation**, use **F2 → Search benchmarks by verification** or
-   `mf workshop benchmarks --testing --search UUID`. Check the exact
+   `ft workshop benchmarks --testing --search UUID`. Check the exact
    verification UUID in the sample, then inspect the workload, backend,
    boundary, unit and recorded conditions before interpreting a mean.
 
@@ -37,7 +37,7 @@ to 25 records. Use `--limit` from 1 to 100 and `--offset` from zero.
 Concurrent appends may shift later pages. Inspect an exact ID without
 search or offset to retrieve a single record.
 
-Use `mf --json workshop validation --testing` for the registry UUID,
+Use `ft --json workshop validation --testing` for the registry UUID,
 records and next offset. Each record's evidence is absent on list pages.
 Detail includes up to 65,536 characters of display text with terminal
 controls removed, common credentials masked and oversized or unparseable evidence
@@ -65,8 +65,8 @@ Opening a plan needs a compatible Workshop package on the Python import
 path. Neither step uses registry credentials or starts a build.
 
 ```sh
-mf workshop plans --search pair
-mf --json workshop plans --id pair.json
+ft workshop plans --search pair
+ft --json workshop plans --id pair.json
 ```
 
 Check the decision, resource use against the requested ceilings and

@@ -2,7 +2,7 @@
 
 Configuration: `data/.config/acquisition/test.toml`, 25 requests for
 `[2026-11-01T00:00:00Z, 2026-11-04T00:00:00Z)`. Only the explicitly selected,
-identity-verified `marketforge_test` database was accessed. No archive bodies
+identity-verified `finthesis_test` database was accessed. No archive bodies
 were downloaded and no existing acquisitions were deleted.
 
 The original report `98385502-6c29-42e5-a1c5-137001eb292b` and its event log were
@@ -124,10 +124,10 @@ No inverse Bitget or option requests were added.
 ## Reproduction
 
 ```console
-uv run --project forge --locked marketforge acquisition map test --testing --refresh --requests-per-second 1
-uv run --project forge --locked marketforge --json acquisition map test --testing
-uv run --project forge --locked marketforge acquisition download NAME --testing
-uv run --project forge --locked marketforge acquisition download NAME --testing --silent
+uv run --project forge --locked finthesis acquisition map test --testing --refresh --requests-per-second 1
+uv run --project forge --locked finthesis --json acquisition map test --testing
+uv run --project forge --locked finthesis acquisition download NAME --testing
+uv run --project forge --locked finthesis acquisition download NAME --testing --silent
 ```
 
 The download commands are user verification examples, not commands run against

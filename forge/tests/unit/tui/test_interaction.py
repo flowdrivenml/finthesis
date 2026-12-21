@@ -26,7 +26,7 @@ from forge.tui.workflows import Edit, Progress
 
 
 def test_clipboard_exactness_and_provider_order(monkeypatch: pytest.MonkeyPatch) -> None:
-    path = "/marketforge/" + "long " * 120 + "[BTC]–現物.parquet"
+    path = "/finthesis/" + "long " * 120 + "[BTC]–現物.parquet"
     text = clipboard.plain(
         {
             "registry ID": 2039158607473567512,
@@ -300,7 +300,7 @@ async def test_environment_switch_reopens_with_no_selections(tmp_path: Path) -> 
     production = ForgeApp(replace(app.context, testing=False))
     assert production.states == {}
     assert production.database_environment == "production"
-    assert production.workspace_header() == "MarketForge Workspace · Overview"
+    assert production.workspace_header() == "FinThesis Workspace · Overview"
     assert "826" not in production.state.basket
 
 
@@ -451,7 +451,7 @@ async def test_application_settings_validate_preview_apply(tmp_path: Path) -> No
 
 def test_retained_log_range_severity_and_complete_export(tmp_path: Path) -> None:
     from forge.orchestration.log_files import export_log, read_lines
-    from forge.shared.errors import MarketForgeError
+    from forge.shared.errors import FinThesisError
 
     source = tmp_path / "events.jsonl"
     original = '{"level":"warn","message":"障害"}\r\n{"level":"info","message":"completed"}\n'
@@ -461,7 +461,7 @@ def test_retained_log_range_severity_and_complete_export(tmp_path: Path) -> None
         read_lines(source, 1, 2, search="障害", severity="warn")
         == original.splitlines(keepends=True)[0]
     )
-    with pytest.raises(MarketForgeError, match="copy limit"):
+    with pytest.raises(FinThesisError, match="copy limit"):
         read_lines(source, 1, 1, max_bytes=6)
     destination = tmp_path / "export.jsonl"
     export_log(source, destination)

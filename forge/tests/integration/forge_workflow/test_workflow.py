@@ -1,6 +1,6 @@
 """Small real Rust/SQLite workflow in disposable schemas and storage roots.
 
-Enable explicitly: MARKETFORGE_FORGE_INTEGRATION=1 pytest ...
+Enable explicitly: FINTHESIS_FORGE_INTEGRATION=1 pytest ...
 No shared schema is migrated; each run owns a random schema for every migrated namespace.
 """
 
@@ -39,7 +39,7 @@ pytestmark = [
     pytest.mark.database,
     pytest.mark.engine,
     pytest.mark.skipif(
-        os.environ.get("MARKETFORGE_FORGE_INTEGRATION") != "1", reason="explicit opt-in required"
+        os.environ.get("FINTHESIS_FORGE_INTEGRATION") != "1", reason="explicit opt-in required"
     ),
 ]
 
@@ -99,18 +99,16 @@ def isolated(
     paths = ProjectPaths(tmp_path, tmp_path / "data")
     paths.bin_dir.mkdir()
     normalizer = Path(
-        os.environ.get(
-            "MARKETFORGE_TEST_NORMALIZE_BINARY", str(ROOT / ".bin/marketforge-normalize")
-        )
+        os.environ.get("FINTHESIS_TEST_NORMALIZE_BINARY", str(ROOT / ".bin/finthesis-normalize"))
     )
-    shutil.copyfile(normalizer, paths.bin_dir / "marketforge-normalize")
-    (paths.bin_dir / "marketforge-normalize").chmod(0o755)
+    shutil.copyfile(normalizer, paths.bin_dir / "finthesis-normalize")
+    (paths.bin_dir / "finthesis-normalize").chmod(0o755)
     (paths.bin_dir / "manifest.json").write_text(
         json.dumps(
             {
                 "schema_version": 1,
                 "targets": {
-                    "normalize": {"sha256": checksum(paths.bin_dir / "marketforge-normalize")}
+                    "normalize": {"sha256": checksum(paths.bin_dir / "finthesis-normalize")}
                 },
             }
         )
@@ -405,7 +403,7 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
 
     response = supervised(
         [
-            str(paths.bin_dir / "marketforge-normalize"),
+            str(paths.bin_dir / "finthesis-normalize"),
             "--batch",
             str(direct_path),
             "--project-root",
@@ -447,9 +445,9 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
     submitted_profile = tmp_path / "conflicting" / "binance.spot.spot.trades.toml"
     submitted_profile.parent.mkdir()
     submitted_profile.write_text(trade.replace("unix_microseconds", "unix_milliseconds"))
-    from forge.shared.errors import MarketForgeError
+    from forge.shared.errors import FinThesisError
 
-    with pytest.raises(MarketForgeError, match="Different interpretation"):
+    with pytest.raises(FinThesisError, match="Different interpretation"):
         asyncio.run(register_profile(paths, "binance.spot.spot.trades", submitted_profile))
     assert (
         paths.config_dir / "engine/normalize/profiles/trades/binance.spot.spot.trades.toml"

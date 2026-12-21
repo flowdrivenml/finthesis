@@ -1,16 +1,16 @@
 # Spectra financial features
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/spectra/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/spectra/README.md) for the original source links and commands.
 
-`marketforge-spectra` provides incremental Rust components and a bounded
+`finthesis-spectra` provides incremental Rust components and a bounded
 JSON replay executable for individual trades. Live callers use direct Rust
 calls. The executable accepts already normalized observations and performs
 no acquisition, currency conversion or market operation.
 
 ## Replay v1
 
-Build once with `cargo build --frozen -p marketforge-spectra`. Run the resulting
-`target/debug/marketforge-spectra` without arguments. Send one UTF-8 JSON
+Build once with `cargo build --frozen -p finthesis-spectra`. Run the resulting
+`target/debug/finthesis-spectra` without arguments. Send one UTF-8 JSON
 object to stdin and close the input stream. Use `--help` for the invocation.
 
 ```json
@@ -126,5 +126,5 @@ resuming or discard the instance and initialize from verified input.
   estimate stays unavailable for five actual half-lives. This approximate
   statistic never changes the financial accumulators.
 
-Run `cargo test --frozen -p marketforge-spectra --tests` for executable,
+Run `cargo test --frozen -p finthesis-spectra --tests` for executable,
 normalization, book, causal selection and numerical examples.

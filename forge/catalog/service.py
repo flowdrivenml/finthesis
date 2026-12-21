@@ -9,7 +9,7 @@ from forge.catalog.sorting import CATALOG, SPEC_SHOW
 from forge.historical.imports.models import HistoricalSpecs, ImportIdentity
 from forge.historical.metadata.policy import NAMESPACE, economic_signature, fingerprint
 from forge.shared.database.sqlite import AsyncConnection, TupleRow, dict_row, json_text
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 
 Connection = AsyncConnection[TupleRow]
 IDENTITIES: LiteralString = """
@@ -50,8 +50,8 @@ async def rows(
 async def exchange(c: Connection, code: str) -> dict[str, Any]:
     found = await rows(c, "SELECT id,code,name FROM catalog_exchanges WHERE code=?", (code,))
     if not found:
-        raise MarketForgeError(
-            f"Exchange {code!r} is missing. Register it with mf catalog exchange add."
+        raise FinThesisError(
+            f"Exchange {code!r} is missing. Register it with ft catalog exchange add."
         )
     return found[0]
 
@@ -75,15 +75,15 @@ async def instrument(
         ),
     )
     if not found:
-        raise MarketForgeError(
-            f"Instrument {identity.symbol!r} is missing under {identity.exchange}. Register it with mf catalog instrument add."
+        raise FinThesisError(
+            f"Instrument {identity.symbol!r} is missing under {identity.exchange}. Register it with ft catalog instrument add."
         )
     result = found[0]
     authority = result.pop("authority")
     if result["historical_instrument_id"] is None or any(
         authority.get(key) != value for key, value in fields.items()
     ):
-        raise MarketForgeError("Instrument is missing a matching historical authority mapping.")
+        raise FinThesisError("Instrument is missing a matching historical authority mapping.")
     return result
 
 
@@ -96,7 +96,7 @@ async def add(c: Connection, declaration: Exchange | Instrument | Specification)
             )
             result = await exchange(c, declaration.code)
             if result["name"] != declaration.name:
-                raise MarketForgeError("Exchange declaration conflicts with the existing name.")
+                raise FinThesisError("Exchange declaration conflicts with the existing name.")
             return result
         if isinstance(declaration, Instrument):
             venue = await exchange(c, declaration.exchange)
@@ -117,7 +117,7 @@ async def add(c: Connection, declaration: Exchange | Instrument | Specification)
             )
             result = await instrument(c, declaration)
             if any(result[k] != v for k, v in declaration.model_dump().items()):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Instrument declaration conflicts with existing catalogue metadata."
                 )
             return result
@@ -135,7 +135,7 @@ async def preview_add(
             c, "SELECT id,name FROM catalog_exchanges WHERE code=?", (declaration.code,)
         )
         if existing and existing[0]["name"] != declaration.name:
-            raise MarketForgeError("Exchange declaration conflicts with the existing name.")
+            raise FinThesisError("Exchange declaration conflicts with the existing name.")
     else:
         await exchange(c, declaration.exchange)
         existing = await rows(
@@ -152,7 +152,7 @@ async def preview_add(
         if existing:
             entry = await instrument(c, declaration)
             if any(entry[key] != value for key, value in declaration.model_dump().items()):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Instrument declaration conflicts with existing catalogue metadata."
                 )
     return {
@@ -182,10 +182,10 @@ async def add_specification(
     assets = ("base_asset", "quote_asset", "settlement_asset")
     for key in assets:
         if values[key] is not None and entry[key] is not None and values[key] != entry[key]:
-            raise MarketForgeError(f"Specification {key} conflicts with the catalogue instrument.")
+            raise FinThesisError(f"Specification {key} conflicts with the catalogue instrument.")
         values[key] = values[key] or entry[key]
     if not values["base_asset"] or not values["quote_asset"]:
-        raise MarketForgeError("Specification requires known base and quote assets.")
+        raise FinThesisError("Specification requires known base and quote assets.")
     definition = HistoricalSpecs.model_validate(values).model_dump(mode="json")
     identity = (NAMESPACE, entry["historical_instrument_id"])
     revision = bounds(definition)
@@ -206,7 +206,7 @@ async def add_specification(
             and prior["source_observed_at"] == declaration.fetched_at
             and signature(old) != signature(definition)
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Current specification conflicts with an observation at that timestamp."
             )
         old_bounds = bounds(old)
@@ -218,7 +218,7 @@ async def add_specification(
             and old_bounds[0] < revision[1]
             and signature(old) != signature(definition)
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 f"Historical specification conflicts with overlapping evidence {prior['id']}."
             )
     if revision is None:
@@ -240,7 +240,7 @@ async def add_specification(
                 for key in COLUMNS
             )
         ):
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Current specification conflicts with the existing observation at that timestamp."
             )
         if preview:
@@ -290,7 +290,7 @@ async def browse(
     order: str | None = None,
 ) -> dict[str, Any]:
     if limit is not None and (not 1 <= limit <= 1000 or offset < 0):
-        raise MarketForgeError("Invalid catalogue page.")
+        raise FinThesisError("Invalid catalogue page.")
     pattern = f"%{search}%"
     spec = SPEC_SHOW if kind == "specs" and key is not None else CATALOG[kind]
     ordering = spec.resolve(
@@ -319,7 +319,7 @@ async def browse(
         try:
             identity = reference(key)
         except ValueError as error:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Expected exchange.instrument_type.market_category.symbol."
             ) from error
         entry = await instrument(c, identity)

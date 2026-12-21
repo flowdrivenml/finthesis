@@ -65,7 +65,7 @@ Ordinary conformance execution is deterministic and offline. Live capture and ex
 
 Authenticated execution verification is restricted to Bybit and OKX Demo/Testnet environments.
 
-Reuse existing MarketForge PostgreSQL infrastructure through `workshop_conformance`, referencing registered identities in `workshop_registry`. Large fixtures, logs and artifacts remain external with reproducible references.
+Reuse existing FinThesis PostgreSQL infrastructure through `workshop_conformance`, referencing registered identities in `workshop_registry`. Large fixtures, logs and artifacts remain external with reproducible references.
 
 ## Development References
 

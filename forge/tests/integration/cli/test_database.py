@@ -18,7 +18,7 @@ def workspace(tmp_path: Path) -> Path:
     (root / "forge").mkdir(parents=True)
     (root / "engine").mkdir()
     (root / "forge" / "pyproject.toml").write_text(
-        '[project]\nname = "marketforge"\n',
+        '[project]\nname = "finthesis"\n',
         encoding="utf-8",
     )
     return root
@@ -46,7 +46,7 @@ def test_reports_migration_result_as_plain_json(
         assert project_root == workspace
         calls.append("migrate")
         return MigrationResult(
-            database="marketforge_test",
+            database="finthesis_test",
             applied=(),
             already_applied=(1,),
         )
@@ -74,7 +74,7 @@ def test_reports_migration_result_as_plain_json(
     assert "\x1b[" not in captured.out
 
     payload = json.loads(captured.out)
-    assert payload["database"] == "marketforge_test"
+    assert payload["database"] == "finthesis_test"
     assert payload["applied"] == []
     assert payload["already_applied"] == [1]
 
@@ -132,7 +132,7 @@ def test_current_history_requires_all_schemas(
     def inspect(*, testing: bool, project_root: Path) -> DatabaseStatus:
         assert testing and project_root == workspace
         return DatabaseStatus(
-            "marketforge_test", True, "fixture", "testing", (25, 26, 27, 28), (), missing
+            "finthesis_test", True, "fixture", "testing", (25, 26, 27, 28), (), missing
         )
 
     monkeypatch.setattr("forge.cli.commands.database.inspect_database", inspect)

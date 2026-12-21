@@ -49,7 +49,7 @@ def retain_bytes(path: Path, data: bytes) -> str:
     from tempfile import NamedTemporaryFile
 
     from forge.historical.archives.storage.files import publish
-    from forge.shared.errors import MarketForgeError
+    from forge.shared.errors import FinThesisError
 
     digest = hashlib.sha256(data).hexdigest()
     temporary: Path | None = None
@@ -63,7 +63,7 @@ def retain_bytes(path: Path, data: bytes) -> str:
             publish(temporary, path)
         except FileExistsError:
             if path.is_symlink() or path.read_bytes() != data:
-                raise MarketForgeError(f"Retained evidence differs: {path}") from None
+                raise FinThesisError(f"Retained evidence differs: {path}") from None
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

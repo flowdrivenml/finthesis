@@ -996,7 +996,7 @@ Public interfaces must evolve according to established contract compatibility po
 
 ### 12.6 Workspace Integration
 
-SDK crates participate in the MarketForge Cargo workspace.
+SDK crates participate in the FinThesis Cargo workspace.
 
 Centralize dependency versions and applicable compilation settings through workspace configuration while preserving explicit crate-level dependency declarations.
 

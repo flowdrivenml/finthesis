@@ -34,7 +34,7 @@ from forge.shared.config.library import (
 )
 from forge.shared.config.loader import ConfigurationLoadError
 from forge.shared.database.connection import database_purpose
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.normalization import (
@@ -212,7 +212,7 @@ def local_recipe(arguments: argparse.Namespace, context: ApplicationContext, act
 
     name: str = arguments.configuration_name
     if action == "edit" and arguments.as_json:
-        raise MarketForgeError("Interactive editing is incompatible with --json.")
+        raise FinThesisError("Interactive editing is incompatible with --json.")
     if action == "new":
         with WorkspaceOwnership(paths):
             source = create_recipe(paths, name, arguments.from_acquisition)
@@ -222,8 +222,8 @@ def local_recipe(arguments: argparse.Namespace, context: ApplicationContext, act
         source = recipe_path(paths, name)
     if not source.is_file():
         if action == "validate":
-            raise MarketForgeError(f"Normalization recipe file is unavailable: {source}")
-        raise MarketForgeError(f"Normalization recipe {name!r} was not found.")
+            raise FinThesisError(f"Normalization recipe file is unavailable: {source}")
+        raise FinThesisError(f"Normalization recipe {name!r} was not found.")
     if action in {"new", "edit"}:
         source = edit_file(source, editor=context.settings.presentation.editor)
     try:
@@ -305,7 +305,7 @@ def run_operation(
             arguments.configuration_name = str(supplied)
             arguments.dry_run = False
     if getattr(arguments, "tui", False) and arguments.as_json:
-        raise MarketForgeError("--tui is incompatible with global --json.")
+        raise FinThesisError("--tui is incompatible with global --json.")
     if action in {"run", "register"}:
         with nullcontext() if owns_workspace else WorkspaceOwnership(context.paths):
             result = (
@@ -361,7 +361,7 @@ def run_operation(
         # Editors are interactive subprocesses; never hold the workspace lock while editing.
         edit_file(source, editor=context.settings.presentation.editor)
     if not source.is_file():
-        raise MarketForgeError(f"Normalization recipe file is unavailable: {source}")
+        raise FinThesisError(f"Normalization recipe file is unavailable: {source}")
     request = load_configuration(source)
     result: dict[str, object]
     try:

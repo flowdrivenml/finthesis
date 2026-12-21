@@ -33,7 +33,7 @@ CASES = (
 def reader(path: Path | None) -> ModuleType:
     if path is None:
         return parquet
-    spec = importlib.util.spec_from_file_location("marketforge_baseline_reader", path)
+    spec = importlib.util.spec_from_file_location("finthesis_baseline_reader", path)
     if spec is None or spec.loader is None:
         raise ValueError(f"Cannot load reader from {path}.")
     module = importlib.util.module_from_spec(spec)

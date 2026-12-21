@@ -1,8 +1,8 @@
 # Offline historical trade recovery
 
-> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/trade-recovery/README.md) for the original source links and commands.
+> **Historical FinThesis documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/trade-recovery/README.md) for the original source links and commands.
 
-`marketforge-trade-recovery` binds one Binance spot instrument revision to
+`finthesis-trade-recovery` binds one Binance spot instrument revision to
 individual WebSocket trades and a loopback historical page reader. The
 [Live adapter](../../../engine/src/live/trade_recovery.rs) selects the raw
 trade feed and exact Decimal fields. The [integration test](../../../engine/src/live/tests/trade_recovery.rs)
@@ -91,7 +91,7 @@ For each scripted page, serve a GET on the [existing fixture path](../../fixture
 `/api/v3/historicalTrades?symbol=BTCUSDT&fromId=101&limit=4` with the
 selected symbol, cursor and limit. Use an HTTP 200 response with explicit
 body framing and an unencoded JSON array. Supply one **fixture-only**
-`X-MarketForge-More` header. Use `1` for another page or `0` for the
+`X-FinThesis-More` header. Use `1` for another page or `0` for the
 last page. Only the scripted path interprets this marker. The original
 `run` entry point uses a local page allowance for scripts without a shared
 budget.
@@ -132,8 +132,8 @@ This in-process contract provides no durable delivery across process failure.
 Run the portable checks from the repository root.
 
 ~~~sh
-cargo test --frozen -p marketforge-trade-recovery
-cargo test --frozen -p marketforge-live --features trade-recovery --test trade_recovery
+cargo test --frozen -p finthesis-trade-recovery
+cargo test --frozen -p finthesis-live --features trade-recovery --test trade_recovery
 ~~~
 
 Run the [pinned replay](tests/native_replay.rs) separately with an existing
@@ -142,6 +142,6 @@ fresh loopback receipts. The interruption is synthetic. The test never
 contacts the exchange.
 
 ~~~sh
-export MARKETFORGE_B04_FIXTURES="$HOME/.local/share/marketforge/fixtures"
-cargo test --frozen -p marketforge-trade-recovery --test native_replay -- --ignored
+export FINTHESIS_B04_FIXTURES="$HOME/.local/share/finthesis/fixtures"
+cargo test --frozen -p finthesis-trade-recovery --test native_replay -- --ignored
 ~~~

@@ -96,7 +96,7 @@ Follow [component ownership](../../design/workshop/components/IMPLEMENTATION.md)
   generated comparisons. Include 10.2/10.3 receipt, Close, cancellation,
   expiry and TLS regressions. Confirm execution adds no dependency,
   worker, instrumentation or allocation to unselected public paths.
-- [ ] Exercise any persistence only on guarded `marketforge_test` with
+- [ ] Exercise any persistence only on guarded `finthesis_test` with
   testing identity. Verify independent evidence ownership and rejection
   of stale, failed and mismatched results. Preserve historical records.
 - [ ] Repeat applicable Rustfmt, scoped Clippy, Rustdoc, Ruff, strict

@@ -47,11 +47,11 @@ overlap. The matrix used the same locked sources for debug and release.
 
 | Command or selection | Debug | Release |
 |---|---:|---:|
-| `cargo test --locked --workspace --exclude marketforge-engine --all-features` | 419 | 419 |
-| `-p marketforge-auth` with neither transport, HTTP, WebSocket, both | 3 / 16 / 26 / 38 | 3 / 16 / 26 / 38 |
+| `cargo test --locked --workspace --exclude finthesis-engine --all-features` | 419 | 419 |
+| `-p finthesis-auth` with neither transport, HTTP, WebSocket, both | 3 / 16 / 26 / 38 | 3 / 16 / 26 / 38 |
 | Same with orders | 10 / 30 / 40 / 55 | 10 / 30 / 40 / 55 |
-| `-p marketforge-trades` native and normalize | 12 / 22 | 12 / 22 |
-| `-p marketforge-live` live-trades, live-depth, live-depth-ws | 25 / 33 / 11 | 25 / 33 / 11 |
+| `-p finthesis-trades` native and normalize | 12 / 22 | 12 / 22 |
+| `-p finthesis-live` live-trades, live-depth, live-depth-ws | 25 / 33 / 11 | 25 / 33 / 11 |
 | Live live-trades,live-depth,observability,ordering | 55 | 55 |
 | Live live-trades with `--test live_trades --example trade_topology` | 15 | 15 |
 
@@ -66,7 +66,7 @@ The release auth check with `websocket,log/release_max_level_trace`
 failed as required with E0080 at the private logging guard.
 
 An initial concurrent Builder and Cargo run stalled two combined debug
-depth executable tests. The shared target/debug/marketforge-live hard link
+depth executable tests. The shared target/debug/finthesis-live hard link
 pointed to the live-trades-only fingerprint. Running those matrices
 serially restored the requested executable and both tests passed unchanged.
 
@@ -74,7 +74,7 @@ serially restored the requested executable and both tests passed unchanged.
   with `-m 'not database'` passed 76 and `-m database` passed 12.
   Registry `-k 'contention or concurrent'` separately passed three,
   including both races. Used a disposable Unix-socket PostgreSQL 18
-  marketforge_test database with Forge testing marker and migrations
+  finthesis_test database with Forge testing marker and migrations
   1–27. Rollback tests made no permanent evidence promotion.
 - Existing B04 recordings passed release trades replay with normalize
   (770 trades, 29 binary, 146 text, 27 pages and one rejection) and
@@ -119,5 +119,5 @@ met the original thresholds. The disposable PostgreSQL cluster was stopped.
 The seven clean, inactive worker worktrees and eight merged branches including
 the integration branch were removed after verification. Worker artifact
 stores, original E07 binaries and run data are retained locally under
-`~/.cache/marketforge/09.4-8f88fffc/`. Unrelated branches and checkouts
+`~/.cache/finthesis/09.4-8f88fffc/`. Unrelated branches and checkouts
 were left intact.

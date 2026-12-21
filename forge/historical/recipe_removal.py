@@ -7,7 +7,7 @@ from typing import cast
 
 from forge.historical.archives.config import ArchiveRequest
 from forge.shared.database.connection import pinned_registry
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 type Document = dict[str, object]
@@ -152,7 +152,7 @@ async def remove_configured_input(
 ) -> Document:
     """Remove a configured entry and refresh dependent merge pins when necessary."""
     if removal not in configured_removals(family, data):
-        raise MarketForgeError("The selected input is no longer configured.")
+        raise FinThesisError("The selected input is no longer configured.")
     draft = removal.apply(data)
     if family == "convert" and removal.path == ("reference_publication_id",):
         from forge.historical.archives.storage.files import disk
@@ -168,7 +168,7 @@ async def remove_configured_input(
         with pinned_registry(registry):
             found = await discover(paths, conversion, source)
         if found["blockers"]:
-            raise MarketForgeError("\n".join(found["blockers"]))
+            raise FinThesisError("\n".join(found["blockers"]))
         selected = references(
             found["sources"][0], found["external_reference"], conversion.reference_stream_ids
         )
@@ -201,7 +201,7 @@ async def remove_configured_input(
         else [item for item in selected if item["database_id"] in ids]
     )
     if not retained:
-        raise MarketForgeError("At least one merge input is required.")
+        raise FinThesisError("At least one merge input is required.")
     if recipe.publication_ids is not None:
         membership = {item["registry_publication_id"] for item in retained}
         publications = [identity for identity in publications if identity in membership]

@@ -1,18 +1,20 @@
-"""Resolve MarketForge workspace and runtime paths."""
+"""Resolve FinThesis workspace and runtime paths."""
 
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
 
-from forge.shared.errors import MarketForgeError
+from forge.shared import compatibility
+from forge.shared.errors import FinThesisError
 
-PROJECT_ROOT_ENV = "MARKETFORGE_PROJECT_ROOT"
+PROJECT_ROOT_ENV = "FINTHESIS_PROJECT_ROOT"
 
 
-class PathConfigurationError(MarketForgeError, ValueError):
+class PathConfigurationError(FinThesisError, ValueError):
     """Raised when the configured workspace cannot be resolved."""
 
 
@@ -34,7 +36,7 @@ def resolve_project_root(explicit_root: Path | None = None) -> Path:
         root = configured_root.expanduser().resolve()
         if not _is_project_root(root):
             raise PathConfigurationError(
-                f"Invalid MarketForge project root: {root}. "
+                f"Invalid FinThesis project root: {root}. "
                 "Expected forge/pyproject.toml and an engine directory."
             )
         return root
@@ -45,9 +47,15 @@ def resolve_project_root(explicit_root: Path | None = None) -> Path:
         if _is_project_root(candidate):
             return candidate
 
+    # Installer launchers point directly into this checkout's private venv.
+    prefix = Path(sys.prefix).resolve()
+    if prefix.name in {"runtime", "dev", "minimal"} and prefix.parent.name == ".install":
+        installed = prefix.parent.parent
+        if _is_project_root(installed):
+            return installed
+
     raise PathConfigurationError(
-        "Cannot locate the MarketForge workspace. "
-        f"Provide a project root or set {PROJECT_ROOT_ENV}."
+        f"Cannot locate the FinThesis workspace. Provide a project root or set {PROJECT_ROOT_ENV}."
     )
 
 
@@ -106,7 +114,7 @@ class ProjectPaths:
 
     @property
     def settings_file(self) -> Path:
-        return self.config_dir / "forge/marketforge.toml"
+        return compatibility.existing_name(self.config_dir / "forge/finthesis.toml")
 
     @property
     def pipeline_config_dir(self) -> Path:

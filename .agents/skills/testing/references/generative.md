@@ -157,7 +157,7 @@ def test_replacement_preserves_latest_quantity(
 ~~~
 
 These examples illustrate methodology rather than established
-MarketForge dependencies or component APIs.
+FinThesis dependencies or component APIs.
 
 Inspect existing testing dependencies before introducing new tools.
 

@@ -104,7 +104,7 @@ Preserve access to native Optuna capabilities.
 
 Optuna owns its internal study and trial representation.
 
-MarketForge owns scientific definitions, workload identities, executable references, verification evidence and registered outcomes.
+FinThesis owns scientific definitions, workload identities, executable references, verification evidence and registered outcomes.
 
 Avoid duplicating complete optimizer histories across storage systems.
 

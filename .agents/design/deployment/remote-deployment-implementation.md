@@ -16,9 +16,9 @@ can be staged inertly without conferring activation authority.
 Register the `deploy` command through `forge/cli/main.py` using the existing argparse command and service-handler conventions. Keep deployment orchestration outside the CLI handler. Run this command independently of historical storage and database initialization.
 
 ```text
-mf deploy <target> <instance>
-mf deploy <target> <instance> --plan
-mf deploy <target> <instance> --rollback <release-id>
+ft deploy <target> <instance>
+ft deploy <target> <instance> --plan
+ft deploy <target> <instance> --rollback <release-id>
 ```
 
 - Default: resolve, probe, build, stage, validate, and activate.

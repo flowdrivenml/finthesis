@@ -523,7 +523,7 @@ async def latest_snapshot(c: AsyncConnection[TupleRow], name: str) -> UUID:
     if snapshot is None:
         raise MarketDataError(
             f"No published snapshot for {name}. Create one with: "
-            f"marketforge markets rank update {name} {database_flag()}"
+            f"finthesis markets rank update {name} {database_flag()}"
         )
     return snapshot
 

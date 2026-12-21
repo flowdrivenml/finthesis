@@ -22,7 +22,7 @@ before and after integration.
 
 ## Implementation and acceptance
 
-1. Compose a separately buildable `marketforge-collector` for one configured
+1. Compose a separately buildable `finthesis-collector` for one configured
    Binance BTCUSDT individual spot JSON stream. Start with deterministic
    fixture input. Reuse the production projection, admission and storage
    path. Pass an explicit stream, instrument ID and specification revision.

@@ -104,7 +104,7 @@ These are proposed configuration fields.
 Reuse existing deployment CLI contracts.
 
 ```text
-mf deploy <target> <instance>
+ft deploy <target> <instance>
 ```
 
 Resolve backend-specific operations internally.

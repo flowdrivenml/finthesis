@@ -20,12 +20,12 @@ def display_time(value: object) -> str:
 
 
 def render_cleanup(console: Console, value: dict[str, object]) -> None:
-    console.print(Text(f"Storage · {value['operation']} · {value['mode']}", style="mf.heading"))
+    console.print(Text(f"Storage · {value['operation']} · {value['mode']}", style="ft.heading"))
     summary = obj(value["totals"])
     if value.get("interactive_review") and summary["eligible"]:
         console.print(
             "Interactive prune shows all selected targets before confirmation; display pagination does not restrict selection.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
     console.print(
         f"Selected {summary['selected']} · {summary['eligible']} records eligible for retirement · {summary.get('partial_files_found', 0)} partial files found · blocked {summary['blocked']} · reclaimable {size(summary['reclaimable_bytes'])}"
@@ -36,19 +36,19 @@ def render_cleanup(console: Console, value: dict[str, object]) -> None:
             status = str(row["status"])
             console.print(
                 Text.assemble(
-                    Text(str(row["local_id"]), style="mf.identifier"),
+                    Text(str(row["local_id"]), style="ft.identifier"),
                     Text(
                         " · " + status + " · reclaimed " + size(row.get("reclaimed_bytes")),
-                        style="mf.success"
+                        style="ft.success"
                         if status in {"deleted", "already_deleted", "removed_partial", "absent"}
-                        else "mf.failure",
+                        else "ft.failure",
                     ),
                 )
             )
             if row.get("reason"):
-                console.print(Text(str(row["reason"]), style="mf.warning"))
+                console.print(Text(str(row["reason"]), style="ft.warning"))
             if row.get("recovery"):
-                console.print(Text(str(row["recovery"]), style="mf.warning"))
+                console.print(Text(str(row["recovery"]), style="ft.warning"))
         if value.get("result_totals"):
             actual = obj(value["result_totals"])
             if value["operation"] == "delete":
@@ -59,7 +59,7 @@ def render_cleanup(console: Console, value: dict[str, object]) -> None:
                 console.print(
                     f"{actual['retired_failed_reservations']} failed records retired · {actual.get('partial_files_removed', actual.get('removed_partials', 0))} partial files removed · {size(actual['reclaimed_bytes'])} reclaimed"
                 )
-        console.print(Text("Receipt: " + str(value["receipt_path"]), style="mf.secondary"))
+        console.print(Text("Receipt: " + str(value["receipt_path"]), style="ft.secondary"))
         return
     rows = [obj(row) for row in array(value["targets"])]
     paging = obj(value["pagination"])
@@ -92,14 +92,14 @@ def render_cleanup(console: Console, value: dict[str, object]) -> None:
         t.columns[1].min_width = 23
     for row in shown:
         record = obj(row["record"])
-        local = Text(f"local:{row['local_id']}", style="mf.identifier")
+        local = Text(f"local:{row['local_id']}", style="ft.identifier")
         local.append("\n")
         local.append(identity(record))
         local.append(
-            "\n" + str(record.get("exchange")) + " · " + product(record), style="mf.secondary"
+            "\n" + str(record.get("exchange")) + " · " + product(record), style="ft.secondary"
         )
         state = str(row["state"])
-        state_text = Text(state, style="mf.success" if state == "eligible" else "mf.warning")
+        state_text = Text(state, style="ft.success" if state == "eligible" else "ft.warning")
         bounds = (
             content(record)
             + "\n"
@@ -120,7 +120,7 @@ def render_cleanup(console: Console, value: dict[str, object]) -> None:
         console.print(
             Text(
                 f"local:{row['local_id']} · " + str(row.get("path") or "path unknown"),
-                style="mf.identifier",
+                style="ft.identifier",
             )
         )
         record = obj(row["record"])
@@ -132,12 +132,12 @@ def render_cleanup(console: Console, value: dict[str, object]) -> None:
                 + display_time(record.get("end_at"))
                 + ") · "
                 + content(record),
-                style="mf.secondary",
+                style="ft.secondary",
             )
         )
-        console.print(Text("Action: " + str(row["action"]), style="mf.secondary"))
+        console.print(Text("Action: " + str(row["action"]), style="ft.secondary"))
         for blocker in array(row.get("blockers", [])):
-            console.print(Text(str(blocker), style="mf.warning"))
+            console.print(Text(str(blocker), style="ft.warning"))
     console.print(
         f"Displayed {len(shown)} of {len(rows)} selected targets. Selection is independent of display pagination."
     )
@@ -145,7 +145,7 @@ def render_cleanup(console: Console, value: dict[str, object]) -> None:
         console.print(
             Text(
                 "Apply is blocked: some targets were hidden. Repeat the preview with --all or --json.",
-                style="mf.warning",
+                style="ft.warning",
             )
         )
     if not rows:
@@ -153,14 +153,14 @@ def render_cleanup(console: Console, value: dict[str, object]) -> None:
     console.print(
         Text(
             "Date selection: " + str(value["date_mode"]) + "; full archive bounds are shown.",
-            style="mf.secondary",
+            style="ft.secondary",
         )
     )
-    console.print(Text(str(value["byte_semantics"]), style="mf.secondary"))
+    console.print(Text(str(value["byte_semantics"]), style="ft.secondary"))
     if not summary["eligible"]:
         console.print("No eligible targets; no files removed or records retired.")
         return
     if value["operation"] == "delete":
-        console.print(Text(str(value["dependency_check"]), style="mf.warning"))
-    console.print(Text("Preview saved: " + str(value["preview_path"]), style="mf.secondary"))
-    console.print(Text("After reviewing: " + str(value["apply_command"]), style="mf.identifier"))
+        console.print(Text(str(value["dependency_check"]), style="ft.warning"))
+    console.print(Text("Preview saved: " + str(value["preview_path"]), style="ft.secondary"))
+    console.print(Text("After reviewing: " + str(value["apply_command"]), style="ft.identifier"))

@@ -91,7 +91,7 @@ def allowed(task: Task, planning: bool, path: str) -> bool:
 
 def candidate(root: Path, state: State, task: Task) -> str:
     """Accept worker commits, or mediate a sandboxed worker's Git write."""
-    if git(root, "branch", "--show-current") != "mf-dev/" + state.run:
+    if git(root, "branch", "--show-current") != "ft-dev/" + state.run:
         raise Stop("worker changed branch")
     head = revision(root)
     git(root, "merge-base", "--is-ancestor", state.head, head)
@@ -119,7 +119,7 @@ def candidate(root: Path, state: State, task: Task) -> str:
         )
         if any(p and not allowed(task, state.planning, p) for p in committed):
             raise Stop("unexpected files in mediated commit")
-    clean(root, head, "mf-dev/" + state.run)
+    clean(root, head, "ft-dev/" + state.run)
     return head
 
 
@@ -199,7 +199,7 @@ def report(root: Path, state: State, task: Task) -> str:
     )
     result += state.work.evidence + "\n\n" + "\n".join(f"- {check}" for check in state.checks)
     result += "\n\nLimitations — " + ("; ".join(state.work.limitations) or "none reported") + "\n"
-    result += f"\nIndependent review — {review.verdict}. See local mf-dev status {state.run} for integration.\n"
+    result += f"\nIndependent review — {review.verdict}. See local ft-dev status {state.run} for integration.\n"
     result += (
         "\nSkills — " + ", ".join(task.skills) + "\n\nDesign — " + ", ".join(task.design) + "\n"
     )

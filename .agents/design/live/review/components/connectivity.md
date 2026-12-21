@@ -1,6 +1,6 @@
 ## WS-02 — Name the WebSocket implementation distinctly
 
-**Observed:** `marketforge-websocket` is both the crate name and the implementation ID for the Tokio + Tungstenite backend. The Registry family is `websocket` and the contract is `websocket.transport`. The current name reads like the name of the whole capability.
+**Observed:** `finthesis-websocket` is both the crate name and the implementation ID for the Tokio + Tungstenite backend. The Registry family is `websocket` and the contract is `websocket.transport`. The current name reads like the name of the whole capability.
 
 **Proposed change:** Use **WebSocket transport** as the user-facing category and **Tokio + Tungstenite** as the built-in implementation label. Keep the family and contract identifiers stable. Decide separately whether to rename the Rust crate. Any change to the registered implementation ID needs to account for existing bindings, saved plans, and evidence references.
 
@@ -11,7 +11,7 @@
 
 **Depends on:** WS-01 (component scaffolding). Registry design is deferred.
 
-Use a user-owned **Compio + Tungstenite** transport as the first real consumer of the WebSocket scaffold. Generate the crate outside MarketForge core, then implement the `websocket.transport` SDK contract using `compio::ws`. Keep the existing Tokio + Tungstenite implementation as the reference.
+Use a user-owned **Compio + Tungstenite** transport as the first real consumer of the WebSocket scaffold. Generate the crate outside FinThesis core, then implement the `websocket.transport` SDK contract using `compio::ws`. Keep the existing Tokio + Tungstenite implementation as the reference.
 | Compio | `event_interval`, `local_queue_size`, `sync_queue_size`, `capacity`, `cqsize`, `thread_pool_limit`, `sqpoll_idle`, `sqpoll_cpu`, `single_issuer`, `coop_taskrun`, `taskrun_flag`, `defer_taskrun` |
 
 

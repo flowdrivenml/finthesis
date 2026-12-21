@@ -12,7 +12,7 @@ from forge.historical.normalization.batch import dense_ranks, plan_batch, publis
 from forge.historical.normalization.mapping import ResolvedArchive
 from forge.markets.models import array, obj
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.dependencies import prepared_references
 
@@ -124,7 +124,7 @@ async def test_content_jobs_ranks_feeds_diagnostics_and_single_file(
         c: AsyncConnection[TupleRow], paths: ProjectPaths, row: dict[str, object], content: str
     ) -> ResolvedArchive:
         if row["id"] == 99:
-            raise MarketForgeError("Missing authoritative tick_size metadata.")
+            raise FinThesisError("Missing authoritative tick_size metadata.")
         stream = f"{row['exchange']}.spot.spot.{row['scope_identifier']}.{content}"
         if row["feed"]:
             stream += f".{row['feed']}"

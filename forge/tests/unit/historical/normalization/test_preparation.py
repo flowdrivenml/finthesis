@@ -18,7 +18,7 @@ from forge.historical.normalization.config import PreparationRequest
 from forge.historical.normalization.mapping import resolve_archive
 from forge.markets.models import array, obj
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.storage.dependencies import prepared_references
 
@@ -249,7 +249,7 @@ async def test_precise_identity_and_local_input_blockers(tmp_path: Path, problem
     elif problem == "identity_conflict":
         row["identity_json"] = {"symbol": "different"}
         reason = "External symbol conflicts"
-    with pytest.raises(MarketForgeError, match=reason):
+    with pytest.raises(FinThesisError, match=reason):
         await resolve_archive(
             cast(AsyncConnection[TupleRow], cast(object, c)), paths, row, "trades"
         )
@@ -271,7 +271,7 @@ async def test_family_identity_has_no_member_contract_specs(tmp_path: Path, asse
     elif assets == "missing":
         c.instruments = []
     with pytest.raises(
-        MarketForgeError, match="family archive identities unresolved|Base-coin scopes require"
+        FinThesisError, match="family archive identities unresolved|Base-coin scopes require"
     ):
         await resolve_archive(
             cast(AsyncConnection[TupleRow], cast(object, c)), paths, row, "trades"
@@ -539,7 +539,7 @@ def test_output_destinations_remain_execution_fields_without_creation(tmp_path: 
     assert staging == tmp_path / "custom/.8.staging.7" and dataset == tmp_path / "custom/8"
     assert not staging.parent.exists()
     dataset.mkdir(parents=True)
-    with pytest.raises(MarketForgeError, match="Output already exists"):
+    with pytest.raises(FinThesisError, match="Output already exists"):
         output_paths(paths, request)
 
 
@@ -660,7 +660,7 @@ async def test_bitget_exact_lookup_precedes_pair_fallback(tmp_path: Path, count:
     c.fallback_instruments = [{**c.instruments[0], "id": 99, "symbol": "BTCUSDT"}]
     c.instruments *= count
     if count == 2:
-        with pytest.raises(MarketForgeError, match="found 2"):
+        with pytest.raises(FinThesisError, match="found 2"):
             await resolve_archive(
                 cast(AsyncConnection[TupleRow], cast(object, c)), paths, row, "trades"
             )
@@ -689,7 +689,7 @@ async def test_bitget_pair_failure_explains_identifier_assets_and_candidates(
             for index, symbol in enumerate(("BTCUSDT", "BTC_USDT"))
         ]
     c.instruments = []
-    with pytest.raises(MarketForgeError) as failure:
+    with pytest.raises(FinThesisError) as failure:
         await resolve_archive(
             cast(AsyncConnection[TupleRow], cast(object, c)), paths, row, "trades"
         )
@@ -713,7 +713,7 @@ async def test_malformed_bitget_pair_is_diagnosed_after_exact_miss(
     row.update(exchange="bitget", scope_identifier=identifier)
     c = Connection()
     c.instruments = []
-    with pytest.raises(MarketForgeError, match="Malformed Bitget spot archive identifier"):
+    with pytest.raises(FinThesisError, match="Malformed Bitget spot archive identifier"):
         await resolve_archive(
             cast(AsyncConnection[TupleRow], cast(object, c)), paths, row, "trades"
         )
@@ -751,13 +751,13 @@ async def test_pair_fallback_does_not_change_other_identities(
     c.fallback_instruments = c.instruments
     c.instruments = []
     if scope == "instrument":
-        with pytest.raises(MarketForgeError, match="found 0"):
+        with pytest.raises(FinThesisError, match="found 0"):
             await resolve_archive(
                 cast(AsyncConnection[TupleRow], cast(object, c)), paths, row, "trades"
             )
     else:
         with pytest.raises(
-            MarketForgeError, match="family archive identities unresolved|Base-coin scopes require"
+            FinThesisError, match="family archive identities unresolved|Base-coin scopes require"
         ):
             await resolve_archive(
                 cast(AsyncConnection[TupleRow], cast(object, c)), paths, row, "trades"
@@ -812,7 +812,7 @@ async def test_family_selection_tracks_each_archive_population(
         c: object, key: str, row: object
     ) -> tuple[int, dict[str, str], dict[str, str]]:
         if key == keys[unlisted]:
-            raise MarketForgeError("Missing applicable specification.")
+            raise FinThesisError("Missing applicable specification.")
         return (
             (10 if key == keys[first] else 11),
             {

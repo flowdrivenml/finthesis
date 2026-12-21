@@ -4,7 +4,7 @@
 
 Status: Architectural and community development ideas — deferred.
 
-This document preserves the long-term vision of MarketForge as an
+This document preserves the long-term vision of FinThesis as an
 extensible quantitative research, development and execution framework.
 
 It supplements the Research and Development architecture without
@@ -19,7 +19,7 @@ users can develop, reuse, compare and share computational components.
 ## 2. Universal Component Architecture
 
 Components should become a first-class architectural layer shared
-across the entire MarketForge ecosystem.
+across the entire FinThesis ecosystem.
 
 A component may represent virtually any reusable computational,
 financial or operational capability.
@@ -46,7 +46,7 @@ financial or operational capability.
 | Output | Recording, streaming, dataset publication |
 
 The component architecture must not restrict development to the
-financial capabilities already implemented by MarketForge.
+financial capabilities already implemented by FinThesis.
 
 Anything with a meaningful reusable responsibility and an explicit
 execution contract may potentially become a component.
@@ -90,7 +90,7 @@ without being forced into identical execution models.
 
 ## 4. Spectra as a Component Library
 
-Spectra should eventually represent MarketForge's maintained collection
+Spectra should eventually represent FinThesis's maintained collection
 of sophisticated financial feature engineering components.
 
 Potential contributions include:
@@ -161,7 +161,7 @@ Investigate appropriate interoperability mechanisms:
 - NumPy-compatible representations.
 - Polars integration.
 - Batch-oriented communication.
-- Existing MarketForge streaming clients.
+- Existing FinThesis streaming clients.
 - Independent process communication where appropriate.
 
 Python connectors should make reusable Rust functionality accessible
@@ -268,7 +268,7 @@ provenance.
 
 ## 8. Persistent Component Catalogue
 
-MarketForge should maintain an authoritative local component catalogue
+FinThesis should maintain an authoritative local component catalogue
 within its existing database infrastructure.
 
 The catalogue should identify:
@@ -287,7 +287,7 @@ The catalogue should identify:
 - Resource requirements.
 
 The same registered component should become discoverable across all
-compatible MarketForge constructors.
+compatible FinThesis constructors.
 
 For example:
 
@@ -316,7 +316,7 @@ constructing its compatible components.
 The primary value proposition is reducing the infrastructure work
 required to investigate a financial idea.
 
-| MarketForge provides | Users concentrate on |
+| FinThesis provides | Users concentrate on |
 |---|---|
 | Exchange connectivity | Financial hypotheses |
 | Native feed configuration | Research methodology |
@@ -347,7 +347,7 @@ and an executable implementation as short as reasonably possible.
 
 ## 10. Community Component Ecosystem
 
-MarketForge should eventually support a community-driven collection
+FinThesis should eventually support a community-driven collection
 of reusable components and financial research.
 
 Potential contributions include:
@@ -514,7 +514,7 @@ exceptional trading returns.
 ## 14. Contribution Recognition and Curation
 
 Establish explicit distinctions between community availability and
-official MarketForge endorsement.
+official FinThesis endorsement.
 
 | Status | Meaning |
 |---|---|
@@ -524,7 +524,7 @@ official MarketForge endorsement.
 | Featured | Particularly valuable contribution highlighted |
 | Official | Accepted into the maintained component library |
 
-Exceptional contributions may be included in the official MarketForge
+Exceptional contributions may be included in the official FinThesis
 documentation.
 
 Potential recognition mechanisms include:
@@ -599,7 +599,7 @@ More reusable components
         ↓
 More research and performance evidence
         ↓
-Improved MarketForge capabilities
+Improved FinThesis capabilities
         ↓
 Lower development barriers
 ```
@@ -629,7 +629,7 @@ participation remains limited.
 
 ## 17. Marketing and Project Positioning
 
-MarketForge should be positioned around its practical engineering
+FinThesis should be positioned around its practical engineering
 value rather than promises of profitable trading.
 
 The central message should be:
@@ -649,7 +649,7 @@ Additional positioning principles:
 - Retain ownership of proprietary computational logic.
 
 The primary demonstration should be what users can build with
-MarketForge and how much infrastructure they no longer need to
+FinThesis and how much infrastructure they no longer need to
 implement themselves.
 
 ---
@@ -685,7 +685,7 @@ Marketing should demonstrate actual implemented capabilities.
 Do not advertise architectural plans as completed functionality.
 
 Avoid unsupported performance comparisons or claims that using
-MarketForge establishes a trading edge.
+FinThesis establishes a trading edge.
 
 ---
 
@@ -756,7 +756,7 @@ correctness, project maintainability or contributor experience.
 ## 21. Final Architectural Vision
 
 ```text
-                         MARKETFORGE
+                         FINTHESIS
                               │
                        Component Ecosystem
                               │
@@ -778,7 +778,7 @@ correctness, project maintainability or contributor experience.
                     Community Contributions
 ```
 
-MarketForge should provide reusable infrastructure and computational
+FinThesis should provide reusable infrastructure and computational
 building blocks without defining the limits of what users can build.
 
 Research discovers useful financial methods.

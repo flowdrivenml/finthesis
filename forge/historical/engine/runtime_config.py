@@ -22,8 +22,9 @@ from tomlkit.items import InlineTable, String, Table
 
 from forge.historical.engine.managed import resolve, supervised
 from forge.historical.engine.runtime import inspect_runtime
+from forge.shared import compatibility
 from forge.shared.config.toml import configuration_item
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership, acquire_file_lock
 from forge.shared.paths import ProjectPaths
 
@@ -72,36 +73,36 @@ def typed_value(field: Mapping[str, Any], raw: str) -> str | bool | int | float:
     if kind == "enum":
         if raw in field["choices"]:
             return raw
-        raise MarketForgeError(f"{field['path']}: choose {', '.join(field['choices'])}.")
+        raise FinThesisError(f"{field['path']}: choose {', '.join(field['choices'])}.")
     if kind == "boolean":
         if raw in {"true", "false"}:
             return raw == "true"
-        raise MarketForgeError(f"{field['path']}: use true or false.")
+        raise FinThesisError(f"{field['path']}: use true or false.")
     if kind == "rate":
         if RATE_VALUE.fullmatch(raw) and math.isfinite(number := float(raw)):
             return number
-        raise MarketForgeError(f"{field['path']}: expected a finite decimal number.")
+        raise FinThesisError(f"{field['path']}: expected a finite decimal number.")
     if kind in {"bytes", "mib"}:
         match = BYTE_VALUE.fullmatch(raw)
         if match is None:
-            raise MarketForgeError(f"{field['path']}: use bytes, KiB, MiB, GiB, or TiB.")
+            raise FinThesisError(f"{field['path']}: use bytes, KiB, MiB, GiB, or TiB.")
         whole, fraction, unit = match.groups()
         if fraction and not unit:
-            raise MarketForgeError(f"{field['path']}: bare bytes must be an integer.")
+            raise FinThesisError(f"{field['path']}: bare bytes must be an integer.")
         scale = 10 ** len(fraction or "")
         amount, remainder = divmod(int(whole + (fraction or "")) * UNITS[unit or ""], scale)
         if kind == "mib" and unit:
             amount, residual_bytes = divmod(amount, 1 << 20)
             if residual_bytes:
-                raise MarketForgeError(f"{field['path']}: use an exact whole number of MiB.")
+                raise FinThesisError(f"{field['path']}: use an exact whole number of MiB.")
         if remainder:
-            raise MarketForgeError(f"{field['path']}: value must be an exact number of bytes.")
+            raise FinThesisError(f"{field['path']}: value must be an exact number of bytes.")
     elif kind in {"integer", "milliseconds"} and re.fullmatch(r"[0-9]+", raw):
         amount = int(raw)
     else:
-        raise MarketForgeError(f"{field['path']}: expected an unsigned integer.")
+        raise FinThesisError(f"{field['path']}: expected an unsigned integer.")
     if amount >= 1 << field["integer_bits"]:
-        raise MarketForgeError(f"{field['path']}: value exceeds the Engine integer range.")
+        raise FinThesisError(f"{field['path']}: value exceeds the Engine integer range.")
     return amount
 
 
@@ -114,7 +115,7 @@ def directory_fd(directory: Path, *, create: bool = False) -> Generator[int]:
         stack.callback(os.close, fd)
         for part in directory.parts[1:]:
             if part == "..":
-                raise MarketForgeError("Unsafe runtime configuration directory.")
+                raise FinThesisError("Unsafe runtime configuration directory.")
             if create:
                 with suppress(FileExistsError):
                     os.mkdir(part, dir_fd=fd)
@@ -147,16 +148,16 @@ class Snapshot:
 def read_entry(fd: int, name: str, *, limit: int | None = None) -> Snapshot:
     entry = os.stat(name, dir_fd=fd, follow_symlinks=False)
     if not stat.S_ISREG(entry.st_mode) or entry.st_nlink != 1:
-        raise MarketForgeError(f"Expected a regular runtime file with one link: {name}")
+        raise FinThesisError(f"Expected a regular runtime file with one link: {name}")
     if limit is not None and entry.st_size > limit:
-        raise MarketForgeError(f"Configuration exceeds inspection limit: {name}")
+        raise FinThesisError(f"Configuration exceeds inspection limit: {name}")
     handle = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
     with os.fdopen(handle, "rb") as stream:
         if identity(os.fstat(stream.fileno())) != identity(entry):
-            raise MarketForgeError("Runtime configuration changed while it was being read.")
+            raise FinThesisError("Runtime configuration changed while it was being read.")
         data = stream.read() if limit is None else stream.read(limit + 1)
         if identity(os.fstat(stream.fileno())) != identity(entry):
-            raise MarketForgeError("Runtime configuration changed while it was being read.")
+            raise FinThesisError("Runtime configuration changed while it was being read.")
     return Snapshot(data, entry, os.fstat(fd))
 
 
@@ -165,16 +166,14 @@ def read_snapshot(path: Path, *, limit: int | None = None) -> Snapshot:
         with directory_fd(path.parent) as fd:
             return read_entry(fd, path.name, limit=limit)
     except OSError as error:
-        raise MarketForgeError(
-            f"Cannot safely read runtime configuration {path}: {error}"
-        ) from error
+        raise FinThesisError(f"Cannot safely read runtime configuration {path}: {error}") from error
 
 
 def parse_document(data: bytes) -> dict[str, Any]:
     try:
         return tomllib.loads(data.decode("utf-8"))
     except (UnicodeError, tomllib.TOMLDecodeError) as error:
-        raise MarketForgeError(f"Invalid runtime TOML: {error}") from error
+        raise FinThesisError(f"Invalid runtime TOML: {error}") from error
 
 
 def replace_entry(path: Path, original: Snapshot, data: bytes) -> None:
@@ -182,7 +181,7 @@ def replace_entry(path: Path, original: Snapshot, data: bytes) -> None:
     temporary = f".{path.name}.{uuid4().hex}.tmp"
     with directory_fd(path.parent) as fd:
         if not os.path.samestat(os.fstat(fd), original.directory):
-            raise MarketForgeError("Runtime configuration directory changed. Preview again.")
+            raise FinThesisError("Runtime configuration directory changed. Preview again.")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=fd)
         try:
             with os.fdopen(handle, "wb") as output:
@@ -200,12 +199,12 @@ def replace_entry(path: Path, original: Snapshot, data: bytes) -> None:
                     or identity(current.info) != identity(original.info)
                     or current.data != original.data
                 ):
-                    raise MarketForgeError("Runtime configuration changed. Preview again.")
+                    raise FinThesisError("Runtime configuration changed. Preview again.")
                 os.replace(temporary, path.name, src_dir_fd=fd, dst_dir_fd=current_fd)
                 try:
                     os.fsync(current_fd)
                 except OSError as error:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         f"Runtime configuration was replaced, but directory sync failed: {error}"
                     ) from error
         finally:
@@ -227,11 +226,11 @@ def create_entry(path: Path, data: bytes) -> None:
                 os.fsync(output.fileno())
             with directory_fd(path.parent) as current_fd:
                 if not os.path.samestat(os.fstat(current_fd), os.fstat(fd)):
-                    raise MarketForgeError("Configuration directory changed. Reload the file.")
+                    raise FinThesisError("Configuration directory changed. Reload the file.")
                 try:
                     os.link(temporary, path.name, src_dir_fd=fd, dst_dir_fd=current_fd)
                 except FileExistsError:
-                    raise MarketForgeError(
+                    raise FinThesisError(
                         "Configuration was created externally. Reload the file."
                     ) from None
             os.unlink(temporary, dir_fd=fd)
@@ -282,9 +281,9 @@ class RuntimeConfiguration:
         if self._schema is None or self._schema_engine != installed:
             result = supervised([str(binary), "--runtime-schema"], cwd=self.paths.root)
             if result.returncode:
-                raise MarketForgeError(
+                raise FinThesisError(
                     f"Managed {self.label} Engine cannot report the runtime schema. "
-                    f"Run mf engine build {self.operation}."
+                    f"Run ft engine build {self.operation}."
                 )
             try:
                 schema = json.loads(result.stdout)
@@ -294,12 +293,12 @@ class RuntimeConfiguration:
                 ):
                     raise ValueError("unsupported protocol")
                 if identity(binary.stat()) != installed:
-                    raise MarketForgeError(f"Managed {self.label} Engine changed. Preview again.")
+                    raise FinThesisError(f"Managed {self.label} Engine changed. Preview again.")
                 self._schema = cast(dict[str, Any], schema)
                 self._schema_engine = installed
             except (ValueError, KeyError, TypeError) as error:
-                raise MarketForgeError(
-                    f"Unsupported {self.label} runtime schema response. Run mf engine build {self.operation}."
+                raise FinThesisError(
+                    f"Unsupported {self.label} runtime schema response. Run ft engine build {self.operation}."
                 ) from error
         return self._schema
 
@@ -307,7 +306,7 @@ class RuntimeConfiguration:
         for field in self.schema()["fields"]:
             if field["path"] == path:
                 return cast(dict[str, Any], field)
-        raise MarketForgeError(f"Unsupported {self.label} runtime field: {path}")
+        raise FinThesisError(f"Unsupported {self.label} runtime field: {path}")
 
     def snapshot(self) -> Snapshot:
         path = self.paths.runtime_config(self.operation)
@@ -317,12 +316,12 @@ class RuntimeConfiguration:
         if self.operation == "convert" and binary is None:
             self.schema()
         # Use the same file name and project root as an ordinary Engine invocation.
-        with TemporaryDirectory(prefix=f"marketforge-{self.operation}-config-") as temporary:
+        with TemporaryDirectory(prefix=f"finthesis-{self.operation}-config-") as temporary:
             candidate = Path(temporary) / self.path.name
             candidate.write_bytes(data)
             try:
                 return inspect_runtime(self.paths, self.operation, candidate, binary)
-            except MarketForgeError as error:
+            except FinThesisError as error:
                 message = (
                     str(error)
                     .removeprefix(f"{self.operation} runtime {candidate}: ")
@@ -331,7 +330,7 @@ class RuntimeConfiguration:
                     .removeprefix(f"invalid configuration: historical configuration {candidate}: ")
                     .removeprefix("invalid configuration: ")
                 )
-                raise MarketForgeError(message.replace(str(candidate), str(self.path))) from error
+                raise FinThesisError(message.replace(str(candidate), str(self.path))) from error
 
     def describe(
         self,
@@ -388,9 +387,9 @@ class RuntimeConfiguration:
         """Update one draft field without validating an intermediate configuration."""
         field = self.field(path)
         if not field["mutable"]:
-            raise MarketForgeError(f"{path}: runtime schema identity is immutable.")
+            raise FinThesisError(f"{path}: runtime schema identity is immutable.")
         if raw is None and field["required"] and stage is None:
-            raise MarketForgeError(f"{path}: a required field cannot be unset.")
+            raise FinThesisError(f"{path}: a required field cannot be unset.")
         configured = parse_document(data)
         current, source = configured_at(configured.get(stage, {}) if stage else configured, path)
         if raw is None and current is MISSING:
@@ -398,7 +397,7 @@ class RuntimeConfiguration:
         try:
             document = tomlkit.parse(data.decode("utf-8"))
         except ParseError as error:
-            raise MarketForgeError(f"Cannot round-trip runtime TOML: {error}") from error
+            raise FinThesisError(f"Cannot round-trip runtime TOML: {error}") from error
         node: Container | Table | InlineTable | OutOfOrderTableProxy = document
         parts = path.split(".")
         if stage:
@@ -409,7 +408,7 @@ class RuntimeConfiguration:
                 node[part] = configuration_item({}, inline=isinstance(node, InlineTable))
             member = node[part]
             if not isinstance(member, (Table, InlineTable, OutOfOrderTableProxy)):
-                raise MarketForgeError(f"{path}: expected a TOML table at {part}.")
+                raise FinThesisError(f"{path}: expected a TOML table at {part}.")
             parents.append((node, part))
             node = member
         key = parts[-1]
@@ -464,10 +463,10 @@ class RuntimeConfiguration:
             type(after.get("schema_version")) is not int
             or before["schema_version"] != after["schema_version"]
         ):
-            raise MarketForgeError("Runtime schema identity is immutable.")
+            raise FinThesisError("Runtime schema identity is immutable.")
         try:
             current = effective if candidate == original.data else self.validate(original.data)
-        except MarketForgeError:
+        except FinThesisError:
             current = None  # A candidate can repair settings rejected by the Engine.
         changes: list[dict[str, Any]] = []
         for field in schema["fields"]:
@@ -512,7 +511,7 @@ class RuntimeConfiguration:
                     }
                 )
         if identity(resolve(self.paths, self.operation).stat()) != schema_engine:
-            raise MarketForgeError(f"Managed {self.label} Engine changed. Preview again.")
+            raise FinThesisError(f"Managed {self.label} Engine changed. Preview again.")
         return Change(
             original,
             candidate,
@@ -524,18 +523,20 @@ class RuntimeConfiguration:
 
     def apply(self, change: Change, *, acknowledge_risk: bool = False) -> None:
         if change.requires_acknowledgement and not acknowledge_risk:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Integrity-critical changes require --acknowledge-risk with --apply."
             )
         if change.candidate == change.original.data:
             return
         with (
             WorkspaceOwnership(self.paths),
-            acquire_file_lock(self.paths.root / ".marketforge-engine.lock"),
+            acquire_file_lock(
+                compatibility.existing_name(self.paths.root / ".finthesis-engine.lock")
+            ),
         ):
             binary = resolve(self.paths, self.operation)
             if identity(binary.stat()) != change.engine_identity:
-                raise MarketForgeError(f"Managed {self.label} Engine changed. Preview again.")
+                raise FinThesisError(f"Managed {self.label} Engine changed. Preview again.")
             # Verify the exact candidate again against the currently installed Engine.
             self.validate(change.candidate, binary)
             replace_entry(self.path, change.original, change.candidate)

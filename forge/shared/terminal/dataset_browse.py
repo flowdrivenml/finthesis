@@ -48,7 +48,7 @@ def next_page(request: DatasetRequest, result: Row) -> str:
         ("limit", request.limit),
         ("offset", request.offset + request.limit),
     ]
-    command = ["mf", "datasets", request.dataset_action, f"--{result['environment']}"]
+    command = ["ft", "datasets", request.dataset_action, f"--{result['environment']}"]
     for name, value in options:
         if value is not None:
             command.extend((f"--{name}", str(value)))
@@ -165,18 +165,18 @@ def render_rows(console: Console, rows: list[Row], view: str, request: DatasetRe
             cells = (ref, facts, kind, stage)
         else:
             cells = (ref, identity, market, kind, bounds, metrics, stage, state)
-        styles = ("mf.dataset_id", "mf.heading", "mf.body", "mf.identifier_detail")
+        styles = ("ft.dataset_id", "ft.heading", "ft.body", "ft.identifier_detail")
         table.add_row(
             *(
-                Text(cell, styles[index] if index < len(styles) else "mf.body")
+                Text(cell, styles[index] if index < len(styles) else "ft.body")
                 for index, cell in enumerate(cells)
             )
         )
     if rows:
         console.print(table)
     for ref, index in indexed.items():
-        console.print(Text(f"Key {index} · Indexed output reference", style="mf.secondary"))
-        console.print(Text(ref, style="mf.identifier"))
+        console.print(Text(f"Key {index} · Indexed output reference", style="ft.secondary"))
+        console.print(Text(ref, style="ft.identifier"))
     if request.wide and view == "files":
         for row in rows:
             if row.get("storage_path"):
@@ -188,7 +188,7 @@ def render_browse(console: Console, result: Row, request: DatasetRequest) -> Non
     console.print(
         Text(
             VIEWS[result["view"]].resolve(request.sort, request.order).description,
-            style="mf.secondary",
+            style="ft.secondary",
         )
     )
     view = result["view"]
@@ -244,14 +244,14 @@ def render_browse(console: Console, result: Row, request: DatasetRequest) -> Non
         )
     )
     if view in {"publications", "coverage"}:
-        console.print(Text("Observed bounds do not establish continuity.", style="mf.secondary"))
+        console.print(Text("Observed bounds do not establish continuity.", style="ft.secondary"))
     if any(row["operation"] == "convert" for row in rows):
         console.print(
-            Text("Conversion membership describes its source publication.", style="mf.secondary")
+            Text("Conversion membership describes its source publication.", style="ft.secondary")
         )
     if result["has_more"]:
         console.print(
-            Text(f"Next · {next_page(request, result)}", style="mf.identifier"), soft_wrap=True
+            Text(f"Next · {next_page(request, result)}", style="ft.identifier"), soft_wrap=True
         )
     elif view == "publications" and rows:
         selector = (
@@ -261,8 +261,8 @@ def render_browse(console: Console, result: Row, request: DatasetRequest) -> Non
         )
         console.print(
             Text(
-                f"Inspect · mf datasets show --{result['environment']} {selector}",
-                style="mf.identifier",
+                f"Inspect · ft datasets show --{result['environment']} {selector}",
+                style="ft.identifier",
             )
         )
 
@@ -336,7 +336,7 @@ def render_detail(
         )
     if action == "streams":
         console.print(
-            Text(STREAMS.resolve(request.sort, request.order).description, style="mf.secondary")
+            Text(STREAMS.resolve(request.sort, request.order).description, style="ft.secondary")
         )
     if "legacy_dataset_id" in result:
         render_inspection(console, action, result, show_header=False)
@@ -353,8 +353,8 @@ def render_detail(
             ("Data", KINDS.get(str(item.get("data_type")), "Unknown")),
         ]
         if request.output_ref:
-            console.print(Text("Indexed output reference", style="mf.identifier"))
-            console.print(Text(request.output_ref, style="mf.identifier"), soft_wrap=True)
+            console.print(Text("Indexed output reference", style="ft.identifier"))
+            console.print(Text(request.output_ref, style="ft.identifier"), soft_wrap=True)
             console.print()
             facts.append(("Target quote", str(item.get("target_quote") or "Unknown")))
             if request.part:
@@ -382,8 +382,8 @@ def render_detail(
                 ("Manifest", str(publication.get("manifest_path"))),
             ]
         summary(console, facts)
-        console.print(Text(f"Streams · mf datasets streams {request.id} --{environment}"))
-        console.print(Text(f"Partitions · mf datasets partitions {request.id} --{environment}"))
+        console.print(Text(f"Streams · ft datasets streams {request.id} --{environment}"))
+        console.print(Text(f"Partitions · ft datasets partitions {request.id} --{environment}"))
 
         return
     if action == "verify":
@@ -420,7 +420,7 @@ def render_detail(
         if item.get("canonical_publication_id") is not None:
             console.print(
                 Text(
-                    f"Canonical · mf datasets show --{environment} --publication-id {item['canonical_publication_id']}"
+                    f"Canonical · ft datasets show --{environment} --publication-id {item['canonical_publication_id']}"
                 ),
                 soft_wrap=True,
             )
@@ -456,18 +456,18 @@ def render_detail(
             else f"--publication-id {request.publication_id}"
         )
         console.print(
-            Text(f"Partitions · mf datasets partitions {selection} --{environment}"), soft_wrap=True
+            Text(f"Partitions · ft datasets partitions {selection} --{environment}"), soft_wrap=True
         )
         if request.publication_id is not None:
             console.print(
                 Text(
-                    f"Streams · mf datasets streams --{environment} --publication-id {request.publication_id}"
+                    f"Streams · ft datasets streams --{environment} --publication-id {request.publication_id}"
                 ),
                 soft_wrap=True,
             )
             console.print(
                 Text(
-                    f"Files · mf datasets list --{environment} --view files --publication-id {request.publication_id}"
+                    f"Files · ft datasets list --{environment} --view files --publication-id {request.publication_id}"
                 ),
                 soft_wrap=True,
             )

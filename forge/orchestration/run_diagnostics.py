@@ -16,7 +16,7 @@ from typing import BinaryIO, cast
 from forge.historical.archives.storage.files import disk
 from forge.orchestration.inspection import MANAGED_RUN, run_root
 from forge.orchestration.runs import RunInspection, inspect_run_evidence, safe_reference
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.presentation.run_diagnostics import (
     Diagnostic,
@@ -75,7 +75,7 @@ REPORT_LINKS = frozenset(
 def open_evidence(path: Path, root: Path) -> Generator[BinaryIO]:
     """Pin every directory and reject symlinks, devices and out-of-scope paths."""
     if not path.is_absolute() or not path.is_relative_to(root) or ".." in path.parts:
-        raise MarketForgeError("Evidence is outside the Runs artifact scope.")
+        raise FinThesisError("Evidence is outside the Runs artifact scope.")
     with ExitStack() as handles:
         flags = os.O_DIRECTORY | os.O_NOFOLLOW
         directory = os.open(path.anchor, flags)
@@ -86,7 +86,7 @@ def open_evidence(path: Path, root: Path) -> Generator[BinaryIO]:
         descriptor = os.open(path.name, os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
         handles.callback(os.close, descriptor)
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
-            raise MarketForgeError("Evidence is not a regular file.")
+            raise FinThesisError("Evidence is not a regular file.")
         with os.fdopen(descriptor, "rb", closefd=False) as stream:
             yield stream
 
@@ -166,8 +166,8 @@ class DiagnosticReader:
                 run_root(self.root, name) if not MANAGED_RUN.fullmatch(name) else self.root / name
             )
             if record and Path(str(record.get("artifact_root"))).resolve() != directory.resolve():
-                raise MarketForgeError("Run evidence belongs to a different workspace.")
-        except (OSError, MarketForgeError) as error:
+                raise FinThesisError("Run evidence belongs to a different workspace.")
+        except (OSError, FinThesisError) as error:
             self.notice(str(error))
             return
         self.scopes[name] = {directory}
@@ -444,7 +444,7 @@ class DiagnosticReader:
                 if entry.severity == "error"
             )
             return replace(summary, cause=causes, evidence=evidence)
-        except (OSError, ValueError, MarketForgeError, RecursionError) as error:
+        except (OSError, ValueError, FinThesisError, RecursionError) as error:
             return replace(summary, limitation=f"Unable to verify stage report {path}: {error}")
 
     def _read_conversion_failure(
@@ -501,7 +501,7 @@ class DiagnosticReader:
                 )
         except FileNotFoundError:
             return replace(summary, limitation=f"Preparation report or recipe is missing: {path}")
-        except (OSError, ValueError, MarketForgeError, RecursionError) as error:
+        except (OSError, ValueError, FinThesisError, RecursionError) as error:
             return replace(
                 summary, limitation=f"Unable to verify preparation report {path}: {error}"
             )
@@ -613,7 +613,7 @@ class DiagnosticReader:
                         ):
                             entry = replace(entry, explanation=known)
                         yield entry
-        except (OSError, ValueError, MarketForgeError, RecursionError):
+        except (OSError, ValueError, FinThesisError, RecursionError):
             self.notice(f"{path.name} for {source.run_id} is missing, invalid, or unsafe.")
 
     def _events(self, stream: BinaryIO, source: EvidenceSource) -> Iterator[Diagnostic | None]:
@@ -720,10 +720,10 @@ class DiagnosticReader:
                     or environment
                     and evidence.record.get("database_purpose") != environment
                 ):
-                    raise MarketForgeError("Child relationship is unavailable.")
+                    raise FinThesisError("Child relationship is unavailable.")
                 self.run_depth[child] = depth
                 await disk(self._add_run, evidence, stage)
-            except (OSError, MarketForgeError, ValueError):
+            except (OSError, FinThesisError, ValueError):
                 self.notice(f"Child run {child} could not be inspected in the selected registry.")
         entries = await disk(self._page)
         more = bool(self.pending or self.active is not None or self.children)

@@ -1,6 +1,6 @@
 # Development orchestrator
 
-Independent infrastructure assignment from the MarketForge orchestrator
+Independent infrastructure assignment from the FinThesis orchestrator
 handoff, baseline `fdd83847da3223175e26aad8697e3545f779ea1b`.
 Keep the [coordinator](../../orchestrator/README.md) outside the trading
 runtime. Preserve the Markdown inventory and local Git artifacts.

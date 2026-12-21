@@ -18,7 +18,7 @@ from forge.shared.database.connection import expected_database
 from forge.shared.database.migrations import MIGRATED_SCHEMAS, require_current
 from forge.shared.database.sqlite import open_database
 from forge.shared.database.testing import testing_connection
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 SCHEMAS = ("forge_meta", *MIGRATED_SCHEMAS)
@@ -31,7 +31,7 @@ def snapshot(
 
     def progress(status: int, remaining: int, total: int) -> None:
         if time.monotonic() > deadline or (control and control.cancelled):
-            raise MarketForgeError("SQLite snapshot cancelled or timed out.")
+            raise FinThesisError("SQLite snapshot cancelled or timed out.")
 
     try:
         with (
@@ -44,7 +44,7 @@ def snapshot(
                 dest.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
                 or dest.execute("PRAGMA foreign_key_check").fetchone()
             ):
-                raise MarketForgeError("SQLite integrity validation failed.")
+                raise FinThesisError("SQLite integrity validation failed.")
             if renew:
                 dest.execute(
                     "UPDATE forge_meta_database_identity SET database_id=? WHERE singleton",
@@ -57,13 +57,13 @@ def snapshot(
                 dest.execute("PRAGMA journal_mode=WAL")
             return str(identity)
     except sqlite3.Error as error:
-        raise MarketForgeError("Could not verify the SQLite snapshot.") from error
+        raise FinThesisError("Could not verify the SQLite snapshot.") from error
 
 
 def validate_destination(name: str) -> None:
-    if not re.fullmatch(r"marketforge_restore_[a-f0-9]{8,32}", name):
-        raise MarketForgeError(
-            "Restore requires a fresh disposable database named marketforge_restore_<8..32 hex digits>; marketforge_test and production are forbidden."
+    if not re.fullmatch(r"finthesis_restore_[a-f0-9]{8,32}", name):
+        raise FinThesisError(
+            "Restore requires a fresh disposable database named finthesis_restore_<8..32 hex digits>; finthesis_test and production are forbidden."
         )
 
 
@@ -131,11 +131,11 @@ def backup(
         or destination.is_relative_to(paths.raw_dir.resolve())
         or destination.is_relative_to(paths.datasets_dir.resolve())
     ):
-        raise MarketForgeError(
+        raise FinThesisError(
             "Backup destination must be outside configuration, raw and dataset roots."
         )
     if destination.exists():
-        raise MarketForgeError("Backup destination must not already exist.")
+        raise FinThesisError("Backup destination must not already exist.")
     destination.mkdir(parents=True, mode=0o700)
     archive = destination / "registry.sqlite3"
     identity = snapshot(Path(dsn), archive, control)
@@ -145,14 +145,14 @@ def backup(
     if paths.config_dir.exists():
         for index, path in enumerate(paths.config_dir.rglob("*.toml")):
             if index >= 10000:
-                raise MarketForgeError("Configuration snapshot exceeds 10000 TOML files.")
+                raise FinThesisError("Configuration snapshot exceeds 10000 TOML files.")
             if path.is_symlink() or not path.resolve().is_relative_to(paths.config_dir.resolve()):
-                raise MarketForgeError(
+                raise FinThesisError(
                     "Configuration symlinks outside the config root are not backed up."
                 )
             total += path.stat().st_size
             if total > 64 * 1024 * 1024:
-                raise MarketForgeError("Configuration snapshot exceeds 64 MiB.")
+                raise FinThesisError("Configuration snapshot exceeds 64 MiB.")
             relative = path.relative_to(paths.config_dir)
             target = destination / "configuration" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -167,7 +167,7 @@ def backup(
         "configuration": copied,
         "artifact_references": audit,
         "secrets_included": False,
-        "restore": "Only a new marketforge_restore_<hex> database; raw/dataset/run bytes must be retained separately.",
+        "restore": "Only a new finthesis_restore_<hex> database; raw/dataset/run bytes must be retained separately.",
     }
     (destination / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return {
@@ -195,7 +195,7 @@ def restore(
         or manifest.get("status") != "complete"
         or digest(archive) != manifest.get("registry_sha256")
     ):
-        raise MarketForgeError("Backup manifest/archive validation failed.")
+        raise FinThesisError("Backup manifest/archive validation failed.")
     for entry in array(manifest.get("configuration")):
         row = obj(entry)
         relative = Path(string(row.get("path")))
@@ -207,24 +207,24 @@ def restore(
             or not candidate.resolve().is_relative_to((backup_root / "configuration").resolve())
             or digest(candidate) != row.get("sha256")
         ):
-            raise MarketForgeError("Configuration snapshot integrity failed.")
+            raise FinThesisError("Configuration snapshot integrity failed.")
 
     expected_database(dsn, testing=True)
     with closing(open_database(Path(dsn), mode="ro")) as selected:
         require_current(selected, True)
     target = Path(dsn).with_name(destination + ".sqlite3")
     if any(os.path.lexists(str(target) + suffix) for suffix in ("", "-wal", "-shm", "-journal")):
-        raise MarketForgeError("Restore destination already exists. Refusing any overwrite.")
+        raise FinThesisError("Restore destination already exists. Refusing any overwrite.")
     with TemporaryDirectory(dir=target.parent) as temp:
         staged = Path(temp) / target.name
         identity = snapshot(archive, staged, control, renew=True)
         if identity != manifest.get("registry_id"):
-            raise MarketForgeError("Backup registry identity mismatch.")
+            raise FinThesisError("Backup registry identity mismatch.")
         staged.chmod(0o600)
         try:
             os.link(staged, target)
         except FileExistsError:
-            raise MarketForgeError(
+            raise FinThesisError(
                 "Restore destination already exists. Refusing any overwrite."
             ) from None
     return {

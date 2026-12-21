@@ -8,7 +8,7 @@ import pytest
 
 from forge.lab import Research, projects
 from forge.lab.optimization import StudyDefinition
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.tests.unit.lab.test_studies import study as study
 from forge.tests.unit.tui.workspace import settled, snapshot, workspace
@@ -33,7 +33,7 @@ async def test_history_inventory(study: StudyDefinition) -> None:
         assert row.name == str(study.study_id)
         assert lab.columns(row)[0].label == "Study UUID"
     assert snapshot(project.experiments) == before
-    with patch.object(lab, "database_dsn", side_effect=MarketForgeError("offline")):
+    with patch.object(lab, "database_dsn", side_effect=FinThesisError("offline")):
         page = await lab.history_page(app, "Results", project.project.id, "", 0, 10)
         assert page.project == project.project and not page.rows and page.issues
     db = project.experiments / "studies" / str(study.study_id) / "optuna/trials.db"
@@ -219,7 +219,7 @@ async def test_late_heartbeat(tmp_path: Path, fails: bool, change: str) -> None:
         started.set()
         await release.wait()
         if fails:
-            raise MarketForgeError("offline")
+            raise FinThesisError("offline")
         return str(uuid4())
 
     with (

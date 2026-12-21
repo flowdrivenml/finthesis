@@ -30,7 +30,7 @@ Reuse its [owner](../../../workshop/components/trade-recovery/src/lib.rs),
 [reconciliation](../../../workshop/components/trade-recovery/src/reconcile.rs)
 and [C04 adapter](../../../engine/src/live/trade_recovery.rs). Today only
 tests can join a common consecutive domain. The loopback peer supplies
-`X-MarketForge-More`. Neither convention describes a native guarantee.
+`X-FinThesis-More`. Neither convention describes a native guarantee.
 
 [E04.6](../14-trade-collector/RESULT.md#scope-and-local-attachments) still
 lacks [public capture evidence](../../design/live/infrastructure/collector-implementation.md)
@@ -190,10 +190,10 @@ consumers, including the binary route tests. Use the existing local archive
 read-only and compare replay with its saved audit.
 
 ~~~sh
-cargo test --frozen -p marketforge-http --test conformance
-cargo test --frozen -p marketforge-exchanges --test inventory
-cargo test --frozen -p marketforge-fixtures --bin marketforge-fixtures routes::tests
-cargo test --frozen -p marketforge-live --features trade-recovery --test trade_recovery
+cargo test --frozen -p finthesis-http --test conformance
+cargo test --frozen -p finthesis-exchanges --test inventory
+cargo test --frozen -p finthesis-fixtures --bin finthesis-fixtures routes::tests
+cargo test --frozen -p finthesis-live --features trade-recovery --test trade_recovery
 ~~~
 
 Repeat affected regressions after integration. Check formatting, scoped

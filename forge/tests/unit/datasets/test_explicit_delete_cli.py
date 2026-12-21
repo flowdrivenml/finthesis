@@ -4,7 +4,7 @@ from typing import cast
 import pytest
 
 from forge.cli.commands.datasets import configure, run_explicit_delete
-from forge.shared.errors import MarketForgeError
+from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
 
@@ -58,5 +58,5 @@ def test_delete_rejects_expanded_or_unreviewed_application(
     arguments: list[str], message: str
 ) -> None:
     args = parser().parse_args(["delete", *arguments])
-    with pytest.raises(MarketForgeError, match=message):
+    with pytest.raises(FinThesisError, match=message):
         run_explicit_delete(args, cast(ApplicationContext, None))
