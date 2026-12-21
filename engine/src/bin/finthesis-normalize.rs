@@ -1,4 +1,7 @@
-use finthesis_engine::historical::config::wire;
+use finthesis_engine::historical::{
+    config::wire,
+    normalize::manifest::{RawInputs, fingerprints, registration},
+};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -34,7 +37,7 @@ use finthesis_engine::tui::processing::{
 #[command(group(
     ArgGroup::new("input")
         .required(true)
-        .args(["batch", "job", "jobs_dir", "validate_profiles", "validate_batch", "validate_dataset", "resolve_batch", "protocol", "runtime_settings", "runtime_schema"])
+        .args(["batch", "job", "jobs_dir", "validate_profiles", "validate_batch", "validate_dataset", "verify_sha256", "resolve_batch", "protocol", "runtime_settings", "runtime_schema"])
 ))]
 struct Args {
     /// Resolve profiles and bounded archive family identities without normalizing.
@@ -43,13 +46,28 @@ struct Args {
     /// Validate committed manifest and resolved-job semantics without processing.
     #[arg(long)]
     validate_dataset: Option<PathBuf>,
+    /// Return versioned registration evidence for committed outputs.
+    #[arg(long)]
+    registration_evidence: bool,
+    /// Verify only this manifest-relative primary file and its reconstruction evidence. Repeatable.
+    #[arg(long, requires = "validate_dataset")]
+    primary_file: Vec<String>,
+    /// Verify exact raw archive digests keyed by job and absolute path.
+    #[arg(long, requires = "raw_root")]
+    raw_pins: Option<PathBuf>,
+    /// Constrain explicit raw verification to this managed directory.
+    #[arg(long)]
+    raw_root: Option<PathBuf>,
+    /// Compare a bounded selection of committed files with caller-supplied fingerprints.
+    #[arg(long)]
+    verify_sha256: Option<PathBuf>,
     /// Report the nonexecuting orchestration protocol.
     #[arg(long)]
     protocol: bool,
     /// Compile a historical configuration root's profile catalogue without processing.
     #[arg(long)]
     validate_profiles: Option<PathBuf>,
-    /// Validate a prepared batch with the production parser without opening archives.
+    /// Validate a prepared batch. Only explicit --raw-pins opens archives.
     #[arg(long)]
     validate_batch: Option<PathBuf>,
     /// Execute a schema-version-4 prepared normalization batch.
@@ -187,6 +205,7 @@ fn execute(
     run_id: &mut Option<String>,
     total: &mut usize,
     results: &mut Vec<ProcessingResult>,
+    raw: &mut Option<RawInputs>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace(args)?;
     // Identify batch/run before configuration failure, without opening sources.
@@ -218,6 +237,9 @@ fn execute(
             .iter()
             .filter(|job| !job.tasks.is_empty())
             .count();
+    }
+    if let (Some(batch), Some(pins), Some(raw_root)) = (&batch, &args.raw_pins, &args.raw_root) {
+        *raw = Some(RawInputs::verify(batch, &root, raw_root, pins)?);
     }
     let config = load_processing_config(resolve_path(&root, &args.config), &root)?;
     let catalog = FormatCatalog::load(
@@ -327,7 +349,20 @@ fn main() -> std::process::ExitCode {
         }
     }
     let args = Args::parse();
+    if (args.raw_pins.is_some()
+        && args.batch.is_none()
+        && args.validate_batch.is_none()
+        && args.resolve_batch.is_none())
+        || (args.raw_root.is_some() && args.validate_dataset.is_none() && args.raw_pins.is_none())
+        || (args.registration_evidence && args.validate_dataset.is_none() && args.batch.is_none())
+    {
+        eprintln!(
+            "Use --raw-pins and --raw-root with a batch, or --raw-root alone with --validate-dataset. Registration evidence requires --batch or --validate-dataset."
+        );
+        return std::process::ExitCode::FAILURE;
+    }
     if args.protocol
+        || args.verify_sha256.is_some()
         || args.validate_profiles.is_some()
         || args.runtime_settings.is_some()
         || args.runtime_schema
@@ -336,37 +371,19 @@ fn main() -> std::process::ExitCode {
         || args.resolve_batch.is_some()
     {
         let result = (|| -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+            if let Some(path) = &args.verify_sha256 {
+                return Ok(fingerprints::verify(path)?);
+            }
             if args.protocol {
                 return Ok(
-                    serde_json::json!({"schema_version":1,"kind":"forge_engine_protocol","batch_schema_versions":[4],"result_file":true,"managed_output":true,"runtime_schema":true,"profile_schema_versions":[2]}),
+                    serde_json::json!({"schema_version":1,"kind":"forge_engine_protocol","registration_version":1,"batch_schema_versions":[4],"result_file":true,"managed_output":true,"runtime_schema":true,"profile_schema_versions":[2]}),
                 );
             }
             if let Some(path) = &args.validate_dataset {
-                use finthesis_engine::historical::normalize::manifest::DatasetManifest;
-                let manifest: DatasetManifest =
-                    serde_json::from_slice(&fs::read(path.join("manifest.json"))?)?;
-                manifest.validate_streams()?;
-                let files =
-                    finthesis_engine::historical::normalize::manifest::inspect_parquet_files(path)?;
-                let auxiliary =
-                    finthesis_engine::historical::normalize::manifest::inspect_auxiliary_files(
-                        path,
-                    )?;
-                if files != manifest.files
-                    || auxiliary != manifest.auxiliary_files
-                    || manifest.integrity_status != manifest.integrity_evaluation.status
-                {
-                    return Err(
-                        "committed file inventory or integrity evidence differs from manifest"
-                            .into(),
-                    );
-                }
-                let job = finthesis_engine::historical::job::load_committed_processing_job(path)?;
-                if manifest.job_id != job.job_id.0
-                    || manifest.dataset_id != job.dataset_id.0
-                    || job.output.dataset_path != *path
-                {
-                    return Err("dataset publication identity/path mismatch".into());
+                let evidence =
+                    registration::validate(path, &args.primary_file, args.raw_root.as_deref())?;
+                if args.registration_evidence {
+                    return Ok(evidence);
                 }
                 return Ok(
                     serde_json::json!({"schema_version":1,"kind":"dataset_validation","status":"valid"}),
@@ -399,8 +416,17 @@ fn main() -> std::process::ExitCode {
                     .clone()
                     .unwrap_or_else(|| root.join(DEFAULT_PROFILES_ROOT)),
             )?;
+            let raw = args
+                .raw_pins
+                .as_deref()
+                .zip(args.raw_root.as_deref())
+                .map(|(pins, raw_root)| RawInputs::verify(&batch, &root, raw_root, pins))
+                .transpose()?;
             if args.resolve_batch.is_some() {
                 let jobs = batch.resolve_jobs(&catalog, &config, &root)?;
+                if let Some(raw) = &raw {
+                    raw.check_unchanged()?;
+                }
                 let mut instruments = std::collections::BTreeMap::new();
                 let mut members = Vec::new();
                 for task in jobs.iter().flat_map(|job| &job.tasks) {
@@ -424,7 +450,7 @@ fn main() -> std::process::ExitCode {
                 }
             }
             Ok(
-                serde_json::json!({"schema_version":1,"kind":"batch_validation","status":"valid","run_id":batch.run_id,"level":"production parser and metadata; archives not opened"}),
+                serde_json::json!({"schema_version":1,"kind":"batch_validation","status":"valid","run_id":batch.run_id,"level":if raw.is_some() { "production parser, metadata and archive fingerprints" } else { "production parser and metadata; archives not opened" }}),
             )
         })();
         return match result {
@@ -441,7 +467,28 @@ fn main() -> std::process::ExitCode {
     let mut run_id = None;
     let mut total = 0;
     let mut jobs = vec![];
-    let execution = execute(&args, &mut run_id, &mut total, &mut jobs);
+    let mut raw = None;
+    let mut execution = execute(&args, &mut run_id, &mut total, &mut jobs, &mut raw);
+    let mut registrations = std::collections::BTreeMap::new();
+    if let Some(raw) = &raw
+        && let Err(error) = raw.check_unchanged()
+    {
+        execution = Err(error.into());
+    } else if args.registration_evidence {
+        for job in jobs
+            .iter()
+            .filter(|job| job.status == ProcessingStatus::Complete)
+        {
+            match registration::committed(job, raw.as_ref()) {
+                Ok(value) => {
+                    registrations.insert(job.job_id.0, value);
+                }
+                Err(error) => {
+                    execution = execution.and(Err(error));
+                }
+            }
+        }
+    }
     let interrupted = execution
         .as_ref()
         .err()
@@ -453,39 +500,14 @@ fn main() -> std::process::ExitCode {
         }
         NormalizationError::from_error(e.as_ref())
     });
-    let response = NormalizationResponse::new(run_id, total, jobs, error);
+    let mut response = NormalizationResponse::new(run_id, total, jobs, error);
+    for job in &mut response.jobs {
+        job.registration_evidence = registrations.remove(&job.job_id.0);
+    }
     let success = response.status == ProcessingStatus::Complete;
-    match serde_json::to_string(&response) {
-        Ok(json) => {
-            use std::io::Write;
-            if let Some(path) = &args.result_file {
-                let result = (|| -> std::io::Result<()> {
-                    let mut file = fs::OpenOptions::new()
-                        .write(true)
-                        .create_new(true)
-                        .open(path)?;
-                    writeln!(file, "{json}")?;
-                    file.sync_all()?;
-                    fs::File::open(
-                        path.parent()
-                            .filter(|p| !p.as_os_str().is_empty())
-                            .unwrap_or(Path::new(".")),
-                    )?
-                    .sync_all()
-                })();
-                if let Err(error) = result {
-                    eprintln!("cannot persist normalization response: {error}");
-                    return std::process::ExitCode::FAILURE;
-                }
-            }
-            if !args.managed_output && writeln!(std::io::stdout().lock(), "{json}").is_err() {
-                return std::process::ExitCode::FAILURE;
-            }
-        }
-        Err(e) => {
-            eprintln!("cannot serialize normalization response: {e}");
-            return std::process::ExitCode::FAILURE;
-        }
+    if let Err(error) = write_result(&args, &response) {
+        eprintln!("cannot persist normalization response: {error}");
+        return std::process::ExitCode::FAILURE;
     }
     if interrupted {
         std::process::ExitCode::from(130)
@@ -494,6 +516,32 @@ fn main() -> std::process::ExitCode {
     } else {
         std::process::ExitCode::FAILURE
     }
+}
+
+/// Stream potentially large inventories without constructing another JSON copy.
+fn write_result(args: &Args, response: &NormalizationResponse) -> std::io::Result<()> {
+    use std::io::{BufWriter, Write};
+    let write = |target: &mut dyn Write| -> std::io::Result<()> {
+        let mut writer = BufWriter::new(target);
+        serde_json::to_writer(&mut writer, response)?;
+        writer.write_all(b"\n")?;
+        writer.flush()
+    };
+    if let Some(path) = &args.result_file {
+        let mut file = fs::File::create_new(path)?;
+        write(&mut file)?;
+        file.sync_all()?;
+        fs::File::open(
+            path.parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new(".")),
+        )?
+        .sync_all()?;
+    }
+    if !args.managed_output {
+        write(&mut std::io::stdout().lock())?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

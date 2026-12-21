@@ -279,7 +279,10 @@ fn successful_depth_batch_preserves_auxiliary_artifacts() {
     let snapshot = json!({"type":"snapshot","ts":1250,"cts":1250,"data":{"s":b.jobs[1].tasks[0].symbol.as_ref().unwrap(),"u":10,"seq":1,"b":[["200","2"]],"a":[["400","3"]]}});
     writeln!(zip, "{snapshot}").unwrap();
     zip.finish().unwrap();
-    let (o, v) = invoke(&run, &["--batch", &batch_path(&run)]);
+    let (o, v) = invoke(
+        &run,
+        &["--batch", &batch_path(&run), "--registration-evidence"],
+    );
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert_eq!(v["summary"]["jobs_complete"], 2);
     let path = v["jobs"][1]["manifest_path"].as_str().unwrap();
@@ -295,6 +298,32 @@ fn successful_depth_batch_preserves_auxiliary_artifacts() {
                 .is_file()
         );
     }
+    let evidence = &v["jobs"][1]["registration_evidence"];
+    let primary = manifest["files"][0]["path"].as_str().unwrap();
+    let selected = check_publication(
+        Path::new(path).parent().unwrap(),
+        &["--primary-file", primary],
+    );
+    assert!(
+        selected.status.success(),
+        "{}",
+        String::from_utf8_lossy(&selected.stderr)
+    );
+    let mut selected_evidence: Value = serde_json::from_slice(&selected.stdout).unwrap();
+    let identity = selected_evidence["file_summaries"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("physical_identity")
+        .unwrap();
+    assert_eq!(identity.as_array().unwrap().len(), 2);
+    assert_eq!(&selected_evidence, evidence);
+    let root = Path::new(path).parent().unwrap();
+    fs::remove_file(root.join(manifest["auxiliary_files"][0]["path"].as_str().unwrap())).unwrap();
+    assert!(
+        !check_publication(root, &["--primary-file", primary])
+            .status
+            .success()
+    );
     run.finish(&Ok(())).unwrap();
 }
 
@@ -457,4 +486,261 @@ fn normalization_monitor_preserves_result_file_for_success_partial_failure_and_c
         }
         run.finish(&Ok(())).unwrap();
     }
+}
+
+fn check_publication(root: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_finthesis-normalize"))
+        .current_dir("/")
+        .arg("--validate-dataset")
+        .arg(root)
+        .arg("--registration-evidence")
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn engine_binds_raw_pins_and_reopens_a_committed_publication_without_raw_data() {
+    use finthesis_engine::historical::normalize::manifest::file_sha256;
+    let (mut run, batch) = fixture(false);
+    let source = &batch.jobs[0].tasks[0].input_path;
+    let digest = file_sha256(source).unwrap();
+    let raw = json!({source.to_str().unwrap():digest});
+    let pins = run.path.join("pins.json");
+    fs::write(
+        &pins,
+        serde_json::to_vec(&json!({"9007199254740993":raw})).unwrap(),
+    )
+    .unwrap();
+    let batch_name = batch_path(&run);
+    let arguments = [
+        "--batch",
+        &batch_name,
+        "--registration-evidence",
+        "--raw-root",
+        run.path.to_str().unwrap(),
+        "--raw-pins",
+        pins.to_str().unwrap(),
+    ];
+    let (result, response) = invoke(&run, &arguments);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let evidence = &response["jobs"][0]["registration_evidence"];
+    assert_eq!(evidence["verified"], true);
+    assert_eq!(evidence["registration_version"], 1);
+    assert_eq!(evidence["raw_sha256"], raw);
+    let effective: Value = serde_json::from_slice(
+        &fs::read(
+            batch.jobs[0]
+                .output
+                .dataset_path
+                .join("processing-runtime.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(evidence["effective_runtime"], effective);
+    assert_eq!(
+        evidence["raw_size"][source.to_str().unwrap()],
+        fs::metadata(source).unwrap().len()
+    );
+    assert_eq!(
+        evidence["publication_checksums_sha256"],
+        file_sha256(
+            &batch.jobs[0]
+                .output
+                .dataset_path
+                .join("publication-checksums.json")
+        )
+        .unwrap()
+    );
+    assert!(
+        evidence["file_summaries"][0]
+            .get("physical_identity")
+            .is_none()
+    );
+    assert_eq!(evidence["engine_dataset_id"], "9007199254740995");
+    assert_eq!(
+        evidence["submitted_sha256"],
+        file_sha256(Path::new(&batch_name)).unwrap()
+    );
+    assert_eq!(
+        evidence["file_summaries"][0]["source_paths"],
+        json!([source])
+    );
+    assert_eq!(
+        evidence["file_summaries"][0]["source_task_ids"],
+        evidence["manifest"]["source_tasks"]
+    );
+    assert_eq!(
+        evidence["file_summaries"][0]["memberships"][0]["symbol"],
+        "BTCUSDT"
+    );
+    let root = Path::new(evidence["path"].as_str().unwrap());
+    let recovered = check_publication(root, &["--raw-root", run.path.to_str().unwrap()]);
+    assert!(
+        recovered.status.success(),
+        "{}",
+        String::from_utf8_lossy(&recovered.stderr)
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&recovered.stdout).unwrap(),
+        *evidence
+    );
+    fs::remove_file(source).unwrap();
+    assert!(
+        !check_publication(root, &["--raw-root", run.path.to_str().unwrap()])
+            .status
+            .success()
+    );
+    let inspect = check_publication(root, &[]);
+    assert!(inspect.status.success());
+    assert!(
+        serde_json::from_slice::<Value>(&inspect.stdout)
+            .unwrap()
+            .get("raw_sha256")
+            .is_none()
+    );
+    let primary = evidence["manifest"]["files"][0]["path"].as_str().unwrap();
+    let selected = check_publication(root, &["--primary-file", primary]);
+    assert!(selected.status.success());
+    use std::os::unix::fs::MetadataExt;
+    let stat = fs::metadata(root.join(primary)).unwrap();
+    let transient: Value = serde_json::from_slice(&selected.stdout).unwrap();
+    assert_eq!(
+        transient["file_summaries"][0]["physical_identity"],
+        json!([stat.dev(), stat.ino()])
+    );
+    assert!(
+        !check_publication(root, &["--primary-file", "../wrong"])
+            .status
+            .success()
+    );
+    let mut payload = fs::read(root.join(primary)).unwrap();
+    payload[0] ^= 1;
+    fs::write(root.join(primary), payload).unwrap();
+    assert!(
+        !check_publication(root, &["--primary-file", primary])
+            .status
+            .success()
+    );
+    assert!(!check_publication(root, &[]).status.success());
+    run.finish(&Ok(())).unwrap();
+}
+
+#[test]
+fn changed_or_misdirected_raw_pins_prevent_writes_and_bounded_discovery() {
+    use finthesis_engine::historical::normalize::manifest::file_sha256;
+    let (mut run, batch) = fixture(false);
+    let source = &batch.jobs[0].tasks[0].input_path;
+    let pins = run.path.join("pins.json");
+    let digest = file_sha256(source).unwrap();
+    fs::write(
+        &pins,
+        serde_json::to_vec(&json!({"9007199254740993":{source.to_str().unwrap():digest}})).unwrap(),
+    )
+    .unwrap();
+    let original = fs::read(source).unwrap();
+    let mut modified = original.clone();
+    modified[4] ^= 1;
+    fs::write(source, modified).unwrap();
+    let arguments = [
+        "--raw-root",
+        run.path.to_str().unwrap(),
+        "--raw-pins",
+        pins.to_str().unwrap(),
+    ];
+    for mode in ["--resolve-batch", "--validate-batch", "--batch"] {
+        let response = Command::new(env!("CARGO_BIN_EXE_finthesis-normalize"))
+            .arg("--project-root")
+            .arg(support::root())
+            .arg("--config")
+            .arg(run.path.join("runtime.toml"))
+            .arg(mode)
+            .arg(batch_path(&run))
+            .args(arguments)
+            .output()
+            .unwrap();
+        assert!(!response.status.success());
+        assert!(String::from_utf8_lossy(&response.stderr).contains("registry pins"));
+    }
+    fs::write(source, original).unwrap();
+    fs::write(
+        &pins,
+        serde_json::to_vec(&json!({"1":{source.to_str().unwrap():digest}})).unwrap(),
+    )
+    .unwrap();
+    let (result, _) = invoke(
+        &run,
+        &[&["--batch", &batch_path(&run)][..], &arguments].concat(),
+    );
+    assert!(!result.status.success());
+    assert!(!batch.jobs[0].output.dataset_path.exists());
+    assert!(!batch.jobs[0].output.staging_path.exists());
+    run.finish(&Ok(())).unwrap();
+}
+
+#[test]
+fn verify_legacy_publication_requires_sidecars_provenance_and_supported_ownership() {
+    use finthesis_engine::historical::normalize::manifest::file_sha256;
+    let (mut run, batch) = fixture(false);
+    let (result, response) = invoke(&run, &["--batch", &batch_path(&run)]);
+    assert!(result.status.success());
+    assert!(response["jobs"][0].get("registration_evidence").is_none());
+    let root = &batch.jobs[0].output.dataset_path;
+    assert!(check_publication(root, &[]).status.success());
+    let sidecar = root.join("publication-checksums.json");
+    let mut hashes: Value = serde_json::from_slice(&fs::read(&sidecar).unwrap()).unwrap();
+    fs::remove_file(&sidecar).unwrap();
+    assert!(!check_publication(root, &[]).status.success());
+    fs::write(&sidecar, serde_json::to_vec(&hashes).unwrap()).unwrap();
+    // Legacy provenance files are mandatory even when the publication
+    // checksum map does not inventory them individually.
+    for name in ["processing-runtime.sha256", "processing-job.sha256"] {
+        let path = root.join(name);
+        let original = fs::read(&path).unwrap();
+        fs::write(&path, "incorrect").unwrap();
+        assert!(!check_publication(root, &[]).status.success());
+        fs::write(&path, original).unwrap();
+        hashes[name] = json!(file_sha256(&path).unwrap());
+    }
+    fs::write(&sidecar, serde_json::to_vec(&hashes).unwrap()).unwrap();
+    assert!(check_publication(root, &[]).status.success());
+    let manifest = root.join("manifest.json");
+    let original: Value = serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+    let name = original["files"][0]["path"].as_str().unwrap();
+    let symlinked = root.join(name);
+    let alternative = run.path.join("same-bytes.parquet");
+    fs::rename(&symlinked, &alternative).unwrap();
+    std::os::unix::fs::symlink(&alternative, &symlinked).unwrap();
+    assert!(
+        !check_publication(root, &["--primary-file", name])
+            .status
+            .success()
+    );
+    fs::remove_file(&symlinked).unwrap();
+    fs::rename(&alternative, &symlinked).unwrap();
+    assert!(
+        check_publication(root, &["--primary-file", name])
+            .status
+            .success()
+    );
+    for (field, invalid) in [
+        ("protocol_version", json!(6)),
+        ("events_written", json!(7)),
+        ("integrity_status", json!("failed")),
+        ("source_tasks", json!([u64::MAX])),
+        ("instrument_namespace", json!("unrelated")),
+    ] {
+        let mut modified = original.clone();
+        modified[field] = invalid;
+        fs::write(&manifest, serde_json::to_vec(&modified).unwrap()).unwrap();
+        hashes["manifest.json"] = json!(file_sha256(&manifest).unwrap());
+        fs::write(&sidecar, serde_json::to_vec(&hashes).unwrap()).unwrap();
+        assert!(!check_publication(root, &[]).status.success(), "{field}");
+    }
+    run.finish(&Ok(())).unwrap();
 }

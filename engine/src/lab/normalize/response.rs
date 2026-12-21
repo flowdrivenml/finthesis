@@ -15,6 +15,8 @@ pub struct NormalizationJobResult {
     pub start_timestamp_ns: Option<i64>,
     pub end_timestamp_ns: Option<i64>,
     pub failure: Option<ProcessingFailure>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registration_evidence: Option<serde_json::Value>,
 }
 impl From<ProcessingResult> for NormalizationJobResult {
     fn from(r: ProcessingResult) -> Self {
@@ -29,6 +31,7 @@ impl From<ProcessingResult> for NormalizationJobResult {
             start_timestamp_ns: r.start_timestamp_ns,
             end_timestamp_ns: r.end_timestamp_ns,
             failure: r.failure,
+            registration_evidence: None,
         }
     }
 }

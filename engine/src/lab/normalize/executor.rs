@@ -526,7 +526,7 @@ pub(crate) fn finalize_processing_job_with_progress(
     // -------------------------------------------------------------------------
 
     reporter.stream_phase(phase_id.job_id, "", "dataset publication");
-    super::manifest::write_publication_checksums(
+    let seal = super::manifest::seal(
         staging,
         [
             "manifest.json",
@@ -565,6 +565,7 @@ pub(crate) fn finalize_processing_job_with_progress(
     // -------------------------------------------------------------------------
 
     let mut result = ProcessingResult::complete(job.job_id, job.dataset_id);
+    result.seal = Some(std::sync::Arc::new(seal));
 
     result.manifest_path = Some(committed_manifest.to_string_lossy().into_owned());
 

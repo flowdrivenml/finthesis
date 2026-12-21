@@ -16,7 +16,7 @@ use super::models::DatasetFile;
 // Canonical Parquet file inspection
 // -----------------------------------------------------------------------------
 
-pub(super) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<DatasetFile> {
+pub(crate) fn inspect_parquet_file(dataset_root: &Path, path: &Path) -> Result<DatasetFile> {
     // -------------------------------------------------------------------------
     // Filesystem metadata
     // -------------------------------------------------------------------------

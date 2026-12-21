@@ -47,12 +47,15 @@ pub struct ProcessingResult {
     pub end_timestamp_ns: Option<i64>,
 
     pub failure: Option<ProcessingFailure>,
+    #[serde(skip)]
+    pub(crate) seal: Option<std::sync::Arc<super::manifest::Seal>>,
 }
 
 impl ProcessingResult {
     pub fn complete(job_id: JobId, dataset_id: DatasetId) -> Self {
         Self {
             protocol_version: PROCESSING_PROTOCOL_VERSION,
+            seal: None,
 
             job_id,
             dataset_id,
@@ -80,6 +83,7 @@ impl ProcessingResult {
     ) -> Self {
         Self {
             protocol_version: PROCESSING_PROTOCOL_VERSION,
+            seal: None,
 
             job_id,
             dataset_id,
