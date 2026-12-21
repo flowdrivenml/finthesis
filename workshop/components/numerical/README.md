@@ -1,5 +1,7 @@
 # Exact numerical fields
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/numerical/README.md) for the original source links and commands.
+
 Bind a decoder once per field and use `marketforge_sdk::numerical::DecodeNumber`
 to decode a complete token. Each decoder is immutable. A failure returns a
 typed error and leaves subsequent inputs independent.

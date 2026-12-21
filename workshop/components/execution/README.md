@@ -1,5 +1,7 @@
 # Simulated execution contracts
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/execution/README.md) for the original source links and commands.
+
 The [SDK](../../sdk/src/execution.rs) separates financial identities, intents, request results, order reports, executions and account observations. This component validates typed fields after a caller identifies their native meaning. The validator has no client, credentials, signing or submission capability. A separate local tracker owns order state. The offline paper owner composes both with a simulated account.
 
 ## Binding and scope

@@ -1,5 +1,7 @@
 # Offline historical trade recovery
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/trade-recovery/README.md) for the original source links and commands.
+
 `marketforge-trade-recovery` binds one Binance spot instrument revision to
 individual WebSocket trades and a loopback historical page reader. The
 [Live adapter](../../../engine/src/live/trade_recovery.rs) selects the raw

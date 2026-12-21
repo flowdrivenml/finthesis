@@ -1,5 +1,7 @@
 # Operational diagnostics
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/observability/README.md) for the original source links and commands.
+
 Use one owner per instance. The [SDK](../../sdk/src/observability.rs) unit
 policy disables an individual point or a whole frame pipeline. Each field
 of `Metrics` selects its own static collector. No runtime registry, locks,

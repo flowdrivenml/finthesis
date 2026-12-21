@@ -1,5 +1,7 @@
 # Native public trades
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/trades/README.md) for the original source links and commands.
+
 `marketforge-trades` decodes one complete public data frame or REST page.
 Choose a JSON `Route` from the exact request, or reuse the subscription
 `Plan` for binary data. Keep the connection, selection, receipt timestamp,

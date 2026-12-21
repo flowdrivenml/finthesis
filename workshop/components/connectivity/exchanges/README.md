@@ -1,5 +1,7 @@
 # Public exchange definitions
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/exchanges/README.md) for the original source links and commands.
+
 Revision `2026-12-14.2` covers the [target inventory](../../../../.agents/design/live/networking/exchange-endpoints.md#4-target-feed-inventory) across 15 spot, linear and inverse profiles. The compiled resources expand to 272 WebSocket variants and 70 market-specific JSON GET definitions.
 
 Call `Catalog::load()` once at initialization. It checks unique identities, endpoint references, template presence, encoding compatibility and basic parameter validity. Each profile lists native market identifiers, protocol constraints, feed semantics, REST parameters and exclusions. `availability` reports family-level documentation status. A missing entry conveys no information. `websocket` matches name, market, data encoding including schema ID and version, depth and interval exactly. `None` means there is no fixed setting in that definition. An interval describes the documented cadence or aggregation window and does not guarantee delivery. Control encoding and application heartbeat are independent of data encoding.

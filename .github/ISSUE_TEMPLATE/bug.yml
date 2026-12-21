@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a reproducible problem in FinThesis.
+body:
+  - type: markdown
+    attributes:
+      value: Remove credentials, private paths and market data. [Report vulnerabilities privately](https://github.com/flowdrivenml/finthesis/security/advisories/new).
+  - type: input
+    id: environment
+    attributes:
+      label: Revision and operating system
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal command, recipe or synthetic example.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

@@ -1,5 +1,7 @@
 # Whole-message ordering
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/ordering/README.md) for the original source links and commands.
+
 The optional Live feature `ordering` makes these components available to handwritten consumers. No component owns an executor, task, channel, socket or clock. The caller binds stable source indices to subscriptions, fences retired producers and chooses a timestamp for each whole message. Preserve the native precision and the original local availability coordinate. Releasing a frame later never updates either coordinate.
 
 ## Guarantees

@@ -1,5 +1,7 @@
 # Public WebSocket subscriptions
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/subscription/README.md) for the original source links and commands.
+
 Live uses `Plan::ack_if` to validate receipt order for the matched request
 before changing confirmation state. Callers using the raw SDK acknowledgment
 interface must establish dispatch order themselves.

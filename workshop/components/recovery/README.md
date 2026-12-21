@@ -1,5 +1,7 @@
 # Public depth recovery
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/recovery/README.md) for the original source links and commands.
+
 For disabled recovery call [D08](../integrity/README.md) `Stream::interrupt`
 on the current generation or leave an already invalid stream closed. That
 composition needs no recovery package, HTTP client, clock or queue.

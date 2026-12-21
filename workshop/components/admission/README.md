@@ -1,5 +1,7 @@
 # Trade and liquidation admission
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/admission/README.md) for the original source links and commands.
+
 `marketforge-admission` checks one authoritative stream at a time. Core depends only on the [SDK](../../sdk/src/admission.rs). Enable `trades` for [C03](../parsing/trades/README.md#normalization) or `liquidations` for [D12](../parsing/observations/README.md). Live selects the optional [typed consumer](../../../engine/src/live/tests/admission.rs).
 
 ## Binding and coverage

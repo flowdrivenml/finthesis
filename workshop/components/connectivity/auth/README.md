@@ -1,5 +1,7 @@
 # Simulated execution connectivity
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/auth/README.md) for the original source links and commands.
+
 `marketforge-auth` provides independent `http` and `websocket` selections above
 the [HTTP](../http/README.md) and [WebSocket](../websocket/README.md) transports.
 The default build contains endpoint and clock policies only. Enable `orders` for the optional [order adapters](#simulated-orders).

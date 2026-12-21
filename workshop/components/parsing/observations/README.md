@@ -1,5 +1,7 @@
 # Public observations
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/observations/README.md) for the original source links and commands.
+
 `marketforge-observations` consumes one application frame or REST body at a time. The caller retains the connection generation, channel cadence, instrument revision, request parameters (including statistics interval and page bounds), receive time and raw provenance. Construct `Route` from that binding. Only public non-option instruments are in scope. See the [fixture format](../../../fixtures/FORMAT.md) and [subscription classification](../../connectivity/subscription/README.md#classification).
 
 ## Composition

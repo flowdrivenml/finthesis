@@ -1,5 +1,7 @@
 # Workshop measurements
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/README.md) for the original source links and commands.
+
 ## Reuse and backend selection
 
 Inspected on 2026-12-14 with Rust 1.94.1 on x86_64 Linux. The existing

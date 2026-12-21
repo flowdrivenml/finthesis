@@ -1,5 +1,7 @@
 # Spectra financial features
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/spectra/README.md) for the original source links and commands.
+
 `marketforge-spectra` provides incremental Rust components and a bounded
 JSON replay executable for individual trades. Live callers use direct Rust
 calls. The executable accepts already normalized observations and performs

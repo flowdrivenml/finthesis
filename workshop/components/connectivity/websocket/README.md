@@ -1,5 +1,7 @@
 # Tokio WebSocket transport
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/websocket/README.md) for the original source links and commands.
+
 Select `marketforge_websocket::Connection` at composition time and import
 `marketforge_sdk::websocket::WebSocket`. Each connection runs on the caller's
 Tokio runtime with I/O and timers enabled. The component does not start a

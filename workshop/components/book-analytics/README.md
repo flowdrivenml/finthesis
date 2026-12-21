@@ -1,5 +1,7 @@
 # Exact book liquidity
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/book-analytics/README.md) for the original source links and commands.
+
 Choose direct traversal for short, infrequent queries. Choose `Prefix` for
 repeated rank and range queries on the same authoritative publication.
 Both consume the i64 price and quantity specialization of the

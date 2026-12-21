@@ -1,5 +1,7 @@
 # Exact quantity conversions
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/conversion/README.md) for the original source links and commands.
+
 Bind a trusted instrument revision, wire denomination and applicable price
 in the consuming component. Use `convert` for nonnegative amounts or
 `Ratio::sum` for split liquidity before conversion. Contract size is the

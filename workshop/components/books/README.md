@@ -1,5 +1,7 @@
 # L2 order books
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/books/README.md) for the original source links and commands.
+
 Select a concrete storage type at composition time. All three implement the
 [D01 SDK capabilities](../../sdk/src/depth.rs) over borrowed or owned
 [depth messages](../depth/README.md). Their production dependencies are the
