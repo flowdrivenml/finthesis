@@ -151,6 +151,17 @@ async def used_ids(c: AsyncConnection[TupleRow], paths: ProjectPaths) -> set[int
         paths.runs_dir,
     ):
         for source in directory.rglob("*.json"):
+            if source.name in {
+                "engine-result.json",
+                "registration-intent.json",
+                "registration-result.json",
+                "manifest.json",
+                "publication-checksums.json",
+                "raw-pins.json",
+            }:
+                # The submitted job owns its identifiers. A receipt can contain an
+                # entire inventory and contributes no additional prepared job IDs.
+                continue
             if source.stem.isdecimal():
                 used.add(int(source.stem))
             try:
@@ -454,8 +465,15 @@ def build_plan(
     run_id = run.name
     executable = paths.bin_dir / "finthesis-normalize"
     instrument_definitions: dict[str, dict[str, object]] = {}
+    raw_pins: dict[str, tuple[int, str]] = {}
     for content_inputs in groups.values():
         for _, resolved in content_inputs.values():
+            if registered := resolved.selection:
+                pin = (registered.local_copy_id, registered.sha256)
+                require(
+                    raw_pins.setdefault(str(registered.path), pin) == pin,
+                    "Conflicting archive IDs for one managed path.",
+                )
             for definition in resolved.offline_instruments:
                 previous = instrument_definitions.setdefault(
                     str(definition["instrument_id"]), definition
@@ -543,6 +561,8 @@ def build_plan(
             else "Not executed; use ft normalize run on the saved JSON."
         ),
     }
+    if raw_pins:
+        report["exact_raw_inputs"] = raw_pins
     if blocked:
         report["failed_stage"] = "Preparation"
     if ranking is not None:

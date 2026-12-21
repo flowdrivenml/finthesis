@@ -1,12 +1,12 @@
 """Resolve requested archive identity without opening or interpreting its container."""
 
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import LiteralString
 
-from forge.historical.archives.storage.files import contained, disk
-from forge.historical.engine.managed import checksum
+from forge.historical.archives.storage.files import contained
 from forge.historical.metadata.resolution import family, profile_fingerprints, specification
 from forge.historical.normalization.resolution import positive_decimal, require
 from forge.historical.normalization.selection import RegisteredInput
@@ -65,9 +65,6 @@ async def resolve_archive(
     require(row["status"] == "complete", f"Local archive {row['id']} is not complete.")
     path = contained(paths.raw_dir, str(row["relative_path"])).resolve()
     require(path.is_file(), f"Input file is missing: {path}")
-    require(
-        path.stat().st_size == row["bytes_written"], f"Input size differs from registry: {path}"
-    )
     for key in ("exchange", "instrument_type", "market_category", "scope_kind", "scope_identifier"):
         require(
             isinstance(row.get(key), str) and bool(str(row[key]).strip()), f"Missing archive {key}."
@@ -80,7 +77,17 @@ async def resolve_archive(
         row["instrument_type"] != "spot" or row["market_category"] == "spot",
         "Spot archive market_category must be spot.",
     )
-    require(await disk(checksum, path) == row["sha256"], f"Managed input checksum mismatch: {path}")
+    recorded_size = row.get("bytes_written")
+    require(
+        type(recorded_size) is int and recorded_size > 0,
+        f"Input size differs from a valid registered revision: {path}",
+    )
+    # Select the registered revision. The Engine authenticates the exact bytes at execution.
+    require(
+        isinstance(row.get("sha256"), str)
+        and bool(re.fullmatch(r"[a-f0-9]{64}", str(row["sha256"]))),
+        f"Managed input has no registered SHA-256: {path}",
+    )
     if row.get("external_archive_id") is not None or row.get("import_provenance"):
         provenance = obj(row.get("import_provenance") or {})
         binding = obj(provenance.get("binding")) if provenance.get("binding") else {}

@@ -1,5 +1,6 @@
 """Orchestration policy without starting a processing subprocess."""
 
+import asyncio
 import json
 from contextlib import nullcontext
 from pathlib import Path
@@ -9,7 +10,8 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from forge.historical.normalization import execution
-from forge.historical.normalization.datasets import verify_inventory
+from forge.historical.normalization.evidence import registration_evidence
+from forge.shared import compatibility
 from forge.shared.config.library import ConfigurationNameError, run_reference
 from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
@@ -19,13 +21,17 @@ from forge.shared.paths import ProjectPaths
 @pytest.mark.parametrize(
     "statuses,allow,interrupted,invalid,registration,expected,count",
     [
-        (("complete", "complete"), False, False, False, "registered", "complete", 2),
-        (("complete", "failed"), False, False, False, "registered", "failed", 0),
-        (("complete", "failed"), True, False, False, "registered", "partial", 1),
-        (("failed", "failed"), True, False, False, "registered", "failed", 0),
-        (("complete", "failed"), True, False, True, "registered", "failed", 0),
-        (("complete", "failed"), True, False, False, "pending", "failed", 0),
-        (("complete", "complete"), True, True, False, "registered", "interrupted", 0),
+        (("complete", "complete"), False, False, "", "registered", "complete", 2),
+        (("complete", "failed"), False, False, "", "registered", "failed", 0),
+        (("complete", "failed"), True, False, "", "registered", "partial", 1),
+        (("failed", "failed"), True, False, "", "registered", "failed", 0),
+        (("complete", "failed"), True, False, "raw", "registered", "failed", 0),
+        (("complete",), False, False, "submission", "registered", "failed", 0),
+        (("complete",), False, False, "missing", "registered", "failed", 0),
+        (("complete",), False, False, "job", "registered", "failed", 0),
+        (("complete",), False, False, "runtime", "registered", "failed", 0),
+        (("complete", "failed"), True, False, "", "pending", "failed", 0),
+        (("complete", "complete"), True, True, "", "registered", "interrupted", 0),
     ],
 )
 def test_finish_requires_valid_verified_registrations(
@@ -34,18 +40,32 @@ def test_finish_requires_valid_verified_registrations(
     statuses: tuple[str, ...],
     allow: bool,
     interrupted: bool,
-    invalid: bool,
+    invalid: str,
     registration: str,
     expected: str,
     count: int,
 ) -> None:
     paths = ProjectPaths(tmp_path, tmp_path / "data")
-    document: dict[str, Any] = {"run_id": "submitted", "jobs": []}
+    document: dict[str, Any] = {
+        "run_id": "submitted",
+        "instrument_namespace": "fixture",
+        "jobs": [],
+    }
+    raw = str(paths.raw_dir / "archive.gz")
     records: list[dict[str, Any]] = []
     for job_id, status in enumerate(statuses, 10):
         output = tmp_path / str(job_id)
         document["jobs"].append(
-            {"job_id": job_id, "dataset_id": job_id + 2, "output": {"dataset_path": str(output)}}
+            {
+                "job_id": job_id,
+                "dataset_id": job_id + 2,
+                "output": {
+                    "dataset_path": str(output),
+                    "staging_path": str(output) + ".staging",
+                    "content_type": "trades",
+                },
+                "tasks": [{"input_path": raw}],
+            }
         )
         records.append(
             {
@@ -62,6 +82,41 @@ def test_finish_requires_valid_verified_registrations(
                 "end_timestamp_ns": 1727683200000000002,
             }
         )
+        if status == "complete":
+            submitted = document["jobs"][-1]
+            record = records[-1]
+            record["registration_evidence"] = {
+                "registration_version": 1,
+                "schema_version": 1,
+                "verified": True,
+                "operation": "normalize",
+                "job_id": -1 if invalid == "job" else submitted["job_id"],
+                "submitted_sha256": "altered" if invalid == "submission" else "fixture",
+                "manifest": {**record, "integrity_status": "clean", "content_type": "trades"},
+                "resolved_job": {
+                    **submitted,
+                    "tasks": [
+                        {"input_path": raw, "raw_schema": {compatibility.SUBMISSION: "fixture"}}
+                    ],
+                },
+                "content_type": "trades",
+                "instrument_namespace": "fixture",
+                "engine_dataset_id": str(submitted["dataset_id"]),
+                "path": str(output),
+                "manifest_path": record["manifest_path"],
+                "manifest_sha256": "a" * 64,
+                "processing_job_sha256": "b" * 64,
+                "processing_runtime_sha256": "c" * 64,
+                "publication_checksums_sha256": "1" * 64,
+                "effective_runtime": {"changed": True} if invalid == "runtime" else {},
+                "raw_size": {raw: 123},
+                "bytes_written": 42,
+                "file_summaries": [{"path": "part.parquet"}],
+                "inventory_sha256": {"part.parquet": "d" * 64},
+                "raw_sha256": {raw: ("e" if invalid == "raw" else "f") * 64},
+            }
+            if invalid == "missing":
+                del record["registration_evidence"]
     complete = all(status == "complete" for status in statuses)
     result_path = tmp_path / "engine.json"
     result_path.write_text(
@@ -80,27 +135,15 @@ def test_finish_requires_valid_verified_registrations(
         "normalization": "interrupted" if interrupted else "complete" if complete else "failed",
         "exit_code": 0 if complete else 1,
         "engine_result_path": str(result_path),
+        "effective_runtime": {},
         "allow_partial": allow,
         "execution_id": "fixture",
         "environment": "production",
         "registry_id": "registry-fixture",
         "submitted_sha256": "fixture",
-        "source_sha256_by_job": {"10": {}, "11": {}},
+        "source_sha256_by_job": {"10": {raw: "f" * 64}, "11": {raw: "f" * 64}},
     }
     registered: list[str] = []
-
-    def verify(_paths: Any, _binary: Any, _document: Any, job: Any, _sha: str) -> dict[str, Any]:
-        if invalid:
-            raise FinThesisError("Checksum mismatch")
-        record = next(row for row in records if row["job_id"] == job["job_id"])
-        return {
-            "manifest": {**record, "integrity_status": "clean"},
-            "path": job["output"]["dataset_path"],
-            "instrument_namespace": "fixture",
-            "engine_dataset_id": str(job["dataset_id"]),
-            "manifest_sha256": "fixture",
-            "bytes_written": 42,
-        }
 
     async def register(_paths: Any, items: list[dict[str, Any]], **kwargs: Any) -> dict[str, Any]:
         registered.extend(item["path"] for item in items)
@@ -124,10 +167,23 @@ def test_finish_requires_valid_verified_registrations(
             "error": "fixture outage",
         }
 
-    monkeypatch.setattr(execution, "committed_job", verify)
+    monkeypatch.setattr(execution, "verify", Mock(side_effect=AssertionError("No second verifier")))
+    monkeypatch.setattr(
+        execution, "committed_job", Mock(side_effect=AssertionError("No second verification"))
+    )
     monkeypatch.setattr(execution, "register_verified", register)
     execution.finish(paths, document, receipt, tmp_path / "engine", tmp_path)
     assert receipt["status"] == expected
+    assert all("registration_evidence" not in job for job in receipt["engine_result"]["jobs"])
+    if invalid:
+        assert receipt["verification"] == "failed"
+        assert {
+            "raw": "Raw archives changed",
+            "submission": "identity differs",
+            "job": "identity differs",
+            "missing": "Missing normalization registration evidence",
+            "runtime": "Engine runtime differs",
+        }[invalid] in receipt["error"]
     assert receipt["counts"]["registered"] == count
     assert bool(registered) is (count > 0 or registration == "pending")
     assert ("recovery" in receipt) == (count == 0)
@@ -173,16 +229,65 @@ def test_prepared_file_uses_content_and_detects_ambiguity(
     assert run_reference("./name", recipe) == (source, True)
 
 
-def test_inventory_rejects_same_size_mutation(tmp_path: Path) -> None:
-    output = tmp_path / "part.parquet"
-    output.write_bytes(b"abc")
-    entries = [{"path": output.name, "size_bytes": 3}]
-    hashes = verify_inventory(tmp_path, entries, (), require_commit_checksums=False)
-    (tmp_path / "publication-checksums.json").write_text(json.dumps(hashes))
-    assert verify_inventory(tmp_path, entries, (), require_commit_checksums=True) == hashes
-    output.write_bytes(b"cba")
-    with pytest.raises(FinThesisError, match="checksums"):
-        verify_inventory(tmp_path, entries, (), require_commit_checksums=True)
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        {},
+        {
+            "registration_version": 2,
+            "schema_version": 1,
+            "operation": "normalize",
+            "verified": True,
+        },
+    ],
+)
+def test_missing_or_unsupported_engine_registration(value: object, tmp_path: Path) -> None:
+    with pytest.raises(FinThesisError, match="registration evidence"):
+        registration_evidence(value, tmp_path, raw=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transaction", ["rolled_back", "uncertain", "committed"])
+async def test_interruption_reports_registration_boundary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, transaction: str
+) -> None:
+    paths = ProjectPaths(tmp_path, tmp_path / "data")
+    receipt: dict[str, Any] = {
+        "execution_id": "retained",
+        "registry_id": "fixture",
+        "allow_partial": False,
+        "submitted_sha256": "a" * 64,
+        "environment": "testing",
+        "normalization": "complete",
+        "publication": "committed",
+        "verification": "verified",
+    }
+    phases: list[str] = []
+
+    async def interrupted(*args: object, **kwargs: Any) -> None:
+        kwargs["progress"]("sqlite_writer_wait")
+        (tmp_path / "registration-result.json").write_text(
+            json.dumps(
+                {
+                    "execution": kwargs["execution"],
+                    "registration": "interrupted",
+                    "transaction": transaction,
+                    "receipt_persisted": True,
+                    "registration_phase": "transaction_commit",
+                }
+            )
+        )
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(execution, "register_verified", interrupted)
+    with pytest.raises(asyncio.CancelledError):
+        await execution.persist_outputs(paths, [{}], tmp_path, receipt, phases.append)
+    assert phases == ["register", "register.sqlite_writer_wait"]
+    assert receipt["normalization"] == "complete" and receipt["verification"] == "verified"
+    assert receipt["status"] == receipt["registration"] == "interrupted"
+    assert receipt["transaction"] == transaction and receipt["receipt_persisted"]
+    assert receipt["registration_phase"] == "transaction_commit"
 
 
 def test_named_run_prepares_once_and_submits_exact_artifact(
@@ -281,7 +386,10 @@ async def test_register_from_intent_never_runs_processing(
     monkeypatch.setattr(
         execution, "run_process", Mock(side_effect=AssertionError("No processing permitted"))
     )
-    monkeypatch.setattr(execution, "committed_job", Mock(return_value={"path": str(dataset)}))
+    current = tmp_path / "current-verifier"
+    monkeypatch.setattr(execution, "resolve", Mock(return_value=current))
+    recheck = Mock(return_value={"path": str(dataset), "expected_raw_sha256": {"fixture": "hash"}})
+    monkeypatch.setattr(execution, "committed_job", recheck)
 
     async def retry(
         _paths: ProjectPaths, outputs: list[dict[str, Any]], **kwargs: Any
@@ -294,7 +402,9 @@ async def test_register_from_intent_never_runs_processing(
     monkeypatch.setattr(
         execution, "selected_registry_id", AsyncMock(return_value="registry-fixture")
     )
-    assert (await execution.recover(paths, intent))["catalogue_dataset_id"] == 91
+    assert (await execution.recover(paths, intent, require_all=True))["catalogue_dataset_id"] == 91
+    assert recheck.call_args.args[1] == current
+    assert recheck.call_args.kwargs["expected_raw"] == {"fixture": "hash"}
     with (
         database_environment(testing=True),
         pytest.raises(FinThesisError, match="original verified database identity"),

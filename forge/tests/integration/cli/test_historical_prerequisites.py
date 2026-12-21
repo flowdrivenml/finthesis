@@ -13,18 +13,21 @@ from datetime import UTC, datetime
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
 
 from forge.cli.main import main
+from forge.datasets.deduplication import normalize_evidence
 from forge.historical.archives import operation
 from forge.historical.engine.managed import resolve
+from forge.historical.normalization import execution
 from forge.shared import compatibility
 from forge.shared.database import connection as registry_paths
 from forge.shared.database.migrations import migrate_database
 from forge.shared.paths import ProjectPaths
-from forge.workflows import WorkflowError, Workflows
+from forge.workflows import Result, WorkflowError, Workflows
 
 from .test_acquisition_execution import install_http
 
@@ -94,7 +97,22 @@ def archives() -> dict[str, bytes]:
 
 
 @pytest.mark.parametrize(
-    "mode", ["fresh", "production", "resume", "standalone", "cli-normalize", "studio"]
+    "mode",
+    [
+        "fresh",
+        "production",
+        "resume",
+        "standalone",
+        "cli-normalize",
+        "studio",
+        pytest.param(
+            "legacy",
+            marks=pytest.mark.skipif(
+                not os.getenv("FINTHESIS_TEST_LEGACY_NORMALIZER"),
+                reason="Set FINTHESIS_TEST_LEGACY_NORMALIZER to a trusted pre-registration-protocol Engine.",
+            ),
+        ),
+    ],
 )
 def test_quickstart_prerequisites(
     workspace: Path,
@@ -172,6 +190,10 @@ def test_quickstart_prerequisites(
     assert invoke("plan")[0] == 0
     assert not market_requests and not downloads and not (workspace / "output").exists()
     ft = Workflows.open(project_root=workspace, testing=testing)
+    if mode == "legacy":
+        check_legacy_normalizer(ft, monkeypatch)
+        assert market_requests == ["linear"] and len(downloads) == 8
+        return
     if mode in {"standalone", "cli-normalize", "studio"}:
         raw = asyncio.run(
             ft.download(
@@ -192,9 +214,7 @@ def test_quickstart_prerequisites(
             pins = asyncio.run(studio_bind(workspace))
             assert set(pins) == set(raw.archive_ids)
         elif mode == "standalone":
-            done = asyncio.run(ft.normalize(raw)).require_success()
-            assert len(done.publication_ids) == 2
-            assert done.report["specifications"][0]["kind"] == "catalogue_inferred"
+            asyncio.run(check_normalization_registration(ft, raw, monkeypatch))
         else:
             library = workspace / "data/.config/workflows/data_engineering"
             named = library / "normalization/selection.toml"
@@ -363,3 +383,155 @@ async def test_offline_prevents_provider_connection(monkeypatch: pytest.MonkeyPa
     async with open_configured_http_client(HttpSettings()) as client:
         with pytest.raises(OfflineError, match="FINTHESIS_OFFLINE"):
             await client.get("https://invalid.invalid/")
+
+
+async def check_normalization_registration(
+    ft: Workflows, raw: Result, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise fresh, reused and retained jobs on the same disposable six archives."""
+    original: Any = Path.open
+    paths = ProjectPaths(ft.project_root, raw.data_root)
+
+    def metadata_only(path: Path, *args: Any, **kwargs: Any) -> Any:
+        if path.is_relative_to(raw.data_root):
+            assert not path.is_relative_to(paths.raw_dir), path
+            assert path.suffix not in {".parquet", ".sha256"}, path
+            assert path.name not in {
+                "publication-checksums.json",
+                "manifest.json",
+                "processing-job.json",
+                "processing-runtime.json",
+            }, path
+        return original(path, *args, **kwargs)
+
+    events: list[str | None] = []
+    with monkeypatch.context() as guarded:
+        guarded.setattr(Path, "open", metadata_only)
+        with guarded.context() as fresh:
+            fresh.setattr(
+                execution, "verify", Mock(side_effect=AssertionError("Redundant verification"))
+            )
+            done = (
+                await ft.normalize(raw, progress=lambda event: events.append(event.stage))
+            ).require_success()
+        assert len(done.publication_ids) == 2
+        report = done.report
+        assert report["specifications"][0]["kind"] == "catalogue_inferred"
+        assert set(report["source_archive_ids"].values()) == set(raw.archive_ids)
+        assert report["registration"] == "registered"
+        assert report["transaction"] == "committed" and report["receipt_persisted"]
+        assert report["registration_phase"] == "complete"
+        assert "register.sqlite_writer_wait" in events
+        assert "receipt_persistence" in report["registration_timings_ms"]
+        assert report["engine_finished_at"] <= report["evidence_received_at"]
+        intent = Path(report["execution_receipt"])
+        reused = (await ft.normalize(raw)).require_success()
+        assert reused.report["engine_execution_skipped"]
+        assert set(reused.publication_ids) == set(done.publication_ids)
+        recovered = (await ft.register("normalize", intent)).require_success()
+        assert recovered.report["catalogue_dataset_ids"] == report["catalogue_dataset_ids"]
+        assert recovered.report["counts"]["new"] == 0
+        # The maintenance review must use the currently managed verifier too.
+        receipt = json.loads(
+            await asyncio.to_thread(Path(report["registration_receipt"]).read_bytes)
+        )
+        item = receipt["evidence"][0]
+        candidate = {
+            "execution": receipt["execution"],
+            "path": item["path"],
+            "engine_publication_id": item["engine_dataset_id"],
+            "namespace": item["instrument_namespace"],
+            "inventory_sha256": item["inventory_sha256"],
+            "registered_raw_sha256": item["raw_sha256"],
+            "publication_id": report["publications"][item["path"]]["publication_id"],
+            "files": [
+                {
+                    "id": ident,
+                    "path": name,
+                    "primary": str(Path(name).relative_to(item["path"])),
+                    "sha256": item["inventory_sha256"][str(Path(name).relative_to(item["path"]))],
+                }
+                for name, ident in report["publications"][item["path"]]["files"].items()
+            ],
+        }
+        with registry_paths.database_environment(testing=True):
+            inspected = await asyncio.to_thread(
+                normalize_evidence, paths, raw.registry_id, candidate
+            )
+        assert inspected["checksum_index_sha256"] == item["publication_checksums_sha256"]
+        assert inspected["work_key"] == report["work_keys"][str(item["job_id"])]
+
+    # Legacy recovery has an execution intent but no retained Engine registration result.
+    # Neither a changed primary file nor a changed managed input can satisfy that intent.
+    await asyncio.to_thread(Path(report["engine_result_path"]).unlink)
+    publication = Path(next(iter(report["publications"])))
+    sidecar = publication / "publication-checksums.json"
+    backup = sidecar.rename(sidecar.with_suffix(".missing"))
+    with pytest.raises(WorkflowError, match="validation failed"):
+        await ft.register("normalize", intent)
+    backup.rename(sidecar)
+    primary = Path(next(iter(report["catalogue_dataset_ids"])))
+    archive = Path(next(iter(next(iter(report["source_sha256_by_job"].values())))))
+    for path in (primary, archive):
+        original_bytes = path.read_bytes()
+        path.write_bytes(bytes([original_bytes[0] ^ 1]) + original_bytes[1:])
+        with pytest.raises(WorkflowError, match="validation failed|Raw archives changed"):
+            await ft.register("normalize", intent)
+        path.write_bytes(original_bytes)
+    retry = (await ft.register("normalize", intent)).require_success()
+    assert retry.report["catalogue_dataset_ids"] == report["catalogue_dataset_ids"]
+
+
+def check_legacy_normalizer(ft: Workflows, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin an old executable, upgrade the isolated installation, interrupt and recover."""
+    directory = ft.project_root / ".bin"
+    executable = directory / "finthesis-normalize"
+    manifest = directory / "manifest.json"
+    original = manifest.read_bytes()
+    current = executable.rename(directory / "current-normalizer")
+    shutil.copy2(os.environ["FINTHESIS_TEST_LEGACY_NORMALIZER"], executable)
+    managed = json.loads(original)
+    with executable.open("rb") as source:
+        managed["targets"]["normalize"]["sha256"] = hashlib.file_digest(
+            source, "sha256"
+        ).hexdigest()
+    manifest.write_text(json.dumps(managed))
+    pipeline = ft.load("pipeline", "bybit_quickstart")
+    stopped = asyncio.run(pipeline.run(stop_after="normalize.prepare"))
+    assert stopped.report["state"] == "stopped" and stopped.run_id
+    current.replace(executable)
+    manifest.write_bytes(original)
+
+    with monkeypatch.context() as outage:
+        outage.setattr(
+            execution,
+            "register_verified",
+            AsyncMock(
+                return_value={
+                    "registration": "pending",
+                    "registration_receipt": "injected",
+                    "error": "Simulated registration outage",
+                }
+            ),
+        )
+        interrupted = asyncio.run(ft.resume(stopped.run_id))
+        stage = interrupted.report["stages"]["normalize"]
+        result = stage["result"]
+        assert result["normalization"] == "complete" and result["verification"] == "verified"
+        assert result["registration"] == "pending" and result["registration_version"] is None
+        assert len(result["jobs"]) == 2 and len(result["source_archive_ids"]) == 6
+        Path(result["engine_result_path"]).unlink()
+    with monkeypatch.context() as resumed:
+        resumed.setattr(
+            execution,
+            "execute_async",
+            Mock(side_effect=AssertionError("Committed jobs must not run again")),
+        )
+        done = asyncio.run(ft.resume(stopped.run_id)).require_success()
+        assert done.report["state"] == "complete"
+        recovered = done.report["stages"]["normalize"]
+        assert recovered["execution_intent"] == stage["execution_intent"]
+        assert recovered["result"]["registration"] == "registered"
+        assert recovered["result"]["transaction"] == "committed"
+        assert recovered["result"]["counts"]["publications"] == 2
+        assert done.report["stages"]["merge"]["result"]["registration"] == "registered"

@@ -13,18 +13,31 @@ import signal
 import subprocess
 import threading
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from functools import partial
 from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
 from forge.historical.engine import monitor
 from forge.historical.engine.managed import checksum, resolve, supervised
-from forge.historical.engine.process import Lifecycle, check, joined_io, supervise
+from forge.historical.engine.process import (
+    Lifecycle,
+    ProcessControl,
+    check,
+    controlled_thread,
+    joined_io,
+    supervise,
+)
 from forge.historical.engine.runtime import inspect_runtime
 from forge.historical.engine.work import READY_MESSAGE, WorkIndex, normalize_key
-from forge.historical.normalization.datasets import pin_raw_inputs, register_verified, verify
+from forge.historical.normalization.datasets import pin_raw_inputs, register_verified
+from forge.historical.normalization.evidence import (
+    REGISTRATION_VERSION,
+    bind_job,
+    registration_evidence,
+    verify,
+)
 from forge.historical.normalization.provenance import record_job_inputs
 from forge.historical.normalization.service import write_job
 from forge.historical.profiles.service import discover, discover_at
@@ -66,9 +79,17 @@ def execute(
     *,
     allow_partial: bool = False,
     recipe: str | None = None,
+    lifecycle: Lifecycle = lambda _: None,
 ) -> dict[str, Any]:
     return asyncio.run(
-        execute_async(paths, source, allow_partial=allow_partial, recipe=recipe, standalone=True)
+        execute_async(
+            paths,
+            source,
+            allow_partial=allow_partial,
+            recipe=recipe,
+            standalone=True,
+            lifecycle=lifecycle,
+        )
     )
 
 
@@ -108,6 +129,14 @@ async def execute_async(
         raise FinThesisError(
             "Run ft engine build normalize to install the managed result protocol."
         )
+    registration_version = capabilities.get("registration_version")
+    legacy = registration_version is None and executable is not None
+    if not legacy and (
+        type(registration_version) is not int or registration_version != REGISTRATION_VERSION
+    ):
+        raise FinThesisError(
+            "Run ft engine build normalize to install the supported registration evidence protocol."
+        )
     submission = operation / "submitted-batch.json"
     # read_bytes preserves all edits and integer/decimal lexical representations.
     await joined_io(lambda: submission.write_bytes(source.read_bytes()))
@@ -132,9 +161,10 @@ async def execute_async(
         target = historical / "profiles" / item["id"].rsplit(".", 1)[1] / original.name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(original, target)
-        if checksum(target) != item["sha256"]:
+        fingerprint = checksum(target)
+        if fingerprint != item["sha256"]:
             raise FinThesisError("Profile changed while freezing execution interpretation.")
-        profile_evidence.append({"id": item["id"], "sha256": checksum(target)})
+        profile_evidence.append({"id": item["id"], "sha256": fingerprint})
     try:
         parsed: object = json.loads(submission.read_bytes())
     except ValueError as error:
@@ -145,6 +175,8 @@ async def execute_async(
     if document.get("status") != "prepared":
         raise FinThesisError("Only fully prepared normalization requests can be executed.")
     registry = await selected_registry_id(paths.root)
+    requested_sha = checksum(submission)
+    config_sha = checksum(config)
     if evidence:
         if evidence.get("registry_id") is not None:
             require_registry(evidence, registry)
@@ -152,9 +184,9 @@ async def execute_async(
             raise FinThesisError("Prepare this normalization batch again in production.")
         if (
             evidence.get("profile_evidence") != profile_evidence
-            or evidence.get("configuration_sha256") != checksum(config)
+            or evidence.get("configuration_sha256") != config_sha
             or evidence.get("executable_sha256", expected_binary) != expected_binary
-            or evidence.get("submitted_sha256", checksum(submission)) != checksum(submission)
+            or evidence.get("submitted_sha256", requested_sha) != requested_sha
         ):
             raise FinThesisError(
                 "The batch, executable, profiles or runtime changed after preparation. Prepare the recipe again."
@@ -196,9 +228,10 @@ async def execute_async(
             raise FinThesisError("Conflicting exact archive selections in prepared evidence.")
         expected_raw = retained_raw
     with pinned_registry(registry):
-        pinned_raw = await pin_raw_inputs(paths, document["jobs"], expected=expected_raw)
+        pinned_raw, source_ids = await pin_raw_inputs(
+            paths, document["jobs"], expected=expected_raw
+        )
     runtime_settings = await joined_io(inspect_runtime, paths, "normalize", config, binary)
-    requested_sha = checksum(submission)
     requested: list[dict[str, Any]] = document["jobs"]
     keys = {
         str(job["job_id"]): normalize_key(
@@ -233,12 +266,13 @@ async def execute_async(
     ready: dict[str, dict[str, Any]] = {}
     missing: list[dict[str, Any]] = []
     try:
+        verifier = await joined_io(resolve, paths) if legacy else binary
         for job in requested:
             job_id = str(job["job_id"])
             if keys[job_id] in existing:
                 _, _, original = existing[keys[job_id]]
                 assert original is not None
-                await verify_reuse(paths, index, binary, original)
+                await verify_reuse(paths, index, original, pinned_raw[job_id], verifier)
                 ready[job_id] = original
                 continue
             for name in ("dataset_path", "staging_path"):
@@ -265,6 +299,10 @@ async def execute_async(
         "recipe": recipe,
         "allow_partial": allow_partial,
         "source_sha256_by_job": pinned_raw,
+        "source_archive_ids": source_ids,
+        "registration_version": registration_version,
+        "registration": "not_started",
+        "verification": "not_started",
         **{key: evidence[key] for key in ("prerequisites", "specifications") if key in evidence},
         "requested_sha256": requested_sha,
         "work_keys": keys,
@@ -275,12 +313,12 @@ async def execute_async(
         "submission_path": str(submission),
         "submitted_source": str(source_path),
         "submitted_sha256": checksum(submission),
-        "configuration_sha256": checksum(config),
+        "configuration_sha256": config_sha,
         "configuration_path": str(config),
         "configuration_origin": origin or str(runtime),
         "effective_runtime": runtime_settings,
         "profiles": profile_evidence,
-        "executable_sha256": checksum(binary),
+        "executable_sha256": expected_binary,
         "started_at": datetime.now(UTC).isoformat(),
         "normalization": "running",
         "registrations": [],
@@ -299,6 +337,31 @@ async def execute_async(
         add_reused(receipt, ready)
         write_job(operation / "execution-result.json", receipt)
         return receipt
+    pins_path = operation / "raw-pins.json"
+    write_job(pins_path, {str(job["job_id"]): pinned_raw[str(job["job_id"])] for job in missing})
+    raw_args = ["--raw-pins", str(pins_path), "--raw-root", str(paths.raw_dir)]
+    if legacy:
+        # A retained pipeline must run its original executable. A current Rust
+        # validator authenticates inputs before that executable can publish.
+        try:
+            code, interrupted = await supervise(
+                [str(verifier), *validation_argv[1:], *raw_args],
+                paths.root,
+                operation,
+                log_prefix="legacy-input-validation",
+                preflight=True,
+            )
+            if interrupted:
+                raise asyncio.CancelledError
+            if code:
+                raise FinThesisError(
+                    f"Rust could not verify the retained batch inputs. Inspect {operation}/legacy-input-validation-stderr.log."
+                )
+        except BaseException:
+            await index.release(owned)
+            raise
+    else:
+        argv.extend(["--registration-evidence", *raw_args])
     argv.extend(["--result-file", receipt["engine_result_path"]])
     if capabilities.get("managed_output"):
         argv.append("--managed-output")
@@ -316,7 +379,8 @@ async def execute_async(
         return receipt
     receipt["engine_elapsed_ms"] = (time.monotonic_ns() - engine_started) // 1_000_000
     receipt["exit_code"] = code
-    receipt["finished_at"] = datetime.now(UTC).isoformat()
+    receipt["engine_finished_at"] = datetime.now(UTC).isoformat()
+    receipt["finished_at"] = receipt["engine_finished_at"]
     receipt["normalization"] = (
         "interrupted" if interrupted else "complete" if code == 0 else "failed"
     )
@@ -325,12 +389,17 @@ async def execute_async(
         receipt["engine_diagnostics_path"] = str(diagnostic)
     write_job(operation / "engine-outcome.json", receipt)
     try:
-        await finish_async(paths, document, receipt, binary, operation, lifecycle=lifecycle)
+        await finish_async(
+            paths, document, receipt, verifier, operation, lifecycle=lifecycle, legacy=legacy
+        )
     except (KeyboardInterrupt, asyncio.CancelledError):
+        if receipt.get("verification") == "receiving_evidence":
+            receipt["verification"] = "interrupted"
         receipt.update(
             status="interrupted",
             recovery=recovery_command(operation / "execution-intent.json"),
         )
+    receipt["finished_at"] = datetime.now(UTC).isoformat()
     add_reused(receipt, ready)
     write_job(operation / "execution-result.json", receipt)
     for job in missing:
@@ -356,8 +425,33 @@ async def execute_async(
     return receipt
 
 
+async def verify_retained(
+    paths: ProjectPaths,
+    batch: dict[str, Any],
+    job: dict[str, Any],
+    submission: str,
+    expected_raw: dict[str, str],
+    verifier: Path,
+) -> dict[str, Any]:
+    return await controlled_thread(
+        lambda control: committed_job(
+            paths,
+            verifier,
+            batch,
+            job,
+            submission,
+            expected_raw=expected_raw,
+            control=control,
+        )
+    )
+
+
 async def verify_reuse(
-    paths: ProjectPaths, index: WorkIndex, binary: Path, original: dict[str, Any]
+    paths: ProjectPaths,
+    index: WorkIndex,
+    original: dict[str, Any],
+    expected_raw: dict[str, str],
+    verifier: Path,
 ) -> None:
     source = Path(original["submission_path"])
     data = await joined_io(source.read_bytes)
@@ -370,13 +464,8 @@ async def verify_reuse(
     )
     if job is None:
         raise FinThesisError("Canonical job is absent from its submitted batch.")
-    verified = await joined_io(
-        committed_job,
-        paths,
-        binary,
-        batch,
-        job,
-        original["submitted_sha256"],
+    verified = await verify_retained(
+        paths, batch, job, original["submitted_sha256"], expected_raw, verifier
     )
     if (
         verified["path"] != original["path"]
@@ -474,28 +563,14 @@ def committed_job(
     document: dict[str, Any],
     job: dict[str, Any],
     submitted_sha256: str,
+    *,
+    expected_raw: dict[str, str] | None = None,
+    control: ProcessControl | None = None,
 ) -> dict[str, Any]:
+    """Recheck a retained publication with Rust, never on a current fresh execution."""
     dataset = paths.root / job["output"]["dataset_path"]
-    evidence = verify(paths, dataset, binary=binary)
-    manifest = evidence["manifest"]
-    resolved = evidence["resolved_job"]
-    if (
-        manifest["job_id"] != job["job_id"]
-        or manifest["dataset_id"] != job["dataset_id"]
-        or manifest["content_type"] != job["output"]["content_type"]
-        or evidence["instrument_namespace"] != document["instrument_namespace"]
-        or any(
-            task.get("raw_schema", {}).get(compatibility.SUBMISSION) != submitted_sha256
-            for task in resolved["tasks"]
-        )
-        or Path(resolved["output"]["staging_path"]) != paths.root / job["output"]["staging_path"]
-        or {Path(task["input_path"]) for task in resolved["tasks"]}
-        != {paths.root / task["input_path"] for task in job["tasks"]}
-    ):
-        raise FinThesisError(
-            f"Committed dataset identity differs from submitted job {job['job_id']}."
-        )
-    return evidence
+    evidence = verify(paths, dataset, binary=binary, raw=expected_raw is not None, control=control)
+    return bind_job(paths, document, job, submitted_sha256, evidence, expected_raw)
 
 
 def finish(
@@ -508,6 +583,110 @@ def finish(
     asyncio.run(finish_async(paths, document, receipt, binary, directory))
 
 
+def read_result(path: Path) -> tuple[dict[str, Any], list[object]]:
+    # Keep one authoritative inventory in the retained Engine result. The public
+    # run summary needs only the operation outcome and its small per-job records.
+    parsed: object = json.loads(path.read_bytes())
+    if not isinstance(parsed, dict):
+        raise FinThesisError("Invalid Engine normalization result envelope.")
+    result = cast(dict[str, Any], parsed)
+    if not isinstance(result.get("jobs"), list):
+        raise FinThesisError("Invalid Engine normalization result envelope.")
+    inputs: list[object] = []
+    for job in result["jobs"]:
+        if not isinstance(job, dict):
+            raise FinThesisError("Invalid Engine normalization job result.")
+        inputs.append(cast(dict[str, Any], job).pop("registration_evidence", None))
+    return result, inputs
+
+
+REGISTRATION_FIELDS = (
+    "registration",
+    "registration_receipt",
+    "registration_phase",
+    "registration_timings_ms",
+    "transaction",
+    "receipt_persisted",
+)
+
+
+def registration_outcome(receipt: dict[str, Any], result: dict[str, Any]) -> None:
+    receipt.update({key: result[key] for key in REGISTRATION_FIELDS if key in result})
+    if result.get("error"):
+        receipt["registration_error"] = result["error"]
+
+
+async def persist_outputs(
+    paths: ProjectPaths,
+    verified: list[dict[str, Any]],
+    directory: Path,
+    receipt: dict[str, Any],
+    lifecycle: Lifecycle,
+    *,
+    register: Callable[..., Awaitable[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Record the boundary between Engine success and registry persistence."""
+
+    def progress(phase: str) -> None:
+        receipt.update(registration="registering", registration_phase=phase)
+        lifecycle(f"register.{phase}")
+
+    output = directory / "registration-result.json"
+    receipt.update(
+        registration="preparing",
+        registration_phase="preparing",
+        registration_receipt=str(output),
+        transaction="not_started",
+        receipt_persisted=False,
+    )
+    execution = {
+        key: receipt[key]
+        for key in (
+            "execution_id",
+            "submitted_sha256",
+            "allow_partial",
+            "environment",
+            "registry_id",
+        )
+        if key in receipt
+    }
+    try:
+        lifecycle("register")
+        registration = await (register or register_verified)(
+            paths,
+            verified,
+            receipt_directory=directory,
+            execution=execution,
+            progress=progress,
+        )
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        receipt.update(registration="interrupted", status="interrupted")
+        if receipt["registration_phase"] not in {
+            "preparing",
+            "registry_identity",
+            "metadata_preparation",
+        }:
+            receipt["transaction"] = "uncertain"
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            retained: dict[str, Any] = json.loads(await joined_io(output.read_bytes))
+            if retained.get("execution") == execution:
+                registration_outcome(receipt, retained)
+        raise
+    except (FinThesisError, OSError, ValueError) as error:
+        # A failed registration intent write cannot have reached the SQLite writer.
+        transaction = "not_started" if receipt["registration_phase"] == "preparing" else "uncertain"
+        registration = {
+            "registration": "failed",
+            "registration_phase": receipt["registration_phase"],
+            "error": str(error),
+            "registration_receipt": str(output),
+            "transaction": transaction,
+            "receipt_persisted": False,
+        }
+    registration_outcome(receipt, registration)
+    return registration
+
+
 async def finish_async(
     paths: ProjectPaths,
     document: dict[str, Any],
@@ -516,6 +695,7 @@ async def finish_async(
     directory: Path,
     *,
     lifecycle: Lifecycle = lambda _: None,
+    legacy: bool = False,
 ) -> None:
     expected = {job["job_id"]: job for job in document["jobs"]}
     receipt.update(
@@ -528,18 +708,23 @@ async def finish_async(
     )
     engine_result = Path(receipt["engine_result_path"])
     if receipt["normalization"] == "interrupted":
-        with contextlib.suppress(OSError, ValueError):
-            receipt["engine_result"] = json.loads(await joined_io(engine_result.read_bytes))
+        with contextlib.suppress(OSError, ValueError, FinThesisError):
+            receipt["engine_result"], _ = await joined_io(read_result, engine_result)
         receipt["status"] = "interrupted"
         return
+    receipt["verification"] = "receiving_evidence"
     lifecycle("verify")
     verified: list[dict[str, Any]] = []
     failures = 0
     try:
-        result = json.loads(await joined_io(engine_result.read_bytes))
+        received = time.monotonic_ns()
+        result, supplied = await joined_io(read_result, engine_result)
+        receipt["evidence_received_at"] = datetime.now(UTC).isoformat()
+        receipt["evidence_received_ms"] = (time.monotonic_ns() - received) // 1_000_000
         receipt["engine_result"] = result
         if (
             result["kind"] != "normalization_result"
+            or type(result["schema_version"]) is not int
             or result["schema_version"] != 1
             or result["run_id"] != document["run_id"]
         ):
@@ -552,9 +737,14 @@ async def finish_async(
             raise FinThesisError(
                 "Engine did not report a definitive outcome for the submitted jobs."
             )
-        for job in result["jobs"]:
+        for job, response in zip(result["jobs"], supplied, strict=True):
             submitted = expected.pop(job["job_id"], None)
-            if submitted is None or job["dataset_id"] != submitted["dataset_id"]:
+            if (
+                submitted is None
+                or type(job["job_id"]) is not int
+                or type(job["dataset_id"]) is not int
+                or job["dataset_id"] != submitted["dataset_id"]
+            ):
                 raise FinThesisError("Unexpected engine job or dataset identity.")
             entry = dict(job, path=str(paths.root / submitted["output"]["dataset_path"]))
             receipt["jobs"].append(entry)
@@ -572,22 +762,27 @@ async def finish_async(
                 or (Path(job["manifest_path"]) != Path(entry["path"]) / "manifest.json")
             ):
                 raise FinThesisError("Invalid success evidence in engine job result.")
-            evidence = await joined_io(
-                partial(
-                    committed_job, paths, binary, document, submitted, receipt["submitted_sha256"]
+            raw = receipt["source_sha256_by_job"][str(job["job_id"])]
+            if legacy:
+                evidence = await verify_retained(
+                    paths, document, submitted, receipt["submitted_sha256"], raw, binary
                 )
-            )
-            record_job_inputs(evidence, receipt)
-            evidence["expected_raw_sha256"] = receipt["source_sha256_by_job"][str(job["job_id"])]
-            manifest = evidence["manifest"]
-            for key in (
-                "files_written",
-                "events_written",
-                "start_timestamp_ns",
-                "end_timestamp_ns",
+            else:
+                evidence = bind_job(
+                    paths,
+                    document,
+                    submitted,
+                    receipt["submitted_sha256"],
+                    registration_evidence(response, Path(entry["path"]), raw=True),
+                    raw,
+                )
+            if (
+                "effective_runtime" in receipt
+                and evidence["effective_runtime"] != receipt["effective_runtime"]
             ):
-                if manifest[key] != job[key]:
-                    raise FinThesisError(f"Engine result and committed manifest disagree on {key}.")
+                raise FinThesisError("Engine runtime differs from the submitted configuration.")
+            record_job_inputs(evidence, receipt)
+            manifest = evidence["manifest"]
             metrics = manifest.get("processing_metrics", {}).get("counters", {})
             entry.update(
                 content_type=manifest.get("content_type"),
@@ -607,7 +802,7 @@ async def finish_async(
             "failed" if failures else "complete"
         ):
             raise FinThesisError("Engine exit status and structured outcome disagree.")
-    except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
+    except (FinThesisError, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         receipt.update(verification="failed", error=str(error))
         receipt["counts"].update(successful=len(verified), failed=failures)
         return
@@ -623,24 +818,8 @@ async def finish_async(
             if job.get("verification") == "verified":
                 job["registration"] = "withheld"
         return
-    lifecycle("register")
-    registration = await register_verified(
-        paths,
-        verified,
-        receipt_directory=directory,
-        execution={
-            key: receipt[key]
-            for key in (
-                "execution_id",
-                "submitted_sha256",
-                "allow_partial",
-                "environment",
-                "registry_id",
-            )
-        },
-    )
-    receipt["registration"] = registration["registration"]
-    receipt["registration_receipt"] = registration["registration_receipt"]
+    receipt["publication"] = "committed"
+    registration = await persist_outputs(paths, verified, directory, receipt, lifecycle)
     if registration["registration"] != "registered":
         receipt["registration_error"] = registration["error"]
         return
@@ -683,40 +862,64 @@ async def recover(
     intent_path = await asyncio.to_thread(source.resolve)
     directory = intent_path.parent
     submission = directory / "submitted-batch.json"
-    if checksum(submission) != intent["submitted_sha256"]:
+    submitted = await joined_io(submission.read_bytes)
+    if hashlib.sha256(submitted).hexdigest() != intent["submitted_sha256"]:
         raise FinThesisError("Recovery submission fingerprint differs from execution intent.")
-    document = json.loads(submission.read_bytes())
+    document = json.loads(submitted)
+    if (
+        intent.get("run_id") != document.get("run_id")
+        or (
+            intent.get("submission_path") is not None
+            and Path(intent["submission_path"]) != submission
+        )
+        or (
+            intent.get("execution_receipt") is not None
+            and (
+                intent.get("execution_id") != directory.name
+                or Path(intent["execution_receipt"]) != intent_path
+            )
+        )
+    ):
+        raise FinThesisError("Recovery submission identity differs from execution intent.")
     restored = compatibility.existing_name(directory / "finthesis-normalize")
     if require_all and (
-        not restored.is_file() or checksum(restored) != intent["executable_sha256"]
+        not restored.is_file() or await joined_io(checksum, restored) != intent["executable_sha256"]
     ):
         raise FinThesisError("Pinned normalization executable changed or is unavailable.")
-    binary = (
-        restored
-        if restored.is_file() and checksum(restored) == intent["executable_sha256"]
-        else resolve(paths)
-    )
-
-    def recover_outputs() -> list[dict[str, Any]]:
-        verified: list[dict[str, Any]] = []
+    # The pinned executable identifies the original computation. Never execute it
+    # to recover a committed publication, including pre-evidence pipeline attempts.
+    lifecycle("verify")
+    verifier = await joined_io(resolve, paths)
+    verified: list[dict[str, Any]] = []
+    try:
         for job in document["jobs"]:
             output = paths.root / job["output"]["dataset_path"]
             if output.exists() or output.is_symlink():
-                evidence = committed_job(paths, binary, document, job, intent["submitted_sha256"])
+                evidence = await verify_retained(
+                    paths,
+                    document,
+                    job,
+                    intent["submitted_sha256"],
+                    intent["source_sha256_by_job"][str(job["job_id"])],
+                    verifier,
+                )
+                if (
+                    "effective_runtime" in intent
+                    and evidence["effective_runtime"] != intent["effective_runtime"]
+                ):
+                    raise FinThesisError(
+                        "Committed runtime differs from the retained configuration."
+                    )
                 record_job_inputs(evidence, intent)
-                evidence["expected_raw_sha256"] = intent["source_sha256_by_job"][str(job["job_id"])]
                 verified.append(evidence)
-        return verified
-
-    lifecycle("verify")
-    try:
-        verified = await joined_io(recover_outputs)
+        aliases = intent.get("reused_outputs", {})
+        index = WorkIndex(paths.root, intent["registry_id"], "normalize", intent["execution_id"])
+        for job_id, original in aliases.items():
+            await verify_reuse(
+                paths, index, original, intent["source_sha256_by_job"][job_id], verifier
+            )
     except (ValueError, KeyError, TypeError) as error:
         raise FinThesisError(f"Invalid normalization recovery evidence: {error}") from error
-    aliases = intent.get("reused_outputs", {})
-    index = WorkIndex(paths.root, intent["registry_id"], "normalize", intent["execution_id"])
-    for original in aliases.values():
-        await verify_reuse(paths, index, binary, original)
     if (not verified and not aliases) or (require_all and len(verified) != len(document["jobs"])):
         raise FinThesisError(
             "Required committed outputs are unavailable for registration recovery."
@@ -732,23 +935,14 @@ async def recover(
                 for path, file_id in item["publications"][item["path"]]["files"].items()
             },
         }
-    lifecycle("register")
-    result = await register_verified(
-        paths,
-        verified,
-        receipt_directory=paths.runs_dir / f"normalize-recovery-{uuid4().hex}",
-        execution={
-            key: intent[key]
-            for key in (
-                "execution_id",
-                "submitted_sha256",
-                "allow_partial",
-                "environment",
-                "registry_id",
-            )
-        },
+    result = await persist_outputs(
+        paths, verified, paths.runs_dir / f"normalize-recovery-{uuid4().hex}", intent, lifecycle
     )
-
+    result["verification"] = "verified"
+    if require_all:
+        # The recovery receipt already retains the complete inventory. Do not copy
+        # it into the parent pipeline report on every status update.
+        result.pop("evidence", None)
     if result["registration"] == "registered":
         for job in document["jobs"]:
             job_id = str(job["job_id"])
@@ -799,7 +993,7 @@ async def preview_reuse(
 ) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     """Use the same key and readiness checks before materializing a prepared batch."""
     with pinned_registry(registry):
-        raw = await pin_raw_inputs(paths, document["jobs"], expected=expected_raw)
+        raw, _ = await pin_raw_inputs(paths, document["jobs"], expected=expected_raw)
     config = paths.runtime_config("normalize", historical)
     settings = await joined_io(inspect_runtime, paths, "normalize", config, binary)
     profiles = [
@@ -823,6 +1017,7 @@ async def preview_reuse(
     results = await index.peek(keys.values())
     states: dict[str, Any] = {}
     ready: dict[str, dict[str, Any]] = {}
+    verifier = await joined_io(resolve, paths) if results else binary
     for job_id, key in keys.items():
         if key not in results:
             states[job_id] = {"work_key": key, "status": "would_execute"}
@@ -837,7 +1032,7 @@ async def preview_reuse(
             states[job_id] = {"work_key": key, "status": status, "attempt": owner}
             continue
         try:
-            await verify_reuse(paths, index, binary, result)
+            await verify_reuse(paths, index, result, raw[job_id], verifier)
         except (FinThesisError, ValueError, OSError, KeyError, TypeError) as error:
             states[job_id] = {"work_key": key, "status": "blocked", "reason": str(error)}
         else:

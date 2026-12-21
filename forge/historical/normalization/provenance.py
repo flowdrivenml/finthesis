@@ -47,6 +47,10 @@ async def specifications(
 
 def record_job_inputs(evidence: dict[str, Any], receipt: dict[str, Any]) -> None:
     """Retain the specifications for this publication, including registration recovery."""
+    if "source_archive_ids" in receipt:
+        evidence["expected_archive_ids"] = {
+            name: receipt["source_archive_ids"][name] for name in evidence["raw_sha256"]
+        }
     if not receipt.get("specifications"):
         return
     streams = {task["stream_id"] for task in evidence["resolved_job"]["tasks"]}
