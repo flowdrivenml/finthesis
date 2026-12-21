@@ -240,6 +240,97 @@ function Configuration({ context }: Workspace) {
   );
 }
 
+function EnvironmentReport({ checks }: { checks: Record<string, string> }) {
+  const groups: Record<string, string[]> = {
+    Workspace: [
+      "profile",
+      "environment",
+      "registry",
+      "finthesis",
+      "python",
+      "sqlite",
+      "bundle",
+      "fastapi",
+      "uvicorn",
+    ],
+    "Research editors": [
+      "marimo",
+      "jupyterlab",
+      "kernel",
+      "theme",
+      "formatter",
+      "language server",
+      "language_provider",
+      "ruff executable",
+      "ruff",
+      "debugpy",
+      "ipykernel",
+      "jupyterlab-lsp",
+      "jupyter-lsp",
+      "jupyterlab-code-formatter",
+      "python-lsp-server",
+      "python-lsp-ruff",
+    ],
+    Engine: Object.keys(checks).filter((key) => key.startsWith("Engine · ")),
+  };
+  const named = new Set(Object.values(groups).flat());
+  groups["Research libraries"] = Object.keys(checks).filter(
+    (key) => !named.has(key),
+  );
+  function section(title: string) {
+    const keys = groups[title].filter((key) => key in checks);
+    if (!keys.length) return null;
+    return (
+      <section className="panel pad">
+        <h2 className="mb-3">{title}</h2>
+        <dl className="doctor-list">
+          {keys.map((name) => {
+            const value = checks[name];
+            const unavailable =
+              /missing|fail|unavailable|mismatch|invalid|false|repair|unsafe|unreadable|not_|stale/i.test(
+                value,
+              );
+            return (
+              <div key={name}>
+                <dt>{name.replace(/^Engine · /, "").replaceAll("_", " ")}</dt>
+                <dd
+                  className="mono"
+                  style={{
+                    color: unavailable
+                      ? "var(--orange)"
+                      : value === "ready"
+                        ? "var(--green)"
+                        : "var(--cyan)",
+                  }}
+                >
+                  {unavailable ? (
+                    <ShieldAlert aria-hidden="true" />
+                  ) : value === "ready" ? (
+                    <CheckCircle aria-hidden="true" />
+                  ) : null}
+                  {value}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      </section>
+    );
+  }
+  return (
+    <div className="grid gap-4 xl:grid-cols-2 items-start">
+      <div className="stack">
+        {section("Workspace")}
+        {section("Engine")}
+      </div>
+      <div className="stack">
+        {section("Research editors")}
+        {section("Research libraries")}
+      </div>
+    </div>
+  );
+}
+
 function Diagnostics({ context }: Workspace) {
   const query = useQuery({
     queryKey: ["doctor", context.registry],
@@ -260,38 +351,7 @@ function Diagnostics({ context }: Workspace) {
       </div>
       {query.isPending && <p role="status">Checking dependencies…</p>}
       {query.error && <p role="alert">{query.error.message}</p>}
-      {query.data && (
-        <section className="panel table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Component</th>
-                <th>Observed state</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(query.data).map(([name, value]) => (
-                <tr key={name}>
-                  <td>{name}</td>
-                  <td
-                    className="mono"
-                    style={{
-                      color:
-                        /missing|fail|unavailable|mismatch|invalid|false|repair|unsafe|unreadable|not_/i.test(
-                          value,
-                        )
-                          ? "var(--orange)"
-                          : "var(--text)",
-                    }}
-                  >
-                    {value}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+      {query.data && <EnvironmentReport checks={query.data} />}
       <p className="muted">
         Run <code>ft studio doctor --{context.environment}</code> locally for
         interpreter details. Rerun <code>./install.sh</code> from your checkout

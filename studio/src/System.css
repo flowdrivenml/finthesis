@@ -1,6 +1,12 @@
 .system {
   overflow-wrap: anywhere;
 }
+.system th {
+  white-space: nowrap;
+}
+.system td:first-child.mono {
+  min-width: 22ch;
+}
 .system td {
   min-width: 90px;
   overflow-wrap: normal;
@@ -37,4 +43,21 @@
 .system summary {
   color: var(--orange);
   cursor: pointer;
+}
+
+.doctor-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.doctor-list dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
 }

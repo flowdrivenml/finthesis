@@ -42,6 +42,13 @@ async def test_studio_local_session(workspace: Path, tmp_path: Path) -> None:
         valid = {"origin": session.origin, "x-finthesis": "studio"}
         assert (await client.post("/api/v1/projects", json={}, headers=valid)).status_code == 422
         assert (await client.get("/api/v1/datasets")).status_code == 200
+        duplicate = {"name": "Liquidity"}
+        endpoint = "/api/v1/projects"
+        assert (await client.post(endpoint, json=duplicate, headers=valid)).status_code == 200
+        denied = await client.post(endpoint, json=duplicate, headers=valid)
+        assert denied.status_code == 409
+        assert denied.json()["request_id"] and "unique name" in denied.json()["detail"]
+        assert str(workspace) not in denied.text
 
 
 async def test_resources(workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

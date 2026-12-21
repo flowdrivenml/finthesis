@@ -13,10 +13,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StatusError
 
 from forge.shared.database.connection import database_environment, pinned_registry
 from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
+from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import (
     datasets,
@@ -86,6 +88,20 @@ def create_app(
         lifespan=lifespan,
     )
 
+    def message(detail: str) -> str:
+        return (
+            safe_text(detail)
+            .replace(str(context.paths.data_root), "<data>")
+            .replace(str(context.paths.root), "<workspace>")[:500]
+        )
+
+    @app.exception_handler(StatusError)
+    async def status(_: Request, exc: StatusError) -> JSONResponse:
+        response = problem(exc.status_code, message(exc.detail))
+        if exc.headers:
+            response.headers.update(exc.headers)
+        return response
+
     @app.exception_handler(RequestValidationError)
     async def validation(_: Request, exc: RequestValidationError) -> JSONResponse:
         error = exc.errors()[0]
@@ -150,12 +166,7 @@ def create_app(
                             )
                     response = await call_next(request)
             except FinThesisError as exc:
-                response = problem(
-                    409,
-                    str(exc)
-                    .replace(str(context.paths.root), "<workspace>")
-                    .replace(str(context.paths.data_root), "<data>")[:500],
-                )
+                response = problem(409, message(str(exc)))
             except (OSError, ValueError):
                 response = problem(
                     422, "Check the selected object, its permissions and the supplied fields."
