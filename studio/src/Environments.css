@@ -1,0 +1,167 @@
+.env-page {
+  & .env-layout {
+    display: grid;
+    grid-template-columns: minmax(195px, 22%) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+  & .env-list {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  & .env-list button {
+    display: flex;
+    align-items: flex-start;
+    text-align: left;
+    justify-content: flex-start;
+    padding: 14px;
+    gap: 12px;
+    min-width: 0;
+  }
+  & .env-list svg {
+    color: var(--cyan);
+    margin-top: 3px;
+  }
+  & .env-list button[aria-pressed="true"] svg {
+    color: var(--gold);
+  }
+  & .env-list span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  & .env-list strong,
+  & h2,
+  & .env-links p {
+    overflow-wrap: anywhere;
+  }
+  & .env-list strong {
+    font-size: 16px;
+  }
+  & .env-list small {
+    color: var(--muted);
+    font-size: 13px;
+  }
+  & summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  & .env-links {
+    border-block: 1px solid var(--line);
+    padding-block: 12px;
+  }
+  & .env-links[open] > * + * {
+    margin-top: 10px;
+  }
+  & .env-meta {
+    gap: 6px 18px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  & .env-ready {
+    color: var(--green);
+  }
+  & .env-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+  & label:not(.row) {
+    display: grid;
+    gap: 5px;
+  }
+  & .table-wrap {
+    max-height: 430px;
+  }
+  & td {
+    overflow-wrap: anywhere;
+    min-width: 108px;
+  }
+  & td:first-child {
+    min-width: 150px;
+    max-width: 320px;
+  }
+  & td button {
+    padding: 3px 8px;
+    min-height: 28px;
+  }
+  & td small {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  & input[type="checkbox"] {
+    width: 16px;
+    min-height: 16px;
+    accent-color: var(--gold);
+  }
+  & .env-install {
+    gap: 9px;
+  }
+  & .env-install input:not([type="checkbox"]) {
+    flex: 1 1 270px;
+  }
+  & .env-links .row {
+    align-items: end;
+  }
+  & .env-links label {
+    max-width: 100%;
+  }
+  @media (max-width: 860px) {
+    & .env-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    & .env-list {
+      grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+      max-height: 220px;
+      overflow: auto;
+    }
+    & .env-list button {
+      padding: 8px;
+      gap: 6px;
+    }
+  }
+  @media (max-width: 530px) {
+    & .env-grid {
+      grid-template-columns: 1fr;
+    }
+    & tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      border-bottom: 1px solid var(--line);
+    }
+    & td,
+    & th,
+    & td:first-child {
+      padding: 6px 5px;
+      min-width: 0;
+      border: 0;
+    }
+    & td:last-child {
+      grid-column: 1/-1;
+      padding-top: 0;
+    }
+    & td:last-child:has(.muted),
+    & th:last-child {
+      display: none;
+    }
+    & td .row button {
+      flex: 1;
+    }
+    & td details[open] {
+      overflow-wrap: anywhere;
+    }
+    & .pad {
+      padding: 12px;
+    }
+    & .row input[type="search"] {
+      flex: 1;
+    }
+  }
+}
+.env-select {
+  display: grid;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+}
