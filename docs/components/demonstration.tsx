@@ -10,7 +10,7 @@ export function Demonstration({
   const [selected, select] = useState(0);
   return (
     <>
-      <div role="tablist" aria-label="Synthetic dataset">
+      <div role="tablist" aria-label="Research workflow">
         {views.map(({ label }, index) => (
           <button
             key={label}

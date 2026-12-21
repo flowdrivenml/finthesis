@@ -38,193 +38,65 @@ const stages = [
   ],
 ] as const;
 
-// Captured from docs/content/examples/notebooks/dataset_fixtures.py. Store
-// timestamps as strings because nanoseconds exceed JS integer precision.
-const events = [
-  ["1793059200000000001", "binance", "ETHUSDT", "0"],
-  ["1793059200000000002", "okx", "BTC-USDT-SWAP", "1"],
-  ["1793059200000000003", "binance", "ETHUSDT", "0"],
-];
-const query = `from pathlib import Path
-from tempfile import TemporaryDirectory
-from dataset_fixtures import build
-from forge.datasets import MarketData
+const research = [
+  [
+    "Project",
+    "bash",
+    "ft research init liquidity\nft research notebook liquidity analysis --editor marimo\nft research open liquidity --notebook analysis.py",
+    "Keep each investigation together",
+    "Start a local project with a notebook. Studio also lets you choose a template, an isolated Python environment and an initial dataset.",
+    "/workflows/studio",
+  ],
+  [
+    "Plan",
+    "python",
+    "from forge.workflows import Workflows\n\nft = Workflows.open()\nrecipe = ft.load('pipeline', 'bybit_quickstart')\nplan = await recipe.plan()\nprint(plan.status, plan.blockers)",
+    "Review the Bybit request",
+    "Check the plan before requesting any downloads. Running the recipe can fetch missing market information and resolve historical specifications for the requested archives.",
+    "/getting-started/quickstart",
+  ],
+  [
+    "Discover",
+    "python",
+    "from forge.datasets import MarketData\n\nmarket = MarketData()\nmatches = market.discover(metadata_only=True).find(\n    operation='merge', exchange='bybit', symbol='BTCUSDT'\n)\nprint(matches.summary())",
+    "Find a publication",
+    "After a successful run, compare the market and manifest path with the merged publication you selected in Studio.",
+    "/research/discovery",
+  ],
+  [
+    "Inspect",
+    "python",
+    "((rows,),) = research_inputs\nprint(rows.request)\nprint(rows.head(3))",
+    "Inspect a reviewed stream",
+    "In Datasets, select one stream from one file. Choose Use in Research and open a Jupyter notebook. Run its setup first to reopen the exact selection, then preview three rows.",
+    "/research/reviewed-selection",
+  ],
+] as const;
 
-with TemporaryDirectory() as tmp:
-    root = Path(tmp)
-    build(root)
-    catalog = MarketData(data_root=root).discover(scope="committed")
-    merged = catalog.find(operation="merge").one()
-    columns = ["event_timestamp_ns", "exchange", "symbol", "event_kind"]
-    print(merged.scan(columns=columns).limit(3).collect())`;
-
-function Projection({
-  label,
-  fields,
-  rows,
-}: {
-  label: string;
-  fields: string[];
-  rows: string[][];
-}) {
-  return (
-    <div className="table-scroll" tabIndex={0} role="region" aria-label={label}>
-      <table>
-        <thead>
-          <tr>
-            {fields.map((field) => (
-              <th key={field} scope="col">
-                {field}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row[0]}>
-              {row.map((value, i) => (
-                <td key={fields[i]}>{value}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function Sample() {
+function ResearchExample() {
   return (
     <section className="demo" aria-label="Notebook demonstration">
       <div className="demo-heading">
         <div>
-          <p className="kicker">Synthetic data · Notebook example</p>
-          <h2>Two streams, three events</h2>
+          <p className="kicker">FinThesis Research</p>
+          <h2>Start an investigation</h2>
         </div>
-        <Link href="/research/notebooks/#try-synthetic-data">
-          Reproduce in Jupyter →
-        </Link>
+        <Link href="/research/getting-started">Python guide →</Link>
       </div>
       <Demonstration
-        views={[
-          {
-            label: "Normalized inputs",
-            content: (
-              <>
-                <Projection
-                  label="Selected columns from two synthetic files"
-                  fields={[
-                    "event_timestamp_ns",
-                    "symbol",
-                    "side",
-                    "quantity_base",
-                  ]}
-                  rows={[
-                    [events[0][0], events[0][2], "buy", "0.125"],
-                    [events[2][0], events[2][2], "buy", "0.125"],
-                    [events[1][0], events[1][2], "bid", "1"],
-                  ]}
-                />
-                <div>
-                  <h3>Separate trade and depth files</h3>
-                  <p>
-                    Two Binance trades each record a purchase of 0.125 ETH. A
-                    separate OKX file records a bid for 1 BTC. The notebook
-                    fixture builds both files locally. These rows come from the
-                    fixture, independent of the Bybit example.
-                  </p>
-                </div>
-              </>
-            ),
-          },
-          {
-            label: "Merged timeline",
-            content: (
-              <>
-                <Projection
-                  label="Merged events and provenance"
-                  fields={[
-                    "event_timestamp_ns",
-                    "dataset_id",
-                    "event_ordinal",
-                    "event_kind",
-                  ]}
-                  rows={events.map(([time, , , kind], i) => [
-                    time,
-                    kind === "0" ? "101" : "102",
-                    i === 2 ? "2" : "1",
-                    kind,
-                  ])}
-                />
-                <div>
-                  <h3>Keep the source of each event</h3>
-                  <p>
-                    The depth event from dataset <code>102</code> falls between
-                    the two trades from <code>101</code>. Event times are
-                    nanoseconds since the Unix epoch. The ordinal gives the
-                    event’s position within its source in this example.
-                  </p>
-                </div>
-              </>
-            ),
-          },
-          {
-            label: "Python query",
-            content: (
-              <>
-                <Example language="python" source={query} meta="{10-12}" />
-                <div>
-                  <h3>Read four columns</h3>
-                  <p>
-                    Use the{" "}
-                    <Link href="/research/getting-started">
-                      Lab environment
-                    </Link>{" "}
-                    in the directory containing{" "}
-                    <a
-                      href="/finthesis/examples/notebooks/dataset_fixtures.py"
-                      download
-                    >
-                      dataset_fixtures.py
-                    </a>
-                    . The scan reads event identities into Polars and leaves the
-                    nested payloads in Parquet.
-                  </p>
-                </div>
-              </>
-            ),
-          },
-          {
-            label: "Result",
-            content: (
-              <>
-                <Projection
-                  label="Polars result"
-                  fields={[
-                    "event_timestamp_ns",
-                    "exchange",
-                    "symbol",
-                    "event_kind",
-                  ]}
-                  rows={events}
-                />
-                <div>
-                  <h3>Read the event type</h3>
-                  <p>
-                    The projected <code>event_kind</code> column is an unsigned
-                    byte. A trade is <code>0</code> and a depth event is{" "}
-                    <code>1</code>. The symbols retain each exchange’s spelling.
-                    See the{" "}
-                    <Link href="/reference/data-formats/publication-merge">
-                      merged schema
-                    </Link>
-                    .
-                  </p>
-                </div>
-              </>
-            ),
-          },
-        ]}
+        views={research.map(([label, language, source, title, text, path]) => ({
+          label,
+          content: (
+            <>
+              <Example language={language} source={source} />
+              <div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <Link href={path}>Read the guide →</Link>
+              </div>
+            </>
+          ),
+        }))}
       />
     </section>
   );
@@ -263,9 +135,7 @@ export default function Home() {
             </Link>
           </div>
           <div className="more">
-            <Link href="/research/notebooks/#try-synthetic-data">
-              Try synthetic data
-            </Link>
+            <Link href="/research/templates">Notebook templates</Link>
             <Link href="/workflows/studio">FinThesis Studio</Link>
             <Link href="/examples/bring-your-own-data">
               Bring your own data
@@ -306,7 +176,7 @@ export default function Home() {
           ))}
         </ul>
       </section>
-      <Sample />
+      <ResearchExample />
       <footer>
         <Link href="/introduction">Browse documentation →</Link>
         <Link href="/reference/acquisition-sources">Supported data</Link>

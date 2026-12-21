@@ -73,6 +73,9 @@
   "Research": [
     "research",
     "research/getting-started",
+    "research/templates",
+    "research/environments",
+    "research/migration",
     "research/marimo",
     "research/notebooks",
     "research/studies",
@@ -152,6 +155,7 @@
     "development/first-contribution",
     "development/architecture",
     "development/forge",
+    "development/metadata-resolution",
     "development/normalize",
     "development/merge",
     "development/convert",

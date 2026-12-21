@@ -10,7 +10,7 @@ test("workspace screenshots open and zoom from the keyboard", async ({
   });
   await expect(preview).toHaveAttribute(
     "href",
-    "/finthesis/assets/screens/studio-dataset.webp",
+    "/finthesis/assets/screens/studio-home.webp",
   );
   await preview.focus();
   await preview.press("Enter");
@@ -42,8 +42,9 @@ test("Studio and managed editor captures load from the exported site", async ({
   page,
 }) => {
   for (const [path, names] of [
-    ["workflows/studio/", ["studio-dataset", "studio-review"]],
-    ["research/marimo/", ["marimo-preview", "marimo-events"]],
+    ["workflows/studio/", ["studio-home", "studio-creator", "studio-dataset"]],
+    ["research/templates/", ["studio-templates"]],
+    ["research/environments/", ["studio-environments"]],
     ["research/notebooks/", ["lab-stream"]],
   ] as const) {
     await page.goto(path);

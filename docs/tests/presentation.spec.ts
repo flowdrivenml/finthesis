@@ -49,22 +49,26 @@ test("Markdown alerts render as labeled notes and retain inline links", async ({
   );
 });
 
-test("keyboard users can read and reproduce the synthetic dataset", async ({
+test("keyboard users can follow the project and publication examples", async ({
   page,
 }) => {
   await page.goto("./");
-  await page.getByRole("tab", { name: "Normalized inputs" }).focus();
+  await page.getByRole("tab", { name: "Project" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tabpanel")).toContainText("event_ordinal");
+  await expect(page.getByRole("tabpanel")).toContainText("await recipe.plan()");
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tabpanel").locator("pre")).toContainText(
-    "merged.scan",
+    "market.discover",
   );
   await page.keyboard.press("End");
-  await expect(page.getByRole("tabpanel").getByRole("row")).toHaveCount(4);
-  await expect(page.getByRole("tabpanel")).toContainText("1793059200000000003");
-  await page.getByRole("link", { name: "Try synthetic data" }).click();
-  await expect(page.locator("#try-synthetic-data")).toBeInViewport();
+  await expect(page.getByRole("tabpanel")).toContainText("rows.head(3)");
+  await page
+    .getByRole("link", { name: "Notebook templates", exact: true })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Notebook templates",
+  );
 });
 
 for (const theme of ["dark", "light"]) {

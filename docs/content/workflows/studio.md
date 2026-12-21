@@ -10,7 +10,7 @@ The [standard installer](../getting-started/installation.md) opens Studio on an 
 ft studio
 ```
 
-Keep the terminal open. On **Overview**, check **Production** and the registry UUID against `ft database status`. If you deliberately prepared data in testing, use `ft studio --testing` and `ft database status --testing` instead. Numbers such as publication ID 3 can mean different things in those two registries.
+Keep the terminal open. Check the environment in the header and the registry UUID in **Diagnostics** against `ft database status`. If you deliberately prepared data in testing, use `ft studio --testing` and `ft database status --testing` instead. Numbers such as publication ID 3 can mean different things in those two registries.
 
 Studio opens your default browser on a free `127.0.0.1` port. If you close the tab, rerun the same command. The new tab connects to the running instance for that checkout, registry and settings. If the browser stays closed, use `ft studio --no-browser` and open the one-use link on this computer within two minutes. Stop the original instance before changing the registry file, settings or [port](../reference/cli/forge.md#browser-workspace).
 
@@ -18,6 +18,22 @@ In **Diagnostics**, check the environment before opening the other registry in a
 
 > [!IMPORTANT]
 > Keep sign-in links and browser sessions private. Never forward the listener or include links or cookies in issue reports. A kernel runs code with your account’s privileges. Inspect unfamiliar notebook sources before you run them.
+
+## Start a research project
+
+On **Home**, reopen a recent notebook or choose **New project**. Pick a name such as `liquidity`, describe your question and select a [Python environment](../research/environments.md). Choose **Create isolated environment** to install an independent set of research packages with uv.
+
+![FinThesis Studio Home showing recent notebooks, projects, dataset availability and Python environments](../assets/screens/studio-home.webp)
+
+*A local project is ready for analysis. You can start writing a notebook before acquiring market data.*
+
+Use **Include an initial notebook** to pick an editor and [template](../research/templates.md). For an existing dataset, select its stage, publication or output, stream and time window. Create the project and review the exact binding before opening the notebook. If review fails, the project remains available. Select **View project** to continue there.
+
+![New project form with an environment, marimo notebook and template](../assets/screens/studio-creator.webp)
+
+Projects live directly under `research/`. Check the [upgrade procedure](../research/migration.md) if you already have local projects. The shared `templates/` folder holds notebook and project templates.
+
+In **Notebooks**, search across projects or filter by editor and Python environment. Open the notebook controls to duplicate, rename, assign an interpreter or save a template. A project-bound notebook must keep its project identity. To reuse its logic elsewhere, publish a template and review fresh data bindings. For a compatible move, choose the destination and a free name. Save and stop active editors before renaming, moving or deleting files. Deletion requires the exact filename.
 
 ## Reproduce a workflow
 
@@ -29,7 +45,7 @@ In a saved import or registration recipe, choose **Edit recording selection**. S
 
 ## Choose a publication
 
-- **First visit** — On an empty Overview, choose **Try synthetic data**. This creates local files under `synthetic/` in the data root and registers a merged example in the selected registry. Repeating the action reuses its registration. To leave the registry unchanged, use the [temporary notebook fixture](../research/notebooks.md#try-synthetic-data) instead.
+- **First visit** — Prepare historical data in **Workflows**, [register existing recordings](acquisition/external-data.md) or open a project without data.
 - **After the Bybit run** — Open **Datasets → Merged**. Match the registry publication ID from the [Quick Start](../getting-started/quickstart.md) and select the Bybit BTCUSDT trade stream. If the publication is missing, [inspect the parent run](inspection/runs.md) before repeating the download.
 
 A merged file can contain multiple instruments and event kinds. Check the exchange, market, instrument and stream before filtering. The primary file ID identifies a particular file. A converted output has its own output reference. Raw archives need normalization before research selection.
@@ -38,28 +54,24 @@ Use **Filters** to narrow the inventory. Filters apply to the current page. Use 
 
 ## Select one interval
 
-For the synthetic example, open **Streams** and choose **Select stream** beside the Binance ETHUSDT trades. In **Time coverage**, choose **Event** (`event_timestamp_ns`). Use these exact UTC bounds. You can also enter the integer nanoseconds.
+Open **Streams** and choose **Select stream** beside the Bybit BTCUSDT trades. In **Time coverage**, choose **Event** (`event_timestamp_ns`). Enter UTC times or integer nanoseconds. The start is included and the end is excluded. These bounds select the first two requested days of the Quick Start.
 
 | Bound | UTC | Unix nanoseconds |
 | --- | --- | ---: |
-| Start, included | `2026-10-27 00:00:00.000000001Z` | `1793059200000000001` |
-| End, excluded | `2026-10-27 00:00:00.000000002Z` | `1793059200000000002` |
+| Start, included | `2026-10-27 00:00:00Z` | `1793059200000000000` |
+| End, excluded | `2026-10-29 00:00:00Z` | `1793232000000000000` |
 
-Choose **Apply to selection** and check the applied bounds. Open **Preview**. Only the first trade qualifies. The OKX depth event occurs at the exclusive end and the second Binance trade follows it. Use **Raw timestamps** to compare the values. The [temporary notebook](../research/notebooks.md#try-synthetic-data) deliberately selects the other trade.
+Choose **Apply to selection** and verify the applied bounds. Open **Preview**. Compare the raw timestamps to your question. The first and last observed events alone cannot rule out internal gaps.
 
-![FinThesis Studio showing the ETHUSDT stream, requested and recorded time bounds, and a one-nanosecond selection](../assets/screens/studio-dataset.webp)
+![Dataset inspection with Bybit historical metadata and publication evidence](../assets/screens/studio-dataset.webp)
 
-*The disposable testing registry contains a synthetic publication. Only the first trade falls between the handles. The endpoints alone tell us nothing about internal gaps.*
+*This test registry uses local provider responses to exercise the Bybit pipeline. Check the retained specification source for your publication.*
 
-For the Bybit example, use the requested window from `2026-10-27 00:00:00Z` up to `2026-10-30 00:00:00Z`. Use [system time](../concepts/time.mdx) only when the question concerns that clock. A bounded preview reads a physical prefix and returns up to 50 matches. An empty preview can mean the first matching event falls later in the file. Neither the preview nor the observed endpoints prove uninterrupted coverage.
+For all three days, use the requested window from `2026-10-27 00:00:00Z` up to `2026-10-30 00:00:00Z`. Use [system time](../concepts/time.mdx) only when the question concerns that clock. A bounded preview reads a physical prefix and returns up to 50 matches. An empty preview can mean the first matching event falls later in the file. Neither the preview nor the observed endpoints prove uninterrupted coverage.
 
 ## Create and open a notebook
 
-![Use in Research panel for the liquidity project with marimo, the exploration template and the selected event interval](../assets/screens/studio-review.webp)
-
-*Check the instrument and timestamps above the project selector. Changing the template leaves the selected interval in place.*
-
-1. Choose **Use in Research**. Keep just the selected stream for this example. For a comparison you can **Include additional streams** under the same clock and interval. Select a project or create `liquidity`. Creating a project writes its descriptor immediately under `workspace/research/`.
+1. Choose **Use in Research**. Keep just the selected stream for this example. For a comparison you can **Include additional streams** under the same clock and interval. Select a project or create `liquidity`. Creating a project writes its descriptor immediately under `research/`.
 2. Keep **marimo** as the notebook environment and choose the `exploration` template. To create a Jupyter notebook instead, select **JupyterLab** and its `exploration` template. Enter `trade_flow` as a new notebook name without the extension. Review any template parameters and choose **Review selection**.
 3. Check the project, registry, stream, clock, bounds, ordered files, editor, runtime and destination. The preview creates no notebook. If an input changes, return to the selection and preview again.
 4. Choose **Create & open in marimo** or **Create & open in JupyterLab**. To defer the editor launch, use **Create notebook** instead. Confirmation rechecks the reviewed inputs and writes the notebook exclusively. Existing files are preserved.
@@ -83,11 +95,11 @@ For Bybit-only statistics choose **Refresh observations** for that scope. To pub
 
 ## Review a workflow
 
-**Run the Bybit example** on Overview opens the pipeline recipe. Check `bybit_quickstart` in **Workflows**. Use **Validate** first. Review the action, registry and recipe digest, then confirm. Planning and validation can finish without creating an indexed run. The optional conversion preview leaves the saved recipe unchanged.
+**Review the Bybit recipe** on Home opens the pipeline recipe. Check `bybit_quickstart` in **Workflows**. Use **Validate** first. Review the action, registry and recipe digest, then confirm. Planning and validation can finish without creating an indexed run. The optional conversion preview leaves the saved recipe unchanged.
 
 Use at most six fractional digits for recipe datetime boundaries. Fields named `start_ns` or `end_ns` accept integer nanoseconds. Dataset selections retain nanosecond precision.
 
-Select **Run** and check the download and storage implications before confirming. To inspect prepared inputs before Engine execution, use the stop-after-preparation option. Open **Runs** to follow the current operation. After a cancellation, wait for cleanup to finish. A retained run marked running cannot establish that an external process is still alive.
+Select **Run** and check the download and storage implications before confirming. To inspect prepared inputs before Engine execution, use the stop-after-preparation option. Open **Background activity** in the header to follow or cancel an operation. Select **System → Run history** to investigate reports. After a cancellation, wait for cleanup to finish. A retained run marked running cannot establish that an external process is still alive.
 
 If a stage fails, inspect the report and diagnostics before retrying. A pipeline stage can retain Engine evidence without a separate child run. For registration recovery, check the exact execution intent and original registry. See [Inspect a run](inspection/runs.md) for the corresponding CLI commands.
 
@@ -101,7 +113,7 @@ Use [Configuration Explorer](../reference/configuration/explorer.md) to review l
 
 For pending Testing migrations, open **Diagnostics → SQLite registry → Review migration**. Verify the selected identity, confirm and restart Studio. Use **Storage → Review backup** before modifying the Testing registry. To rehearse restoration, open **Diagnostics → Restore a Testing backup** and enter the backup ID relative to `data/backups/`. Review the target and type the new disposable database name before confirming. The restore leaves the source registry in place.
 
-To rebuild an Engine, open **Diagnostics → Build a managed Engine**. Review the target, job count and offline choice before confirming. Follow progress or request cancellation under **Runs**.
+To rebuild an Engine, open **Diagnostics → Build a managed Engine**. Review the target, job count and offline choice before confirming. Follow progress or request cancellation under **Run history**.
 
 Open **Storage** to inspect raw archives and their recorded sizes. Check the selected registry and exact local copy before confirming verification or reconciliation. Both can change recorded status. Pruning or deleting a copy removes local bytes. Review its identity and the proposed action before confirming. See [storage maintenance](storage.md) for cleanup plans and [testing backups](../maintenance/database.md) for the limits of a registry copy.
 

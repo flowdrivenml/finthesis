@@ -19,7 +19,7 @@ Follow trades and depth from source to publication. Test how FinThesis handles a
 
 ## Run the Bybit example
 
-The included recipe requests trades and order book updates for the **Bybit BTCUSDT linear perpetual** over October 27–29, 2026 UTC. To explore the file format without downloading exchange archives, [start with synthetic data](#query-three-synthetic-events).
+The included recipe requests trades and order book updates for the **Bybit BTCUSDT linear perpetual** over October 27–29, 2026 UTC.
 
 ### Installation
 
@@ -31,11 +31,11 @@ cd finthesis
 ./install.sh
 ```
 
-[FinThesis Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/) opens in your browser on an interactive desktop. Run `ft studio` to reopen it. Choose **Try synthetic data** to register three example events locally. Select a stream and UTC interval, then choose **Use in Research** to create a [marimo notebook](https://flowdrivenml.github.io/finthesis/research/marimo/) or open a project in [JupyterLab](https://flowdrivenml.github.io/finthesis/research/notebooks/). Review the generated cells before running them.
+[FinThesis Studio](https://flowdrivenml.github.io/finthesis/workflows/studio/) opens in your browser on an interactive desktop. Run `ft studio` to reopen it. Choose **New project** and start a [marimo](https://flowdrivenml.github.io/finthesis/research/marimo/) or Jupyter notebook. Select a [template](https://flowdrivenml.github.io/finthesis/research/templates/) and a [Python environment](https://flowdrivenml.github.io/finthesis/research/environments/). If you have existing projects, [check the migration guide](https://flowdrivenml.github.io/finthesis/research/migration/) before upgrading.
 
-![Studio showing the synthetic ETHUSDT stream and an exact event interval in a testing registry](docs/content/assets/screens/studio-dataset.webp)
+![Studio Home with recent notebooks, projects, datasets and Python environments](docs/content/assets/screens/studio-home.webp)
 
-*The Studio explorer with a disposable testing registry. Select an interval to preview one stream before opening a notebook. The commands below use the default production registry.*
+*The Studio home page with a local project in a disposable testing registry. The commands below use the default production registry.*
 
 Use `./install.sh --no-launch` for setup only or `./install.sh --minimal` for the CLI, core Python workflows and Engine. The [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) covers prerequisites, upgrades and PATH. Save notebooks before pressing Ctrl+C to stop Studio.
 
@@ -59,12 +59,11 @@ print(plan.status, plan.blockers)
 From the checkout, run the [historical pipeline](https://flowdrivenml.github.io/finthesis/workflows/pipeline/) and find its run ID in the default registry.
 
 ```bash
-ft init --exchange bybit --market linear --missing
 ft pipeline run bybit_quickstart
 ft runs list --operation pipeline --recipe bybit_quickstart --limit 5
 ```
 
-The pipeline downloads available archives, verifies managed copies and normalizes both streams. A successful merge produces a registered publication with a manifest and ordered Parquet data. The recipe ends at Merge. Check observed coverage before treating the requested three days as complete.
+The pipeline fetches missing market metadata, verifies downloaded archives and resolves the historical specifications needed by those archives. Check the [evidence source](https://flowdrivenml.github.io/finthesis/development/metadata-resolution/) before relying on an inferred specification. A successful merge produces a registered publication with a manifest and ordered Parquet data. The recipe ends at Merge. Check observed coverage before treating the requested three days as complete.
 
 <a name="launch-the-interactive-workspace"></a>
 
@@ -72,39 +71,20 @@ Take the **Merge registry publication** ID from the pipeline summary and find it
 
 <a name="research-in-python"></a>
 
-## Query three synthetic events
+## Inspect a publication
 
-To run this example outside a research project, launch JupyterLab at the checkout root after a standard installation.
-
-```bash
-.install/runtime/bin/python -m jupyterlab
-```
-
-Create a notebook at the repository root and select **FinThesis Research**. This example uses the [dataset inspection notebook’s fixture builder](https://flowdrivenml.github.io/finthesis/research/notebooks/) to write a tiny dataset in a temporary directory. It needs no registry or market connection.
+Open the publication directory containing the merged manifest. This preview reads a bounded input prefix, so it can return fewer than five trades.
 
 ```python
-from pathlib import Path
-from tempfile import TemporaryDirectory
-
-from forge.datasets.fixtures import build
 from forge.datasets import MarketData
 
-with TemporaryDirectory() as tmp:
-    root = Path(tmp)
-    build(root)
-    catalog = MarketData(data_root=root).discover(scope="committed")
-    merged = catalog.find(operation="merge").one()
-    columns = ["event_timestamp_ns", "exchange", "symbol", "event_kind"]
-    print(merged.scan(columns=columns).limit(3).collect())
+market = MarketData()
+publication = market.open(input("Merged publication directory: ").strip())
+print(publication.info())
+print(publication.query(data_type="trades").head(5, input_rows=100_000))
 ```
 
-The Polars query returns these rows. Timestamps are nanoseconds since the Unix epoch. Two Binance trades (`0`) surround one OKX depth event (`1`).
-
-| event_timestamp_ns | exchange | symbol | event_kind |
-| ---: | --- | --- | ---: |
-| 1793059200000000001 | binance | ETHUSDT | 0 |
-| 1793059200000000002 | okx | BTC-USDT-SWAP | 1 |
-| 1793059200000000003 | binance | ETHUSDT | 0 |
+In Studio, select a stream in **Datasets**, set the time bounds and choose **Use in Research** to create a notebook with the exact input references.
 
 After a successful run, use `await ft.datasets.open(publication_id=publication_id)` to read the selected publication. See the [workflow notebooks](https://flowdrivenml.github.io/finthesis/python/notebooks/) and [Arrow and Polars guide](https://flowdrivenml.github.io/finthesis/research/arrow-polars/).
 
