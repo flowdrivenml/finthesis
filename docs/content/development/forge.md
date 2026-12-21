@@ -30,7 +30,7 @@ These boundaries determine where a change belongs:
 | Collect current instrument metadata or statistics | `forge/markets/` |
 | Bind a recording to historical identity and interpretation | `forge/historical/registration/` |
 | Decode a new source representation or change normalization semantics | Rust Engine, with corresponding Forge contract changes where required |
-| Verify and register normalized or merged output | Historical operation services and `forge/datasets/registration.py` |
+| Associate verified output with registry identities | Historical operation services and `forge/datasets/registration.py` |
 | Read supported publications in Python | `forge/datasets/` |
 | Coordinate acquisition, normalization, and merge | `forge/historical/pipelines/` |
 
@@ -52,7 +52,7 @@ The Python project is configured by `forge/pyproject.toml`. Both `ft` and `finth
 | `forge/historical/profiles/` | Discover, validate, and install Rust profiles | `service.py` |
 | `forge/historical/metadata/` | Historical specifications, canonical identities, family evidence, and inference | `service.py`, `policy.py`, `resolution.py`, `discovery.py` |
 | `forge/historical/normalization/` | Select raw inputs, prepare batches, execute Rust, and register verified output | `batch.py`, `mapping.py`, `execution.py`, `datasets.py` |
-| `forge/historical/merge/` | Select normalized files and prepare, execute, verify, and register merges | `config.py`, `discovery.py`, `service.py` |
+| `forge/historical/merge/` | Select normalized files, prepare and supervise merges, then register Engine results | `config.py`, `discovery.py`, `service.py` |
 | `forge/historical/conversion/` | Discover merged inputs, establish conversion evidence, and execute standalone JSON jobs | `recipes.py`, `contract.py`, `service.py`, `execution.py` |
 | `forge/historical/pipelines/` | Coordinate historical stage dependencies and retained work | `config.py`, `service.py`, `planning.py` |
 | `forge/historical/engine/` | Build, identify, verify, and supervise managed Engine executables | `managed.py`, `process.py` |
@@ -206,7 +206,7 @@ Its responsibilities include:
 - Selecting applicable historical specification evidence.
 - Recording inference assumptions and source evidence.
 - Resolving supported family membership.
-- Checking that retained identity evidence still matches the source bytes and installed interpretation.
+- Matching retained identity evidence to the registered digest and installed interpretation.
 
 Historical specification resolution must cover the actual processing input. Normalization can select whole archives extending beyond the requested interval, so the required validity may be wider than the user’s selection.
 
@@ -214,7 +214,7 @@ Current observations alone do not establish historical applicability.
 
 Family handling adds another boundary: observing instruments in an archive establishes an observed population. It does not prove that the archive contains every historical member of that family.
 
-For supported family discovery, Forge invokes the Engine’s nonprocessing resolution contract. This is a deliberate use of the authoritative source interpreter to establish identity evidence without running normalization.[^historical-metadata]
+For family discovery that requires decoding, Forge supplies the managed root and registered digest to the Engine’s nonprocessing resolution contract. Rust checks the archive before interpreting it. This is a deliberate use of the authoritative source interpreter to establish identity evidence without running normalization.[^historical-metadata]
 
 When adding metadata behavior, preserve the distinction between explicit declarations, verified evidence, and inference. Record assumptions through the existing policy and evidence structures.
 
@@ -401,7 +401,7 @@ Avoid adding a second Python implementation of normalization semantics merely to
 
 Normalization connects most of Forge’s historical components.
 
-```mermaid Forge prepares a normalization job and verifies the Engine result
+```mermaid Rust produces evidence and Forge registers the resulting files
 sequenceDiagram
     participant CLI as CLI handler
     participant Forge as Normalization services
@@ -417,13 +417,12 @@ sequenceDiagram
 
     CLI->>Forge: Execute prepared batch
     Forge->>Forge: Retain submission, settings, profiles, and executable
-    Forge->>Engine: Execute retained batch
-    Note over Engine: Writes publications and structured outcome
-    Engine-->>Forge: Process outcome and result file
-    Forge->>Engine: Validate committed publication
-    Engine-->>Forge: Publication validation
+    Forge->>Engine: Execute retained batch with raw input pins
+    Note over Engine: Check inputs, process and commit output
+    Engine-->>Forge: Versioned publication and file evidence
+    Forge->>Forge: Bind evidence to jobs and registry identities
 
-    alt Required outputs verify
+    alt Required evidence is present and bound
         Forge->>DB: Register primary files and lineage
         DB-->>Forge: Publication and file identities
         Forge-->>CLI: Execution and registration result
@@ -436,7 +435,7 @@ sequenceDiagram
 
 `historical/normalization/batch.py` coordinates preparation. `mapping.py` resolves each selected archive, and `contract.py` serializes the Engine-facing job structure.
 
-Preparation checks managed input state, physical size and checksum, requested scope, canonical identity, applicable specifications, and profile bindings where required.
+Preparation selects the managed revision and recorded digest, checks path ownership and resolves the requested scope, canonical identity, applicable specifications and profile bindings. The [Engine verifies the physical source](architecture.mdx#who-reads-the-bytes) when the operation requires it.
 
 It selects complete overlapping raw inputs. The requested interval does not turn preparation into a row-trimming operation.
 
@@ -466,7 +465,7 @@ The synchronous `execute()` wrapper delegates to `execute_async()`. Pipeline cal
 
 Execution success, publication verification, and registration are separate states.
 
-Forge checks the structured Engine result against the submitted jobs, validates committed publications, and compares publication identity, inventory totals, and retained processing evidence.
+The Engine seals the staged files and returns verified publication evidence. Forge checks the result version, submitted job identity and owned paths, then maps the supplied source references to the selected registry. The CLI renders processing counters directly from the outcome.
 
 `historical/normalization/datasets.py` then coordinates registration. `datasets/registration.py` writes the publication and primary-file records together with supported raw-input or parent-file lineage.
 
@@ -483,7 +482,8 @@ Choose the module according to the behavior being changed:
 | Identity and historical evidence resolution | `normalization/mapping.py`, `historical/metadata/` |
 | Serialized Engine job fields | `normalization/contract.py`, `batch.py`, corresponding Rust contract |
 | Process lifecycle or retained execution evidence | `normalization/execution.py` |
-| Publication verification | `normalization/datasets.py` |
+| Physical publication verification | `engine/src/lab/normalize/manifest/` |
+| Result association and registration requests | `normalization/datasets.py` |
 | Primary-file registration and lineage | `datasets/registration.py` |
 | Source decoding or canonical record semantics | Rust Engine and relevant profile contract |
 
@@ -497,13 +497,13 @@ Managed merge consumes registered normalized primary files.
 
 Its direct recipe identifies file dataset IDs. A derived recipe can select inputs through a retained normalization declaration and associated evidence.
 
-`historical/merge/service.py` resolves those files, verifies publication fingerprints and ownership, establishes the stream identities, assigns ranks, and writes the Engine job.
+`historical/merge/service.py` resolves the selected files, establishes stream identities, assigns ranks and writes the Engine job. Rust verifies the selected publication artifacts.
 
-Execution retains the job, runtime, and executable. After Rust completes, Forge verifies the merged publication and registers its primary files with parent-dataset lineage.[^merge]
+Execution retains the job, runtime and executable. Rust reports the actual contributors to each physical file. Forge associates those references with registered input IDs and persists the resulting parent links.[^merge]
 
 Contributors should preserve the distinction between a publication and the files selected from it. Several file dataset IDs may belong to one publication.
 
-The merge preparation and verification code is the place to change input selection or publication evidence. Timeline construction and record-processing semantics belong to the Engine contract and implementation.
+Change input selection in merge preparation. Change timeline semantics and the evidence derived from processed observations in the Engine.
 
 ### Conversion
 
@@ -516,10 +516,10 @@ The implementation separates:
 | `recipes.py` | User recipe and fingerprinted upstream declaration |
 | `discovery.py` | Select compatible registered merged publications |
 | `registry.py` | Read publication and lineage records |
-| `evidence.py` | Verify committed source and interpretation evidence |
+| `evidence.py` | Bind source and interpretation evidence to the job |
 | `contract.py` | Define the standalone Engine JSON job |
 | `service.py` | Assemble jobs and retained preparation evidence |
-| `execution.py` | Execute and verify prepared conversion jobs |
+| `execution.py` | Supervise conversion and retain verified output references |
 
 An upstream recipe reference identifies the intended source workflow. It does not run missing acquisition, normalization, or merge operations.
 
@@ -554,7 +554,7 @@ The current dependency order is:
 
 Acquisition returns an `ArchiveSelection` containing the acquired identities and checksum evidence.
 
-Normalization preparation receives that selection explicitly. Execution checks the expected raw-file hashes.
+Normalization preparation receives that selection explicitly. The Engine checks the pinned raw-file hashes during execution.
 
 The next stage receives the registered normalized primary-file IDs. Merge therefore consumes the output of this pipeline run through concrete registry identities.
 
@@ -684,7 +684,7 @@ The caller owns the surrounding transaction boundary.
 
 `datasets/inspection.py` queries registered metadata and lineage for terminal inspection.
 
-This is a database-backed view of registered state.
+This is a database-backed view of registered state. For an explicit `ft datasets verify` request, `historical/engine/fingerprints.py` passes the selected fingerprints to the managed Engine and checks the response against the request digest. A check of one file and its manifest leaves sibling files unexamined.
 
 ### Filesystem and notebook API
 

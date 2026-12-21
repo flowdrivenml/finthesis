@@ -4,7 +4,7 @@ Follow the boundary between application decisions and event processing. Forge re
 
 <Diagram name="architecture" />
 
-Forge requests archive listings and downloads over HTTP, stores managed copies, and verifies Engine output. It is the database client for these historical operations. The Engine reads job documents and committed inputs from disk. The Python dataset API can open a committed publication directly and can enrich its views when the caller supplies registry records. [CLI dispatch](https://github.com/flowdrivenml/finthesis/blob/main/forge/cli/main.py) · [Python dataset API](../research/python-api.md)
+Forge requests archive listings and downloads over HTTP, stores managed copies and writes the SQLite registry. The Engine reads job documents and data files, checks physical integrity and returns structured evidence. Forge binds that evidence to the submitted work and the selected registry. The Python dataset API can open a committed publication directly and can enrich its views when the caller supplies registry records. [CLI dispatch](https://github.com/flowdrivenml/finthesis/blob/main/forge/cli/main.py) · [Python dataset API](../research/python-api.md)
 
 | Boundary | Ownership and implementation |
 | --- | --- |
@@ -13,7 +13,7 @@ Forge requests archive listings and downloads over HTTP, stores managed copies, 
 | Catalogue and registry | `forge/shared/database/sql/core/` establishes metadata, provenance and file relationships. Catalogue and registration services resolve instrument and specification evidence. SQLite stores metadata and paths, while files hold source bytes and committed output. |
 | Configuration and profile interpretation | Forge validates recipe models and resolves configuration libraries. Rust compiles installed format profiles and validates job contracts before interpreting source records. |
 | Historical processing | The Engine binaries dispatch into `engine/src/lab/` and reuse format, conversion and persistence code under `engine/src/shared/`. Engine errors surface through exit status and operation-specific diagnostics. |
-| Discovery and inspection | `forge/datasets/discovery.py` reads manifest inventories and physical evidence. Dataset operations use Arrow for exact batches and offer Polars previews or supported lazy projections. Registry-backed terminal inspection follows a separate CLI path. |
+| Discovery and inspection | `forge/datasets/discovery.py` reads manifest inventories and physical evidence. Dataset operations use Arrow for exact batches and offer Polars previews or supported lazy projections. Studio, Python workflows and the CLI share registry-backed queries in `forge/datasets/query.py`. |
 
 The historical pipeline runs Acquisition, Normalization, and Merge with an optional Conversion stage. Normalize consumes pinned raw copies. Merge consumes registered normalized files. Conversion uses the exact registered merge with optional reference publications. The parent pipeline retains its plan and attempts and resumes from that evidence. [Pipeline guide](../workflows/pipeline.md) · [Prepared contracts](../reference/data-formats/prepared.md)
 
@@ -60,16 +60,47 @@ An execution venue identifies the market that produced an event. A data provider
 
 For Bybit BTC perpetual data, acquisition locates files for the venue, instrument scope and feed. Normalization resolves identity, interprets trade timestamps and reconstructs depth using the selected profiles. A combined merge keeps the streams distinct in one timeline. Quote conversion can use a selected **trade** stream as a price reference while still converting rows from both trade and depth streams.
 
+## Who reads the bytes?
+
+A registered digest describes an earlier observation. A physical check establishes what is on disk at the time of the check. Choose the owner based on the operation.
+
+| Operation | Forge | Rust Engine |
+| --- | --- | --- |
+| [Acquisition and import](forge.md#manual-recordings-and-the-shared-raw-data-model) | Download or copy sources, verify supported containers and record the managed revision. Check the bytes again when deciding whether a local copy is reusable. | No processing job required. |
+| [Archive selection](metadata-resolution.md) | Match the local ID, source revision, root, profile and historical specification. Supply the expected paths and registered SHA-256 values. | For family discovery that needs a decoder, verify the pinned archive before resolving its members. |
+| [Normalization](normalize.md) | Submit jobs and keep the raw bindings, effective settings and executable identity. | Verify each distinct pinned container in the batch, decode the sources and produce the publication and task evidence. |
+| [Merge](merge.md) | Resolve selected file IDs and bind the returned parent references to those IDs. | Check input compatibility and produce file-level membership, timestamp bounds and actual contributors as the timeline is built. |
+| [Conversion](convert.md) | Bind the source and reference selections and retain the output reference. | Validate input artifacts, price references, accounting and output consistency. |
+| [Registration](../reference/registration.md) | Check the response version, request identity, registry, ownership and relationship bindings. Persist metadata and lineage transactionally. | Supply the verified inventory. Use committed evidence for the checks required by reuse or recovery. |
+| [Explicit verification](../reference/cli/datasets.md) | Select the requested files and expected fingerprints. Report the scope that was checked. | Reopen and check the selection. A primary-file check covers that file and the shared manifest only. |
+
+For a ZIP archive the digest covers the original container. A decoder can seek, skip members or stop before the trailer. Hashing decoded records would change the identity. The [raw input verifier](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/manifest/raw.rs) checks the source bytes and tracks file changes during use.
+
+### Review a new data path
+
+1. Trace the operation from the adapter through the shared service. Distinguish retained contracts such as recipes, executable pins, job documents and reports from raw archives and published data.
+2. Collect new physical evidence in Rust where the facts become known. Reuse the hashes from the [publication writer](https://github.com/flowdrivenml/finthesis/blob/main/engine/src/lab/normalize/manifest/checksums.rs). For a successful new job, register from its versioned result without launching another verifier or reconstructing facts from Parquet.
+3. Reject an unknown result version, a foreign source reference or a conflicting registry identity before persisting associations. Preserve the difference between every input selected for a publication and the subset that contributed to a specific file.
+4. Exercise fresh execution, reuse, recovery and an interrupted registration in a disposable registry. Instrument file opens in Forge, then run a real Engine check against a changed input of the same size. A test double alone cannot prove corruption detection.
+
+Research reads, bounded previews and explicitly requested maintenance still need access to files. Keep those reads out of automatic registration. A user asking to see rows is a different operation from an execution service recording which files it produced.
+
 ## Publication state
 
-```mermaid Engine commit precedes verification and registration in Forge
+```mermaid File commit and SQLite registration are separate durability boundaries
 stateDiagram-v2
-    [*] --> Staged: write output
+    [*] --> Staged: Engine writes output
     Staged --> Failed: checks fail
-    Staged --> Committed: Engine commit
-    Committed --> Registered: Forge verifies and registers
+    Staged --> Committed: Engine commits files
+    Committed --> Registering: Forge accepts Engine evidence
+    Registering --> Registered: SQLite commits
+    Registering --> Recovery: interrupted or uncertain
+    Recovery --> Registered: matching rows already exist
+    Recovery --> Registering: recheck retained output and retry
 ```
 
-This diagram shows the publication and registration boundary for managed normalization and merge. A final directory and registered rows have separate commit points. Failure can leave diagnostic artifacts or staging, depending on the phase. A registration retry uses a supported retained receipt and verifies committed evidence again. See the operation-specific paths in [Historical operation lifecycles](operations.mdx) and the [publication format reference](../reference/data-formats/publications.md).
+This diagram covers managed normalization and merge. A missing final receipt alone cannot establish that the database transaction failed. Check the existing registration identity before retrying. If the original result needs a fresh physical check, ask the Engine to verify the retained publication. A successful conversion has an indexed output reference and a separate discovery path.
+
+See [Historical operation lifecycles](operations.mdx) and the [publication format reference](../reference/data-formats/publications.md).
 
 Read the component chapters for implementation details. [Forge](forge.md) · [Normalization Engine](normalize.md) · [Merge Engine](merge.md) · [Conversion Engine](convert.md)
