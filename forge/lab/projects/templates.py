@@ -14,6 +14,8 @@ from typing import Literal, cast
 
 from pydantic import Field
 
+from forge.lab import reactive
+from forge.lab.editors import Editor
 from forge.lab.projects import (
     RESEARCH_KERNEL,
     Project,
@@ -102,8 +104,23 @@ def _workspace(paths: ProjectPaths) -> Path:
 
 
 def inventory(
-    paths: ProjectPaths, project: Project | None, *, incoming_bytes: int = 0
+    paths: ProjectPaths,
+    project: Project | None,
+    *,
+    incoming_bytes: int = 0,
+    editor: Editor = "jupyter",
 ) -> list[Notebook]:
+    if editor == "marimo":
+        return [
+            Notebook(
+                scope="builtin",
+                descriptor=descriptor,
+                source=body,
+                fingerprint=_digest(descriptor.model_dump_json().encode() + b"\0" + body),
+                location="builtin/marimo",
+            )
+            for descriptor, body in reactive.inventory()
+        ]
     source = _encode(_BUILTIN).encode()
     result = [
         Notebook(
@@ -280,20 +297,9 @@ class Preview:
     dependencies: dict[str, object]
 
 
-def generate(
-    paths: ProjectPaths,
-    selector: str,
-    name: str,
-    reference: str,
-    inputs: dict[str, object],
-    confirm: str | None = None,
-    *,
-    selection: str | None = None,
-) -> Preview:
-    validate_name(name)
-    project = resolve(paths, selector)
-    item = templates.resolve(inventory(paths, project), reference)
-    params = item.descriptor.resolve(inputs)
+def _jupyter(
+    item: Notebook, params: dict[str, templates.Scalar], selection: str | None
+) -> tuple[str, int]:
     doc = _prepared(item)
     cells = cast(list[dict[str, object]], doc["cells"])
     meta = cast(dict[str, object], doc["metadata"])
@@ -353,8 +359,35 @@ def generate(
             },
         )
     _validate_document(doc)
-    content = _encode(doc)
-    dest = project.directory / "notebooks" / (name + ".ipynb")
+    return _encode(doc), len(cells)
+
+
+def generate(
+    paths: ProjectPaths,
+    selector: str,
+    name: str,
+    reference: str,
+    inputs: dict[str, object],
+    confirm: str | None = None,
+    *,
+    selection: str | None = None,
+    editor: Editor = "jupyter",
+) -> Preview:
+    validate_name(name)
+    project = resolve(paths, selector)
+    item = templates.resolve(inventory(paths, project, editor=editor), reference)
+    params = item.descriptor.resolve(inputs)
+    if editor == "marimo":
+        content = reactive.render(
+            item.source, project.id, item.reference, item.fingerprint, params, selection
+        )
+        count = content.count("\n@app.cell")
+        extension = ".py"
+    else:
+        content, count = _jupyter(item, params, selection)
+        extension = ".ipynb"
+    check_size(content.encode())
+    dest = project.directory / "notebooks" / (name + extension)
     token = _digest(_encode([project.id, str(dest), item.location, content]).encode())
     with ExitStack() as stack:
         fd = checked_directory(stack, project)
@@ -362,7 +395,7 @@ def generate(
             if (
                 confirm != token
                 or resolve(paths, selector) != project
-                or templates.resolve(inventory(paths, project), reference) != item
+                or templates.resolve(inventory(paths, project, editor=editor), reference) != item
             ):
                 raise FinThesisError("Stale template preview. Preview again.")
             try:
@@ -385,7 +418,7 @@ def generate(
         item.reference,
         item.fingerprint,
         token,
-        len(cells),
+        count,
         params,
         item.descriptor.dependencies.model_dump(),
     )

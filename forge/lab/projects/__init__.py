@@ -125,7 +125,7 @@ def _names(fd: int, limit: int | None) -> list[str]:
     return sorted(names)
 
 
-def notebooks(project: Project) -> tuple[str, ...]:
+def notebooks(project: Project, *, include_python: bool = False) -> tuple[str, ...]:
     """List regular local notebooks, without opening their contents."""
     with ExitStack() as stack:
         fd = _checked(stack, project)
@@ -137,7 +137,7 @@ def notebooks(project: Project) -> tuple[str, ...]:
         return tuple(
             name
             for name in _names(folder, 4096)
-            if name.endswith(".ipynb")
+            if (name.endswith(".ipynb") or (include_python and name.endswith(".py")))
             and stat.S_ISREG(os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode)
         )
 
