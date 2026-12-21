@@ -1,0 +1,72 @@
+.prose .screen-preview {
+  display: block;
+  position: relative;
+  border: 1px solid var(--strong);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: zoom-in;
+  margin-block: 1.5rem 0.55rem;
+}
+.prose .screen-preview img {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.screen-preview span {
+  display: block;
+  text-align: right;
+  color: var(--ink);
+  background: var(--sidebar);
+  padding: 0.15rem 0.5rem;
+  font-size: 0.875rem;
+}
+.prose p:has(.screen-preview) + p:has(> em:only-child) {
+  margin-top: 0.4rem;
+  color: var(--quiet);
+  font-size: 0.95rem;
+}
+body:has(.screen-dialog[open]) {
+  overflow: hidden;
+}
+.screen-dialog {
+  max-width: 96vw;
+  max-height: 96dvh;
+  background: var(--sidebar);
+  color: var(--ink);
+  margin: auto;
+  border: 1px solid var(--strong);
+  border-radius: 0.5rem;
+}
+.screen-dialog::backdrop {
+  background: rgb(0 0 0 / 0.8);
+}
+.screen-dialog form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  padding: 0.5rem;
+}
+.screen-dialog button {
+  padding: 0.375rem 0.75rem;
+  color: var(--heading);
+  border: 1px solid var(--strong);
+  border-radius: 0.25rem;
+}
+.screen-dialog button:hover {
+  background: var(--surface);
+}
+.screen-dialog div {
+  max-height: calc(96dvh - 4rem);
+  overflow: auto;
+  outline-offset: -3px;
+}
+.screen-dialog img {
+  max-height: calc(96dvh - 4rem);
+}
+.screen-dialog [data-zoom="true"] img {
+  max-height: none;
+  max-width: none;
+}
