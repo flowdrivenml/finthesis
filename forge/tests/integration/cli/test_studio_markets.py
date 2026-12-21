@@ -13,8 +13,10 @@ from fastapi import FastAPI
 
 from forge.markets.models import Market
 from forge.markets.providers.public import PublicProvider
+from forge.shared.database.connection import database_connection, database_dsn
 from forge.startup.context import build_context
 from forge.studio import operations
+from forge.tests.integration.metadata_fixture import archive
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -89,6 +91,10 @@ async def test_market_actions(workspace: Path, monkeypatch: pytest.MonkeyPatch) 
             )
         ).status_code == 422
         assert not calls
+        # A current catalogue observation alone no longer creates historical evidence.
+        # Scope the enrichment to a complete exchange archive in this testing workspace.
+        async with database_connection(database_dsn(workspace)) as db:
+            await archive(db, context.paths, ("bybit", "spot", "spot", "instrument", "BTCUSDT"))
         body: dict[str, object] = {
             "action": "ensure",
             "exchange": ["bybit", "binance"],
