@@ -4,7 +4,7 @@ import { ScatterChart } from "echarts/charts";
 import { GridComponent } from "echarts/components";
 import { SVGRenderer } from "echarts/renderers";
 import type { Bounds, Detail } from "./model";
-import { asNs, interval, utc } from "./time";
+import { asNs, coverageBounds, interval, utc } from "./time";
 use([ScatterChart, GridComponent, SVGRenderer]);
 export default function Coverage({
   detail,
@@ -25,6 +25,7 @@ export default function Coverage({
       name: "Requested",
       a: detail.requested_start_ns,
       b: detail.requested_end_ns,
+      exclusiveEnd: true,
       color: "--gold",
     },
     {
@@ -40,12 +41,7 @@ export default function Coverage({
       color: s.kind === "depth" ? "--violet" : "--cyan",
     })),
   ];
-  const values = tracks
-    .flatMap((t) => [t.a, t.b])
-    .filter((v): v is string => !!v)
-    .map((v) => BigInt(v));
-  const min = values.reduce((x, y) => (x < y ? x : y), values[0] ?? 0n);
-  const max = values.reduce((x, y) => (x > y ? x : y), min) + 1n;
+  const { min, max, available } = coverageBounds(tracks);
   const offset = (v: string) =>
     Number(((BigInt(v) - min) * 10000n) / (max - min));
   const from = (v: string) => String(min + (BigInt(v) * (max - min)) / 10000n);
@@ -152,7 +148,7 @@ export default function Coverage({
           style={{ height: tracks.length * 30 + 16 }}
         />
       </div>
-      {!!values.length && (
+      {available && (
         <div className="brush">
           {[a, b].map((v, i) => (
             <input
@@ -167,7 +163,7 @@ export default function Coverage({
           ))}
         </div>
       )}
-      {!!values.length && (
+      {available && (
         <div className="between mono text-xs">
           <span>{utc(String(min))}</span>
           <span>{utc(String(max))}</span>

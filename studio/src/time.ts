@@ -42,3 +42,21 @@ export function interval(a: string, b: string) {
     throw new Error("The exclusive end must be after the inclusive start.");
   return { start, end };
 }
+
+// Observed endpoints are inclusive. The requested interval already has an
+// exclusive upper bound, so expanding it would admit an event at that bound.
+export function coverageBounds(
+  tracks: readonly {
+    a: string | null;
+    b: string | null;
+    exclusiveEnd?: boolean;
+  }[],
+) {
+  const points = tracks.flatMap(({ a, b, exclusiveEnd }) => [
+    ...(a ? [BigInt(a)] : []),
+    ...(b ? [BigInt(b) + (exclusiveEnd ? 0n : 1n)] : []),
+  ]);
+  const min = points.reduce((x, y) => (x < y ? x : y), points[0] ?? 0n);
+  const max = points.reduce((x, y) => (x > y ? x : y), min + 1n);
+  return { min, max, available: points.length > 0 };
+}
