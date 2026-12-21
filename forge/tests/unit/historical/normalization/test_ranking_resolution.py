@@ -68,7 +68,7 @@ async def test_missing_dry_run_has_pending_order_and_no_collection(
     update = AsyncMock(side_effect=AssertionError("Dry-run cannot collect"))
     monkeypatch.setattr(ranking, "refresh_and_publish", update)
     selected = await ranking.ensure_ranking(
-        c, "dsn", ROOT / "data/.config/markets/rankings", "turnover", HttpSettings(), dry_run=True
+        c, "dsn", ROOT / "scripts/install/rankings", "turnover", HttpSettings(), dry_run=True
     )
     assert selected.snapshot is None
     assert (
@@ -108,7 +108,7 @@ async def test_missing_collects_once_builds_only_requested_policy(
         ),
     )
     selected = await ranking.ensure_ranking(
-        c, "dsn", ROOT / "data/.config/markets/rankings", "turnover", HttpSettings(), dry_run=False
+        c, "dsn", ROOT / "scripts/install/rankings", "turnover", HttpSettings(), dry_run=False
     )
     assert selected.details["decision"] == "created" and selected.snapshot == SNAPSHOT
     assert builds == ["turnover"] and collect.await_count == 1
@@ -123,7 +123,7 @@ async def test_real_failures_are_not_missing_snapshot_fallbacks(
     failure: str,
 ) -> None:
     c, _ = connection()
-    directory = ROOT / "data/.config/markets/rankings"
+    directory = ROOT / "scripts/install/rankings"
     latest = AsyncMock(return_value=None)
     monkeypatch.setattr(ranking, "find_latest_snapshot", latest)
     if failure == "database":
@@ -169,7 +169,7 @@ async def test_actual_collection_failure_is_retained(monkeypatch: pytest.MonkeyP
         await ranking.ensure_ranking(
             c,
             "dsn",
-            ROOT / "data/.config/markets/rankings",
+            ROOT / "scripts/install/rankings",
             "turnover",
             HttpSettings(),
             dry_run=False,

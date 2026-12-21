@@ -321,7 +321,7 @@ async def test_competing_preparations_recheck_and_create_only_once(
     mock.cursor = cursor_factory
     metadata = cast(AsyncConnection[TupleRow], mock)
     tmp_path.joinpath("turnover.toml").write_bytes(
-        (ROOT / "data/.config/markets/rankings/turnover.toml").read_bytes()
+        (ROOT / "scripts/install/rankings/turnover.toml").read_bytes()
     )
 
     async def latest(c: AsyncConnection[TupleRow], policy: str) -> UUID | None:

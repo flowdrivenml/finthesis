@@ -18,10 +18,10 @@ NOW = datetime(2026, 11, 5, tzinfo=UTC)
 
 
 def test_explicit_volume_policy_and_turnover_regression() -> None:
-    volume = load_policy(ROOT / "data/.config/markets/rankings/volume.toml")
+    volume = load_policy(ROOT / "scripts/install/rankings/volume.toml")
     assert volume.metric == "volume" and not volume.conversion.automatic
     assert RankingPolicy.model_validate(policy_document(volume)) == volume
-    assert load_policy(ROOT / "data/.config/markets/rankings/turnover.toml").conversion.automatic
+    assert load_policy(ROOT / "scripts/install/rankings/turnover.toml").conversion.automatic
     for payload in (
         {"metric": "volume"},
         {"metric": "volume", "volume_unit": "base_asset"},

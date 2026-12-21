@@ -1,0 +1,8 @@
+version = 2
+metric = "volume"
+markets = ["spot", "linear", "inverse"]
+volume_unit = "base_asset"
+group_by = "base_asset"
+max_age_seconds = 3600
+max_window_skew_seconds = 3600
+allow_partial_universe = true

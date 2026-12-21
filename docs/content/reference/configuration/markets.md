@@ -118,7 +118,7 @@ instruments = ["bybit.spot.BTCUSDT", "bybit.spot.ETHUSDT"]
 
 `rank new` writes version 2, USDT comparison, strict coverage, excluded estimates, 3600-second general and price ages, 300-second window and leg skew, and an empty bridge allowlist. It selects all supported exchanges and categories explicitly, uses same-exchange paths and declares no equivalences. An omitted `bridge_assets` in the loader instead defaults to BTC and ETH.
 
-The checkout's standard `turnover.toml` allows partial coverage and estimates, allows a 3600-second window skew, uses 300-second price age and leg skew, enables automatic paths on the same venue with Bybit first, and explicitly treats USD as USDT. The standard `volume.toml` allows partial coverage, inherits estimate exclusion, uses 3600-second age and window skew, and groups base volume. Local policy files can differ. `rank update` reads the installed files.
+Installation seeds missing policies from `scripts/install/rankings/` and preserves local edits. The standard `turnover.toml` allows partial coverage and estimates, allows a 3600-second window skew, uses 300-second price age and leg skew, enables automatic paths on the same venue with Bybit first, and explicitly treats USD as USDT. The standard `volume.toml` allows partial coverage, inherits estimate exclusion, uses 3600-second age and window skew, and groups base volume. Local policy files can differ. `rank update` reads the installed files.
 
 ## Universe, ordering, and exclusions
 

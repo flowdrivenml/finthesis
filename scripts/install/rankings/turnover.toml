@@ -1,0 +1,20 @@
+version = 2
+metric = "turnover_24h"
+comparison_currency = "USDT"
+max_age_seconds = 3600
+max_window_skew_seconds = 3600
+estimates = "allow"
+allow_partial_universe = true
+
+[conversion]
+automatic = true
+valuation = "reference_price_turnover"
+max_price_age_seconds = 300
+max_leg_skew_seconds = 300
+max_hops = 2
+bridge_assets = []
+prefer_same_exchange = true
+allow_cross_exchange = false
+allow_mixed_exchanges = false
+source_exchanges = ["bybit", "binance", "okx", "gateio", "bitget"]
+equivalent_currencies = ["USD"]

@@ -47,7 +47,7 @@ def presets(workspace: Path) -> Path:
     directory.mkdir(parents=True)
     for name in ("turnover", "volume"):
         (directory / f"{name}.toml").write_bytes(
-            (ROOT / f"data/.config/markets/rankings/{name}.toml").read_bytes()
+            (ROOT / f"scripts/install/rankings/{name}.toml").read_bytes()
         )
     return directory
 
