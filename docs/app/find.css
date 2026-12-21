@@ -1,0 +1,108 @@
+.search-snippet {
+  display: block;
+  color: var(--quiet);
+  font-size: 0.93rem;
+  font-weight: 400;
+  margin-top: 0.15rem;
+}
+#fd-search-list [role="option"] {
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid transparent;
+}
+#fd-search-list [aria-selected="true"] {
+  border-color: var(--gold);
+}
+.reference-guide .overflow-auto:has(> table) {
+  max-height: 72vh;
+  scroll-padding-top: 4rem;
+}
+.reference-guide table thead {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.reference-guide table td:first-child code {
+  color: var(--cyan);
+}
+.reference-guide table tr:hover td {
+  background: color-mix(in srgb, var(--gold) 5%, transparent);
+}
+.reference-guide a[id^="setting-"]:target + p strong code,
+.reference-guide p:has(a[id^="setting-"]:target) + p strong code {
+  outline: 2px solid var(--gold);
+}
+.field-finder {
+  margin-block: 1.6rem;
+  padding: 0.85rem 1rem;
+  font-size: 1rem;
+  background: var(--sidebar);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.field-finder label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  font-weight: 600;
+}
+.field-finder input {
+  flex: 1 1 17rem;
+  min-width: 0;
+  padding: 0.4rem 0.65rem;
+  font-weight: 400;
+  border: 1px solid var(--strong);
+  background: var(--paper);
+  border-radius: 0.25rem;
+}
+.field-finder input::placeholder,
+.field-finder span,
+.field-finder small {
+  color: var(--quiet);
+  opacity: 1;
+  font-size: 0.925rem;
+}
+.field-finder ul {
+  max-height: 50vh;
+  overflow: auto;
+}
+.field-finder li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.15rem 0.5rem;
+  padding-block: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+.field-finder small,
+.field-finder p {
+  grid-column: 1/-1;
+}
+.field-finder code {
+  font: 500 0.92rem var(--font-mono);
+  color: var(--cyan);
+}
+.field-finder button {
+  color: var(--gold);
+  font-weight: 600;
+  padding-inline: 0.5rem;
+}
+@media (max-width: 500px) {
+  .field-finder button {
+    grid-row: 3;
+    grid-column: 1;
+    justify-self: start;
+    padding: 0;
+  }
+}
+.field-finder > span {
+  display: block;
+  margin-block-start: 0.4rem;
+}
+.field-finder button {
+  min-height: 2rem;
+}
+#fd-search-list [role="option"] > div:first-child {
+  flex-wrap: wrap;
+  overflow-wrap: normal;
+}
