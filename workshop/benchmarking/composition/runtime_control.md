@@ -1,5 +1,7 @@
 # O04 runtime and transport controls
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/composition/runtime_control.md) for the original source links and commands.
+
 Use the [Workshop adapter](runtime_control.py) to check one configuration
 against an independent financial trace. The [Live subject](../../../engine/src/live/examples/runtime_control.rs)
 runs the statically composed C04 Bitget spot JSON session against its own

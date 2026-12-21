@@ -1,5 +1,7 @@
 # Contract verification
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/conformance/README.md) for the original source links and commands.
+
 Use ordinary Rust tests and the implementation's construction adapter.
 The [shared cases](src/lib.rs) exercise SDK interfaces. Enable only
 the transport feature needed by a test. Keep backend-specific

@@ -1,5 +1,7 @@
 # Inspecting component settings
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/declarations/README.md) for the original source links and commands.
+
 Enable the relevant `marketforge-declarations` features in a development
 consumer. This package binds concrete Rust settings to the
 [SDK development declaration](../../sdk/development/src/lib.rs). Production

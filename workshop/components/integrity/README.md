@@ -1,5 +1,7 @@
 # Depth integrity
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/integrity/README.md) for the original source links and commands.
+
 Use a [D02 decoder](../parsing/depth/README.md) per catalog selection.
 Pass complete, unmodified results and receipt nanoseconds to `Stream::receive`.
 The caller binds connection, subscription, generation and instrument revision

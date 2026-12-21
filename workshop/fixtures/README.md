@@ -1,5 +1,7 @@
 # Public fixture acquisition
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/README.md) for the original source links and commands.
+
 The development runner uses the same catalog, HTTP and WebSocket transports,
 subscription plans and liveness policies as the Live checks. No financial
 decoder or database is required. The [route inventory](ROUTES.md) documents

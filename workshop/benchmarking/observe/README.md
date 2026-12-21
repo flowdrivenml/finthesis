@@ -1,5 +1,7 @@
 # Instrumentation overhead check
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/benchmarking/observe/README.md) for the original source links and commands.
+
 Run at repository root on Linux x86-64 with jq and GNU binutils.
 
 ```sh

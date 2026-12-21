@@ -1,5 +1,7 @@
 # Public fixture format v1
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/FORMAT.md) for the original source links and commands.
+
 The development library captures one public GET or one physical WebSocket
 session per fresh directory. The caller supplies public route, instrument,
 schema, revision, connection and generation information in `provenance`.

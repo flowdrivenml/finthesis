@@ -6,62 +6,47 @@ The project focuses on historical market data, market microstructure, financial 
 
 ## Project restructuring
 
-FinThesis was previously developed under the name MarketForge. Following a separation of research and production infrastructure, the project is undergoing architectural restructuring.
+FinThesis was previously called MarketForge. Live market connectivity, static trading instance composition, execution infrastructure and deployment moved to [Latensia](https://github.com/flowdrivenml/latensia). FinThesis retains the offline components needed by the research examples.
 
-Live market connectivity, static trading instance composition, execution, runtime optimization, and deployment have been moved to a separate project, **Latensia**.
-
-FinThesis will continue independently, with an emphasis on research infrastructure and scientific experimentation.
-
-The restructuring includes:
-
-- Removing remaining dependencies on live trading infrastructure.
-- Reorganizing the repository around historical data processing and research.
-- Migrating metadata storage from PostgreSQL to SQLite.
-- Preserving Parquet as the primary storage format for market data.
-- Simplifying installation and reducing infrastructure requirements.
-- Revising the CLI, interactive workspace, and documentation.
-- Reviewing existing research components against the revised architecture.
+On `main`, the installer initializes local SQLite registries. Parquet remains the primary storage format for historical events. The [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) explains registry selection. Initializing SQLite does **not** import previous PostgreSQL registrations. Keep the original registry and its corresponding files together.
 
 ## Completed historical milestones
 
 | Milestone | Status |
 | --- | --- |
+| Project separation | Live infrastructure and Workshop moved to Latensia. The remaining [Workshop notes](workshop/README.md) document the historical implementation. |
+| Local metadata | SQLite replaced PostgreSQL for catalogue, historical processing, orchestration and registered research metadata. Installation initializes and verifies the registry. |
 | Market catalogue and archive acquisition | Operational across Binance, Bybit, OKX, Bitget, and Gate.io, with provider-dependent coverage |
 | External data registration | Operational for supported formats and profiles |
 | Historical normalization and merge | Operational for supported sources and profiles, with canonical event data, specification evidence, and ordered Parquet outputs |
 | Historical pipeline orchestration | Operational from one recipe through archive discovery, managed raw registration, normalization, merge, output verification, and publication registration |
-| Optional quote conversion | Operational for supported routes and reference inputs, with verified output indexing |
+| Optional quote conversion | Operational on Linux for supported routes and reference inputs, with verified output indexing |
 | Workflow and dataset inspection | CLI and interactive workspace for recipe execution, retained run reports, and publication inspection |
 | Research access | Dataset discovery, exact Arrow reads, and lazy Polars queries for compatible fields |
 
-The [historical pipeline guide](docs/content/workflows/pipeline.md) describes the operational workflow and its prerequisites.
+The [historical pipeline guide](https://flowdrivenml.github.io/finthesis/workflows/pipeline/) describes the operational workflow and its prerequisites.
 
 ## Existing research capabilities
 
-The following capabilities were developed before the project separation and will be reviewed during restructuring.
+These local tools remain available on `main`. Experimental examples establish behavior for their supplied workloads only.
 
 | Area | Existing implementation |
 | --- | --- |
-| Spectra | Exact trade bars, imbalances, candle geometry, price grids, liquidity changes, cross-market prices, and causal arrival estimates |
-| Research | [Jupyter projects](docs/content/research/getting-started.md), reusable templates, dataset selections, [persistent Optuna studies and explicit registration](docs/content/research/studies.md) |
-| Simulation | [Local replay and simulated execution](docs/content/research/replay.md), including reservations, fees, latency, and uncertainty |
-| Workspace | [Interactive workspace](docs/content/workflows/forge-tui.md) for projects, datasets, studies, results, and execution history |
+| Spectra | Experimental [trade bar replay](https://flowdrivenml.github.io/finthesis/research/replay/) and Rust research components for imbalances, candle geometry, price grids, liquidity changes, cross-market prices and causal arrival estimates |
+| Research | [Jupyter projects](https://flowdrivenml.github.io/finthesis/research/getting-started/), reusable templates, dataset selections, [persistent Optuna studies and explicit registration](https://flowdrivenml.github.io/finthesis/research/studies/) |
+| Simulation | [Local replay and simulated execution](https://flowdrivenml.github.io/finthesis/research/replay/) for a bounded spot order fixture with supplied observations |
+| Workspace | [Interactive workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) for projects, datasets, studies, results, and execution history |
 
 ## Development roadmap
 
 ### M01 — Architectural restructuring
 
-**Status:** Planned
+**Status** · Live separation and SQLite migration complete. Follow-up work remains.
 
-Establish FinThesis as an independent research framework with minimal infrastructure requirements.
-
-- Remove obsolete live trading components and dependencies.
-- Replace PostgreSQL with SQLite for local metadata management.
-- Review database schemas, migrations, and data integrity guarantees.
+- Review compatibility with earlier historical datasets and registry records.
 - Simplify repository structure and dependency management.
-- Preserve compatibility with existing historical datasets.
-- Revise installation, configuration, CLI, and interactive workspace workflows.
-- Update documentation and regression coverage.
+- Refine installation, configuration, CLI and interactive workspace workflows.
+- Extend documentation and regression coverage.
 
 ### M02 — polars-finthesis
 
@@ -122,7 +107,7 @@ The following areas represent longer-term development objectives. Their implemen
 
 ### Optimization
 
-- Optuna integration and persistent studies.
+- Expand on existing local Optuna studies with additional workload integrations.
 - Feature parameter optimization.
 - Multi-objective optimization.
 - Parallel experiment execution.
@@ -140,7 +125,7 @@ The following areas represent longer-term development objectives. Their implemen
 
 ### Backtesting and simulation
 
-- Event-driven historical simulation.
+- Extend bounded offline replay to general event-driven historical simulation.
 - Bar-based backtesting.
 - Transaction costs, fees, and slippage.
 - Configurable execution assumptions.
@@ -150,11 +135,10 @@ The following areas represent longer-term development objectives. Their implemen
 
 ### Research workspace
 
-- Reusable research project templates.
-- Jupyter notebook integration.
+- Extend the existing project and notebook templates to additional research workflows.
 - Dataset and feature exploration.
 - Experiment management.
-- Study and result comparison.
+- Extend existing study and result comparisons across research projects.
 - Interactive visualization and reporting.
 
 ## Development principles

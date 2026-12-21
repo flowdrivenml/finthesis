@@ -1,5 +1,7 @@
 # Public fixture routes
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/fixtures/ROUTES.md) for the original source links and commands.
+
 The [inventory](src/routes.rs) expands the [exchange catalog](../components/connectivity/exchanges/README.md) at acquisition time. The public specifications below were checked on 2026-12-14. Routes are experimental. A variant identifies a request shape. The exact URL, subscription, acquisition revision and captured bytes identify each observation.
 
 ## Selection

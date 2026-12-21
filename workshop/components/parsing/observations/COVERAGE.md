@@ -1,5 +1,7 @@
 # Public observation replay
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/observations/COVERAGE.md) for the original source links and commands.
+
 Use the [component rules and venue references](README.md), [public route inventory and XML pins](../../../fixtures/ROUTES.md) and [fixture format](../../../fixtures/FORMAT.md). The [oracle](oracle.py) pins every input matrix and both XML files. Run from the repository root with the original external capture directories.
 
 ```bash

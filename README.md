@@ -1,81 +1,23 @@
+[![FinThesis — Every thesis begins with data.](docs/content/assets/branding/banner.png)](https://flowdrivenml.github.io/finthesis/)
+
 # FinThesis
 
-An open-source framework for quantitative financial research, historical market data processing, and experimentation.
+FinThesis turns historical trades and Level 2 order book updates into reproducible Parquet datasets. Process the events locally in Rust, then explore them with Python, Apache Arrow and Polars.
 
-FinThesis provides a local, configuration-driven environment for transforming raw market data into reproducible research datasets. It combines a high-performance Rust processing engine with a Python research environment, allowing researchers to move from historical exchange archives to interactive analysis in Jupyter notebooks.
+[Documentation](https://flowdrivenml.github.io/finthesis/) · [Quick Start](https://flowdrivenml.github.io/finthesis/getting-started/quickstart/) · [Installation](https://flowdrivenml.github.io/finthesis/getting-started/installation/) · [Examples](https://flowdrivenml.github.io/finthesis/examples/) · [Jupyter notebooks](https://flowdrivenml.github.io/finthesis/research/notebooks/) · [Python research](https://flowdrivenml.github.io/finthesis/research/getting-started/) · [Bring your own data](https://flowdrivenml.github.io/finthesis/examples/bring-your-own-data/) · [Contributing](CONTRIBUTING.md)
 
-The project focuses on market microstructure, financial feature engineering, statistical analysis, machine learning, and systematic strategy research.
+[![Documentation workflow](https://github.com/flowdrivenml/finthesis/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/flowdrivenml/finthesis/actions/workflows/docs.yml)
+[![License Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-805204)](LICENSE)
 
-## Philosophy
+<a name="getting-started"></a>
 
-- **Reproducibility** — Define data processing workflows through reusable configuration files.
-- **Performance** — Delegate computationally intensive data processing to Rust.
-- **Research flexibility** — Use Python and the scientific computing ecosystem for experimentation.
-- **Data integrity** — Preserve event ordering, source provenance, and processing evidence.
-- **Local ownership** — Keep datasets, configurations, and research artifacts under your control.
-- **Modularity** — Reuse intermediate datasets across independent experiments.
+## Run the Bybit example
 
-## Current capabilities
-
-### Historical market data
-
-- Discover and acquire historical market data from supported exchange archives.
-- Register external recordings in supported formats.
-- Manage instrument catalogues and historical market coverage.
-- Process individual trades and Level 2 order book updates.
-
-### Data processing
-
-- Normalize exchange-specific market data into consistent representations.
-- Order and merge multiple market event streams.
-- Perform quote currency conversion on supported platforms.
-- Store processed datasets in Apache Parquet.
-- Inspect processing results, dataset metadata, and execution history.
-
-### Research environment
-
-- Discover and query datasets through a Python API.
-- Access selected market events using Apache Arrow and Polars.
-- Explore datasets interactively in Jupyter notebooks.
-- Reuse processed datasets across research projects.
-
-### Interactive workspace
-
-A terminal-based interface brings together market discovery, data acquisition, pipeline execution, dataset inspection, configuration, and run history.
-
-## Architecture
-
-FinThesis separates computationally intensive data processing from interactive research.
-
-```mermaid
-flowchart TD
-    A[Exchange Archives] --> C[Data Acquisition]
-    B[External Recordings] --> D[Data Registration]
-
-    C --> E[Normalization]
-    D --> E
-
-    E --> F[Ordering and Merge]
-    F --> G[Parquet Datasets]
-
-    G --> H[Python Research API]
-
-    H --> I[Jupyter]
-    H --> J[Polars]
-    H --> K[Apache Arrow]
-```
-
-| Component | Responsibility |
-|---|---|
-| Engine | High-performance market data processing in Rust |
-| Forge | Python orchestration, configuration, and dataset management |
-| Workspace | Interactive terminal interface |
-| Research API | Dataset discovery, querying, and scientific computing integration |
-| Storage | Local, columnar Parquet datasets |
-
-## Getting started
+The included recipe requests trades and order book updates for the **Bybit BTCUSDT linear perpetual** over October 27–29, 2026 UTC. To explore the file format without downloading exchange archives, [start with synthetic data](#query-three-synthetic-events).
 
 ### Installation
+
+Use Ubuntu, Debian or a Homebrew-supported macOS release on x86-64 or ARM64. Run as your regular user. The installer checks the toolchain, builds the Rust Engine, sets up a local SQLite registry and contacts providers for market metadata.
 
 ```bash
 git clone https://github.com/flowdrivenml/finthesis.git
@@ -83,106 +25,143 @@ cd finthesis
 ./install.sh
 ```
 
-See the [installation guide](docs/content/getting-started/installation.md) for requirements and supported platforms.
+Continue once market initialization succeeds. If the shell cannot find `mf`, add `~/.local/bin` to your path. See the [installation guide](https://flowdrivenml.github.io/finthesis/getting-started/installation/) for dependencies and recovery.
 
-### Run your first pipeline
+<a name="run-your-first-pipeline"></a>
+
+### Acquire, normalize and merge
+
+From the checkout, run the [historical pipeline](https://flowdrivenml.github.io/finthesis/workflows/pipeline/) and find its run ID in the default registry.
 
 ```bash
 mf pipeline run bybit_quickstart
+mf runs list --operation pipeline --recipe bybit_quickstart --limit 5
 ```
 
-The included recipe downloads historical trades and Level 2 order book updates for the Bybit BTCUSDT linear perpetual, normalizes the records, and produces a merged dataset.
+The pipeline downloads available archives, verifies managed copies and normalizes both streams. A successful merge produces a registered publication with a manifest and ordered Parquet data. The recipe ends at Merge. Check observed coverage before treating the requested three days as complete.
 
-### Launch the interactive workspace
+<a name="launch-the-interactive-workspace"></a>
 
-```bash
-mf tui
-```
+Run `mf tui` and open **Data → Merged** to inspect the publication and its streams. If the dataset is missing, use `mf runs report RUN_ID` with the pipeline ID from the list. [Inspect the run](https://flowdrivenml.github.io/finthesis/workflows/inspection/runs/) to distinguish Engine execution, physical verification and registration. Keep the same registry throughout. The testing registry has independent IDs.
 
-Open **Data → Merged** to inspect the resulting dataset, its metadata, and available market event streams.
+<a name="research-in-python"></a>
 
-## Research in Python
+## Query three synthetic events
 
-Install the research dependencies and launch JupyterLab.
+With the repository cloned and [uv installed](https://flowdrivenml.github.io/finthesis/getting-started/installation/), start the locked research environment from the checkout.
 
 ```bash
 uv sync --project forge --locked --no-default-groups --group lab
 uv run --project forge --locked --no-default-groups --group lab jupyter lab
 ```
 
+Create a Python notebook at the repository root. Select the Python kernel from the research environment. This example uses the [dataset inspection notebook’s fixture builder](https://flowdrivenml.github.io/finthesis/research/notebooks/) to write a tiny dataset in a temporary directory. It needs no registry or market connection.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from docs.content.examples.notebooks.dataset_fixtures import build
+from forge.datasets import MarketData
+
+with TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    build(root)
+    catalog = MarketData(data_root=root).discover(scope="committed")
+    merged = catalog.find(operation="merge").one()
+    columns = ["event_timestamp_ns", "exchange", "symbol", "event_kind"]
+    print(merged.scan(columns=columns).limit(3).collect())
+```
+
+The Polars query returns these rows. Timestamps are nanoseconds since the Unix epoch. Two Binance trades (`0`) surround one OKX depth event (`1`).
+
+| event_timestamp_ns | exchange | symbol | event_kind |
+| ---: | --- | --- | ---: |
+| 1793059200000000001 | binance | ETHUSDT | 0 |
+| 1793059200000000002 | okx | BTC-USDT-SWAP | 1 |
+| 1793059200000000003 | binance | ETHUSDT | 0 |
+
 ### Discover datasets
+
+After a successful Bybit run, use the checkout’s data directory to find merged publications. If you changed the storage root, pass that path to `MarketData(data_root=...)`.
 
 ```python
 from forge.datasets import MarketData
 
 market = MarketData()
-
-catalog = market.discover(metadata_only=True)
-
-matches = catalog.find(
-    exchange="bybit",
-    symbol="BTCUSDT",
-    operation="merge",
+matches = market.discover(metadata_only=True).find(
+    operation="merge", exchange="bybit", symbol="BTCUSDT"
 )
-
 display(matches.summary())
 ```
 
 ### Inspect market events
 
-Select a publication from the previous results and provide the directory containing its `manifest.json`.
+Match the results to your run. In **Data → Merged**, find the directory containing that publication’s `manifest.json`. Enter its absolute path below.
 
 ```python
-publication = market.open(
-    input("Publication directory: ").strip()
-)
-
+publication = market.open(input("Publication directory: ").strip())
 display(publication.streams())
-
 trades = publication.query(data_type="trades")
-
-display(
-    trades.head(
-        10,
-        columns=[
-            "event_timestamp_ns",
-            "instrument_id",
-        ],
-    )
-)
+display(trades.head(10, columns=["event_timestamp_ns", "instrument_id"]))
 ```
 
-## Research directions
+Use the [merged notebook](https://flowdrivenml.github.io/finthesis/research/notebooks/) to [find the matching publication](https://flowdrivenml.github.io/finthesis/research/discovery/) and [query a specific stream](https://flowdrivenml.github.io/finthesis/research/querying/). Use [Arrow](https://flowdrivenml.github.io/finthesis/research/arrow-polars/) for exact Decimal256 prices and quantities. A lazy Polars scan can project compatible columns before reading the files.
 
-FinThesis is being developed to support a broader quantitative research workflow.
+<a name="architecture"></a>
 
-| Area | Focus |
-|---|---|
-| Market microstructure | Order book dynamics, liquidity, trade flow, and price formation |
-| Feature engineering | Reusable financial features and parameterized indicators |
-| Statistical analysis | Hypothesis testing, distributions, and temporal relationships |
-| Optimization | Parameter exploration and systematic experimentation |
-| Machine learning | Feature selection, model training, and evaluation |
-| Backtesting | Historical event replay and strategy evaluation |
-| Research management | Experiment organization, reproducibility, and result comparison |
+## From archive to notebook
 
-Historical data processing and dataset access are operational. The remaining research capabilities are under development or planned.
+```mermaid
+flowchart LR
+    A[Acquire archives] --> N[Normalize]
+    R[Register recordings] --> N
+    N --> M[Merge streams]
+    M --> P[(Parquet)]
+    P --> Q[Python research]
+```
 
-Live market connectivity, order execution, and production trading infrastructure are maintained in a separate repository.
+- **Forge** resolves recipes, prepares jobs, checks outputs and records results. Use the `mf` CLI or the [terminal workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) to discover markets, configure processing and inspect history.
+- **The Rust Engine** applies format-specific normalization profiles and merges events under explicit [ordering rules](https://flowdrivenml.github.io/finthesis/concepts/ordering/). Optional [quote conversion](https://flowdrivenml.github.io/finthesis/workflows/conversion/) requires reference inputs and Linux for atomic publication. Verified conversion outputs have their own index.
+- **Parquet and SQLite** serve different parts of the [data model](https://flowdrivenml.github.io/finthesis/concepts/data-model/). Parquet files hold market events. A manifest describes a committed publication. SQLite tracks local metadata, including registered publications and primary files, in `data/database/marketforge.sqlite3` by default.
 
-## Documentation
+<a name="interactive-workspace"></a>
 
-[Read the FinThesis documentation](https://flowdrivenml.github.io/finthesis/)
+[![Forge workspace overview with catalogue, storage and recent activity in an isolated testing registry](docs/content/assets/screens/overview.png)](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/)
 
-- [Installation](docs/content/getting-started/installation.md)
-- [Quick Start](docs/content/getting-started/quickstart.md)
-- [Interactive Workspace](docs/content/workflows/forge-tui.md)
-- [Historical Pipelines](docs/content/workflows/pipeline.md)
-- [Python Research Environment](docs/content/research/getting-started.md)
-- [Dataset Discovery](docs/content/research/discovery.md)
-- [Dataset Querying](docs/content/research/querying.md)
-- [Jupyter Notebooks](docs/content/research/notebooks.md)
+*The [terminal workspace](https://flowdrivenml.github.io/finthesis/workflows/forge-tui/) after a separate synthetic Binance test that included conversion. Its title retains the original MarketForge name. Open Runs to follow an operation from its inputs to the recorded outcome.*
+
+<a name="historical-market-data"></a>
+
+## Supported historical data
+
+These are the archive routes listed by `mf acquisition sources`. Check [provider scopes](https://flowdrivenml.github.io/finthesis/reference/acquisition-sources/) and availability for the exact instrument and date.
+
+| Archive | Markets | Trades | L2 depth |
+| --- | --- | --- | --- |
+| Binance | Spot, perpetuals, dated futures | Yes | No |
+| Bybit | Spot, perpetuals, dated futures, options | Yes | Yes |
+| Bitget | Spot, perpetuals, inverse dated futures | Yes | Yes |
+| Gate.io | Spot, perpetuals, dated futures | Yes | Yes |
+| OKX | Spot, perpetuals, dated futures, options | Yes | Yes |
+
+For recordings or purchased files, [register external data](https://flowdrivenml.github.io/finthesis/workflows/acquisition/external-data/) with the appropriate instrument, historical specifications and normalization profile. Registration preserves source provenance and creates a managed copy. Normalization checks the full event data.
+
+<a name="current-capabilities"></a>
+<a name="research-directions"></a>
+
+## Research and development
+
+On `main`, you can create notebook projects, reuse templates and save explicit selections. On Linux, [local Optuna studies and registered results](https://flowdrivenml.github.io/finthesis/research/studies/) let you compare experiments. The [offline replay examples](https://flowdrivenml.github.io/finthesis/research/replay/) are experimental. Broader feature generation, machine learning and general strategy backtesting remain on the [roadmap](ROADMAP.md).
+
+The [v0.1.0 release](https://github.com/flowdrivenml/finthesis/releases/tag/v0.1.0) predates the rename from MarketForge. The `marketforge` launcher, `forge` Python package and `MARKETFORGE_PROJECT_ROOT` setting remain in use. Live connectivity and execution infrastructure belong to [Latensia](https://github.com/flowdrivenml/latensia).
+
+<a name="documentation"></a>
+
+[Read the developer guide](https://flowdrivenml.github.io/finthesis/development/), [contribute a change](CONTRIBUTING.md) or [report a security issue privately](SECURITY.md). For publications, use the [citation metadata](CITATION.cff) and identify the revision you ran.
 
 ## License
 
-FinThesis is distributed under the [Apache License 2.0](LICENSE).
+[Apache License 2.0](LICENSE) · Copyright © 2026 FinThesis contributors.
+
+[FinThesis](https://github.com/flowdrivenml/finthesis) was originally developed by Pavlo Vanat.

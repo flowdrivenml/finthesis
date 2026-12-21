@@ -1,5 +1,7 @@
 # Public L2 decoding
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/parsing/depth/README.md) for the original source links and commands.
+
 Bind one [catalog](../../connectivity/exchanges/README.md) depth selection
 per decoder. The caller supplies the actual connection, subscription, request,
 instrument revision, receipt time and native units. Check HTTP success and

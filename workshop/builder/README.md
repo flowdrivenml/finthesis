@@ -1,5 +1,7 @@
 # Inspect and build a typed Live trade or depth composition
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/builder/README.md) for the original source links and commands.
+
 From the repository root, use the Forge environment and the locked local
 Cargo cache. Planning opens no sockets and performs no database writes.
 

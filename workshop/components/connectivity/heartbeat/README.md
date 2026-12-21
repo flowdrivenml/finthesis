@@ -1,5 +1,7 @@
 # Public WebSocket heartbeat
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/connectivity/heartbeat/README.md) for the original source links and commands.
+
 Select one `Active<P>` or `Disabled` per physical connection. Pass the
 endpoint's `protocol.heartbeat` to the constructor. The policy checks
 compatibility and deadlines before I/O. Use the same instance across all

@@ -1,5 +1,7 @@
 # Workshop Registry
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/registry/README.md) for the original source links and commands.
+
 Use this development-only Python API from the repository root in the Forge
 environment. The Registry indexes explicit candidates and links evidence.
 Live, SDK Core and component execution have no dependency on it.

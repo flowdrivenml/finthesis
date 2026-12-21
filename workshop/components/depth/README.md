@@ -1,5 +1,7 @@
 # L2 depth representations
 
+> **Historical MarketForge documentation.** Workshop moved to [Latensia](https://github.com/flowdrivenml/latensia). Use the [archived version](https://github.com/flowdrivenml/finthesis/blob/ddceaea91c086add7717aa638f3fc60900e7714b/workshop/components/depth/README.md) for the original source links and commands.
+
 The [SDK contracts](../../sdk/src/depth.rs) describe an independently owned
 book and the capabilities a consumer may request. This package supplies
 message layouts. The [L2 stores](../books/README.md) consume them independently of
