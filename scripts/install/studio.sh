@@ -1,0 +1,51 @@
+# Build in a subshell so an installer-provisioned toolchain never changes PATH.
+studio_node_version=24.22.0
+
+provision_node() {
+    local platform arch archive checksum
+    case "$(uname -s)" in
+        Linux) platform=linux ;;
+        Darwin) platform=darwin ;;
+        *) fail "Cannot provision Node on this platform." ;;
+    esac
+    case "$(uname -m)" in
+        x86_64) arch=x64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        *) fail "Cannot provision Node for this architecture." ;;
+    esac
+    # Pins from https://nodejs.org/dist/v24.22.0/SHASUMS256.txt
+    case "$platform-$arch" in
+        darwin-arm64) checksum=6a9724d9b50a5f22b4816cded441b5a8d9ddae546191a5e5b7efa5a5e2ee26d5 ;;
+        darwin-x64) checksum=495e3f273c645f3c4677d438304cdfc701729ea5dec5728f5c8e76a2dece4b91 ;;
+        linux-arm64) checksum=b7e7991d5407815adfa74a2a9cd4db683552c8ce32ff4a295c22e972849c3f5d ;;
+        linux-x64) checksum=28ea0a438de9a13bd7891fd758eee6c7819ee8af5442dfd8d45bd65e56d4228c ;;
+    esac
+    need tar
+    archive="node-v$studio_node_version-$platform-$arch.tar.gz"
+    printf '  Downloading Node %s for this build only.\n' "$studio_node_version"
+    curl --proto '=https' --tlsv1.2 -fsSL "https://nodejs.org/dist/v$studio_node_version/$archive" -o "$1/$archive" ||
+        fail "Install Node $studio_node_version and npm, or restore access to nodejs.org and retry."
+    "$install_python" -I -c 'import hashlib,sys
+with open(sys.argv[1], "rb") as f:
+    sys.exit(hashlib.file_digest(f, "sha256").hexdigest() != sys.argv[2])' "$1/$archive" "$checksum" ||
+        fail "The Node download failed checksum verification."
+    tar -xzf "$1/$archive" --strip-components=1 -C "$1"
+    export PATH="$1/bin:$PATH"
+}
+
+build_studio() (
+    if ! have node || [[ $(node --version) != "v$studio_node_version" ]] || ! have npm; then
+        scratch=$(mktemp -d "$root/.install/node.XXXXXXXX")
+        trap 'rm -rf -- "$scratch"' EXIT
+        provision_node "$scratch"
+    fi
+    printf '  Building Studio with Node %s.\n' "$(node --version)"
+    for package in "$root/studio" "$root/studio/lab-theme"; do
+        cd "$package"
+        npm ci --include=dev --no-audit --no-fund || fail "Could not install locked dependencies in $package."
+        FINTHESIS_LAB_PREFIX="$install_env" npm run build || fail "Build failed in $package. Review the build output and rerun ./install.sh."
+    done
+    [[ -s "$root/forge/studio/assets/index.html" ]] || fail "Studio build did not produce the application."
+    [[ -s "$root/forge/studio/labextension/package.json" ]] || fail "Missing JupyterLab theme."
+    "$install_python" -I -m forge.studio.lab_install
+)

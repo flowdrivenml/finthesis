@@ -53,6 +53,9 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             0,
         ),
         (["--help"], "Usage:", 0),
+        (["--dev", "--minimal"], "cannot be combined", 1),
+        (["--minimal", "--dev"], "cannot be combined", 1),
+        (["--minimal", "--dry-run"], "Mode: minimal", 0),
         (["--unknown"], "Unknown option", 1),
     ],
 )
@@ -177,20 +180,23 @@ def test_tool_bootstrap_only_when_missing(tmp_path: Path, installed: bool) -> No
 
 
 @pytest.mark.parametrize("python_found", [True, False])
-def test_python_resolution_and_locked_sync(tmp_path: Path, python_found: bool) -> None:
+@pytest.mark.parametrize("mode", ["runtime", "minimal", "dev"])
+def test_python_resolution_and_locked_sync(
+    tmp_path: Path, python_found: bool, mode: str
+) -> None:
     executable(tmp_path / "python", "exit 0")
     executable(tmp_path / "ft", 'echo "finthesis 0.1.0"')
     result = bash(
         """
         source "$1/common.sh"
-        fixture=$2; root="$fixture/workspace with spaces"; mode=runtime
+        fixture=$2; root="$fixture/workspace with spaces"; mode=$4
         found=$3
         uv() {
             case "$*" in
                 "python find >=3.12") if [[ $found == true || -f "$fixture/installed" ]]; then echo "$fixture/python"; else return 1; fi ;;
                 "python install 3.13") touch "$fixture/installed" ;;
                 "python find --managed-python 3.13") [[ -f "$fixture/installed" ]] && echo "$fixture/python" ;;
-                sync*) printf '%s\\n' "$*"; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; cp "$fixture/ft" "$UV_PROJECT_ENVIRONMENT/bin/ft" ;;
+                sync*) printf '%s\\n' "$*"; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; for name in ft python jupyter ruff pyright; do cp "$fixture/ft" "$UV_PROJECT_ENVIRONMENT/bin/$name"; done ;;
             esac
         }
         install_forge
@@ -198,8 +204,11 @@ def test_python_resolution_and_locked_sync(tmp_path: Path, python_found: bool) -
         str(SCRIPTS),
         str(tmp_path),
         str(python_found).lower(),
+        mode,
     )
     assert result.returncode == 0, result.stderr
+    assert ("--group studio" in result.stdout) == (mode != "minimal")
+    assert ("--group dev" in result.stdout) == (mode == "dev")
     assert "--locked" in result.stdout
     assert "--no-default-groups" in result.stdout
     assert (tmp_path / "installed").exists() is not python_found
@@ -341,7 +350,7 @@ def test_launcher_upgrade(
     assert original.is_symlink() and not (directory / "ft").is_symlink()
     assert conflict.read_bytes() == b"personal"
     conflict.unlink()
-    setup.launchers(workspace, None)
+    setup.launchers(workspace, "runtime", check_only=True)
     assert original.is_symlink()
     setup.launchers(workspace, "runtime")
     assert not original.is_symlink()
@@ -353,3 +362,92 @@ def test_launcher_upgrade(
         assert (
             directory / name
         ).readlink() == workspace / ".install/runtime/bin" / name
+
+
+def test_minimal_upgrade_without_accidental_downgrade(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    setup.launchers(workspace, "minimal")
+    setup.launchers(workspace, "runtime")
+    with pytest.raises(FinThesisError, match="Studio launchers"):
+        setup.launchers(workspace, "minimal")
+    for name in ("ft", "finthesis"):
+        assert (
+            tmp_path / ".local/bin" / name
+        ).readlink() == workspace / ".install/runtime/bin" / name
+
+
+def test_workspace_seeds_missing_runtime_files_only(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _: "/fixture/editor")
+    config = workspace / "data/.config/engine"
+    config.mkdir(parents=True)
+    custom = config / "merge.toml"
+    custom.write_bytes(b"# hand edited\n")
+    setup.workspace(workspace)
+    assert custom.read_bytes() == b"# hand edited\n"
+    assert (config / "pipeline.toml").read_text() == "schema_version = 1\n"
+    assert (config / "normalize.toml").read_text().count('action = "fail"') == 7
+    assert "[parquet]" in (config / "convert.toml").read_text()
+
+
+def test_runtime_seed_preserves_migration_guard(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda _: "/fixture/editor")
+    legacy = workspace / "data/.config/historical/general.toml"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_bytes(b"# previous runtime")
+    with pytest.raises(FinThesisError, match="migration required"):
+        setup.workspace(workspace)
+    assert not (workspace / "data/.config/engine/normalize.toml").exists()
+    assert legacy.read_bytes() == b"# previous runtime"
+
+
+def test_studio_build_rejects_bad_toolchain(workspace: Path, tmp_path: Path) -> None:
+    import sys
+
+    (workspace / ".install").mkdir()
+    result = bash(
+        """
+        source "$1/common.sh"; source "$1/studio.sh"
+        root=$2; install_python=$3
+        node() { echo v22; }
+        curl() { echo invalid > "${!#}"; }
+        tar() { echo extracted; }
+        build_studio
+        """,
+        str(SCRIPTS),
+        str(workspace),
+        sys.executable,
+    )
+    assert result.returncode == 1
+    assert "checksum verification" in result.stderr
+    assert "extracted" not in result.stdout
+    assert not list((workspace / ".install").iterdir())
+
+
+def test_studio_build_installs_only_completed_assets(workspace: Path) -> None:
+    (workspace / "studio/lab-theme").mkdir(parents=True)
+    (workspace / "forge/studio/assets").mkdir(parents=True)
+    (workspace / "forge/studio/assets/index.html").write_text("application")
+    source = """
+        source "$1/common.sh"; source "$1/studio.sh"
+        root=$2; install_env="$root/.install/runtime"; install_python=fixture
+        node() { echo v24.22.0; }
+        npm() { printf '%s %s %s\\n' "$PWD" "$*" "${FINTHESIS_LAB_PREFIX-}"; }
+        fixture() { echo "$*"; }
+        build_studio
+    """
+    result = bash(source, str(SCRIPTS), str(workspace))
+    assert result.returncode == 1 and "Missing JupyterLab theme" in result.stderr
+    assert "lab_install" not in result.stdout
+    (workspace / "forge/studio/labextension").mkdir()
+    (workspace / "forge/studio/labextension/package.json").write_text("{}")
+    result = bash(source, str(SCRIPTS), str(workspace))
+    assert result.returncode == 0
+    assert result.stdout.count("ci --include=dev") == 2
+    assert f"studio/lab-theme run build {workspace}/.install/runtime" in result.stdout
+    assert "-I -m forge.studio.lab_install" in result.stdout
