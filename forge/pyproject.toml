@@ -36,6 +36,13 @@ studio = ["finthesis[studio]"]
 studio = ["finthesis[lab]", "fastapi>=0.120,<1", "uvicorn>=0.34,<1"]
 lab = [
     "optuna>=4.9,<5",
+    "marimo[lsp]>=0.26.1,<0.27",
+    "numpy",
+    "scipy",
+    "matplotlib",
+    "altair",
+    "plotly",
+    "duckdb",
     "pyarrow>=18",
     "polars>=1",
     "ipykernel>=7.4.0",
