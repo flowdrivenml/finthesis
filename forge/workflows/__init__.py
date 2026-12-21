@@ -4,6 +4,7 @@ from forge.catalog.models import Exchange, Instrument, Specification
 from forge.historical.archives.config import AcquisitionInterval, ArchiveRequest, ArchiveScope
 from forge.historical.imports.models import HistoricalSpecs, ImportIdentity
 from forge.workflows.api import InstrumentInfo, Workflows
+from forge.workflows.canonical import Schemas
 from forge.workflows.discovery import Run
 from forge.workflows.models import (
     AcquisitionConfig,
@@ -50,6 +51,7 @@ __all__ = [
     "RegistrationRecipe",
     "Result",
     "Run",
+    "Schemas",
     "WorkflowError",
     "Workflows",
     "recipe_python",

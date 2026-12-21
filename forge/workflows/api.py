@@ -22,6 +22,7 @@ from forge.shared.config.library import config_filename, list_config_names, reso
 from forge.shared.database.connection import database_connection, database_dsn, is_testing
 from forge.shared.errors import FinThesisError
 from forge.startup.context import build_context
+from forge.workflows.canonical import Schemas
 from forge.workflows.discovery import Catalogue, Datasets, Profiles, Runs
 from forge.workflows.models import (
     FAMILIES,
@@ -61,6 +62,7 @@ class Workflows:
         self.runs = Runs(session)
         self.profiles = Profiles(session)
         self.catalogue = Catalogue(session)
+        self.schemas = Schemas(session)
 
     @classmethod
     def open(
