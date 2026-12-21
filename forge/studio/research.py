@@ -87,6 +87,16 @@ def _requirements(value: contracts.Dependencies) -> list[str]:
     ]
 
 
+def _supported(item: templates.Notebook) -> bool:
+    for key, spec in item.descriptor.parameters.items():
+        if sensitive_field(key) or any(
+            type(n) is int and abs(n) >= 2**53
+            for n in (spec.default, spec.minimum, spec.maximum, *spec.allowed)
+        ):
+            return False
+    return True
+
+
 def _catalogue(context: ApplicationContext, project: projects.Project) -> list[Template]:
     return [
         Template(
@@ -95,7 +105,7 @@ def _catalogue(context: ApplicationContext, project: projects.Project) -> list[T
             dependencies=_requirements(t.descriptor.dependencies),
         )
         for t in templates.inventory(context.paths, project)
-        if not any(sensitive_field(key) for key in t.descriptor.parameters)
+        if _supported(t)
     ]
 
 
@@ -107,9 +117,18 @@ async def _review(ctx: ApplicationContext, request: Proposal) -> Review:
         raise HTTPException(409, "The project identity changed. Choose a project again.")
     available = await disk(templates.inventory, ctx.paths, project)
     template = contracts.resolve(available, request.template)
-    if any(sensitive_field(key) for key in template.descriptor.parameters):
-        raise HTTPException(422, "Templates with credential fields are unavailable in Studio.")
+    if not _supported(template):
+        raise HTTPException(
+            422, "Credential or unsafe integer parameters are unavailable in Studio."
+        )
     params: dict[str, object] = dict(request.parameters)
+    for key, value in request.parameters.items():
+        if type(value) is int:
+            if abs(value) >= 2**53:
+                raise HTTPException(422, "Integer parameter exceeds the browser's safe range.")
+            spec = template.descriptor.parameters.get(key)
+            if spec and spec.type == "float":
+                params[key] = float(value)
     args = (ctx.paths, project_id, request.name, request.template, params)
     if isinstance(request, Confirmation):
         checked = await handoff.validate(ctx.paths, (group,))
