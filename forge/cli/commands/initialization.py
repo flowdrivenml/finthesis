@@ -10,7 +10,6 @@ from forge.markets.initialization import initialize
 from forge.markets.models import array, obj
 from forge.markets.ranking.workflow import reason
 from forge.markets.readiness import ensure_metadata
-from forge.markets.service import collect
 from forge.shared.database.connection import database_dsn
 from forge.shared.database.migrations import migrate_testing_database
 from forge.shared.database.status import require_initialized_production
@@ -26,18 +25,18 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "--exchange",
         choices=EXCHANGES,
         action="append",
-        help="Synchronize catalogue metadata only for this exchange (repeatable).",
+        help="Synchronize this exchange and enrich local historical metadata (repeatable).",
     )
     parser.add_argument(
         "--market",
         choices=MARKETS,
         action="append",
-        help="Synchronize catalogue metadata only for this market (repeatable).",
+        help="Synchronize this market and enrich local historical metadata (repeatable).",
     )
     parser.add_argument(
         "--missing",
         action="store_true",
-        help="Catalogue only. Reuse certified scopes up to 24 hours old.",
+        help="Reuse catalogue scopes up to 24 hours old and enrich local historical metadata. Omit statistics and rankings.",
     )
     parser.set_defaults(service_handler=run)
 
@@ -48,6 +47,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     stages: list[dict[str, object]] = []
     value: dict[str, object]
     active_stage = "directories"
+    scoped = bool(arguments.market or arguments.exchange or arguments.missing)
     display = MarketCollectionDisplay(
         context.error_console, silent=arguments.silent or arguments.as_json
     )
@@ -58,34 +58,31 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             context.error_console.print(message, style="ft.heading")
 
     async def run_stages(dsn: str) -> dict[str, object]:
-        if not (arguments.market or arguments.exchange or arguments.missing):
+        if not scoped:
             return await initialize(
                 dsn, context.paths, context.settings.http, progress=display.update, stage=stage
             )
         stage("Market catalogue")
-        if arguments.missing:
-            result = await ensure_metadata(
-                dsn,
-                context.settings.http,
-                exchanges=arguments.exchange,
-                markets=arguments.market,
-                progress=display.update,
-            )
-            if result["cached"]:
-                stage("Cached · " + ", ".join(map(str, array(result["cached"]))))
-        else:
-            result = await collect(
-                dsn,
-                context.settings.http,
-                metadata=True,
-                exchanges=arguments.exchange,
-                markets=arguments.market,
-                progress=display.update,
-            )
+        result = await ensure_metadata(
+            dsn,
+            context.settings.http,
+            exchanges=arguments.exchange,
+            markets=arguments.market,
+            progress=display.update,
+            stage=stage,
+            paths=context.paths,
+            force=not arguments.missing,
+        )
+        if result["cached"]:
+            stage("Cached · " + ", ".join(map(str, array(result["cached"]))))
+        enrichment = result.pop("historical_metadata", None)
+        reports = [{"stage": "catalogue", **result}]
+        if enrichment is not None:
+            reports.append({"stage": "historical_metadata", **obj(enrichment)})
         return {
             "schema_version": 1,
             "status": result["status"],
-            "stages": [{"stage": "catalogue", **result}],
+            "stages": reports,
             "rankings": [],
         }
 
@@ -121,7 +118,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
                         "status": "failed",
                         "error": "Initialization prerequisite failed; see stages.",
                     }
-                    for name in ("turnover", "volume")
+                    for name in (() if scoped else ("turnover", "volume"))
                 ],
             }
     value["stages"] = stages

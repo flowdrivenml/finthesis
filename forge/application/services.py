@@ -46,6 +46,8 @@ async def markets(
         return await ensure_metadata(
             dsn,
             context.settings.http,
+            paths=context.paths,
+            stage=progress,
             exchanges=TypeAdapter(list[Exchange]).validate_python(exchanges) or None,
             markets=TypeAdapter(list[Market]).validate_python(categories) or None,
             progress=progress,
