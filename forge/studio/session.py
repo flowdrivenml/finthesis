@@ -1,5 +1,6 @@
 """Short-lived loopback authorization shared by Studio and foreground editors."""
 
+import asyncio
 import hashlib
 import os
 import secrets
@@ -9,6 +10,7 @@ import time
 import webbrowser
 from pathlib import Path
 
+import uvicorn
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 
@@ -26,6 +28,25 @@ def private_directory(context: ApplicationContext) -> Path:
     return folder
 
 
+async def wait_for_start(
+    server: uvicorn.Server, task: asyncio.Task[None], *, startup_seconds: float = 10
+) -> None:
+    """Issue a link only after the actual listener is ready to accept it."""
+    try:
+        async with asyncio.timeout(startup_seconds):
+            while not server.started and not task.done():
+                await asyncio.wait({task}, timeout=0.025)
+    except TimeoutError:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        raise FinThesisError(
+            "Local sign-in server startup timed out. Run ft studio doctor."
+        ) from None
+    if task.done():
+        await task
+        raise FinThesisError("Local sign-in server could not start. Run ft studio doctor.")
+
+
 def open_or_print(url: str, *, browser: bool) -> None:
     desktop = sys.platform == "darwin" or any(
         os.getenv(key) for key in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER")
@@ -34,6 +55,7 @@ def open_or_print(url: str, *, browser: bool) -> None:
         print("Opening your browser…", flush=True)
         try:
             if webbrowser.open(url, new=2):
+                print("If no tab appears, repeat the command with --no-browser.", flush=True)
                 return
         except (OSError, webbrowser.Error):
             pass

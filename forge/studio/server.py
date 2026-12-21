@@ -5,6 +5,7 @@ import hashlib
 import os
 import socket
 import stat
+import sys
 from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from contextvars import Context
@@ -19,7 +20,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.ownership import OwnershipConflictError, acquire_file_lock
 from forge.startup.context import ApplicationContext
 from forge.studio.app import ASSETS, create_app, registry
-from forge.studio.session import Session, open_or_print, private_directory
+from forge.studio.session import Session, open_or_print, private_directory, wait_for_start
 
 
 def identity(context: ApplicationContext) -> bytes:
@@ -28,6 +29,10 @@ def identity(context: ApplicationContext) -> bytes:
         context.paths.data_root,
         context.testing,
         context.settings_file,
+        context.settings.model_dump_json(),
+        sys.prefix,
+        os.environ.get("FINTHESIS_DATA_ROOTS"),
+        os.environ.get("FINTHESIS_RECORDING_ROOTS"),
         registry(context),
     )
     return hashlib.sha256(repr(parts).encode()).digest()
@@ -55,7 +60,12 @@ async def control(folder: Path, session: Session, owner: bytes) -> AsyncGenerato
         async with await asyncio.start_unix_server(accept, path) as channel:
             if address.is_symlink():
                 raise FinThesisError("Invalid Studio control file.")
-            address.write_text(str(path))
+            # A second launch may arrive before this file becomes visible.
+            # Publish the pointer atomically without following stale links.
+            with TemporaryDirectory(dir=folder) as pending:
+                pointer = Path(pending) / "control"
+                pointer.write_text(str(path))
+                pointer.replace(address)
             try:
                 yield
             finally:
@@ -64,7 +74,16 @@ async def control(folder: Path, session: Session, owner: bytes) -> AsyncGenerato
 
 
 def control_socket(folder: Path) -> Path:
-    path = Path((folder / "control").read_text())
+    fd = os.open(folder / "control", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        pointer = os.fstat(fd)
+        if not stat.S_ISREG(pointer.st_mode) or pointer.st_uid != os.getuid():
+            raise ValueError
+        path = Path(os.read(fd, 256).decode())
+    finally:
+        os.close(fd)
+    if not path.is_absolute():
+        raise ValueError
     info = path.parent.lstat()
     if (
         not stat.S_ISDIR(info.st_mode)
@@ -79,8 +98,14 @@ def control_socket(folder: Path) -> Path:
 async def reconnect(folder: Path, owner: bytes, port: int | None) -> str:
     try:
         async with asyncio.timeout(4):
-            path = await asyncio.to_thread(control_socket, folder)
-            reader, writer = await asyncio.open_unix_connection(path)
+            while True:
+                try:
+                    path = await asyncio.to_thread(control_socket, folder)
+                    reader, writer = await asyncio.open_unix_connection(path)
+                    break
+                except (FileNotFoundError, ConnectionRefusedError):
+                    # Another invocation can own the lock while its listener starts.
+                    await asyncio.sleep(0.05)
             try:
                 writer.write(owner)
                 await writer.drain()
@@ -91,6 +116,7 @@ async def reconnect(folder: Path, owner: bytes, port: int | None) -> str:
             if (
                 target.hostname != "127.0.0.1"
                 or not target.port
+                or len(target.fragment) != 43
                 or url != f"http://127.0.0.1:{target.port}/_start#{target.fragment}"
             ):
                 raise ValueError
@@ -171,11 +197,7 @@ async def serve(
         )
         task = asyncio.create_task(server.serve(sockets=[listener]))
         try:
-            while not server.started and not task.done():
-                await asyncio.wait({task}, timeout=0.035)
-            if task.done():
-                await task
-                raise FinThesisError("Studio could not start.")
+            await wait_for_start(server, task)
             async with control(folder, session, owner):
                 if ready is not None:
                     ready.set_result(session.issue())

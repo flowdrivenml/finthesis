@@ -81,7 +81,7 @@ async def test_resources(workspace: Path, tmp_path: Path, monkeypatch: pytest.Mo
 
 
 async def test_ticket_expiry_and_desktop_fallback(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     pytest.importorskip("fastapi")
     from unittest.mock import patch
@@ -133,6 +133,13 @@ async def test_reopen_and_switch(
         assert original != reopened
         origin = original.split("/_start")[0]
         assert reopened.startswith(origin + "/_start#")
+        with monkeypatch.context() as settings:
+            settings.setenv("FINTHESIS_DATA_ROOTS", str(tmp_path))
+            with pytest.raises(FinThesisError, match="settings"):
+                await server.serve(context, port=None, browser=False)
+        with pytest.raises(FinThesisError, match="another port"):
+            await server.serve(context, port=1, browser=False)
+        assert len(launches) == 2
         async with httpx.AsyncClient(trust_env=False) as client:
 
             async def enter(url: str) -> str:
@@ -162,3 +169,39 @@ async def test_reopen_and_switch(
         with suppress(asyncio.CancelledError):
             await task
     assert not pointer.exists()
+
+
+async def test_reconnect_during_startup(tmp_path: Path) -> None:
+    pytest.importorskip("fastapi")
+    from forge.studio import server
+    from forge.studio.session import Session
+
+    session = Session(49230)
+    owner = b"x" * 32
+    pending = asyncio.create_task(server.reconnect(tmp_path, owner, None))
+    await asyncio.sleep(0.075)
+    assert not pending.done()
+    async with server.control(tmp_path, session, owner):
+        original = await pending
+        repeat = await server.reconnect(tmp_path, owner, None)
+        assert repeat != original
+        for url in (original, repeat):
+            body = b"access=" + urlsplit(url).fragment.encode()
+            assert session.exchange(body)
+            assert not session.exchange(body)
+        with pytest.raises(FinThesisError, match="settings"):
+            await server.reconnect(tmp_path, b"y" * 32, None)
+    assert not (tmp_path / "control").exists()
+
+
+async def test_stalled_listener_releases_task() -> None:
+    pytest.importorskip("fastapi")
+    import uvicorn
+
+    from forge.studio.session import wait_for_start
+
+    server = uvicorn.Server(uvicorn.Config("unused"))
+    stalled = asyncio.create_task(asyncio.sleep(60))
+    with pytest.raises(FinThesisError, match="timed out"):
+        await wait_for_start(server, stalled, startup_seconds=0.01)
+    assert stalled.cancelled()

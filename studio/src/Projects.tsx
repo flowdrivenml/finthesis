@@ -76,7 +76,11 @@ export function useLab(
     },
   });
   const stop = useMutation({
-    mutationFn: () => post<Lab>(prefix + "stop", { confirm: true, notebook }),
+    mutationFn: () =>
+      post<Lab>(prefix + "stop", {
+        confirm: true,
+        notebook: editor === "marimo" ? notebook : undefined,
+      }),
     onSuccess: (value) => {
       launch.reset();
       client.setQueryData(key, value);

@@ -365,7 +365,7 @@ async def foreground(server: Server, registry: str, browser: bool) -> int:
     from starlette.applications import Starlette
     from starlette.routing import Route
 
-    from forge.studio.session import Session, open_or_print
+    from forge.studio.session import Session, open_or_print, wait_for_start
 
     active = server.process
     assert active and server.status.url
@@ -395,11 +395,7 @@ async def foreground(server: Server, registry: str, browser: bool) -> int:
         )
         task = asyncio.create_task(bridge.serve(sockets=[listener]))
         try:
-            while not bridge.started and not task.done():
-                await asyncio.wait({task}, timeout=0.035)
-            if task.done():
-                await task
-                raise FinThesisError("Could not start the editor sign-in service.")
+            await wait_for_start(bridge, task)
             print(f"Save your work before pressing Ctrl+C to stop {server.label}.", flush=True)
             await asyncio.to_thread(open_or_print, session.issue(), browser=browser)
             while active.child.poll() is None and not task.done():
