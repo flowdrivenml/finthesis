@@ -51,6 +51,17 @@ jobs:
             --test historical_normalize --test historical_merge --test historical_convert -- \
             normalization_monitor dashboard_pty cli_preserves_publication_evidence
           cargo build --locked -p finthesis-engine --features historical,monitor-tui --bins
+      - name: Check publication registration and interruption recovery
+        env:
+          FINTHESIS_FORGE_INTEGRATION: '1'
+          FINTHESIS_TEST_NORMALIZE_BINARY: ${{ github.workspace }}/target/debug/finthesis-normalize
+          FINTHESIS_TEST_CONVERT_BINARY: ${{ github.workspace }}/target/debug/finthesis-convert
+        run: |
+          forge/.venv/bin/python -m pytest -q \
+            forge/tests/integration/datasets/test_registration*.py \
+            forge/tests/integration/historical/test_conversion_publication_source.py \
+            forge/tests/unit/historical/{merge,conversion,normalization} \
+            forge/tests/unit/historical/engine/test_fingerprints.py
       - name: Verify the local API and notebook services
         run: |
           forge/.venv/bin/ruff check forge/studio forge/workflows forge/application
