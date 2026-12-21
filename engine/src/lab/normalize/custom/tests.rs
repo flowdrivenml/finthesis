@@ -887,3 +887,38 @@ fn profile_fingerprint_pins_mapping_but_not_job_destinations() {
         .profile_fingerprint()
     );
 }
+
+#[test]
+fn gzip_csv_recording_is_supported_and_verified() {
+    use flate2::{Compression, write::GzEncoder};
+    use std::io::Write;
+
+    let dir = TempDir::new().unwrap();
+    let schema = schema(FUNDING_RATE);
+    let path = dir.path().join("source.csv.gz");
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    encoder
+        .write_all(b"fundingTime,fundingRate,markPrice,nextFundingTime\n1700000000000,0.0001,65000.5,1700028800000\n")
+        .unwrap();
+    fs::write(&path, encoder.finish().unwrap()).unwrap();
+    let source = SourceSpec {
+        path,
+        format: SourceFormat::Csv,
+        container: crate::shared::io::container::SourceContainer::Gzip,
+        member: None,
+        header: Some(true),
+        delimiter: None,
+        ordering: Default::default(),
+    };
+    let job = job(
+        dir.path(),
+        &schema,
+        "bybit.perpetual.linear.funding_rate",
+        source,
+        funding_mapping(),
+    );
+    let evidence = execute_custom_job(&job).expect("publication");
+    assert_eq!(evidence["events_written"], 1);
+    assert_eq!(evidence["input"]["container"], "gzip");
+    verify_custom_publication(&dir.path().join("out/dataset")).unwrap();
+}

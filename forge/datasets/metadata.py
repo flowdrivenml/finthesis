@@ -19,9 +19,7 @@ CONTENT = {
 
 def content(value: str) -> str:
     if value not in CONTENT:
-        raise ValueError(
-            f"Unknown data type {value!r}; use trades, depth, combined or custom."
-        )
+        raise ValueError(f"Unknown data type {value!r}; use trades, depth, combined or custom.")
     return CONTENT[value]
 
 

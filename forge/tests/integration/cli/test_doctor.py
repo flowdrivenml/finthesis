@@ -119,7 +119,7 @@ def test_healthy_environment_and_legacy_json(
     assert report["summary"]["passed"] == len(report["checks"])
     assert report["python_ready"]
     assert report["storage_writable"]
-    assert report["applied_migrations"] == [1, 2] and report["pending_migrations"] == []
+    assert report["applied_migrations"] == [1, 2, 3] and report["pending_migrations"] == []
     assert report["engine_readiness"]["targets"]
     assert before == set(ready_workspace.rglob("*"))
     assert_read_only(connect)
