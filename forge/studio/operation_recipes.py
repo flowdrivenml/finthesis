@@ -6,42 +6,30 @@ import tomllib
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 import tomlkit
 from fastapi import HTTPException
 from pydantic import ValidationError
 from tomlkit.exceptions import TOMLKitError
-from tomlkit.items import AoT, DateTime, InlineTable, Table
+from tomlkit.items import AoT, InlineTable, Table
 
-from forge.historical.archives.config import AcquisitionConfig
 from forge.historical.archives.templates import ACQUISITION_TEMPLATE
 from forge.historical.authoring import publish_new, recipe_writer, replace_reviewed
-from forge.historical.conversion import recipes as conversion
-from forge.historical.imports.models import ImportConfig
 from forge.historical.merge import service as merge
-from forge.historical.merge.config import DerivedRecipe
-from forge.historical.normalization.config import ExactRecipe, NormalizationRecipe
-from forge.historical.pipelines.config import PipelineRecipe
-from forge.historical.registration.models import Recipe as Registration
+from forge.historical.normalization.config import (
+    PreparationRequest,
+)
 from forge.shared.config.library import config_filename, list_config_names, resolve_config_file
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.presentation.runs import safe_text
 from forge.tui.actions import WORKFLOW_CONTROLS
+from forge.workflows import models
+from forge.workflows.models import FAMILIES as FAMILIES
+from forge.workflows.models import SENSITIVE as SENSITIVE
+from forge.workflows.models import Family as Family
 
-type Family = Literal[
-    "pipeline", "acquisition", "normalize", "merge", "convert", "import", "registration"
-]
-FAMILIES: dict[Family, tuple[str, str]] = {
-    "pipeline": ("pipeline", "pipeline"),
-    "acquisition": ("acquisition", "acquisition"),
-    "normalize": ("normalization", "normalize"),
-    "merge": ("merge", "merge"),
-    "convert": ("conversion", "convert"),
-    "import": ("import", "acquisition import"),
-    "registration": ("import/registration", "acquisition register"),
-}
 TEMPLATES: dict[Family, str] = {
     "pipeline": ACQUISITION_TEMPLATE.replace("version = 1", "version = 2", 1),
     "acquisition": ACQUISITION_TEMPLATE,
@@ -49,9 +37,6 @@ TEMPLATES: dict[Family, str] = {
     "merge": merge.TEMPLATE,
 }
 MAX_BYTES = 131072
-SENSITIVE = re.compile(
-    r"(?i)password|credential|authorization|secret|token|\bdsn\b|database_url|api[-_ ]?key|cookie|://[^\s]+@"
-)
 
 
 def library(paths: ProjectPaths, family: Family) -> Path:
@@ -107,32 +92,11 @@ def read_source(paths: ProjectPaths, family: Family, name: str, *, create: bool 
         raise HTTPException(422, "Select a valid recipe in the managed library.") from error
 
 
-def _check_timestamp(raw: str) -> None:
-    if re.search(r"\d{2}:\d{2}:\d{2}[.,]\d{6}\d*[1-9]", raw):
-        raise HTTPException(422, "Use at most microsecond precision for datetime boundaries.")
-
-
-def _check_bounds(node: Any) -> None:
-    # tomllib and datetime.fromisoformat silently discard sub-microsecond digits.
-    # Inspect the original tokens, including quoted strings, before conversion.
-    if isinstance(node, (tomlkit.TOMLDocument, Table, InlineTable)):
-        for name, value in cast(dict[str, Any], node).items():
-            if name in {"start", "end"}:
-                if isinstance(value, DateTime):
-                    _check_timestamp(value.as_string())
-                elif isinstance(value, str):
-                    _check_timestamp(value)
-            _check_bounds(value)
-    elif isinstance(node, (AoT, list)):
-        for item in cast(list[Any], node):
-            _check_bounds(item)
-
-
 def check_bounds(text: str) -> None:
     try:
-        _check_bounds(tomlkit.parse(text))
-    except (ValueError, RecursionError, TOMLKitError) as error:
-        raise HTTPException(422, "Check TOML syntax in the source editor.") from error
+        models.check_bounds(text)
+    except models.WorkflowError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 def validate_edit(family: Family, text: str) -> None:
@@ -143,30 +107,10 @@ def validate_edit(family: Family, text: str) -> None:
     ):
         raise HTTPException(422, "Use a bounded TOML recipe without credentials.")
     try:
-        check_bounds(text)
-        value = tomllib.loads(text)
-        if family == "pipeline":
-            PipelineRecipe.model_validate(value)
-        elif family == "acquisition":
-            AcquisitionConfig.model_validate(value)
-        elif family == "normalize":
-            if "archive_pins" in value:
-                ExactRecipe.model_validate(value)
-            else:
-                NormalizationRecipe.model_validate(value)
-        elif family == "merge":
-            if "dataset_ids" in value:
-                merge.Recipe.model_validate(value)
-            else:
-                config_filename(DerivedRecipe.model_validate(value).selection.source)
-        elif family == "convert":
-            source = conversion.Recipe.model_validate(value).source
-            if isinstance(source, conversion.Source):
-                config_filename(source.reference)
-        elif family == "registration":
-            Registration.model_validate(value)
-        else:
-            ImportConfig.model_validate(value)
+        if isinstance(models.parse_model(family, text), PreparationRequest):
+            raise HTTPException(422, "Choose an archive selection recipe.")
+    except models.WorkflowError as error:
+        raise HTTPException(422, str(error)) from error
     except ValidationError as error:
         first = error.errors(include_input=False)[0]
         field = ".".join(map(str, first["loc"])) or "Recipe"
@@ -235,6 +179,14 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                         "target_quote",
                         "source_key",
                         "max_files",
+                        "max_staleness_ns",
+                        "max_hops",
+                        "path_policy",
+                        "timeline_ordering",
+                        "reference_publication_id",
+                        "ranking_snapshot",
+                        "temporal_policy",
+                        "feed",
                     }
                     and isinstance(value, (str, int, datetime))
                     and len(fields) < 48
@@ -244,7 +196,7 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                         remaining.remove(key)
                         try:
                             if name in {"start", "end"}:
-                                _check_timestamp(raw)
+                                models.check_timestamp(raw)
                             if isinstance(value, datetime):
                                 edited = datetime.fromisoformat(raw)
                                 if edited.tzinfo is None:
@@ -254,6 +206,8 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
                                 node[name] = int(raw)
                             else:
                                 node[name] = raw
+                        except models.WorkflowError as error:
+                            raise HTTPException(422, str(error)) from error
                         except ValueError as error:
                             raise HTTPException(
                                 422, f"Check the timestamp or number in {key}."
@@ -262,10 +216,41 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
 
     try:
         document = tomlkit.parse(text)
-        _check_bounds(document)
+        check_bounds(text)
         visit(document)
         if remaining:
             raise HTTPException(409, "Refresh the form for the current recipe.")
-        return {"text": tomlkit.dumps(document) if changes else text, "fields": fields}
+        contents = document.unwrap()
+
+        def entries(key: str) -> list[dict[str, Any]]:
+            value = contents.get(key)
+            return (
+                [
+                    cast(dict[str, Any], item)
+                    for item in cast(list[object], value)
+                    if isinstance(item, dict)
+                ]
+                if isinstance(value, list)
+                else []
+            )
+
+        return {
+            "text": tomlkit.dumps(document) if changes else text,
+            "fields": fields,
+            "requests": [
+                str(item.get("exchange", ""))
+                + " · "
+                + str(item["scope"].get("identifier", ""))
+                + " · "
+                + str(item.get("data_type", ""))
+                for item in entries("requests")
+                if isinstance(item.get("scope"), dict)
+            ],
+            "archives": [str(item.get("archive_id")) for item in entries("archive_pins")],
+            "files": [str(item) for item in contents.get("dataset_ids", [])]
+            if isinstance(contents.get("dataset_ids"), list)
+            else [],
+            "conversion": "convert" in contents or "conversion" in contents,
+        }
     except (ValueError, RecursionError, TOMLKitError) as error:
         raise HTTPException(422, "Check TOML syntax in the source editor.") from error

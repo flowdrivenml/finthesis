@@ -1,0 +1,206 @@
+"""Studio-to-workflow bindings use real, disposable registry and project identities."""
+
+import ast
+import json
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import pytest_asyncio
+
+pytest.importorskip("fastapi")
+from fastapi import FastAPI
+
+from forge.lab import editors, projects
+from forge.orchestration.registry import begin
+from forge.shared.identity import RunOperation
+from forge.startup.context import ApplicationContext, build_context
+from forge.studio import imports, operations
+from forge.studio.operation_recipes import TEMPLATES
+
+pytestmark = [pytest.mark.integration, pytest.mark.database, pytest.mark.asyncio]
+
+
+@pytest.fixture
+def context(workspace: Path) -> ApplicationContext:
+    return build_context(project_root=workspace, testing=True)
+
+
+@pytest_asyncio.fixture
+async def client(context: ApplicationContext) -> httpx.AsyncClient:
+    app = FastAPI()
+    app.include_router(operations.router(context))
+    app.include_router(imports.router(context))
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+
+async def save(client: httpx.AsyncClient) -> dict[str, str]:
+    text = TEMPLATES["pipeline"]
+    body = {"text": text, "version": ""}
+    response = (
+        (await client.post("/workflows/pipeline/study/save", json=body)).raise_for_status().json()
+    )
+    return dict(name="study", family="pipeline", version=response["version"])
+
+
+async def test_archive_review_and_restore(client: httpx.AsyncClient) -> None:
+    saved = await save(client)
+    url = "/recipe-library/revise"
+    (
+        await client.post(url, json=saved | {"action": "duplicate", "destination": "replica"})
+    ).raise_for_status()
+    assert (await client.get("/workflows/pipeline/replica")).json()["text"] == TEMPLATES["pipeline"]
+    assert (await client.post(url, json=saved | {"action": "review"})).json()[
+        "status"
+    ] == "ready_to_delete"
+    assert (
+        await client.post(url, json=saved | {"action": "archive", "version": "0" * 64})
+    ).status_code == 409
+    (await client.post(url, json=saved | {"action": "archive"})).raise_for_status()
+    assert (await client.get("/workflows/pipeline/study")).status_code == 404
+    (entry,) = (await client.get("/recipe-library/archives/pipeline")).json()
+    (
+        await client.post("/recipe-library/restore", json={"family": "pipeline", **entry})
+    ).raise_for_status()
+    assert (await client.get("/workflows/pipeline/study")).json()["version"] == saved["version"]
+
+
+async def test_cross_market_selection(client: httpx.AsyncClient) -> None:
+    url = "/composer/requests"
+    text = TEMPLATES["pipeline"]
+    request = tomllib.loads(text)["requests"][0]
+    extra = {
+        **request,
+        "exchange": "binance",
+        "scope": {"kind": "instrument", "identifier": "ETHUSDT"},
+    }
+    payload = dict(family="pipeline", text=text, action="add", requests=[request, extra, extra])
+    response = (await client.post(url, json=payload)).raise_for_status().json()
+    assert tomllib.loads(response["text"])["requests"] == [request, extra]
+    (await client.post(url, json=payload | {"action": "replace"})).raise_for_status()
+    response = (
+        (
+            await client.post(
+                url, json={**response, "family": "pipeline", "action": "remove", "index": 0}
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert tomllib.loads(response["text"])["requests"] == [extra]
+    response = (
+        (
+            await client.post(
+                "/composer/references",
+                json={
+                    **response,
+                    "family": "pipeline",
+                    "mode": "manual",
+                    "streams": ["s1"],
+                    "publication": "9007199254740993",
+                    "target": "USD",
+                },
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert (
+        tomllib.loads(response["text"])["convert"]["reference_publication_id"] == 9007199254740993
+    )
+    assert (
+        await client.post(
+            "/composer/requests", json=dict(family="pipeline", text=text, action="remove", index=0)
+        )
+    ).status_code == 422
+
+
+@pytest.mark.parametrize("editor", ["marimo", "jupyter"])
+async def test_reproduction(
+    client: httpx.AsyncClient, context: ApplicationContext, editor: str
+) -> None:
+    saved = await save(client)
+    preview = (await client.post("/recipe-library/python", json=saved)).raise_for_status().json()
+    code = preview["code"]
+    assert "recipe.run(" not in code and preview["registry"] in code
+    assert any(
+        isinstance(node, ast.Constant) and node.value == TEMPLATES["pipeline"]
+        for node in ast.walk(ast.parse(code))
+    )
+    project = projects.initialize(context.paths, "liquidity")
+    body = {
+        **saved,
+        "project": project.id,
+        "editor": editor,
+        "notebook": "study",
+        "registry": preview["registry"],
+    }
+    url = "/recipe-library/notebook"
+    assert (await client.post(url, json={**body, "registry": "wrong"})).status_code == 409
+    created = (await client.post(url, json=body)).raise_for_status().json()["notebook"]
+    content = (project.directory / created).read_text()
+    assert Path(created).name in editors.notebooks(project)
+    if editor == "marimo":
+        ast.parse(content)
+        assert content.index("mo.stop(not execute.value)") < content.index("await recipe.run()")
+    else:
+        cells = json.loads(content)["cells"]
+        assert cells[1]["source"] == code
+        assert "# result = await recipe.run()" in cells[-1]["source"]
+    assert (await client.post(url, json=body)).status_code == 409
+    assert (await client.get("/runs")).json()["runs"] == []
+
+
+async def test_approved_recordings(
+    client: httpx.AsyncClient, context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = context.paths.root / "exchange"
+    directory.mkdir()
+    path = directory / "ticks.csv"
+    path.write_text("price,size\n100.01,2\n")
+    (directory / "alias.csv").symlink_to(path)
+    monkeypatch.setenv("FINTHESIS_RECORDING_ROOTS", str(directory))
+    choices = (await client.get("/imports/sources")).json()["folders"]
+    key = next(key for key in choices if key != "inbox")
+    response = (
+        (await client.get("/imports/sources", params={"folder": key})).raise_for_status().json()
+    )
+    (recording,) = response["recordings"]
+    body = {"folder": key, "file": recording["key"], "header": True}
+    url = "/imports/sample"
+    assert "100.01" in (await client.post(url, json=body)).raise_for_status().text
+    path.write_text("other")
+    assert (await client.post(url, json=body)).status_code == 409
+    assert (
+        await client.get("/imports/sources", params={"folder": str(directory)})
+    ).status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("family", "folder", "filename"),
+    [
+        ("normalize", "normalize-" + "a" * 20, "normalize-batch.json"),
+        ("merge", "merge-prepare-123", "merge-job.json"),
+        ("convert", "convert-prepare-" + "a" * 32, "convert.json"),
+    ],
+)
+async def test_prepared_run_pins_evidence(
+    context: ApplicationContext, client: httpx.AsyncClient, family: str, folder: str, filename: str
+) -> None:
+    path = context.paths.runs_dir / folder / filename
+    path.parent.mkdir(parents=True)
+    path.write_text("{}")
+    run = await begin(context.paths, RunOperation(family), "prepare", recipe="example")
+    evidence: dict[str, Any] = {
+        "status": "prepared",
+        "batch_path" if family == "normalize" else "job_path": str(path),
+    }
+    await run.finish(evidence)
+    payload = dict(family=family, action="execute", reference=run.id)
+    review = (await client.post("/workflows/review", json=payload)).raise_for_status().json()
+    path.write_text('{"changed":true}')
+    assert (
+        await client.post("/workflows/confirm", json={"review": review["review"]})
+    ).status_code == 409
