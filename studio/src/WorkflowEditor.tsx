@@ -1,4 +1,5 @@
 import Profiles from "./Profiles";
+import { Bindings } from "./WorkflowBindings";
 import { Composer, type Form } from "./WorkflowComposer";
 import { Picker } from "./WorkflowPicker";
 import { Library, Archived } from "./WorkflowLibrary";
@@ -188,6 +189,21 @@ function Editor({
           change={change}
           busy={busy}
           pending={setComposing}
+        />
+      )}
+      {recipe && !dirty && !stale && !editing && form.data && (
+        <Bindings
+          key={source.version}
+          scope={key}
+          saved={{ family, name: recipe, version: source.version }}
+          form={form.data}
+          busy={busy}
+          pending={setComposing}
+          updated={(next) => {
+            drafts.delete(key);
+            query.setQueryData(["recipe", family, recipe], next);
+            setDraft(next);
+          }}
         />
       )}
       <div className="op-editor panel">

@@ -195,7 +195,9 @@ function Python({
                 Stop {label[created.editor]}
               </button>
             )}
-            <button onClick={() => create.reset()}>Create another</button>
+            <button disabled={lab.busy} onClick={() => create.reset()}>
+              Create another
+            </button>
           </div>
           <LabStatus lab={lab} />
         </div>

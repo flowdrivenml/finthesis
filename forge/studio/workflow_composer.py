@@ -22,7 +22,7 @@ from forge.historical.normalization.config import ExactArchive, ExactRecipe, Nor
 from forge.shared.config.toml import append_entry, dumps
 from forge.shared.database.connection import selected_registry_id
 from forge.startup.context import ApplicationContext
-from forge.studio import datasets
+from forge.studio import datasets, workflow_bindings
 from forge.studio import operation_recipes as recipes
 from forge.studio.workflow_library import Saved, checked
 
@@ -55,6 +55,7 @@ class References(Draft):
     streams: list[Annotated[str, Field(min_length=1, max_length=512)]] = Field(max_length=128)
     publication: str | None = Field(default=None, pattern=r"^[1-9][0-9]{0,18}$")
     enabled: bool = True
+    key: RowKey | None = None
 
 
 def draft(family: recipes.Family, text: str) -> dict[str, str]:
@@ -206,6 +207,8 @@ async def merging(
     publications: list[int] = []
     files: list[int] = []
     if previous:
+        if body.remove is not None and body.remove >= len(previous.dataset_ids):
+            raise HTTPException(409, "Refresh the input list before removing a primary file.")
         if not previous.publication_ids or str(previous.registry_id) != registry:
             raise HTTPException(409, "Select a registry-bound publication recipe.")
         evidence = await merge.reviewed_inputs(
@@ -261,6 +264,7 @@ async def merging(
 
 def router(context: ApplicationContext) -> APIRouter:
     routes = APIRouter(prefix="/composer")
+    routes.include_router(workflow_bindings.router(context))
 
     @routes.get("/capabilities")
     async def capabilities() -> list[dict[str, str]]:
@@ -272,7 +276,12 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @routes.post("/references")
     async def conversion(body: References) -> dict[str, str]:
-        return await disk(references, body)
+        result = await disk(references, body)
+        if body.key:
+            await workflow_bindings.check_reference(
+                context, result["text"], body.key, body.publication, body.streams
+            )
+        return result
 
     @routes.post("/derive")
     async def upstream(body: Saved) -> dict[str, str]:

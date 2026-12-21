@@ -166,11 +166,17 @@ def _recordings(paths: ProjectPaths, key: str = "inbox") -> list[Recording]:
     return sorted(entries, key=lambda entry: entry.name)
 
 
-def _select(paths: ProjectPaths, request: Declaration) -> list[Recording]:
-    files = {entry.key: entry for entry in _recordings(paths, request.folder)}
-    if len(set(request.files)) != len(request.files) or set(request.files) - files.keys():
+def resolve_recordings(
+    paths: ProjectPaths, folder: str, keys: list[str]
+) -> tuple[Path, list[Recording]]:
+    files = {entry.key: entry for entry in _recordings(paths, folder)}
+    if len(set(keys)) != len(keys) or set(keys) - files.keys():
         raise HTTPException(409, "Recording selection changed. Refresh files and select again.")
-    return [files[key] for key in request.files]
+    return _folder(paths, folder), [files[key] for key in keys]
+
+
+def _select(paths: ProjectPaths, request: Declaration) -> list[Recording]:
+    return resolve_recordings(paths, request.folder, request.files)[1]
 
 
 def _config(paths: ProjectPaths, request: Declaration, names: list[str]) -> ImportConfig | Recipe:

@@ -97,7 +97,12 @@ export async function workflows(page: Page) {
     }
     page.once("dialog", (dialog) => dialog.accept());
     const stop = button("Stop " + label);
-    await stop.click();
+    const [shutdown] = await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith("/stop")),
+      stop.click(),
+    ]);
+    assert.ok(shutdown.ok());
+    assert.equal(await shutdown.finished(), null);
     await stop.waitFor({ state: "detached" });
     await button("Create another").click();
   }
@@ -112,4 +117,40 @@ export async function workflows(page: Page) {
   await button("Review validate").click();
   await button("Confirm validate").click();
   await page.getByText("Valid", { exact: true }).first().waitFor();
+
+  await page.getByRole("link", { name: "Workflows", exact: true }).click();
+  await button("Import").click();
+  await button("Bind local recordings").click();
+  const declaration = page.locator(".local-import form");
+  await declaration.getByRole("checkbox", { name: /early.csv/ }).check();
+  await declaration.getByLabel("Recipe and source key").fill("ticks");
+  await declaration.getByLabel("Origin").selectOption("recording");
+  await declaration
+    .getByPlaceholder("venue.type.market.symbol")
+    .fill("example_exchange.equity.equity.SYN");
+  await declaration.getByLabel("Events").selectOption("trades");
+  await declaration.getByLabel(/Supply specifications/).check();
+  await declaration
+    .getByLabel("Retrieval time (UTC)")
+    .fill("2024-10-28T00:00:00Z");
+  await declaration.getByLabel("Base asset").fill("SYN");
+  await declaration.getByLabel("Quote asset").fill("USD");
+  await button("Check and review").click();
+  await button("Save reviewed recipe").click();
+  await page.waitForURL(/recipe=ticks/);
+  const binding = page
+    .locator("details")
+    .filter({ hasText: "Edit recording selection" });
+  await binding.getByText("Edit recording selection").click();
+  await binding.getByRole("checkbox", { name: /late.csv/ }).check();
+  await button("Preview additions").click();
+  await button("Save reviewed selection").waitFor();
+  assert.doesNotMatch(await toml.inputValue(), /late.csv/);
+  assert.match(await binding.locator("pre").innerText(), /late.csv/);
+  await button("Save reviewed selection").click();
+  await binding.locator("pre").waitFor({ state: "detached" });
+  await page.reload();
+  const saved = await toml.inputValue();
+  assert.match(saved, /early.csv/);
+  assert.match(saved, /late.csv/);
 }

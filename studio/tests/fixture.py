@@ -16,6 +16,10 @@ def run() -> None:
     (root / "forge").mkdir(parents=True)
     (root / "engine").mkdir()
     (root / "forge/pyproject.toml").touch()
+    inbox = root / ".recordings"
+    inbox.mkdir()
+    for name in ("early.csv", "late.csv"):
+        (inbox / name).write_text("price,size\n100.01,2\n")
     context = build_context(project_root=root, testing=True)
     migrate_database(project_root=root, testing=True)
     with suppress(KeyboardInterrupt):

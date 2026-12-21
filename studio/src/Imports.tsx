@@ -6,7 +6,7 @@ import type { components } from "./schema";
 import "./imports.css";
 import { ErrorNotice } from "./OperationControls";
 
-type Sources = components["schemas"]["Sources"] & {
+export type Sources = components["schemas"]["Sources"] & {
   folders: Record<string, string>;
 };
 type Review = components["schemas"]["Plan"];
@@ -71,7 +71,7 @@ function Specification() {
   );
 }
 
-function Directory({
+export function Directory({
   sources,
   folder,
   select,
