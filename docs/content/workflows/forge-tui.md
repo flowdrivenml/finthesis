@@ -12,6 +12,10 @@ mf tui --production
 mf tui --testing
 ```
 
+![Forge Overview showing Binance spot trade availability, recorded storage by stage and recent activity](../assets/screens/overview.png)
+
+*Check the registry beside DB before you inspect data. This overview uses a disposable testing registry with synthetic Binance spot trades. The saved Bybit recipe is shown separately.*
+
 A separate workspace or settings file can be selected with the global options.
 
 ```bash
@@ -20,6 +24,10 @@ mf --project-root /path/to/finthesis --config /path/to/settings.toml tui --testi
 
 Startup reads local workspace evidence. Network acquisition, market refresh,
 processing, verification, and storage mutation are explicit actions.
+
+Jump to [recipe preparation](#pipeline-and-standalone-workflows),
+[run diagnostics](#inspect-a-pipeline-run), [data and lineage](#browse-historical-data)
+or [notebook selection](#use-in-research).
 
 ## Navigation
 
@@ -215,6 +223,10 @@ evidence in the workspace. **Run** and **Download** confirm the target and
 environment. When a saved recipe is available, Forge validates it before review
 and refuses to dispatch a recipe that changed after review.
 
+![Saved bybit_quickstart pipeline with BTCUSDT trades and depth from October 27 to October 30 exclusive](../assets/screens/recipe.png)
+
+*Press Enter to check the requests and exclusive end date before you plan the pipeline. Opening this saved recipe starts no downloads.*
+
 | CLI family | Main workflow controls | Other TUI actions and inputs |
 | --- | --- | --- |
 | Acquisition | Validate, Plan, Map, Download | New, Edit, List, Sources and reviewed deletion are in recipe actions or the command palette. Plan uses cached discovery, with an optional local check and row limit. Map and Download support refresh and a request-rate override. Import and raw registration use their own managed actions. |
@@ -238,6 +250,10 @@ progress and result presentation. The main workspace stays available, and
 **Ctrl+O** opens the owned operation there. Use **Runs** to inspect its
 retained report and logs.
 
+![Operation dashboard during acquisition with Normalize and Merge still pending](../assets/screens/progress.png)
+
+*During a separate synthetic Bybit spot run, Acquire is still in progress. Close View leaves the operation running. Use Request Stop to interrupt it.*
+
 Pipeline runs use a single terminal by default. **Stage execution → Window**
 also opens the existing dedicated stage terminals. Press **Ctrl+C**, close an
 active execution terminal, or use **Request Stop** in the workspace to
@@ -247,6 +263,23 @@ reading the result. Closing it at that point only closes the window.
 If Ghostty cannot start the CLI worker, Forge can run the operation in the
 workspace with its in-app progress view. If the CLI worker was already
 authorized and its outcome is uncertain, inspect **Runs** before retrying.
+
+### Inspect a pipeline run
+
+Open **Runs → Retained**, select the pipeline and press **Enter**.
+Choose **Stages** to compare the last recorded phase and outcome of each step.
+The synthetic Binance recipe below includes conversion. The Bybit Quick Start stops at Merge.
+
+![Pipeline stages for six ready archives, two normalized files, three merged files and a reused conversion](../assets/screens/stages.png)
+
+*Only Acquisition shows a child run ID here. Use the stage reports and recorded files for the other steps.*
+
+Press **F4** or choose **Errors** to review retained diagnostics. Filter by
+stage and severity. For the CLI equivalents, see [inspect a run](inspection/runs.md).
+
+![Completed pipeline with zero loaded errors and warnings and a notice that more retained evidence is available](../assets/screens/diagnostics.png)
+
+*Zero loaded errors describes the current page. Check Coverage details and load more evidence before drawing conclusions.*
 
 ## Author recipes
 
@@ -303,6 +336,10 @@ in that order. Use Markets search and filters to browse the registry.
 available in the command palette with their existing environment and
 confirmation checks. Rankings show snapshots and offer **View Ranking Results**.
 Policies offer inspection, TOML editing, and validation.
+
+![Markets inventory with two ETH spot instruments and the ETHUSDC action menu](../assets/screens/instruments.png)
+
+*Check the symbol and market before adding a request. Unavailable observations do not prevent this instrument from appearing in the catalogue.*
 
 Both Add actions open the same dialog with the exact market identity already
 filled in. Search for an existing recipe by name and select it to see its path,
@@ -488,6 +525,10 @@ retain their scope and any known instrument memberships. Open a window to see
 its exact archive IDs, source and feed evidence, then choose an individual archive
 for its local path, recorded size, state and available integrity evidence.
 
+![Raw ETHUSDT archive window with four files and a half-open date interval](../assets/screens/archive.png)
+
+*Use Selected archives to check which copies contribute to this window. A complete copy alone cannot establish event continuity.*
+
 Normalized publications can contain several instruments. Two trade streams for
 BTCUSDT and BTCUSDC can appear on two rows with the same publication ID. Each
 row counts its distinct registered primary files. A file shared by multiple
@@ -496,11 +537,19 @@ files independently of these membership rows. The observed period comes from
 retained event bounds. Publication details preserve the registry and Engine
 IDs, and include available generation and integrity evidence.
 
+![Two trade streams in normalized publication 1, each with a distinct instrument and stream ID](../assets/screens/streams.png)
+
+*Read the quote asset carefully. ETHUSDC and ETHUSDT share this publication but identify different markets.*
+
 Open a publication with Enter or a click. **Streams** shows membership and
 **Files** opens a registered primary file for schema, verification and sampling.
 Use F2 for **Observed timelines**, **Physical partitions**, and **Publication
 lineage**. From a partition, inspect schema, row groups, or a bounded query
 preview. A physical file and a logical partition have separate identities.
+
+![Parents of merged publication 3 showing two primary file identifiers and trade memberships](../assets/screens/lineage.png)
+
+*Inspect the parent file IDs to trace this merge back to its normalized inputs.*
 
 A converted output reference belongs to the conversion index. Open the output
 for its source publication, target quote, source streams, physical files, and
@@ -542,6 +591,10 @@ or Converted row and choose **Use in Research**. A marked row uses all marks
 in selection order, including marks on other pages. An unmarked row uses
 only that row. Normalize Raw archives first. Create a project in **Lab**
 if you don't have one yet.
+
+![Actions for merged publication 3 including Use in Research and Copy Identifier](../assets/screens/research.png)
+
+*Choose Use in Research to select the stream and project before creating a notebook.*
 
 1. Choose one exact stream for each row, then the Lab project and notebook
    template. Forge skips pickers with only one option. Search by stream,
