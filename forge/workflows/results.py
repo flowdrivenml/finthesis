@@ -24,6 +24,12 @@ class Progress:
 type Observer = Callable[[Progress], None] | None
 
 
+def _details(value: object) -> tuple[object, ...]:
+    if isinstance(value, (tuple, list)):
+        return tuple(cast(tuple[object, ...] | list[object], value))
+    return () if value is None else (value,)
+
+
 def _ids(values: list[object]) -> tuple[int, ...]:
     return tuple(dict.fromkeys(value for value in values if type(value) is int and value > 0))
 
@@ -63,11 +69,13 @@ class Result:
 
     @property
     def warnings(self) -> tuple[object, ...]:
-        return tuple(self.report.get("warnings") or ())
+        return _details(self.report.get("warnings")) + _details(
+            self.report.get("execution_registry_warning")
+        )
 
     @property
     def blockers(self) -> tuple[object, ...]:
-        return tuple(self.report.get("blockers") or ())
+        return _details(self.report.get("blockers") or self.report.get("compatibility_blockers"))
 
     @property
     def prepared_path(self) -> Path | None:
@@ -121,6 +129,8 @@ class Result:
         status = status_of(report, action)
         if status == "unknown":
             state = report.get("state") or report.get("status")
+            if action == "register" and not state:
+                state = report.get("registration")
             status = str(
                 state
                 or {"plan": "planned", "inspect": "inspected", "validate": "valid"}.get(

@@ -355,3 +355,42 @@ async def test_external_declarations_profiles_registration_and_exact_inputs(
     assert len(registered.archive_ids) == 1
     exact = await ft.normalization(registered)
     assert (await exact.validate()).status == "valid"
+
+
+@pytest.mark.asyncio
+async def test_validation_and_registration_diagnostics(workspace: Path) -> None:
+    from forge.workflows import Result
+
+    ft = Workflows.open(project_root=workspace, testing=True)
+    inputs = ft.pipeline().acquire(
+        exchange="bybit",
+        market="linear",
+        instruments=["BTCUSDT"],
+        streams=["trades"],
+        start="2026-10-27",
+        end="2026-10-30",
+    )
+    with pytest.raises(WorkflowError):
+        inputs.normalize(ranking_policy="invalid policy")
+    with pytest.raises(WorkflowError):
+        inputs.normalize().merge().convert(target="USDT", max_staleness_ns=-1)
+    with pytest.raises(WorkflowError):
+        ft.parse("pipeline", inputs.normalize().merge().to_toml(), name="../invalid")
+    with pytest.raises(WorkflowError) as missing:
+        await ft.register("normalize", workspace / "missing.json")
+    assert missing.value.action == "register"
+    with pytest.raises(WorkflowError) as error:
+        await ft.execute("merge", workspace / "missing.json")
+    assert error.value.action == "execute"
+    for state in ("pending", "failed"):
+        receipt = Result.from_report(
+            "normalize",
+            "register",
+            {"registration": state, "execution_registry_warning": "index deferred"},
+            await ft.registry_id(),
+            workspace / "data",
+        )
+        assert receipt.status == state
+        assert receipt.warnings == ("index deferred",)
+        with pytest.raises(WorkflowError):
+            receipt.require_success()

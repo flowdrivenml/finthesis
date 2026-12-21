@@ -84,11 +84,11 @@ async def _(consumed, mo, normalization, run):
 @app.cell
 async def _(ft, mo, normalized):
     normalized.require_success()
-    merging = await ft.merging(normalized, timeline_ordering="chronological")
+    merging = await ft.merging(normalized)
     mo.vstack(
         [
             mo.md(
-                "## Merge selected files\nCheck the bound primary file IDs and half-open nanosecond interval. The normalized publications stay registered after the merge."
+                "## Merge selected files\nCheck the bound primary file IDs and half-open nanosecond interval. The default ordering respects causal depth dependencies. The normalized publications stay registered after the merge."
             ),
             mo.plain_text(merging.to_toml()),
         ]

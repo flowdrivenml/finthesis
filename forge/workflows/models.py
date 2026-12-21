@@ -2,6 +2,8 @@
 
 import re
 import tomllib
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any, Literal, cast
 
 import tomlkit
@@ -62,8 +64,19 @@ class WorkflowError(FinThesisError):
         self.run_id = run_id
 
 
+@contextmanager
+def workflow_errors(action: str) -> Generator[None]:
+    """Expose predictable failures without hiding programming or cancellation errors."""
+    try:
+        yield
+    except WorkflowError:
+        raise
+    except (FinThesisError, ValueError, OSError) as exc:
+        raise WorkflowError(str(exc), action=action) from exc
+
+
 def check_timestamp(raw: str) -> None:
-    if re.search(r"\d{2}:\d{2}:\d{2}[.,]\d{6}\d*[1-9]", raw):
+    if re.search(r"\d{2}:?\d{2}:?\d{2}[.,]\d{6}\d*[1-9]", raw):
         raise WorkflowError("Use at most microsecond precision for datetime boundaries.")
 
 
@@ -71,7 +84,7 @@ def _check_bounds(node: Any) -> None:
     # tomllib and datetime.fromisoformat silently discard sub-microsecond digits.
     if isinstance(node, (tomlkit.TOMLDocument, Table, InlineTable)):
         for name, value in cast(dict[str, Any], node).items():
-            if name in {"start", "end"}:
+            if name in {"start", "end", "as_of", "fetched_at", "valid_from", "valid_to"}:
                 if isinstance(value, DateTime):
                     check_timestamp(value.as_string())
                 elif isinstance(value, str):
