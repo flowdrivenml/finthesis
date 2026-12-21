@@ -12,6 +12,7 @@ import pytest
 
 from forge.cli.commands import initialization, rankings
 from forge.cli.main import main
+from forge.markets import initialization as market_init
 from forge.markets.models import MarketDataError, array, obj
 from forge.markets.progress import ProgressCallback
 from forge.markets.ranking import workflow
@@ -36,8 +37,8 @@ def ranking_ownership(monkeypatch: pytest.MonkeyPatch) -> None:
         yield cast(AsyncConnection[TupleRow], object())
 
     monkeypatch.setattr(rankings, "database_connection", connect)
-    monkeypatch.setattr(initialization, "database_connection", connect)
-    monkeypatch.setattr(initialization, "ranking_lock", lock)
+    monkeypatch.setattr(market_init, "database_connection", connect)
+    monkeypatch.setattr(market_init, "ranking_lock", lock)
     monkeypatch.setattr(rankings, "ranking_lock", lock)
 
 
@@ -104,8 +105,8 @@ def test_one_refresh_independent_policy_outcomes_and_safe_repeat(
         builds.append(name)
         return SNAPSHOT
 
-    async def show(c: AsyncConnection[TupleRow], snapshot: UUID) -> dict[str, object]:
-        return {"snapshot": {"created_at": datetime.now(UTC), "partial_universe": partial}}
+    async def header(c: AsyncConnection[TupleRow], snapshot: UUID) -> dict[str, object]:
+        return {"created_at": datetime.now(UTC), "partial_universe": partial}
 
     monkeypatch.setattr(initialization, "database_dsn", dsn)
     monkeypatch.setattr(rankings, "database_dsn", dsn)
@@ -117,12 +118,12 @@ def test_one_refresh_independent_policy_outcomes_and_safe_repeat(
             "normalization_readiness": {"eligible_archives": 0, "blocked_archives": 0},
         }
 
-    monkeypatch.setattr(initialization, "enrich_registry", enrich)
-    monkeypatch.setattr(initialization, "collect", collect)
+    monkeypatch.setattr(market_init, "enrich_registry", enrich)
+    monkeypatch.setattr(market_init, "collect", collect)
     monkeypatch.setattr(workflow, "collect", collect)
     monkeypatch.setattr(workflow, "database_connection", connection)
     monkeypatch.setattr(workflow, "build", build)
-    monkeypatch.setattr(workflow, "show", show)
+    monkeypatch.setattr(workflow, "snapshot_header", header)
     command = ["init"] if action == "init" else ["markets", "rank", "update"]
     for _ in range(2):
         assert main(["--project-root", str(workspace), "--json", *command, "--testing"]) == int(
@@ -288,15 +289,15 @@ def test_update_reports_independent_build_failures(
             raise MarketDataError("Controlled policy rejection; previous snapshot retained")
         return SNAPSHOT
 
-    async def show(c: AsyncConnection[TupleRow], snapshot: UUID) -> dict[str, object]:
-        return {"snapshot": {"created_at": datetime.now(UTC), "partial_universe": False}}
+    async def header(c: AsyncConnection[TupleRow], snapshot: UUID) -> dict[str, object]:
+        return {"created_at": datetime.now(UTC), "partial_universe": False}
 
     monkeypatch.setattr(rankings, "database_dsn", dsn)
     monkeypatch.setattr(workflow, "collect", collect)
     monkeypatch.setattr(workflow, "load_policy", policy)
     monkeypatch.setattr(workflow, "database_connection", connection)
     monkeypatch.setattr(workflow, "build", build)
-    monkeypatch.setattr(workflow, "show", show)
+    monkeypatch.setattr(workflow, "snapshot_header", header)
     assert main(
         ["--project-root", str(workspace), "--json", "markets", "rank", "update", "--testing"]
     ) == int(failed is not None)
@@ -452,3 +453,38 @@ def test_volume_validate_build_and_base_asset_filter(
                 and "ETH3" not in captured.out
             )
         assert captured.err == ""
+
+
+def test_targeted_initialization_reuses_certified_scopes(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from collections.abc import AsyncIterator
+
+    from forge.markets.models import Market
+    from forge.markets.providers.public import PublicProvider
+
+    requested: list[str] = []
+
+    async def pages(
+        self: PublicProvider, market: Market, *, metadata: bool
+    ) -> AsyncIterator[list[dict[str, object]]]:
+        assert metadata
+        requested.append(f"{self.exchange}.{market}")
+        yield []
+
+    monkeypatch.setattr(PublicProvider, "pages", pages)
+    command = [
+        "--project-root",
+        str(workspace),
+        "init",
+        "--testing",
+        "--exchange",
+        "bybit",
+        "--market",
+        "linear",
+    ]
+    assert main(command) == 0
+    assert "Market catalogue" in capsys.readouterr().err
+    assert main([*command, "--missing"]) == 0
+    assert "Cached" in capsys.readouterr().err
+    assert requested == ["bybit.linear"]

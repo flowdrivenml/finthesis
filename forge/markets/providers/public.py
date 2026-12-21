@@ -1,5 +1,6 @@
 """Async public metadata/tickers. Native denominations never become implicit USD."""
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -24,6 +25,34 @@ class PublicProvider:
     def __init__(self, exchange: Exchange, http: HttpClient) -> None:
         self.exchange: Exchange = exchange
         self.http = http
+        self.share_derivatives = False
+        self._okx_lock = asyncio.Lock()
+        self._okx_pages: dict[tuple[bool, str], list[object]] = {}
+
+    async def _okx(self, metadata: bool, inst_type: str) -> list[object]:
+        async def request() -> list[object]:
+            payload = obj(
+                await self.get(
+                    "https://www.okx.com/api/v5/"
+                    + ("public/instruments" if metadata else "market/tickers"),
+                    {"instType": inst_type},
+                )
+            )
+            if payload.get("code") != "0":
+                raise MarketDataError("OKX rejected public market collection.")
+            return array(payload.get("data"))
+
+        if not self.share_derivatives or inst_type == "SPOT":
+            return await request()
+        # A collection owns a provider. Linear and inverse consume the same
+        # product response once each and still validate their scopes independently.
+        key = (metadata, inst_type)
+        async with self._okx_lock:
+            if key in self._okx_pages:
+                return self._okx_pages.pop(key)
+            records = await request()
+            self._okx_pages[key] = records
+            return records
 
     async def get(self, url: str, params: dict[str, str] | None = None) -> object:
         try:
@@ -93,16 +122,7 @@ class PublicProvider:
                         "future": "FUTURES",
                     }[product]
                 }
-                payload = obj(
-                    await self.get(
-                        "https://www.okx.com/api/v5/"
-                        + ("public/instruments" if metadata else "market/tickers"),
-                        params,
-                    )
-                )
-                if payload.get("code") != "0":
-                    raise MarketDataError("OKX rejected public market collection.")
-                items = array(payload.get("data"))
+                items = await self._okx(metadata, params["instType"])
             elif e == "gateio":
                 prefix = (
                     "spot/"
