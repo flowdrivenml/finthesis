@@ -61,3 +61,75 @@
   gap: 6px;
   font-size: 13px;
 }
+
+.administration {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.administration > summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-weight: 600;
+}
+.administration .row {
+  align-items: end;
+}
+.administration label:not(.row) {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.administration :is(input, select, fieldset) {
+  min-width: 0;
+  max-width: 100%;
+}
+.administration label.row {
+  padding-block: 9px;
+  align-items: center;
+}
+.administration input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+.administration .table-wrap {
+  overflow: auto;
+}
+.selector-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .settings-table :is(table, tbody) {
+    display: block;
+  }
+  .settings-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+  }
+  .settings-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .settings-table tbody td {
+    border: none;
+    padding: 2px;
+    min-width: 0;
+  }
+  .settings-table tbody td:first-child.mono {
+    min-width: 0;
+    grid-column: 1 / -1;
+  }
+  .settings-table tbody td:last-child {
+    grid-area: 2/2/4/3;
+  }
+}
+.administration td.mono {
+  white-space: nowrap;
+}

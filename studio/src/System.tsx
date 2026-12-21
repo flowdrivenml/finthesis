@@ -10,6 +10,13 @@ import {
 import { api, post, type Workspace } from "./api";
 import type { components } from "./schema";
 import "./System.css";
+import {
+  DatabaseAdmin,
+  EngineAdmin,
+  StorageMaintenance,
+  PhysicalInspector,
+} from "./Administration";
+import { SwitchEnvironment } from "./SwitchEnvironment";
 
 type Setting = components["schemas"]["Setting"];
 type ArchivePage = components["schemas"]["ArchivePage"];
@@ -35,6 +42,10 @@ function Configuration({ context }: Workspace) {
   const [filter, search] = useState("");
   const [editing, edit] = useState<Setting>();
   const [input, type] = useState("");
+  const [acknowledged, acknowledge] = useState(false);
+  const [queued, queue] = useState<
+    { field: string; value: string | null; version: string }[]
+  >([]);
   const query = useQuery({
     queryKey: ["settings", context.registry, section],
     queryFn: ({ signal }) =>
@@ -46,17 +57,32 @@ function Configuration({ context }: Workspace) {
     ),
   );
   const proposal = useMutation({
-    mutationFn: (value: string | null) =>
+    mutationFn: ({
+      field,
+      version,
+      value,
+    }: {
+      field: string;
+      version: string;
+      value: string | null;
+    }) =>
       post<components["schemas"]["SettingReview"]>("/configuration/preview", {
         section,
-        field: editing?.field,
-        version: editing?.version,
+        field,
+        version,
         value,
+        additional: queued
+          .filter((item) => item.field !== field)
+          .map(({ field, value }) => ({ field, value })),
       }),
   });
   const save = useMutation({
     mutationFn: (id: string) =>
-      post<{ message: string }>("/configuration/confirm", { id }),
+      post<{ message: string }>("/configuration/confirm", {
+        id,
+        acknowledge: acknowledged,
+      }),
+    onSuccess: () => queue([]),
     onSettled: async () => {
       await client.invalidateQueries({ queryKey: ["settings"] });
       proposal.reset();
@@ -67,9 +93,16 @@ function Configuration({ context }: Workspace) {
   const review = proposal.data;
   function select(field?: Setting) {
     proposal.reset();
+    acknowledge(false);
     save.reset();
     edit(field);
-    type(field && field.value !== "Unset" ? field.value : "");
+    type(
+      field &&
+        field.value !== "Unset" &&
+        (!field.choices.length || field.choices.includes(field.value))
+        ? field.value
+        : "",
+    );
   }
   return (
     <>
@@ -78,7 +111,7 @@ function Configuration({ context }: Workspace) {
           (s) => (
             <button
               key={s}
-              disabled={locked || !!editing}
+              disabled={locked || !!editing || !!queued.length}
               aria-pressed={section === s}
               onClick={() => {
                 select();
@@ -93,8 +126,8 @@ function Configuration({ context }: Workspace) {
       </div>
       <p className="muted">
         {section === "application"
-          ? "Values reflect the selected file on disk. Restart Studio to use changes. Custom files, paths and editor commands are read-only."
-          : "Validated by the installed Engine. Pipeline overrides inherit omitted values from Normalize and Merge. Use ft tui for linked or integrity-sensitive settings."}
+          ? "Values reflect the selected file on disk. Restart Studio to use changes. Custom files and editor commands are read-only. To choose another data directory, launch Studio with FINTHESIS_DATA_ROOTS set to approved absolute directories separated by colons."
+          : "Validated by the installed Engine. Pipeline overrides inherit omitted values from Normalize and Merge. Stage linked edits together. Integrity-sensitive changes require acknowledgement."}
       </p>
       <div className="between">
         <input
@@ -116,10 +149,64 @@ function Configuration({ context }: Workspace) {
       {query.error && <p role="alert">{query.error.message}</p>}
       {save.error && <p role="alert">{save.error.message}</p>}
       {save.data && <p role="status">{save.data.message}</p>}
+      {!!queued.length && (
+        <section className="panel stack pad">
+          <div className="between">
+            <h2>Staged settings</h2>
+            <button
+              disabled={
+                !!editing ||
+                locked ||
+                queued[0].version !== query.data?.[0]?.version
+              }
+              onClick={() => {
+                const setting = query.data?.find(
+                  (s) => s.field === queued[0].field,
+                );
+                if (setting) {
+                  select(setting);
+                  proposal.mutate(queued[0]);
+                }
+              }}
+            >
+              Review staged changes
+            </button>
+            <button disabled={!!editing || locked} onClick={() => queue([])}>
+              Discard staged changes
+            </button>
+          </div>
+          {queued.map((item) => (
+            <div className="between" key={item.field}>
+              <code>
+                {item.field} → {item.value ?? "Reset"}
+              </code>
+              <button
+                disabled={!!editing || locked}
+                onClick={() =>
+                  queue(queued.filter((q) => q.field !== item.field))
+                }
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          {query.data && queued[0].version !== query.data[0]?.version && (
+            <p role="alert">
+              Settings changed on disk. Discard these edits and start again.
+            </p>
+          )}
+        </section>
+      )}
       {editing ? (
         <section className="panel stack pad system-review max-w-3xl items-start">
           <h2 className="mono">{editing.field}</h2>
           <p>{editing.purpose}</p>
+          {editing.field === "storage.data_root" && (
+            <p role="note">
+              Changing roots affects both registries after restart. Existing
+              data remains in its original location. No files are moved.
+            </p>
+          )}
           <p className="muted">
             Current · <code>{editing.value}</code> · {editing.source}
           </p>
@@ -128,11 +215,23 @@ function Configuration({ context }: Workspace) {
           </span>
           {review ? (
             <>
-              <p>Effective value</p>
-              <p className="mono">
-                {review.before} → <strong>{review.after}</strong> ·{" "}
-                {review.source}
-              </p>
+              <p>Effective settings</p>
+              {review.updates.map((item) => (
+                <p className="mono" key={item.field}>
+                  {item.field} · {item.before} → <strong>{item.after}</strong> ·{" "}
+                  {item.source}
+                </p>
+              ))}
+              {review.acknowledgement && (
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={acknowledged}
+                    onChange={(event) => acknowledge(event.target.checked)}
+                  />
+                  I accept the integrity risk of changing these Engine settings.
+                </label>
+              )}
               <p>
                 Changes apply to this checkout across registries.{" "}
                 {section === "application"
@@ -140,7 +239,7 @@ function Configuration({ context }: Workspace) {
                   : "Existing runs keep their original settings."}
               </p>
               <button
-                disabled={locked}
+                disabled={locked || (review.acknowledgement && !acknowledged)}
                 className="primary"
                 onClick={() => save.mutate(review.id)}
               >
@@ -175,14 +274,48 @@ function Configuration({ context }: Workspace) {
               <div className="row">
                 <button
                   disabled={locked || !input}
-                  onClick={() => proposal.mutate(input)}
+                  onClick={() => proposal.mutate({ ...editing, value: input })}
                 >
                   Review change
                 </button>
+                <button
+                  disabled={locked || !input || queued.length >= 63}
+                  onClick={() => {
+                    queue([
+                      ...queued,
+                      {
+                        field: editing.field,
+                        value: input,
+                        version: editing.version,
+                      },
+                    ]);
+                    select();
+                  }}
+                >
+                  Stage and continue
+                </button>
+                {editing.reset && (
+                  <button
+                    disabled={locked || queued.length >= 63}
+                    onClick={() => {
+                      queue([
+                        ...queued,
+                        {
+                          field: editing.field,
+                          value: null,
+                          version: editing.version,
+                        },
+                      ]);
+                      select();
+                    }}
+                  >
+                    Stage reset
+                  </button>
+                )}
                 {editing.reset && (
                   <button
                     disabled={locked}
-                    onClick={() => proposal.mutate(null)}
+                    onClick={() => proposal.mutate({ ...editing, value: null })}
                   >
                     Review reset
                   </button>
@@ -197,7 +330,7 @@ function Configuration({ context }: Workspace) {
         </section>
       ) : (
         rows && (
-          <section className="panel table-wrap">
+          <section className="panel table-wrap settings-table">
             <table>
               <thead>
                 <tr>
@@ -219,7 +352,16 @@ function Configuration({ context }: Workspace) {
                       {s.editable ? (
                         <button
                           aria-label={"Edit " + s.field}
-                          disabled={!!editing || query.isFetching || locked}
+                          disabled={
+                            !!editing ||
+                            query.isFetching ||
+                            locked ||
+                            queued.some(
+                              (item) =>
+                                item.field === s.field ||
+                                item.version !== s.version,
+                            )
+                          }
                           onClick={() => select(s)}
                         >
                           Edit
@@ -351,7 +493,10 @@ function Diagnostics({ context }: Workspace) {
       </div>
       {query.isPending && <p role="status">Checking dependencies…</p>}
       {query.error && <p role="alert">{query.error.message}</p>}
+      <DatabaseAdmin />
+      <SwitchEnvironment />
       {query.data && <EnvironmentReport checks={query.data} />}
+      <EngineAdmin />
       <p className="muted">
         Run <code>ft studio doctor --{context.environment}</code> locally for
         interpreter details. Rerun <code>./install.sh</code> from your checkout
@@ -361,27 +506,32 @@ function Diagnostics({ context }: Workspace) {
   );
 }
 
+const archiveChoices: Record<string, string[]> = {
+  market: ["spot", "linear", "inverse", "option", "equity"],
+  instrument_type: ["spot", "perpetual", "future", "option", "equity"],
+  scope_kind: ["instrument", "family", "base_coin"],
+  data_type: ["trades", "order_book_l2"],
+  feed: ["snapshot", "incremental", "unknown"],
+};
 function Storage({ context }: Workspace) {
   const client = useQueryClient();
   const [grouped, group] = useState(false);
   const [search, filter] = useState("");
   const [origin, source] = useState("");
   const [offset, move] = useState(0);
+  const [ids, pick] = useState<string[]>([]);
+  const [criteria, configure] = useState<Record<string, string>>({});
+  const filters = { ...criteria, ...(origin ? { origin } : {}) };
   const [active, select] = useState("");
   const [typed, type] = useState("");
   const query = useQuery({
-    queryKey: ["storage", context.registry, grouped, search, origin, offset],
-    queryFn: ({ signal }) =>
-      api<ArchivePage>(
-        "/storage?" +
-          new URLSearchParams({
-            grouped: String(grouped),
-            offset: String(offset),
-            search,
-            ...(origin ? { origin } : {}),
-          }),
-        signal,
-      ),
+    queryKey: ["storage", context.registry, grouped, search, filters, offset],
+    queryFn: () =>
+      post<ArchivePage>("/storage/search?grouped=" + grouped, {
+        ...filters,
+        search: search || null,
+        offset,
+      }),
   });
   const records = query.data;
   const row = records?.rows.find((r) => r.id === active);
@@ -487,6 +637,104 @@ function Storage({ context }: Workspace) {
           Refresh
         </button>
       </div>
+      <details className="panel pad administration">
+        <summary>
+          Archive selectors · {Object.keys(criteria).length} active
+        </summary>
+        <form
+          className="selector-grid mt-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            reset();
+            configure(
+              Object.fromEntries(
+                Array.from(new FormData(event.currentTarget).entries())
+                  .map(([k, v]) => [k, String(v).trim()])
+                  .filter((entry) => entry[1]),
+              ),
+            );
+          }}
+          onReset={() => {
+            reset();
+            configure({});
+          }}
+        >
+          {[
+            "exchange",
+            "instrument",
+            "market",
+            "instrument_type",
+            "scope_kind",
+            "match",
+            "base_asset",
+            "quote_asset",
+            "data_type",
+            "feed",
+            "status",
+            "raw_source_key",
+            "start",
+            "end",
+          ].map((name) => (
+            <label key={name}>
+              {name[0].toUpperCase() + name.slice(1).replaceAll("_", " ")}
+              {archiveChoices[name] ? (
+                <select name={name}>
+                  <option value="">All</option>
+                  {archiveChoices[name].map((value) => (
+                    <option key={value}>{value}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  name={name}
+                  maxLength={180}
+                  placeholder={
+                    name === "start" || name === "end"
+                      ? "ISO 8601 with timezone"
+                      : undefined
+                  }
+                />
+              )}
+            </label>
+          ))}
+          <button>Apply selectors</button>
+          <button type="reset">Clear selectors</button>
+        </form>
+      </details>
+      {!grouped && (
+        <div className="row">
+          <span>{ids.length} / 200 selected across pages</span>
+          <button
+            disabled={
+              !records?.rows.length ||
+              ids.length +
+                records.rows.filter((row) => !ids.includes(row.id)).length >
+                200
+            }
+            onClick={() =>
+              pick(
+                [
+                  ...new Set([
+                    ...ids,
+                    ...(records?.rows.map((r) => r.id) ?? []),
+                  ]),
+                ].slice(0, 200),
+              )
+            }
+          >
+            Select page
+          </button>
+          <button disabled={!ids.length} onClick={() => pick([])}>
+            Clear selection
+          </button>
+        </div>
+      )}
+      <PhysicalInspector />
+      <StorageMaintenance
+        testing={context.environment === "testing"}
+        ids={ids}
+        filters={filters}
+      />
       {query.isPending && <p role="status">Reading registered archives…</p>}
       {query.error && <p role="alert">{query.error.message}</p>}
       {records && (
@@ -524,6 +772,14 @@ function Storage({ context }: Workspace) {
             Last verification ·{" "}
             {row.last_verified_at ?? "No timestamp recorded"}
           </p>
+          <dl className="doctor-list">
+            {Object.entries(row).map(([field, text]) => (
+              <div key={field}>
+                <dt>{field.replaceAll("_", " ")}</dt>
+                <dd className="mono">{text}</dd>
+              </div>
+            ))}
+          </dl>
           <div className="row">
             <button disabled={locked} onClick={() => propose("verify")}>
               <CheckCircle />
@@ -606,6 +862,21 @@ function Storage({ context }: Workspace) {
                 {records.rows.map((r, i) => (
                   <tr key={r.id ?? i}>
                     <td>
+                      {!grouped && (
+                        <input
+                          type="checkbox"
+                          aria-label={"Select archive " + r.id}
+                          checked={ids.includes(r.id)}
+                          disabled={!ids.includes(r.id) && ids.length >= 200}
+                          onChange={(event) =>
+                            pick(
+                              event.target.checked
+                                ? [...ids, r.id]
+                                : ids.filter((id) => id !== r.id),
+                            )
+                          }
+                        />
+                      )}
                       {grouped ? (
                         r.local_file_count
                       ) : (
@@ -643,7 +914,18 @@ function Storage({ context }: Workspace) {
                       <br />
                       {r.end_at ?? r.latest_end_exclusive ?? "Unknown"}
                     </td>
-                    <td>{grouped ? (r.gap_count ?? "Unknown") : r.status}</td>
+                    <td>
+                      {grouped && r.gaps ? (
+                        <details>
+                          <summary>{r.gap_count} gaps</summary>
+                          {r.gaps}
+                        </details>
+                      ) : grouped ? (
+                        (r.gap_count ?? "Unknown")
+                      ) : (
+                        r.status
+                      )}
+                    </td>
                     <td
                       className="text-right mono"
                       title={r.bytes_written ?? r.recorded_bytes}

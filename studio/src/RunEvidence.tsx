@@ -402,3 +402,43 @@ export function RunPage({ run, navigate }: { run: string } & Nav) {
     </>
   );
 }
+
+export function RetainedEvidence({ run }: { run: string }) {
+  const [view, change] = useState("report");
+  const record = useQuery({
+    queryKey: ["retained", run, view],
+    queryFn: ({ signal }) =>
+      api<Report | Logs | { settings: object }>(
+        "/admin/retained?run=" + encodeURIComponent(run) + "&view=" + view,
+        signal,
+      ),
+    retry: false,
+  });
+  const data = record.data;
+  return (
+    <div className="stack">
+      <div className="row">
+        {["report", "logs", "settings"].map((name) => (
+          <button
+            key={name}
+            onClick={() => change(name)}
+            aria-pressed={name === view}
+          >
+            {name === "settings" ? "Pipeline snapshots" : title(name)}
+          </button>
+        ))}
+      </div>
+      <ErrorNotice error={record.error} />
+      {data &&
+        ("settings" in data ? (
+          <pre className="overflow-auto">
+            {JSON.stringify(data.settings, null, 2)}
+          </pre>
+        ) : "streams" in data ? (
+          <LogView logs={data} />
+        ) : (
+          <ReportView report={data} />
+        ))}
+    </div>
+  );
+}
