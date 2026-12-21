@@ -22,6 +22,7 @@ from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import (
     datasets,
+    environments,
     history,
     imports,
     lab,
@@ -30,6 +31,7 @@ from forge.studio import (
     profile_routes,
     research,
     system,
+    templates,
 )
 from forge.studio.session import Session
 
@@ -139,7 +141,16 @@ def create_app(
                     ):
                         return problem(403, "Return to Studio and submit the review again.")
                     size = headers.get("content-length", "")
-                    limit = 8 * 1024**2 if path == API + "/research/replay" else 1024**2
+                    limit = (
+                        8 * 1024**2
+                        if path
+                        in {
+                            API + "/research/replay",
+                            API + "/templates/review",
+                            API + "/templates/publish",
+                        }
+                        else 1024**2
+                    )
                     if not size.isdecimal() or len(size) > 7 or int(size) > limit:
                         return problem(
                             413, f"Request exceeds the {limit // 1024**2} MiB Studio limit."
@@ -211,6 +222,8 @@ def create_app(
     app.include_router(operations.router(context), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
+    app.include_router(environments.router(context), prefix=API)
+    app.include_router(templates.router(context), prefix=API)
     app.include_router(lab.router(context), prefix=API)
     app.include_router(marimo_server.router(context), prefix=API)
     app.include_router(system.router(context), prefix=API)

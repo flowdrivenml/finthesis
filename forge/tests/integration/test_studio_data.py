@@ -128,6 +128,12 @@ async def test_review_and_confirm_once(
         assert sorted(r.status_code for r in pair) == [200, 409]
         opened = next(r.json() for r in pair if r.status_code == 200)
         assert opened == preview and opened["notebook"] == "notebooks/flow.ipynb"
+        inspected = (
+            (await client.get(f"/projects/{project['id']}/notebook?file=flow.ipynb"))
+            .raise_for_status()
+            .json()
+        )
+        assert inspected["project_bound"] and opened["inputs"][0] in inspected["inputs"][0]
         before = notebook.read_bytes()
         assert str(root).encode() not in before
         assert (await client.post(endpoint + "confirm", json=review)).status_code == 409
@@ -227,7 +233,7 @@ async def test_marimo_gallery(
         detail = (await client.get("/datasets/" + row["key"])).raise_for_status().json()
         streams = [s["key"] for s in detail["streams"]]
         templates = (await client.get(base + "/templates")).raise_for_status().json()
-        assert len(templates) == 9
+        assert len(templates) == 12
         endpoint = "/research/selections/"
         files = [directory / "notes.py"]
         for item in templates:
@@ -272,7 +278,7 @@ async def test_marimo_gallery(
             app = runpy.run_path(str(path))["app"]
             _, definitions = await asyncio.to_thread(app.run)
             assert definitions["research_project"].project.id == project["id"]
-            if path.stem in {"blank", "notes", "studies"}:
+            if path.stem in {"blank", "notes", "studies", "pipeline"}:
                 continue
             assert len(definitions["research_inputs"]) == 2
             assert sorted(definitions["sample"]["timestamp"].to_list()) == [
@@ -368,3 +374,66 @@ async def test_shared_primary_file_anchor(client: httpx.AsyncClient, tmp_path: P
         # Metadata is still addressable even when the physical fixture is absent.
         assert detail["row"] == final and detail["reason"]
         assert (await client.get("/datasets/" + final["key"] + "x")).status_code == 409
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("editor", "extension"), [("marimo", ".py"), ("jupyter", ".ipynb")])
+async def test_manage_files(
+    client: httpx.AsyncClient, tmp_path: Path, editor: str, extension: str
+) -> None:
+    from forge.lab import editors, projects
+    from forge.shared.errors import FinThesisError
+
+    async with client:
+        root = tmp_path / "alternate checkout"
+        paths = build_context(project_root=root, testing=True).paths
+        a, b = [
+            (await client.post("/projects", json={"name": name, "description": "Research notes"}))
+            .raise_for_status()
+            .json()
+            for name in ("first", "other")
+        ]
+        assert a["description"] == "Research notes" and a["environment"] == "standard"
+        base = f"/projects/{a['id']}/notebook"
+        await client.post(base + "s", json={"name": "one", "editor": editor})
+        file = "one" + extension
+        source = root / "research/first/notebooks" / file
+        original = source.read_bytes()
+        inspected = (await client.get(base, params={"file": file})).raise_for_status().json()
+
+        def body(name: str, action: str) -> dict[str, str]:
+            return {"action": action, "file": name + extension, "version": inspected["version"]}
+
+        (
+            await client.post(base, json=body("one", "duplicate") | {"name": "copy"})
+        ).raise_for_status()
+        assert source.read_bytes() == original
+        copy = source.with_name("copy" + extension)
+        assert copy.read_bytes() == original
+        with (
+            editors.session_lease(
+                projects.resolve(paths, a["id"]), file if editor == "marimo" else None
+            ),
+            pytest.raises(FinThesisError, match="in use"),
+        ):
+            await client.post(base, json=body("one", "rename") | {"name": "next"})
+        (await client.post(base, json=body("one", "rename") | {"name": "next"})).raise_for_status()
+        assert not source.exists()
+        moved = body("next", "move") | {"target": b["id"], "name": "moved"}
+        if inspected["project_bound"]:
+            with pytest.raises(FinThesisError, match="pins"):
+                await client.post(base, json=moved)
+        else:
+            (await client.post(base, json=moved)).raise_for_status()
+            assert (
+                root / "research/other/notebooks" / ("moved" + extension)
+            ).read_bytes() == original
+        with pytest.raises(FinThesisError, match="Confirm"):
+            await client.post(base, json=body("copy", "delete"))
+        deletion = body("copy", "delete") | {"confirm": copy.name}
+        copy.write_bytes(original + b"\n")
+        with pytest.raises(FinThesisError, match="changed"):
+            await client.post(base, json=deletion)
+        copy.write_bytes(original)
+        (await client.post(base, json=deletion)).raise_for_status()
+        assert not copy.exists()

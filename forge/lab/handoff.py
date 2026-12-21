@@ -357,6 +357,20 @@ def _render(
     )
 
 
+def render_preview(
+    paths: ProjectPaths,
+    project_id: str,
+    name: str,
+    reference: str,
+    params: dict[str, object],
+    checked: Checked,
+    *,
+    editor: Editor,
+) -> templates.Preview:
+    """Preview using restored membership already verified by validate."""
+    return _render(paths, project_id, name, reference, params, checked, None, editor=editor)
+
+
 async def preview(
     paths: ProjectPaths,
     project_id: str,
@@ -369,7 +383,7 @@ async def preview(
 ) -> templates.Preview:
     checked = await validate(paths, groups)
     return await disk(
-        _render, paths, project_id, name, reference, params, checked, None, editor=editor
+        render_preview, paths, project_id, name, reference, params, checked, editor=editor
     )
 
 
@@ -404,3 +418,17 @@ async def reopen(payload: str) -> tuple[Research, tuple[tuple[ResearchRows, ...]
         raise ValueError("Open this notebook in its original research project.")
     project = await disk(Research.open, str(reviewed.project))
     return project, await _read(project.paths, reviewed.selection)
+
+
+def describe_inputs(payload: str) -> tuple[str, ...]:
+    """Summarize declared bindings without opening data or evaluating notebook code."""
+    reviewed = _NotebookInputs.model_validate_json(payload)
+    result: list[str] = []
+    for group in reviewed.selection.groups:
+        member = group.members[0]
+        request = member.request
+        result.append(
+            f"{group.label} · {member.source.environment} · {member.source.registry} · "
+            f"{request.time_field} [{request.start}, {request.end})"
+        )
+    return tuple(result)

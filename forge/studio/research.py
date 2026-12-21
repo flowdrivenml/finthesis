@@ -1,5 +1,6 @@
 """Research project inventory and exclusive reviewed notebook creation."""
 
+import hashlib
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -7,8 +8,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.historical.archives.storage.files import disk
-from forge.lab import editors, handoff, projects
+from forge.lab import editors, environments, handoff, notebooks, projects
 from forge.lab.editors import Editor
+from forge.lab.environments.selection import associations
 from forge.lab.projects import bundles, templates
 from forge.shared import templates as contracts
 from forge.shared.errors import FinThesisError
@@ -23,6 +25,11 @@ type Name = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$")]
 class NewProject(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: Name
+
+
+class ProjectCreation(NewProject):
+    description: str = Field(default="", max_length=500)
+    environment: str = Field(default="standard", max_length=36)
 
 
 class ImportTemplate(NewProject):
@@ -51,6 +58,20 @@ class Project(BaseModel):
     id: str
     name: str
     notebooks: list[str]
+    description: str
+    environment: str
+    overrides: dict[str, str]
+    modified: dict[str, int]
+
+
+class NotebookChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    file: str = Field(min_length=1, max_length=256)
+    version: str = Field(pattern=r"^[a-f0-9]{64}$")
+    action: notebooks.Action
+    name: Name | None = None
+    target: UUID | None = None
+    confirm: str = Field(default="", max_length=256)
 
 
 class Template(BaseModel):
@@ -60,6 +81,7 @@ class Template(BaseModel):
 
 
 class Notebook(NewProject):
+    python_environment: str = Field(default="", max_length=36)
     editor: Editor = "marimo"
     template: str | None = Field(default=None, min_length=1, max_length=256)
     parameters: dict[str, contracts.Scalar] = Field(
@@ -88,6 +110,7 @@ class Review(BaseModel):
     parameters: dict[str, contracts.Scalar]
     inputs: list[str]
     dependencies: list[str]
+    python_environment: str
     kernel: str
     environment: str
     registry: str
@@ -97,14 +120,23 @@ class Review(BaseModel):
 
 
 def _project(item: projects.Project) -> Project:
+    assignments = associations(item)
+    files = editors.notebooks(item)
+    meta = projects.configuration(item)["project"]
     return Project(
+        description=str(meta.get("description", ""))[:500],
+        environment=assignments.environment,
+        overrides=assignments.notebooks,
+        modified={
+            name: int((item.directory / "notebooks" / name).lstat().st_mtime) for name in files
+        },
         id=item.id,
         name=item.name,
-        notebooks=["notebooks/" + name for name in editors.notebooks(item)],
+        notebooks=["notebooks/" + name for name in files],
     )
 
 
-def _requirements(value: contracts.Dependencies) -> list[str]:
+def requirements(value: contracts.Dependencies) -> list[str]:
     return [
         f"{label} · {item}"
         for label, items in (
@@ -117,7 +149,7 @@ def _requirements(value: contracts.Dependencies) -> list[str]:
     ]
 
 
-def _supported(item: contracts.Template) -> bool:
+def supported_template(item: contracts.Template) -> bool:
     for key, spec in item.descriptor.parameters.items():
         if sensitive_field(key) or any(
             type(n) is int and abs(n) >= 2**53
@@ -134,10 +166,10 @@ def _catalogue(
         Template(
             reference=t.reference,
             parameters=t.descriptor.parameters,
-            dependencies=_requirements(t.descriptor.dependencies),
+            dependencies=requirements(t.descriptor.dependencies),
         )
         for t in templates.inventory(context.paths, project, editor=editor)
-        if _supported(t)
+        if supported_template(t)
     ]
 
 
@@ -145,7 +177,7 @@ def _parameters(available: list[templates.Notebook], request: Notebook) -> dict[
     if not request.template and not request.parameters:
         return {}
     template = contracts.resolve(available, request.template or "exploration")
-    if not _supported(template):
+    if not supported_template(template):
         raise HTTPException(
             422, "Credential or unsafe integer parameters are unavailable in Studio."
         )
@@ -169,21 +201,31 @@ async def _review(ctx: ApplicationContext, request: Proposal) -> Review:
     available = await disk(templates.inventory, ctx.paths, project, editor=request.editor)
     params = _parameters(available, request)
     args = (ctx.paths, project_id, request.name, request.template or "exploration", params)
+    environment = request.python_environment or environments.selected(project)
+    environments.interpreter(ctx.paths, environment)
+    checked = await handoff.validate(ctx.paths, groups)
+    plan = await disk(handoff.render_preview, *args, checked, editor=request.editor)
+    digest = hashlib.sha256(
+        f"{plan.preview}:{environment}:{request.python_environment}".encode()
+    ).hexdigest()
     if isinstance(request, Confirmation):
-        checked = await handoff.validate(ctx.paths, groups)
-        plan = await disk(handoff.publish, *args, checked, request.digest, editor=request.editor)
-    else:
-        plan = await handoff.preview(*args, groups, editor=request.editor)
+        if request.digest != digest:
+            raise ValueError("The reviewed notebook or environment changed.")
+        with environments.lease(ctx.paths, environment):
+            plan = await disk(handoff.publish, *args, checked, plan.preview, editor=request.editor)
+            if request.python_environment:
+                environments.assign(ctx.paths, project, environment, plan.notebook.name)
     member = groups[0].members[0]
     return Review(
-        digest=plan.preview,
+        digest=digest,
+        python_environment=environments.name(ctx.paths, environment),
         project=project.id,
         notebook=plan.notebook.relative_to(project.directory).as_posix(),
         destination=plan.notebook.relative_to(ctx.paths.root).as_posix(),
         template=plan.reference,
         parameters=plan.parameters,
         inputs=[group.label for group in groups],
-        dependencies=_requirements(contracts.Dependencies.model_validate(plan.dependencies)),
+        dependencies=requirements(contracts.Dependencies.model_validate(plan.dependencies)),
         editor=request.editor,
         kernel="FinThesis Research" if request.editor == "jupyter" else "marimo",
         environment=member.source.environment,
@@ -204,10 +246,16 @@ def router(context: ApplicationContext) -> APIRouter:
         ]
 
     @api.post("/projects")
-    def create(body: NewProject) -> Project:
+    def create(body: ProjectCreation) -> Project:
         try:
             with WorkspaceOwnership(context.paths):
-                return _project(projects.initialize(context.paths, body.name))
+                with environments.lease(context.paths, body.environment):
+                    project = projects.initialize(
+                        context.paths, body.name, description=body.description
+                    )
+                    if body.environment != environments.STANDARD:
+                        environments.assign(context.paths, project, body.environment)
+                    return _project(project)
         except (FinThesisError, OSError) as exc:
             raise HTTPException(
                 409,
@@ -224,14 +272,18 @@ def router(context: ApplicationContext) -> APIRouter:
             with WorkspaceOwnership(context.paths):
                 project = projects.resolve(context.paths, str(project_id))
                 available = templates.inventory(context.paths, project, editor=body.editor)
-                path = editors.notebook(
-                    context.paths,
-                    project.id,
-                    body.name,
-                    body.editor,
-                    body.template,
-                    parameters=_parameters(available, body),
-                )
+                environment = body.python_environment or environments.selected(project)
+                with environments.lease(context.paths, environment):
+                    path = editors.notebook(
+                        context.paths,
+                        project.id,
+                        body.name,
+                        body.editor,
+                        body.template,
+                        parameters=_parameters(available, body),
+                    )
+                    if body.python_environment:
+                        environments.assign(context.paths, project, environment, path.name)
                 return {
                     "notebook": path.relative_to(project.directory).as_posix(),
                     "editor": body.editor,
@@ -241,6 +293,27 @@ def router(context: ApplicationContext) -> APIRouter:
                 409,
                 "Check the project, notebook name and template. Existing notebooks cannot be overwritten.",
             ) from exc
+
+    @api.get("/projects/{project_id}/notebook")
+    def inspect(project_id: UUID, file: str) -> notebooks.Inspection:
+        project = projects.resolve(context.paths, str(project_id))
+        return notebooks.inspect(project, file)
+
+    @api.post("/projects/{project_id}/notebook")
+    def edit(project_id: UUID, body: NotebookChange) -> str | None:
+        with WorkspaceOwnership(context.paths):
+            project = projects.resolve(context.paths, str(project_id))
+            target = projects.resolve(context.paths, str(body.target)) if body.target else None
+            return notebooks.change(
+                context.paths,
+                project,
+                body.file,
+                body.version,
+                body.action,
+                name=body.name or "",
+                target=target,
+                confirm=body.confirm,
+            )
 
     @api.post("/projects/{project_id}/templates")
     def save_template(project_id: UUID, body: ImportTemplate) -> dict[str, str]:
@@ -271,10 +344,10 @@ def router(context: ApplicationContext) -> APIRouter:
             Template(
                 reference=item.reference,
                 parameters=item.descriptor.parameters,
-                dependencies=_requirements(item.descriptor.dependencies),
+                dependencies=requirements(item.descriptor.dependencies),
             )
             for item in bundles.inventory(context.paths)
-            if _supported(item)
+            if supported_template(item)
         ]
 
     @api.post("/research/bundles")
@@ -282,7 +355,7 @@ def router(context: ApplicationContext) -> APIRouter:
         try:
             with WorkspaceOwnership(context.paths):
                 item = contracts.resolve(bundles.inventory(context.paths), body.reference)
-                if not _supported(item) or any(
+                if not supported_template(item) or any(
                     type(n) is int and abs(n) >= 2**53 for n in body.parameters.values()
                 ):
                     raise HTTPException(422, "Use browser-safe template parameters.")
