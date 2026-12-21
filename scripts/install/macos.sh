@@ -38,6 +38,5 @@ native_dependencies() {
     have pkg-config || packages+=(pkgconf)
     have git || packages+=(git)
     have curl || packages+=(curl)
-    if [[ $mode == dev ]] && ! have node; then packages+=(node); fi
     if [[ -n ${packages[*]-} ]]; then brew install "${packages[@]}"; fi
 }

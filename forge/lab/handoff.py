@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -371,5 +372,14 @@ def publish(
 async def reopen(payload: str) -> tuple[Research, tuple[tuple[ResearchRows, ...], ...]]:
     """Run explicitly in the generated Python cell, from the project checkout."""
     reviewed = _NotebookInputs.model_validate_json(payload)
+    expected = os.environ.get("FINTHESIS_RESEARCH_REGISTRY")
+    if expected and any(
+        f"{member.source.environment}:{member.source.registry}" != expected
+        for group in reviewed.selection.groups
+        for member in group.members
+    ):
+        raise ValueError("Open this notebook in the reviewed registry and environment.")
+    if os.environ.get("FINTHESIS_RESEARCH_PROJECT", str(reviewed.project)) != str(reviewed.project):
+        raise ValueError("Open this notebook in its original research project.")
     project = await disk(Research.open, str(reviewed.project))
     return project, await _read(project.paths, reviewed.selection)
