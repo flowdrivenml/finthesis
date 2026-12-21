@@ -5,13 +5,13 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any
 
+from forge.datasets import fixtures as dataset_fixtures
 from forge.datasets.registration import merged_file_memberships, register_files
 from forge.historical.archives.storage.files import disk
 from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import database_connection, database_dsn
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
-from forge.studio import dataset_fixtures
 
 NAMESPACE = "finthesis:synthetic:inspection:v1"
 
