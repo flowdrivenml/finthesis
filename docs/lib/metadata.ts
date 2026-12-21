@@ -6,7 +6,6 @@ export function sharing(
   title: string,
   description: string,
   slug = "",
-  archived = false,
 ): Metadata {
   const url = site + (slug ? slug + "/" : "");
   const image = site + "assets/branding/share.png";
@@ -15,7 +14,6 @@ export function sharing(
     title: { absolute: label },
     description,
     alternates: { canonical: url },
-    robots: archived ? { index: false } : undefined,
     openGraph: {
       type: "website",
       siteName: "FinThesis",

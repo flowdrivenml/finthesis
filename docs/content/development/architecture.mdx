@@ -17,33 +17,34 @@ Forge requests archive listings and downloads over HTTP, stores managed copies, 
 
 The historical pipeline runs Acquisition, Normalization, and Merge with an optional Conversion stage. Normalize consumes pinned raw copies. Merge consumes registered normalized files. Conversion uses the exact registered merge with optional reference publications. The parent pipeline retains its plan and attempts and resumes from that evidence. [Pipeline guide](../workflows/pipeline.md) · [Prepared contracts](../reference/data-formats/prepared.md)
 
-The historical Engine is also called Lab. Its public Rust imports and Cargo feature retain the name `historical`. Canonical financial definitions remain in `engine/src/shared/`. See the [archived verification notes](archive-testing.md) for historical execution experiments.
+The historical Engine is also called Lab. Its public Rust imports and Cargo feature retain the name `historical`. Canonical financial definitions remain in `engine/src/shared/`.
 
 <Callout type="compatibility" title="Registry and file access">
   The Python reader can open a committed directory without a registry.
   To inspect registration or recover a run, select the SQLite registry that recorded the operation.
 </Callout>
 
-## Stage window boundary
+## Inspect a request before execution
 
-<Diagram name="windows" />
+Check the installed Bybit example before investigating provider or Engine issues. Validation resolves the local recipe and checks its structure. The excerpt shows the three top-level status fields from a successful validation.
 
-`PipelineRun` retains the run context and uses the existing services to prepare
-and claim work. The StageWindows coordinator in `historical/pipelines/terminal.py`
-opens one isolated Ghostty instance. The private `stage_worker` module validates
-the retained run and attempt, registry identity, and the prepared submission.
-The parent shares its workspace lock file descriptions over a private Unix
-socket. A bounded readiness and authorization exchange gates actual execution.
+<CodeTabs labels={["Preview", "JSON excerpt"]}>
 
-Acquisition writes the pipeline checkpoint from the worker and registers its child
-under the existing parent run context. For Engine stages, the parent keeps the
-stage checkpoint and opens the window at the existing supervision boundary,
-after work reuse and recovery checks. The worker supervises the pinned command
-and retains a structured outcome. The parent verifies and records the result
-through the normal service, then releases the window. Socket closure signals
-cancellation. A lost outcome leaves the existing evidence available for
-reconciliation.
+```bash
+ft --json pipeline validate bybit_quickstart
+```
 
+```json
+{
+  "schema_version": 1,
+  "kind": "historical_pipeline_validation",
+  "state": "valid"
+}
+```
+
+</CodeTabs>
+
+Compare the full response’s `source` and `recipe` with the intended inputs. A valid recipe can still lack registered evidence or available archives. Inspect the [plan](../reference/cli/pipeline.md#ft-pipeline-plan) in the intended environment before running it.
 
 ## Identity and evidence
 

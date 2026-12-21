@@ -56,7 +56,7 @@ Start data templates from **Use in Research**. A standalone notebook without rev
 
 ## Keep the session local
 
-The managed editor listens on loopback with authentication. Opening the editor leaves cells idle. Use the private redirect printed by Studio if automatic opening fails. Save before stopping the session. Reopen through **Notebooks** to edit the same file. Run the setup again to restore its Python state.
+The managed editor listens on loopback with authentication. Opening the editor leaves cells idle. If the browser blocks the new tab, follow the return link for the running notebook in Studio. Save before stopping the session. Reopen through **Notebooks** to edit the same file. Run the setup again to restore its Python state.
 
 The managed defaults enable autosave after 2.5 seconds, Python completion and signature hints. When the checkout is under a temporary location such as `/tmp` on Linux or `/var/folders` on macOS, marimo can require **Save As**. Choose a durable location and verify the saved file before closing. Use Ruff diagnostics and formatting when reviewing changes. Inspect the dependency graph and variables before rerunning a cell. FinThesis keeps managed preferences separate from your personal marimo configuration and disables external AI assistance by default.
 
@@ -71,7 +71,7 @@ ft research open liquidity --editor jupyter
 
 Opening `comparison.ipynb` selects JupyterLab. Choose **FinThesis Research** to use the installed kernel. For a new Studio handoff, select the editor before choosing a template. Changing editors changes the available templates.
 
-For a managed launch without opening a browser, use `ft research open liquidity --notebook analysis.py --no-browser` and open the private file locally. Add `--testing` for a notebook that references testing data. An explicit editor must match the notebook’s extension. Save your changes before stopping the session with Ctrl+C.
+For a managed launch without opening a browser, use `ft research open liquidity --notebook analysis.py --no-browser` and open the one-use link on this computer within two minutes. Add `--testing` for a notebook that references testing data. An explicit editor must match the notebook’s extension. Save your changes before stopping the session with Ctrl+C.
 
 ## Convert a copy
 
@@ -86,4 +86,4 @@ Both filenames are relative to the project’s `notebooks/` directory. Conversio
 
 Before running the copy, review IPython magics, execution order, duplicate global definitions, widgets and setup. [Moving from Jupyter](https://docs.marimo.io/guides/coming_from/jupyter/) explains the differences in execution order.
 
-If the editor fails, [check the installation and session status](../workflows/studio.md#diagnose-and-repair). Never include sign-in files, authentication links or private notebook contents in diagnostics.
+If the editor fails, [check the installation and session status](../workflows/studio.md#diagnose-and-repair). Never include authentication links, cookies or private notebook contents in diagnostics.

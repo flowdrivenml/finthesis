@@ -30,33 +30,28 @@ ft pipeline plan [-h] [--testing | --production] NAME
 ### `ft pipeline run`
 
 ```text
-ft pipeline run [-h] [--testing | --production] [--tui]
-                [--stage-terminal {auto,window,inline}]
+ft pipeline run [-h] [--testing | --production]
                 [--stop-after {normalize.prepare}]
-                                NAME
+                NAME
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `NAME` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
-| `--tui` | Show the parent pipeline dashboard. Default off in inline mode. |
-| `--stage-terminal` | `auto` (default), `window`, or `inline`. See modes below. |
 | `--stop-after` | Optional. Accepted `normalize.prepare`. |
 
 ### `ft pipeline resume`
 
 ```text
-ft pipeline resume [-h] [--testing | --production] [--tui]
-                   [--stage-terminal {auto,window,inline}] RUN_ID
+ft pipeline resume [-h] [--testing | --production]
+                   RUN_ID
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `RUN_ID` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
-| `--tui` | Show the parent pipeline dashboard. Default off in inline mode. |
-| `--stage-terminal` | `auto` (default), `window`, or `inline`. See modes below. |
 
 ### `ft pipeline status`
 
@@ -68,23 +63,13 @@ ft pipeline status [-h] RUN_ID
 | --- | --- |
 | `RUN_ID` | Required. |
 
-## Stage terminal modes
-
-| Mode | Behavior |
-| --- | --- |
-| `auto` | Use Linux Ghostty when the parent is interactive and the desktop is reachable. A startup failure reports the reason and allows inline fallback before execution is authorized. JSON and noninteractive calls use inline mode. |
-| `window` | Require supported Linux Ghostty. A startup failure returns an error. Explicit window mode can be paired with global `--json` to keep parent stdout machine-readable. |
-| `inline` | Keep execution in the parent terminal. Applies to headless use and macOS. |
-
-The option applies to `run` and `resume`. It affects presentation and process supervision. The resolved processing request and work-equivalence key are independent of the terminal. The parent dashboard and any managed Engine monitor use separate terminals in window mode.
-
 ## Results and effects
 
 - `validate` resolves the managed recipe and returns `schema_version: 1`, `kind: "historical_pipeline_validation"`, `state: "valid"`, the source path and normalized recipe.
 - `plan` reads registered evidence and reports deferred work. It starts no provider requests and writes no processing artifacts or registry rows. JSON contains `schema_version: 1`, `kind: "historical_pipeline_plan"`, `state`, `source`, `recipe`, `environment`, `inventory`, `stages` and `blockers`.
 - `run` creates a retained run, can download data, executes processing children, and records verified outputs. Normalization and Merge register publications. Conversion indexes verified output. `--stop-after normalize.prepare` retains a validated batch before normalization execution. `resume` verifies the original run context and pins before moving to the next eligible step.
 - `status` reads the retained report and returns zero when it can read it, even for an interrupted or failed run. Inspect the report's state. `run` and `resume` return 1 for `failed`, 2 for `blocked`, 130 for `interrupted`, and 0 for successful or deliberately stopped runs.
-- `--tui` and global `--json` are mutually exclusive. The dashboard needs interactive input and stderr. Redirected terminal output uses a plain summary. Global JSON returns the report object.
+- Global JSON returns the report object.
 
 For the persisted run, stage, phase and receipt relationships, see [Forge preparation and run evidence](../data-formats/prepared-forge.md).
 
@@ -108,9 +93,9 @@ ft pipeline new example
 ft pipeline list --order desc
 ft pipeline validate example.toml
 ft pipeline plan example --testing
-ft pipeline run example --testing --stage-terminal inline
+ft pipeline run example --testing
 ft pipeline status RUN_ID
-ft pipeline resume RUN_ID --testing --stage-terminal inline
+ft pipeline resume RUN_ID --testing
 ```
 
 Local validation success returns zero and confirms the declared structure,

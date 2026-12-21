@@ -47,7 +47,7 @@ primary_file = market.open(input("Primary Parquet path: ").strip())
 publication = market.open(input("Directory containing manifest.json: ").strip())
 ```
 
-The TUI publication inspection shows the manifest location. Use the parent directory for the complete publication. To read one logical market sequence within it, [select a stream](streams.md).
+Match the manifest path with the publication you intend to inspect. Use the parent directory for the complete publication. To read one logical market sequence within it, [select a stream](streams.md).
 
 ## Browse a registry
 

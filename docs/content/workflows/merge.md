@@ -85,11 +85,7 @@ In `ft merge edit first_merge`, add or replace `publication_ids = [101]` **insid
 ft merge run first_merge --testing
 ```
 
-Run by recipe name to prepare, validate, execute, verify, and register in one command. For the same workflow with the Rust progress monitor, use an interactive terminal:
-
-```bash
-ft merge run first_merge --testing --tui
-```
+Run by recipe name to prepare, validate, execute, verify, and register in one command.
 
 ### Submit a prepared job separately
 

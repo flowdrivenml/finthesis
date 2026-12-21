@@ -20,11 +20,7 @@ All fields below are optional. Unknown keys and unintended type coercions are re
 
 ## Edit from Studio
 
-Open **Configuration → Application**. For the default managed application file you can review HTTP limits, terminal mode and color one field at a time. Review the current and proposed values, then apply. Restart Studio to pick up saved application changes. Custom files, storage paths and editor commands require the local editor or terminal workspace.
-
-## Edit from the TUI
-
-Open **Configs → General** to edit and review the selected application file. The schema version is read-only. See the [Configuration Explorer](explorer.md) for validation, field help, and safe application.
+Open **Configuration → Application**. The default managed file supports edits to HTTP limits, terminal mode and color. [Stage linked edits](explorer.md), review the values and apply them together. Restart Studio to pick up saved application changes. Custom files, storage paths and editor commands require a local editor. The schema version stays read-only.
 
 ## Inspect effective values
 

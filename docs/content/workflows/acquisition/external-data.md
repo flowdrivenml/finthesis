@@ -23,13 +23,6 @@ Validation requires the previously registered catalogue identity, one applicable
 
 Repeating registration can reuse an existing managed copy after checksum verification. Provider, product, source root, and source key describe acquisition provenance. Supply the real execution venue separately. Native publisher and instrument identifiers can be recorded as provenance when available and remain scoped to the source.
 
-In the Forge TUI, choose **Workflows → Import** for a raw-only recipe or
-**Workflows → Registration** for a verified declaration. Enter the file root
-and explicit relative paths or bounded patterns. Keep source provider and
-product information separate from the trading venue and instrument.
-Use the registered instrument and profile selectors for a registration
-input, then review the declaration before planning or running it.
-
 ## Bind local recordings in Studio
 
 1. Place copies of regular files directly under `.recordings/` in the checkout. The browser selects local recordings without uploading their bytes. Use plain filenames, with no symbolic or hard links.
@@ -44,7 +37,6 @@ The picker recognizes CSV, JSON, JSONL, NDJSON, TSV, text, Parquet, XLSX, ZIP, G
 ## Raw-only preservation
 
 Use `ft acquisition import` to preserve local bytes whose interpretation is still incomplete. For example, create a draft with `ft acquisition import new recorder --from ./recordings/trades.csv`, edit its explicit venue and source identity, and run `ft acquisition import run recorder --testing`. The [legacy import configuration](../../reference/configuration/acquisition.md#external-import-configuration) describes its fields. Raw-only import can retain declarations and reuse managed copies. Use `acquisition register` to bind a source to a verified catalogue and profile interpretation.
-
 
 ## Creating Historical Normalization Profiles
 

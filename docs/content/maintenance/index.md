@@ -4,6 +4,9 @@ From the checkout, use `ft config show` to confirm the effective data root and `
 
 Use [storage inspection](../reference/cli/storage.md) and [run reports](../reference/cli/runs.md) to trace an acquisition or verify its raw copy. For normalization and merge, retain the operation-specific reports, committed manifest and auxiliary files. When a publication succeeds and registration fails, use the [registration command](../reference/cli/normalize.md) with the retained execution intent and the original registry. When storage reconciliation reports a partial copy, inspect its status before any cleanup.
 
+<a id="back-up-and-restore-the-registry"></a>
+<a id="database-restore"></a>
+
 Keep the database backup and filesystem artifacts together for recovery. Validate configuration snapshots before activation and use a disposable destination to exercise a restore.
 
 ## Find the failing boundary

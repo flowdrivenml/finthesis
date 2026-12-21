@@ -15,10 +15,6 @@ ft datasets streams --publication-id PUBLICATION_ID
 
 Check for the Bybit BTCUSDT linear perpetual, trades and L2 depth. Compare the observed times with the three requested UTC days, October 27–29, 2026. Save a primary-file ID for [schema and lineage](#inspect-a-primary-file). If you see `No registry publication`, confirm the registry, ID and registration outcome before rerunning any processing.
 
-![Merge publication 3 with two instruments, three files and an Engine dataset ID](../../assets/screens/publication.png)
-
-*This separate example uses synthetic Binance spot trades in the testing registry. Use **Registry publication id** for the CLI and open **Files** to find individual file IDs.*
-
 For a browser view, find this ID in [Studio’s dataset explorer](../studio.md#choose-a-publication). Use **Streams** to inspect the individual members and **Time coverage** to set a preview interval. Check **Schema**, **Partitions** and **Lineage** before using the selection for research.
 
 ## Find an instrument and period

@@ -14,7 +14,6 @@ const labels: Record<string, string> = {
   introduction: "Using FinThesis",
   releases: "Releases",
   "getting-started": "Choose a starting point",
-  "workflows/forge-tui": "Terminal workspace",
   workflows: "Workflow guide",
   "workflows/inspection/runs": "Runs",
   "workflows/inspection/datasets": "Datasets",
@@ -59,7 +58,6 @@ const labels: Record<string, string> = {
   maintenance: "Troubleshooting",
   "maintenance/database": "SQLite backups",
   "development/studio": "Studio architecture",
-  "development/forge-tui": "Terminal architecture",
   "development/sources": "Add data sources",
   "development/orchestration": "Extend orchestration",
   "development/compatibility": "Compatibility",
@@ -124,7 +122,6 @@ export const pages = readdirSync("content", {
       title,
       description: descriptions[slug] ?? summary(text, title),
       url: "/" + slug,
-      archived: navigation.Archive.includes(slug),
     };
   });
 

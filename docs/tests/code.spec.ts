@@ -45,8 +45,8 @@ test("language aliases, configuration semantics and plain text fallback", async 
   expect(rows[1][0].color).toBe("var(--cyan)");
   expect(rows[1].at(-1)?.color).toBe("var(--shiki-token-string-expression)");
   for (const [language, source] of Object.entries({
-    bash: "ft tui",
-    shell: "ft tui",
+    bash: "ft studio",
+    shell: "ft studio",
     python: "import math",
     pycon: ">>> import math",
     json: '{"k":true}',

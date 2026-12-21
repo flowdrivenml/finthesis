@@ -35,7 +35,7 @@ matches = market.discover(metadata_only=True).find(
 display(matches.summary())
 ```
 
-The listing describes files discovered on disk. Match the market, operation and manifest path to the publication from [Datasets](../workflows/inspection/datasets.md#open-the-quick-start-publication). A registry number alone does not select a directory. If needed, open **Data → Merged** in Forge and inspect the corresponding publication's manifest path. Use the directory containing that manifest.
+The listing describes files discovered on disk. Match the market, operation and manifest path to the publication from [Datasets](../workflows/inspection/datasets.md#open-the-quick-start-publication). A registry number alone does not select a directory. Use the directory containing that manifest.
 
 ```python
 publication = market.open(input("Merged publication directory: ").strip())

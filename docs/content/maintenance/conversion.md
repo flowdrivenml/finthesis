@@ -13,18 +13,17 @@ Start with the [conversion run report](../workflows/inspection/runs.md), prepara
 | Invalid prepared job | Local recipe validation checks TOML and binding shape. Rust validates one standalone job and the physical inputs. Examine the retained compatibility blockers and re-prepare after correcting the cause. |
 | Runtime incompatibility | Run `ft convert config schema` and `ft convert config validate`. The managed binary defines the schema. Compare the base runtime with the retained effective settings. |
 
-## Managed converter and TUI
+## Managed converter
 
 `ft engine status` identifies the installed converter. Use `ft engine build convert` to rebuild the managed target with its current interfaces. A prepared submission pins the managed executable, so prepare again after its checksum changes. Previously recorded runtime snapshots remain the evidence for those submissions.
 
-A binary can support standalone Rust execution while lacking the managed TUI integration. Forge checks for `monitor-tui` and structured `--managed-output` handoff. Run `--tui` in an interactive terminal with stdin, stdout and stderr attached. If the monitor ran but Forge reports a handoff error, inspect the retained result and output before retrying. The screen alone cannot establish successful verification or indexing.
+If Forge cannot read the managed result, inspect the retained Engine evidence and any committed output before retrying. Check verification and indexing separately.
 
 ## Workspace ownership and interrupted publication
 
 In the shell that launched the command, inspect `jobs -l`. Use `ps -p PID -o pid,ppid,stat,command` to check a known PID. A suspended process can still hold the workspace lock. Bring a suspended foreground job back with `fg`, then let it finish or interrupt it normally with Ctrl-C. Coordinate with the owner when another session holds the lock. Leave the lock file in place.
 
 If physical publication appears to have finished, inspect `ft runs show RUN_ID --testing` and `ft runs report RUN_ID --testing`. Preserve the submitted job, pinned binary, execution intent and committed files. Rerunning the same compatible conversion lets Forge check for and recover matching committed work before materialization. A validated recovered commit can then be reused. A stale claim without provable committed output can block execution. Consult the [work identity and reuse rules](../concepts/conversion.md#execution-and-reuse) and [run index recovery](publications.md#recover-run-index-metadata). Run index recovery addresses history metadata.
-
 
 ## Automatic reference-selection failures
 

@@ -43,7 +43,7 @@ records are interpreted. Ranking policies define eligibility and comparison.
 
 | Configuration | Discovery and loader | Validator and consumer |
 | --- | --- | --- |
-| Forge | `build_context`, `load_settings` | Strict `AppSettings` for CLI and TUI |
+| Forge | `build_context`, `load_settings` | Strict `AppSettings` for Forge applications |
 | Normalize | `ProjectPaths.runtime_config`, Rust `load_processing_config` | `validate_processing_config`, shared with Engine execution |
 | Merge | `ProjectPaths.runtime_config`, Rust `load_merge_runtime_settings` | Shared Rust resource, partition and Parquet checks for Forge and the merge binary |
 | Convert | `ProjectPaths.runtime_config`, Rust `load_conversion_runtime_settings` | Rust validates runtime inspection. Forge reuses the conversion job types to validate and clamp recipe requests, and the converter validates the prepared job. |
@@ -81,14 +81,13 @@ editor after creating the file. Merge offers [`ft merge edit`](../cli/merge.md#r
 uses an exclusive write. Edits apply to subsequent preparation. A prepared
 run retains its submitted request, evidence and settings.
 
-
 Conversion additionally checks an optional installed instrument catalogue at
 `data/catalog/instruments.json` against historical instrument evidence. The
 generated catalogue and job bindings are execution artifacts. The installed
 Engine manifest lives at `.bin/manifest.json` and verifies the selected binaries.
 These files have separate contracts from the editable TOMLs.
 
-The Forge TUI [Configuration Explorer](explorer.md) uses the same schemas
+The Studio [Configuration Explorer](explorer.md) uses the same schemas
 and validation as the CLI. It reviews and applies one file’s draft at a time.
 See [pipeline runtime overrides](pipeline-runtime.md) for stage inheritance.
 

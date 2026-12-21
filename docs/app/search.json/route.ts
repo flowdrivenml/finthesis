@@ -26,8 +26,7 @@ export async function GET() {
   }
   breadcrumbs(tree.children, []);
 
-  for (const { title, url, file, archived } of pages) {
-    if (archived) continue;
+  for (const { title, url, file } of pages) {
     const used = new Set<string>();
     function section(heading = "", anchor = ""): Section {
       const entry = {

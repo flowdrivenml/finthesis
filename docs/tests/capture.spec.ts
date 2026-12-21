@@ -4,17 +4,17 @@ test("workspace screenshots open and zoom from the keyboard", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("workflows/forge-tui/");
+  await page.goto("workflows/studio/");
   const preview = page.getByRole("link", {
-    name: /Enlarge screenshot of Forge Overview/,
+    name: /Enlarge screenshot of FinThesis Studio/,
   });
   await expect(preview).toHaveAttribute(
     "href",
-    "/finthesis/assets/screens/overview.png",
+    "/finthesis/assets/screens/studio-dataset.webp",
   );
   await preview.focus();
   await preview.press("Enter");
-  const dialog = page.getByRole("dialog", { name: /Forge Overview/ });
+  const dialog = page.getByRole("dialog", { name: /FinThesis Studio/ });
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Actual size" }),

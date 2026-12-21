@@ -20,8 +20,8 @@ Commands below follow `ft normalize`. `NAME` is a managed recipe name with an op
 | `validate` | `NAME_OR_TOML` | No | Check TOML and recipe constraints. |
 | `delete` | `NAME [--apply [--force]]` | No | Preview or unlink a managed recipe. |
 | `prepare` | `NAME_OR_TOML [--dry-run] [--from-acquisition SOURCE]` | Yes | Resolve registered inputs. A persisted plan writes artifacts and validates executable plans with Rust. |
-| `execute` | `NAME_OR_TOML [--dry-run] [--tui] [--allow-partial]` | Yes | Prepare, execute, verify, and register. Dry run stops at planning. |
-| `run` | `REFERENCE [--tui] [--allow-partial]` | Yes | Execute a recipe or submit prepared batch JSON. |
+| `execute` | `NAME_OR_TOML [--dry-run] [--allow-partial]` | Yes | Prepare, execute, verify, and register. Dry run stops at planning. |
+| `run` | `REFERENCE [--allow-partial]` | Yes | Execute a recipe or submit prepared batch JSON. |
 | `register` | `REFERENCE` | Yes | Verify committed output and register its primary files. |
 | `config` | `show\|get\|schema\|validate\|set\|unset\|edit` | No | Inspect, validate, or change the Engine runtime. |
 | `profiles` | Subcommand and arguments | Varies | Inspect, author, compile, or install normalization profiles. |
@@ -94,21 +94,13 @@ A dry run resolves registry and local-file evidence and previews job, task and s
 
 ## Execution
 
-<a id="use-the-terminal-processing-interface"></a>
-<a id="run-with-the-tui"></a>
-<a id="what-does-the-tui-show"></a>
-<a id="why-does-progress-sometimes-appear-to-pause"></a>
-<a id="can-i-use-tui-and-json-together"></a>
-
-<a id="-tui"></a>
-
 ### `ft normalize execute`
 
 ```bash
 ft normalize execute my_dataset --testing
 ```
 
-Accepts a managed recipe name or explicit TOML path. It performs persisted preparation and starts execution only after a fully prepared result. Use `--dry-run` for planning only. Use `--tui` on a terminal to show Engine progress. TUI requires interactive stdin, stdout and stderr and is incompatible with global `--json`.
+Accepts a managed recipe name or explicit TOML path. It performs persisted preparation and starts execution only after a fully prepared result. Use `--dry-run` for planning only.
 
 <a id="ambiguous-references"></a>
 <a id="how-does-run-distinguish-json-from-toml"></a>
@@ -198,7 +190,7 @@ ft normalize profiles guide trades
 
 ## JSON and exit status
 
-Place global `--json` before `normalize`. It emits the command's structured result on stdout where supported. `new` still opens the editor. `edit` rejects JSON mode, as does `--tui`. See [shared CLI behavior](index.md) for global options.
+Place global `--json` before `normalize`. It emits the command's structured result on stdout where supported. `new` still opens the editor. `edit` rejects JSON mode. See [shared CLI behavior](index.md) for global options.
 
 | Code | Meaning |
 | --- | --- |

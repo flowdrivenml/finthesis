@@ -4,8 +4,7 @@
     "getting-started",
     "getting-started/installation",
     "getting-started/quickstart",
-    "workflows/studio",
-    "workflows/forge-tui"
+    "workflows/studio"
   ],
   "Workflows": [
     "workflows",
@@ -143,7 +142,6 @@
     "development",
     "development/setup",
     "development/first-contribution",
-    "development/ai-development",
     "development/architecture",
     "development/forge",
     "development/normalize",
@@ -151,7 +149,6 @@
     "development/convert",
     "development/operations",
     "development/studio",
-    "development/forge-tui",
     "development/extending",
     "development/sources",
     "development/orchestration",
@@ -160,17 +157,5 @@
     "development/performance",
     "development/compatibility",
     "development/releases"
-  ],
-  "Archive": [
-    "workflows/offline-live",
-    "workflows/rehearsal",
-    "development/archive-setup",
-    "development/archive-testing",
-    "development/archive-merge",
-    "development/archive-forge-tui",
-    "workflows/archive-forge-tui",
-    "reference/cli/archive-index",
-    "reference/cli/archive-runs",
-    "workflows/operations"
   ]
 }

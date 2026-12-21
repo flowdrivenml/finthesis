@@ -78,7 +78,7 @@ Validation checks the TOML locally. Preparation resolves the guarded registry, f
 ft convert run getting_started_usdt --testing
 ```
 
-For the same operation with an interactive progress monitor, use `ft convert run getting_started_usdt --testing --tui`. A run by recipe handles preparation and can reuse verified completed work. To run a previously retained submission, pass the saved collection or individual retained job path. The [CLI reference](../reference/cli/convert.md) explains their requirements.
+A run by recipe handles preparation and can reuse verified completed work. To run a previously retained submission, pass the saved collection or individual retained job path. The [CLI reference](../reference/cli/convert.md) explains their requirements.
 
 ## 6. Inspect the result
 

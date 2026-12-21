@@ -86,11 +86,7 @@ Check the selected archives, job, task and stream counts, ranking resolution, an
 ft normalize execute my_dataset --testing
 ```
 
-This resolves inputs, writes and validates the prepared batch, runs the Rust Engine, verifies committed output, and registers eligible primary files. Check the final execution, verification, and registration statuses. A run can commit Parquet and still need registration recovery before those files appear in the dataset list. For the same workflow with an interactive progress monitor, run:
-
-```bash
-ft normalize execute my_dataset --testing --tui
-```
+This resolves inputs, writes and validates the prepared batch, runs the Rust Engine, verifies committed output, and registers eligible primary files. Check the final execution, verification, and registration statuses. A run can commit Parquet and still need registration recovery before those files appear in the dataset list.
 
 ## 6. Inspect normalized datasets
 
@@ -117,7 +113,7 @@ Use [manual batch submission](../../reference/data-formats/prepared-normalizatio
 | Rust validation or execution failed | Preparation diagnostics or retained execution report. |
 | Output committed but registration failed | Retained execution intent and [registration recovery](../../reference/cli/normalize.md#registration-and-recovery). |
 
-A recipe can validate and match complete raw archives while preparation is blocked. Acquiring newer dates does not extend the applicability of previously retained instrument specifications. For testing archives that fall outside the retained evidence window, use the existing initialization workflow (`ft init --testing`, or **Workspace tools → init** in the TUI) to refresh catalogue enrichment from retained observations, or register applicable historical evidence through [catalogue specifications](../catalogue/specifications.md). Prepare again and check the resulting evidence before running.
+A recipe can validate and match complete raw archives while preparation is blocked. Acquiring newer dates does not extend the applicability of previously retained instrument specifications. For testing archives that fall outside the retained evidence window, use the existing initialization workflow (`ft init --testing`) to refresh catalogue enrichment from retained observations, or register applicable historical evidence through [catalogue specifications](../catalogue/specifications.md). Prepare again and check the resulting evidence before running.
 
 If **Run** is blocked at preparation, open the retained report in **Runs**. It shows the matched and selected inputs, prepared job counts, and the archive-specific diagnostic. An Engine batch validation failure has its own stage.
 

@@ -15,10 +15,6 @@ Its central design is the separation between **logical merging** and **physical 
 
 This separation lets ordering work with compact event metadata while materialization organizes reads around physical files and row groups.[^executor]
 
-<a id="optional-live-ordering"></a>
-
-[Historical notes on live ordering](archive-merge.md)
-
 ## Responsibilities and boundaries
 
 Merge consumes completed normalization publications. Its inputs already contain canonical market data, instrument identity, source ownership, and the evidence needed to interpret their layout.

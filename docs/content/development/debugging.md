@@ -20,7 +20,7 @@ Start with the operation's exit status and retained structured output. Identify 
 | Stage | Location or evidence |
 | --- | --- |
 | Prepare | Use the command's reported path. Normalization retains a batch and report, merge a `merge-job.json` and report, and conversion a `convert.json` collection, per-job JSON and `prepare-report.json`. Dry runs can report proposed artifacts without creating them. |
-| Execute | Look under the reported operation run in `data/runs/` or the configured data root. Inspect `execution-intent.json`, `execution-result.json` and pinned submissions. Non-TUI subprocess capture can retain `engine-stdout.log` and `engine-stderr.log`. A TUI owns its terminal output. |
+| Execute | Look under the reported operation run in `data/runs/` or the configured data root. Inspect `execution-intent.json`, `execution-result.json` and pinned submissions. Subprocess capture can retain `engine-stdout.log` and `engine-stderr.log`. |
 | Validate or diagnose | Read the structured Engine result wherever the operation uses one. Inspect normalization failure metadata, processing counters and relevant integrity diagnostics. Use `manifest.json`, checksums and the declared auxiliary inventory to establish what was committed. |
 | Inspect catalogue | Use `ft datasets show ID --testing` or `ft datasets lineage ID --testing` for a registered file ID. Use the filesystem-first Python API if you have a final path. |
 

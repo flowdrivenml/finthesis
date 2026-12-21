@@ -24,14 +24,9 @@ Validation-only, preparation-only and operation-specific materialization-only mo
 
 A run ID identifies a logical Forge operation. Attempts record executions or resumptions under that identity. Pipeline stage work can have a child run with its own ID. Use indexed run history to inspect attempts, resources and children. Retained local artifacts can include the exact submission, intent, reports and diagnostic logs. Indexed history describes those artifacts. Local evidence can still matter when indexing or a later phase failed.
 
-## Pipeline stage terminals
+## Pipeline stage evidence
 
-Window mode delegates Acquisition or an already-pinned Engine invocation to a
-local stage worker. The original pipeline owns dependencies, verifies processing
-results, and records registration or indexing. A launcher exit alone carries no
-processing outcome. If the worker result is missing, the retained run and work
-claim are the starting point for reconciliation. Terminal mode has no role in
-the work identity. See [Pipeline stage windows](../workflows/pipeline.md#stage-windows).
+Read the [parent pipeline report](../workflows/pipeline.md#progress-and-reports) first. Acquisition can have a child run ID. For a processing stage, follow the retained preparation and Engine result even if the registry has no separate child run. Check verification and registration or indexing before treating a committed output as available.
 
 ## Reuse and recovery
 

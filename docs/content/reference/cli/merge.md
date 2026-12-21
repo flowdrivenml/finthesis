@@ -20,7 +20,7 @@ Commands in the tables follow `ft merge`. `NAME` identifies a managed recipe, op
 | [validate](#ft-merge-validate) | `validate RECIPE` | Checks local structure and, for derived recipes, the local source reference. |
 | [delete](#delete-a-recipe) | `delete NAME [--apply [--force]]` | Previews or removes one managed recipe after checking live references. |
 | [prepare](#ft-merge-prepare) | `prepare RECIPE [--dry-run] [--testing or --production]` | Resolves registry and local evidence. Persisted preparation writes job and report evidence and attempts Rust validation. |
-| [run](#ft-merge-run) | `run REFERENCE [--tui] [--testing or --production]` | Runs a recipe or submits a prepared job. Verifies output and registers eligible primary files. |
+| [run](#ft-merge-run) | `run REFERENCE [--testing or --production]` | Runs a recipe or submits a prepared job. Verifies output and registers eligible primary files. |
 | [register](#ft-merge-register) | `register REFERENCE [--testing or --production]` | Verifies existing committed output and registers or reuses eligible primary-file records. |
 | [config](#engine-runtime-configuration) | `config SUBCOMMAND …` | Inspects or changes the base Engine runtime. |
 
@@ -119,11 +119,7 @@ ft merge run first_merge --testing
 
 A recipe reference runs the full prepare, execute, verify, and register sequence. A prepared job JSON reference, such as `ft merge run ./PATH_TO_MERGE_JOB.json --testing`, submits that job and checks it again. Use the exact reported path. `run` distinguishes a JSON object from a recipe by file content. If a bare local file and a managed recipe both match, qualify the intended path. Use the original registry and keep a prepared job with its report and retained runtime. Standalone JSON without retained registry identity is accepted only in testing, subject to job and registry checks.
 
-```bash
-ft merge run first_merge --testing --tui
-```
-
-`--tui` opens the Rust progress monitor on interactive stdin, stdout and stderr. It is incompatible with global JSON. The dashboard shows input verification, timeline construction, output writing, and physical verification as separate phases. It distinguishes active partitions from the worker ceiling. Keep the terminal attached through shutdown when cancelling. Forge prints the final managed result after the monitor closes. Engine commit is followed by Forge verification and registration. In ordinary runs Forge captures Engine stdout and stderr in the execution directory where available and prints the final Forge result on stdout. The result points to the retained intent, submission, Engine outcome and Forge execution report. For standalone Forge execution, look under the configured run root in `merge-execute-…/execution-result.json`. Engine diagnostics can include `engine-stderr.log` or `engine-tui.log`. An interruption can leave only partial evidence or a committed output. Check the output and retained state before retrying.
+Engine commit is followed by Forge verification and registration. In ordinary runs Forge captures Engine stdout and stderr in the execution directory where available and prints the final Forge result on stdout. The result points to the retained intent, submission, Engine outcome and Forge execution report. For standalone Forge execution, look under the configured run root in `merge-execute-…/execution-result.json`. Engine diagnostics can include `engine-stderr.log`. An interruption can leave only partial evidence or a committed output. Check the output and retained state before retrying.
 
 ## Completed-work reuse
 
