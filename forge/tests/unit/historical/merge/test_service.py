@@ -126,6 +126,15 @@ async def test_selection_uses_registry_order_and_paths(
             **details,
             "inventory_sha256": {name: "sha"},
             "resolved_job": {"streams": streams},
+            "file_summaries": [
+                {
+                    "path": name,
+                    "start_timestamp_ns": 10,
+                    "end_timestamp_ns": 50,
+                    "memberships": [{"stream_id": "first"}],
+                    "physical_identity": [(root / name).stat().st_dev, (root / name).stat().st_ino],
+                }
+            ],
             "manifest": {
                 "streams": [
                     {"stream_id": "first", "directory": "."},
@@ -221,6 +230,16 @@ async def test_two_file_ids_share_one_verified_publication(
         assert selected_files == set(names[:2])
         verification_calls.append(source)
         return {
+            "file_summaries": [
+                {
+                    "path": name,
+                    "start_timestamp_ns": 10,
+                    "end_timestamp_ns": 20,
+                    "memberships": [{"stream_id": "one"}],
+                    "physical_identity": [(root / name).stat().st_dev, (root / name).stat().st_ino],
+                }
+                for name in sorted(selected_files)
+            ],
             "manifest_sha256": "manifest-sha",
             "manifest_path": str(root / "manifest.json"),
             "instrument_namespace": "ns",
@@ -278,7 +297,11 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
     }
 
     async def select(
-        _paths: ProjectPaths, *, ids: list[int] | None = None, job: dict[str, object] | None = None
+        _paths: ProjectPaths,
+        *,
+        ids: list[int] | None = None,
+        job: dict[str, object] | None = None,
+        engine_admission: bool = False,
     ) -> list[dict[str, object]]:
         item = dict(selected)
         if job:
@@ -293,11 +316,14 @@ def test_execution_uses_pinned_runtime_and_rejects_changed_preparation(
     def process(argv: list[str], _root: Path, directory: Path) -> tuple[int, bool]:
         assert "--config-origin" not in argv
         config = Path(argv[argv.index("--config") + 1])
-        assert config == validated[-1] == directory / runtime.name
+        assert config == directory / runtime.name
+        assert len(validated) == 1 and validated[0].read_bytes() == config.read_bytes()
+        assert "--registered-inputs" in argv
         assert config.read_bytes() == original_runtime
         return 1, False
 
     monkeypatch.setattr(service, "resolve", Mock(return_value=binary))
+    monkeypatch.setattr(service, "registered_inputs", Mock(return_value=True))
     monkeypatch.setattr(service, "select_inputs", select)
     monkeypatch.setattr(service, "selected_registry_id", AsyncMock(return_value="registry-fixture"))
     monkeypatch.setattr(service.WorkIndex, "peek", AsyncMock(return_value={}))

@@ -9,7 +9,7 @@ import shlex
 import shutil
 import time
 import tomllib
-from datetime import UTC
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Self, cast
 from uuid import UUID, uuid4
@@ -35,13 +35,14 @@ from forge.historical.merge.config import (
     normalization_source,
 )
 from forge.historical.merge.discovery import discover
+from forge.historical.merge.evidence import bind_job, registration_evidence
+from forge.historical.merge.evidence import validate as validate_publication
 from forge.historical.normalization.datasets import (
     primary_reference,
     register_verified,
     verify,
-    verify_inventory,
 )
-from forge.historical.normalization.execution import run_process, sync_submission
+from forge.historical.normalization.execution import persist_outputs, run_process, sync_submission
 from forge.historical.normalization.service import write_job
 from forge.orchestration.registry import inherit_recipe, recipe_evidence, retain_recipe
 from forge.shared import compatibility
@@ -61,8 +62,6 @@ from forge.shared.database.connection import (
 from forge.shared.errors import FinThesisError
 from forge.shared.identity import RunOperation
 from forge.shared.paths import ProjectPaths
-
-MERGE_NAMESPACE = compatibility.MERGE_IDENTITY
 
 TEMPLATE = (
     "# Example registry primary-file IDs in precedence order. Replace before preparing.\n"
@@ -145,6 +144,7 @@ async def select_inputs(
     include_publication_ids: bool = False,
     job: dict[str, Any] | None = None,
     recovery: bool = False,
+    engine_admission: bool = False,
 ) -> list[dict[str, Any]]:
     references: list[tuple[int, str, dict[str, Any]]] = []
     submitted_files: list[dict[str, Any]] | None = None
@@ -232,13 +232,28 @@ async def select_inputs(
                     )
                 rows.append(found[0])
 
+        # Pull one retained Engine envelope per publication. The registered
+        # input resolver checks these exact pins during validation/execution.
+        publications: dict[str, dict[str, Any]] = {}
+        if engine_admission:
+            cur = await c.execute(
+                """SELECT storage_root,evidence FROM historical_dataset_publications
+                WHERE id IN (SELECT value FROM json_each(?))""",
+                (sorted({row[12] for row in rows}),),
+            )
+            publications = {
+                root: value
+                for root, value in await cur.fetchall()
+                if value.get("registration_version") == 1 and value.get("verified") is True
+            }
+
     if expected_publications is not None and {row[12] for row in rows} != set(
         expected_publications
     ):
         raise FinThesisError("The prepared merge no longer selects the reviewed publication IDs.")
 
     result: list[dict[str, Any]] = []
-    publications: dict[str, dict[str, Any]] = {}
+    summaries: dict[str, dict[str, dict[str, Any]]] = {}
     by_engine: dict[str, str] = {}
     file_ids: dict[tuple[int, int], int] = {}
     selections: dict[str, set[str]] = {}
@@ -288,30 +303,28 @@ async def select_inputs(
             raise FinThesisError(
                 f"Selected dataset {db_id} disagrees with its publication or primary checksum."
             )
-        entry = next((f for f in manifest["files"] if f["path"] == relative), None)
+        if root not in summaries:
+            summaries[root] = {f["path"]: f for f in evidence["file_summaries"]}
+        entry = summaries[root].get(relative)
         if entry is None or (start, end) != (
             entry["start_timestamp_ns"],
             entry["end_timestamp_ns"],
         ):
             raise FinThesisError(f"Dataset {db_id} is not an exact primary manifest member.")
-        metadata = await asyncio.to_thread(Path(file).stat)
-        physical_file = (metadata.st_dev, metadata.st_ino)
-        if physical_file in file_ids:
-            raise FinThesisError(
-                f"Datasets {file_ids[physical_file]} and {db_id} reference the same physical file: {file}"
-            )
-        file_ids[physical_file] = db_id
-        streams = manifest.get("streams")
-        owners = (
-            [stream for stream in streams if Path(relative).parent == Path(stream["directory"])]
-            if streams
-            else evidence["resolved_job"]["streams"]
-        )
+        if "physical_identity" in entry:
+            device, inode = entry["physical_identity"]
+            physical_file = (device, inode)
+            if physical_file in file_ids:
+                raise FinThesisError(
+                    f"Datasets {file_ids[physical_file]} and {db_id} reference the same physical file: {file}"
+                )
+            file_ids[physical_file] = db_id
+        owners = {member["stream_id"] for member in entry["memberships"]}
         if len(owners) != 1:
             raise FinThesisError(f"Dataset {db_id} has no unique committed stream owner.")
         result.append(
             {
-                "stream_id": owners[0]["stream_id"],
+                "stream_id": owners.pop(),
                 "content_type": manifest["content_type"],
                 "database_id": db_id,
                 "engine_id": int(engine),
@@ -497,6 +510,12 @@ def coverage(inputs: list[dict[str, Any]], start_ns: int, end_ns: int) -> dict[s
     }
 
 
+def registered_inputs(paths: ProjectPaths, binary: Path) -> bool:
+    """Pre-v1 pinned mergers rely on a separate Rust normalizer preflight."""
+    response = supervised([str(binary), "--help"], cwd=paths.root)
+    return response.returncode == 0 and "--registered-inputs" in response.stdout
+
+
 def validation_command(
     paths: ProjectPaths, binary: Path, source: Path, config: Path | None
 ) -> list[str]:
@@ -504,6 +523,7 @@ def validation_command(
         str(binary),
         "--validate-job",
         str(source),
+        *(["--registered-inputs"] if registered_inputs(paths, binary) else []),
         "--project-root",
         str(paths.root),
         "--config",
@@ -650,6 +670,7 @@ async def reviewed_inputs(
     registry: str,
     *,
     include_publication_ids: bool = False,
+    engine_admission: bool = False,
 ) -> list[dict[str, Any]]:
     verify_recipe_registry(recipe, registry)
     with pinned_registry(registry):
@@ -658,11 +679,14 @@ async def reviewed_inputs(
                 await select_inputs(
                     paths,
                     ids=ids,
+                    engine_admission=engine_admission,
                     expected_publications=recipe.publication_ids,
                     include_publication_ids=True,
                 )
                 if recipe.file_subset
-                else await select_inputs(paths, publication_ids=recipe.publication_ids)
+                else await select_inputs(
+                    paths, publication_ids=recipe.publication_ids, engine_admission=engine_admission
+                )
             )
             if [item["database_id"] for item in selected] != ids or publication_selection_sha256(
                 selected
@@ -675,7 +699,7 @@ async def reviewed_inputs(
                 {key: value for key, value in item.items() if key != "registry_publication_id"}
                 for item in selected
             ]
-        return await select_inputs(paths, ids=ids)
+        return await select_inputs(paths, ids=ids, engine_admission=engine_admission)
 
 
 def runtime_path(paths: ProjectPaths) -> Path:
@@ -812,7 +836,14 @@ async def prepare_async(
     else:
         ids = recipe.dataset_ids
     registry = await selected_registry_id(paths.root)
-    selected = await reviewed_inputs(paths, recipe, ids, registry)
+    binary = executable or await joined_io(resolve, paths, "merge")
+    selected = await reviewed_inputs(
+        paths,
+        recipe,
+        ids,
+        registry,
+        engine_admission=await joined_io(registered_inputs, paths, binary),
+    )
     result = await joined_io(
         lambda: assemble_job(
             paths,
@@ -830,7 +861,6 @@ async def prepare_async(
     if result["status"] == "complete":
         return result
     source = Path(result["job_path"])
-    binary = executable or await joined_io(resolve, paths, "merge")
     runtime = paths.runtime_config("merge", historical)
     config = directory / runtime.name
     result["candidate_executable_sha256"] = await joined_io(
@@ -1057,85 +1087,10 @@ def verify_output(
     selected: list[dict[str, Any]],
     expected: dict[str, Any],
 ) -> dict[str, Any]:
-    root = source.parent if source.name == "manifest.json" else source
-    if root.is_symlink():
-        raise FinThesisError("Merge dataset must not be a symlink.")
-    root = root.resolve()
-    manifest_path = root / "manifest.json"
-    manifest = read_json(manifest_path)
-    job = read_json(root / "merge-job.json")
-    publications = publication_selection(selected)
-    if (
-        job != expected
-        or job["operation"] != "merge"
-        or Path(job["output"]["dataset_path"]) != root
-        or manifest["job_id"] != job["job_id"]
-        or manifest["time_range"] != job["time_range"]
-        or manifest.get("timeline_ordering", "chronological")
-        != job.get("timeline_ordering", "chronological")
-        or manifest["start_timestamp_ns"] is None
-        or manifest["end_timestamp_ns"] is None
-        or [(entry["dataset_id"], entry["dataset_path"]) for entry in manifest["input_datasets"]]
-        != [(item["engine_id"], item["path"]) for item in publications]
-        or json.loads((root / "merge-input-checksums.json").read_bytes())
-        != [item["manifest_sha256"] for item in publications]
-    ):
-        raise FinThesisError(
-            "Committed merge output disagrees with expected job, bounds or inputs."
-        )
-    response = supervised(
-        [str(binary), "--validate-dataset", str(root)], cwd=paths.root, timeout=None
-    )
-    if response.returncode:
-        raise FinThesisError(f"Rust merged-output validation failed: {response.stdout}")
-    inventory = verify_inventory(
-        root,
-        manifest["files"],
-        (
-            "manifest.json",
-            "merge-job.json",
-            "merge-input-checksums.json",
-            "merge-partitions.json",
-            *(("merge-runtime.json",) if (root / "merge-runtime.json").is_file() else ()),
-        ),
-        require_commit_checksums=True,
-    )
-    from forge.datasets.registration import merged_file_memberships
-
     try:
-        memberships = merged_file_memberships(root, manifest, selected)
-    except ImportError as error:
-        raise FinThesisError(str(error)) from error
-    parent_keys = (
-        "database_id",
-        "namespace",
-        "engine_id",
-        "path",
-        "primary_file",
-        "file_sha256",
-        "manifest_sha256",
-    )
-    parent_keys += tuple(
-        key
-        for key in ("stream_id", "stream_rank", "content_type")
-        if all(key in item for item in selected)
-    )
-    return {
-        "operation": "merge",
-        "file_memberships": memberships,
-        "content_type": manifest["mode"],
-        "path": str(root),
-        "manifest_path": str(manifest_path),
-        "manifest_sha256": inventory["manifest.json"],
-        "engine_dataset_id": str(manifest["job_id"]),
-        "instrument_namespace": MERGE_NAMESPACE,
-        "manifest": manifest,
-        "resolved_job": job,
-        "inventory_sha256": inventory,
-        "processing_job_sha256": inventory["merge-job.json"],
-        "bytes_written": sum(item["size_bytes"] for item in manifest["files"]),
-        "merge_inputs": [{key: item[key] for key in parent_keys} for item in selected],
-    }
+        return bind_job(validate_publication(paths, source, binary), selected, expected)
+    except (ValueError, KeyError, TypeError) as error:
+        raise FinThesisError(f"Invalid merge output evidence: {error}") from error
 
 
 def same_inputs(saved: list[dict[str, Any]], selected: list[dict[str, Any]]) -> bool:
@@ -1162,8 +1117,10 @@ def same_inputs(saved: list[dict[str, Any]], selected: list[dict[str, Any]]) -> 
     return True
 
 
-def execute(paths: ProjectPaths, source: Path) -> dict[str, Any]:
-    return asyncio.run(execute_async(paths, source, standalone=True))
+def execute(
+    paths: ProjectPaths, source: Path, *, lifecycle: Lifecycle = lambda _: None
+) -> dict[str, Any]:
+    return asyncio.run(execute_async(paths, source, standalone=True, lifecycle=lifecycle))
 
 
 async def execute_async(
@@ -1208,13 +1165,17 @@ async def execute_async(
         require_registry(prepared, registry)
     elif not is_testing():
         raise FinThesisError("Prepare this merge job again in production.")
+    admission = await joined_io(registered_inputs, paths, pinned)
     with pinned_registry(registry):
         expected_publications = prepared.get("requested_publication_ids")
         if expected_publications is None:
-            selected = await select_inputs(paths, job=job)
+            selected = await select_inputs(paths, job=job, engine_admission=admission)
         else:
             selected = await select_inputs(
-                paths, job=job, expected_publications=expected_publications
+                paths,
+                job=job,
+                expected_publications=expected_publications,
+                engine_admission=admission,
             )
     if prepared and (
         prepared.get("submitted_sha256") != submitted_sha
@@ -1288,10 +1249,20 @@ async def execute_async(
         write_job(result_path, reused)
         return reused
     try:
-        if standalone:
-            validate_job(paths, pinned, submission, config)
-        else:
-            await validate_async(paths, pinned, submission, config, directory)
+        # The approved executable performs the complete admission checks in
+        # --job before opening staging. A second --validate-job would hash all
+        # inputs again without closing the validation/execution race.
+        if not (
+            admission
+            and prepared.get("compatibility") == "validated"
+            and prepared.get("executable_sha256") == digest
+            and prepared.get("configuration_sha256") == configuration_sha256
+            and prepared.get("submitted_sha256") == submitted_sha
+        ):
+            if standalone:
+                validate_job(paths, pinned, submission, config)
+            else:
+                await validate_async(paths, pinned, submission, config, directory)
         receipt["work_key"] = key
         sync_submission(submission)
         if (
@@ -1309,6 +1280,7 @@ async def execute_async(
         started = time.monotonic()
         argv = [
             str(pinned),
+            *(["--registered-inputs"] if admission else []),
             "--job",
             str(submission),
             "--project-root",
@@ -1335,6 +1307,7 @@ async def execute_async(
         return receipt
     receipt.update(
         engine_elapsed_ms=int((time.monotonic() - started) * 1000),
+        engine_finished_at=datetime.now(UTC).isoformat(),
         exit_code=code,
         execution="interrupted" if interrupted else "failed" if code else "complete",
         status="interrupted" if interrupted else "failed",
@@ -1342,17 +1315,28 @@ async def execute_async(
     diagnostics = directory / "engine-stderr.log"
     if diagnostics.is_file():
         receipt["engine_diagnostics_path"] = str(diagnostics)
+    supplied = None
     if engine_result_path.is_file():
         try:
+            received = time.monotonic_ns()
             receipt["engine_result"] = read_json(engine_result_path)
-        except FinThesisError as error:
+            supplied = receipt["engine_result"].pop("registration_evidence", None)
+            receipt["evidence_received_ms"] = (time.monotonic_ns() - received) // 1_000_000
+            receipt["evidence_received_at"] = datetime.now(UTC).isoformat()
+        except (OSError, FinThesisError) as error:
             receipt["error"] = str(error)
     if not interrupted and code != 0:
         receipt["error"] = receipt.get("engine_result", {}).get(
             "error",
             "Engine failed. Inspect the execution directory and the retained terminal diagnostics.",
         )
-    write_job(directory / "engine-outcome.json", receipt)
+    write_job(
+        directory / "engine-outcome.json",
+        {
+            **receipt,
+            "status": "running" if code == 0 and not interrupted else receipt["status"],
+        },
+    )
     try:
         if code == 0 and not interrupted:
             lifecycle("verify")
@@ -1367,16 +1351,19 @@ async def execute_async(
                     "manifest_path": str(output / "manifest.json"),
                 }:
                     raise FinThesisError("Merge engine returned inconsistent publication evidence.")
-                evidence = await joined_io(
-                    lambda: verify_output(paths, output, pinned, selected, job)
-                )
-                if read_json(output / "merge-runtime.json") != settings:
+                if supplied is None and not admission:
+                    supplied = await joined_io(
+                        lambda: validate_publication(paths, output, pinned, legacy_only=True)
+                    )
+                evidence = bind_job(registration_evidence(supplied, output), selected, job)
+                if evidence.get("effective_runtime") != settings:
                     raise FinThesisError("Committed merge runtime differs from execution intent.")
             except (FinThesisError, OSError, ValueError, KeyError, TypeError) as error:
                 receipt.update(verification="failed", error=str(error))
             else:
                 receipt.update(
                     verification="verified",
+                    publication="committed",
                     dataset={
                         **evidence["manifest"],
                         "bytes_written": evidence["bytes_written"],
@@ -1389,21 +1376,8 @@ async def execute_async(
                     verified_publications=1,
                     verified_primary_files=evidence["manifest"]["files_written"],
                 )
-                lifecycle("register")
-                result = await register_verified(
-                    paths,
-                    [evidence],
-                    receipt_directory=directory,
-                    execution={
-                        "execution_id": directory.name,
-                        "environment": receipt["environment"],
-                        "registry_id": receipt["registry_id"],
-                        "submitted_sha256": receipt["submitted_sha256"],
-                    },
-                )
-                receipt.update(
-                    registration=result["registration"],
-                    registration_receipt=result["registration_receipt"],
+                result = await persist_outputs(
+                    paths, [evidence], directory, receipt, lifecycle, register=register_verified
                 )
                 if result["registration"] == "registered":
                     receipt.update(
@@ -1422,6 +1396,7 @@ async def execute_async(
         receipt.update(status="interrupted")
     if not interrupted and not receipt["counts"]["successful"]:
         receipt["counts"]["failed"] = 1
+    receipt["finished_at"] = datetime.now(UTC).isoformat()
     receipt["managed_elapsed_ms"] = int((time.monotonic() - managed_started) * 1000)
     write_job(result_path, receipt)
     if receipt["status"] == "complete":
@@ -1443,12 +1418,17 @@ async def verify_reused_merge(
     if checksum(original_submission) != original["submitted_sha256"]:
         raise FinThesisError("Canonical merge submission changed.")
     previous_job = read_json(original_submission)
+    # Reuse bypasses --job. Validate selected normalized pins explicitly when
+    # there is no computation to admit them.
+    reviewed = await select_inputs(paths, job=previous_job, recovery=True)
+    if not same_inputs(selected, reviewed):
+        raise FinThesisError("Canonical merge inputs changed.")
     committed = await joined_io(
         verify_output, paths, Path(original["path"]), binary, selected, previous_job
     )
     if (
         committed["manifest_sha256"] != original["dataset"]["manifest_sha256"]
-        or read_json(Path(original["path"]) / "merge-runtime.json") != settings
+        or committed["effective_runtime"] != settings
     ):
         raise FinThesisError("Canonical merge evidence changed.")
     await index.verify_registered(original, original["path"], committed["inventory_sha256"])
@@ -1462,9 +1442,10 @@ async def register(
     require_pinned: bool = False,
 ) -> dict[str, Any]:
     binary = None
-    execution = None
+    supplied = None
     intent = None
     selected_primary = None
+    lifecycle("verify")
     if source.name == "execution-intent.json":
         intent = read_json(source)
         if intent.get("operation") != "merge":
@@ -1481,18 +1462,12 @@ async def register(
             raise FinThesisError("Recovery submission differs from merge execution intent.")
         job = read_json(submission)
         source = Path(job["output"]["dataset_path"])
-        execution = {
-            "execution_id": intent["execution_id"],
-            "environment": intent["environment"],
-            "registry_id": intent["registry_id"],
-            "submitted_sha256": intent["submitted_sha256"],
-        }
     else:
         source, selected_primary = primary_reference(source)
-        root = source.parent if source.name == "manifest.json" else source
-        job = read_json(root / "merge-job.json")
+        binary = resolve(paths, "merge")
+        supplied = await joined_io(validate_publication, paths, source, binary)
+        job = supplied["resolved_job"]
     binary = binary or resolve(paths, "merge")
-    lifecycle("verify")
     if intent is not None:
         with pinned_registry(intent["registry_id"]):
             selected = await select_inputs(paths, job=job, recovery=True)
@@ -1501,27 +1476,32 @@ async def register(
     if intent is not None and not same_inputs(intent["inputs"], selected):
         raise FinThesisError("Recovery inputs differ from merge execution intent.")
     try:
-        evidence = await joined_io(lambda: verify_output(paths, source, binary, selected, job))
+        if supplied is None:
+            supplied = await joined_io(validate_publication, paths, source, binary)
+        evidence = bind_job(supplied, selected, job)
     except (ValueError, KeyError, TypeError) as error:
         raise FinThesisError(f"Invalid merge output evidence: {error}") from error
     if intent and "effective_runtime" in intent:
-        if read_json(Path(evidence["path"]) / "merge-runtime.json") != intent["effective_runtime"]:
+        if evidence["effective_runtime"] != intent["effective_runtime"]:
             raise FinThesisError("Committed merge runtime differs from execution intent.")
     if selected_primary is not None:
         evidence["selected_primary"] = selected_primary
-    lifecycle("register")
-    result = await register_verified(
-        paths,
-        [evidence],
-        receipt_directory=paths.runs_dir / f"merge-register-{uuid4().hex}",
-        execution=execution,
-    )
-    if (
-        intent
-        and intent.get("work_key")
-        and result["registration"] == "registered"
-        and execution is not None
-    ):
+    directory = paths.runs_dir / f"merge-register-{uuid4().hex}"
+    if intent is not None:
+        result = await persist_outputs(
+            paths, [evidence], directory, intent, lifecycle, register=register_verified
+        )
+    else:
+        lifecycle("register")
+        result = await register_verified(
+            paths,
+            [evidence],
+            receipt_directory=directory,
+            progress=lambda phase: lifecycle(f"register.{phase}"),
+        )
+    result["verification"] = "verified"
+    result.pop("evidence", None)
+    if intent and intent.get("work_key") and result["registration"] == "registered":
         index = WorkIndex(paths.root, intent["registry_id"], "merge", intent["execution_id"])
         recovered = {
             **intent,

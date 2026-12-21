@@ -236,6 +236,11 @@ def contributing_tasks(evidence: dict[str, Any]) -> dict[str, list[dict[str, Any
     from forge.datasets.registration import file_task_ids
 
     tasks = {task["task_id"]: task for task in evidence["resolved_job"]["tasks"]}
+    if evidence.get("registration_version") == 1:
+        return {
+            item["path"]: [tasks[task_id] for task_id in item["source_task_ids"]]
+            for item in evidence["file_summaries"]
+        }
     return {
         name: [tasks[task_id] for task_id in ids]
         for name, ids in file_task_ids(evidence["manifest"], normalize=True)

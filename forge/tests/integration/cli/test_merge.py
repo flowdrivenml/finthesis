@@ -163,12 +163,15 @@ def test_prepare_freezes_registry_inputs_and_routes_existing_references(
     }
     monkeypatch.setattr(service, "discover", AsyncMock(return_value=discovery))
     monkeypatch.setattr(service, "resolve", Mock(return_value=binary))
+    monkeypatch.setattr(service, "registered_inputs", Mock(return_value=True))
     monkeypatch.setattr(service, "effective_runtime", Mock(return_value={}))
     monkeypatch.setattr(service.WorkIndex, "peek", AsyncMock(return_value={}))
     monkeypatch.setattr(service.WorkIndex, "acquire", AsyncMock(return_value={}))
     monkeypatch.setattr(service.WorkIndex, "release", AsyncMock())
 
-    def inputs(_paths: ProjectPaths, ids: list[int]) -> list[dict[str, Any]]:
+    def inputs(
+        _paths: ProjectPaths, ids: list[int], *, engine_admission: bool = False
+    ) -> list[dict[str, Any]]:
         return [files[i - 1] for i in ids]
 
     select_inputs = AsyncMock(side_effect=inputs)
@@ -178,6 +181,7 @@ def test_prepare_freezes_registry_inputs_and_routes_existing_references(
     def supervised(argv: list[str], **_: Any) -> Any:
         calls.append(argv[1])
         assert argv[1] == "--validate-job"
+        assert "--registered-inputs" in argv
         assert Path(argv[2]).name == "merge-job.json"
         return SimpleNamespace(returncode=0, stdout="{}")
 
@@ -293,6 +297,7 @@ def test_validation_rejection_keeps_generated_job_and_blocks_processing(
     }
     monkeypatch.setattr(service, "select_inputs", AsyncMock(return_value=[item]))
     monkeypatch.setattr(service, "resolve", Mock(return_value=binary))
+    monkeypatch.setattr(service, "registered_inputs", Mock(return_value=True))
     monkeypatch.setattr(service, "effective_runtime", Mock(return_value={}))
     monkeypatch.setattr(service.WorkIndex, "peek", AsyncMock(return_value={}))
     monkeypatch.setattr(service.WorkIndex, "acquire", AsyncMock(return_value={}))
