@@ -18,6 +18,7 @@ from forge.lab.research import open_source, select_rows
 from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
+from forge.studio import data_checks
 from forge.studio.synthetic import NAMESPACE, starter
 
 type Stage = Literal["Raw", "Normalized", "Merged", "Converted"]
@@ -423,6 +424,7 @@ async def _matches(ctx: ApplicationContext, row: Row, f: Filters) -> bool:
 
 def router(context: ApplicationContext) -> APIRouter:
     api = APIRouter()
+    api.include_router(data_checks.router(context))
 
     @api.get("/datasets")
     async def inventory(filters: Annotated[Filters, Query()]) -> Page:

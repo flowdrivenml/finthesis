@@ -1,5 +1,7 @@
 """Migrate registration metadata without altering publication artifacts."""
 
+import hashlib
+import json
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +15,10 @@ from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
 
-async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
+async def migrate(
+    paths: ProjectPaths, *, dry_run: bool, reviewed: dict[int, dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """When applying a review, only register exact, previously eligible plans."""
     plans: list[dict[str, Any]] = []
     async with database_connection(database_dsn(paths.root)) as c:
         async with c.cursor(row_factory=dict_row) as cursor:
@@ -92,7 +97,16 @@ async def migrate(paths: ProjectPaths, *, dry_run: bool) -> dict[str, Any]:
                     (ident, ident),
                 )
                 plan["legacy_dataset_input_references"] = await cur.fetchall()
+                if reviewed is not None:
+                    # Pin the complete verified inventory and linked archives, not just filenames.
+                    plan["evidence_digest"] = hashlib.sha256(
+                        json.dumps(evidence, sort_keys=True).encode()
+                    ).hexdigest()
                 if not dry_run:
+                    if reviewed is not None and reviewed.get(ident) != plan:
+                        raise FinThesisError(
+                            "Registration plan changed. Preview the migration again."
+                        )
                     async with c.transaction():
                         plan.update(await register_files(c, evidence, legacy_id=ident, raw=raw))
             except (FinThesisError, OSError, ValueError, KeyError) as error:

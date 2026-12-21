@@ -2,20 +2,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilePlus2, RefreshCw } from "lucide-react";
 import { api, post, type Workspace } from "./api";
+import type { components } from "./schema";
 import "./imports.css";
 
-type Sources = {
-  recordings: { key: string; name: string; size: string }[];
-  instruments: string[];
-};
-type Review = {
-  digest: string;
-  text: string;
-  total_bytes: string;
-  registry: string;
-  profile_fingerprint: string | null;
-  specification_fingerprint: string | null;
-};
+type Sources = components["schemas"]["Sources"];
+type Review = components["schemas"]["Plan"];
 
 function declaration(form: HTMLFormElement, family: string) {
   const values = new FormData(form);

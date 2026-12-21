@@ -593,6 +593,8 @@ async def browse(
             assert saved is not None
             evidence = saved["evidence"]
             summary = next(s for s in file_summaries(evidence) if s["path"] == row["primary_file"])
+            if args.dry_run:
+                return {"id": args.id, "summary": summary}
             await cur.execute(
                 "UPDATE historical_datasets SET operation_details=? WHERE id=?",
                 (json_text(summary), args.id),

@@ -18,6 +18,7 @@ import {
 } from "./model";
 import { interval, utc } from "./time";
 import { Synthetic } from "./Overview";
+import { Integrity, Migration } from "./Integrity";
 import { Handoff } from "./Handoff";
 import Preview from "./Preview";
 import "./datasets.css";
@@ -92,6 +93,7 @@ function Explorer({
   const tabs = streams.length
     ? ["Preview", "Streams", "Schema", "Partitions", "Lineage"]
     : ["Lineage"];
+  if (row.stage !== "Raw") tabs.push("Integrity");
   const active = tabs.includes(tab) ? tab : tabs[0];
   return (
     <div className="stack">
@@ -167,7 +169,9 @@ function Explorer({
           ))}
         </div>
         <div className="pad">
-          {active === "Lineage" ? (
+          {active === "Integrity" ? (
+            <Integrity key={row.key} row={row} />
+          ) : active === "Lineage" ? (
             <Lineage detail={detail} />
           ) : active === "Partitions" ? (
             <dl className="facts">
@@ -534,6 +538,7 @@ function Inventory({ workspace }: { workspace: Workspace }) {
           </div>
         )}
       </div>
+      <Migration environment={context.environment} />
     </div>
   );
 }
