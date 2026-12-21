@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   ChevronLeft,
@@ -10,9 +10,11 @@ import {
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import type { components } from "./schema";
+import { Indicator, MarketSetup, useMarketStatus } from "./InventoryStatus";
+import { Policies, Maintenance } from "./InventoryPolicies";
+import { Facts, Confirm, useReview, title } from "./InventoryReview";
 import "./Inventory.css";
 
-type Review = components["schemas"]["InventoryReview"];
 type Page = components["schemas"]["InventoryPage"];
 type Row = Record<string, string>;
 const exchanges = ["bybit", "binance", "okx", "bitget", "gateio"];
@@ -45,6 +47,15 @@ const columns = {
     "conversion_method",
   ],
   Exchanges: ["code", "name", "id"],
+  Specifications: [
+    "symbol",
+    "exchange",
+    "market_category",
+    "tick_size",
+    "qty_step",
+    "fetched_at",
+  ],
+  Evidence: ["identity_key", "id", "evidence_kind", "source_observed_at"],
   Instruments: [
     "symbol",
     "exchange",
@@ -56,24 +67,12 @@ const columns = {
   ],
 };
 type View = keyof typeof columns;
-const title = (name: string) => name.replaceAll("_", " ");
+
 const identity = (row: Row) =>
   [row.exchange, row.instrument_type, row.market_category, row.symbol].join(
     ".",
   );
 
-function Facts({ data }: { data: Row }) {
-  return (
-    <dl className="inventory-facts">
-      {Object.entries(data).map(([field, value]) => (
-        <div key={field}>
-          <dt>{title(field)}</dt>
-          <dd className="mono">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 function Pager({
   offset,
   more,
@@ -130,7 +129,7 @@ function Details({
   return (
     <article className="panel pad stack">
       <div className="between">
-        <h2>{row.symbol ?? row.name ?? row.code}</h2>
+        <h2>{row.symbol ?? row.name ?? row.code ?? row.identity_key}</h2>
         {row.symbol &&
           exchanges.includes(row.exchange) &&
           categories.includes(row.market_category) && (
@@ -175,200 +174,192 @@ function Details({
     </article>
   );
 }
-function Policies() {
-  const [name, choose] = useState("turnover");
-  const policy = useQuery({
-    queryKey: ["policy", name],
-    queryFn: ({ signal }) => api<Row>("/inventory/policy?name=" + name, signal),
+function Declaration() {
+  const [entity, kind] = useState("exchange");
+  const [declaration, edit] = useState("");
+  const [saved, record] = useState<Row>();
+  const { step, close, review, busy, error } = useReview();
+  const draft = { entity, declaration };
+  const validate = useMutation({
+    mutationFn: () => post<Row>("/inventory/catalogue/validate", draft),
   });
+  if (step) return <Confirm step={step} back={close} done={record} />;
+  if (saved)
+    return (
+      <section className="panel pad stack">
+        <p role="status">Registration checked against the selected registry.</p>
+        <Facts data={saved} />
+        <button
+          onClick={() => {
+            record(undefined);
+            edit("");
+            validate.reset();
+          }}
+        >
+          Another declaration
+        </button>
+      </section>
+    );
   return (
     <section className="panel pad stack">
-      <div className="between">
-        <h2>Local ranking policy</h2>
-        <select
-          aria-label="Policy"
-          value={name}
-          onChange={(e) => choose(e.target.value)}
+      <h2>Register a declaration</h2>
+      <p>
+        Paste a catalogue declaration in TOML. Check its fields before reviewing
+        the registry changes.{" "}
+        <a
+          href="https://flowdrivenml.github.io/finthesis/examples/catalogue/"
+          target="_blank"
+          rel="noreferrer"
         >
-          <option value="turnover">Turnover</option>
-          <option value="volume">Volume by base asset</option>
-        </select>
-      </div>
-      <p className="muted">
-        These settings govern a new build. Inspect a published snapshot for the
-        retained ranking.
+          Catalogue examples ↗
+        </a>
       </p>
-      {policy.data && <Facts data={policy.data} />}
-      {policy.error && <p role="alert">{policy.error.message}</p>}
+      <label>
+        Declaration type
+        <select
+          value={entity}
+          onChange={(e) => {
+            kind(e.target.value);
+            validate.reset();
+          }}
+        >
+          <option value="exchange">Exchange</option>
+          <option value="instrument">Instrument</option>
+          <option value="specs">Specification</option>
+        </select>
+      </label>
+      <textarea
+        className="mono"
+        aria-label="Declaration TOML"
+        rows={8}
+        required
+        maxLength={32768}
+        value={declaration}
+        onChange={(e) => {
+          edit(e.target.value);
+          validate.reset();
+        }}
+      />
+      <div className="row">
+        <button
+          disabled={!declaration || validate.isPending || busy}
+          onClick={() => validate.mutate()}
+        >
+          Validate declaration
+        </button>
+        <button
+          disabled={!declaration || busy}
+          className="primary"
+          onClick={() => review(draft, "Confirm registration")}
+        >
+          Review declaration
+        </button>
+      </div>
+      {validate.data && (
+        <>
+          <h3 role="status">Valid declaration</h3>
+          <Facts data={validate.data} />
+        </>
+      )}
+      {(error || validate.error) && (
+        <p role="alert">{(error ?? validate.error)?.message}</p>
+      )}
     </section>
   );
 }
-function Prepare({
-  catalogue,
-  navigate,
-}: {
-  catalogue: boolean;
-  navigate: Workspace["navigate"];
-}) {
-  const client = useQueryClient();
-  const [exchange, venue] = useState("bybit");
-  const [market, category] = useState("linear");
-  const [action, change] = useState("sync");
-  const [entity, kind] = useState("exchange");
-  const [declaration, edit] = useState("");
-  const plan = useMutation({
-    mutationFn: () =>
-      post<Review>(
-        "/inventory/review",
-        catalogue ? { entity, declaration } : { action, exchange, market },
-      ),
-  });
-  const commit = useMutation({
-    mutationFn: (token: string) => post<Row>("/inventory/confirm", { token }),
-    onSuccess: (result) => {
-      void client.invalidateQueries({ queryKey: ["inventory"] });
-      void client.invalidateQueries({ queryKey: ["specifications"] });
-      if (result.operation) navigate("/runs");
-    },
-  });
-  const review = plan.data;
+
+const common = ["base_asset", "quote_asset", "instrument_type"];
+const listed = ["exchange", "status", "settlement_asset", ...common];
+const filters: Record<View, string[]> = {
+  Markets: ["market", "symbol", "match", "availability", ...listed],
+  Instruments: ["market_category", "instrument", ...listed],
+  Entries: [...common, "excluded", "conversion"],
+  Rankings: ["currency", "universe"],
+  Evidence: [],
+  Specifications: [],
+  Exchanges: [],
+};
+const sorts: Record<View, string[]> = {
+  Markets: [
+    "identity",
+    "turnover",
+    "observed",
+    "measured",
+    "symbol",
+    "exchange",
+    "fetched",
+  ],
+  Instruments: ["identity", "symbol", "exchange", "type", "status", "id"],
+  Exchanges: ["code", "name", "id"],
+  Entries: ["rank", "symbol", "reference", "observed"],
+  Rankings: ["created", "policy", "currency", "ranked", "universe", "id"],
+  Evidence: ["identity", "id", "observed", "kind"],
+  Specifications: [],
+};
+const options: Record<string, string[]> = {
+  market: categories,
+  market_category: [...categories, "equity", "option"],
+  availability: ["available", "missing"],
+  excluded: ["true", "false"],
+  universe: ["partial", "complete"],
+  instrument_type: ["spot", "perpetual", "future"],
+  order: ["asc", "desc"],
+};
+function Filters({ view, apply }: { view: View; apply: (value: Row) => void }) {
+  if (!sorts[view].length) return null;
   return (
-    <section className="panel pad stack">
-      <h2>{catalogue ? "Register a declaration" : "Update one market"}</h2>
-      {commit.data ? (
-        <>
-          <p role="status">
-            Registration checked against the selected registry.
-          </p>
-          <Facts data={commit.data} />
-          <button
-            onClick={() => {
-              plan.reset();
-              commit.reset();
-              edit("");
-            }}
-          >
-            Another declaration
-          </button>
-        </>
-      ) : review ? (
-        <>
-          <p>
-            {review.effect} · registry <code>{review.registry}</code>
-          </p>
-          <Facts data={review.detail} />
-          <div className="row">
-            <button
-              disabled={commit.isPending}
-              onClick={() => {
-                plan.reset();
-                commit.reset();
-              }}
-            >
-              Back to draft
-            </button>
-            <button
-              disabled={commit.isPending || !!commit.error}
-              className="primary"
-              onClick={() => commit.mutate(review.token)}
-            >
-              {catalogue ? "Confirm registration" : "Confirm provider request"}
-            </button>
-          </div>
-        </>
-      ) : (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            plan.mutate();
-          }}
-        >
-          {catalogue ? (
-            <>
-              <p>
-                Paste a catalogue declaration in TOML. Review the identity and
-                applicable dates before writing.{" "}
-                <a
-                  href="https://flowdrivenml.github.io/finthesis/examples/catalogue/"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Catalogue examples ↗
-                </a>
-              </p>
-              <label>
-                Declaration type
-                <select value={entity} onChange={(e) => kind(e.target.value)}>
-                  <option value="exchange">Exchange</option>
-                  <option value="instrument">Instrument</option>
-                  <option value="specs">Specification</option>
+    <details className="panel pad inventory-filter">
+      <summary>Filters and ordering</summary>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const values: Row = {};
+          for (const [key, value] of new FormData(e.currentTarget))
+            if (String(value).trim()) values[key] = String(value).trim();
+          apply(values);
+        }}
+      >
+        {[...filters[view], "sort", "order"].map((field) => {
+          const choices =
+            field === "sort"
+              ? sorts[view]
+              : field === "instrument_type" && view === "Instruments"
+                ? [...options.instrument_type, "equity", "option"]
+                : options[field];
+          const label =
+            field === "conversion"
+              ? "Entry rank or reference"
+              : field === "match"
+                ? "Symbol pattern (* or ?)"
+                : field === "excluded"
+                  ? "Include exclusions"
+                  : title(field);
+          return (
+            <label key={field}>
+              {label}
+              {choices ? (
+                <select name={field}>
+                  <option value="">
+                    {field === "order" || field === "sort" ? "Default" : "Any"}
+                  </option>
+                  {choices.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
                 </select>
-              </label>
-              <textarea
-                className="mono"
-                aria-label="Declaration TOML"
-                rows={6}
-                required
-                maxLength={32768}
-                value={declaration}
-                onChange={(e) => edit(e.target.value)}
-              />
-            </>
-          ) : (
-            <>
-              <p className="muted">
-                Synchronization requests metadata. Refresh updates current
-                observations. Both contact the provider and write to the
-                selected registry.
-              </p>
-              <div className="row">
-                <label>
-                  Exchange
-                  <select
-                    value={exchange}
-                    onChange={(e) => venue(e.target.value)}
-                  >
-                    {exchanges.map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Market
-                  <select
-                    value={market}
-                    onChange={(e) => category(e.target.value)}
-                  >
-                    {categories.map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Action
-                  <select
-                    value={action}
-                    onChange={(e) => change(e.target.value)}
-                  >
-                    <option value="sync">Sync metadata</option>
-                    <option value="refresh">Refresh observations</option>
-                  </select>
-                </label>
-              </div>
-            </>
-          )}
-          <div>
-            <button disabled={plan.isPending}>
-              Review {catalogue ? "declaration" : "request"}
-            </button>
-          </div>
-        </form>
-      )}
-      {(commit.error || plan.error) && (
-        <p role="alert">{(commit.error ?? plan.error)?.message}</p>
-      )}
-    </section>
+              ) : (
+                <input name={field} maxLength={128} />
+              )}
+            </label>
+          );
+        })}
+        <button className="primary">Apply filters</button>
+        <button type="reset" onClick={() => apply({})}>
+          Reset filters
+        </button>
+      </form>
+    </details>
   );
 }
 function Browser({
@@ -381,7 +372,8 @@ function Browser({
   const [view, setView] = useState<View>(catalogue ? "Instruments" : "Markets");
   const [draft, setDraft] = useState("");
   const [query, search] = useState("");
-  const [sort, order] = useState("identity");
+  const [applied, filter] = useState<Row>({});
+  const provider = useMarketStatus(!catalogue);
   const [offset, setOffset] = useState(0);
   const [row, select] = useState<Row>();
   const [snapshot, pin] = useState("");
@@ -393,6 +385,7 @@ function Browser({
   function switchView(next: View, id = "") {
     page(0);
     setView(next);
+    filter({});
     setDraft("");
     search("");
     pin(id);
@@ -401,19 +394,33 @@ function Browser({
   const args = new URLSearchParams({ search: query, offset: String(offset) });
   if (catalogue)
     args.set("entity", view === "Exchanges" ? "exchange" : "instrument");
-  if (view === "Markets") args.set("sort", sort);
+  const specifications = view === "Specifications" || view === "Evidence";
+  if (specifications) {
+    args.delete("entity");
+    args.set("current", String(view === "Specifications"));
+  }
+  for (const [field, value] of Object.entries(applied)) args.set(field, value);
   if (snapshot) args.set("snapshot", snapshot);
   const path =
     "/inventory/" +
-    (catalogue ? "catalogue" : view === "Markets" ? "markets" : "rankings") +
+    (specifications
+      ? "evidence"
+      : catalogue
+        ? "catalogue"
+        : view === "Markets"
+          ? "markets"
+          : "rankings") +
     "?" +
     args;
   const results = useQuery({
     queryKey: ["inventory", path],
+    staleTime: 0,
+    enabled: mode === "browse",
+    refetchInterval: provider.data?.active && view === "Markets" ? 2000 : false,
     queryFn: ({ signal }) => api<Page>(path, signal),
   });
   const tabs: View[] = catalogue
-    ? ["Instruments", "Exchanges"]
+    ? ["Instruments", "Exchanges", "Specifications", "Evidence"]
     : ["Markets", "Rankings"];
   return (
     <div className="stack market-browser">
@@ -449,15 +456,40 @@ function Browser({
           </button>
         )}
       </div>
+      {provider.error && <p role="alert">{provider.error.message}</p>}
+      {provider.data && (
+        <Indicator status={provider.data} navigate={navigate} />
+      )}
       {mode === "write" ? (
-        <Prepare catalogue={catalogue} navigate={navigate} />
+        catalogue ? (
+          <Declaration />
+        ) : (
+          <MarketSetup status={provider.data} navigate={navigate} />
+        )
       ) : mode === "policies" ? (
-        <Policies />
+        <Policies navigate={navigate} />
       ) : (
         <>
-          {snapshot && (
-            <p>
-              Published ranking · <code>{snapshot}</code>
+          {(view === "Rankings" || view === "Entries") && (
+            <Maintenance
+              key={snapshot}
+              snapshot={snapshot}
+              navigate={navigate}
+            />
+          )}
+          <Filters
+            key={view}
+            view={view}
+            apply={(value) => {
+              page(0);
+              filter(value);
+            }}
+          />
+          {!!Object.keys(applied).length && (
+            <p className="muted">
+              {Object.entries(applied)
+                .map(([field, value]) => title(field) + " · " + value)
+                .join(" / ")}
             </p>
           )}
           <div className="between">
@@ -475,7 +507,7 @@ function Browser({
                   view === "Rankings"
                     ? "Policy or snapshot ID"
                     : view === "Entries"
-                      ? "Symbol"
+                      ? "Symbol · use * or ?"
                       : catalogue
                         ? "Search catalogue"
                         : "Symbol or exchange"
@@ -487,20 +519,6 @@ function Browser({
               <button>
                 <Search /> Search
               </button>
-              {view === "Markets" && (
-                <select
-                  aria-label="Sort markets"
-                  value={sort}
-                  onChange={(e) => {
-                    page(0);
-                    order(e.target.value);
-                  }}
-                >
-                  <option value="identity">Identity</option>
-                  <option value="turnover">Native turnover</option>
-                  <option value="observed">Observation time</option>
-                </select>
-              )}
             </form>
             <Pager go={page} offset={offset} more={!!results.data?.more} />
           </div>
@@ -514,16 +532,37 @@ function Browser({
           {results.error && <p role="alert">{results.error.message}</p>}
           {results.data &&
             (!results.data.rows.length ? (
-              <div className="panel pad">
-                <h2>No matches on this page</h2>
-                <p>
-                  {view === "Markets"
-                    ? "Sync a market to discover instruments or open Catalogue for manual declarations."
-                    : view === "Rankings"
-                      ? "Use ft markets rank update to publish a snapshot after reviewing your local policies."
-                      : "Check your search and registry."}
-                </p>
-              </div>
+              view === "Markets" &&
+              !offset &&
+              !query &&
+              !Object.keys(applied).length ? (
+                <div className="panel pad stack">
+                  <h2>Build your local market catalogue</h2>
+                  <p>
+                    Start with Bybit linear contracts or choose another exchange
+                    and market. Existing datasets remain available offline.
+                  </p>
+                  <div className="row">
+                    <button className="primary" onClick={() => show("write")}>
+                      <CloudDownload /> Load missing metadata
+                    </button>
+                    <button onClick={() => navigate("/catalogue")}>
+                      Declare your own instruments
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="panel pad">
+                  <h2>No matches on this page</h2>
+                  <p>
+                    {view === "Markets"
+                      ? "Sync a market to discover instruments or open Catalogue for manual declarations."
+                      : view === "Rankings"
+                        ? "Open Policies to publish from stored observations or refresh both presets."
+                        : "Check your search and registry."}
+                  </p>
+                </div>
+              )
             ) : (
               <div className="panel table-wrap">
                 <table>
@@ -561,7 +600,14 @@ function Browser({
                 </table>
               </div>
             ))}
-          {row && <Details key={identity(row)} row={row} navigate={navigate} />}
+          {row && view === "Entries" ? (
+            <section className="panel pad stack">
+              <h2>Retained entry · {row.instrument_reference}</h2>
+              <Facts data={row} />
+            </section>
+          ) : (
+            row && <Details key={identity(row)} row={row} navigate={navigate} />
+          )}
         </>
       )}
     </div>

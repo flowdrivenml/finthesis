@@ -122,3 +122,50 @@ async def test_okx_product_responses_shared_only_in_single_collection(
     assert (
         sum(s.statistics_state == "complete" for s in await scope_status(collection_scope.dsn)) == 2
     )
+
+
+async def test_python_scope_is_not_reused_after_registry_replacement(
+    collection_scope: CollectionScope,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import AsyncIterator
+
+    from forge.markets.models import Market
+    from forge.markets.providers.public import PublicProvider
+    from forge.workflows import WorkflowError, Workflows
+
+    calls: list[str] = []
+
+    async def pages(
+        self: PublicProvider, market: Market, *, metadata: bool
+    ) -> AsyncIterator[list[dict[str, object]]]:
+        assert metadata
+        calls.append(f"{self.exchange}.{market}")
+        yield []
+
+    monkeypatch.setattr(PublicProvider, "pages", pages)
+    root = tmp_path / "checkout"
+    (root / "forge").mkdir(parents=True)
+    (root / "forge" / "pyproject.toml").write_text('[project]\nname="finthesis"\n')
+    (root / "engine").mkdir()
+    api = Workflows.open(project_root=root, testing=True)
+    assert await api.instruments(exchange="bybit", market="linear") == ()
+    assert all(s.state == "missing" for s in await api.readiness())
+    assert calls == []
+    assert (await api.sync(exchange="bybit", market="linear"))["status"] == "complete"
+    assert (await api.sync(exchange="bybit", market="linear"))["cached"] == ["bybit.linear"]
+    assert calls == ["bybit.linear"]
+
+    # Replace only the isolated test registry. The original workspace pin must
+    # fail closed before any request, and the new registry must start empty.
+    original = Path(collection_scope.dsn)
+    assert original.parent.parent == tmp_path.parent
+    replacement = tmp_path / "finthesis_test.sqlite3"
+    migrate_testing_database(dsn=str(replacement))
+    replacement.replace(original)
+    with pytest.raises(WorkflowError, match="identity changed"):
+        await api.sync(exchange="bybit", market="linear")
+    fresh = Workflows.open(project_root=root, testing=True)
+    assert all(s.state == "missing" for s in await fresh.readiness())
+    assert calls == ["bybit.linear"]
