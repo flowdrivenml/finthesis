@@ -4,9 +4,11 @@ import hashlib
 import json
 import os
 import sys
+import tomllib
 from contextlib import suppress
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from forge.lab.projects import Project
@@ -100,6 +102,49 @@ def process_environment(
     return env
 
 
+_RUFF_DEFAULT = """target-version = "py312"
+line-length = 100
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "ASYNC"]
+[lint.isort]
+known-first-party = ["forge"]
+[format]
+quote-style = "double"
+"""
+
+
+def _ruff_defaults(directory: Path, target: Path) -> None:
+    """Keep Lab's persistent plugin paths stable as the project adopts or removes Ruff."""
+    baseline = target.with_suffix(".generated")
+    if target.is_symlink() or baseline.is_symlink():
+        return
+    original = baseline.read_bytes() if baseline.is_file() else _RUFF_DEFAULT.encode()
+    if target.exists() and target.read_bytes() != original:
+        return  # A manually edited FinThesis profile takes precedence.
+    value = _RUFF_DEFAULT
+    for name in (".ruff.toml", "ruff.toml", "pyproject.toml"):
+        source = directory / name
+        if not source.is_file():
+            continue
+        if name == "pyproject.toml":
+            try:
+                tool = tomllib.loads(source.read_text()).get("tool")
+            except (OSError, ValueError):
+                continue
+            if not isinstance(tool, dict) or "ruff" not in tool:
+                continue
+        value = f"extend = {json.dumps(str(source), ensure_ascii=False)}\n"
+        break
+    if target.exists() and original == value.encode():
+        return
+    # Launch holds the profile lock. Replace only generated files, never Lab settings.
+    with TemporaryDirectory(dir=target.parent) as temp:
+        for path in (target, baseline):
+            fresh = Path(temp) / path.name
+            fresh.write_text(value)
+            fresh.replace(path)
+
+
 def environment(
     context: ApplicationContext, project: Project, registry: str, runtime: Path
 ) -> dict[str, str]:
@@ -131,20 +176,10 @@ def environment(
             "autoStartDefaultKernel": True,
         },
     )
-    custom = any(
-        (project.directory / name).is_file()
-        for name in ("ruff.toml", ".ruff.toml", "pyproject.toml")
-    )
     default_ruff = base / "ruff.toml"
-    with suppress(FileExistsError):
-        with default_ruff.open("x") as f:
-            f.write(
-                'target-version = "py312"\nline-length = 100\n[lint]\nselect = ["E4", "E7", "E9", "F", "I", "UP", "B", "ASYNC"]\n[lint.isort]\nknown-first-party = ["forge"]\n[format]\nquote-style = "double"\n'
-            )
-    args = [] if custom else [f"--config={default_ruff}"]
-    ruff: dict[str, object] = {"enabled": True, "formatEnabled": False}
-    if not custom:
-        ruff["config"] = str(default_ruff)
+    _ruff_defaults(project.directory, default_ruff)
+    args = [f"--config={default_ruff}"]
+    ruff: dict[str, object] = {"enabled": True, "formatEnabled": False, "config": str(default_ruff)}
     plugins: dict[str, object] = {
         name: {"enabled": False}
         for name in (

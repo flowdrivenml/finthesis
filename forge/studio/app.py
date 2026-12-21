@@ -71,8 +71,10 @@ def create_app(
         try:
             yield
         finally:
-            await operations.shutdown()
-            await asyncio.gather(lab.shutdown(), marimo_server.shutdown())
+            try:
+                await operations.shutdown(context)
+            finally:
+                await asyncio.gather(lab.shutdown(context), marimo_server.shutdown(context))
 
     app = FastAPI(
         title="FinThesis Studio",

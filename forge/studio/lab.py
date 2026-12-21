@@ -188,32 +188,29 @@ class Server:
     ) -> Status:
         with self.lock:
             identity = self.status.project_id
-            project, argv, route = self.prepare(context, notebook)
-            if self.process:
-                active = self.process
-                if active.child.poll() is None:
-                    if (
-                        active.registry != registry
-                        or active.project != project
-                        or not active.ready()
-                    ):
-                        raise FinThesisError(
-                            f"{self.label} ownership or readiness changed. Stop {self.label} before retrying."
-                        )
-                    self.status = Status(
-                        state="ready",
-                        project_id=identity,
-                        url=active.base + route,
-                        instance=active.instance,
-                        message=f"{self.label} is already running. Return to the editing tab or open the link if it was closed.",
-                    )
-                    return self.status
-                active.stop()
+            if self.process and self.process.child.poll() is not None:
+                self.process.stop()
                 self.process = None
+            if self.process:
+                project, _, route = self.prepare(context, notebook)
+                active = self.process
+                if active.registry != registry or active.project != project or not active.ready():
+                    raise FinThesisError(
+                        f"{self.label} ownership or readiness changed. Stop {self.label} before retrying."
+                    )
+                self.status = Status(
+                    state="ready",
+                    project_id=identity,
+                    url=active.base + route,
+                    instance=active.instance,
+                    message=f"{self.label} is already running. Return to the editing tab or open the link if it was closed.",
+                )
+                return self.status
             self.status = Status(
                 state="starting", project_id=identity, message=f"Starting {self.label}."
             )
             try:
+                project, argv, route = self.prepare(context, notebook)
                 base = self.directory(context, project, registry)
                 ensure_private(base)
                 with acquire_file_lock(base / "server.lock") as lock:
@@ -294,9 +291,9 @@ class Server:
 _servers: dict[tuple[int, str], Server] = {}
 
 
-async def shutdown() -> None:
-    await asyncio.gather(*(asyncio.to_thread(server.stop) for server in _servers.values()))
-    _servers.clear()
+async def shutdown(context: ApplicationContext) -> None:
+    owned = [_servers.pop(key) for key in list(_servers) if key[0] == id(context)]
+    await asyncio.gather(*(asyncio.to_thread(server.stop) for server in owned))
 
 
 def router(context: ApplicationContext, *, browser: bool) -> APIRouter:

@@ -192,6 +192,13 @@ test(
     await page.getByRole("dialog").getByRole("combobox").fill("Notebooks");
     await page.keyboard.press("Enter");
     await page.getByText("Recent notebooks").waitFor();
+    const [reopened] = await Promise.all([
+      context.waitForEvent("page"),
+      page.getByRole("link", { name: "Return to marimo" }).click(),
+    ]);
+    await reopened.getByText("import marimo as mo").first().waitFor();
+    assert.equal(await reopened.title(), "inspect_py.py");
+    await reopened.close();
     for (const editor of ["marimo", "Lab"]) {
       page.once("dialog", (d) => d.accept());
       const stop = button(page, "Stop " + editor);

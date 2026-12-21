@@ -299,9 +299,24 @@ function ProjectDetail({
             <p className="muted">{s.message}</p>
           </div>
           <div className="row">
-            <button onClick={() => opened(s.notebook)} disabled={marimo.busy}>
-              Reopen
-            </button>
+            {s.state === "ready" && s.url ? (
+              <a
+                className="button"
+                href={s.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink />
+                Return to marimo
+              </a>
+            ) : (
+              <button
+                onClick={() => opened(s.notebook)}
+                disabled={marimo.busy || s.state !== "failed"}
+              >
+                Retry marimo
+              </button>
+            )}
             <button
               className="danger"
               disabled={terminate.isPending}
