@@ -162,3 +162,17 @@ fn builds_generated_parallel_merge_manifest() {
 
     fs::remove_dir_all(&staging).unwrap();
 }
+
+#[test]
+fn depth_manifest_preserves_a_manual_venue_code() {
+    use finthesis_engine::shared::domain::canonical::Exchange;
+
+    let workspace = tempfile::tempdir().unwrap();
+    let input = crate::publication::depth_publication(workspace.path(), 105);
+    let mut inventory = build_depth_inventory(&[input]).unwrap();
+    for task in &mut inventory {
+        task.boundary.exchange = Exchange::from_code("example_exchange").unwrap();
+    }
+    let streams = build_merge_streams(&inventory, &[105]).unwrap();
+    assert_eq!(streams[0].exchange, "example_exchange");
+}

@@ -277,7 +277,7 @@ pub fn build_merge_streams(
             })?,
             dataset_id,
 
-            exchange: format!("{:?}", boundary.exchange).to_lowercase(),
+            exchange: boundary.exchange.as_str().to_owned(),
             instrument_id: boundary.instrument_id,
             symbol: boundary.symbol.clone(),
             stream_id: boundary.stream_id.clone(),
