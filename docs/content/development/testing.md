@@ -29,7 +29,7 @@ uv run --project forge --locked --group dev --group lab pytest -c forge/pyprojec
 To exercise the real converter with Forge-generated jobs and synthetic merge input, build the debug binary and opt in explicitly. These tests use temporary directories and substitute fixture discovery, so they exercise the process handoff and committed output without a database.
 
 ```bash
-cargo build --locked --manifest-path engine/Cargo.toml --features historical,monitor-tui --bin finthesis-convert
+cargo build --locked --manifest-path engine/Cargo.toml --features historical --bin finthesis-convert
 FINTHESIS_TEST_CONVERT_BINARY="$PWD/target/debug/finthesis-convert" \
   uv run --project forge --locked --group dev --group lab pytest -c forge/pyproject.toml \
   forge/tests/unit/historical/conversion/test_conversion.py -k forge_prepared_job_runs_in_real_engine
@@ -101,21 +101,21 @@ cargo test --locked --manifest-path engine/Cargo.toml --features historical \
   --test historical_convert
 ```
 
-To inspect a portable output directly, export the 12-row dashboard fixture into a temporary directory and run it with the managed historical converter.
+To inspect a portable output directly, export the 12-row conversion fixture into a temporary directory and run it with the managed historical converter.
 
 ```bash
 ft engine build convert
 preview=$(mktemp -d)
 FINTHESIS_CONVERSION_PREVIEW_DIR="$preview" \
   cargo test --locked --manifest-path engine/Cargo.toml --features historical \
-  --test historical_convert portable::export_conversion_dashboard_preview -- --ignored --exact
+  --test historical_convert portable::export_conversion_fixture -- --ignored --exact
 job=$(find "$preview" -name job.json -print -quit)
 .bin/finthesis-convert --job "$job" --validate
 .bin/finthesis-convert --job "$job" --run
 jq '{statistics, integrity}' "$(dirname "$job")/converted/manifest.json"
 ```
 
-Expect 12 physical rows, including one reconstruction record, with six identity, five converted and one unavailable valuation. Both `source_preservation` and `conversion_validation` pass. To inspect the monitor, use `--run --tui` in an interactive terminal with a fresh fixture destination.
+Expect 12 physical rows, including one reconstruction record, with six identity, five converted and one unavailable valuation. Both `source_preservation` and `conversion_validation` pass.
 
 The optional recorded check requires the exact pinned Bybit publication. A relocated copy can be selected with `FINTHESIS_RECORDED_CONVERT_INPUT`. The prefix case materializes 4,096 events, including causal reconstruction and reference prehistory. The ignored `publishes_canonical_recorded_conversion` test is the full recorded replay and requires space for the converted publication.
 
@@ -124,19 +124,3 @@ cargo test --locked --manifest-path engine/Cargo.toml --features historical-real
   --test historical_recorded_convert validates_canonical_recorded_prefix_with_causal_prehistory \
   -- --exact --nocapture
 ```
-
-<a id="workshop-component-verification"></a>
-<a id="protocol-and-contract-verification"></a>
-<a id="depth-and-fixture-checks"></a>
-<a id="native-decoding-and-l2-storage"></a>
-<a id="normalization-integrity-and-comparison"></a>
-<a id="typed-live-trades-and-depth-recovery"></a>
-<a id="ordering-and-operational-measurements"></a>
-<a id="direct-trade-consumption"></a>
-<a id="trade-plan-compatibility"></a>
-<a id="generated-depth-sessions"></a>
-<a id="book-analytics"></a>
-<a id="simulated-execution"></a>
-<a id="workshop-registry"></a>
-
-[Historical notes on workshop and live verification](archive-testing.md)

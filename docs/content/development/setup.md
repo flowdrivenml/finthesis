@@ -7,11 +7,11 @@ Set up a checkout and verify the Python and Rust toolchains before using provide
 On a supported Linux or macOS installation, set up the contributor environment. Use the installed launchers for Studio. Keep the `uv run` commands below in their own environment so syncing a subset of dependency groups leaves Studio intact.
 
 ```bash
-./install.sh --dev --skip-market-init
+./install.sh --dev --no-launch --skip-market-init
 ft studio doctor --testing
 ```
 
-The development installer selects testing for registry setup, migrations, and market initialization. It verifies Rustfmt and Clippy. The development and standard installations can coexist. Forge commands still default to production. Pass `--testing` for testing registry commands, including `ft studio --testing` and `ft tui --testing`. The installed browser bundle is built from the checkout. Rerun the same installer after changing Studio assets.
+The development installer selects testing for registry setup, migrations, and local verification. It verifies Rustfmt and Clippy. The development and standard installations can coexist. Forge commands still default to production. Pass `--testing` for testing registry commands, including `ft studio --testing`. The installed browser bundle is built from the checkout. Rerun the same installer after changing Studio assets.
 
 For manual setup, use Python 3.12 or newer linked against SQLite 3.45 or newer, uv, Neovim, and Rust/Cargo 1.89 or newer. The repository has no checked-in Rust toolchain pin or declared Cargo minimum Rust version. The repository root contains the Cargo workspace manifest and shared `Cargo.lock`. Engine remains a package with its own `engine/Cargo.toml`. Managed Engine builds target the host and reject a configured foreign target. Conversion's atomic no-replace publication implementation is Linux-only.
 
@@ -47,7 +47,7 @@ uv run --project forge --locked ft engine build normalize
 uv run --project forge --locked ft engine status
 ```
 
-Use `merge` or `convert` as the explicit target when that stage changes. The default managed build selects normalization. Forge builds approved release targets with the historical and monitor features and installs independent copies under `.bin/`. Cargo's own build output is separate. A direct Cargo test or build leaves Forge's installed executable as it was. `engine status` reports the installed checksum and recorded revision. Compare that revision to the code you intend to exercise, and rebuild after relevant edits. A verified checksum establishes installation integrity. Recorded revision and dirty state are limited source provenance. [Managed Engine implementation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py) · [Engine CLI](../reference/cli/engine.md)
+Use `merge` or `convert` as the explicit target when that stage changes. The default managed build selects normalization. Forge builds approved release targets with the `historical` feature and installs independent copies under `.bin/`. Cargo's own build output is separate. A direct Cargo test or build leaves Forge's installed executable as it was. `engine status` reports the installed checksum and recorded revision. Compare that revision to the code you intend to exercise, and rebuild after relevant edits. A verified checksum establishes installation integrity. Recorded revision and dirty state are limited source provenance. [Managed Engine implementation](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py) · [Engine CLI](../reference/cli/engine.md)
 
 ## Local research data
 
@@ -95,12 +95,3 @@ npm run dev
 Open the local preview at `http://localhost:3000/finthesis/` while the development server runs. The production build writes the static export to `docs/out/`. See the [documentation contributor guide](https://github.com/flowdrivenml/finthesis/blob/main/docs/README.md) for navigation, diagrams, validation and publication.
 
 The commands in this handbook work without a clipboard helper. If your shell has `cpout`, use it separately for human-readable output. In Bash or Zsh, enable `set -o pipefail` before piping a check so the check's failure reaches the shell. Keep interactive commands and machine-consumed output in their original form.
-
-<a id="workshop-sdk"></a>
-<a id="standalone-live-startup"></a>
-<a id="live-component-checks"></a>
-<a id="transport-guarantees"></a>
-<a id="evidence-and-exact-values"></a>
-<a id="subscription-and-heartbeat-policies"></a>
-
-[Historical notes on workshop and live setup](archive-setup.md)

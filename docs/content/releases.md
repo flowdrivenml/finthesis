@@ -1,6 +1,6 @@
 # Releases and changelog
 
-[v0.1.0 — Historical Data Infrastructure](https://github.com/flowdrivenml/finthesis/releases/tag/v0.1.0), published November 25, 2026, is the first official source release. It covers historical acquisition, external file registration, normalization, merge, and optional quote conversion. Forge runs the workflow from a recipe, registers and inspects outputs in the CLI and TUI, and exposes Parquet data to Python and Jupyter.
+[v0.1.0 — Historical Data Infrastructure](https://github.com/flowdrivenml/finthesis/releases/tag/v0.1.0), published November 25, 2026, is the first official source release. It covers historical acquisition, external file registration, normalization, merge, and optional quote conversion. Forge runs the workflow from a recipe, registers and inspects outputs, and exposes Parquet data to Python and Jupyter.
 
 The [standard installer](getting-started/installation.md) supports Ubuntu, Debian, and supported macOS releases on x86-64 and ARM64. The conversion publication step currently requires Linux. Historical coverage varies by provider, instrument, feed, and date.
 

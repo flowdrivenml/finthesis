@@ -2,10 +2,6 @@
 
 Runs covers logical Forge operations, attempts, child runs, and retained evidence. Start with [inspect execution history](../../workflows/inspection/runs.md) for practical examples. Use [registry identity](../../concepts/identity.md#registry-identity) to choose the environment. Production is the default, and `--testing` and `--production` are mutually exclusive.
 
-<a id="observe-an-explicit-local-file"></a>
-
-[Historical notes on local observation records](archive-runs.md)
-
 ## Browse the selected registry
 
 | Command | Arguments and options | Effect |
@@ -62,7 +58,7 @@ ft runs logs RUN_ID --testing --limit 50
 ft runs report RUN_ID --testing --section outputs
 ```
 
-Events use a prefix of the retained JSONL in file order, bounded to 1 MiB and up to `--limit` events, default 100, range 1–1,000. Invalid lines are marked in the result. Fixed Engine and validation stdout and stderr streams use independent 12 KiB tails. The terminal can also show a bounded Engine TUI diagnostic stream when retained. Engine tails do not use the event count limit. Some event producers omit time, level, or stage. There is no follow mode or log filtering by level or stage.
+Events use a prefix of the retained JSONL in file order, bounded to 1 MiB and up to `--limit` events, default 100, range 1–1,000. Invalid lines are marked in the result. Fixed Engine and validation stdout and stderr streams use independent 12 KiB tails. Older runs may retain additional diagnostic logs. Engine tails do not use the event count limit. Some event producers omit time, level, or stage. There is no follow mode or log filtering by level or stage.
 
 Report sections accept `all` (default), `summary`, `inputs`, `outputs`, `diagnostics`, and `artifacts`. Details vary by operation and phase.
 

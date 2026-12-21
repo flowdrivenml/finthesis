@@ -2,7 +2,7 @@
 
 # Using FinThesis
 
-FinThesis turns historical market-data archives into research-ready trade and order-book datasets. Run the historical pipeline from the command line or use the interactive Forge workspace to run recipes, inspect outputs, and review execution history.
+FinThesis turns historical market-data archives into research-ready trade and order-book datasets. Use Studio in your browser, compose workflows in Python or automate a recipe with the CLI.
 
 Forge manages the recipes and tracks runs in SQLite. The Rust Engine writes the historical records to Parquet. Open a publication in Python to read Arrow batches or query a selection with Polars.
 
@@ -12,7 +12,7 @@ Use [FinThesis Studio](workflows/studio.md) to review a dataset in your browser,
 
 ## Get your first dataset
 
-[Install FinThesis](getting-started/installation.md) and follow the [Quick Start](getting-started/quickstart.md). The included recipe prepares three UTC days of Bybit BTCUSDT trades and L2 depth. Use the [interactive Forge workspace](workflows/forge-tui.md) to run the recipe and inspect the merged publication.
+[Install FinThesis](getting-started/installation.md) and follow the [Quick Start](getting-started/quickstart.md). The included recipe prepares three UTC days of Bybit BTCUSDT trades and L2 depth. Use the [Studio workspace](workflows/studio.md) to run the recipe and inspect the merged publication.
 
 After the run, [inspect its outcome](workflows/inspection/runs.md) and [check the published files](workflows/inspection/datasets.md). To start without exchange downloads, [try the synthetic notebook](research/notebooks.md#try-synthetic-data). If you already have recordings, [register external data](workflows/acquisition/external-data.md).
 
@@ -33,7 +33,5 @@ Use the [workflow guides](workflows/index.md) for individual operations, the [re
 ## What the data establishes
 
 An archive describes what a provider supplied. Normalization interprets those bytes using a profile and instrument metadata. A merged timeline can support a reproducible query without proving that the provider observed every event. Check [time and coverage](concepts/time.mdx), [depth reconstruction](concepts/depth.md) and [ordering](concepts/ordering.md) before treating two observations as contemporaneous.
-
-Live trading and production execution belong to Latensia. The [archive](workflows/offline-live.md) preserves the former workspace procedures for historical context.
 
 The broader research agenda includes statistical methods, machine learning, backtesting and strategy research. The workflow documented here ends with data access and inspection. The [research guides](research/index.md) also describe the specific local notebook and study tools available in the checkout.

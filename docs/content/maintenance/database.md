@@ -16,11 +16,11 @@ Run `ft database status` and record the path, purpose and UUID. Use `ft database
 
 The same rule applies to `finthesis.toml` and its predecessor `marketforge.toml` under `data/.config/forge/`. An upgrade reuses a single existing regular file. It rejects a legacy symlink or two competing names. Creating a second registry would split your history, and matching numeric publication IDs would no longer identify the same data.
 
-If both exist, stop Studio, Lab, the terminal workspace and any other writers. Preserve both complete sets, including SQLite sidecar files. Establish which belongs to the intended checkout from your backups and recorded identity before separating them. Never combine tables by ID, rename a live database or delete an unknown file. Check status and the original UUID again before running a new operation.
+If both exist, stop Studio, managed editors and any other writers. Preserve both complete sets, including SQLite sidecar files. Establish which belongs to the intended checkout from your backups and recorded identity before separating them. Never combine tables by ID, rename a live database or delete an unknown file. Check status and the original UUID again before running a new operation.
 
 ## Back up and restore the registry
 
-For a browser backup, start `ft studio --testing`, open **Storage** and select **Review backup**. Check the registry UUID and destination before confirming. The new directory under `data/backups/` contains a private copy of registry metadata and configuration. Store it separately from the machine you are protecting. Use the CLI below to choose a custom destination or exercise a restore.
+For a browser backup, start `ft studio --testing`, open **Storage** and select **Review backup**. Check the registry UUID and destination before confirming. The new directory under `data/backups/` contains a private copy of registry metadata and configuration. Store it separately from the machine you are protecting. Use the CLI below for a custom backup destination. To exercise a restore in Studio, choose **Diagnostics → Restore a Testing backup**, enter the backup ID under `data/backups/` and review the new disposable database name before confirming.
 
 ### Create a Database Backup
 

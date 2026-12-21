@@ -156,7 +156,7 @@ export const diagrams = {
       Research: ["READ"],
     },
     nodes: {
-      U: ["configuration", "CLI and Forge TUI"],
+      U: ["configuration", "Studio, Python and CLI"],
       F: ["processing", "Forge orchestration"],
       DB: ["registry", "SQLite registry"],
       RAW: ["source", "Managed source files"],
@@ -180,33 +180,6 @@ export const diagrams = {
       ["DB", "READ", "Registry-backed inspection"],
     ],
   },
-  windows: {
-    view: "layers",
-    groups: {
-      Launch: ["Parent", "Launcher", "Worker"],
-      Execute: ["Acquire", "Engine"],
-      Record: ["Registry"],
-    },
-    caption:
-      "The stage window displays progress. Its parent verifies the retained outcome.",
-    title: "Pipeline stage windows",
-    nodes: {
-      Parent: ["processing", "Parent Forge pipeline"],
-      Launcher: ["configuration", "Ghostty adapter"],
-      Worker: ["processing", "Private stage worker"],
-      Acquire: ["acquisition", "Acquisition service"],
-      Engine: ["processing", "Pinned Engine invocation"],
-      Registry: ["registry", "Publication registry or work index"],
-    },
-    edges: [
-      ["Parent", "Launcher", "Live progress boundary"],
-      ["Launcher", "Worker", undefined, "dependency"],
-      ["Worker", "Acquire"],
-      ["Worker", "Engine"],
-      ["Worker", "Parent", "Retained outcome and notification"],
-      ["Parent", "Registry", "Verify and record Engine output", "metadata"],
-    ],
-  },
   forge: {
     caption:
       "Forge prepares inputs, supervises the Engine and verifies committed output before registration.",
@@ -219,7 +192,7 @@ export const diagrams = {
     },
     title: "Forge services and evidence",
     nodes: {
-      Entry: ["configuration", "CLI, Forge TUI or pipeline recipe"],
+      Entry: ["configuration", "Studio, Python or CLI"],
       Forge: ["processing", "Forge operation services"],
       Markets: ["source", "Metadata and rankings"],
       Acquisition: ["acquisition", "Archive acquisition"],
@@ -634,37 +607,6 @@ export const diagrams = {
       ["Merge", "Result"],
       ["Result", "Value", "[convert] configured", "optional"],
       ["Batch", "Stop", "Preparation only", "optional"],
-    ],
-  },
-  terminal: {
-    view: "layers",
-    groups: {
-      Entry: ["CLI", "TUI"],
-      Control: ["Queries", "Controller", "Lock"],
-      Operations: ["Services", "Engine", "Report"],
-    },
-    caption: "The CLI and terminal workspace share Forge services.",
-    title: "Terminal requests and results",
-    nodes: {
-      CLI: ["configuration", "Direct CLI"],
-      Services: ["processing", "Forge services"],
-      TUI: ["configuration", "Textual screens and forms"],
-      Queries: ["processing", "Debounced screen queries"],
-      Controller: ["processing", "Application operation controller"],
-      Lock: ["verification", "Workspace ownership"],
-      Engine: ["processing", "Owned process and readers"],
-      Report: ["evidence", "Existing run artifacts"],
-    },
-    edges: [
-      ["CLI", "Services", undefined, "dependency"],
-      ["TUI", "Queries", undefined, "dependency"],
-      ["TUI", "Controller", undefined, "dependency"],
-      ["Queries", "Services"],
-      ["Controller", "Lock"],
-      ["Lock", "Services"],
-      ["Services", "Engine"],
-      ["Services", "Report", undefined, "metadata"],
-      ["Report", "TUI"],
     ],
   },
   sources: {

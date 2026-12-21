@@ -115,7 +115,7 @@ These targets are approximate sizing controls. Output size is distinct from deco
 | <a id="diagnostics-mode"></a>`diagnostics.mode` | `DiagnosticsMode` · `disabled` | `disabled` skips the optional performance collector. Essential results, integrity counters and publication evidence still exist. `basic` collects progress, phase, resource and process snapshots. `detailed` adds current RSS on Linux if readable. |
 | <a id="diagnostics-interval-ms"></a>`diagnostics.interval_ms` | `u64` · `1000` | Inclusive range `100–60000` ms, validated in every mode. The collector wakes on a timer or on coalesced progress notifications. Heartbeats can appear during CPU or I/O waits. This controls reporting, not worker scheduling. |
 
-When enabled and able to open its output, the collector emits diagnostic lines to stderr and writes `effective-config.json`, `live.jsonl` and a final `performance.json` under a `performance-…` directory beside the staging output. The TUI uses the progress snapshots directly. When snapshots are already enabled, the separate collector skips startup. One bounded wake channel coalesces progress; reporting still costs serialization and I/O. The modes do not change integrity thresholds or event processing policies.
+When enabled and able to open its output, the collector emits diagnostic lines to stderr and writes `effective-config.json`, `live.jsonl` and a final `performance.json` under a `performance-…` directory beside the staging output. When snapshots are already enabled, the separate collector skips startup. One bounded wake channel coalesces progress; reporting still costs serialization and I/O. The modes do not change integrity thresholds or event processing policies.
 
 ## 6. Integrity policies
 

@@ -2,19 +2,22 @@
 
 Inspect configuration, initialize workspace services, migrate and back up or restore registry state. [Workflow and prerequisites](../../maintenance/index.md) · [Shared CLI behavior](index.md)
 
-
 ## Synopsis and arguments
 
 ### `ft init`
 
 ```text
 ft init [-h] [--testing | --production] [--silent]
+        [--exchange EXCHANGE] [--market MARKET] [--missing]
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
 | `--silent` | Default `false`. |
+| `--exchange EXCHANGE` | Limit collection to the selected exchange. Repeat for additional exchanges. |
+| `--market MARKET` | Limit collection to the selected market category. Repeat for additional categories. |
+| `--missing` | Skip fresh catalogue scopes and check retained historical evidence. |
 
 ### `ft doctor`
 
@@ -289,7 +292,26 @@ FinThesis provides a command that performs several setup and market-information 
 ft init --testing
 ```
 
-This is more than a database initialization command.
+The standard installer prepares the local registry without waiting for external exchanges. A full `ft init` collects catalogue data and updates rankings. Reading an existing local publication does not require either step.
+
+### Initialize one market
+
+To work with Bybit linear instruments in the default registry, request just that scope.
+
+```bash
+ft init --exchange bybit --market linear --missing
+```
+
+Using any of `--exchange`, `--market` or `--missing` limits initialization to catalogue synchronization and historical enrichment. With `--missing`, a verified successful scope less than 24 hours old can supply cached metadata. FinThesis still checks historical evidence locally. Omit `--missing` to request a fresh synchronization of the selected scope.
+
+Normalization reuses a turnover snapshot when available. Without one it can refresh statistics across synchronized scopes. To contact only Bybit for observations, refresh the scope explicitly before building the installed turnover policy from retained observations. The resulting ranking can also include eligible stored observations from other markets.
+
+```bash
+ft markets refresh --exchange bybit --market linear
+ft markets rank build turnover
+```
+
+Check the published snapshot and its coverage before using it. See [market rankings](../../workflows/markets/rankings.md) for missing observations and partial universes.
 
 <a id="why-does-marketforge-collect-market-information"></a>
 
@@ -309,7 +331,7 @@ The full initialization workflow combines these tasks with database setup and st
 
 ### What happens during initialization?
 
-The current initialization workflow performs several stages.
+The full initialization workflow performs several stages.
 
 | Stage | What happens |
 |---|---|

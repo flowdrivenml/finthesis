@@ -87,36 +87,10 @@ registers every required publication, merge takes the exact registered
 primary-file dataset IDs in that receipt. Engine job and publication IDs stay
 distinct from registry publication and primary-file IDs.
 
-## Stage windows
-
-In an interactive Linux desktop session with supported Ghostty, the command
-opens a separate window for each stage that executes. The original terminal
-keeps the pipeline dashboard and final summary. Acquisition shows discovery
-and download progress. Processing windows show the managed Engine monitor
-when available, or the Engine's live terminal output. The window closes
-after Forge has retained the stage outcome, including failures.
-
-```bash
-ft pipeline run bybit_spot --testing --stage-terminal window
-ft pipeline run bybit_spot --testing --stage-terminal inline
-```
-
-The default `auto` uses inline execution for headless sessions, redirected output,
-and JSON. If Ghostty cannot start a worker, an interactive run reports the reason
-and continues inline. `window` requires a supported desktop terminal and fails
-if a required window cannot start. Use `inline` on macOS or when debugging.
-In tmux, Ghostty still opens a desktop window. A restored tmux session needs
-access to the current Wayland or X11 display.
-
-Preparation, recovery of a committed output, and completed-work reuse can
-finish without opening a processing window. Only stages declared by the recipe
-are scheduled. `--tui` explicitly enables the pipeline dashboard in the original
-terminal. The window mode enables it automatically when that terminal supports it.
-
 ## Inspect a preparation and resume
 
 ```bash
-ft pipeline run bybit_spot --testing --stop-after normalize.prepare --tui
+ft pipeline run bybit_spot --testing --stop-after normalize.prepare
 ```
 
 This stops with validated normalization jobs before execution. The command
@@ -129,7 +103,7 @@ ft --json pipeline status RUN_ID
 ```
 
 ```bash
-ft pipeline resume RUN_ID --testing --tui
+ft pipeline resume RUN_ID --testing
 ```
 
 Resume uses the original workspace, storage root and testing registry. It
@@ -154,8 +128,7 @@ before starting any new processing.
 
 ## Progress and reports
 
-Press Ctrl+C in the original terminal to request cancellation. Closing an active
-stage window also interrupts its worker. Forge uses the retained result to
+Press Ctrl+C to request cancellation in the CLI. Forge uses the retained result to
 decide whether the work completed. If the outcome is uncertain, the pipeline
 stops and retains its evidence for reconciliation. Resume the same run to
 verify a prior commit before starting more processing.
@@ -167,9 +140,7 @@ ft runs report RUN_ID --testing
 
 The parent report lists stage outcomes and relevant publication references.
 Acquisition counts during discovery can be provisional. Detailed Engine
-throughput, job progress, and diagnostics belong to the stage window or retained
-attempt. Use the run report to find the failed stage and its evidence after the
-window closes.
+diagnostics can be retained with the attempt. Use the run report to find the failed stage and its evidence.
 
 Run artifacts live under `<storage>/runs/<run-id>/`. Start with `report.json`
 and `events.jsonl`. The run also retains `submitted.toml`,
@@ -236,8 +207,7 @@ four-stage resources. Installation or database administrators can check
 
 ## Troubleshooting
 
-On a fresh registry, normalization can report `No applicable immutable specification` after acquisition succeeds. Run `ft init --production` (or `ft init --testing` for a testing run) and start the recipe again. Initialization can use the registered archive intervals to establish applicable specification evidence, and the pipeline can reuse the raw files.
-
+On a fresh registry, normalization can report `No applicable immutable specification` after acquisition succeeds. Refresh the relevant [market scope](../reference/cli/maintenance.md#initialize-one-market) in the original environment before retrying. For the Bybit linear example, use `ft init --exchange bybit --market linear --missing` and add `--testing` only for a testing run. Initialization can use the registered archive intervals to establish applicable specification evidence, and the pipeline can reuse the raw files.
 
 | Observation | What to inspect or do |
 | --- | --- |
@@ -250,7 +220,6 @@ On a fresh registry, normalization can report `No applicable immutable specifica
 | Stopped at normalization preparation | Resume the retained run to execute the pinned batch |
 | Normalization or Merge published, registration pending | Resume so the stage can verify the preserved commit and retry registration |
 | Conversion committed, indexing pending | Resume with the retained converter job and outputs. Forge uses its verification and work-index recovery path. Inspect the report if recovery remains blocked |
-| Interrupted or stage window lost | Inspect the retained stage outcome. Resume the same run if the pins and registry identity still match |
-| Ghostty unavailable | `auto` can fall back before work starts. Use `inline` for unattended runs. `window` requires a supported graphical terminal |
+| Run interrupted | Inspect the retained stage outcome. Resume the same run if the pins and registry identity still match |
 | Stdout is piped or redirected | The human summary uses the shared theme with plain output under automatic color detection. The CLI regression suite covers the former missing-style failure |
 | Processing complete, index incomplete | Inspect the retained result and reconcile the exact run. Preserve the output and attempt evidence |

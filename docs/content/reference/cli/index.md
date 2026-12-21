@@ -9,7 +9,7 @@ flags, defaults and mutually exclusive options from the installed parser.
 
 | Root help group | Command families and references |
 | --- | --- |
-| Getting Started | [Studio](forge.md#browser-workspace) · [Terminal workspace](forge.md) · [Initialization and diagnostics](maintenance.md) |
+| Getting Started | [Studio](forge.md#browser-workspace) · [Initialization and diagnostics](maintenance.md) |
 | Data Engineering | [Acquisition](acquisition.md) · [Import, profiles and registration](registration.md) · [Normalization](normalize.md) · [Merge](merge.md) · [Conversion](convert.md) · [Pipeline](pipeline.md) |
 | Data & Markets | [Datasets](datasets.md) · [Storage](storage.md) · [Markets and rankings](markets.md) · [Catalogue](catalog.md) |
 | Research | [marimo](../../research/marimo.md) · [JupyterLab and templates](../../research/notebooks.md) · [Studies and results](../../research/studies.md) |
@@ -27,10 +27,6 @@ Tokyo Night palette when terminal and application settings permit it.
 Redirected output is plain text in automatic color mode. The
 [`presentation.color` setting](../configuration/application.md) can force or
 disable color.
-
-<a id="inspect-workshop-evidence"></a>
-
-[Historical notes on workshop commands](archive-index.md)
 
 ## Global options
 
@@ -66,7 +62,7 @@ ft database status --production
 
 - Managed names resolve in each command's library, usually with an optional `.toml` suffix. Check the command reference for explicit path support. In examples, uppercase operands such as `FILE_ID`, `NAME`, or `PREVIEW_PATH` stand for values from your workspace or a previous command.
 - `--testing` selects the guarded testing database. Commands can still write records, access the network, or remove eligible managed files. A preview or dry run is available only where documented. [Testing registry setup](../../getting-started/installation.md#select-a-sqlite-registry)
-- Normalization and merge `--tui` require an interactive terminal and are incompatible with global `--json`. `--silent` is action-specific. It generally controls progress while preserving results. Some editor actions require an interactive session.
+- `--silent` is action-specific. It generally controls progress while preserving results. Some editor actions require an interactive session.
 - Exit `0` means the action completed under its stated policy. Check result fields for empty selections, incomplete evidence, or explicitly accepted partial normalization. Exit `1` generally means an operation-level failure, an unaccepted partial result, or a blocked apply. Exit `2` means a parser or handled setup/configuration error. Handled cancellation can return `130`. Processing actions can instead return `1` with an interrupted receipt.
 - Raw archive IDs, SQLite file dataset IDs, engine job IDs, and engine publication IDs serve different purposes. Committed publications retain their original manifests and paths. Inspect the reported artifacts under the configured data root. Registration-only recovery uses the committed publication, primary file or execution intent as documented for each processor. [File dataset model](../../workflows/inspection/datasets.md)
 

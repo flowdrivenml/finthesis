@@ -6,9 +6,9 @@ Plan, build and inspect Forge-managed executables. [Workflow and prerequisites](
 
 | Target | Binary installed in `.bin/` | Default build | Features | Smoke check |
 | --- | --- | --- | --- | --- |
-| `normalize` | `finthesis-normalize` | Yes | `historical,monitor-tui` | Help advertises `--batch` |
-| `merge` | `finthesis-merge` | Explicit target | `historical,monitor-tui` | Help advertises `--validate-job` |
-| `convert` | `finthesis-convert` | Explicit target | `historical,monitor-tui` | Help advertises `--job` |
+| `normalize` | `finthesis-normalize` | Yes | `historical` | Help advertises `--batch` |
+| `merge` | `finthesis-merge` | Explicit target | `historical` | Help advertises `--validate-job` |
+| `convert` | `finthesis-convert` | Explicit target | `historical` | Help advertises `--job` |
 
 A build uses the locked Cargo release profile on Linux or macOS and installs a separate checksum-pinned copy. A dry run reports the proposed command, compiler, destination and missing prerequisites without invoking Cargo or rustc. The `--target <rustc-host>` placeholder is resolved at build time. `--offline` uses cached dependencies and `--jobs` requires a positive integer. See [the target registry](https://github.com/flowdrivenml/finthesis/blob/main/forge/historical/engine/managed.py).
 
@@ -58,7 +58,7 @@ For the historical normalizer, the approved build configuration includes:
 | Cargo binary | `finthesis-normalize` |
 | Build profile | Release |
 | Default Cargo features | Disabled |
-| Approved features | `historical`, `monitor-tui` |
+| Approved features | `historical` |
 | Dependency lockfile | Enforced with `--locked` |
 
 These settings are managed by Forge.

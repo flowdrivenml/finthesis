@@ -54,7 +54,7 @@ The Python project is configured by `forge/pyproject.toml`. Both `ft` and `finth
 | `forge/historical/normalization/` | Select raw inputs, prepare batches, execute Rust, and register verified output | `batch.py`, `mapping.py`, `execution.py`, `datasets.py` |
 | `forge/historical/merge/` | Select normalized files and prepare, execute, verify, and register merges | `config.py`, `discovery.py`, `service.py` |
 | `forge/historical/conversion/` | Discover merged inputs, establish conversion evidence, and execute standalone JSON jobs | `recipes.py`, `contract.py`, `service.py`, `execution.py` |
-| `forge/historical/pipelines/` | Coordinate historical stage dependencies, retained work, and stage windows | `config.py`, `service.py`, `planning.py`, `dashboard.py` |
+| `forge/historical/pipelines/` | Coordinate historical stage dependencies and retained work | `config.py`, `service.py`, `planning.py` |
 | `forge/historical/engine/` | Build, identify, verify, and supervise managed Engine executables | `managed.py`, `process.py` |
 | `forge/storage/` | Browse, verify, reconcile, and clean up managed raw storage | `browsing.py`, `service.py`, `cleanup.py`, `dependencies.py` |
 | `forge/datasets/` | Publication registration, registry inspection, filesystem discovery, and Python row access | `registration.py`, `catalog.py`, `dataset.py`, `parquet.py` |
@@ -62,9 +62,7 @@ The Python project is configured by `forge/pyproject.toml`. Both `ft` and `finth
 | `forge/shared/` | Configuration, database access, HTTP, concurrency, ownership, paths, and terminal rendering | The corresponding subpackage |
 | `forge/lab/inspection/` | Dataset inspection and bounded profiling | `profile.py` |
 
-Some package names reserve space without implementing a subsystem. In the current source tree, `forge/features/`, `forge/tui/`, `forge/shared/storage/`, and the evaluation, optimization, tracking, and training packages under `forge/lab/` are empty.
-
-Implemented presentation code lives in `forge/shared/terminal/` and operation-specific modules such as `forge/historical/pipelines/dashboard.py`.
+CLI presentation helpers live in `forge/shared/terminal/`. Studio adapts the application services for the browser.
 
 ## Startup and command dispatch
 
@@ -122,7 +120,7 @@ Runtime errors handled by `main()` can be emitted as JSON on stderr. Argument-pa
    dry-run forms for operations that can modify data.
 5. Review root, family and action help at 80 columns and through a pipe.
    The [CLI help regression tests](testing.md) traverse the parser and parse
-   the curated examples. The TUI action inventory also checks parser parity.
+   the curated examples.
 
 `forge/cli/help.py` renders help through the shared Rich console. Argparse
 continues to own argument parsing, validation and usage errors.
@@ -131,7 +129,7 @@ continues to own argument parsing, validation and usage errors.
 
 Building an application context and running initialization are different operations.
 
-The `init` command creates application directories. With `--testing` it applies testing registry migrations. In production it first requires an initialized registry. It then collects supported market metadata, attempts historical enrichment and refreshes standard rankings. Its implementation calls the underlying services directly and retains stage outcomes.
+The full `init` command creates application directories. With `--testing` it applies testing registry migrations. In production it first requires an initialized registry. It then collects supported market metadata, attempts historical enrichment and refreshes standard rankings. Its implementation calls the underlying services directly and retains stage outcomes. [Scope selectors](../reference/cli/maintenance.md#initialize-one-market) limit collection and omit ranking publication.
 
 It is a useful example of application composition, but its API-backed catalogue population does not replace manual catalogue registration for other venues and recordings.[^initialization]
 
@@ -756,7 +754,7 @@ Terminal renderers consume operation results and progress information.
 
 The shared console configuration provides consistent color and output behavior. Operation-specific displays interpret the relevant progress model.
 
-Pipeline presentation owns one dashboard while its child services execute. Business decisions and durable stage state remain in `PipelineRun`.
+Business decisions and durable stage state remain in `PipelineRun`.
 
 When adding a progress field, update the service event or report model first and then the renderer. Terminal availability should not determine whether an operation produces useful structured evidence.
 
@@ -919,6 +917,6 @@ For market data, expected behavior often requires exact timestamps, decimal valu
 
 ## Registry context for an extension
 
-CLI dispatch and the TUI select an environment before a registry-backed service runs. The shared resolver resolves the selected file and validates the actual database name, purpose, and UUID before yielding a connection. A workflow can pin that UUID across stages. Keep numeric file and publication IDs scoped to that identity when adding a selector or a recovery path.
+Studio, Python and the CLI select an environment before a registry-backed service runs. The shared resolver resolves the selected file and validates the actual database name, purpose, and UUID before yielding a connection. A workflow can pin that UUID across stages. Keep numeric file and publication IDs scoped to that identity when adding a selector or a recovery path.
 
 Use the [database selection tests in the repository](https://github.com/flowdrivenml/finthesis/blob/main/forge/tests/unit/shared/test_database_environment.py) for purpose mismatches, and the [testing guide](testing.md) to choose an integration fixture. Keep local artifact inspection independent of the registry where the operation already supports it.

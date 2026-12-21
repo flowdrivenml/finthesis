@@ -4,7 +4,7 @@ Open a registered dataset, isolate one stream and carry the selected interval in
 
 ## Start and reopen Studio
 
-After [standard installation](../getting-started/installation.md), run
+The [standard installer](../getting-started/installation.md) opens Studio on an interactive desktop. To start or reopen it yourself, run
 
 ```bash
 ft studio
@@ -12,10 +12,12 @@ ft studio
 
 Keep the terminal open. On **Overview**, check **Production** and the registry UUID against `ft database status`. If you deliberately prepared data in testing, use `ft studio --testing` and `ft database status --testing` instead. Numbers such as publication ID 3 can mean different things in those two registries.
 
-Studio chooses a free port on `127.0.0.1`. Opening the private `open.html` file printed in the terminal signs you in. Studio replaces the file after each use. Reopen it locally if your tab closes or automatic launch fails. Use `ft studio --no-browser` for manual launch. A second launch for the same checkout and environment reports the existing file. Stop the first process before changing settings or [choosing a port](../reference/cli/forge.md#browser-workspace).
+Studio opens your default browser on a free `127.0.0.1` port. If you close the tab, rerun the same command. The new tab connects to the running instance for that checkout, registry and settings. If the browser stays closed, use `ft studio --no-browser` and open the one-use link on this computer within two minutes. Stop the original instance before changing the registry file, settings or [port](../reference/cli/forge.md#browser-workspace).
+
+In **Diagnostics**, check the environment before opening the other registry in a new tab. Your current operations stay with their original registry. An additional server started from Studio shares the lifetime of the launching process.
 
 > [!IMPORTANT]
-> Keep the sign-in file, notebook redirects and authenticated session private. Never forward the listener or share access files in issue reports. A kernel runs code with your account’s privileges. Inspect unfamiliar notebook sources before you run them.
+> Keep sign-in links and browser sessions private. Never forward the listener or include links or cookies in issue reports. A kernel runs code with your account’s privileges. Inspect unfamiliar notebook sources before you run them.
 
 ## Choose a publication
 
@@ -65,6 +67,12 @@ Compare the event time with your preview. The notebook refers to the reviewed in
 
 When you use a custom Jupyter template in Studio, choose a Python notebook. Studio sets the FinThesis Research kernel in the new copy before review. The original template stays unchanged.
 
+## Load one market
+
+Open **Markets → Update market**. Select Bybit and linear, choose **Load missing metadata** and check **Review request** before **Confirm provider request**. You can browse local datasets while synchronization runs. A provider failure can leave other scopes usable. Check the affected scope before retrying.
+
+For Bybit-only statistics choose **Refresh observations** for that scope. To publish from retained observations, open **Policies → turnover → Build snapshot**. Inspect the snapshot coverage separately from historical archive availability. See [market discovery](markets/index.md).
+
 ## Review a workflow
 
 **Run the Bybit example** on Overview opens the pipeline recipe. Check `bybit_quickstart` in **Workflows**. Use **Validate** first. Review the action, registry and recipe digest, then confirm. Planning and validation can finish without creating an indexed run. The optional conversion preview leaves the saved recipe unchanged.
@@ -81,7 +89,11 @@ For local inputs, [bind recordings](acquisition/external-data.md#bind-local-reco
 
 **Diagnostics** shows the environment and managed Engine status. In **Configuration**, compare an effective value with its source. Select an editable field, review the proposed change and apply it. Reset is available for eligible explicit settings and can restore an inherited pipeline value. If the file changed during review, refresh and check the new values before trying again.
 
-Studio allows selected HTTP and terminal presentation settings and a subset of numeric and enumerated Engine settings. Restart Studio to use new application settings. Saved Engine settings apply to subsequent operations. For paths, editor commands, processing semantics, integrity controls and changes across multiple fields, use the [terminal Configuration Explorer](../reference/configuration/explorer.md).
+Use [Configuration Explorer](../reference/configuration/explorer.md) to review linked changes to settings in one managed file. Restart Studio to use new application settings. Saved Engine settings apply to subsequent operations. Paths, editor commands and custom settings files stay read-only in Studio.
+
+For pending Testing migrations, open **Diagnostics → SQLite registry → Review migration**. Verify the selected identity, confirm and restart Studio. Use **Storage → Review backup** before modifying the Testing registry. To rehearse restoration, open **Diagnostics → Restore a Testing backup** and enter the backup ID relative to `data/backups/`. Review the target and type the new disposable database name before confirming. The restore leaves the source registry in place.
+
+To rebuild an Engine, open **Diagnostics → Build a managed Engine**. Review the target, job count and offline choice before confirming. Follow progress or request cancellation under **Runs**.
 
 Open **Storage** to inspect raw archives and their recorded sizes. Check the selected registry and exact local copy before confirming verification or reconciliation. Both can change recorded status. Pruning or deleting a copy removes local bytes. Review its identity and the proposed action before confirming. See [storage maintenance](storage.md) for cleanup plans and [testing backups](../maintenance/database.md) for the limits of a registry copy.
 
@@ -89,7 +101,7 @@ Open **Storage** to inspect raw archives and their recorded sizes. Check the sel
 
 Use **Notebooks → All projects** to search by notebook name, project or editor. Choose a match to inspect its project. Opening the editor is a separate action.
 
-Save your work in the editor. Closing a tab leaves the server running. In **Notebooks**, select the same project and open the existing notebook. Studio tracks individual marimo notebooks and a JupyterLab server for the project. With automatic launch disabled, open the private redirect printed in the Studio terminal.
+Save your work in the editor. Closing a tab leaves the server running. In **Notebooks**, select the same project and open the existing notebook. Studio tracks individual marimo notebooks and a JupyterLab server for the project. If the browser blocks the editor tab, follow the return link for that session. The editor retains its own authentication and runs on a separate local port.
 
 To end a session, save all notebooks and confirm **Stop marimo** for the active notebook or **Stop Lab** for the selected project. Kernel variables disappear. Files remain on disk. Wait for any processing to finish before pressing Ctrl+C in the Studio terminal. This stops Studio and its managed sessions. A separately launched `ft research open liquidity` has its own terminal and lifetime.
 
@@ -115,8 +127,8 @@ This runs a disposable marimo calculation and a separate Jupyter kernel check fo
 | --- | --- |
 | Missing browser bundle, kernel or tooling | Stop managed sessions. Rerun `./install.sh` in the intended checkout, or `./install.sh --dev` for the development profile. A minimal installation omits these tools. |
 | Registry unavailable | Check [database status and identity](../getting-started/installation.md#inspect-a-database) before applying migrations. Avoid creating a second registry to work around an old filename. |
-| Browser stays closed or sign-in fails | Open the current private file on the same machine. Reopen the original file path instead of a cached copy. Omit `--port` if the port is busy. |
+| Browser stays closed or sign-in fails | Run `ft studio --no-browser` with the same environment and open the fresh link locally within two minutes. Omit `--port` if the port is busy. |
 | Notebook saved but the editor failed | Keep the saved notebook. Check the diagnostics, then use **Open existing notebook** or open it from **Notebooks**. |
 | Setup cell rejects a selection | Check the registry UUID, data root, membership and files. [Review the selection again](../research/reviewed-selection.md) and choose a fresh name if the intended inputs changed. |
 
-See [Studio and terminal parity](../development/studio.md#workspace-parity). For terminal-only operations, use [the Forge workspace](forge-tui.md) or the [CLI index](../reference/cli/index.md).
+See [Studio architecture](../development/studio.md) for the application boundaries and the [CLI index](../reference/cli/index.md) for automation.

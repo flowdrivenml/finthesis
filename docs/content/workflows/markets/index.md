@@ -2,7 +2,7 @@
 
 Use Markets to collect current instrument metadata, refresh retained observations, and publish rankings. For historical files and date coverage, use [Acquisition](../acquisition/index.md).
 
-In [Studio](../studio.md), open **Markets → Observations** to inspect stored instruments. Choose **Update market** for one exchange and market. **Sync metadata** requests instrument details. **Refresh observations** requests current market statistics. Check the scope and registry under **Review request** before confirming the provider request.
+In [Studio](../studio.md), open **Markets → Observations** to inspect stored instruments. Choose **Update market** for one exchange and market. See [Initialize one market](../../reference/cli/maintenance.md#initialize-one-market) for the equivalent CLI request. **Load missing metadata** checks freshness before contacting the provider. **Sync metadata** requests instrument details. **Refresh observations** requests current market statistics. Check the scope and registry under **Review request** before confirming the provider request.
 
 **Rankings** shows published snapshots and their entries. **Policies** reads the validated local policy. Editing a policy in the terminal leaves the old snapshot intact. Open an instrument to check **Specification evidence**. Where available, **Draft acquisition** carries the identity into Workflows. Check provider support and historical dates before planning the download.
 

@@ -31,5 +31,11 @@
   "workflows/notebooks": "research/notebooks",
   "workflows/inspection/notebooks": "research/notebooks",
   "reference/python-datasets": "research/python-api",
-  "workflows/runs": "workflows/inspection/runs"
+  "workflows/runs": "workflows/inspection/runs",
+  "workflows/forge-tui": "workflows/studio",
+  "development/forge-tui": "development/studio",
+  "workflows/operations": "maintenance",
+  "workflows/offline-live": "research/reviewed-selection",
+  "workflows/rehearsal": "development/releases",
+  "development/ai-development": "development/first-contribution"
 }

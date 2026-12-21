@@ -16,7 +16,7 @@ ft runs list --operation pipeline --recipe bybit_quickstart --limit 5
 
 Match the start time and recipe to your invocation. Copy the full **Run ID**, including the `pipeline-` prefix, into each `RUN_ID` placeholder. Duration appears when both timestamps are recorded.
 
-In [Studio](../studio.md#review-a-workflow), use **Runs** to inspect indexed history. A Studio operation ID refers to work owned by the current server. Use the persisted **Run ID** for later CLI inspection when one is available. Review **Report**, **Diagnostics** and **Logs** separately. If a bounded view omits evidence, inspect the retained source in the terminal workspace.
+In [Studio](../studio.md#review-a-workflow), use **Runs** to inspect indexed history. A Studio operation ID refers to work owned by the current server. Use the persisted **Run ID** for later CLI inspection when one is available. Review **Report**, **Diagnostics** and **Logs** separately. If a bounded view omits evidence, inspect the retained source in the execution directory.
 
 If you see `No runs match these filters.`, check the checkout and registry first. Broaden the search to recent operations, or look for a standalone normalization run.
 
@@ -49,10 +49,6 @@ In **Stages**, compare **State**, **Recorded phase** and **Outcome**. Start with
 
 Stay with the **parent pipeline ID**. Acquisition has its own child run. Processing stages can retain preparation artifacts and Engine execution IDs without a separately indexed child run. An empty **Child run ID** for Merge does not establish that Merge was skipped.
 
-![Forge pipeline report showing a completed run of the tiny recipe](../../assets/screens/run.png)
-
-*This synthetic Binance spot run in the testing registry includes Conversion. Open **Stages** to see how each step finished.*
-
 ## Read logs and reports
 
 ```bash registry
@@ -78,50 +74,11 @@ The attempt records an interruption. This evidence alone cannot tell you which s
 
 ### Inspect errors in the workspace
 
-In [Studio](../studio.md), open **Runs** and choose the matching run. Compare **Report** with **Diagnostics** and **Logs**. Increase **Record limit** to see up to 500 records. These views use bounded reads. Continue in `ft tui` or inspect retained artifacts if the relevant evidence is missing.
+In [Studio](../studio.md), open **Runs** and choose the matching run. Compare **Report** with **Diagnostics** and **Logs**. Increase **Record limit** to see up to 500 records. These views use bounded reads. Inspect retained artifacts if the relevant evidence is missing.
 
-In the Textual **Runs** workspace, open a run and select **Errors** beside
-**Open JSON** above the inspection sections, or press **F4**. Press **Esc**
-to return to the section you were viewing. The Errors button shows a count
-when diagnostic coverage is complete. The view shows the run outcome
-separately from recorded errors and warnings. Pipeline diagnostics are grouped by stage.
-The stage list preserves pending and skipped states and links indexed child
-runs in the same registry.
+Compare each diagnostic with the recorded attempt, stage and input references. The same message can occur in an event and a report. Some Engine output lacks structured severity. Missing, invalid or oversized evidence limits the conclusion you can draw. A failed run can have an outcome without a retained diagnostic message.
 
-Use the severity and stage menus and the case-insensitive search to narrow
-the loaded entries. Search covers the retained message and available archive,
-instrument, job, task, and publication identifiers. **Details** shows the
-complete retained message, with its available timestamp, attempt, JSON
-pointer, or log line. Open the original JSON or log read-only in Neovim.
-Protected content in the displayed text is marked as redacted.
-
-**Load more evidence** continues through retained event records and artifact
-references. **Previous** and **Next** move through loaded matches. The search
-covers loaded evidence, including repeated occurrences. Counts describe
-diagnostic entries, so a report and an event can each show the same message.
-Unstructured Engine output appears under **Info / output** with its source;
-its lines have no recorded severity.
-
-The tab marks incomplete coverage when evidence remains unloaded or a
-report, event, or indexed reference is missing, invalid, oversized, or
-unavailable. Open **Coverage details** for the reason and use the original
-artifact when available. A failed or interrupted run can have an outcome
-without a retained diagnostic message. Engine capture limits and producer
-redaction can also limit the evidence available to inspect.
-
-The Errors view starts with errors and warnings. Choose **Info / output** or
-**All diagnostics** to see retained Engine output alongside the failure
-evidence. Diagnostic cards show the recorded failure, affected inputs when
-available, and a next step. The original message and technical details
-remain available.
-
-For a Pipeline blocked during Conversion validation, the inspector can follow
-the retained preparation reference when the report matches the selected
-registry and the retained Pipeline recipe. It shows the Engine rejection,
-the stages that completed, and a read-only link to the preparation report.
-A missing report, unsafe reference, or fingerprint mismatch appears as an
-evidence limitation. When the retained evidence does not establish a root
-cause, the card says so.
+For a pipeline blocked during Conversion validation, compare the pinned recipe and registry with the retained preparation report before acting on the Engine rejection. If the fingerprints differ or the report is unavailable, the evidence is insufficient to identify the cause.
 
 ### Investigate a blocked merge
 

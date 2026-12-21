@@ -72,22 +72,20 @@ for (const width of [390, 1366]) {
       await expect(
         page.locator(".katex-display .katex-mathml math"),
       ).toBeAttached();
-      await page.goto("workflows/rehearsal/");
-      await expect(page.getByText(/Historical archive/).first()).toBeVisible();
-      await expect(page.locator("meta[name=robots]")).toHaveAttribute(
-        "content",
-        /noindex/,
-      );
+      const legacy = await page.request.get("workflows/forge-tui/");
+      expect(await legacy.text()).toContain('name="robots" content="noindex"');
+      await page.goto("workflows/forge-tui/");
+      await expect(page).toHaveURL(/workflows\/studio\/$/);
       const search = await page.request.get("search.json");
-      expect(await search.text()).not.toContain("workflows/rehearsal");
+      expect(await search.text()).not.toContain("workflows/forge-tui");
       await page.goto("development/normalize/");
       await expect(page.locator("a[data-footnote-ref]").first()).toBeVisible();
       await expect(page.locator("[data-footnotes]")).toBeAttached();
       await page.goto(
-        "configuration/application/?from=tui#setting-presentation.color",
+        "configuration/application/?from=studio#setting-presentation.color",
       );
       await expect(page).toHaveURL(
-        /reference\/configuration\/application\/\?from=tui#setting-presentation.color$/,
+        /reference\/configuration\/application\/\?from=studio#setting-presentation.color$/,
       );
       await expect(page.locator("td:has(:target)")).toBeInViewport();
       await expect(page.locator("pre").first()).toContainText("ft config show");

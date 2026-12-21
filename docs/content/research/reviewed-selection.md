@@ -5,26 +5,15 @@ instrument and interval. A project can be opened locally. Running a
 generated Data setup cell also requires access to the registry and
 files used during review.
 
-In the browser, choose [marimo](marimo.md) for a reactive notebook. For these Jupyter examples, choose JupyterLab in [FinThesis Studio](../workflows/studio.md) and return to [Verify the scope](#verify-the-scope) after running the setup cell. The steps below use `ft tui`.
+Use [marimo](marimo.md) for a reactive notebook. The examples below use JupyterLab.
 
 ## Create the notebook
 
-1. Set up the [Lab environment](getting-started.md) and create a
-   [project](notebooks.md). Choose the intended registry in the Forge
-   workspace.
-2. In **Data → Merged**, select one publication and open **Use in
-   Research**. In the member list, select an individual-trade stream.
-   Verify the instrument namespace, instrument ID, exchange and stream
-   ID. A merged publication can contain other instruments and event kinds.
-3. Choose the project and the built-in `exploration` template. Provide a
-   new notebook name. Select `event_timestamp_ns` and enter start and end
-   in nanoseconds. The end timestamp is excluded.
-4. Choose **Preview**. Check the registry UUID, project, template, member
-   and interval. Choose **Create** only after review. This writes the
-   notebook without starting JupyterLab or running cells.
-5. In **Lab → Notebooks**, open the project in JupyterLab. Inspect and
-   run the first cell. It reopens the project and checks the recorded
-   dataset membership against the selected registry.
+1. Open [FinThesis Studio](../workflows/studio.md) with the registry that owns the input. Check the registry UUID in Overview.
+2. In **Datasets → Merged**, open the publication and select an individual-trade stream. Verify the exchange, instrument and stream ID. A merged publication can contain other instruments and event kinds.
+3. Choose event time. Enter start and end in nanoseconds, then choose **Apply to selection**. The start is included and the end excluded.
+4. Choose **Use in Research** and select or create a [project](notebooks.md). Choose **JupyterLab**, select the `exploration` template and supply a new notebook name.
+5. Choose **Review selection**. Check the registry UUID, project, template, member and interval. Choose **Create & open in JupyterLab**. Read the setup cell and run it explicitly to reopen the project and check the recorded dataset membership.
 
 ## Verify the scope
 

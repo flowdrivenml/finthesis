@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { pages } from "../lib/source";
 import { site } from "../lib/metadata";
 
-test("share one canonical URL per page and omit archived pages from discovery", async ({
+test("share one canonical URL per page and omit redirects from discovery", async ({
   request,
 }) => {
   const sitemap = await request.get("sitemap.xml");
@@ -13,10 +13,7 @@ test("share one canonical URL per page and omit archived pages from discovery", 
     (m) => m[1],
   );
   expect(links.sort()).toEqual(
-    [
-      site,
-      ...pages.filter((p) => !p.archived).map((p) => site + p.slug + "/"),
-    ].sort(),
+    [site, ...pages.map((p) => site + p.slug + "/")].sort(),
   );
   const titles = new Set<string>();
   for (const link of links) {
@@ -80,7 +77,7 @@ for (const theme of ["dark", "light"]) {
       "workflows/pipeline/",
       "reference/configuration/normalization-runtime/",
       "concepts/data-model/",
-      "workflows/forge-tui/",
+      "reference/configuration/explorer/",
       "workflows/studio/",
       "research/marimo/",
       "research/notebooks/",
@@ -113,7 +110,7 @@ test("code tabs keep shell source separate from the JSON example", async ({
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("development/ai-development/");
+  await page.goto("development/architecture/");
   const preview = page.getByRole("tab", { name: "Preview", exact: true });
   await preview.focus();
   await page.keyboard.press("ArrowRight");
@@ -123,5 +120,9 @@ test("code tabs keep shell source separate from the JSON example", async ({
   await output.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(output.getByText("Copied", { exact: true })).toBeVisible();
   const data = await page.evaluate(() => navigator.clipboard.readText());
-  expect(JSON.parse(data).remaining["E04.5"]).toContain("requires C07");
+  expect(JSON.parse(data)).toEqual({
+    schema_version: 1,
+    kind: "historical_pipeline_validation",
+    state: "valid",
+  });
 });

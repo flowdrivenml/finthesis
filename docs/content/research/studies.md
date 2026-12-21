@@ -49,11 +49,6 @@ that exceed the inventory limits are rejected.
 Remove project-specific Forge Data setup cells before
 import. Review the copied code before running it.
 
-In the TUI, open **Lab → Projects** or **Lab → Notebooks** and create
-an item. Supply a reference from `ft template list` and optional parameters
-as a JSON object. Check the preview before choosing **Create**. Leave the
-template field empty for ordinary creation.
-
 ## Run and reopen a local study
 
 Start with the [synthetic declaration](notebooks.md#compare-study-definitions-offline)
@@ -107,8 +102,7 @@ Listings use a default page size of 25, with a maximum of 100. Follow
 `next_offset` for studies and trials. A truncated inventory reached the
 directory scan limit. A missing effective ceiling can indicate unavailable
 dependencies, storage damage or a busy study. Check `issues` and close any
-writer before retrying. In **Lab → Studies**, press Enter for trial pages
-and the declaration.
+writer before retrying.
 
 Persistent `sequential@1` studies use local SQLite and one writer.
 A higher total trial ceiling is the only supported extension. Keep using
@@ -197,12 +191,7 @@ ft --json research result RESULT_UUID --testing
 ft --json research compare RESULT_UUID OTHER_UUID --testing
 ```
 
-When you start in Lab, the first successful Results page pins the verified
-registry identity for this session. A later page from another registry
-fails. Check the environment before opening a fresh session. The monitor
-shows the most recent connection state. A pending status check from an
-earlier environment cannot replace the verified Lab connection. Local study and snapshot browsing
-requires no connection.
+Check the selected environment before comparing results. Local studies and snapshots can exist independently of a registered result.
 
 Inspection verifies the stored registration, snapshot digest and typed
 values before presenting them. It cannot verify current artifact bytes.
@@ -211,10 +200,9 @@ definitions, evaluation methods and missing evidence before interpreting
 differences. The comparison separates run parameters from selected trial
 parameters, constraint outcomes and study definition changes. A missing
 trial parameter differs from a recorded null value. Boolean, integer and
-floating-point values retain distinct types. The CLI and TUI mask fields
+floating-point values retain distinct types. The CLI masks fields
 with credential-like names.
-Use **Lab → Results**, F2, **Pin result**, then **Compare with pinned**
-on another result in the same project and registry.
+For a browser comparison, [choose a baseline in Studio](#inspect-history-in-studio).
 
 For an intentional repeat, start a separate run and pass
 `reproduced_from=UUID(previous_result_id)` at registration. This records
@@ -246,4 +234,4 @@ from these declarations. Changing requirements invalidates confirmation.
 Import, validation and generation reject a notebook with a reserved
 `forge-data` setup cell. Make a separate copy, remove that project-bound
 cell yourself and review the remaining code before importing. To attach
-a new selection, use **Use in Research** from Data.
+a new selection, use **Use in Research** from **Datasets**.

@@ -2,7 +2,6 @@
 
 Manage conversion recipes and submit quote-conversion jobs for verified merge publications. Run `ft convert --help` or `ft convert config --help` for the command groups. Each group requires a subcommand. [Workflow and prerequisites](../../workflows/conversion.md) · [Shared CLI behavior](index.md)
 
-
 ## Inspect and maintain recipes
 
 Commands in this section use the local managed library and accept no environment flag. See [collection sorting](sorting.md) for sort behavior. `REFERENCE` can be a managed name or explicit TOML path. `NAME` for deletion is a managed name with an optional `.toml` suffix.
@@ -76,15 +75,13 @@ ft convert prepare [-h] [--testing | --production] [--dry-run] reference
 ### `ft convert run`
 
 ```text
-ft convert run [-h] [--testing | --production] [--tui] reference
+ft convert run [-h] [--testing | --production] reference
 ```
 
 | Argument or option | Parser contract |
 | --- | --- |
 | `reference` | Required. |
 | `--testing`, `--production` | Mutually exclusive. Defaults to production. |
-| `--tui` | Default `false`. |
-
 
 ## Command inputs and effects
 
@@ -95,7 +92,7 @@ ft convert run [-h] [--testing | --production] [--tui] reference
 | `prepare` | A recipe and the selected guarded registry. Resolves complete registered sources and references, then generates job documents and validates them with the installed converter if available. Dry run performs selection and computes job specifications without validating newly planned jobs or writing preparation artifacts. It can revalidate an earlier job when checking reuse | `prepare-report.json` shape described below |
 | `run` | Managed recipe, TOML path, retained collection or retained individual job path. A recipe is prepared first. A retained submission reuses its pinned inputs. This action can publish converted data. Forge indexes verified converted outputs without catalogue registration | Run status and execution results with artifact and publication evidence |
 
-`--tui` is an execution option and is mutually exclusive with global `--json`. An action report with `status` of `blocked`, `failed`, or `interrupted` returns exit 1. A retained `generated` preparation with unvalidated compatibility returns exit 1. A successful dry run can return exit 0 without Rust job validation. Parse and handled configuration errors use the [shared CLI rules](index.md).
+An action report with `status` of `blocked`, `failed`, or `interrupted` returns exit 1. A retained `generated` preparation with unvalidated compatibility returns exit 1. A successful dry run can return exit 0 without Rust job validation. Parse and handled configuration errors use the [shared CLI rules](index.md).
 
 ## Preparation result
 
@@ -133,7 +130,7 @@ ft convert config edit
 
 ## Execution and inspection
 
-For a noninteractive run, omitting `--tui` is the default. Interactive monitoring requires an attached terminal and a managed converter with structured result handoff. The human report identifies job outcomes, available publication evidence and the indexed output reference. JSON includes per-job results and `not_attempted_job_ids`. See [execution and reuse](../../concepts/conversion.md#execution-and-reuse) for disposition and recovery.
+The human report identifies job outcomes, available publication evidence and the indexed output reference. JSON includes per-job results and `not_attempted_job_ids`. See [execution and reuse](../../concepts/conversion.md#execution-and-reuse) for disposition and recovery.
 
 ```bash
 ft convert validate getting_started_usdt

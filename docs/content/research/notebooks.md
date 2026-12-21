@@ -50,7 +50,7 @@ URLs private. Open `notebooks/exploration.ipynb` and choose **FinThesis Research
 empty code cell. Creation runs no code. If launch fails, the notebook
 remains available to retry in an environment with JupyterLab installed.
 
-With only the manual `lab` dependency group installed, the basic command opens JupyterLab directly. Select the Python kernel in that environment. Explicit managed editor options require the full installation.
+To launch without opening a browser, add `--no-browser` and open the one-use local link within two minutes. The standard installation includes the managed editor and kernel.
 
 The interactive command uses the terminal for the server session. Use `ft research open liquidity --notebook exploration.ipynb` to open that file in the managed environment, or [convert a copy](marimo.md#convert-a-copy) for marimo.
 Use `--json` for non-interactive commands, including [study history and registered results](studies.md).
@@ -178,9 +178,11 @@ with an ASCII letter and follow Python naming rules. Use notebook format
 4 through minor version 5. Each template file is limited to 8 MiB.
 Discovery accepts up to 256 entries per root and 32 MiB in total.
 
-## Read a selection from Data
+<a id="read-a-selection-from-data"></a>
 
-In the terminal workspace, select normalized, merged or converted data and choose
+## Read a selection from Studio
+
+In [Studio](../workflows/studio.md), select normalized, merged or converted data and choose
 **Use in Research**. Review the project, Python template, members, file
 coverage and interval before confirming. The displayed observed range
 does not impose a time filter. The requested start is inclusive and
@@ -306,9 +308,4 @@ at 20. They create no trial database and run no objectives.
 
 ## Inspect studies and registered results
 
-In the workspace, select a project in **Lab → Projects**. **Studies**
-lists its local declarations. **Results** reads the selected registry and
-requires a connection. Filter the current page, press Enter to inspect a
-record, or use F2 to choose a comparison baseline and another result.
-Switching projects clears the baseline. A saved local snapshot appears
-under **Snapshots** even when it has never been registered.
+Select the project in [Studio](studies.md#inspect-history-in-studio). Local snapshots can exist without registration. For registered results, use **Set baseline** on one record and **Compare** on another in the same project and registry.

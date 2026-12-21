@@ -12,9 +12,15 @@ cd finthesis
 ./install.sh
 ```
 
-Continue after installation and market initialization succeed. See the [installation guide](installation.md) for supported platforms and setup.
+The [installer](installation.md) prepares the local registry. If Studio is running, leave it open and use a second terminal in the checkout. Use the **default registry** throughout. Testing has separate records, even when numeric IDs coincide.
 
-Stay in the checkout and use the **default registry** throughout. The testing registry has separate records, even when numeric IDs coincide.
+Request the Bybit linear catalogue needed by the recipe. A fresh scope is reused. You can also use [Markets in Studio](../workflows/markets/index.md) to review this provider request.
+
+```bash
+ft init --exchange bybit --market linear --missing
+```
+
+The historical specification checks still apply to this date range. If no turnover ranking exists, normalization can collect current observations to build one. For a provider-specific refresh on a workspace with other markets, see [scope initialization](../reference/cli/maintenance.md#initialize-one-market).
 
 ## 2. Run your first pipeline
 
@@ -58,10 +64,4 @@ For a browser view, start [FinThesis Studio](../workflows/studio.md) in a second
 ft studio
 ```
 
-Continue to [Datasets](../workflows/inspection/datasets.md) for a file preview, or open the terminal workspace.
-
-```bash
-ft tui
-```
-
-Open **Data → Merged** and choose the publication identified in the run summary. See the [interactive workspace guide](../workflows/forge-tui.md) or continue with [Python](../research/getting-started.md) and [Jupyter notebooks](../research/notebooks.md).
+Continue to [Datasets](../workflows/inspection/datasets.md) for a file preview, or start a notebook with [marimo](../research/marimo.md) or [JupyterLab](../research/notebooks.md).
