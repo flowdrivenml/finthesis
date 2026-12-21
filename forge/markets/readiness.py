@@ -1,17 +1,21 @@
 """Registry-local catalogue readiness. Reading status never contacts providers."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import httpx
 
+from forge.historical.metadata.service import enrich_registry
 from forge.markets.capabilities import COLLECTION_VERSION, SCOPES, resolve_scopes
 from forge.markets.models import Exchange, Market
 from forge.markets.progress import ProgressCallback
+from forge.markets.ranking.workflow import reason
 from forge.markets.service import collect
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.connection import database_connection, pinned_registry, registry_id
 from forge.shared.database.sqlite import AsyncConnection, TupleRow
+from forge.shared.paths import ProjectPaths
 
 MAX_AGE = timedelta(days=1)
 
@@ -138,14 +142,21 @@ async def ensure_metadata(
     *,
     exchanges: list[Exchange] | None = None,
     markets: list[Market] | None = None,
+    paths: ProjectPaths | None = None,
+    force: bool = False,
+    stage: Callable[[str], None] | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     progress: ProgressCallback | None = None,
 ) -> dict[str, object]:
-    """Synchronize missing, failed and stale scopes under caller-owned workspace access."""
+    """Synchronize scopes under caller-owned access, optionally enriching historical evidence.
+
+    Enrichment is local and independent of provider freshness. A cached scope can
+    still have new raw archives or a previously interrupted enrichment.
+    """
     requested = resolve_scopes(exchanges, markets)
     async with database_connection(dsn) as c:
         identity = await registry_id(c)
-        statuses = await _status(c)
+        statuses = () if force else await _status(c)
     fresh: frozenset[tuple[Exchange, Market]] = frozenset(
         (s.exchange, s.market)
         for s in statuses
@@ -162,4 +173,14 @@ async def ensure_metadata(
             progress=progress,
             skip_scopes=fresh,
         )
+        if paths is not None and result.get("status") != "cancelled":
+            if stage:
+                stage("Historical metadata")
+            try:
+                enrichment = await enrich_registry(dsn, paths)
+            except Exception as error:
+                enrichment = {"status": "failed", "error": reason(error)}
+            result["historical_metadata"] = enrichment
+            if enrichment.get("status") != "complete":
+                result["status"] = "partial"
     return {**result, "cached": [f"{e}.{m}" for e, m in requested if (e, m) in fresh]}

@@ -161,13 +161,14 @@ class Workflows:
         market: ProviderMarket,
         progress: ProgressCallback | None = None,
     ) -> dict[str, object]:
-        """Fetch missing or stale catalogue metadata for just the requested scope."""
+        """Sync the selected scope and enrich retained local historical metadata."""
         from forge.markets.readiness import ensure_metadata
 
         async with self._session.scope(write=True):
             return await ensure_metadata(
                 database_dsn(self._session.paths.root),
                 self._session.context.settings.http,
+                paths=self._session.paths,
                 exchanges=[exchange],
                 markets=[market],
                 progress=progress,
