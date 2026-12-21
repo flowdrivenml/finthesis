@@ -10,6 +10,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.application import profiles as catalogue
 from forge.historical.archives.storage.files import disk
 from forge.historical.profiles import service as profiles
 from forge.shared.database.connection import selected_registry_id
@@ -19,7 +20,6 @@ from forge.shared.paths import ProjectPaths
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio.operation_recipes import MAX_BYTES, SENSITIVE
-from forge.tui import catalogue
 
 type Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 type ProfileID = Annotated[str, Field(max_length=180, pattern="^" + profiles.PATTERN.pattern + "$")]

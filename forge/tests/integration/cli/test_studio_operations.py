@@ -13,14 +13,14 @@ import pytest_asyncio
 pytest.importorskip("fastapi")
 from fastapi import FastAPI
 
+from forge.application.actions import Values
+from forge.application.workflows import Progress
 from forge.orchestration.registry import begin
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import OwnershipConflictError, WorkspaceOwnership
 from forge.startup.context import ApplicationContext, build_context
 from forge.studio import operations
 from forge.studio.operation_recipes import TEMPLATES
-from forge.tui.actions import Values
-from forge.tui.workflows import Edit, Progress
 
 pytestmark = [pytest.mark.integration, pytest.mark.database]
 
@@ -130,7 +130,7 @@ async def test_cancel_holds_lock_through_cleanup(
     cleaned = asyncio.Event()
 
     async def workflow(
-        key: str, values: Values, ctx: ApplicationContext, progress: Progress, edit: Edit
+        key: str, values: Values, ctx: ApplicationContext, progress: Progress
     ) -> object:
         entered.set()
         try:
@@ -140,7 +140,7 @@ async def test_cancel_holds_lock_through_cleanup(
                 pytest.fail("A second writer entered before cleanup")
             cleaned.set()
 
-    monkeypatch.setattr(operations, "workflow", workflow)
+    monkeypatch.setattr(operations, "execute", workflow)
     app = FastAPI()
     app.include_router(operations.router(context))
     async with httpx.AsyncClient(

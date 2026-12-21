@@ -11,10 +11,10 @@ import pytest_asyncio
 pytest.importorskip("fastapi")
 from fastapi import FastAPI
 
+from forge.application.profiles import draft_path
 from forge.historical.profiles import service as profiles
 from forge.startup.context import ApplicationContext, build_context
 from forge.studio import profile_routes
-from forge.tui.catalogue import draft_path
 
 pytestmark = [pytest.mark.integration, pytest.mark.database, pytest.mark.asyncio]
 ID = "example_exchange.equity.equity.trades"

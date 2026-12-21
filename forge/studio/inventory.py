@@ -9,6 +9,8 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from forge.application.actions import BY_KEY
+from forge.application.controller import Controller
 from forge.catalog import models, service
 from forge.historical.archives.storage.files import disk
 from forge.markets import repository
@@ -20,8 +22,6 @@ from forge.shared.database.connection import database_connection, database_dsn, 
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.redaction import redact_fields
 from forge.startup.context import ApplicationContext
-from forge.tui.actions import BY_KEY
-from forge.tui.controller import Controller
 
 type Entity = Literal["exchange", "instrument", "specs"]
 type Policy = Literal["turnover", "volume"]

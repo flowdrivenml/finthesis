@@ -68,6 +68,7 @@ artifacts = ["/studio/assets/**", "/studio/labextension/**"]
 only-include = [
   "__init__.py",
   "startup",
+  "application",
   "shared",
   "markets",
   "catalog",
