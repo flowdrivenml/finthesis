@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
@@ -275,7 +275,8 @@ def test_trade_depth_registration_prepare_edit_execute_retry(
     )
     exact_report = asyncio.run(prepare_batch(paths, exact, dry_run=True))
     assert exact_report["status"] == "prepared", exact_report
-    assert {item[0] for item in exact_report["exact_raw_inputs"].values()} == set(local_ids)
+    exact_inputs = cast(dict[str, tuple[int, str]], exact_report["exact_raw_inputs"])
+    assert {archive_id for archive_id, _ in exact_inputs.values()} == set(local_ids)
     assert exact_report["prepared_job_count"] == 2
     request = NormalizationRecipe.model_validate(
         {
@@ -501,20 +502,15 @@ def test_catalogue_enrichment_immutable_idempotent_and_family_authority(isolated
 
 
 @pytest.mark.parametrize("isolated", ["persistent"], indirect=True)
-def test_databento_recordings(
-    isolated: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_databento_recordings(isolated: Any, capsys: pytest.CaptureFixture[str]) -> None:
     """Publish both supplied JSONL files through the testing registry and Rust."""
-    from pyarrow import parquet
-
-    from forge.cli.commands import catalog
     from forge.cli.main import main
+    from forge.datasets.parquet import arrow_modules
 
+    _, parquet = arrow_modules()
     paths, connection = isolated
     example = ROOT / "docs/content/examples/bring-your-own-data/databento"
     (paths.root / ".recordings").symlink_to(ROOT / ".recordings", target_is_directory=True)
-    monkeypatch.setattr(catalog, "database_connection", connection)
-    monkeypatch.setattr(catalog, "database_dsn", lambda _: "")
 
     def cli(*arguments: str) -> dict[str, Any]:
         status = main(["--project-root", str(paths.root), "--json", *arguments])
@@ -608,7 +604,7 @@ def test_databento_recordings(
     assert Counter(map(event_identity, trades)) == Counter(
         event_identity(record) for record in depth if record["action"] == "T"
     )
-    manifests = {}
+    manifests: dict[str, tuple[Path, dict[str, Any]]] = {}
     for job in result["jobs"]:
         root = Path(job["path"])
         manifest = json.loads((root / "manifest.json").read_bytes())
@@ -623,7 +619,9 @@ def test_databento_recordings(
     assert len(registered_parts) == len(expected_parts)
     assert set(registered_parts) == expected_parts
 
-    def verify_dataset(kind: str, records: list[dict[str, Any]]) -> tuple[Any, ...]:
+    def verify_dataset(
+        kind: str, records: list[dict[str, Any]]
+    ) -> tuple[Path, dict[str, Any], list[dict[str, Any]], int]:
         directory, manifest = manifests[kind]
         assert manifest["integrity_status"] == "clean"
         metrics = manifest["processing_metrics"]
@@ -639,7 +637,7 @@ def test_databento_recordings(
         assert (instrument["exchange"], instrument["symbol"]) == ("xnas", "AAPL")
         assert instrument["instrument_type"] == instrument["market_category"] == "equity"
         assert instrument["quote_asset"] == "USD"
-        rows = [
+        rows: list[dict[str, Any]] = [
             row
             for file in manifest["files"]
             for row in parquet.read_table(directory / file["path"]).to_pylist()
@@ -697,11 +695,11 @@ def test_databento_recordings(
             "bid_levels": 10,
             "ask_levels": 10,
         }
-    events = parquet.read_table(depth_dir / "events.parquet").to_pylist()
+    events: list[dict[str, Any]] = parquet.read_table(depth_dir / "events.parquet").to_pylist()
     assert len(events) == len(depth)
     offset = 0
-    book = {}
-    previous_sequence = None
+    book: dict[tuple[str, Decimal], tuple[Decimal, int]] = {}
+    previous_sequence: int | None = None
     repeats = 0
     for ordinal, (event, raw) in enumerate(zip(events, depth, strict=True), start=1):
         assert event["event_ordinal"] == ordinal
@@ -748,7 +746,7 @@ def test_concurrent_registration_only(isolated: Any) -> None:
             }
             for name in ("timeline/first.parquet", "timeline/second.parquet")
         ]
-        evidence = {
+        evidence: dict[str, Any] = {
             "operation": "merge",
             "content_type": "trades",
             "path": output,
@@ -792,7 +790,6 @@ def test_tui_acquisition_normalization_requires_applicable_specification(
     from contextlib import redirect_stdout
     from dataclasses import replace
     from io import StringIO
-    from typing import cast
 
     import httpx
     import polars as pl
