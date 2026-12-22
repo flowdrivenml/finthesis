@@ -212,9 +212,13 @@ test("clearing draft-only edits when applied filters are empty resets the inputs
   await openFilters(page);
   await searchInput(page).fill("ZZZ");
   await field(page, "exchange").fill("XNAS");
+  await field(page, "start").fill("2026-11-01 00:00:00Z");
+  await page.getByLabel("Event kind").selectOption("trades");
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   assert.equal(await searchInput(page).inputValue(), "");
   assert.equal(await field(page, "exchange").inputValue(), "");
+  assert.equal(await field(page, "start").inputValue(), "");
+  assert.equal(await page.getByLabel("Event kind").inputValue(), "");
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(
     requests.length,
@@ -270,6 +274,13 @@ test("invalid interval submission shows an error and preserves draft values", as
   assert.equal(await field(page, "end").inputValue(), "2026-11-02 00:00:00Z");
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(requests.length, before, "invalid submission must not fetch");
+  // An unparseable date is likewise rejected without touching the draft.
+  await field(page, "start").fill("2026-02-31 00:00:00");
+  await apply(page);
+  assert.match(await page.getByRole("alert").innerText(), /exact Unix/);
+  assert.equal(await field(page, "start").inputValue(), "2026-02-31 00:00:00");
+  assert.equal(await field(page, "end").inputValue(), "2026-11-02 00:00:00Z");
+  assert.equal(requests.length, before);
 });
 
 test("clearing previously applied filters empties inputs and refetches unfiltered", async (t) => {
@@ -277,17 +288,21 @@ test("clearing previously applied filters empties inputs and refetches unfiltere
   await openFilters(page);
   await searchInput(page).fill("AAPL");
   await field(page, "exchange").fill("XNAS");
+  await page.getByLabel("Event kind").selectOption("depth");
   await apply(page);
   await waitForRequests(requests, 2);
   assert.equal(lastRequest(requests).get("search"), "AAPL");
   assert.equal(lastRequest(requests).get("exchange"), "XNAS");
-  assert.match(await filtersButton(page).innerText(), /Filters 2/);
+  assert.equal(lastRequest(requests).get("kind"), "depth");
+  assert.match(await filtersButton(page).innerText(), /Filters 3/);
   await page.getByRole("button", { name: "Clear", exact: true }).click();
   await waitForRequests(requests, 3);
   assert.equal(lastRequest(requests).get("search"), null);
   assert.equal(lastRequest(requests).get("exchange"), null);
+  assert.equal(lastRequest(requests).get("kind"), null);
   assert.equal(await searchInput(page).inputValue(), "");
   assert.equal(await field(page, "exchange").inputValue(), "");
+  assert.equal(await page.getByLabel("Event kind").inputValue(), "");
   assert.equal(await filtersButton(page).innerText(), "Filters");
 });
 
