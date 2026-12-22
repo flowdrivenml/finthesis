@@ -1,0 +1,30 @@
+schema_version = 1
+
+[schema]
+id = "open_interest"
+version = 1
+description = "Historical perpetual open interest observations"
+
+[[fields]]
+name = "open_interest"
+type = "decimal"
+precision = 38
+scale = 18
+nullable = false
+unit = "contracts"
+minimum = "0"
+
+[[fields]]
+name = "open_interest_value"
+type = "decimal"
+precision = 38
+scale = 18
+nullable = true
+unit = "quote_value"
+minimum = "0"
+
+[[fields]]
+name = "quantity_unit"
+type = "enum"
+values = ["contracts", "base", "quote"]
+nullable = false

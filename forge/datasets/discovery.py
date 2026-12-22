@@ -152,6 +152,77 @@ def _registered_summary(row: Mapping[str, Any] | None) -> Mapping[str, Any]:
     return row.get("summary") or row.get("operation_details") or {}
 
 
+def _custom_merge_streams(
+    item: Footer, manifest: Mapping[str, Any], kind: str
+) -> tuple[Stream, ...] | None:
+    """Declared streams of a homogeneous custom merge publication.
+
+    A merge file interleaves several instruments and streams, so no envelope
+    column is constant per file. Each declared stream keeps its own identity
+    and selects its rows by ``instrument_id``; the manifest and footer must
+    expose the required envelope columns. Single-stream custom publications
+    keep the constant-footer verification path.
+    """
+    streams_declared = manifest.get("streams", [])
+    declared: list[Mapping[str, Any]] = []
+    if isinstance(streams_declared, list):
+        for entry_item in cast(list[object], streams_declared):
+            if isinstance(entry_item, Mapping):
+                declared.append(cast(Mapping[str, Any], entry_item))
+    if len(declared) <= 1:
+        return None
+    required = {"instrument_id", "stream_id", "exchange", "symbol"}
+    if not required <= set(item.schema.names):
+        raise DiscoveryError(
+            "conflicting_metadata", "Custom merge file is missing canonical envelope columns."
+        )
+    streams: list[Stream] = []
+    seen: set[tuple[object, ...]] = set()
+    for entry in declared:
+        instrument = entry.get("instrument")
+        if not isinstance(instrument, Mapping):
+            raise DiscoveryError(
+                "conflicting_metadata", "Custom merge stream declaration lacks instrument identity."
+            )
+        instrument_table = cast(Mapping[str, Any], instrument)
+        identity = _combine_identity(
+            _declared_identity(instrument_table),
+            {
+                "stream_id": entry.get("stream_id"),
+                "instrument_namespace": manifest.get("instrument_namespace"),
+            },
+        )
+        instrument_id = identity.get("instrument_id")
+        if (
+            type(instrument_id) is not int
+            or not identity.get("stream_id")
+            or not identity.get("exchange")
+            or not identity.get("symbol")
+        ):
+            raise DiscoveryError(
+                "conflicting_metadata", "Custom merge stream identity is incomplete."
+            )
+        key = (instrument_id, identity.get("stream_id"))
+        if key in seen:
+            continue
+        seen.add(key)
+        streams.append(
+            Stream(
+                (item.path,),
+                None,
+                kind,
+                item.path,
+                identity,
+                (item,),
+                (("instrument_id", "=", instrument_id),),
+                (None, None),
+                "custom merge manifest stream declaration",
+                None,
+            )
+        )
+    return tuple(streams) if streams else None
+
+
 def _normalize_stream(
     entry: Mapping[str, Any],
     item: Footer,
@@ -162,6 +233,10 @@ def _normalize_stream(
     directories: Mapping[str, Mapping[str, Any]],
     instruments: Mapping[int, Mapping[str, Any]],
 ) -> tuple[Stream, ...]:
+    if kind == "custom":
+        multi = _custom_merge_streams(item, manifest, kind)
+        if multi is not None:
+            return multi
     relative = Path(entry["path"])
     declared = directories.get(str(relative.parent), {})
     tasks: list[Mapping[str, Any]] = []
@@ -803,7 +878,15 @@ def inventory(
                 else row.get("instrument_namespace")
                 if row
                 else None,
-                "normalize" if normalized else "convert" if converted else "merge",
+                (
+                    "merge"
+                    if normalized and manifest.get("dataset_kind") == "canonical_custom_merge"
+                    else "normalize"
+                    if normalized
+                    else "convert"
+                    if converted
+                    else "merge"
+                ),
                 kind,
                 recorded.get(
                     "integrity",

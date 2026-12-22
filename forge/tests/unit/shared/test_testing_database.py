@@ -95,7 +95,10 @@ def test_concurrent_process_initialization(tmp_path: Path) -> None:
     import subprocess
     import sys
 
+    from forge.shared.database.migrations import load_migrations
+
     dsn = str(tmp_path / "finthesis_test.sqlite3")
+    pending = str(len(load_migrations()))
     script = """from forge.shared.database.migrations import migrate_testing_database
 import sys
 print(len(migrate_testing_database(dsn=sys.argv[1]).applied))"""
@@ -105,7 +108,7 @@ print(len(migrate_testing_database(dsn=sys.argv[1]).applied))"""
     ]
     results = [child.communicate(timeout=20)[0].strip() for child in children]
     assert all(child.returncode == 0 for child in children)
-    assert sorted(results) == ["0", "0", "0", "2"]
+    assert sorted(results) == sorted(["0", "0", "0", pending])
 
 
 def test_metadata_index_upgrade_preserves_registry_and_evidence(tmp_path: Path) -> None:
@@ -133,8 +136,8 @@ def test_metadata_index_upgrade_preserves_registry_and_evidence(tmp_path: Path) 
         registry = db.execute("SELECT database_id FROM forge_meta_database_identity").fetchone()
         evidence = db.execute("SELECT * FROM historical_specification_evidence").fetchall()
         assert len(evidence) == 1
-    assert migrate_testing_database(dsn=str(path)).applied == (2,)
-    assert migrate_testing_database(dsn=str(path)).already_applied == (1, 2)
+    assert migrate_testing_database(dsn=str(path)).applied == (2, 3, 4)
+    assert migrate_testing_database(dsn=str(path)).already_applied == (1, 2, 3, 4)
     with closing(open_database(path, mode="ro")) as db:
         assert (
             db.execute("SELECT database_id FROM forge_meta_database_identity").fetchone()

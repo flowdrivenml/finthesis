@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-query";
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
 import {
+  BookMarked,
   BookOpen,
   CircleHelp,
   Database,
@@ -51,6 +52,7 @@ const groups = {
   Data: {
     Datasets: Database,
     Markets: Globe2,
+    Schemas: BookMarked,
     Workflows: Workflow,
   },
   Experiments: {
@@ -77,6 +79,7 @@ const routes: Record<string, string> = {
   datasets: "Datasets",
   markets: "Inventory",
   catalogue: "Inventory",
+  schemas: "CanonicalSchemas",
   projects: "Projects",
   templates: "Templates",
   environments: "Environments",
@@ -96,6 +99,7 @@ const routeTitles: Record<string, string> = {
   home: "Home",
   datasets: "Datasets",
   markets: "Markets",
+  schemas: "Canonical schemas",
   projects: "Projects",
   notebooks: "Notebooks",
   templates: "Templates",
@@ -118,7 +122,7 @@ const routeParents: Record<string, string> = {
   tracking: "mlflow",
 };
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{Datasets,Projects,Inventory,Operations,System,History,Templates,Environments,Tracking}.tsx",
+  "./{CanonicalSchemas,Datasets,Projects,Inventory,Operations,System,History,Templates,Environments,Tracking}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),

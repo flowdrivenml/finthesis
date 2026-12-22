@@ -80,6 +80,7 @@ only-include = [
   "markets",
   "catalog",
   "historical",
+  "canonical",
   "datasets",
   "orchestration",
   "storage",
