@@ -23,7 +23,7 @@ from forge.historical.archives.storage.files import disk
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
-type Mode = Literal["terminal", "inline"]
+type Mode = Literal["terminal", "inline", "browser"]
 type State = Literal["running", "complete", "failed", "cancelled"]
 _KEY = "FINTHESIS_MONITOR_DIR"
 _current: ContextVar[Session | None] = ContextVar("engine_observer", default=None)
@@ -87,6 +87,7 @@ class Session:
     stage: str = "preparing"
     state: State = "running"
     message: str = ""
+    browser: bool = False
     _observer: subprocess.Popen[bytes] | None = None
     cleanup: asyncio.Task[None] | None = None
 
@@ -136,6 +137,13 @@ class Session:
     def launch(self) -> bool:
         from forge.historical.engine.managed import resolve
 
+        if self.browser:
+            # Browser mode enables frame generation only. No observer process
+            # is launched; Studio reads frame.json directly.
+            if self.directory is None:
+                self.directory = Path(tempfile.mkdtemp(prefix="finthesis-monitor-"))
+                self.publish()
+            return True
         if self.attached():
             return True
         if self.inline:
@@ -222,6 +230,9 @@ class Session:
         """A viewer may disappear without affecting work. Only inline can interrupt."""
         deadline = asyncio.get_running_loop().time() + 5
         while self.state == "running" and self.directory is not None:
+            if self.browser:
+                await asyncio.sleep(0.2)
+                continue
             if not self.inline and asyncio.get_running_loop().time() >= deadline:
                 if not (self.directory / "ready").is_file():
                     self.warning = "The desktop terminal did not attach. Follow application progress or reopen the monitor."
@@ -263,6 +274,11 @@ def reopen(key: str) -> bool:
     return session.launch()
 
 
+def session_for(key: str) -> Session | None:
+    with _lock:
+        return _sessions.get(key)
+
+
 def shutdown(keys: set[str] | None = None) -> None:
     """Remove retained status files. Observers exit without killing terminal applications."""
     with _lock:
@@ -290,6 +306,7 @@ async def observe(
         yield None
         return
     session = Session(paths, operation, mode == "inline", terminal, hold and mode == "terminal")
+    session.browser = mode == "browser"
     token = _current.set(session)
     watcher = None
     started = False
@@ -316,6 +333,12 @@ async def observe(
             watcher.cancel()
         if session.inline:
             await disk(session.close)
+        elif started and session.browser:
+            async def _retain() -> None:
+                await asyncio.sleep(5)
+                _release(retained, session)
+
+            session.cleanup = asyncio.create_task(_retain())
         elif started:
             session.cleanup = asyncio.create_task(_grace(session))
             session.cleanup.add_done_callback(lambda _: _release(retained, session))

@@ -94,6 +94,7 @@ class ConversionDraft(BaseModel):
 
 class Confirmation(monitor_preferences.MonitorPreferences):
     review: str = Field(pattern=r"^[a-f0-9]{32}$")
+    browser: bool = False
 
 
 class AppendRequest(BaseModel):
@@ -311,7 +312,12 @@ def router(context: ApplicationContext) -> APIRouter:
             return await execute(key, values, ctx, progress)
         label = f"{op.environment} · {key} · {op.reference} · {op.id[:8]}"
         async with monitor.observe(
-            ctx.paths, label, "terminal", terminal=settings.terminal, hold=settings.hold, key=op.id
+            ctx.paths,
+            label,
+            "browser" if settings.browser else "terminal",
+            terminal=settings.terminal,
+            hold=settings.hold,
+            key=op.id,
         ) as session:
             if session:
                 viewers[op.id] = session
@@ -431,7 +437,7 @@ def router(context: ApplicationContext) -> APIRouter:
         if entry.registry != await selected_registry_id(context.paths.root):
             raise HTTPException(409, "The reviewed registry changed.")
         request = entry.request
-        if body.monitor and not request.monitorable:
+        if (body.monitor or body.browser) and not request.monitorable:
             raise HTTPException(422, "Monitoring requires a computational workflow execution.")
         key, current = await resolve(context, request)
         if current.path != entry.path or current.digest != entry.digest or key != entry.key:
@@ -470,7 +476,7 @@ def router(context: ApplicationContext) -> APIRouter:
         entry.operation_id = operation.id
         # The controller schedules execution on the next event loop turn. Keep
         # display preferences outside reviewed inputs, fingerprints and reports.
-        if body.monitor:
+        if body.monitor or body.browser:
             retained = {item.id for item in history()}
             expired_ids = viewers.keys() - retained
             monitor.shutdown(expired_ids)
@@ -486,6 +492,72 @@ def router(context: ApplicationContext) -> APIRouter:
     @routes.get("/operations/{operation_id}")
     async def operation(operation_id: str) -> dict[str, Any]:
         return snapshot(find(operation_id), context)
+
+    @routes.get("/operations/{operation_id}/frame")
+    async def frame(
+        operation_id: str,
+        width: int | None = Query(default=None, ge=80, le=240),
+        height: int | None = Query(default=None, ge=22, le=80),
+    ) -> dict[str, Any]:
+        """Latest native Engine frame for one owned operation, or 404.
+
+        The browser never sees the monitor directory. Frames are validated
+        against the native protocol (version, dimensions, palette bounds,
+        printable symbols) before delivery.
+        """
+        find(operation_id)
+        session = monitor.session_for(operation_id)
+        if session is None or session.directory is None:
+            raise HTTPException(404, "No native Engine frame is available.")
+        directory = session.directory
+        if width and height:
+            try:
+                (directory / "size").write_text(f"{width} {height}", encoding="utf-8")
+            except OSError:
+                pass
+        try:
+            raw = (directory / "frame.json").read_bytes()
+        except OSError:
+            raise HTTPException(404, "No native Engine frame is available.") from None
+        if len(raw) > 4 * 1024 * 1024:
+            raise HTTPException(422, "Native Engine frame exceeds the size limit.")
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            raise HTTPException(422, "Native Engine frame is malformed.") from None
+        if (
+            not isinstance(data, dict)
+            or data.get("version") != 1
+            or not isinstance(data.get("width"), int)
+            or not isinstance(data.get("height"), int)
+            or not 1 <= data["width"] <= 240
+            or not 1 <= data["height"] <= 80
+            or not isinstance(data.get("palette"), list)
+            or not isinstance(data.get("indices"), list)
+            or len(data["indices"]) != data["width"] * data["height"]
+            or any(
+                not isinstance(i, int) or not 0 <= i < len(data["palette"])
+                for i in data["indices"]
+            )
+            or any(
+                not isinstance(cell, dict)
+                or not isinstance(cell.get("symbol"), str)
+                or len(cell["symbol"]) > 64
+                or any(c.iscontrol() or "\u202a" <= c <= "\u2069" for c in cell["symbol"])
+                for cell in data["palette"]
+            )
+        ):
+            raise HTTPException(422, "Native Engine frame failed validation.")
+        status: dict[str, Any] = {}
+        try:
+            status = json.loads((directory / "status.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+        return {
+            "frame": data,
+            "stage": str(status.get("stage", session.stage)),
+            "state": str(status.get("state", session.state)),
+        }
 
     @routes.post("/operations/{operation_id}/monitor")
     async def reopen_monitor(operation_id: str) -> dict[str, bool]:

@@ -483,3 +483,19 @@
   cursor: ns-resize;
   background: var(--raised);
 }
+
+.engine-tui {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow: auto;
+  white-space: pre;
+  user-select: text;
+}
+.engine-tui-row {
+  display: flex;
+}
+.engine-tui-row > span {
+  min-width: 1ch;
+  text-align: center;
+}

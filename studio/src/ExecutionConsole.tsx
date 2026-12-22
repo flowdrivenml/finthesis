@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, Copy, Square, Trash2 } from "lucide-react";
 import { api, post } from "./api";
+import { EngineTui } from "./EngineTui";
+import { parseFrame, type EngineFrame } from "./engineFrame";
 import {
   type Operation,
   type Request,
@@ -97,9 +99,13 @@ export function ExecuteConsole({
   const query = useQueryClient();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [tab, setTab] = useState<"output" | "logs" | "errors" | "summary">(
-    "output",
-  );
+  const [tab, setTab] = useState<
+    "engine" | "output" | "logs" | "errors" | "summary"
+  >("output");
+  const [frame, setFrame] = useState<EngineFrame | null>(null);
+  const [frameStage, setFrameStage] = useState("");
+  const [frameLive, setFrameLive] = useState(false);
+  const userPickedTab = useRef(false);
   const [phase, setPhase] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
@@ -180,6 +186,41 @@ export function ExecuteConsole({
       source?.close();
       if (timer) clearInterval(timer);
     };
+  }, [activeId]);
+
+  // Poll the latest native Engine frame while the operation is active, then
+  // fetch once more so the final frame is retained for inspection.
+  useEffect(() => {
+    if (!activeId) return;
+    let cancelled = false;
+    let lastKey = "";
+    const fetchFrame = async () => {
+      try {
+        const data = await api<{
+          frame: unknown;
+          stage: string;
+          state: string;
+        }>("/operations/" + encodeURIComponent(activeId) + "/frame");
+        const parsed = parseFrame(data.frame);
+        if (!parsed || cancelled) return;
+        const key = JSON.stringify(parsed);
+        if (key === lastKey) return;
+        lastKey = key;
+        setFrame(parsed);
+        setFrameStage(data.stage);
+        setFrameLive(data.state === "running");
+        if (!userPickedTab.current) setTab("engine");
+      } catch {
+        /* No frame yet, or the session ended; keep general output. */
+      }
+    };
+    void fetchFrame();
+    const timer = setInterval(() => void fetchFrame(), 500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
   // Restore an active operation after navigation / refresh without resubmitting.
@@ -289,6 +330,7 @@ export function ExecuteConsole({
             <div className="row" role="tablist" aria-label="Console views">
               {(
                 [
+                  ...(frame ? [["engine", "Engine"] as const] : []),
                   ["output", "Output"],
                   ["logs", "Detailed logs"],
                   ["errors", `Errors${errors ? ` (${errors})` : ""}`],
@@ -300,7 +342,10 @@ export function ExecuteConsole({
                   role="tab"
                   aria-selected={tab === key}
                   className={tab === key ? "primary" : undefined}
-                  onClick={() => setTab(key)}
+                  onClick={() => {
+                    userPickedTab.current = true;
+                    setTab(key);
+                  }}
                 >
                   {label}
                 </button>
@@ -398,6 +443,18 @@ export function ExecuteConsole({
                 style={{ height: expanded ? "calc(100vh - 320px)" : height }}
                 tabIndex={0}
               >
+                {tab === "engine" && frame && (
+                  <>
+                    <p className="op-term-line">
+                      <span className="op-term-time">—</span>
+                      <span>
+                        Native Engine · {frameStage || "stage"} ·{" "}
+                        {frameLive ? "Live" : "Final frame retained"}
+                      </span>
+                    </p>
+                    <EngineTui frame={frame} live={frameLive} />
+                  </>
+                )}
                 {tab === "output" && (
                   <>
                     <p className="op-term-line">

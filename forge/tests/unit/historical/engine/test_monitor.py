@@ -225,3 +225,27 @@ async def test_context_isolated_and_sync_ambient_ignored(paths: ProjectPaths) ->
         assert left != right
     finally:
         monitor.shutdown()
+
+
+def test_browser_mode_creates_directory_without_observer(paths: ProjectPaths) -> None:
+    session = monitor.Session(paths, "op", False, "default", False)
+    session.browser = True
+    assert session.launch() is True
+    assert session.directory is not None and session.directory.is_dir()
+    assert session._observer is None
+    assert json.loads((session.directory / "status.json").read_text())["operation"] == "op"
+    session.close()
+    assert session.directory is None
+
+
+def test_browser_observe_registers_session_for_frame_lookup(
+    paths: ProjectPaths,
+) -> None:
+    async def run() -> None:
+        async with monitor.observe(paths, "op-1", "browser", key="op-1") as session:
+            assert session is not None and session.browser
+            assert monitor.session_for("op-1") is session
+        await asyncio.sleep(0.1)
+        assert monitor.session_for("op-1") is session  # retained for final frame
+
+    asyncio.run(run())

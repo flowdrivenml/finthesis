@@ -16,6 +16,7 @@ type Behavior = {
   reviewStatus?: number;
   confirmStatus?: number;
   operationStates?: Record<string, unknown>[];
+  engineFrame?: boolean;
 };
 
 async function setup(t: TestContext, behavior: Behavior = {}) {
@@ -196,6 +197,30 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
       ];
       await route.fulfill({
         json: states[Math.min(opCalls - 1, states.length - 1)],
+      });
+    } else if (reqUrl.pathname === "/api/v1/operations/op-1/frame") {
+      if (!behavior.engineFrame) {
+        await route.fulfill({ status: 404, json: { detail: "No frame" } });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          stage: "normalize",
+          state: "running",
+          frame: {
+            version: 1,
+            engine: 42,
+            width: 4,
+            height: 1,
+            palette: [
+              { symbol: "N", fg: "Cyan", bg: "Reset", modifier: "BOLD", skip: false },
+              { symbol: "o", fg: "Reset", bg: "Reset", modifier: "", skip: false },
+              { symbol: "r", fg: "Reset", bg: "Reset", modifier: "", skip: false },
+              { symbol: "m", fg: "Reset", bg: "Reset", modifier: "", skip: false },
+            ],
+            indices: [0, 1, 2, 3],
+          },
+        },
       });
     } else if (reqUrl.pathname === "/api/v1/operations/op-1/cancel") {
       calls.push("cancel");
@@ -403,4 +428,14 @@ test("removing the only instrument empties the table and undo restores it", asyn
   await page.getByText("No instruments selected.").waitFor();
   await page.getByRole("button", { name: "Undo removal" }).click();
   await page.getByText("Instruments · 1").waitFor();
+});
+
+
+test("native Engine frame appears in the console Engine tab", async (t) => {
+  const { page } = await setup(t, { engineFrame: true });
+  await runAction(page, "Validate");
+  await page.getByRole("tab", { name: "Engine" }).waitFor();
+  await page.locator(".engine-tui").waitFor();
+  const text = await page.locator(".engine-tui").innerText();
+  for (const letter of ["N", "o", "r", "m"]) assert.ok(text.includes(letter), letter);
 });
