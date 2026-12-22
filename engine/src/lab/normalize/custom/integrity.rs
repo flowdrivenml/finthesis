@@ -122,6 +122,26 @@ impl IntegrityRecorder {
 
 const MAX_DIAGNOSTICS: usize = 20;
 
+/// Render shared policy violations as an actionable single-line diagnostic.
+pub fn violation_messages(evaluation: &serde_json::Value) -> String {
+    evaluation["violations"]
+        .as_array()
+        .map(|violations| {
+            violations
+                .iter()
+                .map(|violation| {
+                    format!(
+                        "{} ({})",
+                        violation["message"].as_str().unwrap_or("policy violation"),
+                        violation["threshold"].as_str().unwrap_or("unknown")
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("; ")
+        })
+        .unwrap_or_default()
+}
+
 pub struct PolicyOutcome {
     pub status: &'static str,
     pub failed: bool,

@@ -234,7 +234,7 @@ ft schema merge prepare \
 ft schema merge execute --plan merge.json --testing
 ```
 
-Merge inputs must share the canonical schema fingerprint and are verified against their pinned manifest digests. Rows are ordered by `event_timestamp_ns`; equal timestamps break by input order, then file order, then row order. The merged publication keeps each row's instrument and stream identity, preserves exact decimals and nullable fields, and records its merge lineage. `ft schema merge recover --plan merge.json` registers a committed merge without merging again.
+Merge inputs must share the canonical schema fingerprint and are verified against their pinned manifest digests. Every committed input is physically verified before any staging directory is created: manifest digests, file sizes and SHA-256 digests, physical Parquet schemas, row counts, row groups and timestamp bounds must all match the manifest and its declared stream inventory. Rows are ordered by `event_timestamp_ns`; equal timestamps break by input order, then file order, then row order (a deterministic ordering, not a claim of real-world causality). Selection uses a bounded k-way merge that honors the configured open-file and memory budgets and uses bounded fan-in multi-pass merging through scratch space when inputs exceed one pass. The merged publication keeps every row's instrument and stream identity, preserves exact decimals and nullable fields, propagates degraded input integrity so a degraded input never yields an `ok` publication, and records complete direct and transitive merge lineage. `ft schema merge recover --plan merge.json` registers a committed merge without merging again.
 
 <a id="studio"></a>
 

@@ -3,11 +3,13 @@
 //!
 //! Verification always re-reads and re-hashes the committed bytes; the
 //! manifest digests were computed incrementally during writing. Registration
-//! evidence is derived from the single verification pass.
+//! evidence and merge input verification are derived from one shared pass so
+//! the Engine never implements two independent verification frameworks.
 
 use std::{
+    collections::BTreeSet,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -16,7 +18,8 @@ use serde_json::json;
 
 use crate::{
     historical::normalize::custom::manifest::{
-        ManifestKind, PublicationStream, manifest_path, sha256_bytes,
+        CustomManifest, ManifestKind, PublicationStream, manifest_path, read_committed_manifest,
+        sha256_bytes,
     },
     shared::{
         canonical_schema::CanonicalSchema,
@@ -44,15 +47,53 @@ pub fn reset_verification_count() {
     VERIFICATION_PASSES.store(0, std::sync::atomic::Ordering::SeqCst);
 }
 
-/// Verify a committed custom canonical publication from its manifest and
-/// physical files, returning authoritative registration evidence.
-pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
-    #[cfg(any(test, feature = "normalization-test-hooks"))]
-    VERIFICATION_PASSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+/// One physically verified primary file of a committed publication.
+#[derive(Debug, Clone)]
+pub struct VerifiedFile {
+    pub path: PathBuf,
+    pub relative_path: String,
+    pub rows: u64,
+    pub row_groups: u64,
+    pub start_timestamp_ns: Option<i64>,
+    pub end_timestamp_ns: Option<i64>,
+    pub size_bytes: u64,
+    pub sha256: String,
+}
 
-    let (manifest, manifest_bytes, root) =
-        crate::historical::normalize::custom::manifest::read_committed_manifest(root)?;
-    let kind = manifest.kind()?;
+/// A committed publication whose manifest, schema and physical files have
+/// been verified once against each other.
+#[derive(Debug, Clone)]
+pub struct VerifiedPublication {
+    pub root: PathBuf,
+    pub manifest: CustomManifest,
+    pub manifest_sha256: String,
+    pub schema: CanonicalSchema,
+    pub files: Vec<VerifiedFile>,
+}
+
+impl VerifiedPublication {
+    pub fn kind(&self) -> Result<ManifestKind> {
+        self.manifest.kind()
+    }
+}
+
+/// Verify a committed publication and, when supplied, bind it to the pinned
+/// manifest digest before any physical file is read.
+pub fn verify_committed_publication_pinned(
+    root: &Path,
+    expected_manifest_sha256: Option<&str>,
+) -> Result<VerifiedPublication> {
+    let (manifest, manifest_bytes, root) = read_committed_manifest(root)?;
+    let manifest_sha256 = sha256_bytes(&manifest_bytes);
+    if let Some(expected) = expected_manifest_sha256
+        && manifest_sha256 != expected
+    {
+        return Err(invalid(format!(
+            "publication {} changed since preparation: expected manifest digest {expected} but verified {manifest_sha256}",
+            root.display()
+        )));
+    }
+    manifest.kind()?;
     let schema = CanonicalSchema::parse_json(
         &serde_json::to_string(&manifest.canonical_schema.document)
             .map_err(|error| invalid(error.to_string()))?,
@@ -66,31 +107,36 @@ pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
             "manifest canonical schema identity or fingerprint disagrees with its document",
         ));
     }
+    verify_stream_inventory(&manifest)?;
     let expected_schema = schema.arrow_schema();
     if manifest.files.len() as u64 != manifest.files_written {
         return Err(invalid(
             "manifest files_written disagrees with its physical file inventory",
         ));
     }
-    let mut verified_files = Vec::with_capacity(manifest.files.len());
+    let mut seen_paths = BTreeSet::new();
+    let mut files = Vec::with_capacity(manifest.files.len());
     let mut rows_total: u64 = 0;
     let mut min_start: Option<i64> = None;
     let mut max_end: Option<i64> = None;
     for file in &manifest.files {
         let relative = Path::new(&file.path);
-        if relative.is_absolute() || relative.components().any(|c| c.as_os_str() == "..") {
+        if relative.is_absolute()
+            || relative.as_os_str().is_empty()
+            || relative.components().any(|c| c.as_os_str() == "..")
+        {
             return Err(invalid(format!(
                 "manifest file path escapes the publication: {}",
                 file.path
             )));
         }
-        let path = root.join(relative);
-        if !path.is_file() || path.is_symlink() {
+        if !seen_paths.insert(file.path.as_str()) {
             return Err(invalid(format!(
-                "manifest file is missing or not a regular file: {}",
-                path.display()
+                "manifest declares duplicate physical file path: {}",
+                file.path
             )));
         }
+        let path = safe_publication_file(&root, relative)?;
         let metadata = fs::metadata(&path)
             .map_err(|error| invalid(format!("failed to inspect {}: {error}", path.display())))?;
         if metadata.len() != file.size_bytes {
@@ -141,15 +187,16 @@ pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
         if let Some(end) = file.end_timestamp_ns {
             max_end = Some(max_end.map_or(end, |current| current.max(end)));
         }
-        verified_files.push(json!({
-            "path": file.path,
-            "sha256": sha256,
-            "size_bytes": file.size_bytes,
-            "rows": file.rows,
-            "row_groups": file.row_groups,
-            "start_timestamp_ns": file.start_timestamp_ns,
-            "end_timestamp_ns": file.end_timestamp_ns,
-        }));
+        files.push(VerifiedFile {
+            path,
+            relative_path: file.path.clone(),
+            rows: file.rows,
+            row_groups: file.row_groups,
+            start_timestamp_ns: file.start_timestamp_ns,
+            end_timestamp_ns: file.end_timestamp_ns,
+            size_bytes: file.size_bytes,
+            sha256,
+        });
     }
     if rows_total != manifest.events_written {
         return Err(invalid(format!(
@@ -163,7 +210,7 @@ pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
         ));
     }
     // Chronological consistency across the committed publication.
-    for file in manifest.files.windows(2) {
+    for file in files.windows(2) {
         let (previous_end, next_start) =
             match (file[0].end_timestamp_ns, file[1].start_timestamp_ns) {
                 (Some(previous_end), Some(next_start)) => (previous_end, next_start),
@@ -172,13 +219,168 @@ pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
         if next_start < previous_end {
             return Err(invalid(format!(
                 "publication files are not chronologically ordered: {} ends at {previous_end} after {} starts at {next_start}",
-                file[0].path, file[1].path
+                file[0].relative_path, file[1].relative_path
             )));
         }
     }
-    let manifest_sha256 = sha256_bytes(&manifest_bytes);
-    let manifest_value = serde_json::to_value(&manifest)
-        .map_err(|error| invalid(format!("failed to encode manifest evidence: {error}")))?;
+    Ok(VerifiedPublication {
+        root,
+        manifest,
+        manifest_sha256,
+        schema,
+        files,
+    })
+}
+
+/// Verify a committed publication against its own manifest evidence.
+pub fn verify_committed_publication(root: &Path) -> Result<VerifiedPublication> {
+    verify_committed_publication_pinned(root, None)
+}
+
+/// Resolve one manifest-relative primary file, rejecting traversal, symlinked
+/// path components and paths that resolve outside the publication root.
+fn safe_publication_file(root: &Path, relative: &Path) -> Result<PathBuf> {
+    let mut current = root.to_path_buf();
+    for component in relative.components() {
+        current.push(component);
+        if current.is_symlink() {
+            return Err(invalid(format!(
+                "manifest file path traverses a symbolic link: {}",
+                current.display()
+            )));
+        }
+    }
+    let path = current;
+    if !path.is_file() {
+        return Err(invalid(format!(
+            "manifest file is missing or not a regular file: {}",
+            path.display()
+        )));
+    }
+    let canonical = path.canonicalize().map_err(|error| {
+        invalid(format!(
+            "manifest file cannot be resolved {}: {error}",
+            path.display()
+        ))
+    })?;
+    if !canonical.starts_with(root) {
+        return Err(invalid(format!(
+            "manifest file resolves outside the publication: {}",
+            path.display()
+        )));
+    }
+    Ok(path)
+}
+
+/// Stream inventory invariants: unique stream identities and exact per-stream
+/// row accounting for multi-stream (merged) publications.
+fn verify_stream_inventory(manifest: &CustomManifest) -> Result<()> {
+    if manifest.streams.is_empty() {
+        return Err(invalid("manifest declares no streams"));
+    }
+    let mut identities = BTreeSet::new();
+    let mut declared_rows: Option<u64> = Some(0);
+    for stream in &manifest.streams {
+        if stream.stream_id.trim().is_empty() {
+            return Err(invalid("manifest stream identity must not be empty"));
+        }
+        let instrument = stream.instrument.as_ref();
+        let key = (
+            stream.stream_id.clone(),
+            instrument
+                .and_then(|value| value.get("exchange"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
+            instrument
+                .and_then(|value| value.get("instrument_id"))
+                .and_then(serde_json::Value::as_i64),
+            instrument
+                .and_then(|value| value.get("symbol"))
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned),
+        );
+        if !identities.insert(key) {
+            return Err(invalid(format!(
+                "manifest declares duplicate stream identity: {}",
+                stream.stream_id
+            )));
+        }
+        match stream.rows {
+            Some(rows) => {
+                declared_rows = declared_rows.map(|total| total.saturating_add(rows));
+            }
+            None => {
+                if manifest.streams.len() > 1 {
+                    return Err(invalid(format!(
+                        "multi-stream publication must declare rows for stream {}",
+                        stream.stream_id
+                    )));
+                }
+                declared_rows = None;
+            }
+        }
+    }
+    if manifest.streams.len() > 1
+        && declared_rows.is_some_and(|rows| rows != manifest.events_written)
+    {
+        return Err(invalid("manifest stream rows disagree with events_written"));
+    }
+    if manifest.streams.len() == 1
+        && let Some(rows) = declared_rows
+        && rows != manifest.events_written
+    {
+        return Err(invalid("manifest stream rows disagree with events_written"));
+    }
+    // Every stream instrument must be part of the declared resolved inventory.
+    if !manifest.resolved_instruments.is_empty() {
+        for stream in &manifest.streams {
+            if let Some(instrument) = &stream.instrument {
+                let found = manifest.resolved_instruments.iter().any(|entry| {
+                    let candidate = &entry["instrument"];
+                    candidate.get("exchange") == instrument.get("exchange")
+                        && candidate.get("instrument_id") == instrument.get("instrument_id")
+                        && candidate.get("symbol") == instrument.get("symbol")
+                });
+                if !found {
+                    return Err(invalid(format!(
+                        "manifest stream {} declares an instrument absent from resolved_instruments",
+                        stream.stream_id
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Verify a committed custom canonical publication from its manifest and
+/// physical files, returning authoritative registration evidence.
+pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
+    #[cfg(any(test, feature = "normalization-test-hooks"))]
+    VERIFICATION_PASSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let verified = verify_committed_publication(root)?;
+    Ok(registration_evidence(&verified))
+}
+
+/// Build the versioned registration evidence document from one verification.
+pub fn registration_evidence(verified: &VerifiedPublication) -> serde_json::Value {
+    let manifest = &verified.manifest;
+    let manifest_path = manifest_path(&verified.root);
+    let verified_files: Vec<serde_json::Value> = verified
+        .files
+        .iter()
+        .map(|file| {
+            json!({
+                "path": file.relative_path,
+                "sha256": file.sha256,
+                "size_bytes": file.size_bytes,
+                "rows": file.rows,
+                "row_groups": file.row_groups,
+                "start_timestamp_ns": file.start_timestamp_ns,
+                "end_timestamp_ns": file.end_timestamp_ns,
+            })
+        })
+        .collect();
     let created_at_ns = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_nanos() as i64)
@@ -190,7 +392,12 @@ pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
             let instrument = stream
                 .instrument
                 .as_ref()
-                .or_else(|| manifest.resolved_instruments.first())
+                .or_else(|| {
+                    manifest
+                        .resolved_instruments
+                        .first()
+                        .map(|entry| &entry["instrument"])
+                })
                 .cloned()
                 .unwrap_or_else(|| json!({}));
             PublicationStream {
@@ -204,19 +411,21 @@ pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
             }
         })
         .collect();
-    let operation = match kind {
-        ManifestKind::Normalize => "normalize_custom",
-        ManifestKind::Merge => "merge_custom",
+    let operation = match verified.kind() {
+        Ok(ManifestKind::Normalize) => "normalize_custom",
+        Ok(ManifestKind::Merge) => "merge_custom",
+        Err(_) => "normalize_custom",
     };
-    let evidence = json!({
+    let manifest_value = serde_json::to_value(manifest).unwrap_or_default();
+    json!({
         "registration_version": 1,
         "schema_version": 1,
         "operation": operation,
         "kind": "canonical_custom_publication",
         "verified": true,
-        "path": root.to_string_lossy(),
-        "manifest_path": manifest_path(&root).to_string_lossy(),
-        "manifest_sha256": manifest_sha256,
+        "path": verified.root.to_string_lossy(),
+        "manifest_path": manifest_path.to_string_lossy(),
+        "manifest_sha256": verified.manifest_sha256,
         "job_id": manifest.job_id,
         "dataset_id": manifest.dataset_id,
         "engine_dataset_id": manifest.dataset_id.to_string(),
@@ -226,7 +435,7 @@ pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
         "streams": streams,
         "stream": streams.first().cloned(),
         "input": manifest.input,
-        "merge_inputs": crate::historical::normalize::custom::manifest::merge_inputs_evidence(&manifest),
+        "merge_inputs": crate::historical::normalize::custom::manifest::merge_inputs_evidence(manifest),
         "files": verified_files,
         "events_written": manifest.events_written,
         "files_written": manifest.files_written,
@@ -237,8 +446,7 @@ pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
         "processing_metrics": manifest.processing_metrics,
         "manifest": manifest_value,
         "generated_at_ns": created_at_ns,
-    });
-    Ok(evidence)
+    })
 }
 
 struct PhysicalFile {

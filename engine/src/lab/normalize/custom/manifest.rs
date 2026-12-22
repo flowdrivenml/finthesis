@@ -54,6 +54,10 @@ pub struct ManifestStream {
     pub sources: Vec<ManifestSpan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instrument: Option<serde_json::Value>,
+    /// Exact rows of this stream in the publication. Required when a
+    /// publication declares more than one stream.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -80,6 +84,27 @@ pub struct ManifestInput {
     pub member: Option<String>,
 }
 
+/// One stream identity contributed by a merge input publication.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestMergeStream {
+    pub stream_id: String,
+    #[serde(default)]
+    pub instrument: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<u64>,
+}
+
+/// One upstream publication identity retained across nested merges.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManifestSourcePublication {
+    pub path: String,
+    pub manifest_sha256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dataset_id: Option<u64>,
+}
+
 /// One committed publication consumed by a homogeneous merge.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -90,8 +115,21 @@ pub struct ManifestMergeInput {
     /// Registry dataset identifier echoed from the merge job, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dataset_id: Option<u64>,
+    /// First stream identity retained for compatibility with earlier manifests.
+    #[serde(default)]
     pub stream_id: String,
+    /// First stream instrument retained for compatibility with earlier manifests.
+    #[serde(default)]
     pub instrument: serde_json::Value,
+    /// Every stream identity contributed by this input publication.
+    #[serde(default)]
+    pub streams: Vec<ManifestMergeStream>,
+    /// Original recordings retained across nested merges.
+    #[serde(default)]
+    pub recordings: Vec<ManifestInput>,
+    /// Direct and transitive upstream publication identities.
+    #[serde(default)]
+    pub source_publications: Vec<ManifestSourcePublication>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -163,6 +201,54 @@ pub fn sha256_bytes(bytes: &[u8]) -> String {
         text.push_str(&format!("{byte:02x}"));
     }
     text
+}
+
+/// An owned working directory removed on drop unless explicitly disarmed.
+///
+/// Used for staging and scratch directories so every failure path cleans up
+/// exactly the directory this operation created, never a pre-existing one.
+pub struct OwnedDirectory {
+    path: PathBuf,
+    armed: bool,
+}
+
+impl OwnedDirectory {
+    /// Create the directory, rejecting any pre-existing path or symlink.
+    pub fn create(path: &Path, label: &str) -> Result<Self> {
+        if path.exists() || path.is_symlink() {
+            return Err(invalid(format!(
+                "{label} directory already exists: {}",
+                path.display()
+            )));
+        }
+        fs::create_dir(path).map_err(|error| {
+            invalid(format!(
+                "failed to create {label} directory {}: {error}",
+                path.display()
+            ))
+        })?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            armed: true,
+        })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Keep the directory after a successful atomic publication.
+    pub fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for OwnedDirectory {
+    fn drop(&mut self) {
+        if self.armed {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
 }
 
 /// Write the manifest, fsync every artifact and atomically rename staging to
@@ -298,6 +384,9 @@ pub fn merge_inputs_evidence(manifest: &CustomManifest) -> Vec<serde_json::Value
                 "dataset_id": input.dataset_id,
                 "stream_id": input.stream_id,
                 "instrument": input.instrument,
+                "streams": input.streams,
+                "recordings": input.recordings,
+                "source_publications": input.source_publications,
             })
         })
         .collect()

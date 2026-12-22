@@ -15,10 +15,11 @@ use crate::{
     historical::normalize::custom::{
         config::{CustomJob, CustomJobError, CustomJobResponse, SourceFormat},
         decode::{DecodeError, RawField, decode_payload, decode_timestamp},
-        integrity::IntegrityRecorder,
+        integrity::{IntegrityRecorder, violation_messages},
         manifest::{
             CustomManifest, ManifestFile, ManifestInput, ManifestProfile, ManifestSchema,
-            ManifestSpan, ManifestStream, container_code, write_manifest_and_publish,
+            ManifestSpan, ManifestStream, OwnedDirectory, container_code,
+            write_manifest_and_publish,
         },
         plan::{CompiledPlan, Extract, SourceKey},
         verify::verify_custom_publication,
@@ -419,25 +420,7 @@ fn run_jsonl(
     Ok(())
 }
 
-fn violation_messages(evaluation: &serde_json::Value) -> String {
-    evaluation["violations"]
-        .as_array()
-        .map(|violations| {
-            violations
-                .iter()
-                .map(|violation| {
-                    format!(
-                        "{} ({})",
-                        violation["message"].as_str().unwrap_or("policy violation"),
-                        violation["threshold"].as_str().unwrap_or("unknown")
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("; ")
-        })
-        .unwrap_or_default()
-}
-
+#[allow(clippy::too_many_arguments)]
 fn build_manifest(
     plan: &CompiledPlan,
     files: &[WrittenFile],
@@ -521,6 +504,7 @@ fn build_manifest(
                 "instrument_id": plan.stream.instrument_id,
                 "symbol": plan.stream.symbol,
             })),
+            rows: Some(rows_written),
         }],
         source_tasks: vec![1],
         files: manifest_files,
@@ -574,12 +558,7 @@ pub fn execute_custom_job(job: &CustomJob) -> Result<serde_json::Value> {
             ))
         })?;
     }
-    fs::create_dir(&staging).map_err(|error| {
-        invalid(format!(
-            "failed to create staging directory {}: {error}",
-            staging.display()
-        ))
-    })?;
+    let mut staging_guard = OwnedDirectory::create(&staging, "staging")?;
     let started = Instant::now();
 
     // One streaming pass: records, observations, digests and physical files.
@@ -630,24 +609,11 @@ pub fn execute_custom_job(job: &CustomJob) -> Result<serde_json::Value> {
         writer.finish()?;
         Ok((writer, recorder, counters, input_sha256, bytes))
     })();
-    let (writer, recorder, counters, input_sha256, input_size) = match outcome {
-        Ok(value) => value,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(error);
-        }
-    };
+    let (writer, recorder, counters, input_sha256, input_size) = outcome?;
 
     // Policy evaluation happens once, after all observations are recorded.
-    let outcome = match recorder.evaluate(&plan.policy) {
-        Ok(outcome) => outcome,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(error);
-        }
-    };
+    let outcome = recorder.evaluate(&plan.policy)?;
     if outcome.failed {
-        let _ = fs::remove_dir_all(&staging);
         return Err(FinThesisError::RecordIntegrity {
             category: IntegrityCategory::InvalidRecord,
             message: format!(
@@ -657,13 +623,11 @@ pub fn execute_custom_job(job: &CustomJob) -> Result<serde_json::Value> {
         });
     }
     if counters.records_read == 0 {
-        let _ = fs::remove_dir_all(&staging);
         return Err(invalid(
             "custom canonical normalization read no physical records from the source",
         ));
     }
     if counters.accepted_records == 0 {
-        let _ = fs::remove_dir_all(&staging);
         return Err(invalid(format!(
             "custom canonical normalization produced no accepted records ({} rejected; see diagnostics)",
             counters.rejected_records
@@ -674,7 +638,7 @@ pub fn execute_custom_job(job: &CustomJob) -> Result<serde_json::Value> {
     let files = writer.files().to_vec();
     let observations = serde_json::to_value(&recorder.metrics.global)
         .map_err(|error| invalid(format!("failed to encode integrity observations: {error}")))?;
-    let manifest = match build_manifest(
+    let manifest = build_manifest(
         &plan,
         &files,
         metrics.rows_written,
@@ -686,17 +650,9 @@ pub fn execute_custom_job(job: &CustomJob) -> Result<serde_json::Value> {
         started,
         input_sha256,
         input_size,
-    ) {
-        Ok(manifest) => manifest,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(error);
-        }
-    };
-    if let Err(error) = write_manifest_and_publish(&staging, &dataset, &manifest) {
-        let _ = fs::remove_dir_all(&staging);
-        return Err(error);
-    }
+    )?;
+    write_manifest_and_publish(&staging, &dataset, &manifest)?;
+    staging_guard.disarm();
     // Exactly one independent verification pass produces the registration
     // evidence. Failures clean up the committed directory.
     match verify_custom_publication(&dataset) {
