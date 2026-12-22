@@ -95,6 +95,7 @@ async def test_gallery_lifecycle(tmp_path: Path, editor: editors.Editor) -> None
         text = path.read_text()
         changed = (
             text.replace("Research notebook", "new title")
+            .replace("Blank notebook", "new title")
             .replace("Blank research notebook", "new title")
             .replace("Describe your question", "new title")
         )

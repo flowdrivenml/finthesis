@@ -31,11 +31,15 @@ type Item = components["schemas"]["GalleryItem"];
 type Draft = components["schemas"]["GalleryDraft"];
 type Review = components["schemas"]["GalleryReview"];
 type Mode = "new" | "save" | "import" | "copy" | "edit";
+const PRIMARY_BUILTINS = new Set(["blank", "exploration", "optimize"]);
+
 const icons: Record<string, typeof NotebookPen> = {
+  blank: NotebookPen,
+  exploration: ChartScatter,
+  optimize: FlaskConical,
   "dataset-inspection": Database,
   pipeline: Workflow,
   "cross-exchange": ArrowLeftRight,
-  exploration: ChartScatter,
   trades: ChartLine,
   depth: Layers,
   quality: ShieldCheck,
@@ -45,9 +49,10 @@ const icons: Record<string, typeof NotebookPen> = {
   studies: FlaskConical,
 };
 const names: Record<string, string> = {
+  blank: "Blank notebook",
+  exploration: "Explore dataset",
+  optimize: "Optimize and track",
   "dataset-inspection": "Dataset inspection",
-  exploration: "Market data exploration",
-  blank: "Blank research notebook",
   pipeline: "Historical data pipeline",
   trades: "Trade analysis",
   depth: "Order book inspection",
@@ -641,7 +646,39 @@ function Gallery({ project, navigate }: Workspace) {
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
-  const selected = visible.find((t) => identity(t) === active) ?? visible[0];
+  const primary = visible.filter(
+    (t) => t.scope !== "builtin" || PRIMARY_BUILTINS.has(t.name),
+  );
+  const legacy = visible.filter(
+    (t) => t.scope === "builtin" && !PRIMARY_BUILTINS.has(t.name),
+  );
+  const selected =
+    visible.find((t) => identity(t) === active) ?? primary[0] ?? visible[0];
+  function renderCard(t: Item) {
+    const Icon =
+      t.editor === "jupyter"
+        ? BookOpen
+        : (t.scope === "builtin" && icons[t.name]) || NotebookPen;
+    return (
+      <button
+        className="gallery-card"
+        key={identity(t)}
+        onClick={() => setActive(identity(t))}
+        aria-pressed={selected === t}
+      >
+        <span className="between">
+          <Icon />
+          <small>
+            {label[t.editor]} · {scopes[t.scope]}
+          </small>
+        </span>
+        <strong>{title(t)}</strong>
+        <span>
+          {t.description || t.tags || "Begin with a research question."}
+        </span>
+      </button>
+    );
+  }
   function begin(mode: Mode, draft: Draft) {
     setForm({ mode, draft });
   }
@@ -727,36 +764,22 @@ function Gallery({ project, navigate }: Workspace) {
             </select>
           </div>
           <div className="template-grid">
-            <div className="gallery-cards">
-              {visible.map((t) => {
-                const Icon =
-                  t.editor === "jupyter"
-                    ? BookOpen
-                    : (t.scope === "builtin" && icons[t.name]) || NotebookPen;
-                return (
-                  <button
-                    className="gallery-card"
-                    key={identity(t)}
-                    onClick={() => setActive(identity(t))}
-                    aria-pressed={selected === t}
-                  >
-                    <span className="between">
-                      <Icon />
-                      <small>
-                        {label[t.editor]} · {scopes[t.scope]}
-                      </small>
-                    </span>
-                    <strong>{title(t)}</strong>
-                    <span>
-                      {t.description ||
-                        t.tags ||
-                        "Begin with a research question."}
-                    </span>
-                  </button>
-                );
-              })}
-              {!items.isPending && !visible.length && (
-                <p>No templates match these filters.</p>
+            <div className="stack">
+              <div className="gallery-cards">
+                {primary.map(renderCard)}
+                {!items.isPending && !visible.length && (
+                  <p>No templates match these filters.</p>
+                )}
+              </div>
+              {legacy.length > 0 && (
+                <details open={Boolean(search.trim())}>
+                  <summary className="muted">
+                    Legacy built-in templates ({legacy.length})
+                  </summary>
+                  <div className="gallery-cards" style={{ marginTop: 10 }}>
+                    {legacy.map(renderCard)}
+                  </div>
+                </details>
               )}
             </div>
             {selected && (

@@ -6,7 +6,21 @@ from string import Template
 
 from forge.shared.templates import Dependencies, Descriptor, Identity, Parameter, Scalar
 
+PRIMARY_TEMPLATES = ("blank", "exploration", "optimize")
+
 _OBJECTIVES = {
+    "blank": (
+        "Blank notebook",
+        "Start a clean notebook connected to your workspace.",
+    ),
+    "exploration": (
+        "Explore dataset",
+        "Load a dataset lazily with Polars and inspect instruments and events.",
+    ),
+    "optimize": (
+        "Optimize and track",
+        "Run an Optuna parameter study and log trials to local MLflow.",
+    ),
     "dataset-inspection": (
         "Dataset inspection",
         "Read a publication, its streams, partitions and lineage.",
@@ -18,10 +32,6 @@ _OBJECTIVES = {
     "cross-exchange": (
         "Cross-exchange research",
         "Compare aligned trade prices by venue, base and quote.",
-    ),
-    "exploration": (
-        "Market data exploration",
-        "Which instruments and event types occur in this sample?",
     ),
     "trades": (
         "Trade analysis",
@@ -47,10 +57,6 @@ _OBJECTIVES = {
     "studies": (
         "Study comparison",
         "Compare completed trials within one inactive study and a single objective.",
-    ),
-    "blank": (
-        "Blank research notebook",
-        "Describe the question, input assumptions and decision criteria.",
     ),
 }
 
@@ -548,6 +554,51 @@ def _(mo, research_project, seconds):
 """
 
 
+_OPTIMIZE = '''
+@app.cell
+def _(research_project):
+    import os
+    import optuna
+    from optuna.integration.mlflow import MLflowCallback
+
+    tracking_uri = os.environ.get("MLFLOW_TRACKING_URI") or (
+        "sqlite:///" + str(research_project.directory / "mlflow.db")
+    )
+    study_storage = os.environ.get("FINTHESIS_OPTUNA_STORAGE") or (
+        "sqlite:///" + str(research_project.directory / "optuna.db")
+    )
+    experiment_name = research_project.name
+
+    callback = MLflowCallback(
+        tracking_uri=tracking_uri,
+        metric_name="score",
+        create_experiment=True,
+        mlflow_kwargs={"experiment_name": experiment_name},
+    )
+    return callback, optuna, study_storage, tracking_uri
+
+
+@app.cell
+def _(callback, optuna, study_storage):
+    def objective(trial):
+        lookback = trial.suggest_int("lookback", 5, 60)
+        threshold = trial.suggest_float("threshold", 0.001, 0.05, log=True)
+        # Replace with your dataset evaluation returning a float score.
+        return -abs(lookback - 20) * 0.01 - abs(threshold - 0.01)
+
+
+    study = optuna.create_study(
+        study_name="example-study",
+        storage=study_storage,
+        direction="maximize",
+        load_if_exists=True,
+    )
+    # Uncomment to run optimization and log trials to MLflow:
+    # study.optimize(objective, n_trials=20, callbacks=[callback])
+    study
+    return objective, study
+'''
+
 _FOOTER = '''
 @app.cell
 def _(mo):
@@ -578,6 +629,11 @@ def inventory() -> Iterator[tuple[Descriptor, bytes]]:
             cells += _PIPELINE
         elif name == "studies":
             cells += _STUDIES
+        elif name == "optimize":
+            descriptor.dependencies = Dependencies(
+                python=["marimo", "optuna", "optuna-integration", "mlflow"]
+            )
+            cells += _OPTIMIZE
         elif name != "blank":
             cells += Template(_PREVIEW).substitute(
                 kind=name if name in {"trades", "depth"} else "All"
