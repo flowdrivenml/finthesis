@@ -232,7 +232,7 @@ async function runAction(
 test("one-click validation runs review and confirm without leaving the page", async (t) => {
   const { page, calls } = await setup(t);
   await runAction(page, "Validate");
-  await page.getByText("Completed", { exact: true }).waitFor();
+  await page.locator(".op-console").getByText(/Completed/).waitFor();
   assert.deepEqual(calls, ["review", "confirm"]);
   assert.match(
     page.url(),
@@ -247,7 +247,7 @@ test("double-clicking the action submits only once", async (t) => {
   const button = page.getByRole("button", { name: "Validate", exact: true });
   await button.click();
   await button.click({ force: true }).catch(() => {});
-  await page.getByText("Completed", { exact: true }).waitFor();
+  await page.locator(".op-console").getByText(/Completed/).waitFor();
   assert.deepEqual(calls, ["review", "confirm"]);
 });
 
@@ -293,14 +293,12 @@ test("running operation shows live progress inline", async (t) => {
     ],
   });
   await runAction(page, "Download");
-  await page.getByRole("progressbar").waitFor();
-  assert.equal(
-    await page.getByRole("progressbar").getAttribute("aria-valuenow"),
-    "64",
-  );
-  assert.match(await page.locator(".op-inline").innerText(), /128 \/ 200/);
+  await page
+    .locator(".op-console")
+    .getByText(/Acquisition: 128 \/ 200 requests completed/)
+    .waitFor();
   await page.screenshot({ path: "/tmp/workflow-download-progress.png" });
-  await page.getByText("Completed", { exact: true }).waitFor();
+  await page.locator(".op-console").getByText(/Completed/).waitFor();
 });
 
 test("failed operation shows the actual error inline", async (t) => {
@@ -351,7 +349,7 @@ test("cancel requests backend cancellation and shows cancelled state", async (t)
   await page.getByRole("button", { name: /Cancel/ }).waitFor();
   await page.getByRole("button", { name: /Cancel/ }).click();
   await page.getByRole("button", { name: "Confirm cancel" }).click();
-  await page.getByText("Cancelled", { exact: true }).waitFor();
+  await page.locator(".op-console").getByText(/Cancelled/).waitFor();
   assert.ok(calls.includes("cancel"));
 });
 

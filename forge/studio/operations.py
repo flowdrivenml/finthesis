@@ -189,7 +189,7 @@ def details(op: Operation, context: ApplicationContext, *, summary: bool = False
         info.update(
             error=compact(op.error, context),
             progress=compact(progress, context),
-            events=compact(op.events[-8:], context),
+            events=compact(op.events, context),
             result=compact(op.result, context),
         )
     return info

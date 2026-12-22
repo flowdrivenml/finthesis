@@ -432,3 +432,54 @@
 .op-stage button.disabled {
   opacity: 0.65;
 }
+
+.op-console {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.op-console-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  background: var(--raised);
+}
+.op-console-sessions {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.op-terminal {
+  overflow: auto;
+  background: #141210;
+  color: #e8e2d6;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 10px 12px;
+  min-height: 160px;
+}
+.op-term-line {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.op-term-time {
+  display: inline-block;
+  min-width: 52px;
+  color: #9a917f;
+}
+.op-term-error {
+  color: #ff9a8a;
+}
+.op-term-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.op-console-resize {
+  height: 8px;
+  cursor: ns-resize;
+  background: var(--raised);
+}

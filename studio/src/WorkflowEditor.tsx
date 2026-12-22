@@ -31,10 +31,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
+import { ExecuteConsole } from "./ExecutionConsole";
 import {
   title,
   ErrorNotice,
-  Submit,
   type Nav,
   type Operation,
   type Request,
@@ -1657,21 +1657,11 @@ function Editor({
             execute stale saved configuration.
           </p>
         ) : (
-          <div className="row execute-actions">
-            {workflow.actions.map((item) => (
-              <Submit
-                key={item}
-                inline
-                label={
-                  family === "pipeline" && item === "run"
-                    ? "Run pipeline"
-                    : undefined
-                }
-                request={requestFor(item)}
-                navigate={navigate}
-              />
-            ))}
-          </div>
+          <ExecuteConsole
+            actions={workflow.actions}
+            requestFor={requestFor}
+            disabled={false}
+          />
         )}
       </section>
     </>
