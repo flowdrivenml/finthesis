@@ -731,10 +731,9 @@ test("rapid Depth toggling stays consistent", async (t) => {
   for (let i = 0; i < 21; i++) await depth.click({ force: true });
   await page.waitForTimeout(500);
   assert.equal(await page.locator(".instruments-table tbody tr").count(), 1);
-  const requests = (await depth.isChecked()) ? 2 : 1;
   assert.equal(
-    await page.getByText(`(${requests} requests)`).count(),
-    requests === 2 ? 1 : 0,
+    await page.getByText("(2 requests)").count(),
+    (await depth.isChecked()) ? 1 : 0,
   );
   assert.equal(await page.locator('[role="alert"]').count(), 0);
   if (!(await depth.isChecked())) {
