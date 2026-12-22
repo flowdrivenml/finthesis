@@ -99,6 +99,7 @@ async def test_gallery_lifecycle(tmp_path: Path, editor: editors.Editor) -> None
             .replace("Blank research notebook", "new title")
             .replace("Describe your question", "new title")
             .replace("def _():\n    return", "def _():\n    answer = 42\n    return (answer,)")
+            .replace("import marimo as mo\n", "import marimo as mo\n\n    answer = 42\n")
         )
         assert text != changed
         path.write_text(changed)

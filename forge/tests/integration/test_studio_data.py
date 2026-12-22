@@ -233,7 +233,7 @@ async def test_marimo_gallery(
         detail = (await client.get("/datasets/" + row["key"])).raise_for_status().json()
         streams = [s["key"] for s in detail["streams"]]
         templates = (await client.get(base + "/templates")).raise_for_status().json()
-        assert len(templates) == 12
+        assert len(templates) == 13
         endpoint = "/research/selections/"
         files = [directory / "notes.py"]
         for item in templates:
@@ -278,9 +278,18 @@ async def test_marimo_gallery(
             app = runpy.run_path(str(path))["app"]
             _, definitions = await asyncio.to_thread(app.run)
             assert definitions["research_project"].project.id == project["id"]
-            if path.stem in {"blank", "notes", "studies", "pipeline"}:
+            if path.stem in {"blank", "notes", "optimize", "studies", "pipeline"}:
                 continue
             assert len(definitions["research_inputs"]) == 2
+            if path.stem == "exploration":
+                # The starting notebook samples the first selected stream only.
+                first = definitions["research_inputs"][0][0]
+                assert definitions["schema"] == first.membership
+                assert definitions["sample"]["event_timestamp_ns"].to_list() in (
+                    [1793059200000000001],
+                    [1793059200000000002],
+                )
+                continue
             assert sorted(definitions["sample"]["timestamp"].to_list()) == [
                 1793059200000000001,
                 1793059200000000002,

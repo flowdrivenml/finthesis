@@ -560,9 +560,14 @@ __generated_with = "0.26.1"
 app = marimo.App(width="medium")
 
 
+$inputs
+
+
 @app.cell
 def _():
-    return
+    import marimo as mo
+
+    return (mo,)
 
 
 if __name__ == "__main__":
@@ -587,7 +592,7 @@ $inputs
 @app.cell
 def _(research_inputs):
     # Inspect the selected stream schema and bounded sample lazily.
-    selected = research_inputs[0] if research_inputs else None
+    selected = research_inputs[0][0] if research_inputs else None
     schema = selected.membership if selected is not None else {}
     schema
     return schema, selected
@@ -607,7 +612,8 @@ def _(pl, selected):
 @app.cell
 def _():
     # Continue your analysis here.
-    return
+    analysis_notes = ""
+    return (analysis_notes,)
 
 
 if __name__ == "__main__":
