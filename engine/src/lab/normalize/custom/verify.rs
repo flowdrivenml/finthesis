@@ -30,16 +30,16 @@ fn invalid(message: impl Into<String>) -> FinThesisError {
 
 /// Verification pass counter for deterministic regression tests. Only compiled
 /// with the test-hook feature; production builds carry no instrumentation.
-#[cfg(feature = "normalization-test-hooks")]
+#[cfg(any(test, feature = "normalization-test-hooks"))]
 pub static VERIFICATION_PASSES: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
 
-#[cfg(feature = "normalization-test-hooks")]
+#[cfg(any(test, feature = "normalization-test-hooks"))]
 pub fn verification_count() -> usize {
     VERIFICATION_PASSES.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-#[cfg(feature = "normalization-test-hooks")]
+#[cfg(any(test, feature = "normalization-test-hooks"))]
 pub fn reset_verification_count() {
     VERIFICATION_PASSES.store(0, std::sync::atomic::Ordering::SeqCst);
 }
@@ -47,7 +47,7 @@ pub fn reset_verification_count() {
 /// Verify a committed custom canonical publication from its manifest and
 /// physical files, returning authoritative registration evidence.
 pub fn verify_custom_publication(root: &Path) -> Result<serde_json::Value> {
-    #[cfg(feature = "normalization-test-hooks")]
+    #[cfg(any(test, feature = "normalization-test-hooks"))]
     VERIFICATION_PASSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
 
     let (manifest, manifest_bytes, root) =

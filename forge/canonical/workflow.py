@@ -711,11 +711,18 @@ async def prepare_merge_job(
                 if row[0] is None or row[2] is None:
                     raise invalid(f"Dataset {dataset_id_value} has no canonical schema identity.")
                 evidence_cursor = await connection.execute(
-                    "SELECT evidence->'$.canonical_schema.document' FROM canonical_datasets WHERE id=?",
+                    "SELECT evidence FROM canonical_datasets WHERE id=?",
                     (dataset_id_value,),
                 )
                 evidence_row = await evidence_cursor.fetchone()
-                document = evidence_row[0] if evidence_row else None
+                retained = evidence_row[0] if evidence_row else None
+                if isinstance(retained, str):
+                    retained = json.loads(retained)
+                document = (
+                    retained.get("canonical_schema", {}).get("document")
+                    if isinstance(retained, dict)
+                    else None
+                )
                 if document is None:
                     raise invalid(f"Dataset {dataset_id_value} has no retained schema document.")
                 if schema is None:

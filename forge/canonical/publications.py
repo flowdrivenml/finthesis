@@ -169,7 +169,12 @@ async def register_publication(
     instrument: dict[str, Any] | None = prepared.get("instrument")
     stream: dict[str, Any] | None = prepared.get("stream")
     schema: dict[str, Any] = prepared["schema"]
-    profile: dict[str, Any] = prepared["profile"]
+    # Homogeneous merges have no source profile: their publication profile
+    # identity is the merge operation bound to the shared schema fingerprint.
+    profile: dict[str, Any] = prepared.get("profile") or {
+        "id": "homogeneous-merge",
+        "fingerprint": schema["fingerprint"],
+    }
     operation = "normalize" if evidence["operation"] == "normalize_custom" else "merge"
     storage_root = await disk(lambda: str(Path(str(evidence["path"])).resolve()))
     manifest_sha256 = str(evidence["manifest_sha256"])
@@ -553,8 +558,14 @@ async def publication_integrity(paths: ProjectPaths, dataset_id: int) -> dict[st
         row = await cursor.fetchone()
     if row is None:
         raise invalid(f"Custom dataset {dataset_id} is not registered.")
-    evaluation = cast(dict[str, Any], row[2] or {})
-    metrics = cast(dict[str, Any], row[3] or {})
+    evaluation = row[2]
+    metrics = row[3]
+    if isinstance(evaluation, str):
+        evaluation = json.loads(evaluation)
+    if isinstance(metrics, str):
+        metrics = json.loads(metrics)
+    evaluation = cast(dict[str, Any], evaluation or {})
+    metrics = cast(dict[str, Any], metrics or {})
     return {
         "dataset_id": int(row[0]),
         "integrity_status": str(row[1]),

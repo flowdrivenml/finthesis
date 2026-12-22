@@ -1092,3 +1092,57 @@ fn pinned_input_detects_changed_recording_in_one_pass() {
     );
     assert!(!dir.path().join("out/dataset").exists());
 }
+
+#[test]
+fn windowed_integrity_policy_reuses_shared_evaluator() {
+    let dir = TempDir::new().unwrap();
+    let schema = schema(FUNDING_RATE);
+    // Hour 0 (1_700_000_000_000 ms) holds one regression among six ordering
+    // observations; hour 1 is clean. An hourly rate threshold of 0.10 is
+    // exceeded only inside hour 0.
+    let source = csv_source(
+        dir.path(),
+        "fundingTime,fundingRate,markPrice,nextFundingTime\n\
+         1700000000000,0.0001,1,\n\
+         1700000001000,0.0001,1,\n\
+         1700000000500,0.0001,1,\n\
+         1700000002000,0.0001,1,\n\
+         1700000003000,0.0001,1,\n\
+         1700000003500,0.0001,1,\n\
+         1700003600000,0.0001,1,\n\
+         1700003601000,0.0001,1,\n",
+    );
+    let mut job = job(
+        dir.path(),
+        &schema,
+        "bybit.perpetual.linear.funding_rate",
+        source,
+        funding_mapping(),
+    );
+    let policy: crate::shared::historical::IntegrityPolicy =
+        serde_json::from_value(serde_json::json!({
+            "enabled": true,
+            "parse_failure": {"action": "degrade", "max_count": 10},
+            "invalid_record": {"action": "degrade", "max_count": 10},
+            "sequence_gap": {"action": "degrade", "max_count": 10},
+            "timestamp_regression": {
+                "action": "degrade",
+                "windows": {"hourly": {"max_rate": 0.10, "minimum_samples": 2}}
+            },
+            "missing_snapshot": {"action": "degrade", "max_count": 10},
+            "invalid_book": {"action": "degrade", "max_count": 10},
+            "transformation_failure": {"action": "degrade", "max_count": 10}
+        }))
+        .expect("windowed policy");
+    job.integrity_policy = policy;
+    // Exceeding an event-time window threshold is a policy failure under the
+    // shared evaluator; the message names the window threshold.
+    let error = execute_custom_job(&job).expect_err("hourly window must fail");
+    assert!(
+        error
+            .to_string()
+            .contains("integrity time-window rate exceeded"),
+        "{error}"
+    );
+    assert!(!dir.path().join("out/dataset").exists());
+}

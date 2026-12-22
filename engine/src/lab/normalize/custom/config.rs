@@ -245,27 +245,6 @@ impl CustomJob {
         }
         validate_resources(&self.resources)?;
         validate_integrity_policy(&self.integrity_policy)?;
-        for (name, rule) in [
-            ("parse_failure", &self.integrity_policy.parse_failure),
-            ("invalid_record", &self.integrity_policy.invalid_record),
-            (
-                "transformation_failure",
-                &self.integrity_policy.transformation_failure,
-            ),
-            (
-                "timestamp_regression",
-                &self.integrity_policy.timestamp_regression,
-            ),
-            ("sequence_gap", &self.integrity_policy.sequence_gap),
-            ("missing_snapshot", &self.integrity_policy.missing_snapshot),
-            ("invalid_book", &self.integrity_policy.invalid_book),
-        ] {
-            if rule.windows.hourly.is_some() || rule.windows.daily.is_some() {
-                return Err(invalid(format!(
-                    "integrity_policy.{name}: windowed thresholds are not supported for custom canonical schemas; declare max_count or max_rate at job scope"
-                )));
-            }
-        }
         self.validate_mapping()?;
         Ok(())
     }

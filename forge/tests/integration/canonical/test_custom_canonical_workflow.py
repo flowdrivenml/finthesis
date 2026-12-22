@@ -513,7 +513,9 @@ async def test_integrity_policy_fails_or_degrades_with_counted_violations(
     receipt = await workflow.execute_job(workspace, degraded, executable=engine)
     assert receipt["events_written"] == 1
     assert receipt["integrity_status"] == "degraded"
-    publication = (await publication_service.find_publications(workspace, schema_id="funding_rate"))[0]
+    publication = (
+        await publication_service.find_publications(workspace, schema_id="funding_rate")
+    )[0]
     assert publication["integrity_status"] == "degraded"
     async with database_connection(database_dsn(workspace.root)) as connection:
         cursor = await connection.execute(
@@ -690,7 +692,9 @@ async def test_conflicting_or_misdirected_evidence_is_rejected(
         [str(engine), "--canonical-verify", receipt["dataset_root"]], cwd=workspace.root
     )
     evidence = json.loads(verified.stdout)
-    repeated = await publication_service.register_publication(workspace, evidence, prepared=prepared)
+    repeated = await publication_service.register_publication(
+        workspace, evidence, prepared=prepared
+    )
     assert repeated["publication"] == "reused"
 
 

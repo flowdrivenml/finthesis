@@ -353,11 +353,21 @@ impl FileCursor {
             .downcast_ref::<Int64Array>()
             .ok_or_else(|| invalid("event_timestamp_ns is not Int64"))?
             .value(index);
+        let system_column = batch
+            .column(1)
+            .as_any()
+            .downcast_ref::<Int64Array>()
+            .ok_or_else(|| invalid("system_timestamp_ns is not Int64"))?;
+        row.system_timestamp_ns = if system_column.is_null(index) {
+            None
+        } else {
+            Some(system_column.value(index))
+        };
         for (position, name) in ["exchange", "instrument_id", "symbol", "stream_id"]
             .iter()
             .enumerate()
         {
-            let column = batch.column(1 + position);
+            let column = batch.column(2 + position);
             if *name == "instrument_id" {
                 row.instrument_id = column
                     .as_any()
@@ -739,6 +749,7 @@ fn merge_verified_inputs(
                     .first()
                     .and_then(|s| s.get("instrument").cloned())
             })
+            .map(|instrument| json!({"instrument": instrument}))
             .collect(),
         streams,
         source_tasks: (0..inputs.len() as u64).map(|index| index + 1).collect(),
