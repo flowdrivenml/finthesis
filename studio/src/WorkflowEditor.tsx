@@ -94,15 +94,30 @@ function recordUnsavedDraft(family: string, recipe: string, key: string) {
   }
 }
 
+type FormMutation = {
+  mutate: (body: {
+    changes?: Record<string, string>;
+    append?: AppendRequest | AppendRequest[];
+    remove?: number[];
+  }) => void;
+};
+
 function RequestTable({
   fields,
   busy,
   update,
+  onAdd,
+  undoText,
+  onUndo,
 }: {
   fields: { key: string; value: string }[];
   busy: boolean;
-  update: { mutate: (changes: Record<string, string>) => void };
+  update: FormMutation;
+  onAdd: () => void;
+  undoText: string | null;
+  onUndo: () => void;
 }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const byIndex = new Map<number, Record<string, string>>();
   for (const field of fields) {
     const match = /^requests\.(\d+)\.(.+)$/.exec(field.key);
@@ -111,20 +126,70 @@ function RequestTable({
     row[match[2]] = field.value;
     byIndex.set(Number(match[1]), row);
   }
-  if (!byIndex.size) return null;
-  const rows = [...byIndex.entries()].sort((a, b) => a[0] - b[0]);
-  const seen = new Set<string>();
-  const duplicates = new Set<number>();
-  for (const [index, row] of rows) {
-    const key = [row.exchange, row["scope.identifier"], row.data_type].join(
-      "|",
-    );
-    if (seen.has(key)) duplicates.add(index);
-    seen.add(key);
+  // Group requests by instrument identity when every other parameter
+  // matches; differing requests stay separate rows.
+  type Group = {
+    id: string;
+    identity: Record<string, string>;
+    indices: number[];
+    trades?: number;
+    depth?: number;
+  };
+  const groups: Group[] = [];
+  for (const [index, row] of [...byIndex.entries()].sort(
+    (a, b) => a[0] - b[0],
+  )) {
+    const identity = {
+      exchange: row.exchange ?? "",
+      market_category: row.market_category ?? "",
+      instrument_type: row.instrument_type ?? "",
+      identifier: row["scope.identifier"] ?? "",
+      start: row.start ?? "",
+      end: row.end ?? "",
+    };
+    const signature = JSON.stringify(identity);
+    const group = groups.find((g) => g.id === signature);
+    if (group) {
+      group.indices.push(index);
+      if (row.data_type === "trades") group.trades = index;
+      if (row.data_type === "order_book_l2") group.depth = index;
+    } else {
+      groups.push({
+        id: signature,
+        identity,
+        indices: [index],
+        ...(row.data_type === "trades" ? { trades: index } : {}),
+        ...(row.data_type === "order_book_l2" ? { depth: index } : {}),
+      });
+    }
   }
-  const cell = (index: number, name: string, type: string = "text") => (
+  const removeIndices = (indices: number[]) => {
+    update.mutate({ remove: indices });
+    setSelected(new Set());
+  };
+  const toggleType = (
+    group: Group,
+    type: "trades" | "order_book_l2",
+    on: boolean,
+  ) => {
+    const current = type === "trades" ? group.trades : group.depth;
+    if (on && current === undefined) {
+      update.mutate({
+        append: {
+          exchange: group.identity.exchange,
+          market_category: group.identity.market_category,
+          instrument_type: group.identity.instrument_type,
+          identifier: group.identity.identifier,
+          data_type: type,
+        },
+      });
+    } else if (!on && current !== undefined) {
+      removeIndices([current]);
+    }
+  };
+  const cell = (index: number, name: string) => (
     <input
-      type={type}
+      type="text"
       aria-label={`Request ${index} ${name}`}
       defaultValue={byIndex.get(index)?.[name] ?? ""}
       disabled={busy}
@@ -134,65 +199,145 @@ function RequestTable({
       onBlur={(event) => {
         if (event.target.value !== (byIndex.get(index)?.[name] ?? ""))
           update.mutate({
-            [`requests.${index + 1}.${name}`]: event.target.value,
+            changes: { [`requests.${index}.${name}`]: event.target.value },
           });
       }}
     />
   );
   return (
-    <section className="panel table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Exchange</th>
-            <th>Instrument</th>
-            <th>Market category</th>
-            <th>Instrument type</th>
-            <th>Data type</th>
-            <th>Start</th>
-            <th>End</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([index, row]) => (
-            <tr
-              key={index}
-              className={duplicates.has(index) ? "op-warning-row" : ""}
+    <section className="stack">
+      <div className="between">
+        <h3>Instruments · {groups.length}</h3>
+        <div className="row">
+          {undoText && <button onClick={onUndo}>Undo removal</button>}
+          {selected.size > 0 && (
+            <button
+              className="danger"
+              disabled={busy}
+              onClick={() =>
+                removeIndices(
+                  groups
+                    .filter((g) => selected.has(g.id))
+                    .flatMap((g) => g.indices),
+                )
+              }
             >
-              <td>{cell(index, "exchange")}</td>
-              <td>{cell(index, "scope.identifier")}</td>
-              <td>{cell(index, "market_category")}</td>
-              <td>{cell(index, "instrument_type")}</td>
-              <td>
-                <select
-                  aria-label={`Request ${index} data type`}
-                  defaultValue={row.data_type ?? ""}
-                  disabled={busy}
-                  onChange={(event) =>
-                    update.mutate({
-                      [`requests.${index + 1}.data_type`]: event.target.value,
-                    })
-                  }
-                >
-                  <option value="">Select…</option>
-                  <option value="trades">Trades</option>
-                  <option value="order_book_l2">Depth</option>
-                </select>
-              </td>
-              <td>{cell(index, "start")}</td>
-              <td>{cell(index, "end")}</td>
-              <td>
-                {duplicates.has(index)
-                  ? "Duplicate"
-                  : !row.data_type
-                    ? "Incomplete"
-                    : "Ready"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              Remove {selected.size} selected
+            </button>
+          )}
+          <button className="primary" onClick={onAdd}>
+            Add instruments
+          </button>
+        </div>
+      </div>
+      {!groups.length ? (
+        <div className="panel pad stack">
+          <p>No instruments selected.</p>
+          <p className="muted">
+            Add instruments from the catalogue or paste symbols to build this
+            recipe. Nothing is saved until you save the recipe.
+          </p>
+          <div>
+            <button className="primary" onClick={onAdd}>
+              Add instruments
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="panel table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>
+                  <input
+                    type="checkbox"
+                    aria-label="Select all instruments"
+                    checked={
+                      groups.length > 0 &&
+                      groups.every((g) => selected.has(g.id))
+                    }
+                    onChange={(event) =>
+                      setSelected(
+                        event.target.checked
+                          ? new Set(groups.map((g) => g.id))
+                          : new Set(),
+                      )
+                    }
+                  />
+                </th>
+                <th>Instrument</th>
+                <th>Exchange</th>
+                <th>Market category</th>
+                <th>Instrument type</th>
+                <th>Trades</th>
+                <th>Depth</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((group) => (
+                <tr key={group.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={"Select " + group.identity.identifier}
+                      checked={selected.has(group.id)}
+                      onChange={(event) =>
+                        setSelected((current) => {
+                          const next = new Set(current);
+                          if (event.target.checked) next.add(group.id);
+                          else next.delete(group.id);
+                          return next;
+                        })
+                      }
+                    />
+                  </td>
+                  <td>{cell(group.indices[0], "scope.identifier")}</td>
+                  <td>{cell(group.indices[0], "exchange")}</td>
+                  <td>{cell(group.indices[0], "market_category")}</td>
+                  <td>{cell(group.indices[0], "instrument_type")}</td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={"Trades for " + group.identity.identifier}
+                      checked={group.trades !== undefined}
+                      disabled={busy || group.depth === undefined}
+                      onChange={(event) =>
+                        toggleType(group, "trades", event.target.checked)
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={"Depth for " + group.identity.identifier}
+                      checked={group.depth !== undefined}
+                      disabled={busy || group.trades === undefined}
+                      onChange={(event) =>
+                        toggleType(group, "order_book_l2", event.target.checked)
+                      }
+                    />
+                  </td>
+                  <td>{cell(group.indices[0], "start")}</td>
+                  <td>{cell(group.indices[0], "end")}</td>
+                  <td>
+                    <button
+                      className="danger"
+                      disabled={busy}
+                      aria-label={"Remove " + group.identity.identifier}
+                      onClick={() => removeIndices(group.indices)}
+                    >
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }
@@ -224,10 +369,12 @@ function Editor({
   const [flag, setFlag] = useState(false);
   const [rate, setRate] = useState("");
   const [limit, setLimit] = useState("100");
-  const [editing, setEditing] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [undoText, setUndoText] = useState<string | null>(null);
   const dirty = draft.text !== source.text;
   const stale = draft.version !== source.version;
   const change = (text: string) => {
+    if (text !== draft.text) setUndoText(draft.text);
     const next = { text, version: draft.version };
     setDraft(next);
     if (text !== source.text) {
@@ -274,14 +421,23 @@ function Editor({
     queryKey: ["recipe-form", key, draft.text],
     queryFn: () =>
       post<Form>("/workflows/form", { text: draft.text, changes: {} }),
-    enabled: !editing,
+    enabled: true,
     placeholderData: (previous) => previous,
     retry: false,
     gcTime: 0,
   });
   const update = useMutation({
-    mutationFn: (changes: Record<string, string>) =>
-      post<Form>("/workflows/form", { text: draft.text, changes }),
+    mutationFn: (body: {
+      changes?: Record<string, string>;
+      append?: AppendRequest | AppendRequest[];
+      remove?: number[];
+    }) =>
+      post<Form>("/workflows/form", {
+        text: draft.text,
+        changes: body.changes ?? {},
+        ...(body.append ? { append: body.append } : {}),
+        ...(body.remove ? { remove: body.remove } : {}),
+      }),
     onSuccess: (next) => {
       query.setQueryData(["recipe-form", key, next.text], next);
       change(next.text);
@@ -303,35 +459,43 @@ function Editor({
       if (!recipe) navigate("/workflows?family=" + family + "&recipe=" + name);
     },
   });
-  const request: Request = {
-    family,
-    reference: recipe,
-    version: source.version,
-    action,
+  const requestFor = (item: string): Request => {
+    const request: Request = {
+      family,
+      reference: recipe,
+      version: source.version,
+      action: item,
+    };
+    if (family === "pipeline" && item === "run") {
+      request.stop_after_prepare = flag;
+    }
+    if (family === "acquisition" && item === "plan") {
+      request.verify_local = flag;
+      request.limit = Number(limit);
+    }
+    if (family === "acquisition" && ["map", "download"].includes(item)) {
+      request.refresh = flag;
+      if (rate) request.rate = Number(rate);
+    }
+    if (family === "normalize" && item === "run") {
+      request.allow_partial = flag;
+    }
+    if (item === "prepare") {
+      request.dry_run = flag;
+    }
+    return request;
   };
+  const request = requestFor(action);
   let option = "";
-  if (family === "pipeline" && action === "run") {
+  if (family === "pipeline" && action === "run")
     option = "Stop after normalization preparation";
-    request.stop_after_prepare = flag;
-  }
-  if (family === "acquisition" && action === "plan") {
+  if (family === "acquisition" && action === "plan")
     option = "Verify local archives";
-    request.verify_local = flag;
-    request.limit = Number(limit);
-  }
-  if (family === "acquisition" && ["map", "download"].includes(action)) {
+  if (family === "acquisition" && ["map", "download"].includes(action))
     option = "Refresh provider metadata";
-    request.refresh = flag;
-    if (rate) request.rate = Number(rate);
-  }
-  if (family === "normalize" && action === "run") {
+  if (family === "normalize" && action === "run")
     option = "Allow partial registration";
-    request.allow_partial = flag;
-  }
-  if (action === "prepare") {
-    option = "Preview without writing";
-    request.dry_run = flag;
-  }
+  if (action === "prepare") option = "Preview without writing";
   const [composing, setComposing] = useState(false);
   const busy =
     save.isPending || update.isPending || composing || form.isPlaceholderData;
@@ -340,7 +504,7 @@ function Editor({
       {family === "pipeline" && (
         <Stages configured={/^\s*\[convert[.\]]/m.test(draft.text)} />
       )}
-      {form.data && !editing && (
+      {form.data && (
         <Composer
           scope={key}
           family={family}
@@ -352,7 +516,7 @@ function Editor({
           pending={setComposing}
         />
       )}
-      {recipe && !dirty && !stale && !editing && form.data && (
+      {recipe && !dirty && !stale && form.data && (
         <Bindings
           key={source.version}
           scope={key}
@@ -395,12 +559,7 @@ function Editor({
               />
             </label>
           )}
-          {editing ? (
-            <p className="muted">
-              Finish editing TOML to refresh the settings. Keep original
-              identifiers and comments when extending a recipe.
-            </p>
-          ) : (
+          {
             <>
               <ErrorNotice error={form.error || update.error} />
               {appendError && <p role="alert">{appendError}</p>}
@@ -410,7 +569,29 @@ function Editor({
                     fields={form.data.fields}
                     busy={busy}
                     update={update}
+                    onAdd={() => setPickerOpen(true)}
+                    undoText={undoText}
+                    onUndo={() => {
+                      if (undoText) change(undoText);
+                      setUndoText(null);
+                    }}
                   />
+                  {pickerOpen && (
+                    <Picker
+                      view="Markets"
+                      scope={key}
+                      canAppend
+                      onApply={(_, requests, mode) => {
+                        setPickerOpen(false);
+                        post<{ text: string }>("/composer/requests", {
+                          family,
+                          text: draft.text,
+                          action: mode === "append" ? "add" : "replace",
+                          requests,
+                        }).then((result) => change(result.text));
+                      }}
+                    />
+                  )}
                   <div className="op-fields">
                     {form.data.fields
                       .filter((field) => !field.key.startsWith("requests."))
@@ -429,7 +610,7 @@ function Editor({
                             onBlur={(event) => {
                               if (event.target.value !== field.value)
                                 update.mutate({
-                                  [field.key]: event.target.value,
+                                  changes: { [field.key]: event.target.value },
                                 });
                             }}
                           />
@@ -440,84 +621,53 @@ function Editor({
               )}
               <p className="muted">
                 Apply a field with Enter. Intervals include the start and
-                exclude the end. Edit TOML for additional options.
+                exclude the end.
               </p>
             </>
-          )}
-        </section>
-        <section className="stack pad op-source">
-          <div className="between">
-            <h3 className="row">
-              <FileCode2 />
-              {name || "untitled"}.toml
-            </h3>
-            <button
-              disabled={busy}
-              aria-pressed={editing}
-              onClick={() => {
-                update.reset();
-                setEditing(!editing);
-              }}
-            >
-              {editing ? "Refresh form" : "Edit TOML"}
-            </button>
-          </div>
-          <textarea
-            aria-label="Recipe TOML"
-            className="mono"
-            spellCheck={false}
-            readOnly={!editing || busy}
-            value={draft.text}
-            onChange={(event) => change(event.target.value)}
-            wrap="off"
-          />
-          <div className="between">
-            <span className="muted">
-              {stale
-                ? "File changed outside this draft"
-                : dirty || !recipe
-                  ? "Unsaved · kept in this tab"
-                  : "Saved · " + source.version.slice(0, 12)}
-            </span>
-            <div className="row">
-              {(dirty || stale) && (
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Discard your draft and reload this recipe?",
-                      )
-                    ) {
-                      drafts.delete(key);
-                      setDraft(source);
-                      setEditing(false);
-                      save.reset();
-                      update.reset();
-                    }
-                  }}
-                >
-                  Discard
-                </button>
-              )}
-              <button
-                disabled={
-                  busy ||
-                  (!!recipe && !dirty) ||
-                  update.isError ||
-                  stale ||
-                  !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/.test(name)
-                }
-                onClick={() => save.mutate()}
-              >
-                <Save /> Save recipe
-              </button>
-            </div>
-          </div>
-          <ErrorNotice error={save.error} />
+          }
         </section>
       </div>
-      {!dirty && !stale && !editing && recipe && (
+      <div className="between save-bar">
+        <span role="status">
+          {save.isPending
+            ? "Saving…"
+            : save.isError
+              ? "Save failed"
+              : dirty || !recipe
+                ? "Unsaved changes"
+                : "Saved"}
+        </span>
+        <div className="row">
+          {(dirty || stale) && (
+            <button
+              disabled={busy}
+              onClick={() => {
+                drafts.delete(key);
+                setDraft(source);
+                save.reset();
+                update.reset();
+              }}
+            >
+              Discard
+            </button>
+          )}
+          <button
+            className="primary"
+            disabled={
+              busy ||
+              (!!recipe && !dirty) ||
+              update.isError ||
+              stale ||
+              !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/.test(name)
+            }
+            onClick={() => save.mutate()}
+          >
+            <Save /> Save recipe
+          </button>
+        </div>
+      </div>
+      <ErrorNotice error={save.error} />
+      {!dirty && !stale && recipe && (
         <Library
           key={JSON.stringify(request)}
           request={request}
@@ -527,67 +677,22 @@ function Editor({
         />
       )}
       <section className="stack panel pad">
-        <div className="between">
-          <h2>Action</h2>
-          <div className="row">
-            {workflow.actions.map((item) => (
-              <button
-                key={item}
-                aria-pressed={action === item}
-                onClick={() => {
-                  setAction(item);
-                  setFlag(false);
-                }}
-              >
-                {title(item)}
-              </button>
-            ))}
-          </div>
-        </div>
-        {family === "acquisition" && action === "plan" && (
-          <label>
-            Result limit
-            <input
-              type="number"
-              min={1}
-              max={10000}
-              value={limit}
-              onChange={(event) => setLimit(event.target.value)}
-            />
-          </label>
-        )}
-        {family === "acquisition" && ["map", "download"].includes(action) && (
-          <label>
-            Requests per second
-            <input
-              type="number"
-              step="any"
-              placeholder="Provider default"
-              value={rate}
-              onChange={(event) => setRate(event.target.value)}
-            />
-          </label>
-        )}
-        {option && (
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={flag}
-              onChange={(event) => setFlag(event.target.checked)}
-            />
-            {option}
-          </label>
-        )}
-        {!recipe || dirty || stale || busy || editing || update.isError ? (
+        <h2>Execute</h2>
+        {!recipe || dirty || stale || busy || update.isError ? (
           <p className="muted">
-            Finish editing and save the current recipe to review an action.
+            Save the current recipe to run an action. Unsaved drafts never
+            execute stale saved configuration.
           </p>
         ) : (
-          <Submit
-            key={JSON.stringify(request)}
-            request={request}
-            navigate={navigate}
-          />
+          <div className="row">
+            {workflow.actions.map((item) => (
+              <Submit
+                key={item}
+                request={requestFor(item)}
+                navigate={navigate}
+              />
+            ))}
+          </div>
         )}
       </section>
     </>

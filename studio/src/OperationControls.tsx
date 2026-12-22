@@ -104,7 +104,12 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
   const settings = useMonitorPreferences();
   const [operationId, setOperationId] = useState<string | null>(() =>
     sessionStorage.getItem(
-      "finthesis:operation:" + request.family + ":" + request.reference,
+      "finthesis:operation:" +
+        request.family +
+        ":" +
+        request.reference +
+        ":" +
+        request.action,
     ),
   );
   const [phase, setPhase] = useState<"idle" | "reviewing" | "confirming">(
@@ -129,7 +134,12 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
       query.setQueryData(["operation", op.id], op);
       await query.invalidateQueries({ queryKey: ["operations"] });
       sessionStorage.setItem(
-        "finthesis:operation:" + request.family + ":" + request.reference,
+        "finthesis:operation:" +
+          request.family +
+          ":" +
+          request.reference +
+          ":" +
+          request.action,
         op.id,
       );
       setOperationId(op.id);
@@ -172,7 +182,12 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
           navigate={navigate}
           onDismiss={() => {
             sessionStorage.removeItem(
-              "finthesis:operation:" + request.family + ":" + request.reference,
+              "finthesis:operation:" +
+                request.family +
+                ":" +
+                request.reference +
+                ":" +
+                request.action,
             );
             setOperationId(null);
           }}
