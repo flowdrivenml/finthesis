@@ -531,8 +531,11 @@ test("appending to an unsaved draft preserves existing edits", async (t) => {
   await exchangeField.blur();
   await page.waitForFunction(
     () =>
-      document.querySelector('input[aria-label="Request 1 exchange"]')
-        ?.value === "okx",
+      (
+        document.querySelector(
+          'input[aria-label="Request 1 exchange"]',
+        ) as HTMLInputElement | null
+      )?.value === "okx",
   );
   await page.evaluate(() => {
     history.pushState(null, "", "/catalogue");
@@ -669,11 +672,6 @@ async function chooseExisting(page: Page) {
   await page
     .getByRole("combobox", { name: "Select" })
     .selectOption("saved_recipe");
-}
-
-async function requestCount(page: Page) {
-  const heading = await page.getByText(/^Instruments · \d+$/).innerText();
-  return Number(heading.replace(/\D/g, ""));
 }
 
 test("Both adds two independent requests to an existing recipe", async (t) => {
