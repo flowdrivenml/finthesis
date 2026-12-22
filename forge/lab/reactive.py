@@ -559,7 +559,7 @@ _OPTIMIZE = '''
 def _(research_project):
     import os
     import optuna
-    from optuna.integration.mlflow import MLflowCallback
+    from optuna_integration.mlflow import MLflowCallback
 
     tracking_uri = os.environ.get("MLFLOW_TRACKING_URI") or (
         "sqlite:///" + str(research_project.directory / "mlflow.db")
@@ -567,13 +567,10 @@ def _(research_project):
     study_storage = os.environ.get("FINTHESIS_OPTUNA_STORAGE") or (
         "sqlite:///" + str(research_project.directory / "optuna.db")
     )
-    experiment_name = research_project.name
-
     callback = MLflowCallback(
         tracking_uri=tracking_uri,
         metric_name="score",
         create_experiment=True,
-        mlflow_kwargs={"experiment_name": experiment_name},
     )
     return callback, optuna, study_storage, tracking_uri
 

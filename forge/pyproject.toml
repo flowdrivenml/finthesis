@@ -29,10 +29,16 @@ ft = "forge.cli.main:main"
 dev = ["pyright", "pytest", "pytest-asyncio", "ruff", "types-PyYAML"]
 lab = ["finthesis[lab]"]
 studio = ["finthesis[studio]"]
+tracking = ["finthesis[tracking]"]
 
 
 [project.optional-dependencies]
 studio = ["finthesis[lab]", "fastapi>=0.120,<1", "uvicorn>=0.34,<1"]
+tracking = [
+    "mlflow>=3,<4",
+    "optuna-integration[mlflow]>=4.9,<5",
+    "optuna-dashboard>=0.21,<1",
+]
 lab = [
     "optuna>=4.9,<5",
     "marimo[lsp]>=0.26.1,<0.27",

@@ -32,6 +32,7 @@ from forge.studio import (
     research,
     system,
     templates,
+    tracking,
 )
 from forge.studio.session import Session
 
@@ -76,6 +77,8 @@ def create_app(
         browser=browser,
     )
 
+    tracker = tracking.TrackingSupervisor(context)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         try:
@@ -84,7 +87,11 @@ def create_app(
             try:
                 await operations.shutdown(context)
             finally:
-                await asyncio.gather(lab.shutdown(context), marimo_server.shutdown(context))
+                await asyncio.gather(
+                    lab.shutdown(context),
+                    marimo_server.shutdown(context),
+                    asyncio.to_thread(tracker.shutdown),
+                )
 
     app = FastAPI(
         title="FinThesis Studio",
@@ -230,6 +237,7 @@ def create_app(
     app.include_router(history.router(context), prefix=API)
     app.include_router(imports.router(context), prefix=API)
     app.include_router(profile_routes.router(context), prefix=API)
+    app.include_router(tracking.router(context, tracker), prefix=API)
     app.mount("/assets", StaticFiles(directory=assets / "assets", check_dir=False), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)

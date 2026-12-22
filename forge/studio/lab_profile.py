@@ -108,6 +108,8 @@ def process_environment(
     root = Path(executable).parent.parent
     if (root / "pyvenv.cfg").is_file():
         env["VIRTUAL_ENV"] = str(root)
+    from forge.studio.tracking import notebook_env
+
     env.update(
         FINTHESIS_RESEARCH_ENVIRONMENT=environment_id,
         PATH=str(Path(executable).parent) + os.pathsep + os.defpath,
@@ -117,6 +119,7 @@ def process_environment(
         FINTHESIS_RESEARCH_REGISTRY=("testing" if context.testing else "production")
         + ":"
         + registry,
+        **notebook_env(context),
         FINTHESIS_RESEARCH_DATA_ROOT=str(context.paths.data_root),
     )
     if context.settings_file:

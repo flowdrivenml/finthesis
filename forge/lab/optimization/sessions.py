@@ -40,7 +40,11 @@ class Session:
         self.study.tell(number, state=TrialState.FAIL)
 
     def optimize(
-        self, objective: Callable[[optuna.Trial], float | Sequence[float]], *, n_trials: int
+        self,
+        objective: Callable[[optuna.Trial], float | Sequence[float]],
+        *,
+        n_trials: int,
+        tracking_uri: str | None = None,
     ) -> None:
         trials = self.study.trials
         if any(t.state == TrialState.RUNNING for t in trials):
@@ -53,7 +57,26 @@ class Session:
             or len(trials) + max(0, n_trials - waiting) > self.definition.trial_ceiling
         ):
             raise ValueError("Requested trials outside the remaining budget.")
-        self.study.optimize(objective, n_trials=n_trials, n_jobs=1)
+        callbacks: list[Callable[[optuna.Study, optuna.trial.FrozenTrial], None]] = []
+        if tracking_uri is not None:
+            try:
+                from optuna_integration.mlflow import MLflowCallback
+            except ImportError as exc:
+                raise ImportError(
+                    "Install optional tracking support (uv sync --extra tracking) to log trials to MLflow."
+                ) from exc
+            metric_names = [o.name for o in self.definition.objectives]
+            metric_name: str | list[str] = (
+                metric_names[0] if len(metric_names) == 1 else metric_names
+            )
+            callbacks.append(
+                MLflowCallback(
+                    tracking_uri=tracking_uri,
+                    metric_name=metric_name,
+                    create_experiment=True,
+                )
+            )
+        self.study.optimize(objective, n_trials=n_trials, n_jobs=1, callbacks=callbacks)
 
     def selection(
         self, number: int, *, method: str, constraints: dict[str, bool] | None = None
