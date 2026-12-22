@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { usePersistentState } from "./persistence";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -52,8 +53,8 @@ function size(value?: string) {
 
 function Configuration({ context }: Workspace) {
   const client = useQueryClient();
-  const [section, change] = useState("application");
-  const [filter, search] = useState("");
+  const [section, change] = usePersistentState("system:section", "application");
+  const [filter, search] = usePersistentState("system:filter", "");
   const [editing, edit] = useState<Setting>();
   const [draft, setDraft] = useState("");
   const [unit, setUnit] = useState("GiB");

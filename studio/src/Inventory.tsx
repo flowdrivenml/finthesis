@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { usePersistentState } from "./persistence";
 import {
   ChevronLeft,
   ChevronRight,
@@ -615,12 +616,16 @@ function Browser({
   catalogue: boolean;
   navigate: Workspace["navigate"];
 }) {
-  const [view, setView] = useState<View>(catalogue ? "Instruments" : "Markets");
+  const scope = "inventory:" + (catalogue ? "catalogue" : "markets");
+  const [view, setView] = usePersistentState<View>(
+    scope + ":view",
+    catalogue ? "Instruments" : "Markets",
+  );
   const [draft, setDraft] = useState("");
-  const [query, search] = useState("");
-  const [applied, filter] = useState<Row>({});
+  const [query, search] = usePersistentState(scope + ":query", "");
+  const [applied, filter] = usePersistentState<Row>(scope + ":applied", {});
   const provider = useMarketStatus(!catalogue);
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = usePersistentState(scope + ":offset", 0);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [destination, setDestination] = useState<Destination | null>(null);
   const [snapshot, pin] = useState("");
@@ -832,7 +837,7 @@ function Browser({
                   <tbody>
                     {results.data.rows.map((r, i) => (
                       <tr key={i}>
-                        {columns[view].map((key, j) => (
+                        {columns[view].map((key: string, j: number) => (
                           <td key={key}>
                             {j === 0 && view === "Rankings" ? (
                               <button
