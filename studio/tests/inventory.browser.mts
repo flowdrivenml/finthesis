@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { createReadStream, existsSync, readdirSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
-import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { chromium, type Browser, type Page } from "playwright";
+import type { Browser, Page } from "playwright";
+import { startHarness } from "./browser-harness.mts";
 
 // Behavioral tests for Catalogue/Markets instrument actions. Renders the
 // real components in Chromium against a mocked API and asserts observable
@@ -68,72 +63,19 @@ function catalogueRows() {
   ];
 }
 
-async function buildHarness() {
-  const out = await mkdtemp(join(tmpdir(), "inventory-harness-"));
-  await new Promise<void>((resolvePromise, reject) => {
-    const child = spawn(
-      "npx",
-      ["vite", "build", "--config", "tests/inventory-harness.config.ts"],
-      { env: { ...process.env, HARNESS_OUT: out }, stdio: "inherit" },
-    );
-    child.on("exit", (code) =>
-      code === 0
-        ? resolvePromise()
-        : reject(new Error(`harness build failed: ${code}`)),
-    );
-  });
-  return out;
-}
-
-function serve(dist: string): Promise<{ server: Server; url: string }> {
-  const types: Record<string, string> = {
-    ".html": "text/html",
-    ".js": "text/javascript",
-    ".css": "text/css",
-    ".svg": "image/svg+xml",
-    ".json": "application/json",
-  };
-  const html = readdirSync(dist, { recursive: true }).find((p) =>
-    String(p).endsWith("inventory-harness.html"),
-  )!;
-  const htmlPath = join(dist, String(html));
-  const server = createServer((req, res) => {
-    const path = decodeURIComponent(new URL(req.url!, "http://x").pathname);
-    const file = join(dist, path);
-    if (existsSync(file) && !path.includes("..")) {
-      res.writeHead(200, {
-        "content-type": types[extname(file)] ?? "text/plain",
-      });
-      createReadStream(file).pipe(res);
-    } else {
-      res.writeHead(200, { "content-type": "text/html" });
-      createReadStream(htmlPath).pipe(res);
-    }
-  });
-  return new Promise((resolvePromise) =>
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address() as { port: number };
-      resolvePromise({ server, url: `http://127.0.0.1:${port}` });
-    }),
-  );
-}
-
 let browser: Browser;
 let url: string;
-let dist: string;
-let server: Server;
+
+let cleanup: () => Promise<void>;
 
 test.before(async () => {
-  dist = await buildHarness();
-  ({ server, url } = await serve(dist));
-  browser = await chromium.launch();
+  ({ browser, url, cleanup } = await startHarness(
+    "tests/inventory-harness.config.ts",
+    "inventory-harness",
+  ));
 });
 
-test.after(async () => {
-  await browser.close();
-  server.close();
-  await rm(dist, { recursive: true, force: true });
-});
+test.after(async () => cleanup());
 
 async function setup(t: TestContext, path: string) {
   const context = await browser.newContext();
