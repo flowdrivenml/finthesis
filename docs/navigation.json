@@ -1,44 +1,86 @@
 {
-  "Introduction": ["introduction", "releases"],
-  "Getting Started": [
+  "Start here": [
+    "introduction",
     "getting-started",
     "getting-started/installation",
     "getting-started/quickstart",
-    "workflows/studio"
+    "workflows/studio",
+    "releases"
   ],
-  "Workflows": [
+  "Guides": [
     "workflows",
     "workflows/explorer",
     "workflows/pipeline",
     {
-      "Inspection": [
+      "Get data": [
+        "workflows/acquisition",
+        "workflows/acquisition/historical-data",
+        "workflows/acquisition/external-data",
+        "workflows/acquisition/forge",
+        "workflows/acquisition/managing-acquisitions",
+        "workflows/storage",
+        "workflows/catalogue",
+        "workflows/catalogue/exchanges-and-instruments",
+        "workflows/catalogue/specifications",
+        "workflows/markets",
+        "workflows/markets/instrument-discovery",
+        "workflows/markets/market-statistics",
+        "workflows/markets/rankings"
+      ],
+      "Prepare data": [
+        "workflows/normalization",
+        "workflows/normalization/author-profile",
+        "workflows/normalization/profile-troubleshooting",
+        "workflows/custom-canonical",
+        "workflows/merge",
+        "workflows/conversion"
+      ],
+      "Inspect data": [
         "workflows/inspection/runs",
         "workflows/inspection/datasets"
+      ],
+      "Research": [
+        "research",
+        "research/getting-started",
+        "research/templates",
+        "research/environments",
+        "research/migration",
+        "research/marimo",
+        "research/notebooks",
+        "research/studies",
+        "research/reviewed-selection",
+        "research/discovery",
+        "research/inspection",
+        "research/streams",
+        "research/partitions",
+        "research/querying",
+        "research/arrow-polars",
+        "research/python-api",
+        "research/replay"
+      ],
+      "Python workflows": [
+        "python",
+        "python/sources",
+        "python/processing",
+        "python/execution",
+        "python/notebooks",
+        "python/api"
+      ],
+      "Examples": [
+        "examples",
+        "examples/bybit/manual-normalization",
+        "examples/catalogue",
+        "examples/catalogue/merge",
+        "examples/bring-your-own-data",
+        "examples/bring-your-own-data/databento"
+      ],
+      "Troubleshooting": [
+        "maintenance",
+        "maintenance/database",
+        "maintenance/publications",
+        "maintenance/conversion"
       ]
     }
-  ],
-  "Market data": [
-    "workflows/acquisition",
-    "workflows/acquisition/historical-data",
-    "workflows/acquisition/external-data",
-    "workflows/acquisition/forge",
-    "workflows/acquisition/managing-acquisitions",
-    "workflows/storage",
-    "workflows/catalogue",
-    "workflows/catalogue/exchanges-and-instruments",
-    "workflows/catalogue/specifications",
-    "workflows/markets",
-    "workflows/markets/instrument-discovery",
-    "workflows/markets/market-statistics",
-    "workflows/markets/rankings"
-  ],
-  "Data processing": [
-    "workflows/normalization",
-    "workflows/normalization/author-profile",
-    "workflows/normalization/profile-troubleshooting",
-    "workflows/custom-canonical",
-    "workflows/merge",
-    "workflows/conversion"
   ],
   "Concepts": [
     "concepts",
@@ -55,41 +97,6 @@
     "concepts/evidence",
     "concepts/execution",
     "concepts/glossary"
-  ],
-  "Python workflows": [
-    "python",
-    "python/sources",
-    "python/processing",
-    "python/execution",
-    "python/notebooks",
-    "python/api"
-  ],
-  "Examples": [
-    "examples",
-    "examples/bybit/manual-normalization",
-    "examples/catalogue",
-    "examples/catalogue/merge",
-    "examples/bring-your-own-data",
-    "examples/bring-your-own-data/databento"
-  ],
-  "Research": [
-    "research",
-    "research/getting-started",
-    "research/templates",
-    "research/environments",
-    "research/migration",
-    "research/marimo",
-    "research/notebooks",
-    "research/studies",
-    "research/reviewed-selection",
-    "research/discovery",
-    "research/inspection",
-    "research/streams",
-    "research/partitions",
-    "research/querying",
-    "research/arrow-polars",
-    "research/python-api",
-    "research/replay"
   ],
   "Reference": [
     "reference",
@@ -146,13 +153,7 @@
       ]
     }
   ],
-  "Maintenance": [
-    "maintenance",
-    "maintenance/database",
-    "maintenance/publications",
-    "maintenance/conversion"
-  ],
-  "Development": [
+  "Contributing": [
     "development",
     "development/setup",
     "development/first-contribution",
