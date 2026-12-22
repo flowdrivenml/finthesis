@@ -269,12 +269,16 @@ async def lookup(ctx: ApplicationContext, key: str) -> tuple[Row, RawRow, str]:
     raise HTTPException(409, "The inventory or registry changed. Select the data again.")
 
 
+DISPLAY_ONLY = frozenset({"synthetic", "members"})
+
+
 async def _choices(
     ctx: ApplicationContext, row: Row, raw: RawRow, registry: str
 ) -> tuple[handoff.Group, ...]:
     if row.stage == "Raw" or len(raw.get("primary_files", [])) > 256:
         raise HTTPException(422, "Choose a registered stream with at most 256 primary files.")
-    clean = {k: v for k, v in raw.items() if k != "synthetic"}
+    # Inventory rows also carry display aggregates, which are not stream filters.
+    clean = {k: v for k, v in raw.items() if k not in DISPLAY_ONLY}
     (groups,) = await handoff.choices(
         ctx.paths, row.stage, [clean], registry=registry, testing=ctx.testing
     )
