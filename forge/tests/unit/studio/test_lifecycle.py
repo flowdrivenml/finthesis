@@ -2,6 +2,7 @@
 
 import os
 import signal
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -119,6 +120,19 @@ def test_lock_without_record_is_starting(home: Path, tmp_path: Path) -> None:
         report = lifecycle.status(tmp_path, True)
     assert report["state"] == "starting"
     assert "ft studio status --testing" in report["advice"]
+
+
+def test_closed_connections_do_not_hold_the_port() -> None:
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        assert not lifecycle.port_free(port)
+        client = socket.create_connection(("127.0.0.1", port))
+        accepted, _ = listener.accept()
+        accepted.close()  # The server closes first, leaving TIME_WAIT behind.
+        client.close()
+    assert lifecycle.port_free(port)
 
 
 def test_stop_is_idempotent(home: Path, tmp_path: Path) -> None:
