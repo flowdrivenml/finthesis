@@ -23,12 +23,17 @@ For registry-backed commands choose `--testing` or `--production` (the default) 
 | `profile validate` | `--file TOML` | No | Compile the profile against its installed schema and print its fingerprint. |
 | `profile register` | `--file TOML` | No | Validate and install a custom profile, conflict-safe. |
 | `recording list` | None | Yes | List registered user recordings. |
-| `recording register` | `--file PATH --instrument ID --format csv\|jsonl [--container C] [--member M] [--header\|--no-header] [--delimiter D] [--description TEXT]` | Yes | Register recording bytes inside the managed raw directory. |
-| `normalize prepare` | `--profile ID --recording ID --job-id N --dataset-id N [--dataset-name NAME] [--namespace NS] [--stream-id ID] --save FILE` | Yes | Compile and pin a job, showing the columns and CSV header check. |
-| `normalize execute` | `--plan FILE` | Yes | Execute a prepared job, verify and register its publication. |
+| `recording inspect` | `--file PATH --format csv\|jsonl [--container C] [--member M] [--header\|--no-header] [--delimiter D]` | No | Ask the Engine for the full-stream digest, size and structure sample without registering. |
+| `recording register` | `--file PATH --instrument ID --format csv\|jsonl [--container C] [--member M] [--header\|--no-header] [--delimiter D] [--description TEXT]` | Yes | Register a recording under its immutable interpretation identity. |
+| `normalize prepare` | `--profile ID --recording ID [--job-id N] [--dataset-id N] [--dataset-name NAME] [--namespace NS] [--stream-id ID] --save FILE` | Yes | Compile and pin a job; identities are allocated when omitted. |
+| `normalize execute` | `--plan FILE` | Yes | Execute a prepared job, verify once and register its publication. |
 | `normalize run` | Same as `prepare` without `--save` | Yes | Prepare and execute in one step. |
-| `normalize recover` | `--plan FILE` | Yes | Register a committed directory from retained Engine evidence. |
-| `datasets` | `[--schema ID] [--schema-version N] [--instrument ID] [--profile ID]` | Yes | List registered custom canonical publications. |
+| `normalize recover` | `--plan FILE` | Yes | Register a committed directory from retained Engine evidence without renormalizing. |
+| `merge prepare` | `--dataset ID ... [--job-id N] [--dataset-id N] [--dataset-name NAME] [--namespace NS] --save FILE` | Yes | Compile a homogeneous merge over compatible publications. |
+| `merge execute` | `--plan FILE` | Yes | Execute a prepared merge, verify and register it with lineage. |
+| `merge run` | Same as `merge prepare` without `--save` | Yes | Prepare and execute a merge in one step. |
+| `merge recover` | `--plan FILE` | Yes | Register a committed merge from retained Engine evidence. |
+| `datasets` | `[--schema ID] [--schema-version N] [--fingerprint SHA256] [--instrument ID] [--exchange CODE] [--profile ID] [--operation normalize\|merge] [--start T] [--end T] [--lineage]` | Yes | List registered custom canonical publications with optional filters and merge lineage. |
 
 `REFERENCE` is `<id>` (newest installed version) or `<id>@<version>`. Built-in schemas `trade` and `l2_level_update` are read-only and cannot be exported or overwritten.
 
@@ -45,12 +50,16 @@ ft schema profile new bybit.perpetual.linear.funding_rate --output profile.toml
 ft schema profile validate --file profile.toml
 ft schema profile register --file profile.toml
 
+ft schema recording inspect --file data/raw/recordings/funding.csv --format csv --header
 ft schema recording register --file data/raw/recordings/funding.csv \
   --instrument 1 --format csv --header --testing
 ft schema normalize run --profile bybit.perpetual.linear.funding_rate \
-  --recording 1 --job-id 101 --dataset-id 202 --testing
-ft --json schema datasets --schema funding_rate --testing
+  --recording 1 --testing
+ft schema merge run --dataset 1 --dataset 2 --testing
+ft --json schema datasets --schema funding_rate --operation merge --lineage --testing
 ```
+
+A recording's identity covers storage root, relative path, content digest, exchange, instrument, format, container, member, header and delimiter. Repeating an identical registration is idempotent; a different instrument or interpretation creates a distinct recording. Merge requires identical schema fingerprints and deterministic chronological ordering.
 
 `--json` prints structured results. Invalid schema validation returns exit code 1 with an `issues` array of `{code, field, message}`; other failures return exit code 2.
 

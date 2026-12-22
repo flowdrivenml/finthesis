@@ -1,6 +1,6 @@
 # Normalize a custom canonical schema
 
-This tutorial defines a funding-rate canonical schema from configuration alone, maps a local CSV recording into it, publishes typed Parquet, and reads the result through Arrow and Polars. No Rust, Python or TypeScript source code is modified or recompiled. Copy each file from the checkout at `docs/content/examples/canonical-schemas/`.
+This tutorial defines a funding-rate canonical schema from configuration alone, maps a local CSV recording into it, publishes typed Parquet, and reads the result through Arrow and Polars. No Rust, Python or TypeScript source code is modified or recompiled. Tracked schema and profile examples live under `docs/content/examples/canonical-schemas/`; the small sample recordings in this tutorial are written inline so the steps work from a clean checkout.
 
 Concepts, the type system, the compatibility matrix and limitations are described in [Canonical event schemas](../concepts/canonical-schemas.md).
 
@@ -87,8 +87,14 @@ Recordings must live inside the managed raw directory:
 
 ```bash
 mkdir -p data/raw/recordings
-cp docs/content/examples/canonical-schemas/funding_rate_bybit.csv data/raw/recordings/funding.csv
+cat > data/raw/recordings/funding.csv <<'EOF'
+fundingTime,fundingRate,markPrice,indexPrice,nextFundingTime
+1700000000000,0.000100000000000000,65000.50,64990.25,1700028800000
+1700003600000,-0.000237500000000000,,64981.75,1700032400000
+1700007200000,0.000125000000000000,65012.25,65005.00,1700036000000
+EOF
 
+ft schema recording inspect --file data/raw/recordings/funding.csv --format csv --header
 ft --json schema recording register \
   --file data/raw/recordings/funding.csv \
   --instrument 1 \
@@ -97,7 +103,7 @@ ft --json schema recording register \
   --testing
 ```
 
-The command prints the registered recording ID (for example `1`) and its SHA-256 digest. Registration is idempotent for identical bytes. `ft schema recording list --testing` lists registered recordings.
+The Engine inspects the recording in one pass and returns its complete-stream SHA-256 digest, size and header columns; Forge never hashes or parses the payload itself. Registration is idempotent for an identical interpretation and immutable: the same bytes registered for a different instrument, format, archive member, header or delimiter configuration create a distinct recording ID. `ft schema recording list --testing` lists registered recordings.
 
 <a id="inspect-the-interpretation"></a>
 
@@ -109,12 +115,10 @@ Preparation compiles the pinned job without reading records for normalization:
 ft schema normalize prepare \
   --profile bybit.perpetual.linear.funding_rate \
   --recording 1 \
-  --job-id 101 \
-  --dataset-id 202 \
   --save prepared.json
 ```
 
-The prepared job pins the schema fingerprint, profile fingerprint, instrument, stream identity and source layout, and reports the compiled columns and the CSV header columns found in the recording. Change any mapping or add an unmapped non-nullable field and preparation fails before processing begins.
+Internal job and dataset identities are allocated automatically when `--job-id` and `--dataset-id` are omitted. The prepared job pins the schema fingerprint, profile fingerprint, recording digest and size, instrument, stream identity and source layout, and reports the compiled columns and the CSV header columns found in the recording. Change any mapping or add an unmapped non-nullable field and preparation fails before processing begins.
 
 <a id="normalize-and-publish"></a>
 
@@ -124,9 +128,9 @@ The prepared job pins the schema fingerprint, profile fingerprint, instrument, s
 ft schema normalize execute --plan prepared.json --testing
 ```
 
-The Engine reads the recording, writes typed Parquet columns into a staging directory, fsyncs and publishes atomically, then verifies schema, row counts, row groups, timestamp bounds and digests. Forge binds the returned evidence to the pinned job and registers the publication. The summary reports `rows 3`, `files 1`, `integrity ok` and the registry dataset ID.
+The Engine reads the recording once: the digest computed while streaming must match the registered pin, typed Parquet columns are written into a staging directory while file digests are computed incrementally, the directory is fsynced and published atomically, and one independent verification pass checks schema, row counts, row groups, timestamp bounds and digests. That pass produces the registration evidence Forge binds to the pinned job. The summary reports `rows 3`, `files 1`, `integrity ok` and the registry dataset ID.
 
-Equivalently, `ft schema normalize run --profile ... --recording ... --job-id ... --dataset-id ...` prepares and executes in one step. `ft --json schema datasets --schema funding_rate --testing` lists registered custom publications, their schema and profile fingerprints and their physical files.
+Equivalently, `ft schema normalize run --profile ... --recording ...` prepares and executes in one step. `ft --json schema datasets --schema funding_rate --testing` lists registered custom publications with filters for schema version, fingerprint, instrument, exchange, profile, operation and time interval; add `--lineage` for merge inputs.
 
 If registration was interrupted after the Engine published the directory, `ft schema normalize recover --plan prepared.json --testing` re-verifies the committed directory with the Engine and registers it without renormalizing. Changed physical files fail verification.
 
@@ -158,10 +162,15 @@ async def main() -> None:
     receipt = await schemas.normalize(
         profile_id="bybit.perpetual.linear.funding_rate",
         recording_id=recording["id"],
-        job_id=103,
-        dataset_id=203,
     )
     print(receipt["events_written"], receipt["integrity_status"])
+
+    # Merge compatible publications chronologically (same schema fingerprint).
+    merged = await schemas.merge(
+        dataset_ids=[receipt["registration"]["dataset_id"]]
+        + [item["dataset_id"] for item in await schemas.publications(operation="normalize")][:1]
+    )
+    print(merged["events_written"], merged["operation"])
 
     # Browse the registry without reading Parquet.
     publications = await schemas.publications(schema_id="funding_rate")
@@ -200,17 +209,35 @@ cp docs/content/examples/canonical-schemas/bybit.perpetual.linear.open_interest.
 ft schema register --file open_interest.toml --testing
 ft schema profile register --file bybit.perpetual.linear.open_interest.toml
 
-cp docs/content/examples/canonical-schemas/open_interest_bybit.csv data/raw/recordings/open_interest.csv
+cat > data/raw/recordings/open_interest.csv <<'EOF'
+1700000000000,123456.789000000000000000,8029310200.500000000000000000
+1700000600000,123500.000000000000000000,8032000500.250000000000000000
+EOF
 ft schema recording register --file data/raw/recordings/open_interest.csv \
   --instrument 1 --format csv --no-header --testing
 ft schema normalize run --profile bybit.perpetual.linear.open_interest \
-  --recording 2 --job-id 104 --dataset-id 204 --testing
+  --recording 2 --testing
 ```
 
 The open-interest profile uses positional CSV columns and a constant `quantity_unit`. The liquidation example uses JSONL, an explicit enum value mapping and an exact decimal multiplier. No code was added for any of them.
 
+<a id="merge-compatible-publications"></a>
+
+## 9. Merge compatible publications
+
+Normalize a second funding-rate recording (a different provider profile or another instrument), then merge both registered publications:
+
+```bash
+ft schema merge prepare \
+  --dataset 1 --dataset 2 \
+  --save merge.json
+ft schema merge execute --plan merge.json --testing
+```
+
+Merge inputs must share the canonical schema fingerprint and are verified against their pinned manifest digests. Rows are ordered by `event_timestamp_ns`; equal timestamps break by input order, then file order, then row order. The merged publication keeps each row's instrument and stream identity, preserves exact decimals and nullable fields, and records its merge lineage. `ft schema merge recover --plan merge.json` registers a committed merge without merging again.
+
 <a id="studio"></a>
 
-## 9. Studio API
+## 10. Studio
 
-The Studio server exposes the canonical schema catalogue on its loopback API: `GET /api/v1/schemas`, `GET /api/v1/schemas/{reference}`, `POST /api/v1/schemas/validate`, `POST /api/v1/schemas/register`, and `/api/v1/canonical/profiles`, `/api/v1/canonical/recordings`, `/api/v1/canonical/datasets`. The browser interface for authoring schemas is not implemented in this experimental branch; authoring uses the CLI or Python API.
+Open Studio and choose **Data → Schemas**. The page lists built-in and user-defined schemas, inspects fields, types, precision, scale, nullability, units, constraints, versions, fingerprints and Arrow columns, creates schemas with a structured field editor or direct TOML editing, creates new versions and duplicates, validates and registers definitions, manages custom profiles with mapping editing, inspects and registers recordings, prepares and executes normalization, merges selected publications and inspects publication integrity and lineage. Every validation uses the Rust Engine through the Studio API.
