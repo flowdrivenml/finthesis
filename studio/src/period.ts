@@ -1,4 +1,5 @@
-export type PeriodPreset = "7D" | "30D" | "90D" | "1Y" | "YTD" | "Custom";
+export type PeriodPreset =
+  "1D" | "7D" | "30D" | "90D" | "1Y" | "YTD" | "Custom";
 
 const DAY_MS = 86_400_000;
 
@@ -27,6 +28,9 @@ export function presetRange(
   const end = startOfUtcDay(now);
   let start: Date;
   switch (preset) {
+    case "1D":
+      start = new Date(end.getTime() - DAY_MS);
+      break;
     case "7D":
       start = new Date(end.getTime() - 7 * DAY_MS);
       break;
@@ -54,7 +58,7 @@ export function activePreset(
   end: string,
   now: Date,
 ): PeriodPreset {
-  for (const preset of ["7D", "30D", "90D", "1Y", "YTD"] as const) {
+  for (const preset of ["1D", "7D", "30D", "90D", "1Y", "YTD"] as const) {
     const range = presetRange(preset, now);
     if (range.start === start && range.end === end) return preset;
   }
@@ -143,4 +147,39 @@ export function describeDuration(start: string, end: string): string | null {
   if (months) parts.push(`${months} month${months === 1 ? "" : "s"}`);
   if (days) parts.push(`${days} day${days === 1 ? "" : "s"}`);
   return parts.join(" and ") || "0 days";
+}
+
+export type ArchiveScope = { exchange: string; dataType: string };
+
+/**
+ * Expected files per provider layout, before remote discovery. Returns null when
+ * the layout does not allow an honest estimate (for example UTC+8 day files).
+ */
+export function estimateArchives(
+  requests: ArchiveScope[],
+  start: string,
+  end: string,
+): number | null {
+  const from = Date.parse(start);
+  const to = Date.parse(end);
+  if (!requests.length || !(to > from)) return null;
+  const spanned = (size: number) =>
+    Math.ceil(to / size) - Math.floor(from / size);
+  const first = new Date(from);
+  const last = new Date(to - 1);
+  const months =
+    (last.getUTCFullYear() - first.getUTCFullYear()) * 12 +
+    last.getUTCMonth() -
+    first.getUTCMonth() +
+    1;
+  let total = 0;
+  for (const request of requests) {
+    if (request.exchange === "bybit" || request.exchange === "binance")
+      total += spanned(DAY_MS);
+    else if (request.exchange === "gateio")
+      total +=
+        request.dataType === "order_book_l2" ? spanned(3_600_000) : months;
+    else return null;
+  }
+  return total;
 }

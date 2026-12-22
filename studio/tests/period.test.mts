@@ -5,6 +5,7 @@ import {
   activePreset,
   describeDuration,
   parsePeriodInput,
+  estimateArchives,
   formatPeriodDate,
   toDatetimeLocal,
   fromDatetimeLocal,
@@ -100,5 +101,45 @@ test("datetime-local round trip preserves UTC wall time", () => {
   assert.equal(
     formatPeriodDate("2026-10-27T05:30:15.123456Z"),
     "27 Oct 2026 05:30:15.123456",
+  );
+});
+
+test("1D selects the last complete UTC day across boundaries and zones", () => {
+  const zone = process.env.TZ;
+  try {
+    for (const tz of ["UTC", "Pacific/Auckland", "America/New_York"]) {
+      process.env.TZ = tz;
+      for (const [now, start, end] of [
+        ["2026-12-22T00:00:00Z", "2026-12-21", "2026-12-22"],
+        ["2026-03-01T10:00:00Z", "2026-02-28", "2026-03-01"],
+        ["2028-03-01T00:00:00Z", "2028-02-29", "2028-03-01"],
+        ["2027-01-01T23:59:59Z", "2026-12-31", "2027-01-01"],
+        ["2026-03-09T12:00:00Z", "2026-03-08", "2026-03-09"],
+      ]) {
+        const range = presetRange("1D", new Date(now));
+        assert.deepEqual(range, {
+          start: start + "T00:00:00Z",
+          end: end + "T00:00:00Z",
+        });
+        assert.equal(activePreset(range.start, range.end, new Date(now)), "1D");
+      }
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+});
+
+test("archive estimates follow provider file layouts", () => {
+  const start = "2026-12-20T00:00:00Z";
+  const end = "2026-12-21T00:00:00Z";
+  const both = (exchange: string) =>
+    ["trades", "order_book_l2"].map((dataType) => ({ exchange, dataType }));
+  assert.equal(estimateArchives(both("bybit"), start, end), 2);
+  assert.equal(estimateArchives(both("gateio"), start, end), 25);
+  assert.equal(estimateArchives(both("okx"), start, end), null);
+  assert.equal(
+    estimateArchives(both("bybit"), "2026-12-01T00:00:00Z", end),
+    40,
   );
 });

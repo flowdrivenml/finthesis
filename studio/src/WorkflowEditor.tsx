@@ -6,6 +6,7 @@ import { humanizeEnum, settingLabel } from "./settingsPresentation";
 import {
   activePreset,
   describeDuration,
+  estimateArchives,
   formatPeriodDate,
   parsePeriodInput,
   presetRange,
@@ -1223,7 +1224,7 @@ function PeriodEditor({
         role="group"
         aria-label="Period presets"
       >
-        {(["7D", "30D", "90D", "1Y", "YTD"] as const).map((preset) => (
+        {(["1D", "7D", "30D", "90D", "1Y", "YTD"] as const).map((preset) => (
           <button
             key={preset}
             aria-pressed={active === preset}
@@ -1366,17 +1367,23 @@ function ExecutionPreview({
       : "No historical interval";
   const startTime = start ? Date.parse(start) : Number.NaN;
   const endTime = end ? Date.parse(end) : Number.NaN;
-  const dailySpan = endTime - startTime;
-  const wholeUtcDays =
-    Number.isFinite(dailySpan) &&
-    dailySpan > 0 &&
-    dailySpan % 86_400_000 === 0 &&
-    new Date(startTime).toISOString().slice(11, 19) === "00:00:00" &&
-    new Date(endTime).toISOString().slice(11, 19) === "00:00:00";
+  const days = (endTime - startTime) / 86_400_000;
+  const archives = estimateArchives(
+    groups.flatMap((group) =>
+      group.indices.map((index) => ({
+        exchange: group.identity.exchange,
+        dataType:
+          fields.find((field) => field.key === `requests.${index}.data_type`)
+            ?.value ?? "",
+      })),
+    ),
+    start,
+    end,
+  );
   const estimate =
-    wholeUtcDays && requestCount
-      ? `${requestCount * (dailySpan / 86_400_000)} expected daily archive${requestCount * (dailySpan / 86_400_000) === 1 ? "" : "s"} · estimate`
-      : "Archive count resolved during preparation";
+    archives === null
+      ? "Archive count resolved during discovery"
+      : `About ${archives} archive${archives === 1 ? "" : "s"} expected · confirmed at discovery`;
   return (
     <section className="panel pad stack" aria-label="Execution preview">
       <div className="between">
@@ -1386,7 +1393,10 @@ function ExecutionPreview({
         </span>
       </div>
       <strong>{identityLine}</strong>
-      <span>{interval}</span>
+      <span className={days > 7 ? "op-warning" : undefined}>
+        {interval}
+        {days > 7 && " · long interval, check the dates"}
+      </span>
       {requestCount > 0 && (
         <span>
           {identities.length} instrument{identities.length === 1 ? "" : "s"} ·{" "}
@@ -1884,22 +1894,23 @@ function Editor({
             saved={configurationState === "Saved"}
           />
         )}
-        {!canExecute && (
-          <p
-            className={
-              configurationState === "Configuration conflict" ||
-              configurationState === "Save failed"
-                ? "op-warning"
-                : "muted"
-            }
-            role={
-              configurationState === "Configuration conflict" ||
-              configurationState === "Save failed"
-                ? "alert"
-                : undefined
-            }
-          >
-            {configurationState === "Configuration conflict"
+        <p
+          className={
+            configurationState === "Configuration conflict" ||
+            configurationState === "Save failed"
+              ? "op-warning"
+              : "muted"
+          }
+          role={
+            configurationState === "Configuration conflict" ||
+            configurationState === "Save failed"
+              ? "alert"
+              : undefined
+          }
+        >
+          {configurationState === "Saved"
+            ? "Actions run the saved recipe shown above."
+            : configurationState === "Configuration conflict"
               ? save.error instanceof ApiError && save.error.status === 409
                 ? save.error.message
                 : stale
@@ -1914,8 +1925,7 @@ function Editor({
                   : configurationState === "Saving"
                     ? "Wait for the configuration save to finish."
                     : "Save the current recipe before running an action. Unsaved drafts never execute stale saved configuration."}
-          </p>
-        )}
+        </p>
         {!!recipe && (
           // Stays mounted while editing so a running operation keeps its monitor.
           <ExecuteConsole
