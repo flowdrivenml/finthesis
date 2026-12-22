@@ -258,3 +258,23 @@ milestones, not after every phase.
   configuration editing, one-click execution with inline monitoring,
   destination dialog with Trades/Depth/Both, multi-instrument append
   backend, ActivityPanel, Ctrl+K palette, lifecycle management.
+
+## Visual workflow builder (priority task)
+
+- Backend request removal via `/workflows/form` `remove` (commit 925e7a73).
+- Full-width grouped instrument table with Trades/Depth toggles, removal
+  with undo, bulk selection, inline Markets picker (commit c1e1ac51).
+- Direct per-action execution buttons; TOML editor removed from the normal
+  interface (commits c1e1ac51, ba690512).
+- Historical period editor with UTC presets (commit 0eb9d6e6).
+- Expandable pipeline stages with live summaries (commit 5e2e5a91).
+- Recipe summary bar (commit 6a9b21ca).
+- Secondary actions menu; Export recipe rename (commit 7df410fa).
+- Paste-symbols bulk entry in the picker (commit e987da54).
+- Instrument groups: deferred. Existing ranking snapshots are market
+  ranking snapshots in SQLite, not reusable recipe groups; group
+  persistence would be a separate backend feature. The picker already
+  supports multi-select and paste resolution.
+- Planning estimates: deferred. No backend planning API exists; the Plan
+  action runs through the existing review/confirm flow and inline
+  monitor. No estimates are fabricated.
