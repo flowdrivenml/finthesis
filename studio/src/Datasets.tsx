@@ -303,6 +303,7 @@ function Inventory({ workspace }: { workspace: Workspace }) {
   const [width, resize] = useSaved("explorer-width", 254);
   const [error, warn] = useState("");
   const [expanded, expand] = useState(false);
+  const [formVersion, bumpForm] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
   const query = new URLSearchParams({
     ...filters,
@@ -322,15 +323,29 @@ function Inventory({ workspace }: { workspace: Workspace }) {
         describe,
       ),
   });
+  // Restore the saved position only once per mount/scope, when the first
+  // page of results arrives. Later data changes (pagination, filters,
+  // background refreshes) must not re-apply a stale saved offset.
+  const restored = useRef(false);
   useEffect(() => {
+    restored.current = false;
+  }, [scope]);
+  useEffect(() => {
+    if (restored.current || !list.data) return;
+    restored.current = true;
     if (scroll.current)
-      scroll.current.scrollTop = Number(
-        sessionStorage.getItem(scope + "scroll"),
-      );
+      scroll.current.scrollTop =
+        Number(sessionStorage.getItem(scope + "scroll")) || 0;
   }, [scope, list.data]);
+  function top() {
+    if (scroll.current) scroll.current.scrollTop = 0;
+    sessionStorage.removeItem(scope + "scroll");
+  }
   function reset(next: Record<string, string>) {
     setFilters(next);
+    bumpForm((v) => v + 1);
     setOffset(0);
+    top();
     navigate(path);
     warn("");
   }
@@ -384,8 +399,11 @@ function Inventory({ workspace }: { workspace: Workspace }) {
           </button>
         ))}
       </div>
+      {/* Uncontrolled form: remount on every reset, even when the applied
+          filters are unchanged (e.g. clearing draft-only edits), so stale
+          draft values are discarded. formVersion guarantees a fresh key. */}
       <form
-        key={scope + JSON.stringify(filters)}
+        key={scope + formVersion + JSON.stringify(filters)}
         onSubmit={(e) => {
           e.preventDefault();
           submit(e.currentTarget);
@@ -487,14 +505,20 @@ function Inventory({ workspace }: { workspace: Workspace }) {
             <button
               disabled={!offset}
               aria-label="Previous page"
-              onClick={() => setOffset(offset - 20)}
+              onClick={() => {
+                setOffset(offset - 20);
+                top();
+              }}
             >
               <ChevronLeft />
             </button>
             <button
               disabled={!list.data?.more}
               aria-label="Next page"
-              onClick={() => setOffset(offset + 20)}
+              onClick={() => {
+                setOffset(offset + 20);
+                top();
+              }}
             >
               <ChevronRight />
             </button>

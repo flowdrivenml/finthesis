@@ -1,5 +1,6 @@
 """Passive inspection, plus one explicit smoke check in a disposable kernel."""
 
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -72,14 +73,65 @@ def checks(context: ApplicationContext) -> dict[str, str]:
     }
 
 
+# Dedicated exit code the Jupyter probe uses when nbclient reports a cell
+# timeout, so it can be distinguished from a generic execution failure.
+_JUPYTER_CELL_TIMEOUT_EXIT = 42
+
+
+def _run_probe(
+    name: str,
+    argv: list[str],
+    *,
+    cwd: str,
+    timeout: int,
+    remediation: str,
+    cell_timeout_exit: int | None = None,
+    cell_timeout: int | None = None,
+) -> None:
+    try:
+        subprocess.run(
+            argv,
+            cwd=cwd,
+            check=True,
+            timeout=timeout,
+            capture_output=True,
+        )
+    except subprocess.TimeoutExpired:
+        raise FinThesisError(
+            f"Disposable {name} check timed out after {timeout} seconds. {remediation}"
+        ) from None
+    except subprocess.CalledProcessError as exc:
+        if cell_timeout_exit is not None and exc.returncode == cell_timeout_exit:
+            raise FinThesisError(
+                f"Disposable {name} check timed out during cell execution "
+                f"after {cell_timeout} seconds. {remediation}"
+            ) from None
+        if exc.returncode < 0:
+            try:
+                detail = f"terminated by signal {signal.Signals(-exc.returncode).name} (signal {-exc.returncode})"
+            except ValueError:
+                detail = f"terminated by signal {-exc.returncode}"
+        else:
+            detail = f"exit status {exc.returncode}"
+        raise FinThesisError(f"Disposable {name} check failed ({detail}). {remediation}") from None
+    except OSError:
+        raise FinThesisError(
+            f"Disposable {name} check could not be launched. {remediation}"
+        ) from None
+
+
 def smoke() -> None:
     """Never select or execute a user notebook, even when running inside a project."""
     program = """
 import sys, nbformat
 from nbclient.client import execute
+from nbclient.exceptions import CellTimeoutError
 source = 'import sys, forge, polars, pyarrow, optuna\\nassert sys.executable == ' + repr(sys.executable)
 book = nbformat.v4.new_notebook(cells=[nbformat.v4.new_code_cell(source)])
-execute(book,kernel_name="finthesis-research",timeout=30)
+try:
+    execute(book,kernel_name="finthesis-research",timeout=30)
+except CellTimeoutError:
+    sys.exit(42)
 """
     with TemporaryDirectory(prefix="finthesis-doctor-") as directory:
         app = Path(directory) / "probe.py"
@@ -102,22 +154,25 @@ if __name__ == "__main__":
     _, definitions = app.run()
     assert definitions["total"] == 3
 """)
-        try:
-            subprocess.run(
-                [sys.executable, "-I", str(app)],
-                cwd=directory,
-                check=True,
-                timeout=60,
-                capture_output=True,
-            )
-            subprocess.run(
-                [sys.executable, "-I", "-c", program],
-                cwd=directory,
-                check=True,
-                timeout=60,
-                capture_output=True,
-            )
-        except (subprocess.SubprocessError, OSError) as exc:
-            raise FinThesisError(
-                "Disposable notebook check failed. Repair with ./install.sh."
-            ) from exc
+        _run_probe(
+            "marimo",
+            [sys.executable, "-I", str(app)],
+            cwd=directory,
+            timeout=60,
+            remediation=(
+                "Check that marimo, polars and pyarrow are installed in this "
+                "environment, then repair with ./install.sh."
+            ),
+        )
+        _run_probe(
+            "Jupyter notebook kernel",
+            [sys.executable, "-I", "-c", program],
+            cwd=directory,
+            timeout=60,
+            remediation=(
+                "Check that the finthesis-research kernel and its notebook "
+                "dependencies are installed, then repair with ./install.sh."
+            ),
+            cell_timeout_exit=_JUPYTER_CELL_TIMEOUT_EXIT,
+            cell_timeout=30,
+        )
