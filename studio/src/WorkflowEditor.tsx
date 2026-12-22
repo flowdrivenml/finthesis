@@ -1923,7 +1923,7 @@ export function Workflows(props: Workspace) {
         !Object.values(selection).every((value) => value && value.length <= 128)
       )
         throw new Error(
-          "Return to Markets or Catalogue to select the exchange, instrument type and market category.",
+          "Return to Markets to select the exchange, instrument type and market category.",
         );
       return post<Form>("/workflows/form", {
         text: workflow?.template?.replace(
@@ -2009,6 +2009,9 @@ export function Workflows(props: Workspace) {
                   )
                 }
               >
+                {!recipe && (workflow.template || family === "convert") && (
+                  <option value="">Unsaved new recipe</option>
+                )}
                 {!workflow.template &&
                   family !== "convert" &&
                   !workflow.recipes.length && (
@@ -2019,9 +2022,6 @@ export function Workflows(props: Workspace) {
                     {name}
                   </option>
                 ))}
-                {(workflow.template || family === "convert") && (
-                  <option value="">+ New recipe</option>
-                )}
                 </select>
               </label>
               {(workflow.template || family === "convert") && (

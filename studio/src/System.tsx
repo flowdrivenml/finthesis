@@ -18,6 +18,7 @@ import {
   PhysicalInspector,
 } from "./Administration";
 import { MonitorSettings } from "./NativeMonitor";
+import { RankingSettings } from "./InventoryPolicies";
 import { SwitchEnvironment } from "./SwitchEnvironment";
 import {
   SECTION_DOCS,
@@ -52,10 +53,25 @@ function size(value?: string) {
   return value + " B";
 }
 
-function Configuration({ context }: Workspace) {
+function Configuration({ context, navigate }: Workspace) {
   const client = useQueryClient();
   const [section, change] = usePersistentState("system:section", "application");
   const [filter, search] = usePersistentState("system:filter", "");
+  const params = new URLSearchParams(location.search);
+  const urlSection = params.get("section");
+  const policyParam = params.get("policy") ?? undefined;
+  const activeSection =
+    urlSection &&
+    [
+      "application",
+      "normalize",
+      "merge",
+      "convert",
+      "pipeline",
+      "rankings",
+    ].includes(urlSection)
+      ? urlSection
+      : section;
   const [editing, edit] = useState<Setting>();
   const [draft, setDraft] = useState("");
   const [unit, setUnit] = useState("GiB");
@@ -66,9 +82,10 @@ function Configuration({ context }: Workspace) {
     { field: string; value: string | null; version: string }[]
   >([]);
   const query = useQuery({
-    queryKey: ["settings", context.registry, section],
+    queryKey: ["settings", context.registry, activeSection],
+    enabled: activeSection !== "rankings",
     queryFn: ({ signal }) =>
-      api<Setting[]>("/configuration?section=" + section, signal),
+      api<Setting[]>("/configuration?section=" + activeSection, signal),
   });
   const sorted = sortSettings(query.data ?? []);
   const rows = sorted.filter((s) =>
@@ -92,7 +109,7 @@ function Configuration({ context }: Workspace) {
       value: string | null;
     }) =>
       post<components["schemas"]["SettingReview"]>("/configuration/preview", {
-        section,
+        section: activeSection,
         field,
         version,
         value,
@@ -112,7 +129,7 @@ function Configuration({ context }: Workspace) {
       value: string | null;
     }) =>
       post<components["schemas"]["SettingReview"]>("/configuration/preview", {
-        section,
+        section: activeSection,
         field,
         version,
         value,
@@ -349,35 +366,49 @@ function Configuration({ context }: Workspace) {
   return (
     <>
       <div className="row">
-        {["application", "normalize", "merge", "convert", "pipeline"].map(
-          (s) => (
-            <button
-              key={s}
-              disabled={locked || !!editing || !!queued.length}
-              aria-pressed={section === s}
-              onClick={() => {
-                edit(undefined);
-                change(s);
-                search("");
-              }}
+        {[
+          "application",
+          "normalize",
+          "merge",
+          "convert",
+          "pipeline",
+          "rankings",
+        ].map((s) => (
+          <button
+            key={s}
+            disabled={locked || !!editing || !!queued.length}
+            aria-pressed={activeSection === s}
+            onClick={() => {
+              edit(undefined);
+              change(s);
+              search("");
+              if (urlSection) navigate("/configuration");
+            }}
+          >
+            {s === "rankings"
+              ? "Market rankings"
+              : s[0].toUpperCase() + s.slice(1)}
+          </button>
+        ))}
+      </div>
+      {activeSection === "rankings" ? (
+        <RankingSettings navigate={navigate} initialPolicy={policyParam} />
+      ) : (
+        <>
+          {activeSection === "application" && <MonitorSettings />}
+          <div className="between">
+            <span className="muted">Configuration</span>
+            <a
+              href={SECTION_DOCS[activeSection]?.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={
+                SECTION_DOCS[activeSection]?.label + " (opens in a new tab)"
+              }
             >
-              {s[0].toUpperCase() + s.slice(1)}
-            </button>
-          ),
-        )}
-      </div>
-      {section === "application" && <MonitorSettings />}
-      <div className="between">
-        <span className="muted">Configuration</span>
-        <a
-          href={SECTION_DOCS[section]?.url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={SECTION_DOCS[section]?.label + " (opens in a new tab)"}
-        >
-          Documentation ↗
-        </a>
-      </div>
+              Documentation ↗
+            </a>
+          </div>
       <div className="between">
         <input
           placeholder="Filter settings"
@@ -626,6 +657,8 @@ function Configuration({ context }: Workspace) {
         </section>
       )}
       <ErrorNotice error={stage.error} />
+        </>
+      )}
     </>
   );
 }

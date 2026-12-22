@@ -29,8 +29,7 @@ type Status = {
     }[];
   } | null;
 };
-const stamp = (time: string | null) =>
-  time ? new Date(time).toISOString().slice(0, 16).replace("T", " ") : "—";
+import { formatRelativeTime, formatUtcTimestamp } from "./format";
 const labels: Record<string, string> = {
   bybit: "Bybit",
   binance: "Binance",
@@ -69,6 +68,9 @@ export function useMarketStatus(enabled: boolean) {
   });
 }
 
+const stamp = (time: string | null) =>
+  time ? formatUtcTimestamp(time).replace(" UTC", "") : "—";
+
 export function Indicator({
   status,
   navigate,
@@ -76,39 +78,138 @@ export function Indicator({
   status: Status;
   navigate: Workspace["navigate"];
 }) {
-  const ready = status.scopes.filter((s) => s.state === "complete").length;
-  const active =
-    status.progress?.scopes.filter((s) => s.status === "running") ?? [];
+  const [expanded, setExpanded] = useState(false);
+  const ready = status.scopes.filter((s) => s.state === "complete");
+  const missing = status.scopes.filter((s) => s.state === "missing");
   const failed = status.scopes.filter(
     (s) => s.state === "failed" || s.statistics_state === "failed",
-  ).length;
+  );
+  const stale = status.scopes.filter((s) => s.statistics_state === "stale");
+  const partial =
+    ready.length > 0 && ready.length < status.scopes.length && !status.active;
+  const active =
+    status.progress?.scopes.filter((s) => s.status === "running") ?? [];
+
+  const latestSync = status.scopes
+    .map((s) => s.statistics_at ?? s.completed_at)
+    .filter((v): v is string => !!v)
+    .sort()
+    .at(-1);
+
+  const hasWarning =
+    failed.length > 0 ||
+    stale.length > 0 ||
+    (missing.length > 0 && ready.length > 0) ||
+    partial;
+
+  const summary = status.active
+    ? status.stage || "Synchronizing…"
+    : latestSync
+      ? `Updated ${formatRelativeTime(latestSync)}`
+      : "No market data yet";
+
   return (
-    <div className="market-indicator between">
-      <div className="row" role="status">
-        {status.active ? (
-          <RefreshCw />
-        ) : failed ? (
-          <AlertTriangle />
-        ) : ready ? (
-          <CircleCheck />
-        ) : (
-          <RefreshCw />
-        )}
-        <strong>{status.active ? status.stage : "Catalogue"}</strong>
-        <span>
-          {ready} / {status.scopes.length} scopes cached
-        </span>
-        {!!failed && <span className="danger">{failed} with failures</span>}
-        {active.map((s) => (
-          <code key={s.exchange + s.market}>
-            {labels[s.exchange]} · {s.market} · {s.collected}
-          </code>
-        ))}
-      </div>
-      {status.active && (
-        <button onClick={() => navigate("/runs")}>
-          Progress and cancellation
+    <div className="market-status-wrap">
+      <div className="market-status-compact" role="status">
+        <button
+          type="button"
+          className={
+            "market-status-chip" +
+            (status.active
+              ? " is-active"
+              : failed.length
+                ? " is-error"
+                : hasWarning
+                  ? " is-warn"
+                  : "")
+          }
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          title={
+            latestSync
+              ? `Last updated ${formatUtcTimestamp(latestSync)}. Click for scope details.`
+              : "Click for market status details."
+          }
+        >
+          {status.active ? (
+            <RefreshCw className="spin" size={14} />
+          ) : failed.length || hasWarning ? (
+            <AlertTriangle size={14} />
+          ) : (
+            <CircleCheck size={14} />
+          )}
+          <span>{summary}</span>
         </button>
+        {status.active && (
+          <button type="button" onClick={() => navigate("/runs")}>
+            Progress
+          </button>
+        )}
+      </div>
+      {hasWarning && !status.active && (
+        <div className="market-warning-bar" role="alert">
+          <AlertTriangle size={15} />
+          <span>
+            {failed.length > 0
+              ? `${failed.length} scope${failed.length === 1 ? "" : "s"} failed synchronization.`
+              : stale.length > 0
+                ? `${stale.length} scope${stale.length === 1 ? "" : "s"} have stale observations.`
+                : `Partial synchronization · ${ready.length} of ${status.scopes.length} scopes loaded.`}
+          </span>
+          <button type="button" onClick={() => setExpanded(true)}>
+            Details
+          </button>
+        </div>
+      )}
+      {expanded && (
+        <div className="panel pad market-status-details stack">
+          <div className="between">
+            <strong>Market sync status</strong>
+            <button type="button" onClick={() => setExpanded(false)}>
+              Close
+            </button>
+          </div>
+          <p className="muted">
+            {ready.length} of {status.scopes.length} scopes cached
+            {missing.length ? ` · ${missing.length} not loaded` : ""}
+            {stale.length ? ` · ${stale.length} stale` : ""}
+            {failed.length ? ` · ${failed.length} failed` : ""}.
+            {active.length > 0 &&
+              " Active: " +
+                active
+                  .map(
+                    (s) =>
+                      `${labels[s.exchange] ?? s.exchange} ${s.market} (${s.collected})`,
+                  )
+                  .join(", ")}
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Exchange</th>
+                  <th>Market</th>
+                  <th>Metadata</th>
+                  <th>Records</th>
+                  <th>Observations</th>
+                  <th>Last refresh</th>
+                </tr>
+              </thead>
+              <tbody>
+                {status.scopes.map((s) => (
+                  <tr key={s.exchange + s.market}>
+                    <td>{labels[s.exchange] ?? s.exchange}</td>
+                    <td>{s.market}</td>
+                    <td data-state={s.state}>{s.state}</td>
+                    <td>{s.completed_at ? s.collected : "—"}</td>
+                    <td data-state={s.statistics_state}>{s.statistics_state}</td>
+                    <td>{stamp(s.statistics_at ?? s.completed_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );

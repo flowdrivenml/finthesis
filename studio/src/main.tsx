@@ -15,7 +15,6 @@ import {
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
 import {
   BookOpen,
-  BookText,
   ChartNoAxesCombined,
   CircleHelp,
   Database,
@@ -53,7 +52,6 @@ const groups = {
   Data: {
     Datasets: Database,
     Markets: Globe2,
-    Catalogue: BookText,
     Workflows: Workflow,
   },
   Experiments: {
@@ -78,6 +76,8 @@ const navigation = Object.entries(groups).map(([group, items]) => ({
 const links = navigation.flatMap((g) => g.items);
 const routes: Record<string, string> = {
   datasets: "Datasets",
+  markets: "Inventory",
+  catalogue: "Inventory",
   projects: "Projects",
   templates: "Templates",
   environments: "Environments",
@@ -118,12 +118,20 @@ function Studio({ context }: { context: Context }) {
   const [drawer, openDrawer] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const route = location.pathname.split("/")[1];
-  const page = !route || route === "overview" ? "home" : route;
+  const rawPage = !route || route === "overview" ? "home" : route;
+  // Preserve compatibility with legacy /catalogue URLs and deep links.
+  const page = rawPage === "catalogue" ? "markets" : rawPage;
   const active = links.find((item) => item.path === "/" + page);
   const View =
     page === "home"
       ? Overview
       : views["./" + (routes[page] ?? "Inventory") + ".tsx"];
+  useEffect(() => {
+    if (rawPage === "catalogue") {
+      history.replaceState(null, "", "/markets" + location.search);
+      setPath("/markets" + location.search);
+    }
+  }, [rawPage]);
   function navigate(next: string) {
     if (next !== current()) history.pushState(null, "", next);
     setPath(current());

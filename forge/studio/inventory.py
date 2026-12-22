@@ -3,6 +3,7 @@
 import json
 import tomllib
 from dataclasses import asdict
+from decimal import Decimal, InvalidOperation
 from time import monotonic
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -34,7 +35,12 @@ from forge.shared.presentation.redaction import redact_fields
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import market_policies as policies
-from forge.studio.market_policies import DeleteRequest, PolicyDraft, PublishRequest
+from forge.studio.market_policies import (
+    DeleteRequest,
+    PolicyDraft,
+    PublishRequest,
+    StructuredPolicyRequest,
+)
 
 type Entity = Literal["exchange", "instrument", "specs"]
 type Contract = Literal["spot", "perpetual", "future"]
@@ -158,8 +164,22 @@ def router(context: ApplicationContext, owner: Controller) -> APIRouter:
     async def markets(
         search: Search = "",
         offset: Offset = 0,
+        limit: Annotated[int, Query(ge=1, le=200)] = LIMIT,
         sort: Literal[
-            "identity", "turnover", "observed", "measured", "symbol", "exchange", "fetched"
+            "identity",
+            "turnover",
+            "observed",
+            "measured",
+            "symbol",
+            "exchange",
+            "fetched",
+            "market_category",
+            "instrument_type",
+            "status",
+            "last_price",
+            "volume",
+            "open_interest",
+            "funding_rate",
         ] = "identity",
         order: Literal["asc", "desc"] | None = None,
         base_asset: Search = "",
@@ -167,33 +187,71 @@ def router(context: ApplicationContext, owner: Controller) -> APIRouter:
         settlement_asset: Search = "",
         match: Search = "",
         symbol: Search = "",
+        symbols: Search = "",
         status: Search = "",
+        active_only: bool = False,
         instrument_type: Contract | None = None,
         availability: Literal["available", "missing"] | None = None,
+        freshness: Literal["fresh", "stale", "missing"] | None = None,
+        turnover_denomination: Search = "",
+        min_turnover: Search = "",
+        max_turnover: Search = "",
         exchange: Search = "",
+        exchanges: Annotated[list[str] | None, Query()] = None,
         market: Market | None = None,
+        markets: Annotated[list[Market] | None, Query()] = None,
     ) -> InventoryPage:
-        async with database_connection(dsn) as c:
-            return page(
-                await repository.browse(
-                    c,
-                    search=search or None,
-                    offset=offset,
-                    limit=LIMIT + 1,
-                    sort=sort,
-                    exchange=exchange or None,
-                    market=market,
-                    order=order,
-                    base_asset=base_asset or None,
-                    quote_asset=quote_asset or None,
-                    match=match or None,
-                    symbol=symbol or None,
-                    status=status or None,
-                    settlement_asset=settlement_asset or None,
-                    instrument_type=instrument_type,
-                    availability=availability,
-                )
+        def parse_decimal(raw: str, label: str) -> Decimal | None:
+            text = raw.strip()
+            if not text:
+                return None
+            try:
+                value = Decimal(text)
+            except InvalidOperation as exc:
+                raise HTTPException(422, f"{label} must be a valid decimal number.") from exc
+            if not value.is_finite() or value < 0:
+                raise HTTPException(422, f"{label} must be finite and non-negative.")
+            return value
+
+        min_val = parse_decimal(min_turnover, "Minimum turnover")
+        max_val = parse_decimal(max_turnover, "Maximum turnover")
+        if (min_val is not None or max_val is not None) and not turnover_denomination.strip():
+            raise HTTPException(
+                422, "Select a turnover denomination before filtering by turnover range."
             )
+        if min_val is not None and max_val is not None and min_val > max_val:
+            raise HTTPException(422, "Minimum turnover cannot exceed maximum turnover.")
+        symbol_list = [s for s in symbols.replace(",", " ").split() if s] or None
+        exchange_list = [e for e in (exchanges or []) if e] or None
+        market_list: list[str] | None = [str(m) for m in markets] if markets else None
+        async with database_connection(dsn) as c:
+            rows = await repository.browse(
+                c,
+                search=search or None,
+                offset=offset,
+                limit=limit + 1,
+                sort=sort,
+                exchange=exchange or None,
+                exchanges=exchange_list,
+                market=market,
+                markets=market_list,
+                order=order,
+                base_asset=base_asset or None,
+                quote_asset=quote_asset or None,
+                match=match or None,
+                symbol=symbol or None,
+                symbols=symbol_list,
+                status=status or None,
+                active_only=active_only,
+                settlement_asset=settlement_asset or None,
+                instrument_type=instrument_type,
+                availability=availability,
+                freshness=freshness,
+                turnover_denomination=turnover_denomination.strip() or None,
+                min_turnover=min_val,
+                max_turnover=max_val,
+            )
+            return InventoryPage(rows=[facts(r) for r in rows[:limit]], more=len(rows) > limit)
 
     @api.get("/catalogue")
     async def catalogue(
@@ -284,10 +342,41 @@ def router(context: ApplicationContext, owner: Controller) -> APIRouter:
                 )
             return page(records[offset : offset + LIMIT + 1])
 
+    @api.get("/rankings/snapshots")
+    async def ranking_snapshots(
+        limit: Annotated[int, Query(ge=1, le=200)] = 100,
+        policy_name: Search = "",
+    ) -> list[dict[str, str]]:
+        async with database_connection(dsn) as c, ranking_lock(c, shared=True):
+            rows = await ranking.list_snapshots(c, limit=limit, search=policy_name)
+            enriched: list[dict[str, str]] = []
+            for r in rows:
+                sid = UUID(str(r["id"]))
+                header = await ranking.snapshot_header(c, sid)
+                policy_json = obj(header.get("policy_json") or {})
+                enriched.append(
+                    facts(
+                        {
+                            "id": r["id"],
+                            "policy_name": r["policy_name"],
+                            "created_at": r["created_at"],
+                            "comparison_currency": r["comparison_currency"],
+                            "partial_universe": r["partial_universe"],
+                            "universe_count": r["universe_count"],
+                            "included_count": r["included_count"],
+                            "metric": policy_json.get("metric") or "turnover_24h",
+                            "group_by": policy_json.get("group_by") or "",
+                            "algorithm_version": header.get("algorithm_version") or "",
+                        }
+                    )
+                )
+            return enriched
+
     @api.get("/rankings")
     async def rankings(
         search: Search = "",
         offset: Offset = 0,
+        limit: Annotated[int, Query(ge=1, le=200)] = LIMIT,
         snapshot: UUID | None = None,
         sort: Search = "",
         order: Literal["asc", "desc"] | None = None,
@@ -301,18 +390,17 @@ def router(context: ApplicationContext, owner: Controller) -> APIRouter:
     ) -> InventoryPage:
         async with database_connection(dsn) as c, ranking_lock(c, shared=True):
             if snapshot is None:
-                return page(
-                    await ranking.list_snapshots(
-                        c,
-                        limit=LIMIT + 1,
-                        offset=offset,
-                        search=search,
-                        currency=currency or None,
-                        universe=universe,
-                        sort=sort or None,
-                        order=order,
-                    )
+                rows = await ranking.list_snapshots(
+                    c,
+                    limit=limit + 1,
+                    offset=offset,
+                    search=search,
+                    currency=currency or None,
+                    universe=universe,
+                    sort=sort or None,
+                    order=order,
                 )
+                return InventoryPage(rows=[facts(r) for r in rows[:limit]], more=len(rows) > limit)
             details = await ranking.show(
                 c,
                 snapshot,
@@ -332,7 +420,8 @@ def router(context: ApplicationContext, owner: Controller) -> APIRouter:
                     for e in entries
                     if conversion in {str(e["position"]), e["instrument_reference"]}
                 ]
-            return page(entries[offset : offset + LIMIT + 1])
+            sliced = entries[offset : offset + limit + 1]
+            return InventoryPage(rows=[facts(r) for r in sliced[:limit]], more=len(sliced) > limit)
 
     @api.get("/snapshot")
     async def history(snapshot: UUID) -> dict[str, str]:
@@ -352,6 +441,25 @@ def router(context: ApplicationContext, owner: Controller) -> APIRouter:
     async def source(name: policies.Name) -> dict[str, str]:
         policy = await disk(policies.load, context.paths, name)
         return {"text": policy.submitted.decode(), "version": policy.digest}
+
+    @api.get("/policy/structured")
+    async def structured_policy(name: policies.Name) -> dict[str, object]:
+        policy = await disk(policies.load, context.paths, name)
+        data = await disk(policies.structured, policy.submitted.decode())
+        return {**data, "name": name, "version": policy.digest}
+
+    @api.post("/policy/render")
+    async def render_policy(request: StructuredPolicyRequest) -> dict[str, object]:
+        original: str | None = None
+        if request.name and request.version:
+            source = await disk(policies.load, context.paths, request.name)
+            if source.digest != request.version:
+                raise HTTPException(
+                    409, "Policy changed. Reload the latest version before editing."
+                )
+            original = source.submitted.decode()
+        text, validated = policies.render_toml(request.document, original=original)
+        return {"text": text, "policy": validated}
 
     @api.post("/policy/validate")
     async def validate(request: PolicyDraft) -> dict[str, str]:

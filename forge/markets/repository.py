@@ -368,6 +368,7 @@ async def browse(
     exchanges: list[str] | None = None,
     markets: list[str] | None = None,
     symbol: str | None = None,
+    symbols: list[str] | None = None,
     base_asset: str | None = None,
     quote_asset: str | None = None,
     match: str | None = None,
@@ -375,7 +376,12 @@ async def browse(
     instrument_type: str | None = None,
     settlement_asset: str | None = None,
     status: str | None = None,
+    active_only: bool = False,
     availability: str | None = None,
+    freshness: str | None = None,
+    turnover_denomination: str | None = None,
+    min_turnover: Decimal | None = None,
+    max_turnover: Decimal | None = None,
     limit: int = 50,
     sort: str | None = None,
     order: str | None = None,
@@ -385,6 +391,17 @@ async def browse(
 ) -> list[dict[str, object]]:
     if not 1 <= limit <= 10001 or offset < 0:
         raise MarketDataError("Result limit must be 1..10001.")
+    if (min_turnover is not None or max_turnover is not None) and not turnover_denomination:
+        raise MarketDataError(
+            "Specify a turnover denomination before filtering by turnover range."
+        )
+    if min_turnover is not None and max_turnover is not None and min_turnover > max_turnover:
+        raise MarketDataError("Minimum turnover cannot exceed maximum turnover.")
+    if freshness not in {None, "fresh", "stale", "missing"}:
+        raise MarketDataError("Unknown freshness filter.")
+    cleaned_symbols = [s.strip().upper() for s in symbols if s.strip()] if symbols else None
+    if cleaned_symbols is not None and not cleaned_symbols:
+        cleaned_symbols = None
     ordering = MARKETS.resolve(
         sort,
         order
@@ -409,6 +426,7 @@ async def browse(
               AND (? IS NULL OR e.code IN (SELECT value FROM json_each(?)))
               AND (? IS NULL OR i.market_category IN (SELECT value FROM json_each(?)))
               AND (? IS NULL OR i.symbol=?) AND (? IS NULL OR e.code||'.'||i.market_category||'.'||i.symbol=? OR e.code||'.'||i.market_category||'.'||i.instrument_type||'.'||i.symbol=?)
+              AND (? IS NULL OR upper(i.symbol) IN (SELECT value FROM json_each(?)))
               AND (? IS NULL OR lower(i.base_asset)=lower(?))
               AND (? IS NULL OR lower(i.quote_asset)=lower(?))
               AND (? IS NULL OR i.symbol LIKE ? ESCAPE '!')
@@ -416,7 +434,16 @@ async def browse(
               AND (? IS NULL OR i.instrument_type=?)
               AND (? IS NULL OR lower(i.settlement_asset)=lower(?))
               AND (? IS NULL OR i.status=?)
+              AND (NOT ? OR (i.status IN ('active','TRADING','Trading','live','tradable','online') AND (i.expiry_ns IS NULL OR i.expiry_ns>unixepoch()*1000000000)))
               AND (? IS NULL OR (m.observation_id IS NOT NULL)=(?='available'))
+              AND (? IS NULL OR (
+                CASE WHEN ?='missing' THEN m.observation_id IS NULL
+                     WHEN ?='stale' THEN (m.observation_id IS NOT NULL AND (o.fetched_at IS NULL OR o.fetched_at < utc_after(-3600000000)))
+                     ELSE (m.observation_id IS NOT NULL AND o.fetched_at IS NOT NULL AND o.fetched_at >= utc_after(-3600000000))
+                END))
+              AND (? IS NULL OR upper(m.turnover_denomination)=upper(?))
+              AND (? IS NULL OR (m.turnover_24h IS NOT NULL AND m.turnover_24h >= ?))
+              AND (? IS NULL OR (m.turnover_24h IS NOT NULL AND m.turnover_24h <= ?))
             ORDER BY """
             + ordering.sql()
             + " LIMIT ? OFFSET ?",
@@ -434,6 +461,8 @@ async def browse(
                 reference,
                 reference,
                 reference,
+                cleaned_symbols,
+                cleaned_symbols,
                 base_asset,
                 base_asset,
                 quote_asset,
@@ -448,8 +477,18 @@ async def browse(
                 settlement_asset,
                 status,
                 status,
+                active_only,
                 availability,
                 availability,
+                freshness,
+                freshness,
+                freshness,
+                turnover_denomination,
+                turnover_denomination,
+                min_turnover,
+                min_turnover,
+                max_turnover,
+                max_turnover,
                 limit,
                 offset,
             ),
