@@ -303,6 +303,7 @@ function Inventory({ workspace }: { workspace: Workspace }) {
   const [width, resize] = useSaved("explorer-width", 254);
   const [error, warn] = useState("");
   const [expanded, expand] = useState(false);
+  const [formVersion, bumpForm] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
   const query = new URLSearchParams({
     ...filters,
@@ -330,6 +331,7 @@ function Inventory({ workspace }: { workspace: Workspace }) {
   }, [scope, list.data]);
   function reset(next: Record<string, string>) {
     setFilters(next);
+    bumpForm((v) => v + 1);
     setOffset(0);
     navigate(path);
     warn("");
@@ -384,8 +386,11 @@ function Inventory({ workspace }: { workspace: Workspace }) {
           </button>
         ))}
       </div>
+      {/* Uncontrolled form: remount on every reset, even when the applied
+          filters are unchanged (e.g. clearing draft-only edits), so stale
+          draft values are discarded. formVersion guarantees a fresh key. */}
       <form
-        key={scope + JSON.stringify(filters)}
+        key={scope + formVersion + JSON.stringify(filters)}
         onSubmit={(e) => {
           e.preventDefault();
           submit(e.currentTarget);
