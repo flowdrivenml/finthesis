@@ -116,23 +116,22 @@ async def run_stages(
     paths: ProjectPaths, executable: Path, records: int, iterations: int
 ) -> dict[str, Any]:
     workspace = paths.root
-    if True:
-        async with database_connection(database_dsn(workspace)) as connection:
-            async with connection.transaction():
-                cursor = await connection.execute(
-                    "SELECT id FROM catalog_exchanges WHERE code='bybit'"
-                )
-                row = await cursor.fetchone()
-                assert row is not None
-                cursor = await connection.execute(
-                    """INSERT INTO catalog_instruments
-                       (exchange_id,symbol,instrument_type,market_category)
-                       VALUES (?,?,?,?) RETURNING id""",
-                    (int(row[0]), "BTCUSDT", "perpetual", "linear"),
-                )
-                instrument = await cursor.fetchone()
-                assert instrument is not None
-                instrument_id = int(instrument[0])
+    async with database_connection(database_dsn(workspace)) as connection:
+        async with connection.transaction():
+            cursor = await connection.execute(
+                "SELECT id FROM catalog_exchanges WHERE code='bybit'"
+            )
+            row = await cursor.fetchone()
+            assert row is not None
+            cursor = await connection.execute(
+                """INSERT INTO catalog_instruments
+                   (exchange_id,symbol,instrument_type,market_category)
+                   VALUES (?,?,?,?) RETURNING id""",
+                (int(row[0]), "BTCUSDT", "perpetual", "linear"),
+            )
+            instrument = await cursor.fetchone()
+            assert instrument is not None
+            instrument_id = int(instrument[0])
         await service.register_schema(paths, SCHEMA, executable=executable)
         service.register_custom_profile(paths, PROFILE, executable=executable)
 

@@ -136,8 +136,8 @@ def test_metadata_index_upgrade_preserves_registry_and_evidence(tmp_path: Path) 
         registry = db.execute("SELECT database_id FROM forge_meta_database_identity").fetchone()
         evidence = db.execute("SELECT * FROM historical_specification_evidence").fetchall()
         assert len(evidence) == 1
-    assert migrate_testing_database(dsn=str(path)).applied == (2, 3)
-    assert migrate_testing_database(dsn=str(path)).already_applied == (1, 2, 3)
+    assert migrate_testing_database(dsn=str(path)).applied == (2, 3, 4)
+    assert migrate_testing_database(dsn=str(path)).already_applied == (1, 2, 3, 4)
     with closing(open_database(path, mode="ro")) as db:
         assert (
             db.execute("SELECT database_id FROM forge_meta_database_identity").fetchone()

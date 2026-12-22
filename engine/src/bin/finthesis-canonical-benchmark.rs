@@ -1019,7 +1019,7 @@ fn run_merge_case(records: u64, iterations: u32) -> serde_json::Value {
     }
     durations.sort_by(|left, right| left.partial_cmp(right).unwrap());
     let median = durations[durations.len() / 2];
-    let merged = (half * 2) as u64;
+    let merged = half * 2;
     json!({
         "case": "merge_homogeneous",
         "description": "homogeneous chronological merge of two normalized datasets (input verification + write + output verification)",
