@@ -280,3 +280,14 @@
   gap: 8px;
   padding: 14px 16px 16px;
 }
+
+.selection-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}

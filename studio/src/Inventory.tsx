@@ -307,7 +307,7 @@ function InstrumentMenu({
   close,
 }: {
   menu: MenuState;
-  onDestination: (destination: { row: Row; family: string }) => void;
+  onDestination: (destination: Destination) => void;
   close: (restoreFocus: boolean) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -372,7 +372,7 @@ function InstrumentMenu({
   }, [close]);
   const go = (family: string) => {
     close(false);
-    onDestination({ row: menu.row, family });
+    onDestination({ rows: [menu.row], family });
   };
   return (
     <div
@@ -403,7 +403,7 @@ function InstrumentMenu({
   );
 }
 
-type Destination = { row: Row; family: string };
+type Destination = { rows: Row[]; family: string };
 
 function readUnsavedDraft(family: string): string | null {
   try {
@@ -446,22 +446,39 @@ function DestinationDialog({
   const dataTypes: ("trades" | "order_book_l2")[] =
     dataChoice === "both" ? ["trades", "order_book_l2"] : [dataChoice];
   const confirm = () => {
-    const { row, family } = destination;
-    const identity = {
+    const { rows, family } = destination;
+    const toAppend = (row: Row, data_type: string) => ({
       exchange: row.exchange,
       market_category: row.market_category,
       instrument_type: row.instrument_type,
-      instrument: row.symbol,
-    };
+      identifier: row.symbol,
+      data_type,
+    });
     if (target === "new") {
+      const [first, ...rest] = rows;
+      const identity = {
+        exchange: first.exchange,
+        market_category: first.market_category,
+        instrument_type: first.instrument_type,
+        instrument: first.symbol,
+      };
+      const appends = [
+        ...dataTypes.slice(1).map((data_type) => toAppend(first, data_type)),
+        ...rest.flatMap((row) =>
+          dataTypes.map((data_type) => toAppend(row, data_type)),
+        ),
+      ];
       navigate(
         "/workflows?" +
           new URLSearchParams({
             family,
             ...identity,
             data_type: dataTypes[0],
-            ...(dataTypes.length > 1
-              ? { data_types: dataTypes.join(",") }
+            ...(appends.length
+              ? {
+                  append: JSON.stringify(appends),
+                  nonce: Math.random().toString(36).slice(2),
+                }
               : {}),
           }),
       );
@@ -469,13 +486,9 @@ function DestinationDialog({
     }
     const recipe = target === "draft" ? unsaved : existing;
     if (!recipe) return;
-    const appends = dataTypes.map((data_type) => ({
-      exchange: identity.exchange,
-      market_category: identity.market_category,
-      instrument_type: identity.instrument_type,
-      identifier: identity.instrument,
-      data_type,
-    }));
+    const appends = rows.flatMap((row) =>
+      dataTypes.map((data_type) => toAppend(row, data_type)),
+    );
     navigate(
       "/workflows?" +
         new URLSearchParams({
@@ -490,15 +503,24 @@ function DestinationDialog({
     <dialog
       ref={dialog}
       className="destination-dialog"
-      aria-label={`Add ${destination.row.symbol} to ${destination.family}`}
+      aria-label={`Add ${destination.rows.length > 1 ? destination.rows.length + " instruments" : destination.rows[0].symbol} to ${destination.family}`}
       onClose={close}
     >
       <div className="destination-head">
         <div>
-          <h2>{destination.row.symbol}</h2>
+          <h2>
+            {destination.rows.length > 1
+              ? destination.rows.length + " instruments"
+              : destination.rows[0].symbol}
+          </h2>
           <p>
-            {destination.row.exchange} · {destination.row.market_category} ·{" "}
-            {destination.row.instrument_type}
+            {destination.rows.length > 1
+              ? destination.rows.map((row) => row.symbol).join(", ")
+              : destination.rows[0].exchange +
+                " · " +
+                destination.rows[0].market_category +
+                " · " +
+                destination.rows[0].instrument_type}
           </p>
         </div>
         <button
@@ -630,6 +652,52 @@ function Browser({
   const [destination, setDestination] = useState<Destination | null>(null);
   const [snapshot, pin] = useState("");
   const [mode, show] = useState<"browse" | "write" | "policies">("browse");
+  const [selected, setSelected] = useState<Map<string, Row>>(() => new Map());
+  const [lastIndex, setLastIndex] = useState(-1);
+  const identityKey = (row: Row) =>
+    [row.exchange, row.market_category, row.instrument_type, row.symbol].join(
+      "|",
+    );
+  function toggleSelect(row: Row, index: number, shift: boolean) {
+    setSelected((current) => {
+      const next = new Map(current);
+      if (shift && lastIndex >= 0 && results.data) {
+        const [from, to] = [
+          Math.min(lastIndex, index),
+          Math.max(lastIndex, index),
+        ];
+        for (let i = from; i <= to; i++) {
+          const candidate = results.data.rows[i];
+          if (candidate && actionable(candidate))
+            next.set(identityKey(candidate), candidate);
+        }
+      } else if (next.has(identityKey(row))) {
+        next.delete(identityKey(row));
+      } else {
+        next.set(identityKey(row), row);
+      }
+      return next;
+    });
+    setLastIndex(index);
+  }
+  async function selectAllMatching() {
+    const params = new URLSearchParams({ search: query });
+    for (const [field, value] of Object.entries(applied))
+      params.set(field, value);
+    if (catalogue)
+      params.set("entity", view === "Exchanges" ? "exchange" : "instrument");
+    const collected = new Map<string, Row>();
+    for (let offset = 0; offset < 500; offset += 50) {
+      params.set("offset", String(offset));
+      const data = await api<{ rows: Row[]; more: boolean }>(
+        "/inventory?" + params,
+      );
+      for (const row of data.rows)
+        if (actionable(row)) collected.set(identityKey(row), row);
+      if (!data.more) break;
+    }
+    setSelected(collected);
+  }
   function page(next: number) {
     setOffset(next);
     setMenu(null);
@@ -825,48 +893,117 @@ function Browser({
                 </div>
               )
             ) : (
-              <div className="panel table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      {columns[view].map((key) => (
-                        <th key={key}>{title(key)}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.data.rows.map((r, i) => (
-                      <tr key={i}>
-                        {columns[view].map((key: string, j: number) => (
-                          <td key={key}>
-                            {j === 0 && view === "Rankings" ? (
-                              <button
-                                onClick={() => switchView("Entries", r.id)}
-                              >
-                                {r[key]}
-                              </button>
-                            ) : j === 0 && actionable(r) ? (
-                              <button
-                                aria-haspopup="menu"
-                                aria-expanded={menu?.row === r}
-                                onClick={(e) =>
-                                  menu?.row === r
-                                    ? setMenu(null)
-                                    : openMenu(r, e.currentTarget)
-                                }
-                              >
-                                {r[key]}
-                              </button>
-                            ) : (
-                              (r[key] ?? "—")
-                            )}
-                          </td>
+              <>
+                {selected.size > 0 && (
+                  <div className="selection-bar" role="status">
+                    <strong>{selected.size} selected</strong>
+                    <button
+                      onClick={() =>
+                        setDestination({
+                          rows: [...selected.values()],
+                          family: "acquisition",
+                        })
+                      }
+                    >
+                      Add to acquisition recipe
+                    </button>
+                    <button
+                      onClick={() =>
+                        setDestination({
+                          rows: [...selected.values()],
+                          family: "pipeline",
+                        })
+                      }
+                    >
+                      Add to pipeline
+                    </button>
+                    <button onClick={() => void selectAllMatching()}>
+                      Select all matching
+                    </button>
+                    <button onClick={() => setSelected(new Map())}>
+                      Clear selection
+                    </button>
+                  </div>
+                )}
+                <div className="panel table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        {(view === "Markets" || view === "Instruments") && (
+                          <th>
+                            <input
+                              type="checkbox"
+                              aria-label="Select visible page"
+                              checked={
+                                results.data.rows.length > 0 &&
+                                results.data.rows.every((r) =>
+                                  selected.has(identityKey(r)),
+                                )
+                              }
+                              onChange={(e) => {
+                                setSelected((current) => {
+                                  const next = new Map(current);
+                                  for (const r of results.data.rows) {
+                                    if (e.target.checked)
+                                      next.set(identityKey(r), r);
+                                    else next.delete(identityKey(r));
+                                  }
+                                  return next;
+                                });
+                              }}
+                            />
+                          </th>
+                        )}
+                        {columns[view].map((key) => (
+                          <th key={key}>{title(key)}</th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {results.data.rows.map((r, i) => (
+                        <tr key={i}>
+                          {(view === "Markets" || view === "Instruments") && (
+                            <td>
+                              <input
+                                type="checkbox"
+                                aria-label={"Select " + r.symbol}
+                                checked={selected.has(identityKey(r))}
+                                onClick={(e) => toggleSelect(r, i, e.shiftKey)}
+                                onChange={() => {}}
+                              />
+                            </td>
+                          )}
+                          {columns[view].map((key: string, j: number) => (
+                            <td key={key}>
+                              {j === 0 && view === "Rankings" ? (
+                                <button
+                                  onClick={() => switchView("Entries", r.id)}
+                                >
+                                  {r[key]}
+                                </button>
+                              ) : j === 0 && actionable(r) ? (
+                                <button
+                                  aria-haspopup="menu"
+                                  aria-expanded={menu?.row === r}
+                                  onClick={(e) =>
+                                    menu?.row === r
+                                      ? setMenu(null)
+                                      : openMenu(r, e.currentTarget)
+                                  }
+                                >
+                                  {r[key]}
+                                </button>
+                              ) : (
+                                (r[key] ?? "—")
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             ))}
           {menu && (
             <InstrumentMenu

@@ -267,7 +267,7 @@ const firstSymbol = (page: Page) =>
     .locator("table tbody tr")
     .first()
     .locator("td")
-    .first()
+    .nth(1)
     .locator("button");
 
 // The destination dialog defaults to "Create new"; confirm it.
@@ -354,7 +354,7 @@ test("menu stays within the viewport near the bottom edge", async (t) => {
     .locator("table tbody tr")
     .last()
     .locator("td")
-    .first()
+    .nth(1)
     .locator("button")
     .click();
   const menu = page.getByRole("menu");
@@ -454,7 +454,7 @@ test("pipeline then acquisition for the same instrument keep separate drafts", a
 test("identical symbols on different exchanges stay distinct", async (t) => {
   const { page } = await setup(t, "/catalogue");
   const rows = page.locator("table tbody tr");
-  await rows.nth(1).locator("td").first().locator("button").click();
+  await rows.nth(1).locator("td").nth(1).locator("button").click();
   const menu = page.getByRole("menu");
   await menu.waitFor();
   assert.match(await menu.innerText(), /binance · spot/);
@@ -641,7 +641,7 @@ test("search and pagination still work", async (t) => {
   await page.waitForFunction(
     () =>
       document.querySelectorAll("table tbody tr").length > 0 &&
-      document.querySelector("table tbody tr td")?.textContent === "ETHUSDT",
+      document.querySelectorAll("table tbody tr td")[1]?.textContent === "ETHUSDT",
   );
   await page.getByLabel("Search inventory").fill("");
   await page.getByRole("button", { name: "Search", exact: true }).click();
@@ -825,4 +825,16 @@ test("destination dialog fits a narrow viewport", async (t) => {
   await openDestination(page, "acquisition");
   const box = await page.locator("dialog").boundingBox();
   assert.ok(box && box.width <= 390 && box.x >= 0);
+});
+
+test("multi-instrument selection shows a toolbar and batch destination", async (t) => {
+  const { page } = await setup(t, "/markets");
+  await page.getByRole("checkbox", { name: "Select BTCUSDT" }).first().check();
+  await page.getByRole("checkbox", { name: "Select ETHUSDT" }).first().check();
+  await page.getByText("2 selected").waitFor();
+  await page.getByRole("button", { name: "Add to acquisition recipe" }).click();
+  await page.getByText("2 instruments").waitFor();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  assert.equal(await page.getByText("2 selected").count(), 0);
 });
