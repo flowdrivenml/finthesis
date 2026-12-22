@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Layers, ListPlus, RefreshCw, GitMerge } from "lucide-react";
+import { Layers, RefreshCw, GitMerge } from "lucide-react";
 import { api, post } from "./api";
 import type { Detail } from "./model";
 import { ErrorNotice } from "./OperationControls";
@@ -296,18 +296,13 @@ export function Composer({
     )
   )
     return null;
+  // Market requests moved to the instrument table; families with no
+  // remaining tools (e.g. acquisition) get no toolbar at all.
+  if (!showExact && !derive && !["pipeline", "convert"].includes(family))
+    return null;
   return (
     <fieldset className="wf-tools panel pad stack" disabled={busy}>
       <div className="row">
-        {form.requests.length > 0 && (
-          <button
-            aria-expanded={view === "Markets"}
-            onClick={() => switchView("Markets")}
-          >
-            <ListPlus />
-            Market requests · {form.requests.length}
-          </button>
-        )}
         {showExact && (
           <button
             aria-expanded={view === "datasets"}
@@ -336,27 +331,6 @@ export function Composer({
           </button>
         )}
       </div>
-      {view === "Markets" && (
-        <>
-          <InputList
-            items={form.requests}
-            remove={(index) => apply("requests", { action: "remove", index })}
-          >
-            Configured requests
-          </InputList>
-          <Picker
-            view="Markets"
-            scope={scope}
-            canAppend
-            onApply={(_, requests, mode) =>
-              apply("requests", {
-                action: mode === "append" ? "add" : "replace",
-                requests,
-              })
-            }
-          />
-        </>
-      )}
       {view === "datasets" && (
         <>
           <InputList

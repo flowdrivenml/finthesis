@@ -99,7 +99,12 @@ export function Status({ state }: { state: string }) {
   );
 }
 
-export function Submit({ request, navigate }: { request: Request } & Nav) {
+export function Submit({
+  request,
+  navigate,
+  inline = false,
+  label,
+}: { request: Request; inline?: boolean; label?: string } & Nav) {
   const query = useQueryClient();
   const settings = useMonitorPreferences();
   const [operationId, setOperationId] = useState<string | null>(() =>
@@ -151,7 +156,7 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
     }
   }
   return (
-    <div className="stack">
+    <div className={inline ? "submit-inline" : "stack"}>
       <div className="row">
         <button
           className="primary"
@@ -162,13 +167,8 @@ export function Submit({ request, navigate }: { request: Request } & Nav) {
             ? "Validating…"
             : phase === "confirming"
               ? "Starting…"
-              : title(request.action)}
+              : (label ?? title(request.action))}
         </button>
-        {phase === "idle" && !operationId && (
-          <span className="muted">
-            Runs immediately. Progress appears below.
-          </span>
-        )}
       </div>
       {error && (
         <p className="op-warning" role="alert">

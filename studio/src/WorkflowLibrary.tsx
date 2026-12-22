@@ -9,7 +9,7 @@ import {
   Files,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
-import { ErrorNotice, type Request } from "./OperationControls";
+import { ErrorNotice, title, type Request } from "./OperationControls";
 import { NewProject, LabStatus, useLab } from "./Projects";
 import { label, type Editor } from "./notebooks";
 
@@ -147,7 +147,7 @@ function Python({
   );
   return (
     <section className="stack">
-      <h3>Reproduce this workflow · {saved.options.action}</h3>
+      <h3>Reproduce this workflow · {saved.options.action ? title(saved.options.action) : ""}</h3>
       <p>
         Setup reconstructs the saved recipe in the selected registry. Choose the
         action before exporting. Planning can contact providers and retain
@@ -297,8 +297,8 @@ export function Library({
     if (next === "archive") revise.mutate("review");
   }
   return (
-    <section className="panel pad stack">
-      <details className="secondary-actions">
+    <div className="secondary-actions">
+      <details>
         <summary>More actions</summary>
         <div className="row">
           <button
@@ -392,6 +392,6 @@ export function Library({
         </div>
       )}
       <ErrorNotice error={mode === "python" ? python.error : revise.error} />
-    </section>
+    </div>
   );
 }

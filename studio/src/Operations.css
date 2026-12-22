@@ -300,6 +300,18 @@
   flex-wrap: wrap;
 }
 
+.secondary-actions {
+  display: inline-block;
+}
+.secondary-actions details {
+  display: inline-block;
+}
+.execute-actions .submit-inline {
+  display: contents;
+}
+.execute-actions .submit-inline .op-inline {
+  flex-basis: 100%;
+}
 .op-warning-row td {
   background: color-mix(in srgb, var(--red) 8%, transparent);
 }

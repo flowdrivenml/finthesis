@@ -2,6 +2,7 @@ import Profiles from "./Profiles";
 import { Bindings } from "./WorkflowBindings";
 import { Composer, type Form } from "./WorkflowComposer";
 import { Picker } from "./WorkflowPicker";
+import { settingLabel } from "./settingsPresentation";
 import { Library, Archived } from "./WorkflowLibrary";
 import Imports from "./Imports";
 import { useEffect, useRef, useState } from "react";
@@ -387,56 +388,6 @@ function RequestTable({
   );
 }
 
-function RecipeSummary({
-  fields,
-  family,
-}: {
-  fields: { key: string; value: string }[];
-  family: string;
-}) {
-  const instruments = new Set(
-    fields
-      .filter((f) => /^requests\.\d+\.scope\.identifier$/.test(f.key))
-      .map((f) => f.value),
-  );
-  const exchanges = new Set(
-    fields
-      .filter((f) => /^requests\.\d+\.exchange$/.test(f.key))
-      .map((f) => f.value),
-  );
-  const types = new Set(
-    fields
-      .filter((f) => /^requests\.\d+\.data_type$/.test(f.key))
-      .map((f) => f.value),
-  );
-  const requests = fields.filter((f) =>
-    /^requests\.\d+\.data_type$/.test(f.key),
-  ).length;
-  const start = fields.find((f) => f.key === "interval.start")?.value;
-  const end = fields.find((f) => f.key === "interval.end")?.value;
-  const items: [string, string][] = [
-    ["Instruments", String(instruments.size)],
-    ["Exchanges", String(exchanges.size)],
-    ["Requests", String(requests)],
-    ["Data types", types.size ? [...types].join(" + ") : "—"],
-    ["Period", start && end ? `${start} → ${end}` : "—"],
-    [
-      "Stages",
-      family === "pipeline" ? "Acquire · Normalize · Merge" : "Acquire",
-    ],
-  ];
-  return (
-    <dl className="recipe-summary">
-      {items.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 function PeriodEditor({
   fields,
   busy,
@@ -533,10 +484,6 @@ function PeriodEditor({
         </label>
         {duration && <span className="muted">{duration}</span>}
       </div>
-      <p className="muted">
-        The interval includes the start and excludes the end. Individual
-        requests keep their own start and end in the table above.
-      </p>
     </section>
   );
 }
@@ -757,7 +704,6 @@ function Editor({
               {appendError && <p role="alert">{appendError}</p>}
               {form.data && (
                 <>
-                  <RecipeSummary fields={form.data.fields} family={family} />
                   <PeriodEditor
                     fields={form.data.fields}
                     busy={busy}
@@ -792,12 +738,18 @@ function Editor({
                   )}
                   <div className="op-fields">
                     {form.data.fields
-                      .filter((field) => !field.key.startsWith("requests."))
+                      .filter(
+                        (field) =>
+                          !field.key.startsWith("requests.") &&
+                          !field.key.startsWith("interval."),
+                      )
                       .map((field) => (
                         <label
                           key={draft.text.length + field.key + field.value}
                         >
-                          <span className="muted">{field.key}</span>
+                          <span className="muted">
+                            {settingLabel(field.key)}
+                          </span>
                           <input
                             defaultValue={field.value}
                             disabled={busy}
@@ -817,10 +769,6 @@ function Editor({
                   </div>
                 </>
               )}
-              <p className="muted">
-                Apply a field with Enter. Intervals include the start and
-                exclude the end.
-              </p>
             </>
           }
         </section>
@@ -920,10 +868,16 @@ function Editor({
             execute stale saved configuration.
           </p>
         ) : (
-          <div className="row">
+          <div className="row execute-actions">
             {workflow.actions.map((item) => (
               <Submit
                 key={item}
+                inline
+                label={
+                  family === "pipeline" && item === "run"
+                    ? "Run pipeline"
+                    : undefined
+                }
                 request={requestFor(item)}
                 navigate={navigate}
               />
