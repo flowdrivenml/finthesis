@@ -384,6 +384,8 @@ function Detail({
   const blocked = busy || !!item.active?.length;
   const [sortBy, setSortBy] = useState<"name" | "version" | "size" | "management">("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [managementFilter, setManagementFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
   function formatSize(bytes?: number | null) {
     if (bytes == null || bytes <= 0) return "—";
@@ -393,9 +395,26 @@ function Detail({
     return (bytes / (1024 * 1024 * 1024)).toFixed(1) + " GiB";
   }
 
-  const filtered = data?.packages.filter((p) =>
-    p.name.toLowerCase().includes(query.trim().toLowerCase()),
-  ) || [];
+  const categories = Array.from(new Set(data?.packages.map((p) => p.category || "Other"))).sort();
+  const userCount = data?.packages.filter((p) => p.direct).length ?? 0;
+  const totalDiskUsage = data?.packages.reduce((acc, p) => acc + (p.size ?? 0), 0) ?? 0;
+  const largestPackages = [...(data?.packages || [])].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, 3);
+  const categorySizes = categories.map((cat) => {
+    const pkgs = data?.packages.filter((p) => (p.category || "Other") === cat) || [];
+    const size = pkgs.reduce((acc, p) => acc + (p.size ?? 0), 0);
+    return { category: cat, count: pkgs.length, size };
+  });
+
+  const filtered = data?.packages.filter((p) => {
+    const matchesQuery = p.name.toLowerCase().includes(query.trim().toLowerCase());
+    if (!matchesQuery) return false;
+    if (managementFilter === "user" && !p.direct) return false;
+    if (managementFilter === "dependency" && p.direct) return false;
+    if (managementFilter === "protected" && item.id !== standard) return false;
+    if (managementFilter === "updates" && !updates.data?.some((u) => u.name === p.name)) return false;
+    if (categoryFilter !== "all" && (p.category || "Other") !== categoryFilter) return false;
+    return true;
+  }) || [];
 
   const rows = [...filtered].sort((a, b) => {
     let cmp = 0;

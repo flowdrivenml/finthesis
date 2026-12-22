@@ -30,10 +30,35 @@ class EnvironmentSummary(BaseModel):
     active: list[str] = Field(default_factory=list[str])
 
 
+CATEGORIES = {
+    "FinThesis infrastructure": {"finthesis"},
+    "Data processing": {"polars", "pandas", "pyarrow", "duckdb", "narwhals"},
+    "Numerical computing": {"numpy", "scipy", "numba"},
+    "Statistics": {"statsmodels", "arch", "pingouin"},
+    "Machine learning": {"scikit-learn", "xgboost", "lightgbm", "catboost", "joblib"},
+    "Deep learning": {"torch", "tensorflow", "jax", "keras"},
+    "Optimization": {"optuna", "hyperopt", "optuna-integration", "optuna-dashboard"},
+    "Visualization": {"matplotlib", "plotly", "altair", "seaborn"},
+    "Storage and databases": {"sqlalchemy", "alembic", "redis"},
+    "Networking": {"httpx", "requests", "aiohttp", "urllib3"},
+    "Notebook infrastructure": {"jupyter", "jupyterlab", "ipykernel", "marimo", "nbformat", "nbconvert", "notebook"},
+    "Development tools": {"ruff", "pytest", "black", "pyright", "mypy"},
+}
+
+
+def _categorize(name: str) -> str:
+    norm = normalize(name)
+    for cat, pkgs in CATEGORIES.items():
+        if norm in pkgs or any(p == norm or p in norm for p in pkgs):
+            return cat
+    return "Other"
+
+
 class Package(BaseModel):
     name: str
     version: str
     size: int | None = Field(default=None, description="Installed size in bytes")
+    category: str = "Other"
     dependencies: list[str]
     direct: bool
 
@@ -160,6 +185,7 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
                     name=dist.name,
                     version=dist.version,
                     size=pkg_size,
+                    category=_categorize(dist.name),
                     dependencies=requirements,
                     direct=normalize(dist.name) in direct,
                 )

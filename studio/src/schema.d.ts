@@ -3217,6 +3217,8 @@ export interface components {
             version: string;
             /** Size */
             size?: number | null;
+            /** Category */
+            category?: string;
             /** Dependencies */
             dependencies: string[];
             /** Direct */
