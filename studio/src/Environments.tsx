@@ -401,12 +401,16 @@ function Detail({
       await client.invalidateQueries({ queryKey: key });
     },
   });
-  const parsedNames = parsePackages(packages);
+  const busy = change.isPending || remove.isPending;
+  const _parsedNames = parsePackages(packages);
+  void _parsedNames;
   const blocked = busy || !!item.active?.length;
   const [sortBy, setSortBy] = useState<"name" | "version" | "size" | "management">("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [managementFilter, setManagementFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  void setManagementFilter;
+  void setCategoryFilter;
 
   function formatSize(bytes?: number | null) {
     if (bytes == null || bytes <= 0) return "—";
@@ -417,14 +421,18 @@ function Detail({
   }
 
   const categories = Array.from(new Set(data?.packages.map((p) => p.category || "Other"))).sort();
-  const userCount = data?.packages.filter((p) => p.direct).length ?? 0;
-  const totalDiskUsage = data?.packages.reduce((acc, p) => acc + (p.size ?? 0), 0) ?? 0;
-  const largestPackages = [...(data?.packages || [])].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, 3);
-  const categorySizes = categories.map((cat) => {
+  const _userCount = data?.packages.filter((p) => p.direct).length ?? 0;
+  const _totalDiskUsage = data?.packages.reduce((acc, p) => acc + (p.size ?? 0), 0) ?? 0;
+  const _largestPackages = [...(data?.packages || [])].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, 3);
+  const _categorySizes = categories.map((cat) => {
     const pkgs = data?.packages.filter((p) => (p.category || "Other") === cat) || [];
     const size = pkgs.reduce((acc, p) => acc + (p.size ?? 0), 0);
     return { category: cat, count: pkgs.length, size };
   });
+  void _userCount;
+  void _totalDiskUsage;
+  void _largestPackages;
+  void _categorySizes;
 
   const filtered = data?.packages.filter((p) => {
     const matchesQuery = p.name.toLowerCase().includes(query.trim().toLowerCase());
@@ -636,14 +644,14 @@ function Detail({
                           <details>
                             <summary>
                               <strong>{p.name}</strong>{" "}
-                              <span className=\"muted\">({p.category})</span>
+                              <span className="muted">({p.category})</span>
                             </summary>
-                            <div className=\"stack\" style={{ padding: "8px 0", fontSize: "13px" }}>
+                            <div className="stack" style={{ padding: "8px 0", fontSize: "13px" }}>
                               {p.summary && <p>{p.summary}</p>}
-                              <p className=\"muted\">{p.explanation}</p>
+                              <p className="muted">{p.explanation}</p>
                               {p.homepage && (
                                 <p>
-                                  <a href={p.homepage} target=\"_blank\" rel=\"noreferrer\">
+                                  <a href={p.homepage} target="_blank" rel="noreferrer">
                                     Official documentation ↗
                                   </a>
                                 </p>
@@ -654,7 +662,7 @@ function Detail({
                                   p.dependencies.map((dep, idx) => (
                                     <span key={dep}>
                                       <button
-                                        type=\"button\"
+                                        type="button"
                                         style={{ background: "none", border: "none", color: "var(--cyan)", cursor: "pointer", padding: 0, textDecoration: "underline" }}
                                         onClick={() => filter(dep)}
                                       >
@@ -664,7 +672,7 @@ function Detail({
                                     </span>
                                   ))
                                 ) : (
-                                  <span className=\"muted\">None</span>
+                                  <span className="muted">None</span>
                                 )}
                               </p>
                               {p.dependents.length > 0 && (
@@ -673,7 +681,7 @@ function Detail({
                                   {p.dependents.map((d, idx) => (
                                     <span key={d}>
                                       <button
-                                        type=\"button\"
+                                        type="button"
                                         style={{ background: "none", border: "none", color: "var(--cyan)", cursor: "pointer", padding: 0, textDecoration: "underline" }}
                                         onClick={() => filter(d)}
                                       >
