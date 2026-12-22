@@ -3,6 +3,16 @@ import { Bindings } from "./WorkflowBindings";
 import { Composer, type Form } from "./WorkflowComposer";
 import { Picker } from "./WorkflowPicker";
 import { humanizeEnum, settingLabel } from "./settingsPresentation";
+import {
+  activePreset,
+  describeDuration,
+  formatPeriodDate,
+  fromDatetimeLocal,
+  parsePeriodInput,
+  presetRange,
+  startOfUtcDay,
+  toDatetimeLocal,
+} from "./period";
 import { Library, Archived } from "./WorkflowLibrary";
 import Imports from "./Imports";
 import { useEffect, useRef, useState } from "react";
@@ -1027,91 +1037,143 @@ function PeriodEditor({
 }) {
   const start = fields.find((f) => f.key === "interval.start")?.value ?? "";
   const end = fields.find((f) => f.key === "interval.end")?.value ?? "";
+  const [error, setError] = useState<string | null>(null);
+  const now = new Date();
+  const active = activePreset(start, end, now);
+  const duration = describeDuration(start, end);
   const apply = (nextStart: string, nextEnd: string) => {
+    if (nextEnd <= nextStart) {
+      setError("End must be after start. End is exclusive.");
+      return;
+    }
+    setError(null);
     update.mutate({
       changes: { "interval.start": nextStart, "interval.end": nextEnd },
     });
   };
-  const preset = (days: number | "ytd") => {
-    const now = new Date();
-    const endDate = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-    );
-    const startDate =
-      days === "ytd"
-        ? new Date(Date.UTC(now.getUTCFullYear(), 0, 1))
-        : new Date(endDate.getTime() - days * 86_400_000);
-    apply(
-      startDate.toISOString().replace(/\.\d{3}Z$/, "Z"),
-      endDate.toISOString().replace(/\.\d{3}Z$/, "Z"),
-    );
+  const commit = (which: "start" | "end", raw: string) => {
+    const parsed = parsePeriodInput(raw);
+    if (!parsed) {
+      setError(
+        `Enter a valid UTC date for ${which}, for example 2026-10-27T00:00.`,
+      );
+      return;
+    }
+    apply(which === "start" ? parsed : start, which === "end" ? parsed : end);
   };
-  const duration = (() => {
-    const a = Date.parse(start);
-    const b = Date.parse(end);
-    if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return null;
-    const days = Math.round((b - a) / 86_400_000);
-    return days === 1 ? "1 day" : `${days} days`;
-  })();
+  const individual = fields.filter((f) =>
+    /^requests\.\d+\.(start|end)$/.test(f.key),
+  );
+  const overrides = individual.filter(
+    (f) => f.value !== (f.key.endsWith(".start") ? start : end),
+  );
+  const applyToAll = () => {
+    const changes: Record<string, string> = {};
+    for (const field of individual) {
+      changes[field.key] = field.key.endsWith(".start") ? start : end;
+    }
+    if (Object.keys(changes).length) update.mutate({ changes });
+  };
+  const future =
+    end && Date.parse(end) > Date.parse(startOfUtcDay(now).toISOString());
   return (
-    <section className="stack">
-      <h3>Historical period (UTC)</h3>
-      <div className="row period-presets">
-        {(
-          [
-            ["Previous 7 days", 7],
-            ["Previous 30 days", 30],
-            ["Previous 90 days", 90],
-            ["Previous 365 days", 365],
-            ["Year to date", "ytd"],
-          ] as const
-        ).map(([label, value]) => (
-          <button key={label} disabled={busy} onClick={() => preset(value)}>
-            {label}
-          </button>
-        ))}
+    <section className="stack period-editor">
+      <div className="between">
+        <h3>Historical period</h3>
+        <span className="muted">UTC · start inclusive, end exclusive</span>
       </div>
       <div className="row period-dates">
         <label>
-          Start (UTC, inclusive)
+          Start
           <input
-            type="text"
+            type="datetime-local"
+            step={1}
             aria-label="Period start"
-            defaultValue={start}
+            defaultValue={toDatetimeLocal(start)}
             disabled={busy}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
             }}
             onBlur={(event) => {
-              if (event.target.value !== start) {
-                update.mutate({
-                  changes: { "interval.start": event.target.value },
-                });
-              }
+              if (
+                event.target.value &&
+                fromDatetimeLocal(event.target.value) !== start
+              )
+                commit("start", event.target.value);
             }}
           />
         </label>
         <label>
-          End (UTC, exclusive)
+          End (exclusive)
           <input
-            type="text"
+            type="datetime-local"
+            step={1}
             aria-label="Period end"
-            defaultValue={end}
+            defaultValue={toDatetimeLocal(end)}
             disabled={busy}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
             }}
             onBlur={(event) => {
-              if (event.target.value !== end) {
-                update.mutate({
-                  changes: { "interval.end": event.target.value },
-                });
-              }
+              if (
+                event.target.value &&
+                fromDatetimeLocal(event.target.value) !== end
+              )
+                commit("end", event.target.value);
             }}
           />
         </label>
-        {duration && <span className="muted">{duration}</span>}
+        <span className="muted period-duration" aria-live="polite">
+          {duration
+            ? `${duration} · ${formatPeriodDate(start)} → ${formatPeriodDate(end)}`
+            : "Invalid interval"}
+        </span>
       </div>
+      <div
+        className="row period-presets"
+        role="group"
+        aria-label="Period presets"
+      >
+        {(["7D", "30D", "90D", "1Y", "YTD"] as const).map((preset) => (
+          <button
+            key={preset}
+            aria-pressed={active === preset}
+            className={active === preset ? "primary" : undefined}
+            disabled={busy}
+            onClick={() => {
+              const range = presetRange(preset, new Date());
+              apply(range.start, range.end);
+            }}
+          >
+            {preset}
+          </button>
+        ))}
+        <button
+          aria-pressed={active === "Custom"}
+          className={active === "Custom" ? "primary" : undefined}
+          disabled
+        >
+          Custom
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {future && !error && (
+        <p className="muted">
+          End is after the current UTC day; incomplete current-day data may be
+          unavailable.
+        </p>
+      )}
+      {overrides.length > 0 && (
+        <div className="row">
+          <span className="muted">
+            {overrides.length} individual request interval
+            {overrides.length === 1 ? "" : "s"} differ from the shared range.
+          </span>
+          <button disabled={busy} onClick={applyToAll}>
+            Apply shared range to all
+          </button>
+        </div>
+      )}
     </section>
   );
 }
@@ -1351,11 +1413,6 @@ function Editor({
               {appendError && <p role="alert">{appendError}</p>}
               {form.data && (
                 <>
-                  <PeriodEditor
-                    fields={form.data.fields}
-                    busy={busy}
-                    update={update}
-                  />
                   <RequestTable
                     fields={form.data.fields}
                     busy={busy}
@@ -1366,6 +1423,11 @@ function Editor({
                       if (undoText) change(undoText);
                       setUndoText(null);
                     }}
+                  />
+                  <PeriodEditor
+                    fields={form.data.fields}
+                    busy={busy}
+                    update={update}
                   />
                   {pickerOpen && (
                     <Picker
