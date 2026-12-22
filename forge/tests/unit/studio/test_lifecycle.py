@@ -104,6 +104,7 @@ def test_status_running_and_stop(
             assert report["pid"] == proc.pid
             assert report["port"] == 49999
             assert report["blocking_locks"] == [str(folder / "owner")]
+        monkeypatch.setattr(lifecycle, "answering", lambda port: False)
         result = lifecycle.stop_studio(tmp_path, False, timeout=5)
         assert result["stopped"] is True
         assert proc.wait(timeout=5) == -signal.SIGTERM
