@@ -116,7 +116,9 @@ def notebook_env(context: ApplicationContext) -> dict[str, str]:
 
 
 def _package_info(dist_name: str, import_name: str) -> PackageInfo:
-    installed = importlib.util.find_spec(import_name) is not None
+    installed = False
+    with suppress(ModuleNotFoundError, ValueError):
+        installed = importlib.util.find_spec(import_name) is not None
     version: str | None = None
     if installed:
         with suppress(importlib.metadata.PackageNotFoundError):

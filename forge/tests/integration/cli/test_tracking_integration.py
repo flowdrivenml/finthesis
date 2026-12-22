@@ -29,6 +29,10 @@ def test_tracking_status_and_path_validation(tmp_path: Path) -> None:
     names = {pkg.name: pkg for pkg in status.packages}
     assert {"mlflow", "optuna", "optuna-integration", "optuna-dashboard"} <= set(names)
 
+    # Ensure _package_info handles dotted names whose parent module is absent.
+    missing = tracking._package_info("nonexistent-pkg", "definitely_missing_pkg.submod")
+    assert not missing.installed and missing.version is None
+
     # Reject paths outside the workspace
     outside = tmp_path / "evil.db"
     outside.touch()
