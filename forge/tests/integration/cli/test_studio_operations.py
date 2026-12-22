@@ -5,7 +5,7 @@ import tomllib
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -15,8 +15,10 @@ pytest.importorskip("fastapi")
 from fastapi import FastAPI
 
 from forge.application.actions import Values
+from forge.application.controller import Operation
 from forge.application.workflows import Progress
 from forge.historical.archives.config import AcquisitionConfig
+from forge.historical.archives.progress import ProgressEvent, ProgressState
 from forge.orchestration.registry import begin
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import OwnershipConflictError, WorkspaceOwnership
@@ -762,3 +764,43 @@ async def test_form_remove_deletes_only_the_target_request(client: httpx.AsyncCl
     # Out-of-range removal is rejected.
     bad = await client.post("/workflows/form", json={"text": removed, "changes": {}, "remove": [9]})
     assert bad.status_code == 422
+
+
+def test_acquisition_progress_reports_physical_files_not_requests(
+    context: ApplicationContext,
+) -> None:
+    state = ProgressState(total_requests=2)
+    state.apply(ProgressEvent("files_discovered", archives=40))
+    for request in (1, 2):
+        state.apply(ProgressEvent("request_finished", request, request_outcome="successful"))
+    for file in range(40):
+        state.apply(ProgressEvent("queued", file_id=file))
+    for file in range(35):
+        state.apply(ProgressEvent("file_finished", file_id=file, file_outcome="reused"))
+    state.apply(ProgressEvent("file_active", file_id=35, identity="a.zip", activity="Downloading"))
+    snapshot = state.apply(
+        ProgressEvent("file_active", file_id=36, identity="b.zip", activity="Verifying")
+    )
+
+    view = cast(dict[str, Any], operations.progress_view(snapshot, context))["acquisition"]
+    assert view["files"] == {
+        "resolved": 35,
+        "total": 40,
+        "remaining": 5,
+        "downloaded": 0,
+        "reused": 35,
+        "failed": 0,
+        "cancelled": 0,
+    }
+    assert view["requests"]["finished"] == 2 and view["provisional"] is True
+    assert [item["activity"] for item in view["active"]] == ["Downloading", "Verifying"]
+
+
+def test_operation_details_keep_the_newest_events(context: ApplicationContext) -> None:
+    operation = Operation("id", "acquisition download")
+    for index in range(30):
+        operation.record(f"event {index}")
+    info = operations.details(operation, context)
+    assert info["event_total"] == 30
+    assert [event[1] for event in info["events"]][-1] == "event 29"
+    assert len(info["events"]) == 20

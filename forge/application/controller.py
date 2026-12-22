@@ -54,11 +54,14 @@ class Operation:
     run_id: str | None = None
     environment: str | None = None
     events: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
+    recorded: int = 0
+    """Events ever recorded, so a client can sequence the retained window."""
 
     def record(self, phase: str) -> None:
         if self.events and self.events[-1][1] == phase:
             return
         self.events.append((datetime.now(UTC).isoformat(), phase))
+        self.recorded += 1
         del self.events[:-20]
 
     def snapshot(self) -> object:

@@ -20,6 +20,7 @@ type Behavior = {
   confirmStatus?: number;
   saveStatus?: number;
   operationStates?: Record<string, unknown>[];
+  listed?: Record<string, unknown>[];
   engineFrame?: boolean;
 };
 
@@ -283,13 +284,17 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
             run_id: null,
             state: "running",
             active: true,
-            monitored: false,
+            monitored: !!behavior.engineFrame,
             started_at: new Date().toISOString(),
             finished_at: null,
             environment: "production",
           },
         });
       }
+    } else if (reqUrl.pathname === "/api/v1/operations") {
+      await route.fulfill({
+        json: { operations: behavior.listed ?? [] },
+      });
     } else if (reqUrl.pathname === "/api/v1/operations/op-1") {
       opCalls += 1;
       const states = behavior.operationStates ?? [
@@ -300,7 +305,7 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
           run_id: null,
           state: "completed",
           active: false,
-          monitored: false,
+          monitored: !!behavior.engineFrame,
           started_at: new Date().toISOString(),
           finished_at: new Date().toISOString(),
           environment: "production",
@@ -372,7 +377,7 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
           run_id: null,
           state: "cancelled",
           active: false,
-          monitored: false,
+          monitored: !!behavior.engineFrame,
           started_at: new Date().toISOString(),
           finished_at: new Date().toISOString(),
           environment: "production",
@@ -385,6 +390,36 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
   await page.goto(url + "/workflows?family=acquisition&recipe=saved_recipe");
   await page.getByText("Instruments · 1").waitFor();
   return { page, calls, reviewedVersions };
+}
+
+function acquisitionSnapshot() {
+  return {
+    files: {
+      resolved: 35,
+      total: 40,
+      remaining: 5,
+      downloaded: 0,
+      reused: 35,
+      failed: 0,
+      cancelled: 0,
+    },
+    requests: {
+      finished: 2,
+      total: 2,
+      failed: 0,
+      unsupported: 0,
+      archives: 40,
+    },
+    provisional: false,
+    finished: false,
+    active: [
+      { activity: "Downloading", identity: "bybit 2026-12-16_ob200.zip" },
+      { activity: "Verifying local archive", identity: "bybit 2026-12-17.zip" },
+    ],
+    discovering: [],
+    recent: ["reused: bybit 2026-12-10_ob200.zip"],
+    failures: [],
+  };
 }
 
 async function setStartToOneDay(
@@ -542,7 +577,7 @@ test("running operation shows live progress inline", async (t) => {
         finished_at: null,
         environment: "production",
         progress: {
-          acquisition: { requests: { finished: "128" }, total_requests: "200" },
+          acquisition: acquisitionSnapshot(),
         },
       },
       {
@@ -562,7 +597,7 @@ test("running operation shows live progress inline", async (t) => {
   await runAction(page, "Download");
   await page
     .locator(".op-console")
-    .getByText(/Acquisition: 128 \/ 200 requests completed/)
+    .getByText(/Files resolved 35\/40 · total final/)
     .waitFor();
   await page.screenshot({ path: "/tmp/workflow-download-progress.png" });
   await page
@@ -627,7 +662,9 @@ test("cancel requests backend cancellation and shows cancelled state", async (t)
 });
 
 test("refresh restores the active operation monitor without resubmitting", async (t) => {
+  const listed: Record<string, unknown>[] = [];
   const { page, calls } = await setup(t, {
+    listed,
     operationStates: [
       {
         id: "op-1",
@@ -645,6 +682,12 @@ test("refresh restores the active operation monitor without resubmitting", async
   });
   await runAction(page, "Download");
   await page.getByRole("button", { name: /Cancel/ }).waitFor();
+  listed.push({
+    id: "op-1",
+    family: "acquisition",
+    reference: "saved_recipe",
+    active: true,
+  });
   await page.reload();
   await page.getByRole("button", { name: /Cancel/ }).waitFor();
   assert.deepEqual(calls, ["review", "confirm"]);
@@ -767,4 +810,70 @@ test("each execution option submits only its own behavior", async (t) => {
   assert.equal(bodies[0].refresh, undefined);
   assert.equal(bodies[1].refresh, false);
   assert.equal(bodies[1].verify_local, undefined);
+});
+
+function operation(over: Record<string, unknown>) {
+  return {
+    id: "op-1",
+    action: "acquisition download",
+    reference: "saved_recipe",
+    family: "acquisition",
+    run_id: null,
+    state: "running",
+    active: true,
+    monitored: false,
+    started_at: new Date().toISOString(),
+    finished_at: null,
+    environment: "production",
+    ...over,
+  };
+}
+
+test("a reload reattaches by backend identity without resubmitting", async (t) => {
+  const running = operation({
+    progress: { acquisition: acquisitionSnapshot() },
+  });
+  const { page, calls } = await setup(t, {
+    listed: [running],
+    operationStates: [running],
+  });
+  const monitor = page.getByLabel("Acquisition progress");
+  await monitor.getByText(/Files resolved 35\/40/).waitFor();
+  await monitor.getByText(/Verifying local archive/).waitFor();
+  assert.deepEqual(calls, []);
+});
+
+test("another recipe's operation is linked, never attached", async (t) => {
+  const other = operation({ reference: "bybit_start" });
+  const { page } = await setup(t, {
+    listed: [other],
+    operationStates: [other],
+  });
+  await page
+    .getByText(/Another operation is running — .*bybit_start/)
+    .waitFor();
+  assert.equal(await page.locator(".op-console").count(), 0);
+  assert.equal(await page.getByRole("button", { name: /Cancel/ }).count(), 0);
+});
+
+test("clear hides past events and keeps showing new ones", async (t) => {
+  const events = (count: number) =>
+    Array.from({ length: count }, (_, i) => [
+      new Date().toISOString(),
+      "phase " + (i + 1),
+    ]);
+  const first = operation({ events: events(2), event_total: 2 });
+  const later = operation({ events: events(3), event_total: 3 });
+  const states = [first];
+  const { page } = await setup(t, {
+    listed: [first],
+    operationStates: states,
+  });
+  const console_ = page.locator(".op-console");
+  await console_.getByText("phase 2").waitFor();
+  await page.getByRole("button", { name: "Clear" }).click();
+  assert.equal(await console_.getByText("phase 2").count(), 0);
+  states[0] = later;
+  await console_.getByText("phase 3").waitFor();
+  assert.equal(await console_.getByText("phase 1").count(), 0);
 });

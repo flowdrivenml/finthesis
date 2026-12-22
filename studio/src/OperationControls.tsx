@@ -43,6 +43,13 @@ export type Operation = {
   result?: unknown;
   progress?: unknown;
   events?: string[][];
+  /** Total events recorded; `events` is the newest window of them. */
+  event_total?: number;
+  /** Recipe identity of a workflow operation, as recorded by the backend. */
+  family?: string;
+  version?: string;
+  monitorable?: boolean;
+  interval?: string[] | null;
   registrations?: Record<
     string,
     {

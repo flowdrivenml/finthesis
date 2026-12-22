@@ -3,8 +3,10 @@
 import asyncio
 import json
 import re
+import tomllib
 from collections.abc import AsyncIterator
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from time import monotonic
 from typing import Any, Literal, cast
@@ -169,6 +171,58 @@ def compact(value: object, context: ApplicationContext, depth: int = 0) -> objec
     )
 
 
+def acquisition_view(snapshot: ProgressSnapshot, context: ApplicationContext) -> dict[str, object]:
+    """Explicit acquisition counters; physical files and discovery requests stay separate."""
+
+    def text(value: str) -> object:
+        return compact(value, context)
+
+    files, requests = snapshot.files, snapshot.requests
+    total = max(snapshot.known_total, files.queued)
+
+    def activities(items: tuple[tuple[int, str, str], ...]) -> list[dict[str, object]]:
+        return [
+            {"identity": text(identity), "activity": text(activity)}
+            for _, identity, activity in items[:16]
+        ]
+
+    return {
+        "files": {
+            "resolved": files.resolved,
+            "total": total,
+            "remaining": max(0, total - files.resolved),
+            "downloaded": files.completed,
+            "reused": files.reused,
+            "failed": files.failed,
+            "cancelled": files.cancelled,
+        },
+        "requests": {**asdict(requests), "total": snapshot.total_requests},
+        "provisional": snapshot.provisional,
+        "finished": snapshot.finished,
+        "current": text(snapshot.current),
+        "activity": text(snapshot.activity),
+        "active": activities(snapshot.active),
+        "discovering": activities(snapshot.active_requests),
+        "recent": [text(line) for line in snapshot.recent],
+        "failures": [text(line) for line in snapshot.failures],
+    }
+
+
+def progress_view(progress: object, context: ApplicationContext) -> object:
+    if isinstance(progress, ProgressSnapshot):
+        return {"acquisition": acquisition_view(progress, context)}
+    if isinstance(progress, PipelineSnapshot):
+        view = cast(
+            dict[str, object], compact(asdict(replace(progress, acquisition=None)), context)
+        )
+        if progress.acquisition is not None:
+            view["acquisition"] = acquisition_view(progress.acquisition, context)
+        return view
+    if isinstance(progress, CollectionProgress):
+        progress = asdict(progress)
+    return compact(progress, context)
+
+
 def details(op: Operation, context: ApplicationContext, *, summary: bool = False) -> dict[str, Any]:
     info: dict[str, Any] = {
         "id": op.id,
@@ -182,18 +236,32 @@ def details(op: Operation, context: ApplicationContext, *, summary: bool = False
         "environment": op.environment,
     }
     if not summary:
-        progress = op.snapshot()
-        if isinstance(progress, (PipelineSnapshot, ProgressSnapshot, CollectionProgress)):
-            progress = asdict(progress)
         if receipts := registration_summary(document(op.result)):
             info["registrations"] = compact(receipts, context)
         info.update(
             error=compact(op.error, context),
-            progress=compact(progress, context),
-            events=compact(op.events, context),
+            progress=progress_view(op.snapshot(), context),
+            # The whole retained window: list compaction would drop the newest entries.
+            events=[[when, compact(phase, context)] for when, phase in op.events],
+            event_total=op.recorded,
             result=compact(op.result, context),
         )
     return info
+
+
+def recipe_interval(submitted: bytes) -> list[str] | None:
+    """The submitted UTC interval, for acquisition and pipeline recipes."""
+    try:
+        interval: object = tomllib.loads(submitted.decode()).get("interval")
+    except (UnicodeError, ValueError):
+        return None
+    if not isinstance(interval, dict):
+        return None
+    table = cast(dict[str, object], interval)
+    start, end = table.get("start"), table.get("end")
+    if not isinstance(start, datetime) or not isinstance(end, datetime):
+        return None
+    return [start.isoformat(), end.isoformat()]
 
 
 def prepared_source(
@@ -299,6 +367,7 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
         viewer = viewers.get(op.id)
         return {
             **details(op, ctx, summary=summary),
+            **identities.get(op.id, {}),
             "monitored": viewer is not None,
             "monitor_warning": viewer.warning if isinstance(viewer, monitor.Session) else "",
         }
@@ -334,6 +403,8 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
     routes.include_router(administration.router(context, owner))
     _controllers.add(owner)
     reviews: dict[str, Review] = {}
+    # Which recipe revision each operation runs; the browser never decides this.
+    identities: dict[str, dict[str, object]] = {}
 
     def history() -> list[Operation]:
         return ([owner.current] if owner.current and owner.active() else []) + owner.history[::-1]
@@ -498,6 +569,15 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
         assert operation is not None
         operation.reference = request.reference
         entry.operation_id = operation.id
+        retained = {item.id for item in history()}
+        for expired in identities.keys() - retained:
+            del identities[expired]
+        identities[operation.id] = {
+            "family": request.family,
+            "version": current.digest,
+            "monitorable": request.monitorable,
+            "interval": recipe_interval(current.submitted),
+        }
         # The controller schedules execution on the next event loop turn. Keep
         # display preferences outside reviewed inputs, fingerprints and reports.
         if body.monitor or body.browser:

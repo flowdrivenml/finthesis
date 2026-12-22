@@ -529,3 +529,48 @@
 .export-menu summary::-webkit-details-marker { display: none; }
 .export-menu-items { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; gap: 2px; background: var(--panel, #1c1c1c); border: 1px solid var(--border, #444); border-radius: 6px; padding: 6px; min-width: 150px; }
 .export-menu-items button, .export-menu-items a { text-align: left; }
+
+.acq {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.acq-head {
+  color: #e9b949;
+}
+.acq progress {
+  width: min(100%, 520px);
+  height: 6px;
+  accent-color: #e9b949;
+}
+.acq-counts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 2ch;
+}
+.acq-row {
+  display: grid;
+  grid-template-columns: minmax(12ch, 30ch) 1fr;
+  column-gap: 2ch;
+}
+.acq-download {
+  color: #5cc8e0;
+}
+.acq-done {
+  color: #8fce8f;
+}
+.acq-reused {
+  color: #8ca6c8;
+}
+.acq-verify {
+  color: #c3a0e6;
+}
+.acq-retry {
+  color: #e59a55;
+}
+.acq-failed {
+  color: #f08078;
+}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, Copy, Square, Trash2 } from "lucide-react";
 import { api, post } from "./api";
+import { AcquisitionMonitor, acquisitionOf } from "./AcquisitionMonitor";
 import { EngineTui } from "./EngineTui";
 import { parseFrame, type EngineFrame } from "./engineFrame";
 import {
@@ -23,12 +24,46 @@ type Session = {
   error?: string;
   result?: unknown;
   progress?: unknown;
-  events: [string, string][];
-  seen: Set<string>;
-  cleared: boolean;
+  family?: string;
+  version?: string;
+  monitored: boolean;
+  interval?: string[] | null;
+  events: LogEvent[];
+  /** Sequence of the newest event received, and of the newest one cleared. */
+  lastSeq: number;
+  clearedThrough: number;
+  /** When the reported progress last changed, as observed here. */
+  changedAt: number;
 };
 
-type Stage = { name: string; state: string; phase: string; summary: string };
+type LogEvent = { seq: number; when: string; phase: string };
+
+type Stage = {
+  name: string;
+  state: string;
+  phase: string;
+  summary: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+};
+
+const ENGINE_STAGES = ["normalize", "merge", "convert"];
+
+/** A pipeline renders Engine frames only while one of its Engine stages runs. */
+function engineRunning(progress: unknown): boolean {
+  const data = progress as
+    { stages?: unknown; active_stage?: string | null } | undefined;
+  return data?.stages ? ENGINE_STAGES.includes(data.active_stage ?? "") : true;
+}
+
+function seconds(from: string, to: string | null | undefined): string {
+  const total = Math.max(
+    0,
+    Math.round(((to ? Date.parse(to) : Date.now()) - Date.parse(from)) / 1000),
+  );
+  const minutes = Math.floor(total / 60);
+  return minutes ? `${minutes}m ${total % 60}s` : `${total}s`;
+}
 
 function stagesOf(progress: unknown): Stage[] {
   if (!progress || typeof progress !== "object") return [];
@@ -39,21 +74,6 @@ function stagesOf(progress: unknown): Stage[] {
           !!s && typeof s === "object" && typeof (s as Stage).name === "string",
       )
     : [];
-}
-
-function acquisitionCounts(
-  progress: unknown,
-): { done: number; total: number } | null {
-  if (!progress || typeof progress !== "object") return null;
-  const data = progress as {
-    acquisition?: { requests?: { finished: string }; total_requests?: string };
-  };
-  const source = data.acquisition;
-  const done = Number(source?.requests?.finished);
-  const total = Number(source?.total_requests);
-  return Number.isFinite(done) && Number.isFinite(total) && total > 0
-    ? { done, total }
-    : null;
 }
 
 function flatten(
@@ -107,8 +127,12 @@ export function ExecuteConsole({
   const [frameLive, setFrameLive] = useState(false);
   const [engineEligible, setEngineEligible] = useState(false);
   const [frameStatus, setFrameStatus] = useState<
-    "idle" | "waiting" | "ready" | "unsupported" | "error" | "done"
+    "idle" | "waiting" | "ready" | "error" | "done"
   >("idle");
+  const [frameOp, setFrameOp] = useState<string | null>(null);
+  const [disconnected, setDisconnected] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [, setTick] = useState(0);
   const userPickedTab = useRef(false);
   const activeRef = useRef(false);
   const [phase, setPhase] = useState<string | null>(null);
@@ -136,20 +160,24 @@ export function ExecuteConsole({
     window.addEventListener("resize", apply);
     return () => window.removeEventListener("resize", apply);
   }, [tab]);
-  activeRef.current = activeId !== null;
+  activeRef.current = activeId !== null && activeId === frameOp;
 
   const merge = (op: Operation) => {
     setSessions((current) => {
       const existing = current.find((s) => s.id === op.id);
-      const events = [...(existing?.events ?? [])];
-      const seen = new Set(existing?.seen ?? []);
-      for (const event of (op.events ?? []) as [string, string][]) {
-        const key = event.join("|");
-        if (!seen.has(key)) {
-          seen.add(key);
-          events.push(event);
-        }
-      }
+      // A delayed response must not revive an operation already seen finished.
+      if (existing && !existing.active && op.active) return current;
+      const incoming = (op.events ?? []) as [string, string][];
+      const total = op.event_total ?? incoming.length;
+      const first = total - incoming.length;
+      const lastSeq = existing?.lastSeq ?? 0;
+      const fresh = incoming
+        .map(([when, phase], i) => ({ seq: first + i + 1, when, phase }))
+        .filter((event) => event.seq > lastSeq);
+      const unchanged =
+        !!existing &&
+        !fresh.length &&
+        JSON.stringify(existing.progress) === JSON.stringify(op.progress);
       const next: Session = {
         id: op.id,
         action: op.action,
@@ -161,27 +189,48 @@ export function ExecuteConsole({
         error: op.error,
         result: op.result,
         progress: op.progress,
-        events: events.slice(-200),
-        seen,
-        cleared: existing?.cleared ?? false,
+        family: op.family,
+        version: op.version,
+        monitored: op.monitored,
+        interval: op.interval,
+        events: [...(existing?.events ?? []), ...fresh].slice(-200),
+        lastSeq: Math.max(lastSeq, total),
+        clearedThrough: existing?.clearedThrough ?? 0,
+        changedAt: unchanged ? existing.changedAt : Date.now(),
       };
-      const rest = current.filter((s) => s.id !== op.id);
-      return [...rest, next].slice(-10);
+      if (!existing) return [...current, next].slice(-10);
+      return current.map((s) => (s.id === op.id ? next : s));
     });
   };
 
-  // Live updates via SSE, falling back to polling.
+  // Live updates via SSE, falling back to non-overlapping polling.
   useEffect(() => {
     if (!activeId) return;
     let source: EventSource | null = null;
-    let timer: ReturnType<typeof setInterval> | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const poll = () => {
       void api<Operation>("/operations/" + encodeURIComponent(activeId))
         .then((op) => {
-          if (!stopped) merge(op);
+          if (stopped) return;
+          setDisconnected(false);
+          merge(op);
         })
-        .catch(() => undefined);
+        .catch((err: { status?: number }) => {
+          if (stopped) return;
+          if (err.status !== 404) return setDisconnected(true);
+          // Studio no longer tracks it (for example after a restart).
+          setSessions((current) =>
+            current.map((s) =>
+              s.id === activeId
+                ? { ...s, active: false, state: "no longer tracked" }
+                : s,
+            ),
+          );
+        })
+        .finally(() => {
+          if (!stopped) timer = setTimeout(poll, 1200);
+        });
     };
     try {
       source = new EventSource(
@@ -189,35 +238,47 @@ export function ExecuteConsole({
       );
       source.onmessage = (message) => {
         try {
+          setDisconnected(false);
           merge(JSON.parse(message.data) as Operation);
         } catch {
           /* ignore malformed frames */
         }
       };
       source.onerror = () => {
-        if (source) source.close();
+        source?.close();
         source = null;
-        if (!timer) timer = setInterval(poll, 1200);
+        if (!timer) timer = setTimeout(poll, 1200);
       };
     } catch {
-      timer = setInterval(poll, 1200);
+      timer = setTimeout(poll, 1200);
     }
+    const clock = setInterval(() => setTick((n) => n + 1), 1000);
     return () => {
       stopped = true;
       source?.close();
-      if (timer) clearInterval(timer);
+      clearTimeout(timer);
+      clearInterval(clock);
+      setDisconnected(false);
     };
   }, [activeId]);
+
+  // Start frame polling only once an operation can actually draw Engine frames.
+  const activeSession = sessions.find((s) => s.id === activeId);
+  const drawing =
+    !!activeSession?.monitored && engineRunning(activeSession.progress);
+  useEffect(() => {
+    if (activeId && drawing) setFrameOp(activeId);
+  }, [activeId, drawing]);
 
   // Poll the latest native Engine frame. Eligible operations show a waiting
   // state until the first frame; polling stops after completion, after one
   // final fetch, and never overlaps itself.
   useEffect(() => {
-    if (!activeId) return;
+    if (!frameOp) return;
     setFrame(null);
     setFrameStage("");
     setFrameLive(false);
-    setFrameStatus(engineEligible ? "waiting" : "idle");
+    setFrameStatus("waiting");
     let cancelled = false;
     let inFlight = false;
     let lastKey = "";
@@ -232,7 +293,7 @@ export function ExecuteConsole({
           frame: unknown;
           stage: string;
           state: string;
-        }>("/operations/" + encodeURIComponent(activeId) + "/frame" + query);
+        }>("/operations/" + encodeURIComponent(frameOp) + "/frame" + query);
         const parsed = parseFrame(data.frame);
         if (cancelled) return;
         if (!parsed) {
@@ -253,21 +314,10 @@ export function ExecuteConsole({
         if (!userPickedTab.current) setTab("engine");
       } catch (err) {
         if (cancelled) return;
-        const status = (err as { status?: number }).status;
-        if (status === 404) {
-          failures += 1;
-          // No session yet, or the operation is not native-supported.
-          setFrameStatus((current) =>
-            current === "ready"
-              ? current
-              : failures > 6
-                ? "unsupported"
-                : "waiting",
-          );
-        } else {
-          failures += 1;
-          if (failures > 6) setFrameStatus("error");
-        }
+        // 404 only means the Engine has not drawn its first frame yet.
+        if ((err as { status?: number }).status === 404) return;
+        failures += 1;
+        if (failures > 6) setFrameStatus("error");
       } finally {
         inFlight = false;
       }
@@ -296,7 +346,7 @@ export function ExecuteConsole({
       cancelled = true;
       clearInterval(timer);
     };
-  }, [activeId]);
+  }, [frameOp]);
 
   // Measure the terminal content area and report bounded native dimensions.
   useEffect(() => {
@@ -355,22 +405,30 @@ export function ExecuteConsole({
       });
   };
 
-  // Restore an active operation after navigation / refresh without resubmitting.
+  // Restore this recipe's operation from the backend, never from browser storage.
+  const { family, reference, version } = requestFor(actions[0]);
+  const tracked = useQuery({
+    queryKey: ["operations", "console"],
+    queryFn: () => api<{ operations: Operation[] }>("/operations"),
+    refetchInterval: 3000,
+  });
+  const listed = tracked.data?.operations ?? [];
+  const mine = listed.find(
+    (op) => op.family === family && op.reference === reference,
+  );
+  const elsewhere = listed.find(
+    (op) => op.active && !(op.family === family && op.reference === reference),
+  );
   useEffect(() => {
-    const stored = sessionStorage
-      .getItem("finthesis:console")
-      ?.split("|")
-      .find((entry) => entry.startsWith(requestFor(actions[0])?.family + ":"));
-    if (!stored) return;
-    const id = stored.split(":").at(-1);
-    if (!id) return;
-    void api<Operation>("/operations/" + encodeURIComponent(id))
+    if (!mine || sessions.some((s) => s.id === mine.id)) return;
+    void api<Operation>("/operations/" + encodeURIComponent(mine.id))
       .then((op) => {
         merge(op);
         setSelectedId(op.id);
+        setEngineEligible(!!op.monitorable);
       })
       .catch(() => undefined);
-  }, []);
+  }, [mine?.id]);
 
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   async function run(action: string) {
@@ -393,16 +451,11 @@ export function ExecuteConsole({
       setEngineEligible(review.monitorable);
       query.setQueryData(["operation", op.id], op);
       void query.invalidateQueries({ queryKey: ["operations"] });
-      sessionStorage.setItem(
-        "finthesis:console",
-        requestFor(action).family +
-          ":" +
-          requestFor(action).reference +
-          ":" +
-          action +
-          ":" +
-          op.id,
-      );
+      // A new operation starts with a fresh view and automatic tab selection.
+      userPickedTab.current = false;
+      setFrame(null);
+      setFrameOp(null);
+      setFrameStatus("idle");
       merge(op);
       setSelectedId(op.id);
       setTab("output");
@@ -418,14 +471,34 @@ export function ExecuteConsole({
 
   const selected = sessions.find((s) => s.id === selectedId) ?? sessions.at(-1);
   const stages = selected ? stagesOf(selected.progress) : [];
-  const counts = selected ? acquisitionCounts(selected.progress) : null;
+  const acquisition = selected ? acquisitionOf(selected.progress) : null;
   const errors = selected ? errorCount(selected) : 0;
-  const visibleEvents = selected && !selected.cleared ? selected.events : [];
+  const visibleEvents = selected
+    ? selected.events.filter((event) => event.seq > selected.clearedThrough)
+    : [];
 
   useEffect(() => {
     if (autoScroll && bodyRef.current)
       bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [visibleEvents.length, tab, autoScroll, selected?.id]);
+  }, [selected?.lastSeq, selected?.changedAt, tab, autoScroll, selected?.id]);
+
+  const report = (session: Session) =>
+    [
+      `Operation ${session.id}`,
+      `${session.action} · ${session.reference} · ${session.state}`,
+      `Started ${session.started_at} · elapsed ${seconds(session.started_at, session.finished_at)}`,
+      ...stagesOf(session.progress).map(
+        (stage) => `Stage ${stage.name}: ${stage.state} ${stage.summary}`,
+      ),
+      ...(acquisition
+        ? [
+            `Files ${acquisition.files.resolved}/${acquisition.files.total} · downloaded ${acquisition.files.downloaded} · reused ${acquisition.files.reused} · failed ${acquisition.files.failed}`,
+            ...acquisition.failures,
+          ]
+        : []),
+      ...visibleEvents.map((event) => `${event.when}  ${event.phase}`),
+      ...(session.error ? [`Error: ${session.error}`] : []),
+    ].join("\n");
 
   const cancel = async () => {
     if (!activeId) return;
@@ -442,7 +515,9 @@ export function ExecuteConsole({
         {actions.map((item) => (
           <button
             key={item}
-            className={item === "run" || item === "download" ? "primary" : undefined}
+            className={
+              item === "run" || item === "download" ? "primary" : undefined
+            }
             disabled={disabled || phase !== null || !!activeId}
             onClick={() => void run(item)}
           >
@@ -459,6 +534,30 @@ export function ExecuteConsole({
       {error && (
         <p className="op-warning" role="alert">
           {error}
+        </p>
+      )}
+      {elsewhere && (
+        <p className="muted">
+          Another operation is running — {title(elsewhere.action)} ·{" "}
+          {elsewhere.reference}.{" "}
+          {elsewhere.family && (
+            <a
+              href={`/workflows?family=${elsewhere.family}&recipe=${encodeURIComponent(elsewhere.reference)}`}
+            >
+              Open it
+            </a>
+          )}
+        </p>
+      )}
+      {selected?.active && selected.version && selected.version !== version && (
+        <p className="op-warning">
+          This operation is running a previously saved revision of the recipe.
+        </p>
+      )}
+      {disconnected && (
+        <p className="op-warning" role="status">
+          Connection to Studio interrupted. Retrying; the operation state is
+          unknown until it returns.
         </p>
       )}
       {selected && (
@@ -519,40 +618,37 @@ export function ExecuteConsole({
                     <Square /> Cancel
                   </button>
                 ))}
-              <label className="row">
-                <input
-                  type="checkbox"
-                  checked={autoScroll}
-                  onChange={(e) => setAutoScroll(e.target.checked)}
-                />
-                Auto-scroll
-              </label>
+              {!autoScroll && (
+                <button
+                  onClick={() => {
+                    setAutoScroll(true);
+                    if (bodyRef.current)
+                      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+                  }}
+                >
+                  Jump to latest
+                </button>
+              )}
               <button
                 onClick={() => {
-                  if (bodyRef.current)
-                    bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+                  void (
+                    navigator.clipboard?.writeText(report(selected)) ??
+                    Promise.reject(new Error("unavailable"))
+                  )
+                    .then(() => setCopied("Copied"))
+                    .catch(() => setCopied("Copy failed"))
+                    .finally(() => setTimeout(() => setCopied(null), 2000));
                 }}
               >
-                Jump to latest
-              </button>
-              <button
-                onClick={() => {
-                  void navigator.clipboard?.writeText(
-                    visibleEvents
-                      .map(
-                        ([when, phase]) => `${stamp(when).slice(11)}  ${phase}`,
-                      )
-                      .join("\n"),
-                  );
-                }}
-              >
-                <Copy /> Copy
+                <Copy /> {copied ?? "Copy"}
               </button>
               <button
                 onClick={() =>
                   setSessions((current) =>
                     current.map((s) =>
-                      s.id === selected.id ? { ...s, cleared: true } : s,
+                      s.id === selected.id
+                        ? { ...s, clearedThrough: s.lastSeq }
+                        : s,
                     ),
                   )
                 }
@@ -576,17 +672,23 @@ export function ExecuteConsole({
                 ref={bodyRef}
                 className="op-terminal"
                 style={{ height: expanded ? "calc(100vh - 180px)" : height }}
+                onScroll={(event) => {
+                  const el = event.currentTarget;
+                  setAutoScroll(
+                    el.scrollHeight - el.scrollTop - el.clientHeight < 24,
+                  );
+                }}
                 tabIndex={0}
               >
                 {tab === "engine" && !frame && (
                   <p className="op-term-line">
                     <span className="op-term-time">—</span>
                     <span>
-                      {frameStatus === "unsupported"
-                        ? "This operation does not produce a native Engine display."
-                        : frameStatus === "error"
-                          ? "Native Engine monitoring failed. General output remains available."
-                          : "Waiting for the first native Engine frame…"}
+                      {frameStatus === "error"
+                        ? "Native Engine monitoring failed. General output remains available."
+                        : frameOp
+                          ? "Waiting for the first native Engine frame…"
+                          : "Waiting for an Engine stage to start…"}
                     </span>
                   </p>
                 )}
@@ -626,7 +728,11 @@ export function ExecuteConsole({
                     </p>
                     {stages.map((stage) => (
                       <p key={stage.name} className="op-term-line">
-                        <span className="op-term-time">—</span>
+                        <span className="op-term-time">
+                          {stage.started_at
+                            ? seconds(stage.started_at, stage.finished_at)
+                            : "—"}
+                        </span>
                         <span>
                           {title(stage.name)}: {stage.state}
                           {stage.phase
@@ -636,21 +742,19 @@ export function ExecuteConsole({
                         </span>
                       </p>
                     ))}
-                    {counts && (
-                      <p className="op-term-line">
-                        <span className="op-term-time">—</span>
-                        <span>
-                          Acquisition: {counts.done} / {counts.total} requests
-                          completed
-                        </span>
-                      </p>
+                    {acquisition && (
+                      <AcquisitionMonitor
+                        data={acquisition}
+                        download={!selected.action.endsWith(" map")}
+                        interval={selected.interval}
+                      />
                     )}
-                    {visibleEvents.map(([when, phase], i) => (
-                      <p key={i} className="op-term-line">
+                    {visibleEvents.map((event) => (
+                      <p key={event.seq} className="op-term-line">
                         <span className="op-term-time">
-                          {stamp(when).slice(11)}
+                          {stamp(event.when).slice(11)}
                         </span>
-                        <span>{phase}</span>
+                        <span>{event.phase}</span>
                       </p>
                     ))}
                     {selected.error && (
@@ -660,7 +764,12 @@ export function ExecuteConsole({
                       </p>
                     )}
                     {selected.active && (
-                      <p className="op-term-line muted">Running…</p>
+                      <p className="op-term-line muted">
+                        Running · elapsed {seconds(selected.started_at, null)} ·
+                        last progress update{" "}
+                        {Math.round((Date.now() - selected.changedAt) / 1000)}s
+                        ago
+                      </p>
                     )}
                   </>
                 )}
