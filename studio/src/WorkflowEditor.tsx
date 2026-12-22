@@ -1233,7 +1233,7 @@ function Editor({
   source,
   navigate,
   append,
-  archiveSignal = 0,
+  actionSignal = null,
 }: {
   workspace: Workspace;
   inventory: Family[];
@@ -1242,7 +1242,7 @@ function Editor({
   recipe: string;
   source: Source;
   append?: AppendRequest | AppendRequest[] | null;
-  archiveSignal?: number;
+  actionSignal?: { kind: string; n: number } | null;
 } & Nav) {
   const family = workflow.family;
   const key = scope + "/" + family + "/" + recipe;
@@ -1610,8 +1610,7 @@ function Editor({
           request={request}
           workspace={workspace}
           saved={{ family, name: recipe, version: source.version }}
-          text={source.text}
-          archiveSignal={archiveSignal}
+          actionSignal={actionSignal}
         />
       )}
       <section className="stack panel pad">
@@ -1826,7 +1825,9 @@ export function Workflows(props: Workspace) {
   const recipe = instrument
     ? ""
     : (url.get("recipe") ?? workflow?.recipes[0] ?? "");
-  const [archiveSignal, setArchiveSignal] = useState(0);
+  const [actionSignal, setActionSignal] = useState<{ kind: string; n: number } | null>(null);
+  const fireAction = (kind: string) =>
+    setActionSignal((prev) => ({ kind, n: (prev?.n ?? 0) + 1 }));
   const scope = context.environment + "/" + context.registry;
   const dataType = url.get("data_type");
   const selection = instrument
@@ -2003,8 +2004,20 @@ export function Workflows(props: Workspace) {
                 </button>
               )}
             </div>
-            <div className="row">
-              <Archived key={family} family={family} workspace={props} />
+            <div className="row recipe-toolbar-actions">
+              <button
+                disabled={!recipe || headerDirty}
+                title={
+                  !recipe
+                    ? "Select a saved recipe first"
+                    : headerDirty
+                      ? "Save or discard unsaved changes first"
+                      : "Duplicate the selected recipe"
+                }
+                onClick={() => fireAction("duplicate")}
+              >
+                Duplicate
+              </button>
               <button
                 disabled={!recipe || headerDirty}
                 title={
@@ -2014,10 +2027,31 @@ export function Workflows(props: Workspace) {
                       ? "Save or discard unsaved changes first"
                       : "Archive the selected recipe"
                 }
-                onClick={() => setArchiveSignal((n) => n + 1)}
+                onClick={() => fireAction("archive")}
               >
-                Archive current
+                Archive
               </button>
+              <Archived key={family} family={family} workspace={props} />
+              {recipe && (
+                <details className="export-menu">
+                  <summary>Export</summary>
+                  <div className="export-menu-items">
+                    <button onClick={() => fireAction("python")}>
+                      View Python
+                    </button>
+                    <a
+                      className="op-link"
+                      href={
+                        "data:text/plain;charset=utf-8," +
+                        encodeURIComponent(file.data?.text ?? "")
+                      }
+                      download={recipe + ".toml"}
+                    >
+                      Export TOML
+                    </a>
+                  </div>
+                </details>
+              )}
               <button
                 onClick={() => {
                   inventory.refetch();
@@ -2038,7 +2072,7 @@ export function Workflows(props: Workspace) {
           )}
           {source ? (
             <Editor
-              archiveSignal={archiveSignal}
+              actionSignal={actionSignal}
               workspace={props}
               inventory={inventory.data ?? []}
               workflow={workflow}

@@ -2,10 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArchiveRestore,
-  CodeXml,
   Copy,
-  Download,
-  Files,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import { ErrorNotice, title, type Request } from "./OperationControls";
@@ -257,14 +254,12 @@ export function Library({
   workspace,
   saved,
   request,
-  text,
-  archiveSignal = 0,
+  actionSignal = null,
 }: {
   workspace: Workspace;
   saved: Saved;
   request: Request;
-  text: string;
-  archiveSignal?: number;
+  actionSignal?: { kind: string; n: number } | null;
 }) {
   const reopen = useReopen(saved.family, workspace);
   const [destination, setName] = useState("");
@@ -290,51 +285,18 @@ export function Library({
     },
   });
   const review = revise.data;
-  const [archiveRequested, setArchiveRequested] = useState(0);
+  const [handledSignal, setHandledSignal] = useState(0);
   useEffect(() => {
-    if (archiveSignal > archiveRequested) {
-      setArchiveRequested(archiveSignal);
-      show("archive");
+    if (actionSignal && actionSignal.n > handledSignal) {
+      setHandledSignal(actionSignal.n);
+      show(actionSignal.kind);
       revise.reset();
-      revise.mutate("review");
+      if (actionSignal.kind === "python") python.mutate();
+      if (actionSignal.kind === "archive") revise.mutate("review");
     }
-  }, [archiveSignal]); // eslint-disable-line react-hooks/exhaustive-deps
-  function toggle(view: string) {
-    const next = mode === view ? "" : view;
-    show(next);
-    revise.reset();
-    if (next === "python") python.mutate();
-    if (next === "archive") revise.mutate("review");
-  }
+  }, [actionSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="secondary-actions">
-      <details>
-        <summary>More actions</summary>
-        <div className="row">
-          <button
-            aria-expanded={mode === "python"}
-            onClick={() => toggle("python")}
-          >
-            <CodeXml />
-            View Python
-          </button>
-          <a
-            className="op-link row"
-            href={"data:text/plain;charset=utf-8," + encodeURIComponent(text)}
-            download={saved.name + ".toml"}
-          >
-            <Download />
-            Export recipe
-          </a>
-          <button
-            aria-expanded={mode === "duplicate"}
-            onClick={() => toggle("duplicate")}
-          >
-            <Files />
-            Duplicate
-          </button>
-        </div>
-      </details>
       {mode === "python" && python.data && (
         <Python
           preview={python.data}
