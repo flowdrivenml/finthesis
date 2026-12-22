@@ -1039,6 +1039,7 @@ source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "httpx" },
+    { name = "packaging" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "rich" },
@@ -1064,6 +1065,16 @@ lab = [
     { name = "python-lsp-server" },
     { name = "ruff" },
     { name = "scipy" },
+]
+research-runtime = [
+    { name = "ipykernel" },
+    { name = "jupyterlab" },
+    { name = "jupyterlab-code-formatter" },
+    { name = "jupyterlab-lsp" },
+    { name = "marimo", extra = ["lsp"] },
+    { name = "python-lsp-ruff" },
+    { name = "python-lsp-server" },
+    { name = "ruff" },
 ]
 studio = [
     { name = "altair" },
@@ -1123,30 +1134,39 @@ requires-dist = [
     { name = "finthesis", extras = ["tracking"], marker = "extra == 'studio'" },
     { name = "httpx" },
     { name = "ipykernel", marker = "extra == 'lab'", specifier = ">=7.4.0" },
+    { name = "ipykernel", marker = "extra == 'research-runtime'", specifier = ">=7.4.0" },
     { name = "jupyterlab", marker = "extra == 'lab'", specifier = ">=4,<5" },
+    { name = "jupyterlab", marker = "extra == 'research-runtime'", specifier = ">=4,<5" },
     { name = "jupyterlab-code-formatter", marker = "extra == 'lab'", specifier = ">=3,<4" },
+    { name = "jupyterlab-code-formatter", marker = "extra == 'research-runtime'", specifier = ">=3,<4" },
     { name = "jupyterlab-lsp", marker = "extra == 'lab'", specifier = ">=5,<6" },
+    { name = "jupyterlab-lsp", marker = "extra == 'research-runtime'", specifier = ">=5,<6" },
     { name = "marimo", extras = ["lsp"], marker = "extra == 'lab'", specifier = ">=0.26.1,<0.27" },
+    { name = "marimo", extras = ["lsp"], marker = "extra == 'research-runtime'", specifier = ">=0.26.1,<0.27" },
     { name = "matplotlib", marker = "extra == 'lab'" },
     { name = "mlflow", marker = "extra == 'tracking'", specifier = ">=3,<4" },
     { name = "numpy", marker = "extra == 'lab'" },
     { name = "optuna", marker = "extra == 'lab'", specifier = ">=4.9,<5" },
     { name = "optuna-dashboard", marker = "extra == 'tracking'", specifier = ">=0.21,<1" },
     { name = "optuna-integration", extras = ["mlflow"], marker = "extra == 'tracking'", specifier = ">=4.9,<5" },
+    { name = "packaging", specifier = ">=24,<28" },
     { name = "plotly", marker = "extra == 'lab'" },
     { name = "polars", marker = "extra == 'lab'", specifier = ">=1" },
     { name = "pyarrow", marker = "extra == 'lab'", specifier = ">=18" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "python-lsp-ruff", marker = "extra == 'lab'", specifier = ">=2,<3" },
+    { name = "python-lsp-ruff", marker = "extra == 'research-runtime'", specifier = ">=2,<3" },
     { name = "python-lsp-server", marker = "extra == 'lab'", specifier = ">=1.12,<2" },
+    { name = "python-lsp-server", marker = "extra == 'research-runtime'", specifier = ">=1.12,<2" },
     { name = "pyyaml", specifier = ">=6,<7" },
     { name = "rich" },
     { name = "ruff", marker = "extra == 'lab'" },
+    { name = "ruff", marker = "extra == 'research-runtime'" },
     { name = "scipy", marker = "extra == 'lab'" },
     { name = "tomlkit", specifier = ">=0.13,<1" },
     { name = "uvicorn", marker = "extra == 'studio'", specifier = ">=0.34,<1" },
 ]
-provides-extras = ["studio", "tracking", "lab"]
+provides-extras = ["studio", "research-runtime", "tracking", "lab"]
 
 [package.metadata.requires-dev]
 dev = [
