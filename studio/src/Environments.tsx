@@ -380,7 +380,7 @@ function Detail({
       await client.invalidateQueries({ queryKey: key });
     },
   });
-  const busy = change.isPending || remove.isPending;
+  const parsedNames = parsePackages(packages);
   const blocked = busy || !!item.active?.length;
   const [sortBy, setSortBy] = useState<"name" | "version" | "size" | "management">("name");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
