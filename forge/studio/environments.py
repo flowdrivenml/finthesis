@@ -1,4 +1,4 @@
-"""Studio adapter for the same locked uv operations as ft env."""
+"""Studio adapters for research environments and reviewed uv package plans."""
 
 import threading
 from collections.abc import Generator
@@ -6,12 +6,13 @@ from contextlib import contextmanager
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.lab import environments as env
 from forge.lab import projects
-from forge.lab.environments.management import Action
+from forge.lab.environments import package_index
+from forge.lab.environments import planning as package_planning
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 from forge.studio import lab
@@ -26,6 +27,23 @@ class PackageChange(RequestData):
         default_factory=list[str], max_length=128
     )
     offline: bool = False
+
+
+class PackagePlanRequest(RequestData):
+    requirements: list[Annotated[str, Field(min_length=1, max_length=192)]] = Field(
+        default_factory=list[str], max_length=128
+    )
+    remove: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        default_factory=list[str], max_length=128
+    )
+    upgrade: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        default_factory=list[str], max_length=128
+    )
+    offline: bool = False
+
+
+class PackagePlanApply(RequestData):
+    plan_id: str = Field(min_length=16, max_length=128)
 
 
 class EnvironmentCreation(PackageChange):
@@ -82,6 +100,36 @@ def router(context: ApplicationContext) -> APIRouter:
     def current() -> str | None:
         return stage
 
+    @api.get("/packages/search")
+    def search_packages(
+        q: str = Query(default="", max_length=128),
+        offline: bool = False,
+        limit: int = Query(default=10, ge=1, le=package_index.MAX_RESULTS),
+    ) -> package_index.PackageSearchResponse:
+        return package_index.search(q, offline=offline, limit=limit)
+
+    @api.get("/packages/discover")
+    def discover_packages() -> list[package_index.PackageCategory]:
+        return package_index.discover()
+
+    @api.get("/packages/{name}/metadata")
+    def package_metadata(
+        name: str,
+        python: str = "3.13",
+        offline: bool = False,
+        include_prereleases: bool = False,
+    ) -> package_index.PyPIProject:
+        return package_index.metadata(
+            name,
+            python=python,
+            offline=offline,
+            include_prereleases=include_prereleases,
+        )
+
+    @api.post("/packages/refresh")
+    def refresh_package_index() -> package_index.PackageCacheStatus:
+        return package_index.refresh()
+
     @api.post("/create")
     def create(body: EnvironmentCreation) -> env.Environment:
         with operation():
@@ -108,16 +156,33 @@ def router(context: ApplicationContext) -> APIRouter:
     def updates(identity: UUID) -> list[env.Update]:
         return env.updates(paths, str(identity))
 
+    @api.post("/{identity}/packages/preview")
+    def preview_packages(
+        identity: UUID, body: PackagePlanRequest
+    ) -> package_planning.PackagePreview:
+        with operation():
+            progress("Resolving dependency changes with uv")
+            return package_planning.preview(
+                paths,
+                str(identity),
+                requirements=body.requirements,
+                remove=body.remove,
+                upgrade=body.upgrade,
+                offline=body.offline,
+                progress=progress,
+            )
+
+    @api.post("/{identity}/packages/apply")
+    def apply_packages(identity: UUID, body: PackagePlanApply) -> package_planning.ApplyResult:
+        with operation():
+            progress("Preparing the reviewed environment revision")
+            return package_planning.apply_preview(
+                paths, str(identity), body.plan_id, progress=progress
+            )
+
     @api.post("/{identity}/delete")
     def delete(identity: UUID, body: Deletion) -> None:
         with operation():
             env.delete(paths, str(identity), confirm=body.confirm)
-
-    @api.post("/{identity}/packages/{action}")
-    def packages(identity: UUID, action: Action, body: PackageChange) -> env.Environment:
-        with operation():
-            return env.change(
-                paths, str(identity), action, body.packages, offline=body.offline, progress=progress
-            )
 
     return api

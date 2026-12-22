@@ -1,11 +1,13 @@
 """Read installed distributions without importing notebook code."""
 
-import re
 import sys
 from functools import lru_cache
 from importlib.metadata import distributions
 from pathlib import Path
+from typing import Any, cast
 
+from packaging.markers import default_environment
+from packaging.requirements import InvalidRequirement, Requirement
 from pydantic import BaseModel, Field, TypeAdapter
 
 from forge.lab import editors, projects
@@ -13,7 +15,15 @@ from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.shared.presentation.runs import safe_text
 
-from .management import all_managed, disk_size, normalize, run_uv
+from .catalogue import category as _categorize
+from .management import (
+    all_managed,
+    disk_size,
+    managed_requirements,
+    normalize,
+    run_uv,
+    source_checkout,
+)
 from .selection import STANDARD, Lock, associations, interpreter, lease, load
 
 
@@ -30,30 +40,6 @@ class EnvironmentSummary(BaseModel):
     active: list[str] = Field(default_factory=list[str])
 
 
-CATEGORIES = {
-    "FinThesis infrastructure": {"finthesis"},
-    "Data processing": {"polars", "pandas", "pyarrow", "duckdb", "narwhals"},
-    "Numerical computing": {"numpy", "scipy", "numba"},
-    "Statistics": {"statsmodels", "arch", "pingouin"},
-    "Machine learning": {"scikit-learn", "xgboost", "lightgbm", "catboost", "joblib"},
-    "Deep learning": {"torch", "tensorflow", "jax", "keras"},
-    "Optimization": {"optuna", "hyperopt", "optuna-integration", "optuna-dashboard"},
-    "Visualization": {"matplotlib", "plotly", "altair", "seaborn"},
-    "Storage and databases": {"sqlalchemy", "alembic", "redis"},
-    "Networking": {"httpx", "requests", "aiohttp", "urllib3"},
-    "Notebook infrastructure": {"jupyter", "jupyterlab", "ipykernel", "marimo", "nbformat", "nbconvert", "notebook"},
-    "Development tools": {"ruff", "pytest", "black", "pyright", "mypy"},
-}
-
-
-def _categorize(name: str) -> str:
-    norm = normalize(name)
-    for cat, pkgs in CATEGORIES.items():
-        if norm in pkgs or any(p == norm or p in norm for p in pkgs):
-            return cat
-    return "Other"
-
-
 class Package(BaseModel):
     name: str
     version: str
@@ -64,6 +50,8 @@ class Package(BaseModel):
     dependencies: list[str] = Field(default_factory=list[str])
     dependents: list[str] = Field(default_factory=list[str])
     direct: bool
+    protected: bool = False
+    managed_reason: str | None = None
     explanation: str = ""
 
 
@@ -129,13 +117,32 @@ def inventory(paths: ProjectPaths) -> list[EnvironmentSummary]:
 def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
     with lease(paths, environment) as (python, _):
         lock = load(paths, environment).lock if environment != STANDARD else None
-        direct: set[str] = {item.partition("==")[0] for item in lock.requested} if lock else set()
+        direct: set[str] = (
+            {normalize(Requirement(item).name) for item in lock.requested} if lock else set()
+        )
+        managed_requirements_by_name = (
+            {
+                normalize(Requirement(value).name): value
+                for value in managed_requirements(source_checkout(paths))
+            }
+            if lock
+            else {}
+        )
+        managed: set[str] = set(managed_requirements_by_name) | {"finthesis"} if lock else set()
+        python_version = (
+            lock.python if lock else f"{sys.version_info.major}.{sys.version_info.minor}"
+        )
+        markers = cast(dict[str, str], default_environment())
+        markers["python_version"] = python_version
+        markers["python_full_version"] = python_version + ".0"
+        markers["extra"] = ""
         if lock:
             folder = python.parent.parent / "lib" / ("python" + lock.python) / "site-packages"
             entries = distributions(path=[str(folder)])
         else:
             entries = distributions()
-        raw_pkgs = []
+
+        raw_pkgs: list[dict[str, Any]] = []
         for dist in entries:
             path = getattr(dist, "_path", None)
             pkg_size: int | None = None
@@ -165,7 +172,11 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
                                 tl = tl.strip()
                                 if not tl:
                                     continue
-                                for cand in [site_packages / tl, site_packages / f"{tl}.py", site_packages / f"{tl}.so"]:
+                                for cand in [
+                                    site_packages / tl,
+                                    site_packages / f"{tl}.py",
+                                    site_packages / f"{tl}.so",
+                                ]:
                                     if cand.is_file():
                                         total += cand.stat().st_size
                                     elif cand.is_dir():
@@ -177,25 +188,44 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
                 if total > 0:
                     pkg_size = total
 
-            requirements = sorted(
+            requirements_set: set[str] = set()
+            for raw_requirement in dist.requires or ():
+                try:
+                    requirement = Requirement(raw_requirement)
+                except InvalidRequirement:
+                    continue
+                if requirement.marker and not requirement.marker.evaluate(markers):
+                    continue
+                requirements_set.add(normalize(requirement.name))
+            requirements = sorted(requirements_set)
+
+            summary = dist.metadata.get("Summary")
+            normalized_name = normalize(dist.name)
+            is_protected = environment == STANDARD or normalized_name in managed
+            managed_reason = (
+                "Standard FinThesis system environment."
+                if environment == STANDARD
+                else (
+                    f"Required runtime dependency: {managed_requirements_by_name[normalized_name]}"
+                    if normalized_name in managed_requirements_by_name
+                    else None
+                )
+            )
+            homepage = dist.metadata.get("Home-page") or dist.metadata.get("Project-URL")
+            raw_pkgs.append(
                 {
-                    normalize(re.split(r"[^a-zA-Z0-9._-]", req.strip(), maxsplit=1)[0])
-                    for req in dist.requires or ()
-                    if req.strip() and "extra ==" not in req
+                    "name": dist.name,
+                    "version": dist.version,
+                    "size": pkg_size,
+                    "category": _categorize(dist.name),
+                    "summary": summary,
+                    "homepage": homepage,
+                    "dependencies": requirements,
+                    "direct": normalize(dist.name) in direct,
+                    "protected": is_protected,
+                    "managed_reason": managed_reason,
                 }
             )
-            summary = dist.metadata.get("Summary")
-            homepage = dist.metadata.get("Home-page") or dist.metadata.get("Project-URL")
-            raw_pkgs.append({
-                "name": dist.name,
-                "version": dist.version,
-                "size": pkg_size,
-                "category": _categorize(dist.name),
-                "summary": summary,
-                "homepage": homepage,
-                "dependencies": requirements,
-                "direct": normalize(dist.name) in direct,
-            })
 
         dep_map: dict[str, set[str]] = {}
         for p in raw_pkgs:
@@ -208,12 +238,14 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
             p_norm = normalize(p["name"])
             dependents = sorted(dep_map.get(p_norm, set()))
             is_direct = p["direct"]
-            if is_direct:
+            is_protected = p["protected"]
+            managed_reason = p["managed_reason"]
+            if is_protected:
+                explanation = managed_reason or "FinThesis-managed dependency."
+            elif is_direct:
                 explanation = "Installed directly by you."
-            elif environment == STANDARD:
-                explanation = "Included in the protected research runtime."
             elif dependents:
-                explanation = f"Required by {', '.join(dependents)}."
+                explanation = "Required by " + ", ".join(dependents) + "."
             else:
                 explanation = "Installed as an indirect dependency."
 
@@ -228,6 +260,8 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
                     dependencies=p["dependencies"],
                     dependents=dependents,
                     direct=is_direct,
+                    protected=is_protected,
+                    managed_reason=managed_reason,
                     explanation=explanation,
                 )
             )
@@ -264,7 +298,7 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
 def updates(paths: ProjectPaths, environment: str) -> list[Update]:
     with lease(paths, environment) as (python, _):
         direct: set[str] = {
-            item.partition("==")[0] for item in load(paths, environment).lock.requested
+            normalize(Requirement(item).name) for item in load(paths, environment).lock.requested
         }
         if not direct:
             return []

@@ -180,3 +180,84 @@
   max-width: 100%;
   min-width: 0;
 }
+
+.env-combobox {
+  position: relative;
+  flex: 1 1 260px;
+}
+.env-combobox input {
+  width: 100%;
+}
+.env-combobox ul {
+  position: absolute;
+  z-index: 20;
+  inset: 100% 0 auto;
+  max-height: 320px;
+  overflow: auto;
+  margin: 2px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.env-combobox li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.env-combobox li[aria-selected="true"],
+.env-combobox li[role="option"]:hover {
+  outline: 1px solid var(--line);
+  background: rgb(233 185 73 / 14%);
+}
+.env-package-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.env-pending {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.env-pending li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.env-plan {
+  overflow-x: auto;
+}
+.env-diagnostic {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.env-summary {
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+}
+.env-sort,
+.env-link {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.env-link {
+  color: var(--cyan);
+  text-decoration: underline;
+}
+.env-expanded {
+  padding: 8px 0;
+  font-size: 13px;
+}

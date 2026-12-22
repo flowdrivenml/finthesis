@@ -5,12 +5,16 @@ import re
 import shutil
 import subprocess
 import time
+import tomllib
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Literal
+from typing import Any, Literal, cast
 from uuid import uuid4
 
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.utils import canonicalize_name
+from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, TypeAdapter
 
 from forge.lab import projects
@@ -41,21 +45,55 @@ PYTHONS = ("3.12", "3.13", "3.14")
 
 
 def normalize(value: str) -> str:
-    return re.sub(r"[-_.]+", "-", value).lower()
+    return str(canonicalize_name(value))
 
 
-def _requirements(items: Sequence[str], *, pins: bool = False) -> dict[str, str]:
+def parse_requirements(items: Sequence[str], *, pins: bool = False) -> dict[str, str]:
     result: dict[str, str] = {}
     for value in items:
-        package, separator, version = value.partition("==")
-        if not PACKAGE.fullmatch(package) or (
-            (pins or separator) and not VERSION.fullmatch(version)
+        if not value or len(value) > 192:
+            raise FinThesisError(
+                "Enter a package name with an optional PEP 440 version requirement."
+            )
+        try:
+            requirement = Requirement(value)
+        except InvalidRequirement as exc:
+            raise FinThesisError(
+                "Enter a package name with an optional PEP 440 version requirement."
+            ) from exc
+        if (
+            not PACKAGE.fullmatch(requirement.name)
+            or requirement.url is not None
+            or requirement.marker is not None
+            or requirement.extras
         ):
-            raise FinThesisError("Use a package name or an exact pin such as seaborn==0.13.2.")
-        key = normalize(package)
-        if key == "finthesis" or key in result:
-            raise FinThesisError("FinThesis and repeated package names are reserved.")
-        result[key] = key + separator + version
+            raise FinThesisError(
+                "Use package names and version specifiers only; URLs, extras and environment markers are disabled."
+            )
+        key = normalize(requirement.name)
+        if key == "finthesis":
+            raise FinThesisError("FinThesis is reserved for the managed application runtime.")
+        specifiers = tuple(requirement.specifier)
+        if pins:
+            if (
+                len(specifiers) != 1
+                or specifiers[0].operator != "=="
+                or specifiers[0].version.endswith(".*")
+            ):
+                raise FinThesisError("Environment locks must contain exact package versions.")
+            try:
+                Version(specifiers[0].version)
+            except InvalidVersion as exc:
+                raise FinThesisError(
+                    "Environment locks must contain valid exact versions."
+                ) from exc
+        normalized = key + str(requirement.specifier)
+        previous = result.get(key)
+        if previous is not None and previous != normalized:
+            raise FinThesisError(
+                f"Package {key} appears more than once with different requirements. Combine them into one specifier."
+            )
+        result[key] = normalized
     return result
 
 
@@ -98,7 +136,7 @@ class _Distribution(BaseModel):
     editable_project_location: str | None = None
 
 
-def _inventory(python: Path, source: Path) -> tuple[str, list[str]]:
+def read_inventory(python: Path, source: Path) -> tuple[str, list[str]]:
     listing = run_uv("pip", "list", "--format", "json", "--python", str(python))
     packages = TypeAdapter(list[_Distribution]).validate_json(listing)
     project = next((p for p in packages if p.name == "finthesis"), None)
@@ -112,6 +150,62 @@ def _inventory(python: Path, source: Path) -> tuple[str, list[str]]:
     return "finthesis==" + project.version, sorted(
         normalize(p.name) + "==" + p.version for p in packages if p is not project
     )
+
+
+def source_checkout(paths: ProjectPaths) -> Path:
+    source = paths.root / "forge"
+    if not (source / "uv.lock").is_file():
+        source = Path(__file__).parents[2]
+    if not (source / "uv.lock").is_file():
+        raise FinThesisError("Choose an installed checkout with forge/uv.lock.")
+    return source
+
+
+def managed_requirements(source: Path) -> tuple[str, ...]:
+    """Return direct application and notebook-runtime constraints, not every transitive pin."""
+    try:
+        project = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+        dependencies = project.get("dependencies", [])
+        extras = project.get("optional-dependencies", {})
+        research = cast(dict[str, Any], extras).get("research-runtime", [])
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise FinThesisError("Cannot read the managed research-runtime requirements.") from exc
+    if not isinstance(dependencies, list) or not isinstance(research, list):
+        raise FinThesisError("Invalid managed research-runtime requirements.")
+    entries = (*cast(list[object], dependencies), *cast(list[object], research))
+    result = tuple(value for value in entries if isinstance(value, str))
+    try:
+        for value in result:
+            Requirement(value)
+    except InvalidRequirement as exc:
+        raise FinThesisError("Invalid managed research-runtime requirement.") from exc
+    return result
+
+
+def managed_names(source: Path) -> set[str]:
+    return {normalize(Requirement(value).name) for value in managed_requirements(source)} | {
+        "finthesis"
+    }
+
+
+def _verify_managed(packages: Sequence[str], source: Path) -> None:
+    installed = parse_requirements(packages, pins=True)
+    for value in managed_requirements(source):
+        requirement = Requirement(value)
+        version_pin = installed.get(normalize(requirement.name))
+        if version_pin is None:
+            raise FinThesisError(f"Required managed package {requirement.name} is missing.")
+        version = version_pin.partition("==")[2]
+        try:
+            parsed = Version(version)
+        except InvalidVersion as exc:
+            raise FinThesisError(
+                f"Managed package {requirement.name} has an invalid version."
+            ) from exc
+        if requirement.specifier and not requirement.specifier.contains(parsed, prereleases=True):
+            raise FinThesisError(
+                f"{requirement.name} {version} does not satisfy managed requirement {value}."
+            )
 
 
 def disk_size(path: Path) -> int:
@@ -156,7 +250,7 @@ def _assert_free(paths: ProjectPaths, label: str) -> None:
         raise FinThesisError("Environment name already in use.")
 
 
-def _build(
+def build_revision(
     paths: ProjectPaths,
     identity: str,
     name: str,
@@ -167,7 +261,6 @@ def _build(
     *,
     pins: Sequence[str] | None = None,
     previous: Environment | None = None,
-    update: Sequence[str] = (),
 ) -> Environment:
     def stage(message: str) -> None:
         if progress:
@@ -175,27 +268,23 @@ def _build(
 
     if python not in PYTHONS:
         raise FinThesisError("Choose Python 3.12, 3.13 or 3.14.")
-    direct = _requirements(requested)
+    direct = parse_requirements(requested)
     if pins is not None:
-        _requirements(pins, pins=True)
+        parse_requirements(pins, pins=True)
     revision = str(uuid4())
     folder = verified_path(root(paths) / identity)
     folder.mkdir(mode=0o700, exist_ok=previous is not None)
     destination = folder / revision
-    source = paths.root / "forge"
-    if not (source / "uv.lock").is_file():
-        source = Path(__file__).parents[2]
-    if not (source / "uv.lock").is_file():
-        raise FinThesisError("Choose an installed checkout with forge/uv.lock.")
+    source = source_checkout(paths)
     try:
-        stage("Installing Python, FinThesis and the locked notebook tools")
+        stage("Installing Python, FinThesis and minimal notebook tools")
         run_uv(
             "sync",
             "--project",
             str(source),
             "--frozen",
             "--extra",
-            "studio",
+            "research-runtime",
             "--no-dev",
             "--python",
             python,
@@ -203,12 +292,33 @@ def _build(
             offline=offline,
         )
         executable = destination / "bin/python"
-        project_pin, baseline = _inventory(executable, source)
-        base = _requirements(baseline, pins=True)
-        if set(base).intersection(direct):
-            raise FinThesisError("A requested package belongs to the locked FinThesis toolchain.")
-        if pins is not None and not set(baseline).issubset(pins):
-            raise FinThesisError("Lock requires another FinThesis toolchain or platform.")
+        project_pin, baseline = read_inventory(executable, source)
+        baseline_map = parse_requirements(baseline, pins=True)
+        protected = managed_names(source)
+        # A managed package that already satisfies the request is not a change.
+        for managed in sorted(set(direct).intersection(protected)):
+            installed = baseline_map.get(managed, "").partition("==")[2]
+            if not installed or not Requirement(direct[managed]).specifier.contains(
+                installed, prereleases=True
+            ):
+                constraint = next(
+                    (
+                        value
+                        for value in managed_requirements(source)
+                        if normalize(Requirement(value).name) == managed
+                    ),
+                    "the FinThesis notebook runtime",
+                )
+                raise FinThesisError(
+                    f"{direct[managed]} is incompatible with {managed} {installed}, "
+                    f"which FinThesis manages ({constraint})."
+                )
+            stage(f"{managed} {installed} is managed and already installed")
+            del direct[managed]
+        if pins is not None and previous is None:
+            locked_packages = parse_requirements(pins, pins=True)
+            if any(locked_packages.get(name) != pin for name, pin in baseline_map.items()):
+                raise FinThesisError("Lock requires another FinThesis toolchain or platform.")
         stage("Installing editor defaults")
         try:
             subprocess.run(
@@ -220,19 +330,29 @@ def _build(
             )
         except (OSError, subprocess.SubprocessError) as exc:
             raise FinThesisError("Could not install managed JupyterLab components.") from exc
-        if direct:
+        if pins is not None:
+            stage("Installing reviewed package versions")
+            with TemporaryDirectory(dir=folder) as temp:
+                requirements = Path(temp) / "requirements.txt"
+                requirements.write_text("\n".join(pins) + "\n")
+                run_uv(
+                    "pip",
+                    "install",
+                    "--python",
+                    str(executable),
+                    "--no-deps",
+                    "--only-binary=:all:",
+                    "--requirement",
+                    str(requirements),
+                    offline=offline,
+                )
+        elif direct:
             stage("Resolving research packages")
             with TemporaryDirectory(dir=folder) as temp:
-                constraints = Path(temp) / "pins.txt"
+                constraints = Path(temp) / "managed-constraints.txt"
                 constraints.write_text(
-                    project_pin + "\n" + "\n".join(pins if pins is not None else baseline) + "\n"
+                    project_pin + "\n" + "\n".join(managed_requirements(source)) + "\n"
                 )
-                # Preserve unselected directly installed package versions across edits.
-                installed = _requirements(previous.lock.packages, pins=True) if previous else {}
-                targets = [
-                    installed.get(key, spec) if key not in update else spec
-                    for key, spec in direct.items()
-                ]
                 run_uv(
                     "pip",
                     "install",
@@ -241,19 +361,19 @@ def _build(
                     "--only-binary=:all:",
                     "--constraint",
                     str(constraints),
-                    *targets,
+                    *direct.values(),
                     offline=offline,
                 )
+
         stage("Checking dependencies")
         run_uv("pip", "check", "--python", str(executable))
-        installed_project, actual = _inventory(executable, source)
+        installed_project, actual = read_inventory(executable, source)
         if installed_project != project_pin:
             raise FinThesisError("The FinThesis package changed during installation.")
-        _requirements(actual, pins=True)
+        parse_requirements(actual, pins=True)
         if pins is not None and sorted(pins) != actual:
             raise FinThesisError("Installed packages differ from the requested lock.")
-        if not set(baseline).issubset(actual):
-            raise FinThesisError("A requested package would modify the FinThesis toolchain.")
+        _verify_managed(actual, source)
         stage("Recording the verified lock")
         env = Environment(
             id=identity,
@@ -303,7 +423,7 @@ def create(
     root(paths).mkdir(mode=0o700, parents=True, exist_ok=True)
     _assert_free(paths, name)
     identity = str(uuid4())
-    return _build(
+    return build_revision(
         paths,
         identity,
         name,
@@ -324,33 +444,12 @@ def change(
     offline: bool = False,
     progress: Progress | None = None,
 ) -> Environment:
-    """Replace package selection after dependency resolution in a fresh revision."""
-    if not packages or action not in ("install", "update", "remove"):
-        raise FinThesisError("Choose a package operation and supply package names.")
-    if environment == STANDARD:
-        raise FinThesisError("Standard research is protected. Create an isolated environment.")
-    targets = _requirements(packages)
-    with locked(paths, environment):
-        env = load(paths, environment)
-        direct = _requirements(env.lock.requested)
-        for key, pin in targets.items():
-            if action != "install" and key not in direct:
-                raise FinThesisError("Choose a package you installed directly.")
-            if action == "remove":
-                del direct[key]
-            else:
-                direct[key] = pin
-        return _build(
-            paths,
-            env.id,
-            env.name,
-            env.lock.python,
-            tuple(direct.values()),
-            offline,
-            progress,
-            previous=env,
-            update=tuple(targets),
-        )
+    """Resolve through uv, then publish an isolated revision for CLI callers."""
+    from .planning import apply_direct_change
+
+    return apply_direct_change(
+        paths, environment, action, packages, offline=offline, progress=progress
+    )
 
 
 def delete(paths: ProjectPaths, environment: str, *, confirm: str) -> None:

@@ -59,15 +59,58 @@ try {
     await page.goto(address);
     await page.getByRole("link", { name: "Environments", exact: true }).click();
     await page.getByText("Dependencies verified").waitFor();
-    assert.equal(await button("Install packages").count(), 0);
+    assert.equal(await button("Review changes").count(), 0);
     await button("New environment").click();
     await page.getByLabel("Environment name").fill("signals");
     await page.getByLabel("Use only cached").check();
     await button("Create environment").click();
     await page.getByRole("heading", { name: "signals", exact: true }).waitFor();
-    await page.getByLabel("Package names").fill("pytest");
-    await button("Install packages").click();
+    const shot = async (name: string) => {
+      if (process.env.STUDIO_CAPTURE)
+        await page.screenshot({
+          path: join(process.env.STUDIO_CAPTURE, name + ".png"),
+          fullPage: true,
+        });
+    };
+    await page.getByLabel("Offline · cached").check();
+    const input = page.getByLabel("Package names");
+    // Keyboard: suggestions from the curated list while offline.
+    await input.fill("pan");
+    await page
+      .getByRole("option", { name: /pandas/ })
+      .first()
+      .waitFor();
+    await shot("package-autocomplete");
+    await input.press("ArrowDown");
+    await input.press("Escape");
+    assert.equal(await page.getByRole("listbox").count(), 0);
+    await input.fill("pytest>=8,<99, ruff");
+    await button("Add").click();
+    const pending = page.getByRole("list", { name: "Pending changes" });
+    assert.equal(await pending.getByRole("listitem").count(), 2);
+    assert.equal(
+      await page.getByLabel("Requirement for pytest").inputValue(),
+      "pytest>=8,<99",
+    );
+    await button("Review changes").click();
+    const plan = page.getByLabel("Dependency preview");
+    await plan.getByRole("cell", { name: "pytest", exact: true }).waitFor();
+    await plan.getByText(/ruff .* is managed and already installed/).waitFor();
+    await shot("dependency-preview");
+    // Editing a selection invalidates the reviewed plan.
+    await page.getByLabel("Requirement for pytest").fill("pytest");
+    assert.equal(await plan.count(), 0);
+    await button("Review changes").click();
+    await button("Apply reviewed changes").click();
     await button("Update").waitFor();
+    await input.fill("scipy");
+    await page.getByLabel("Management filter").selectOption("protected");
+    assert.ok((await page.locator("tbody tr").count()) > 0);
+    assert.equal(await button("Remove").count(), 0);
+    await page.getByLabel("Management filter").selectOption("user");
+    assert.equal(await page.locator("tbody tr").count(), 1);
+    await shot("installed-filtering");
+    await page.getByLabel("Management filter").selectOption("all");
     await page.getByLabel("Search installed packages").fill("pytest");
     assert.equal(await page.locator("tbody tr").count(), 1);
     await page.getByLabel("Search installed packages").clear();
@@ -109,7 +152,11 @@ try {
     }
     await page.setViewportSize({ width: 1366, height: 920 });
     await button("Remove").click();
-    await page.getByText(/Verified package changes · remove pytest/).waitFor();
+    // Selecting a row action keeps what was typed in the search field.
+    assert.equal(await input.inputValue(), "scipy");
+    await button("Review changes").click();
+    await button("Apply reviewed changes").click();
+    await page.getByText("Applied the reviewed uv package plan.").waitFor();
     await button("New environment").click();
     await page.getByLabel("Environment name").fill("recreated");
     await page.getByLabel("Restore from a lock").setInputFiles(lock);

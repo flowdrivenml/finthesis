@@ -1,0 +1,494 @@
+import { useEffect, useId, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { X } from "lucide-react";
+import { api, post } from "./api";
+import type { components } from "./schema";
+import {
+  IMPORT_ALIASES,
+  formatSize,
+  normalizeName,
+  parseRequirements,
+  requirementName,
+} from "./packages";
+
+type Schema = components["schemas"];
+export type Pending = {
+  name: string;
+  requirement: string;
+  remove?: boolean;
+  upgrade?: boolean;
+};
+const root = "/environments";
+
+/** Add or replace one selection; a package is never pending twice. */
+export function addPending(list: Pending[], item: Pending): Pending[] {
+  return [...list.filter((other) => other.name !== item.name), item];
+}
+
+function useDebounced(value: string, delay = 200) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay);
+    return () => clearTimeout(timer);
+  }, [value, delay]);
+  return settled;
+}
+
+function PackageSearch({
+  installed,
+  python,
+  offline,
+  add,
+}: {
+  installed: Map<string, string>;
+  python: string;
+  offline: boolean;
+  add: (items: Pending[]) => void;
+}) {
+  const [text, setText] = useState("");
+  const [picked, setPicked] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [choice, setChoice] = useState("compatible");
+  const [prereleases, setPrereleases] = useState(false);
+  const list = useId();
+  const bare = /^[A-Za-z0-9._-]+$/.test(text.trim()) ? text.trim() : "";
+  const query = useDebounced(bare);
+  // Keyed by query, so a slow earlier response cannot replace current results.
+  const search = useQuery({
+    queryKey: ["package-search", query, offline],
+    queryFn: ({ signal }) =>
+      api<Schema["PackageSearchResponse"]>(
+        `${root}/packages/search?q=${encodeURIComponent(query)}&offline=${offline}&limit=10`,
+        signal,
+      ),
+    enabled: query.length > 1 && open,
+    staleTime: 60_000,
+    refetchInterval: (state) =>
+      state.state.data?.state === "refreshing" ? 2000 : false,
+  });
+  const info = useQuery({
+    queryKey: ["package-info", picked, python, offline, prereleases],
+    queryFn: ({ signal }) =>
+      api<Schema["PyPIProject"]>(
+        `${root}/packages/${encodeURIComponent(picked)}/metadata?python=${python}&offline=${offline}&include_prereleases=${prereleases}`,
+        signal,
+      ),
+    enabled: !!picked,
+    staleTime: 300_000,
+    retry: false,
+  });
+  const refresh = useMutation({
+    mutationFn: () => post(root + "/packages/refresh"),
+    onSuccess: () => search.refetch(),
+  });
+  const alias = IMPORT_ALIASES[bare.toLowerCase()];
+  const found = search.data && query === bare ? search.data.results : [];
+  const options = [
+    ...(alias ? [{ name: alias, note: `provides “${bare}”` }] : []),
+    ...found
+      .filter((item) => item.name !== alias)
+      .map((item) => ({
+        name: item.name,
+        note: item.fuzzy ? "similar name" : item.category,
+      })),
+  ];
+  const select = (name: string) => {
+    setPicked(name);
+    setText(name);
+    setChoice("compatible");
+    setOpen(false);
+    setActive(-1);
+  };
+  const clear = () => {
+    setText("");
+    setPicked("");
+    setOpen(false);
+  };
+  const submit = () => {
+    const name = normalizeName(picked);
+    if (picked) {
+      const version =
+        choice === "stable"
+          ? info.data?.latest_stable
+          : choice === "compatible"
+            ? null
+            : choice;
+      add([
+        {
+          name,
+          requirement: version ? `${picked}==${version}` : picked,
+          upgrade: !version && installed.has(name),
+        },
+      ]);
+    } else
+      add(
+        parseRequirements(text).map((requirement) => ({
+          name: requirementName(requirement),
+          requirement,
+        })),
+      );
+    clear();
+  };
+  const current = picked ? installed.get(normalizeName(picked)) : undefined;
+  const selectable = info.data?.versions?.filter((v) => v.selectable) ?? [];
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (text.trim()) submit();
+      }}
+    >
+      <div className="row env-search">
+        <div className="env-combobox">
+          <input
+            role="combobox"
+            aria-label="Package names"
+            aria-expanded={open && options.length > 0}
+            aria-controls={list}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              active >= 0 ? `${list}-${active}` : undefined
+            }
+            autoComplete="off"
+            placeholder="Search packages or type numpy>=2"
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setPicked("");
+              setOpen(true);
+              setActive(-1);
+            }}
+            onBlur={() => setOpen(false)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setOpen(false);
+              else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                setOpen(true);
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                setActive((i) =>
+                  options.length
+                    ? (Math.max(i, step > 0 ? -1 : 0) + step + options.length) %
+                      options.length
+                    : -1,
+                );
+              } else if (event.key === "Enter" && open && options[active]) {
+                event.preventDefault();
+                select(options[active].name);
+              }
+            }}
+          />
+          {open && bare.length > 1 && (
+            <ul id={list} role="listbox" aria-label="Package suggestions">
+              {options.map((option, i) => (
+                <li
+                  key={option.name}
+                  id={`${list}-${i}`}
+                  role="option"
+                  aria-selected={i === active}
+                  // Keep focus in the input until the choice is made.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => select(option.name)}
+                >
+                  <strong>{option.name}</strong>
+                  <span className="muted">{option.note}</span>
+                  {installed.has(normalizeName(option.name)) && (
+                    <span className="env-ready">
+                      Installed · {installed.get(normalizeName(option.name))}
+                    </span>
+                  )}
+                </li>
+              ))}
+              {!options.length && (
+                <li className="muted">
+                  {search.isFetching || query !== bare
+                    ? "Searching…"
+                    : (search.data?.message ?? "No matching packages.")}
+                </li>
+              )}
+              {search.data?.message && options.length > 0 && (
+                <li className="muted">{search.data.message}</li>
+              )}
+            </ul>
+          )}
+        </div>
+        <select
+          aria-label="Version"
+          disabled={!picked}
+          value={choice}
+          onChange={(event) => setChoice(event.target.value)}
+        >
+          <option value="compatible">Latest compatible</option>
+          {info.data?.latest_stable && (
+            <option value="stable">
+              Latest stable · {info.data.latest_stable}
+            </option>
+          )}
+          {selectable.map((v) => (
+            <option key={v.version} value={v.version}>
+              {v.version}
+              {v.pre_release ? " · pre-release" : ""}
+            </option>
+          ))}
+        </select>
+        <button className="primary" disabled={!text.trim()}>
+          Add
+        </button>
+      </div>
+      {search.data?.state !== "ready" && open && !offline && (
+        <button
+          type="button"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => refresh.mutate()}
+        >
+          Refresh package index
+        </button>
+      )}
+      {picked && (
+        <div className="env-package-info">
+          {info.isPending && <span role="status">Reading {picked}…</span>}
+          {info.data && !info.data.available && (
+            <span role="alert">
+              {offline
+                ? "Package information is unavailable offline."
+                : `No information for ${picked}: ${info.data.error}`}
+            </span>
+          )}
+          {info.data?.available && (
+            <>
+              <span>
+                <strong>{info.data.name}</strong> {info.data.summary}
+              </span>
+              <span className="muted">
+                {current ? `Installed ${current}` : "Not installed"} · latest
+                stable {info.data.latest_stable ?? "none"} · compatible with
+                Python {python}: {info.data.latest_compatible ?? "no wheel"}
+                {info.data.requires_python &&
+                  ` · requires Python ${info.data.requires_python}`}
+              </span>
+              <span className="row">
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={prereleases}
+                    onChange={(e) => setPrereleases(e.target.checked)}
+                  />
+                  Show pre-releases
+                </label>
+                <a href={info.data.pypi_url} target="_blank" rel="noreferrer">
+                  PyPI ↗
+                </a>
+                <span className="muted">uv confirms compatibility</span>
+              </span>
+            </>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}
+
+export function PackageManager({
+  environment,
+  python,
+  installed,
+  pending,
+  setPending,
+  inUse,
+  disabled,
+}: {
+  environment: string;
+  python: string;
+  installed: Map<string, string>;
+  pending: Pending[];
+  setPending: (next: (current: Pending[]) => Pending[]) => void;
+  inUse: string[];
+  disabled: boolean;
+}) {
+  const path = root + "/" + environment;
+  const client = useQueryClient();
+  const [offline, setOffline] = useState(false);
+  const request = {
+    requirements: pending.filter((p) => !p.remove).map((p) => p.requirement),
+    remove: pending.filter((p) => p.remove).map((p) => p.name),
+    upgrade: pending.filter((p) => p.upgrade && !p.remove).map((p) => p.name),
+    offline,
+  };
+  const signature = JSON.stringify(request);
+  const preview = useMutation({
+    mutationFn: async (submitted: string) => ({
+      submitted,
+      plan: await post<Schema["PackagePreview"]>(
+        path + "/packages/preview",
+        JSON.parse(submitted) as typeof request,
+      ),
+    }),
+  });
+  // A plan is only shown for exactly the selections it resolved.
+  const plan =
+    preview.data?.submitted === signature ? preview.data.plan : undefined;
+  const apply = useMutation({
+    mutationFn: (plan_id: string) =>
+      post<Schema["ApplyResult"]>(path + "/packages/apply", { plan_id }),
+    onSuccess: async () => {
+      setPending(() => []);
+      preview.reset();
+      await client.invalidateQueries({ queryKey: ["environments"] });
+    },
+  });
+  const busy = preview.isPending || apply.isPending;
+  const progress = useQuery({
+    queryKey: ["uv-stage"],
+    queryFn: ({ signal }) => api<string | null>(root + "/progress", signal),
+    refetchInterval: busy ? 500 : false,
+    enabled: busy,
+  });
+  const edit = (name: string, change: Partial<Pending>) =>
+    setPending((current) =>
+      current.map((p) => (p.name === name ? { ...p, ...change } : p)),
+    );
+  const error = apply.error ?? preview.error;
+  return (
+    <section className="env-install stack" aria-label="Package changes">
+      <PackageSearch
+        installed={installed}
+        python={python}
+        offline={offline}
+        add={(items) => {
+          apply.reset();
+          setPending((current) => items.reduce(addPending, current));
+        }}
+      />
+      <label className="row">
+        <input
+          type="checkbox"
+          checked={offline}
+          onChange={(e) => setOffline(e.target.checked)}
+        />
+        Offline · cached packages only
+      </label>
+      {pending.length > 0 && (
+        <fieldset disabled={busy || disabled} className="stack">
+          <ul className="env-pending" aria-label="Pending changes">
+            {pending.map((p) => (
+              <li key={p.name}>
+                <strong>{p.name}</strong>
+                {p.remove ? (
+                  <span className="muted">Remove</span>
+                ) : (
+                  <>
+                    <input
+                      aria-label={"Requirement for " + p.name}
+                      value={p.requirement}
+                      onChange={(e) =>
+                        edit(p.name, { requirement: e.target.value })
+                      }
+                    />
+                    <span className="muted">
+                      {installed.has(p.name)
+                        ? `Change from ${installed.get(p.name)}`
+                        : "Install"}
+                    </span>
+                    {p.requirement.includes("==") && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          edit(p.name, { requirement: p.name, upgrade: true })
+                        }
+                      >
+                        Follow latest
+                      </button>
+                    )}
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={"Drop " + p.name}
+                  onClick={() =>
+                    setPending((current) =>
+                      current.filter((other) => other.name !== p.name),
+                    )
+                  }
+                >
+                  <X />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="row">
+            <button type="button" onClick={() => preview.mutate(signature)}>
+              Review changes
+            </button>
+            <button type="button" onClick={() => setPending(() => [])}>
+              Clear selection
+            </button>
+          </div>
+        </fieldset>
+      )}
+      {busy && <p role="status">{progress.data || "Resolving with uv…"}</p>}
+      {plan && (
+        <div className="stack env-plan" aria-label="Dependency preview">
+          <h3>Reviewed changes · {plan.package_count} packages after</h3>
+          {(plan.changes?.length ?? 0) > 0 && (
+            <table>
+              <thead>
+                <tr>
+                  <th>Package</th>
+                  <th>Change</th>
+                  <th>From</th>
+                  <th>To</th>
+                  <th>Kind</th>
+                  <th>Size</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.changes?.map((c) => (
+                  <tr key={c.name + c.action}>
+                    <td>{c.name}</td>
+                    <td>{c.action}</td>
+                    <td className="mono">{c.current_version ?? "—"}</td>
+                    <td className="mono">{c.proposed_version ?? "—"}</td>
+                    <td>{c.kind}</td>
+                    <td className="mono">{formatSize(c.download_size)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {plan.messages?.map((message) => (
+            <p key={message}>{message}</p>
+          ))}
+          {inUse.length > 0 && (
+            <p className="op-warning">
+              Stop these sessions before applying: {inUse.join(", ")}.
+            </p>
+          )}
+          <button
+            className="primary"
+            disabled={busy || disabled || inUse.length > 0}
+            onClick={() => apply.mutate(plan.plan_id)}
+          >
+            Apply reviewed changes
+          </button>
+        </div>
+      )}
+      {apply.data && !pending.length && (
+        <p role="status">{apply.data.message}</p>
+      )}
+      {error && (
+        <div role="alert">
+          <p>
+            The environment was not changed. Your selections are kept for
+            correction and retry.
+          </p>
+          <details open>
+            <summary>Diagnostic</summary>
+            <pre className="env-diagnostic">{error.message}</pre>
+          </details>
+        </div>
+      )}
+    </section>
+  );
+}

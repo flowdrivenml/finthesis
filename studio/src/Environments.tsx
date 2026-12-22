@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Boxes,
@@ -7,11 +7,13 @@ import {
   Download,
   LockKeyhole,
   Plus,
-  Search,
   Trash2,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import type { components } from "./schema";
+import { InstalledPackages } from "./InstalledPackages";
+import { PackageManager, addPending, type Pending } from "./PackageManager";
+import { normalizeName, parseRequirements } from "./packages";
 import "./Environments.css";
 
 type Schema = components["schemas"];
@@ -77,10 +79,6 @@ function useProgress(busy: boolean) {
   });
 }
 
-function parsePackages(text: string) {
-  return text.split(/[\s,]+/).filter(Boolean);
-}
-
 function Create({
   draft,
   finish,
@@ -100,7 +98,7 @@ function Create({
       post<{ id: string }>(root + "/create", {
         name,
         python,
-        packages: lock ? [] : parsePackages(packages),
+        packages: lock ? [] : parseRequirements(packages),
         lock,
         offline,
       }),
@@ -110,13 +108,19 @@ function Create({
     },
   });
   const progress = useProgress(create.isPending);
+  const [reading, setReading] = useState(false);
+  const latest = useRef(0);
   async function read(file?: File) {
+    // Only the most recently chosen file may populate this draft.
+    const token = ++latest.current;
     warn("");
     setLock(undefined);
     if (!file) return;
+    setReading(true);
     try {
       if (file.size > 1024 * 1024) throw Error();
       const parsed: unknown = JSON.parse(await file.text());
+      if (token !== latest.current) return;
       if (
         !parsed ||
         typeof parsed !== "object" ||
@@ -130,7 +134,10 @@ function Create({
         throw Error();
       setLock(parsed as Snapshot);
     } catch {
-      warn("Choose a FinThesis environment lock up to 1 MiB.");
+      if (token === latest.current)
+        warn("Choose a FinThesis environment lock up to 1 MiB.");
+    } finally {
+      if (token === latest.current) setReading(false);
     }
   }
   return (
@@ -178,9 +185,15 @@ function Create({
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {[
                 { label: "Standard", pkgs: "" },
-                { label: "Data analysis", pkgs: "polars pandas pyarrow duckdb numpy" },
+                {
+                  label: "Data analysis",
+                  pkgs: "polars pandas pyarrow duckdb numpy",
+                },
                 { label: "Statistics", pkgs: "numpy scipy statsmodels arch" },
-                { label: "Machine learning", pkgs: "scikit-learn xgboost lightgbm optuna" },
+                {
+                  label: "Machine learning",
+                  pkgs: "scikit-learn xgboost lightgbm optuna",
+                },
                 { label: "Deep learning", pkgs: "torch torchvision" },
               ].map((p) => (
                 <button
@@ -227,7 +240,7 @@ function Create({
           Use only cached packages and Python installations
         </label>
         <div className="row">
-          <button className="primary" disabled={!!issue}>
+          <button className="primary" disabled={!!issue || reading}>
             {draft.source
               ? "Duplicate environment"
               : lock
@@ -367,10 +380,8 @@ function Detail({
 }) {
   const path = root + "/" + item.id;
   const client = useQueryClient();
-  const [query, filter] = useState("");
-  const [packages, setPackages] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [offline, setOffline] = useState(false);
+  const [pending, setPending] = useState<Pending[]>([]);
   const detail = useQuery({
     queryKey: [...key, item.id],
     queryFn: ({ signal }) => api<Schema["EnvironmentDetails"]>(path, signal),
@@ -379,21 +390,6 @@ function Detail({
   const updates = useMutation({
     mutationFn: () => post<Schema["Update"][]>(path + "/updates"),
   });
-  const change = useMutation({
-    mutationFn: ({
-      action,
-      names,
-    }: {
-      action: "install" | "update" | "remove";
-      names: string[];
-    }) => post(path + "/packages/" + action, { packages: names, offline }),
-    onSuccess: async () => {
-      setPackages("");
-      updates.reset();
-      await client.invalidateQueries({ queryKey: key });
-    },
-  });
-  const progress = useProgress(change.isPending);
   const remove = useMutation({
     mutationFn: () => post(path + "/delete", { confirm }),
     onSuccess: async () => {
@@ -401,79 +397,8 @@ function Detail({
       await client.invalidateQueries({ queryKey: key });
     },
   });
-  const busy = change.isPending || remove.isPending;
-  const _parsedNames = parsePackages(packages);
-  void _parsedNames;
-  const blocked = busy || !!item.active?.length;
-  const [sortBy, setSortBy] = useState<"name" | "version" | "size" | "management">("name");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [managementFilter, setManagementFilter] = useState<string>("all");
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  void setManagementFilter;
-  void setCategoryFilter;
-
-  function formatSize(bytes?: number | null) {
-    if (bytes == null || bytes <= 0) return "—";
-    if (bytes < 1024) return bytes + " B";
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KiB";
-    if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MiB";
-    return (bytes / (1024 * 1024 * 1024)).toFixed(1) + " GiB";
-  }
-
-  const categories = Array.from(new Set(data?.packages.map((p) => p.category || "Other"))).sort();
-  const _userCount = data?.packages.filter((p) => p.direct).length ?? 0;
-  const _totalDiskUsage = data?.packages.reduce((acc, p) => acc + (p.size ?? 0), 0) ?? 0;
-  const _largestPackages = [...(data?.packages || [])].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)).slice(0, 3);
-  const _categorySizes = categories.map((cat) => {
-    const pkgs = data?.packages.filter((p) => (p.category || "Other") === cat) || [];
-    const size = pkgs.reduce((acc, p) => acc + (p.size ?? 0), 0);
-    return { category: cat, count: pkgs.length, size };
-  });
-  void _userCount;
-  void _totalDiskUsage;
-  void _largestPackages;
-  void _categorySizes;
-
-  const filtered = data?.packages.filter((p) => {
-    const matchesQuery = p.name.toLowerCase().includes(query.trim().toLowerCase());
-    if (!matchesQuery) return false;
-    if (managementFilter === "user" && !p.direct) return false;
-    if (managementFilter === "dependency" && p.direct) return false;
-    if (managementFilter === "protected" && item.id !== standard) return false;
-    if (managementFilter === "updates" && !updates.data?.some((u) => u.name === p.name)) return false;
-    if (categoryFilter !== "all" && (p.category || "Other") !== categoryFilter) return false;
-    return true;
-  }) || [];
-
-  const rows = [...filtered].sort((a, b) => {
-    let cmp = 0;
-    if (sortBy === "name") {
-      cmp = a.name.localeCompare(b.name);
-    } else if (sortBy === "version") {
-      cmp = a.version.localeCompare(b.version, undefined, { numeric: true });
-    } else if (sortBy === "size") {
-      const sa = a.size ?? -1;
-      const sb = b.size ?? -1;
-      if (sa === -1 && sb === -1) cmp = a.name.localeCompare(b.name);
-      else if (sa === -1) cmp = 1;
-      else if (sb === -1) cmp = -1;
-      else cmp = sa - sb;
-    } else if (sortBy === "management") {
-      const ma = a.direct ? "User" : (item.id === standard ? "Protected" : "Dependency");
-      const mb = b.direct ? "User" : (item.id === standard ? "Protected" : "Dependency");
-      cmp = ma.localeCompare(mb) || a.name.localeCompare(b.name);
-    }
-    return sortDir === "asc" ? cmp : -cmp;
-  });
-
-  function toggleSort(col: "name" | "version" | "size" | "management") {
-    if (sortBy === col) {
-      setSortDir(sortDir === "asc" ? "desc" : "asc");
-    } else {
-      setSortBy(col);
-      setSortDir(col === "size" ? "desc" : "asc");
-    }
-  }
+  const active = item.active ?? [];
+  const editable = item.id !== standard && !!data;
   return (
     <section className="panel pad stack env-detail">
       <div className="between">
@@ -498,8 +423,6 @@ function Detail({
       </div>
       <div className="row env-meta">
         <span>Python {item.python}</span>
-        <span>{data?.packages.length ?? item.count} packages</span>
-        {item.size > 0 && <span>{Math.ceil(item.size / 1048576)} MiB</span>}
         <span>
           Modified {new Date(item.modified * 1000).toLocaleDateString()}
         </span>
@@ -516,10 +439,10 @@ function Detail({
           research packages.
         </p>
       )}
-      {!!item.active?.length && (
+      {active.length > 0 && (
         <p>
-          Active sessions · {item.active.join(", ")}. Save your work and stop
-          these sessions before changing packages.
+          Active sessions · {active.join(", ")}. You can browse and review
+          packages; save your work and stop these sessions before applying.
         </p>
       )}
       <Bindings
@@ -527,68 +450,34 @@ function Detail({
         item={item}
         notebooks={data?.notebooks ?? []}
       />
-      {item.id !== standard && data && (
-        <form
-          className="env-install stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            change.mutate({
-              action: "install",
-              names: parsePackages(packages),
-            });
-          }}
-        >
-          <div className="row">
-            <input
-              aria-label="Package names"
-              value={packages}
-              onChange={(e) => setPackages(e.target.value)}
-              placeholder="Name or package==version"
-            />
-            <button className="primary" disabled={blocked || !packages.trim()}>
-              Install packages
-            </button>
-          </div>
-          <div className="between">
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={offline}
-                onChange={(e) => setOffline(e.target.checked)}
-              />
-              Offline
-            </label>
-            {data.lock?.requested.length ? (
-              <button
-                type="button"
-                disabled={offline || busy || updates.isPending}
-                onClick={() => updates.mutate()}
-              >
-                {updates.isPending ? "Checking…" : "Check for updates"}
-              </button>
-            ) : null}
-          </div>
-          <small className="muted">
-            Install trusted PyPI wheels only. The locked toolchain is protected.
-            Updating an added package releases its exact pin.
-          </small>
-        </form>
+      {editable && (
+        <PackageManager
+          environment={item.id}
+          python={item.python}
+          installed={
+            new Map(
+              data.packages.map((p) => [normalizeName(p.name), p.version]),
+            )
+          }
+          pending={pending}
+          setPending={setPending}
+          inUse={active}
+          disabled={remove.isPending}
+        />
       )}
-      {change.isPending && (
-        <p role="status">{progress.data || "Resolving dependencies…"}</p>
+      {editable && !!data.lock?.requested.length && (
+        <div className="row">
+          <button disabled={updates.isPending} onClick={() => updates.mutate()}>
+            {updates.isPending ? "Checking…" : "Check for updates"}
+          </button>
+          {updates.data && (
+            <span role="status">
+              {updates.data.length} available updates for added packages.
+            </span>
+          )}
+        </div>
       )}
-      {change.isSuccess && (
-        <p role="status">
-          Verified package changes · {change.variables.action}{" "}
-          {change.variables.names.join(", ")}
-        </p>
-      )}
-      {updates.isSuccess && (
-        <p role="status">
-          {updates.data.length} available updates for added packages.
-        </p>
-      )}
-      {[detail.error, change.error, updates.error, remove.error].map(
+      {[detail.error, updates.error, remove.error].map(
         (e, i) =>
           e && (
             <p role="alert" key={i}>
@@ -598,165 +487,14 @@ function Detail({
       )}
       {data?.problem && <p role="alert">{data.problem}</p>}
       {detail.isPending && <p role="status">Inspecting dependencies…</p>}
-      {rows && (
-        <>
-          <div className="between">
-            <h3>Installed packages</h3>
-            <label className="row">
-              <Search />
-              <input
-                aria-label="Search installed packages"
-                type="search"
-                value={query}
-                onChange={(e) => filter(e.target.value)}
-                placeholder="Find a package"
-              />
-            </label>
-          </div>
-          <div className="table-wrap">
-            {rows.length === 0 ? (
-              <p className="muted">No matching packages.</p>
-            ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th onClick={() => toggleSort("name")} style={{ cursor: "pointer" }}>
-                      Package {sortBy === "name" ? (sortDir === "asc" ? "▲" : "▼") : ""}
-                    </th>
-                    <th onClick={() => toggleSort("version")} style={{ cursor: "pointer" }}>
-                      Version {sortBy === "version" ? (sortDir === "asc" ? "▲" : "▼") : ""}
-                    </th>
-                    <th onClick={() => toggleSort("size")} style={{ cursor: "pointer" }}>
-                      Installed size {sortBy === "size" ? (sortDir === "asc" ? "▲" : "▼") : ""}
-                    </th>
-                    <th onClick={() => toggleSort("management")} style={{ cursor: "pointer" }}>
-                      Management {sortBy === "management" ? (sortDir === "asc" ? "▲" : "▼") : ""}
-                    </th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((p) => {
-                    const next = updates.data?.find((x) => x.name === p.name);
-                    return (
-                      <tr key={p.name}>
-                        <td>
-                          <details>
-                            <summary>
-                              <strong>{p.name}</strong>{" "}
-                              <span className="muted">({p.category})</span>
-                            </summary>
-                            <div className="stack" style={{ padding: "8px 0", fontSize: "13px" }}>
-                              {p.summary && <p>{p.summary}</p>}
-                              <p className="muted">{p.explanation}</p>
-                              {p.homepage && (
-                                <p>
-                                  <a href={p.homepage} target="_blank" rel="noreferrer">
-                                    Official documentation ↗
-                                  </a>
-                                </p>
-                              )}
-                              <p>
-                                <strong>Dependencies:</strong>{" "}
-                                {p.dependencies.length > 0 ? (
-                                  p.dependencies.map((dep, idx) => (
-                                    <span key={dep}>
-                                      <button
-                                        type="button"
-                                        style={{ background: "none", border: "none", color: "var(--cyan)", cursor: "pointer", padding: 0, textDecoration: "underline" }}
-                                        onClick={() => filter(dep)}
-                                      >
-                                        {dep}
-                                      </button>
-                                      {idx < p.dependencies.length - 1 ? ", " : ""}
-                                    </span>
-                                  ))
-                                ) : (
-                                  <span className="muted">None</span>
-                                )}
-                              </p>
-                              {p.dependents.length > 0 && (
-                                <p>
-                                  <strong>Required by:</strong>{" "}
-                                  {p.dependents.map((d, idx) => (
-                                    <span key={d}>
-                                      <button
-                                        type="button"
-                                        style={{ background: "none", border: "none", color: "var(--cyan)", cursor: "pointer", padding: 0, textDecoration: "underline" }}
-                                        onClick={() => filter(d)}
-                                      >
-                                        {d}
-                                      </button>
-                                      {idx < p.dependents.length - 1 ? ", " : ""}
-                                    </span>
-                                  ))}
-                                </p>
-                              )}
-                            </div>
-                          </details>
-                        </td>
-                        <td className="mono">
-                          {p.version}
-                          {next && (
-                            <span className="env-ready">
-                              {" "}
-                              → {next.latest_version}
-                            </span>
-                          )}
-                        </td>
-                        <td className="mono">
-                          {formatSize(p.size)}
-                        </td>
-                        <td>
-                          {p.direct ? (
-                            <span className="env-ready">User</span>
-                          ) : (
-                            <span className="muted">
-                              {item.id === standard
-                                ? "Protected"
-                                : "Dependency"}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          {p.direct ? (
-                            <div className="row">
-                              <button
-                                disabled={blocked}
-                                onClick={() =>
-                                  change.mutate({
-                                    action: "update",
-                                    names: [p.name],
-                                  })
-                                }
-                              >
-                                Update
-                              </button>
-                              <button
-                                className="danger"
-                                disabled={blocked}
-                                onClick={() =>
-                                  change.mutate({
-                                    action: "remove",
-                                    names: [p.name],
-                                  })
-                                }
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="muted">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </>
+      {data && (
+        <InstalledPackages
+          packages={data.packages}
+          updates={updates.data ?? []}
+          requested={data.lock?.requested ?? []}
+          editable={editable}
+          select={(next) => setPending((list) => addPending(list, next))}
+        />
       )}
       {item.id !== standard && (
         <details className="env-links">
@@ -774,7 +512,9 @@ function Detail({
             />
             <button
               className="danger"
-              disabled={blocked || confirm !== item.name}
+              disabled={
+                remove.isPending || active.length > 0 || confirm !== item.name
+              }
               onClick={() => remove.mutate()}
             >
               <Trash2 />
@@ -791,12 +531,18 @@ export default function Environments(workspace: Workspace) {
   const query = useEnvironments();
   const [selected, choose] = useState(standard);
   const [draft, setDraft] = useState<Draft>();
+  // Every opened draft gets a fresh form; nothing carries over between drafts.
+  const [drafts, setDrafts] = useState(0);
+  const open = (next: Draft) => {
+    setDraft(next);
+    setDrafts((n) => n + 1);
+  };
   const item = query.data?.find((x) => x.id === selected) ?? query.data?.[0];
   return (
     <div className="stack env-page">
       <div className="between">
         <h1>Environments</h1>
-        <button className="primary" onClick={() => setDraft({})}>
+        <button className="primary" onClick={() => open({})}>
           <Plus />
           New environment
         </button>
@@ -834,6 +580,7 @@ export default function Environments(workspace: Workspace) {
         </div>
         {draft ? (
           <Create
+            key={drafts}
             draft={draft}
             finish={(id) => {
               if (id) choose(id);
@@ -846,7 +593,7 @@ export default function Environments(workspace: Workspace) {
               key={item.id}
               workspace={workspace}
               item={item}
-              duplicate={setDraft}
+              duplicate={open}
               removed={() => choose(standard)}
             />
           )

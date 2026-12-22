@@ -35,7 +35,8 @@ def paths(workspace: Path) -> ProjectPaths:
         "../not-a-package",
         "ok;echo",
         "node @ git+https://example.test",
-        "pytest>=8",
+        "pytest>=8; python_version < '3'",
+        "pytest[extra]",
         "finthesis",
         "example==1.0\n--find-links",
         "not/allowed",
@@ -138,7 +139,14 @@ def test_managed_research_packages(paths: ProjectPaths, capsys: pytest.CaptureFi
         assert main(["--json", "--project-root", str(paths.root), "env", *args]) == 0
         return capsys.readouterr().out
 
-    env_id = str(json.loads(cli("create", "first", "--package", "pytest", "--offline"))["id"])
+    # Presets may name libraries the baseline already provides.
+    with pytest.raises(FinThesisError, match="incompatible with ruff"):
+        env.create(paths, "bad", packages=["ruff==0.0.1"], offline=True)
+    env_id = str(
+        json.loads(cli("create", "first", "--package", "pytest", "--package", "ruff", "--offline"))[
+            "id"
+        ]
+    )
     initial = env.interpreter(paths, env_id)
     first = env.details(paths, env_id)
     assert first.problem is None
@@ -173,11 +181,14 @@ def test_managed_research_packages(paths: ProjectPaths, capsys: pytest.CaptureFi
             env.delete(paths, env_id, confirm="first")
         with pytest.raises(FinThesisError, match="in use"):
             env.change(paths, env_id, "install", ["pyright"], offline=True)
-    for spec in ("pytest==0.0.000", "ruff"):
-        with pytest.raises(FinThesisError):
-            env.change(paths, env_id, "install", [spec], offline=True)
-        assert env.interpreter(paths, env_id) == initial
-        assert env.details(paths, env_id).lock == first.lock
+    # An incompatible version fails; a satisfied managed package is a no-op.
+    with pytest.raises(FinThesisError):
+        env.change(paths, env_id, "install", ["pytest==0.0.000"], offline=True)
+    env.change(paths, env_id, "install", ["ruff"], offline=True)
+    with pytest.raises(FinThesisError, match="managed"):
+        env.change(paths, env_id, "install", ["ruff==0.0.1"], offline=True)
+    assert env.interpreter(paths, env_id) == initial
+    assert env.details(paths, env_id).lock == first.lock
     file = paths.root / "environment.lock.json"
     cli("export", "first", str(file))
     assert str(paths.root) not in file.read_text()
