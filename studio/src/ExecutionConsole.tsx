@@ -107,6 +107,8 @@ function errorCount(session: Session): number {
   return count;
 }
 
+const HEIGHT_KEY = "finthesis:console-height";
+
 export function ExecuteConsole({
   actions,
   requestFor,
@@ -140,8 +142,13 @@ export function ExecuteConsole({
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
-  const [height, setHeight] = useState(340);
-  const manualHeight = useRef<number | null>(null);
+  const [height, setHeight] = useState(
+    () => Number(sessionStorage.getItem(HEIGHT_KEY)) || 340,
+  );
+  // A height chosen earlier in this browser session stays in effect.
+  const manualHeight = useRef<number | null>(
+    Number(sessionStorage.getItem(HEIGHT_KEY)) || null,
+  );
   const dimsRef = useRef<{ width: number; height: number } | null>(null);
   const navInFlight = useRef(false);
   const lastNavAt = useRef(0);
@@ -865,6 +872,11 @@ export function ExecuteConsole({
                     setHeight(next);
                   };
                   const up = () => {
+                    if (manualHeight.current)
+                      sessionStorage.setItem(
+                        HEIGHT_KEY,
+                        String(manualHeight.current),
+                      );
                     window.removeEventListener("pointermove", move);
                     window.removeEventListener("pointerup", up);
                   };
