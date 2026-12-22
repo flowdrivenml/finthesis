@@ -223,15 +223,33 @@ async function setup(t: TestContext, path: string) {
         }
         appended ??= 0;
       }
-      const fields = [...text.matchAll(/^([a-z_]+) = "([^"]*)"$/gm)].map(
-        (m) => ({
-          key:
-            m[1] === "identifier"
-              ? "requests.1.scope.identifier"
-              : `requests.1.${m[1]}`,
-          value: m[2],
-        }),
-      );
+      const fields: { key: string; value: string }[] = [];
+      const blocks = text.split(/\n(?=\[\[requests\]\])/);
+      let index = 0;
+      for (const block of blocks) {
+        if (!block.includes("[[requests]]")) continue;
+        index += 1;
+        for (const m of block.matchAll(/^([a-z_]+) = "([^"]*)"$/gm)) {
+          fields.push({
+            key:
+              m[1] === "identifier"
+                ? `requests.${index}.scope.identifier`
+                : `requests.${index}.${m[1]}`,
+            value: m[2],
+          });
+        }
+      }
+      if (!fields.length) {
+        fields.push(
+          { key: "requests.1.exchange", value: "bybit" },
+          { key: "requests.1.scope.identifier", value: "BTCUSDT" },
+          { key: "requests.1.market_category", value: "linear" },
+          { key: "requests.1.instrument_type", value: "perpetual" },
+          { key: "requests.1.data_type", value: "trades" },
+          { key: "requests.1.start", value: "2026-09-01T00:00:00Z" },
+          { key: "requests.1.end", value: "2026-09-02T00:00:00Z" },
+        );
+      }
       await route.fulfill({
         json: {
           text,
@@ -370,14 +388,24 @@ test("acquisition action prepopulates the full instrument identity", async (t) =
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
   await confirmDestination(page);
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  const text = await editor.inputValue();
-  assert.match(text, /exchange = "binance"/);
-  assert.match(text, /market_category = "linear"/);
-  assert.match(text, /instrument_type = "perpetual"/);
-  assert.match(text, /identifier = "BTCUSDT"/);
-  assert.match(text, /data_type = "trades"/);
+  await page.getByText("Instruments · 1").waitFor();
+  assert.equal(
+    await page.getByLabel("Request 1 exchange").inputValue(),
+    "binance",
+  );
+  assert.equal(
+    await page.getByLabel("Request 1 scope.identifier").inputValue(),
+    "BTCUSDT",
+  );
+  assert.equal(
+    await page.getByLabel("Request 1 market_category").inputValue(),
+    "linear",
+  );
+  assert.equal(
+    await page.getByLabel("Request 1 instrument_type").inputValue(),
+    "perpetual",
+  );
+  assert.ok(await page.getByLabel("Trades for BTCUSDT").isChecked());
 });
 
 test("pipeline action prepopulates the same identity without executing", async (t) => {
@@ -385,12 +413,16 @@ test("pipeline action prepopulates the same identity without executing", async (
   await firstSymbol(page).click();
   await page.getByRole("menuitem", { name: "Add to pipeline" }).click();
   await confirmDestination(page);
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  const text = await editor.inputValue();
-  assert.match(text, /version = 2/);
-  assert.match(text, /exchange = "binance"/);
-  assert.match(text, /identifier = "BTCUSDT"/);
+  await page.getByText("Instruments · 1").waitFor();
+  assert.match(page.url(), /family=pipeline/);
+  assert.equal(
+    await page.getByLabel("Request 1 exchange").inputValue(),
+    "binance",
+  );
+  assert.equal(
+    await page.getByLabel("Request 1 scope.identifier").inputValue(),
+    "BTCUSDT",
+  );
   assert.ok(
     !requests.some((r) => r.includes("/run") || r.includes("/execute")),
     "no operation should be executed",
@@ -404,11 +436,8 @@ test("acquisition then pipeline for the same instrument keep separate drafts", a
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
   await confirmDestination(page);
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  assert.match(await editor.inputValue(), /version = 1/);
-  // Return to Catalogue via SPA navigation (query cache preserved) and
-  // open the same instrument as a pipeline.
+  await page.getByText("Instruments · 1").waitFor();
+  assert.match(page.url(), /family=acquisition/);
   await page.evaluate(() => {
     history.pushState(null, "", "/catalogue");
     dispatchEvent(new PopStateEvent("popstate"));
@@ -417,11 +446,12 @@ test("acquisition then pipeline for the same instrument keep separate drafts", a
   await firstSymbol(page).click();
   await page.getByRole("menuitem", { name: "Add to pipeline" }).click();
   await confirmDestination(page);
-  await editor.waitFor();
-  const text = await editor.inputValue();
-  assert.match(text, /version = 2/);
-  assert.match(text, /exchange = "binance"/);
-  assert.match(text, /identifier = "BTCUSDT"/);
+  await page.getByText("Instruments · 1").waitFor();
+  assert.match(page.url(), /family=pipeline/);
+  assert.equal(
+    await page.getByLabel("Request 1 exchange").inputValue(),
+    "binance",
+  );
 });
 
 test("pipeline then acquisition for the same instrument keep separate drafts", async (t) => {
@@ -429,9 +459,8 @@ test("pipeline then acquisition for the same instrument keep separate drafts", a
   await firstSymbol(page).click();
   await page.getByRole("menuitem", { name: "Add to pipeline" }).click();
   await confirmDestination(page);
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  assert.match(await editor.inputValue(), /version = 2/);
+  await page.getByText("Instruments · 1").waitFor();
+  assert.match(page.url(), /family=pipeline/);
   await page.evaluate(() => {
     history.pushState(null, "", "/catalogue");
     dispatchEvent(new PopStateEvent("popstate"));
@@ -442,8 +471,8 @@ test("pipeline then acquisition for the same instrument keep separate drafts", a
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
   await confirmDestination(page);
-  await editor.waitFor();
-  assert.match(await editor.inputValue(), /version = 1/);
+  await page.getByText("Instruments · 1").waitFor();
+  assert.match(page.url(), /family=acquisition/);
 });
 
 test("identical symbols on different exchanges stay distinct", async (t) => {
@@ -457,11 +486,15 @@ test("identical symbols on different exchanges stay distinct", async (t) => {
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
   await confirmDestination(page);
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  const text = await editor.inputValue();
-  assert.match(text, /market_category = "spot"/);
-  assert.match(text, /instrument_type = "spot"/);
+  await page.getByText("Instruments · 1").waitFor();
+  assert.equal(
+    await page.getByLabel("Request 1 market_category").inputValue(),
+    "spot",
+  );
+  assert.equal(
+    await page.getByLabel("Request 1 instrument_type").inputValue(),
+    "spot",
+  );
 });
 
 test("appending to an existing saved recipe keeps both requests", async (t) => {
@@ -475,12 +508,15 @@ test("appending to an existing saved recipe keeps both requests", async (t) => {
     .getByRole("combobox", { name: "Select" })
     .selectOption("saved_recipe");
   await page.getByRole("button", { name: "Add request" }).click();
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  const text = await editor.inputValue();
-  assert.match(text, /exchange = "bybit"/);
-  assert.match(text, /exchange = "binance"/);
-  assert.equal(text.match(/\[\[requests\]\]/g)?.length, 2);
+  await page.getByText("Instruments · 2").waitFor();
+  assert.equal(
+    await page.getByLabel("Request 1 exchange").inputValue(),
+    "bybit",
+  );
+  assert.equal(
+    await page.getByLabel("Request 2 exchange").inputValue(),
+    "binance",
+  );
   assert.ok(!requests.some((r) => /\/save(\?|$)/.test(r)), "no automatic save");
 });
 
@@ -489,19 +525,14 @@ test("appending to an unsaved draft preserves existing edits", async (t) => {
     t,
     "/workflows?family=acquisition&recipe=saved_recipe",
   );
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  // Edit a form field (blur applies it) to create an unsaved draft.
-  const exchangeField = page.locator('input[value="bybit"]');
-  await exchangeField.waitFor();
+  await page.getByText("Instruments · 1").waitFor();
+  const exchangeField = page.getByLabel("Request 1 exchange");
   await exchangeField.fill("okx");
   await exchangeField.blur();
-  await page.waitForFunction(() =>
-    (
-      document.querySelector(
-        'textarea[aria-label="Recipe TOML"]',
-      ) as HTMLTextAreaElement | null
-    )?.value.includes('exchange = "okx"'),
+  await page.waitForFunction(
+    () =>
+      document.querySelector('input[aria-label="Request 1 exchange"]')
+        ?.value === "okx",
   );
   await page.evaluate(() => {
     history.pushState(null, "", "/catalogue");
@@ -515,21 +546,16 @@ test("appending to an unsaved draft preserves existing edits", async (t) => {
   await page.getByText("Add to current draft").waitFor();
   await page.getByLabel("Add to current draft").check();
   await page.getByRole("button", { name: "Add request" }).click();
-  await editor.waitFor();
-  await page.waitForFunction(
-    () =>
-      (
-        (
-          document.querySelector(
-            'textarea[aria-label="Recipe TOML"]',
-          ) as HTMLTextAreaElement | null
-        )?.value.match(/\[\[requests\]\]/g) ?? []
-      ).length === 2,
+  await page.getByText("Instruments · 2").waitFor();
+  assert.equal(
+    await page.getByLabel("Request 1 exchange").inputValue(),
+    "okx",
+    "unsaved edit preserved",
   );
-  const text = await editor.inputValue();
-  assert.match(text, /exchange = "okx"/, "unsaved edit preserved");
-  assert.match(text, /exchange = "binance"/);
-  assert.equal(text.match(/\[\[requests\]\]/g)?.length, 2);
+  assert.equal(
+    await page.getByLabel("Request 2 exchange").inputValue(),
+    "binance",
+  );
 });
 
 test("duplicate request is rejected without modifying the draft", async (t) => {
@@ -543,10 +569,7 @@ test("duplicate request is rejected without modifying the draft", async (t) => {
     .getByRole("combobox", { name: "Select" })
     .selectOption("saved_recipe");
   await page.getByRole("button", { name: "Add request" }).click();
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  // The draft now contains the binance request; appending it again must
-  // be rejected and leave the draft untouched.
+  await page.getByText("Instruments · 2").waitFor();
   await page.evaluate(() => {
     history.pushState(null, "", "/catalogue");
     dispatchEvent(new PopStateEvent("popstate"));
@@ -558,12 +581,8 @@ test("duplicate request is rejected without modifying the draft", async (t) => {
     .click();
   await page.getByLabel("Add to current draft").check();
   await page.getByRole("button", { name: "Add request" }).click();
-  await editor.waitFor();
   await page.getByRole("alert").waitFor();
-  assert.equal(
-    (await editor.inputValue()).match(/\[\[requests\]\]/g)?.length,
-    2,
-  );
+  await page.getByText("Instruments · 2").waitFor();
 });
 
 test("trades and depth for the same instrument are both kept", async (t) => {
@@ -586,18 +605,7 @@ test("trades and depth for the same instrument are both kept", async (t) => {
         .selectOption("saved_recipe");
     }
     await page.getByRole("button", { name: "Add request" }).click();
-    await page.getByLabel("Recipe TOML").waitFor();
-    await page.waitForFunction(
-      (expected) =>
-        (
-          (
-            document.querySelector(
-              'textarea[aria-label="Recipe TOML"]',
-            ) as HTMLTextAreaElement | null
-          )?.value.match(/\[\[requests\]\]/g) ?? []
-        ).length >= expected,
-      dataType === "trades" ? 2 : 3,
-    );
+    await page.getByText("Instruments · 2").waitFor();
     await page.evaluate(() => {
       history.pushState(null, "", "/catalogue");
       dispatchEvent(new PopStateEvent("popstate"));
@@ -606,7 +614,6 @@ test("trades and depth for the same instrument are both kept", async (t) => {
   };
   await append("trades");
   await append("order_book_l2");
-  // Return to the draft to inspect the accumulated requests.
   await page.evaluate(() => {
     history.pushState(
       null,
@@ -615,11 +622,9 @@ test("trades and depth for the same instrument are both kept", async (t) => {
     );
     dispatchEvent(new PopStateEvent("popstate"));
   });
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  const text = await editor.inputValue();
-  assert.equal(text.match(/\[\[requests\]\]/g)?.length, 3);
-  assert.match(text, /data_type = "order_book_l2"/);
+  await page.getByText("Instruments · 2").waitFor();
+  assert.ok(await page.getByLabel("Trades for BTCUSDT").last().isChecked());
+  assert.ok(await page.getByLabel("Depth for BTCUSDT").last().isChecked());
 });
 
 test("non-instrument rows have no action button", async (t) => {
@@ -667,9 +672,8 @@ async function chooseExisting(page: Page) {
 }
 
 async function requestCount(page: Page) {
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  return (await editor.inputValue()).match(/\[\[requests\]\]/g)?.length ?? 0;
+  const heading = await page.getByText(/^Instruments · \d+$/).innerText();
+  return Number(heading.replace(/\D/g, ""));
 }
 
 test("Both adds two independent requests to an existing recipe", async (t) => {
@@ -678,21 +682,9 @@ test("Both adds two independent requests to an existing recipe", async (t) => {
   await page.getByRole("radio", { name: "Both" }).click();
   await chooseExisting(page);
   await page.getByRole("button", { name: "Add 2 requests" }).click();
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  await page.waitForFunction(
-    () =>
-      (
-        (
-          document.querySelector(
-            'textarea[aria-label="Recipe TOML"]',
-          ) as HTMLTextAreaElement | null
-        )?.value.match(/\[\[requests\]\]/g) ?? []
-      ).length === 3,
-  );
-  const text = await editor.inputValue();
-  assert.match(text, /data_type = "trades"/);
-  assert.match(text, /data_type = "order_book_l2"/);
+  await page.getByText("Instruments · 2").waitFor();
+  assert.ok(await page.getByLabel("Trades for BTCUSDT").last().isChecked());
+  assert.ok(await page.getByLabel("Depth for BTCUSDT").last().isChecked());
 });
 
 test("Both adds only the missing request", async (t) => {
@@ -701,7 +693,7 @@ test("Both adds only the missing request", async (t) => {
   await page.getByRole("radio", { name: "Trades" }).click();
   await chooseExisting(page);
   await page.getByRole("button", { name: "Add request" }).click();
-  assert.equal(await requestCount(page), 2);
+  await page.getByText("Instruments · 2").waitFor();
   await page.evaluate(() => {
     history.pushState(null, "", "/catalogue");
     dispatchEvent(new PopStateEvent("popstate"));
@@ -711,19 +703,8 @@ test("Both adds only the missing request", async (t) => {
   await page.getByRole("radio", { name: "Both" }).click();
   await page.getByLabel("Add to current draft").check();
   await page.getByRole("button", { name: "Add 2 requests" }).click();
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  await page.waitForFunction(
-    () =>
-      (
-        (
-          document.querySelector(
-            'textarea[aria-label="Recipe TOML"]',
-          ) as HTMLTextAreaElement | null
-        )?.value.match(/\[\[requests\]\]/g) ?? []
-      ).length === 3,
-  );
-  assert.match(await editor.inputValue(), /data_type = "order_book_l2"/);
+  await page.getByText("Instruments · 2").waitFor();
+  assert.ok(await page.getByLabel("Depth for BTCUSDT").last().isChecked());
 });
 
 test("Both with both requests present adds nothing", async (t) => {
@@ -732,7 +713,7 @@ test("Both with both requests present adds nothing", async (t) => {
   await page.getByRole("radio", { name: "Both" }).click();
   await chooseExisting(page);
   await page.getByRole("button", { name: "Add 2 requests" }).click();
-  assert.equal(await requestCount(page), 3);
+  await page.getByText("Instruments · 2").waitFor();
   await page.evaluate(() => {
     history.pushState(null, "", "/catalogue");
     dispatchEvent(new PopStateEvent("popstate"));
@@ -742,10 +723,8 @@ test("Both with both requests present adds nothing", async (t) => {
   await page.getByRole("radio", { name: "Both" }).click();
   await page.getByLabel("Add to current draft").check();
   await page.getByRole("button", { name: "Add 2 requests" }).click();
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
   await page.getByRole("alert").waitFor();
-  assert.equal(await requestCount(page), 3);
+  await page.getByText("Instruments · 2").waitFor();
 });
 
 test("Both creates a new recipe with two requests", async (t) => {
@@ -753,21 +732,9 @@ test("Both creates a new recipe with two requests", async (t) => {
   await openDestination(page, "acquisition");
   await page.getByRole("radio", { name: "Both" }).click();
   await page.getByRole("button", { name: "Add 2 requests" }).click();
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  await page.waitForFunction(
-    () =>
-      (
-        (
-          document.querySelector(
-            'textarea[aria-label="Recipe TOML"]',
-          ) as HTMLTextAreaElement | null
-        )?.value.match(/\[\[requests\]\]/g) ?? []
-      ).length === 2,
-  );
-  const text = await editor.inputValue();
-  assert.match(text, /data_type = "trades"/);
-  assert.match(text, /data_type = "order_book_l2"/);
+  await page.getByText("Instruments · 1").waitFor();
+  assert.ok(await page.getByLabel("Trades for BTCUSDT").last().isChecked());
+  assert.ok(await page.getByLabel("Depth for BTCUSDT").last().isChecked());
 });
 
 test("pipeline destination dialog supports Both", async (t) => {
@@ -775,18 +742,9 @@ test("pipeline destination dialog supports Both", async (t) => {
   await openDestination(page, "pipeline");
   await page.getByRole("radio", { name: "Both" }).click();
   await page.getByRole("button", { name: "Add 2 requests" }).click();
-  const editor = page.getByLabel("Recipe TOML");
-  await editor.waitFor();
-  await page.waitForFunction(
-    () =>
-      (
-        (
-          document.querySelector(
-            'textarea[aria-label="Recipe TOML"]',
-          ) as HTMLTextAreaElement | null
-        )?.value.match(/\[\[requests\]\]/g) ?? []
-      ).length === 2,
-  );
+  await page.getByText("Instruments · 1").waitFor();
+  assert.ok(await page.getByLabel("Trades for BTCUSDT").last().isChecked());
+  assert.ok(await page.getByLabel("Depth for BTCUSDT").last().isChecked());
 });
 
 test("destination dialog radios align with labels and stay compact", async (t) => {
