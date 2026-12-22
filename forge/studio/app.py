@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StatusError
 
+from forge.application.controller import Controller
 from forge.shared.database.connection import database_environment, pinned_registry
 from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
@@ -228,7 +229,8 @@ def create_app(
             raise FinThesisError("Choose the other environment to open a separate Studio session.")
         return await switch()
 
-    app.include_router(operations.router(context), prefix=API)
+    controller = Controller(context)
+    app.include_router(operations.router(context, controller), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(environments.router(context), prefix=API)
@@ -240,7 +242,7 @@ def create_app(
     app.include_router(imports.router(context), prefix=API)
     app.include_router(profile_routes.router(context), prefix=API)
     app.include_router(tracking.router(context, tracker), prefix=API)
-    app.include_router(canonical_routes.router(context), prefix=API)
+    app.include_router(canonical_routes.router(context, controller), prefix=API)
     app.mount("/assets", StaticFiles(directory=assets / "assets", check_dir=False), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)

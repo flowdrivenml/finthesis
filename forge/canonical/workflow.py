@@ -15,6 +15,7 @@ import json
 import re
 import shutil
 import tempfile
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -609,8 +610,11 @@ async def execute_job(
     *,
     executable: Path | None = None,
     limit: float = 3600,
+    progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Run the managed Engine and register the verified publication."""
+    if progress is not None:
+        progress("preparing Engine execution")
     operation = paths.runs_dir / f"canonical-normalize-{uuid4().hex}"
     operation.mkdir(parents=True, exist_ok=False)
     job_path = operation / "job.json"
@@ -624,6 +628,8 @@ async def execute_job(
     await disk(pinned.chmod, 0o755)
     if await disk(checksum, pinned) != await disk(checksum, binary):
         raise invalid("Managed Engine changed during execution preparation.")
+    if progress is not None:
+        progress("executing canonical normalization")
     _, stdout, stderr = await run_engine_async(
         paths,
         ["--canonical-normalize", str(job_path)],
@@ -642,6 +648,8 @@ async def execute_job(
             message = str(error)
         raise invalid(f"Custom canonical normalization failed: {message}")
     evidence = check_evidence(payload.get("registration_evidence"), prepared)
+    if progress is not None:
+        progress("registering canonical publication")
     receipt = {
         "operation": "normalize_custom",
         "job_id": prepared["job"]["job_id"],

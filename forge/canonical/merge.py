@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
@@ -158,8 +159,11 @@ async def execute_merge(
     *,
     executable: Path | None = None,
     limit: float = 3600,
+    progress: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Run the managed Engine merge and register the verified publication."""
+    if progress is not None:
+        progress("preparing Engine execution")
     operation = paths.runs_dir / f"canonical-merge-{uuid4().hex}"
     operation.mkdir(parents=True, exist_ok=False)
     document_path = operation / "merge.json"
@@ -173,6 +177,8 @@ async def execute_merge(
     await disk(pinned.chmod, 0o755)
     if await disk(checksum, pinned) != await disk(checksum, binary):
         raise invalid("Managed Engine changed during merge preparation.")
+    if progress is not None:
+        progress("executing canonical merge")
     _, stdout, stderr = await run_engine_async(
         paths,
         ["--canonical-merge", str(document_path)],
@@ -188,6 +194,8 @@ async def execute_merge(
         message = str(cast(dict[str, object], error).get("message", "unknown error"))
         raise invalid(f"Custom canonical merge failed: {message}")
     evidence = check_evidence(payload.get("registration_evidence"), prepared)
+    if progress is not None:
+        progress("registering canonical publication")
     receipt = {
         "operation": "merge_custom",
         "job_id": prepared["merge"]["job_id"],

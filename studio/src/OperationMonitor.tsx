@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Square } from "lucide-react";
 import { api, post } from "./api";
@@ -60,8 +60,14 @@ export function InlineOperationMonitor({
   id,
   navigate,
   onDismiss,
-}: { id: string; onDismiss: () => void } & Nav) {
+  onFinished,
+}: {
+  id: string;
+  onDismiss: () => void;
+  onFinished?: (item: Operation) => void;
+} & Nav) {
   const query = useQueryClient();
+  const reported = useRef<string | null>(null);
   const path = "/operations/" + encodeURIComponent(id);
   const status = useQuery({
     queryKey: ["operation", id],
@@ -85,8 +91,12 @@ export function InlineOperationMonitor({
     if (item && !item.active) {
       void query.invalidateQueries({ queryKey: ["runs"] });
       void query.invalidateQueries({ queryKey: ["operations"] });
+      if (reported.current !== item.id) {
+        reported.current = item.id;
+        onFinished?.(item);
+      }
     }
-  }, [item, query]);
+  }, [item, onFinished, query]);
   void now;
   if (!item) {
     return (

@@ -283,7 +283,7 @@ async def resolve(context: ApplicationContext, request: Request) -> tuple[str, r
     return f"{prefix} {action}", selected
 
 
-def router(context: ApplicationContext) -> APIRouter:
+def router(context: ApplicationContext, controller: Controller | None = None) -> APIRouter:
     routes = APIRouter()
     routes.include_router(operation_runs.router(context))
     routes.include_router(workflow_library.router(context))
@@ -302,6 +302,8 @@ def router(context: ApplicationContext) -> APIRouter:
             "monitored": viewer is not None,
             "monitor_warning": viewer.warning if isinstance(viewer, monitor.Session) else "",
         }
+
+    owner = controller or Controller(context)
 
     async def invoke(
         key: str, values: Values, ctx: ApplicationContext, progress: Progress
@@ -327,7 +329,7 @@ def router(context: ApplicationContext) -> APIRouter:
                 session.finish(state == "completed", state)
             return result
 
-    owner = Controller(context, invoke=invoke)
+    owner.invoke = invoke
     routes.include_router(inventory.router(context, owner))
     routes.include_router(administration.router(context, owner))
     _controllers.add(owner)

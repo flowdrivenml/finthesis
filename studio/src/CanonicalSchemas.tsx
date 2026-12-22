@@ -9,7 +9,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
-import { ErrorNotice, Status } from "./OperationControls";
+import { ErrorNotice, Status, type Operation } from "./OperationControls";
+import { InlineOperationMonitor } from "./OperationMonitor";
 
 type SchemaColumn = { name: string; type: string; nullable: boolean };
 type SchemaField = {
@@ -96,6 +97,13 @@ type Receipt = {
   files_written: number;
   integrity_status: string;
   registration: { dataset_id: number; publication: string };
+};
+type OperationResult = {
+  state: string;
+  result: {
+    prepared?: Record<string, unknown>;
+    receipt?: Receipt;
+  } | null;
 };
 type FieldRow = {
   name: string;
@@ -1057,9 +1065,13 @@ function RecordingSection({ onRegistered }: { onRegistered: () => void }) {
 function PublicationSection({
   refreshKey,
   onChanged,
+  registry,
+  navigate,
 }: {
   refreshKey: number;
   onChanged: () => void;
+  registry: string | null;
+  navigate: Workspace["navigate"];
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
@@ -1069,16 +1081,44 @@ function PublicationSection({
       api<{ publications: Publication[] }>("/canonical/datasets", signal),
   });
   const [choice, setChoice] = useState<number[]>([]);
+  const [operationId, setOperationId] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [resultError, setResultError] = useState<Error | null>(null);
+  async function finishMerge(item: Operation) {
+    if (!operationId) return;
+    if (
+      item.state === "failed" ||
+      item.state === "interrupted" ||
+      item.state === "blocked"
+    ) {
+      return;
+    }
+    try {
+      const raw = await api<OperationResult>(
+        "/canonical/operations/" + encodeURIComponent(operationId),
+      );
+      if (raw.result?.receipt) setReceipt(raw.result.receipt);
+      onChanged();
+    } catch (error) {
+      setResultError(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
   const merge = useMutation({
     mutationFn: () =>
-      post<{ receipt: Receipt }>("/canonical/merge", {
-        registry: null,
+      post<{ operation?: { id: string } }>("/canonical/merge", {
+        registry,
         dataset_ids: choice,
         execute: true,
+        background: true,
       }),
-    onSuccess: () => {
-      setChoice([]);
-      onChanged();
+    onSuccess: (result) => {
+      setResultError(null);
+      setReceipt(null);
+      if (result.operation?.id) {
+        setChoice([]);
+        setOperationId(result.operation.id);
+        onChanged();
+      }
     },
   });
   async function open(id: number) {
@@ -1108,7 +1148,7 @@ function PublicationSection({
           Refresh
         </button>
       </div>
-      <ErrorNotice error={publications.error || merge.error} />
+      <ErrorNotice error={publications.error || merge.error || resultError} />
       <table>
         <thead>
           <tr>
@@ -1162,21 +1202,30 @@ function PublicationSection({
       </table>
       <div className="row">
         <button
-          disabled={choice.length < 2 || merge.isPending}
+          disabled={
+            choice.length < 2 || merge.isPending || Boolean(operationId)
+          }
           onClick={() => merge.mutate()}
         >
           <Play />
           Merge selected publications
         </button>
         <span className="muted">
-          Homogeneous merge requires identical canonical schema fingerprints.
+          Homogeneous merge requires identical schema fingerprints.
         </span>
       </div>
-      {merge.data && (
+      {operationId && (
+        <InlineOperationMonitor
+          id={operationId}
+          navigate={navigate}
+          onFinished={(item) => void finishMerge(item)}
+          onDismiss={() => setOperationId(null)}
+        />
+      )}
+      {receipt && (
         <p role="status">
-          Merged {merge.data.receipt.events_written} rows into dataset{" "}
-          {merge.data.receipt.registration.dataset_id} (
-          {merge.data.receipt.integrity_status})
+          Merged {receipt.events_written} rows into dataset{" "}
+          {receipt.registration.dataset_id} ({receipt.integrity_status})
         </p>
       )}
       {selected !== null && detail && (
@@ -1193,7 +1242,8 @@ function PublicationSection({
 
 export default function CanonicalSchemas({
   context,
-}: Pick<Workspace, "context">) {
+  navigate,
+}: Pick<Workspace, "context" | "navigate">) {
   const query = useQueryClient();
   const [refreshKey, bump] = useState(0);
   const inventory = useQuery({
@@ -1244,6 +1294,29 @@ export default function CanonicalSchemas({
     null,
   );
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [operationId, setOperationId] = useState<string | null>(null);
+  const [resultError, setResultError] = useState<Error | null>(null);
+  async function finishNormalize(item: Operation) {
+    if (!operationId) return;
+    if (
+      item.state === "failed" ||
+      item.state === "interrupted" ||
+      item.state === "blocked"
+    ) {
+      return;
+    }
+    try {
+      const raw = await api<OperationResult>(
+        "/canonical/operations/" + encodeURIComponent(operationId),
+      );
+      if (raw.result?.prepared) setPrepared(raw.result.prepared);
+      if (raw.result?.receipt) setReceipt(raw.result.receipt);
+      bump((value) => value + 1);
+      void query.invalidateQueries({ queryKey: ["canonical-datasets"] });
+    } catch (error) {
+      setResultError(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
   const prepare = useMutation({
     mutationFn: () =>
       post<{ prepared: Record<string, unknown>; receipt?: Receipt }>(
@@ -1259,25 +1332,34 @@ export default function CanonicalSchemas({
     onSuccess: (result) => {
       setPrepared(result.prepared);
       setReceipt(null);
+      setResultError(null);
     },
   });
   const execute = useMutation({
     mutationFn: () =>
-      post<{ prepared: Record<string, unknown>; receipt: Receipt }>(
-        "/canonical/normalize",
-        {
-          registry: context.registry,
-          profile_id: profileId,
-          recording_id: Number(recordingId),
-          dataset_name: datasetName || null,
-          execute: true,
-        },
-      ),
+      post<{
+        prepared?: Record<string, unknown>;
+        receipt?: Receipt;
+        operation?: { id: string };
+      }>("/canonical/normalize", {
+        registry: context.registry,
+        profile_id: profileId,
+        recording_id: Number(recordingId),
+        dataset_name: datasetName || null,
+        execute: true,
+        background: true,
+      }),
     onSuccess: (result) => {
-      setPrepared(result.prepared);
-      setReceipt(result.receipt);
-      bump((value) => value + 1);
-      void query.invalidateQueries({ queryKey: ["canonical-datasets"] });
+      setResultError(null);
+      setReceipt(null);
+      if (result.operation?.id) {
+        setOperationId(result.operation.id);
+      } else if (result.receipt) {
+        setPrepared(result.prepared ?? null);
+        setReceipt(result.receipt);
+        bump((value) => value + 1);
+        void query.invalidateQueries({ queryKey: ["canonical-datasets"] });
+      }
     },
   });
   const schemas = (inventory.data?.custom ?? [])
@@ -1408,14 +1490,27 @@ export default function CanonicalSchemas({
           </button>
           <button
             className="primary"
-            disabled={!profileId || !recordingId || execute.isPending}
+            disabled={
+              !profileId ||
+              !recordingId ||
+              execute.isPending ||
+              Boolean(operationId)
+            }
             onClick={() => execute.mutate()}
           >
             <Play />
             Normalize and publish
           </button>
         </div>
-        <ErrorNotice error={prepare.error || execute.error} />
+        <ErrorNotice error={prepare.error || execute.error || resultError} />
+        {operationId && (
+          <InlineOperationMonitor
+            id={operationId}
+            navigate={navigate}
+            onFinished={(item) => void finishNormalize(item)}
+            onDismiss={() => setOperationId(null)}
+          />
+        )}
         {prepared && (
           <p role="status" className="mono">
             Job {String(prepared.job_id)} · dataset{" "}
@@ -1447,6 +1542,8 @@ export default function CanonicalSchemas({
       <RecordingSection onRegistered={() => bump((value) => value + 1)} />
       <PublicationSection
         refreshKey={refreshKey}
+        registry={context.registry}
+        navigate={navigate}
         onChanged={() => bump((value) => value + 1)}
       />
     </div>

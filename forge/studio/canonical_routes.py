@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.application.actions import BY_KEY
+from forge.application.controller import Controller, Operation
 from forge.canonical import merge as merge_service
 from forge.canonical import publications as publication_service
 from forge.canonical import service, workflow
@@ -60,6 +63,7 @@ class NormalizationRequest(BaseModel):
     recording_id: int = Field(gt=0)
     dataset_name: str | None = Field(default=None, max_length=64)
     execute: bool = False
+    background: bool = False
 
 
 class MergeRequest(BaseModel):
@@ -68,6 +72,36 @@ class MergeRequest(BaseModel):
     dataset_ids: list[int] = Field(min_length=2, max_length=256)
     dataset_name: str | None = Field(default=None, max_length=64)
     execute: bool = False
+    background: bool = False
+
+
+def _normalization_summary(prepared: dict[str, object]) -> dict[str, object]:
+    job = prepared["job"]
+    output = prepared["output"]
+    plan = prepared["plan"]
+    assert isinstance(job, dict) and isinstance(output, dict) and isinstance(plan, dict)
+    return {
+        "job_id": job["job_id"],
+        "dataset_id": job["dataset_id"],
+        "dataset_root": output["dataset_path"],
+        "header_check": prepared.get("header_check", {}),
+        "columns": plan["columns"],
+        "schema": prepared["schema"],
+        "profile": prepared["profile"],
+    }
+
+
+def _merge_summary(prepared: dict[str, object]) -> dict[str, object]:
+    document = prepared["merge"]
+    output = prepared["output"]
+    assert isinstance(document, dict) and isinstance(output, dict)
+    return {
+        "job_id": document["job_id"],
+        "dataset_id": document["dataset_id"],
+        "dataset_root": output["dataset_path"],
+        "schema": prepared["schema"],
+        "inputs": prepared["inputs"],
+    }
 
 
 def _inventory(paths: ProjectPaths) -> dict[str, object]:
@@ -97,9 +131,57 @@ def _validate(paths: ProjectPaths, text: str) -> dict[str, object]:
     }
 
 
-def router(context: ApplicationContext) -> APIRouter:
+def router(context: ApplicationContext, controller: Controller | None = None) -> APIRouter:
     routes = APIRouter()
     paths = context.paths
+    owner = controller or Controller(context)
+
+    def operation(operation_id: str) -> Operation:
+        items = ([owner.current] if owner.current is not None else []) + owner.history
+        for item in items:
+            if item.id == operation_id and item.title.startswith("canonical "):
+                return item
+        raise HTTPException(404, "Canonical operation expired. Inspect Runs for retained evidence.")
+
+    def report(value: str) -> None:
+        current = owner.current
+        if current is None:
+            return
+        current.progress = value
+        current.record(value)
+
+    async def launch(
+        action_key: str,
+        reference: str,
+        apply: Callable[[], Awaitable[object]],
+        background: bool,
+    ) -> tuple[Operation, dict[str, object] | None]:
+        if owner.shutdown.emergency:
+            raise HTTPException(409, "Emergency shutdown has started.")
+        registry = await selected_registry_id(paths.root)
+        if owner.active() or owner.shutdown.emergency:
+            raise HTTPException(409, "Another operation is active. Wait for cleanup in Runs.")
+        owner.registry_identity = registry
+        try:
+            task = owner.launch(
+                BY_KEY[action_key],
+                {"reference": reference},
+                apply=apply,
+            )
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from error
+        launched = owner.current
+        assert launched is not None
+        if background:
+            return launched, None
+        await task
+        if launched.state == "failed":
+            raise HTTPException(422, launched.error or "Canonical operation failed.")
+        if launched.state in {"blocked", "interrupted", "cancelled"}:
+            raise HTTPException(409, launched.error or f"Canonical operation {launched.state}.")
+        result = launched.result
+        assert isinstance(result, dict)
+        return launched, result
 
     @routes.get("/schemas")
     async def inventory() -> dict[str, object]:
@@ -244,29 +326,75 @@ def router(context: ApplicationContext) -> APIRouter:
         if registry is not None and await selected_registry_id(paths.root) != registry:
             raise HTTPException(409, "Review the selected registry again.")
 
+    @routes.get("/canonical/operations/{operation_id}")
+    async def operation_result(operation_id: str) -> dict[str, object]:
+        item = operation(operation_id)
+        return {
+            "id": item.id,
+            "state": item.state,
+            "action": item.title,
+            "reference": item.reference,
+            "error": item.error,
+            "result": item.result,
+        }
+
     @routes.post("/canonical/normalize")
     async def normalize(body: NormalizationRequest) -> dict[str, object]:
         await check_registry(body.registry)
         try:
-            prepared = await workflow.prepare_job(
-                paths,
-                profile_id=body.profile_id,
-                recording_id=body.recording_id,
-                dataset_name=body.dataset_name,
-            )
-            summary: dict[str, object] = {
-                "job_id": prepared["job"]["job_id"],
-                "dataset_id": prepared["job"]["dataset_id"],
-                "dataset_root": prepared["output"]["dataset_path"],
-                "header_check": prepared.get("header_check", {}),
-                "columns": prepared["plan"]["columns"],
-                "schema": prepared["schema"],
-                "profile": prepared["profile"],
-            }
             if not body.execute:
-                return {"prepared": summary}
-            receipt = await workflow.execute_job(paths, prepared)
-            return {"prepared": summary, "receipt": receipt}
+
+                async def prepare() -> object:
+                    report("preparing canonical normalization")
+                    prepared = await workflow.prepare_job(
+                        paths,
+                        profile_id=body.profile_id,
+                        recording_id=body.recording_id,
+                        dataset_name=body.dataset_name,
+                    )
+                    return {
+                        "prepared": _normalization_summary(prepared),
+                        "status": "completed",
+                    }
+
+                _, result = await launch(
+                    "canonical normalize prepare",
+                    body.dataset_name or body.profile_id,
+                    prepare,
+                    False,
+                )
+                assert result is not None
+                return {"prepared": result["prepared"]}
+
+            async def execute() -> object:
+                report("preparing canonical normalization")
+                prepared = await workflow.prepare_job(
+                    paths,
+                    profile_id=body.profile_id,
+                    recording_id=body.recording_id,
+                    dataset_name=body.dataset_name,
+                )
+                summary = _normalization_summary(prepared)
+                receipt = await workflow.execute_job(paths, prepared, progress=report)
+                return {"prepared": summary, "receipt": receipt, "status": "completed"}
+
+            launched, result = await launch(
+                "canonical normalize",
+                body.dataset_name or body.profile_id,
+                execute,
+                body.background,
+            )
+            if body.background:
+                return {
+                    "operation": {
+                        "id": launched.id,
+                        "state": launched.state,
+                        "action": launched.title,
+                        "reference": launched.reference,
+                    }
+                }
+            assert result is not None
+            return {"prepared": result["prepared"], "receipt": result["receipt"]}
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -274,22 +402,54 @@ def router(context: ApplicationContext) -> APIRouter:
     async def merge(body: MergeRequest) -> dict[str, object]:
         await check_registry(body.registry)
         try:
-            prepared = await merge_service.prepare_merge_job(
-                paths,
-                dataset_ids=list(body.dataset_ids),
-                dataset_name=body.dataset_name,
-            )
-            summary: dict[str, object] = {
-                "job_id": prepared["merge"]["job_id"],
-                "dataset_id": prepared["merge"]["dataset_id"],
-                "dataset_root": prepared["output"]["dataset_path"],
-                "schema": prepared["schema"],
-                "inputs": prepared["inputs"],
-            }
             if not body.execute:
-                return {"prepared": summary}
-            receipt = await merge_service.execute_merge(paths, prepared)
-            return {"prepared": summary, "receipt": receipt}
+
+                async def prepare_merge() -> object:
+                    report("preparing canonical merge")
+                    prepared = await merge_service.prepare_merge_job(
+                        paths,
+                        dataset_ids=list(body.dataset_ids),
+                        dataset_name=body.dataset_name,
+                    )
+                    return {"prepared": _merge_summary(prepared), "status": "completed"}
+
+                _, result = await launch(
+                    "canonical merge prepare",
+                    body.dataset_name or ",".join(map(str, body.dataset_ids)),
+                    prepare_merge,
+                    False,
+                )
+                assert result is not None
+                return {"prepared": result["prepared"]}
+
+            async def execute_merge() -> object:
+                report("preparing canonical merge")
+                prepared = await merge_service.prepare_merge_job(
+                    paths,
+                    dataset_ids=list(body.dataset_ids),
+                    dataset_name=body.dataset_name,
+                )
+                summary = _merge_summary(prepared)
+                receipt = await merge_service.execute_merge(paths, prepared, progress=report)
+                return {"prepared": summary, "receipt": receipt, "status": "completed"}
+
+            launched, result = await launch(
+                "canonical merge",
+                body.dataset_name or ",".join(map(str, body.dataset_ids)),
+                execute_merge,
+                body.background,
+            )
+            if body.background:
+                return {
+                    "operation": {
+                        "id": launched.id,
+                        "state": launched.state,
+                        "action": launched.title,
+                        "reference": launched.reference,
+                    }
+                }
+            assert result is not None
+            return {"prepared": result["prepared"], "receipt": result["receipt"]}
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from error
 

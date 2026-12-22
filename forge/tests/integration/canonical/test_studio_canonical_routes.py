@@ -228,3 +228,118 @@ async def test_schema_routes_validate_list_and_register(
         cursor = await connection.execute("SELECT COUNT(*) FROM canonical_schemas")
         assert (await cursor.fetchone()) == (1,)
     assert service.catalogue(ProjectPaths.resolve(root=root)).is_dir()
+
+
+@pytest.mark.asyncio
+async def test_custom_execution_uses_shared_studio_operation_management(
+    tmp_path: Path, engine: Path
+) -> None:
+    import asyncio
+
+    pytest.importorskip("fastapi")
+    from fastapi import FastAPI
+
+    from forge.application.controller import Controller
+    from forge.studio import canonical_routes, operations
+
+    root = tmp_path / "workspace"
+    (root / "forge").mkdir(parents=True)
+    (root / "engine").mkdir()
+    (root / "forge/pyproject.toml").write_text('[project]\nname = "finthesis"\n', encoding="utf-8")
+    context = build_context(project_root=root, testing=True)
+    async with database_connection(database_dsn(root)) as connection:
+        async with connection.transaction():
+            cursor = await connection.execute("SELECT id FROM catalog_exchanges WHERE code='bybit'")
+            exchange = await cursor.fetchone()
+            assert exchange is not None
+            cursor = await connection.execute(
+                """INSERT INTO catalog_instruments
+                   (exchange_id,symbol,instrument_type,market_category)
+                   VALUES (?,?,?,?) RETURNING id""",
+                (int(exchange[0]), "BTCUSDT", "perpetual", "linear"),
+            )
+            inserted = await cursor.fetchone()
+            assert inserted is not None
+            instrument_id = int(inserted[0])
+    controller = Controller(context)
+    app = FastAPI()
+    app.include_router(operations.router(context, controller))
+    app.include_router(canonical_routes.router(context, controller))
+    schema_text = (EXAMPLES / "funding_rate.toml").read_text(encoding="utf-8")
+    profile_text = (EXAMPLES / "bybit.perpetual.linear.funding_rate.toml").read_text(
+        encoding="utf-8"
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        registry = await selected_registry_id(context.paths.root)
+        (
+            await client.post("/schemas/register", json={"registry": registry, "text": schema_text})
+        ).raise_for_status()
+        (
+            await client.post("/canonical/profiles/register", json={"text": profile_text})
+        ).raise_for_status()
+        raw = root / "data/raw/recordings"
+        raw.mkdir(parents=True)
+        recording_path = raw / "funding.csv"
+        recording_path.write_text(
+            "fundingTime,fundingRate,markPrice,indexPrice,nextFundingTime\n"
+            "1700000000000,0.0001,65000.5,64990.25,1700028800000\n",
+            encoding="utf-8",
+        )
+        registered = (
+            (
+                await client.post(
+                    "/canonical/recordings",
+                    json={
+                        "path": str(recording_path),
+                        "instrument_id": instrument_id,
+                        "format": "csv",
+                        "header": True,
+                    },
+                )
+            )
+            .raise_for_status()
+            .json()
+        )
+        response = (
+            (
+                await client.post(
+                    "/canonical/normalize",
+                    json={
+                        "registry": registry,
+                        "profile_id": "bybit.perpetual.linear.funding_rate",
+                        "recording_id": registered["recording"]["id"],
+                        "dataset_name": "background-funding",
+                        "execute": True,
+                        "background": True,
+                    },
+                )
+            )
+            .raise_for_status()
+            .json()
+        )
+        operation = response["operation"]
+        assert "receipt" not in response
+        observed: dict[str, object] = {}
+        for _ in range(100):
+            observed = (
+                (await client.get(f"/canonical/operations/{operation['id']}"))
+                .raise_for_status()
+                .json()
+            )
+            if observed["state"] not in ("running", "interrupting"):
+                break
+            await asyncio.sleep(0.05)
+        assert observed["state"] == "completed", observed
+        result = observed["result"]
+        assert isinstance(result, dict)
+        assert result["receipt"]["events_written"] == 1
+        listing = (await client.get("/operations")).raise_for_status().json()["operations"]
+        assert any(item["id"] == operation["id"] for item in listing)
+        publications = (
+            (await client.get("/canonical/datasets")).raise_for_status().json()["publications"]
+        )
+        assert [item["dataset_id"] for item in publications] == [
+            result["receipt"]["registration"]["dataset_id"]
+        ]
