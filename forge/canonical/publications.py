@@ -37,6 +37,15 @@ def _nested(value: object, label: str) -> dict[str, object]:
     return cast(dict[str, object], value)
 
 
+def _decoded(value: object) -> object:
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return None
+    return value
+
+
 def check_evidence(evidence: object, prepared: dict[str, Any]) -> dict[str, Any]:
     """Bind Engine evidence to the pinned schema, profile and inputs."""
     table = _evidence_table(evidence)
@@ -617,13 +626,51 @@ async def publication_lineage(paths: ProjectPaths, dataset_id: int) -> dict[str,
             }
             for entry in await merges.fetchall()
         ]
+    evidence_merges = _decoded(row[4])
+    if not isinstance(evidence_merges, list) or not evidence_merges:
+        evidence_merges = merge_inputs
+    source_recordings: list[dict[str, Any]] = []
+    seen_recordings: set[tuple[object, ...]] = set()
+    source_publications: list[dict[str, Any]] = []
+    seen_publications: set[tuple[object, ...]] = set()
+    if isinstance(evidence_merges, list):
+        for entry in cast(list[object], evidence_merges):
+            if not isinstance(entry, dict):
+                continue
+            table = cast(dict[str, object], entry)
+            for recording in cast(list[object], table.get("recordings") or []):
+                if not isinstance(recording, dict):
+                    continue
+                item = cast(dict[str, object], recording)
+                key = (
+                    item.get("path"),
+                    item.get("sha256"),
+                    item.get("format"),
+                    item.get("container"),
+                    item.get("member"),
+                )
+                if key in seen_recordings:
+                    continue
+                seen_recordings.add(key)
+                source_recordings.append(dict(item))
+            for publication in cast(list[object], table.get("source_publications") or []):
+                if not isinstance(publication, dict):
+                    continue
+                item = cast(dict[str, object], publication)
+                key = (item.get("path"), item.get("manifest_sha256"))
+                if key in seen_publications:
+                    continue
+                seen_publications.add(key)
+                source_publications.append(dict(item))
     return {
         "dataset_id": dataset_id,
         "operation": str(row[0]),
         "instrument_id": row[1],
         "stream_id": row[2],
-        "input": row[3],
-        "merge_inputs": row[4] or merge_inputs,
+        "input": _decoded(row[3]),
+        "merge_inputs": evidence_merges,
         "recordings": recordings,
+        "source_recordings": source_recordings,
+        "source_publications": source_publications,
         "merge_lineage": merge_inputs,
     }
