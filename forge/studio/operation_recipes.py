@@ -167,8 +167,22 @@ def _append_request(document: Any, append: Any, *, skip_duplicates: bool = False
     Returns whether a request was added.
     """
     requests = document.get("requests")
-    if not isinstance(requests, AoT) or not len(requests):
-        raise HTTPException(422, "This recipe has no requests to extend.")
+    if not isinstance(requests, AoT):
+        requests = tomlkit.aot()
+        document["requests"] = requests
+    if not len(requests):
+        # First request in an empty draft: build it from the append fields
+        # instead of cloning a nonexistent template request.
+        entry = tomlkit.table()
+        entry["exchange"] = append.exchange
+        entry["instrument_type"] = append.instrument_type
+        entry["market_category"] = append.market_category
+        entry["data_type"] = append.data_type
+        scope = tomlkit.table()
+        scope["identifier"] = append.identifier
+        entry["scope"] = scope
+        requests.append(entry)
+        return True
     key = (
         append.exchange,
         append.instrument_type,
