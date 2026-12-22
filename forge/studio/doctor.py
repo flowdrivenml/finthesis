@@ -72,6 +72,29 @@ def checks(context: ApplicationContext) -> dict[str, str]:
     }
 
 
+def _run_probe(name: str, argv: list[str], *, cwd: str, timeout: int, remediation: str) -> None:
+    try:
+        subprocess.run(
+            argv,
+            cwd=cwd,
+            check=True,
+            timeout=timeout,
+            capture_output=True,
+        )
+    except subprocess.TimeoutExpired:
+        raise FinThesisError(
+            f"Disposable {name} check timed out after {timeout} seconds. {remediation}"
+        ) from None
+    except subprocess.CalledProcessError as exc:
+        raise FinThesisError(
+            f"Disposable {name} check failed (exit status {exc.returncode}). {remediation}"
+        ) from None
+    except OSError:
+        raise FinThesisError(
+            f"Disposable {name} check could not be launched. {remediation}"
+        ) from None
+
+
 def smoke() -> None:
     """Never select or execute a user notebook, even when running inside a project."""
     program = """
@@ -102,22 +125,23 @@ if __name__ == "__main__":
     _, definitions = app.run()
     assert definitions["total"] == 3
 """)
-        try:
-            subprocess.run(
-                [sys.executable, "-I", str(app)],
-                cwd=directory,
-                check=True,
-                timeout=60,
-                capture_output=True,
-            )
-            subprocess.run(
-                [sys.executable, "-I", "-c", program],
-                cwd=directory,
-                check=True,
-                timeout=60,
-                capture_output=True,
-            )
-        except (subprocess.SubprocessError, OSError) as exc:
-            raise FinThesisError(
-                "Disposable notebook check failed. Repair with ./install.sh."
-            ) from exc
+        _run_probe(
+            "marimo",
+            [sys.executable, "-I", str(app)],
+            cwd=directory,
+            timeout=60,
+            remediation=(
+                "Check that marimo, polars and pyarrow are installed in this "
+                "environment, then repair with ./install.sh."
+            ),
+        )
+        _run_probe(
+            "Jupyter notebook kernel",
+            [sys.executable, "-I", "-c", program],
+            cwd=directory,
+            timeout=60,
+            remediation=(
+                "Check that the finthesis-research kernel and its notebook "
+                "dependencies are installed, then repair with ./install.sh."
+            ),
+        )
