@@ -263,12 +263,7 @@ async function setup(t: TestContext, path: string) {
 }
 
 const firstSymbol = (page: Page) =>
-  page
-    .locator("table tbody tr")
-    .first()
-    .locator("td")
-    .nth(1)
-    .locator("button");
+  page.locator("table tbody tr").first().locator("td").nth(1).locator("button");
 
 // The destination dialog defaults to "Create new"; confirm it.
 async function confirmDestination(page: Page) {
@@ -641,7 +636,8 @@ test("search and pagination still work", async (t) => {
   await page.waitForFunction(
     () =>
       document.querySelectorAll("table tbody tr").length > 0 &&
-      document.querySelectorAll("table tbody tr td")[1]?.textContent === "ETHUSDT",
+      document.querySelectorAll("table tbody tr td")[1]?.textContent ===
+        "ETHUSDT",
   );
   await page.getByLabel("Search inventory").fill("");
   await page.getByRole("button", { name: "Search", exact: true }).click();

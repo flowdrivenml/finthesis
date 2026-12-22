@@ -245,3 +245,15 @@ export const DESCRIPTIONS: Record<string, string> = {
   "presentation.editor":
     "The editor opened when Studio launches an external editor. Automatic uses the system default.",
 };
+
+/** Related settings shown inside expanded descriptions. */
+export const RELATED: Record<string, string[]> = {
+  "http.requests_per_second": ["http.max_concurrent", "http.timeout_seconds"],
+  "http.max_concurrent": ["http.requests_per_second", "http.max_attempts"],
+  "http.timeout_seconds": ["http.requests_per_second", "http.max_attempts"],
+  "http.max_attempts": ["http.timeout_seconds", "http.requests_per_second"],
+  "storage.data_root": ["cache.max_bytes"],
+  "cache.max_bytes": ["storage.data_root"],
+  "presentation.mode": ["presentation.color"],
+  "presentation.color": ["presentation.mode"],
+};

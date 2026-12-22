@@ -30,6 +30,7 @@ import {
   settingValue,
   sortSettings,
   DESCRIPTIONS,
+  RELATED,
 } from "./settingsPresentation";
 import { ErrorNotice } from "./OperationControls";
 
@@ -584,6 +585,24 @@ function Configuration({ context }: Workspace) {
                         <tr className="settings-description">
                           <td colSpan={4}>
                             <p>{DESCRIPTIONS[s.field] ?? s.purpose}</p>
+                            {RELATED[s.field]?.length ? (
+                              <p className="muted">
+                                Related:{" "}
+                                {RELATED[s.field].map((field, i) => (
+                                  <span key={field}>
+                                    {i > 0 && ", "}
+                                    <button
+                                      onClick={() => {
+                                        search("");
+                                        setExpanded(field);
+                                      }}
+                                    >
+                                      {settingLabel(field)}
+                                    </button>
+                                  </span>
+                                ))}
+                              </p>
+                            ) : null}
                             <p className="muted">
                               {s.default != null && (
                                 <>Default: {s.default} · </>

@@ -116,6 +116,7 @@ function Studio({ context }: { context: Context }) {
   const [light, setLight] = useState(() => localStorage.theme === "light");
   const [compact, collapse] = useState(() => localStorage.compact === "true");
   const [drawer, openDrawer] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const route = location.pathname.split("/")[1];
   const page = !route || route === "overview" ? "home" : route;
   const active = links.find((item) => item.path === "/" + page);
@@ -155,6 +156,20 @@ function Studio({ context }: { context: Context }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPalette(true);
+      }
+      if (e.key === "/" && !e.ctrlKey && !e.metaKey) {
+        const target = document.querySelector<HTMLElement>(
+          'input[aria-label*="Search" i], input[aria-label*="Filter" i]',
+        );
+        if (target) {
+          e.preventDefault();
+          target.focus();
+          if (target instanceof HTMLInputElement) target.select();
+        }
+      }
+      if (e.key === "?" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setShortcuts(true);
       }
     }
     addEventListener("popstate", pop);
@@ -320,6 +335,45 @@ function Studio({ context }: { context: Context }) {
           )}
         </Suspense>
       </main>
+      {shortcuts && (
+        <div
+          className="overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Keyboard shortcuts"
+        >
+          <div className="panel pad stack">
+            <div className="between">
+              <h2>Keyboard shortcuts</h2>
+              <button
+                aria-label="Close shortcuts"
+                onClick={() => setShortcuts(false)}
+              >
+                ×
+              </button>
+            </div>
+            <p>
+              <kbd>Ctrl K</kbd> — Command palette
+            </p>
+            <p>
+              <kbd>/</kbd> — Focus current search
+            </p>
+            <p>
+              <kbd>?</kbd> — This help
+            </p>
+            <p>
+              <kbd>Enter</kbd> — Confirm an active inline edit
+            </p>
+            <p>
+              <kbd>Escape</kbd> — Cancel an edit or close a temporary
+              interaction
+            </p>
+            <p>
+              <kbd>Shift+Click</kbd> — Select a range of instruments
+            </p>
+          </div>
+        </div>
+      )}
       <CommandDialog open={palette} onOpenChange={setPalette}>
         {navigation.map(({ group, items }) => (
           <CommandGroup heading={group} key={group}>
