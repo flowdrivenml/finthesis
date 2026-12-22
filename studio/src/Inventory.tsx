@@ -1,7 +1,12 @@
-import { useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   CloudDownload,
@@ -55,7 +60,6 @@ const columns = {
     "qty_step",
     "fetched_at",
   ],
-  Evidence: ["identity_key", "id", "evidence_kind", "source_observed_at"],
   Instruments: [
     "symbol",
     "exchange",
@@ -67,11 +71,6 @@ const columns = {
   ],
 };
 type View = keyof typeof columns;
-
-const identity = (row: Row) =>
-  [row.exchange, row.instrument_type, row.market_category, row.symbol].join(
-    ".",
-  );
 
 function Pager({
   offset,
@@ -103,77 +102,6 @@ function Pager({
   );
 }
 
-function Details({
-  row,
-  navigate,
-}: {
-  row: Row;
-  navigate: Workspace["navigate"];
-}) {
-  const ref = identity(row);
-  const [offset, go] = useState(0);
-  const args = new URLSearchParams({ identity: ref, offset: String(offset) });
-  const specs = useQuery({
-    queryKey: ["specifications", ref, offset],
-    enabled: !!row.symbol,
-    queryFn: ({ signal }) =>
-      api<Page>("/inventory/specifications?" + args, signal),
-  });
-  const params = new URLSearchParams({
-    family: "acquisition",
-    exchange: row.exchange,
-    market_category: row.market_category,
-    instrument_type: row.instrument_type,
-    instrument: row.symbol,
-  });
-  return (
-    <article className="panel pad stack">
-      <div className="between">
-        <h2>{row.symbol ?? row.name ?? row.code ?? row.identity_key}</h2>
-        {row.symbol &&
-          exchanges.includes(row.exchange) &&
-          categories.includes(row.market_category) && (
-            <button
-              className="primary"
-              onClick={() => navigate("/workflows?" + params)}
-            >
-              Draft acquisition <ArrowRight />
-            </button>
-          )}
-      </div>
-      {row.symbol && (
-        <>
-          <p className="muted">
-            Check the historical dates and provider support before planning a
-            download. Current specifications alone cannot establish historical
-            applicability.
-          </p>
-          <h3>Specification evidence</h3>
-          {specs.error && <p role="alert">{specs.error.message}</p>}
-          {specs.data && !specs.data.rows.length && (
-            <p className="muted">
-              No specification retained for this identity.
-            </p>
-          )}
-          {specs.data?.rows.map((entry, i) => (
-            <details key={i}>
-              <summary>
-                {entry.basis} · {entry.valid_from ?? "No recorded start"} →{" "}
-                {entry.valid_to ?? "No recorded end"}
-              </summary>
-              <Facts data={entry} />
-            </details>
-          ))}
-          {(!!offset || specs.data?.more) && (
-            <Pager offset={offset} more={!!specs.data?.more} go={go} />
-          )}
-        </>
-      )}
-      <h3>Recorded fields</h3>
-      <Facts data={row} />
-    </article>
-  );
-}
 function Declaration() {
   const [entity, kind] = useState("exchange");
   const [declaration, edit] = useState("");
@@ -275,7 +203,6 @@ const filters: Record<View, string[]> = {
   Instruments: ["market_category", "instrument", ...listed],
   Entries: [...common, "excluded", "conversion"],
   Rankings: ["currency", "universe"],
-  Evidence: [],
   Specifications: [],
   Exchanges: [],
 };
@@ -293,7 +220,6 @@ const sorts: Record<View, string[]> = {
   Exchanges: ["code", "name", "id"],
   Entries: ["rank", "symbol", "reference", "observed"],
   Rankings: ["created", "policy", "currency", "ranked", "universe", "id"],
-  Evidence: ["identity", "id", "observed", "kind"],
   Specifications: [],
 };
 const options: Record<string, string[]> = {
@@ -362,6 +288,281 @@ function Filters({ view, apply }: { view: View; apply: (value: Row) => void }) {
     </details>
   );
 }
+const actionable = (row: Row) =>
+  !!(
+    row.symbol &&
+    row.exchange &&
+    row.instrument_type &&
+    row.market_category &&
+    exchanges.includes(row.exchange) &&
+    categories.includes(row.market_category)
+  );
+
+type MenuState = { row: Row; trigger: HTMLElement };
+
+function InstrumentMenu({
+  menu,
+  onDestination,
+  close,
+}: {
+  menu: MenuState;
+  onDestination: (destination: { row: Row; family: string }) => void;
+  close: (restoreFocus: boolean) => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  // Measure the rendered menu and clamp it inside the viewport, flipping
+  // above the trigger when there is not enough room below.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const margin = 8;
+    const trigger = menu.trigger.getBoundingClientRect();
+    const x = Math.max(
+      margin,
+      Math.min(trigger.left, window.innerWidth - rect.width - margin),
+    );
+    const y =
+      trigger.bottom + 4 + rect.height <= window.innerHeight - margin
+        ? trigger.bottom + 4
+        : Math.max(margin, trigger.top - rect.height - 4);
+    setPosition({ x, y });
+  }, [menu.trigger]);
+  useEffect(() => {
+    if (position) first.current?.focus();
+  }, [position]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close(true);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const buttons =
+          root.current?.querySelectorAll<HTMLButtonElement>("button");
+        if (!buttons?.length) return;
+        const index = Array.from(buttons).indexOf(
+          document.activeElement as HTMLButtonElement,
+        );
+        const next =
+          buttons[
+            (index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) %
+              buttons.length
+          ];
+        next?.focus();
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) close(false);
+    };
+    const dismiss = () => close(false);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [close]);
+  const go = (family: string) => {
+    close(false);
+    onDestination({ row: menu.row, family });
+  };
+  return (
+    <div
+      ref={root}
+      className="instrument-menu"
+      role="menu"
+      aria-label={menu.row.symbol + " actions"}
+      style={
+        position
+          ? { left: position.x, top: position.y }
+          : { visibility: "hidden" }
+      }
+    >
+      <p className="instrument-menu-head">
+        <strong>{menu.row.symbol}</strong>
+        <span>
+          {menu.row.exchange} · {menu.row.market_category}
+        </span>
+      </p>
+      <button ref={first} role="menuitem" onClick={() => go("acquisition")}>
+        Add to acquisition recipe
+      </button>
+      <button role="menuitem" onClick={() => go("pipeline")}>
+        {" "}
+        Add to pipeline
+      </button>
+    </div>
+  );
+}
+
+type Destination = { row: Row; family: string };
+
+function readUnsavedDraft(family: string): string | null {
+  try {
+    const record = JSON.parse(
+      sessionStorage.getItem("finthesis:unsaved-draft") ?? "null",
+    ) as { family?: string; recipe?: string } | null;
+    return record?.family === family && record.recipe ? record.recipe : null;
+  } catch {
+    return null;
+  }
+}
+
+function DestinationDialog({
+  destination,
+  navigate,
+  close,
+}: {
+  destination: Destination;
+  navigate: Workspace["navigate"];
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [dataType, setDataType] = useState<"trades" | "order_book_l2">(
+    "trades",
+  );
+  const [target, setTarget] = useState<"new" | "draft" | "existing">("new");
+  const [existing, setExisting] = useState("");
+  const workflows = useQuery({
+    queryKey: ["workflows"],
+    queryFn: ({ signal }) =>
+      api<{ family: string; recipes: string[] }[]>("/workflows", signal),
+  });
+  const recipes =
+    workflows.data?.find((item) => item.family === destination.family)
+      ?.recipes ?? [];
+  const unsaved = readUnsavedDraft(destination.family);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  const confirm = () => {
+    const { row, family } = destination;
+    const identity = {
+      exchange: row.exchange,
+      market_category: row.market_category,
+      instrument_type: row.instrument_type,
+      instrument: row.symbol,
+    };
+    if (target === "new") {
+      navigate(
+        "/workflows?" +
+          new URLSearchParams({ family, ...identity, data_type: dataType }),
+      );
+      return;
+    }
+    const recipe = target === "draft" ? unsaved : existing;
+    if (!recipe) return;
+    navigate(
+      "/workflows?" +
+        new URLSearchParams({
+          family,
+          recipe,
+          append: JSON.stringify({
+            exchange: identity.exchange,
+            market_category: identity.market_category,
+            instrument_type: identity.instrument_type,
+            identifier: identity.instrument,
+            data_type: dataType,
+          }),
+        }),
+    );
+  };
+  return (
+    <dialog
+      ref={dialog}
+      className="panel pad stack destination-dialog"
+      aria-label={`Add ${destination.row.symbol} to ${destination.family}`}
+      onClose={close}
+    >
+      <h2>
+        {destination.row.symbol} · {destination.row.exchange} ·{" "}
+        {destination.row.market_category}
+      </h2>
+      <label>
+        Data type
+        <select
+          value={dataType}
+          onChange={(e) => setDataType(e.target.value as typeof dataType)}
+        >
+          <option value="trades">Trades</option>
+          <option value="order_book_l2">Depth</option>
+        </select>
+      </label>
+      <fieldset>
+        <legend>Destination</legend>
+        <label>
+          <input
+            type="radio"
+            name="destination"
+            checked={target === "new"}
+            onChange={() => setTarget("new")}
+          />
+          Create new
+        </label>
+        {unsaved && (
+          <label>
+            <input
+              type="radio"
+              name="destination"
+              checked={target === "draft"}
+              onChange={() => setTarget("draft")}
+            />
+            Add to current draft ({unsaved})
+          </label>
+        )}
+        {recipes.length > 0 && (
+          <label>
+            <input
+              type="radio"
+              name="destination"
+              checked={target === "existing"}
+              onChange={() => setTarget("existing")}
+            />
+            Add to existing recipe
+          </label>
+        )}
+      </fieldset>
+      {target === "existing" && (
+        <label>
+          Recipe
+          <select
+            value={existing}
+            onChange={(e) => setExisting(e.target.value)}
+          >
+            <option value="">Select a recipe</option>
+            {recipes.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <p className="muted">
+        The request is added as an unsaved edit. Review it in the editor and
+        save explicitly.
+      </p>
+      <div className="row">
+        <button onClick={() => dialog.current?.close()}>Cancel</button>
+        <button
+          className="primary"
+          disabled={target === "existing" && !existing}
+          onClick={confirm}
+        >
+          Add request
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 function Browser({
   catalogue,
   navigate,
@@ -375,13 +576,23 @@ function Browser({
   const [applied, filter] = useState<Row>({});
   const provider = useMarketStatus(!catalogue);
   const [offset, setOffset] = useState(0);
-  const [row, select] = useState<Row>();
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [destination, setDestination] = useState<Destination | null>(null);
   const [snapshot, pin] = useState("");
   const [mode, show] = useState<"browse" | "write" | "policies">("browse");
   function page(next: number) {
     setOffset(next);
-    select(undefined);
+    setMenu(null);
   }
+  function openMenu(row: Row, trigger: HTMLElement) {
+    setMenu({ row, trigger });
+  }
+  const closeMenu = useCallback((restoreFocus: boolean) => {
+    setMenu((current) => {
+      if (restoreFocus && current) current.trigger.focus();
+      return null;
+    });
+  }, []);
   function switchView(next: View, id = "") {
     page(0);
     setView(next);
@@ -394,10 +605,10 @@ function Browser({
   const args = new URLSearchParams({ search: query, offset: String(offset) });
   if (catalogue)
     args.set("entity", view === "Exchanges" ? "exchange" : "instrument");
-  const specifications = view === "Specifications" || view === "Evidence";
+  const specifications = view === "Specifications";
   if (specifications) {
     args.delete("entity");
-    args.set("current", String(view === "Specifications"));
+    args.set("current", "true");
   }
   for (const [field, value] of Object.entries(applied)) args.set(field, value);
   if (snapshot) args.set("snapshot", snapshot);
@@ -420,7 +631,7 @@ function Browser({
     queryFn: ({ signal }) => api<Page>(path, signal),
   });
   const tabs: View[] = catalogue
-    ? ["Instruments", "Exchanges", "Specifications", "Evidence"]
+    ? ["Instruments", "Exchanges", "Specifications"]
     : ["Markets", "Rankings"];
   return (
     <div className="stack market-browser">
@@ -575,19 +786,26 @@ function Browser({
                   </thead>
                   <tbody>
                     {results.data.rows.map((r, i) => (
-                      <tr key={i} className={row === r ? "picked" : ""}>
+                      <tr key={i}>
                         {columns[view].map((key, j) => (
                           <td key={key}>
-                            {j === 0 ? (
+                            {j === 0 && view === "Rankings" ? (
                               <button
-                                aria-pressed={row === r}
-                                onClick={() =>
-                                  view === "Rankings"
-                                    ? switchView("Entries", r.id)
-                                    : select(r)
+                                onClick={() => switchView("Entries", r.id)}
+                              >
+                                {r[key]}
+                              </button>
+                            ) : j === 0 && actionable(r) ? (
+                              <button
+                                aria-haspopup="menu"
+                                aria-expanded={menu?.row === r}
+                                onClick={(e) =>
+                                  menu?.row === r
+                                    ? setMenu(null)
+                                    : openMenu(r, e.currentTarget)
                                 }
                               >
-                                {r[key]} <ArrowRight />
+                                {r[key]}
                               </button>
                             ) : (
                               (r[key] ?? "—")
@@ -600,13 +818,19 @@ function Browser({
                 </table>
               </div>
             ))}
-          {row && view === "Entries" ? (
-            <section className="panel pad stack">
-              <h2>Retained entry · {row.instrument_reference}</h2>
-              <Facts data={row} />
-            </section>
-          ) : (
-            row && <Details key={identity(row)} row={row} navigate={navigate} />
+          {menu && (
+            <InstrumentMenu
+              menu={menu}
+              onDestination={setDestination}
+              close={closeMenu}
+            />
+          )}
+          {destination && (
+            <DestinationDialog
+              destination={destination}
+              navigate={navigate}
+              close={() => setDestination(null)}
+            />
           )}
         </>
       )}

@@ -1,5 +1,6 @@
 """Resolve only named managed recipes, preserving original TOML bytes through review."""
 
+import copy
 import hashlib
 import re
 import tomllib
@@ -154,7 +155,58 @@ def save(paths: ProjectPaths, family: Family, name: str, version: str, text: str
     return {"name": name, "version": hashlib.sha256(text.encode()).hexdigest()}
 
 
-def form(text: str, changes: dict[str, str]) -> dict[str, object]:
+def _append_request(document: Any, append: Any) -> None:
+    """Append one request cloned from the first, preserving its other options.
+
+    The clone keeps comments-free structure, scope kind and any extra keys
+    (for example source_options) from the existing request, then replaces
+    only the identity fields. Exact duplicates on identity plus data type
+    are rejected; the same instrument with a different data type is allowed.
+    """
+    requests = document.get("requests")
+    if not isinstance(requests, AoT) or not len(requests):
+        raise HTTPException(422, "This recipe has no requests to extend.")
+    key = (
+        append.exchange,
+        append.instrument_type,
+        append.market_category,
+        append.identifier,
+        append.data_type,
+    )
+    for existing in requests:
+        scope = existing.get("scope") if isinstance(existing, dict) else None
+        if (
+            isinstance(scope, dict)
+            and (
+                existing.get("exchange"),
+                existing.get("instrument_type"),
+                existing.get("market_category"),
+                scope.get("identifier"),
+                existing.get("data_type"),
+            )
+            == key
+        ):
+            raise HTTPException(
+                409,
+                f"{append.exchange} {append.identifier} ({append.data_type}) is already configured.",
+            )
+    clone = copy.deepcopy(requests[0])
+    clone["exchange"] = append.exchange
+    clone["instrument_type"] = append.instrument_type
+    clone["market_category"] = append.market_category
+    clone["data_type"] = append.data_type
+    scope = clone.get("scope")
+    if not isinstance(scope, (Table, InlineTable)):
+        raise HTTPException(422, "The first request has no instrument scope to extend.")
+    scope["identifier"] = append.identifier
+    requests.append(clone)
+
+
+def form(
+    text: str,
+    changes: dict[str, str],
+    append: Any | None = None,
+) -> dict[str, object]:
     """Edit only simple field values. Preserve comments and all other TOML options."""
     if len(text.encode()) > MAX_BYTES or SENSITIVE.search(text):
         raise HTTPException(422, "Use a bounded TOML recipe without credentials.")
@@ -255,6 +307,8 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
         visit(document)
         if remaining:
             raise HTTPException(409, "Refresh the form for the current recipe.")
+        if append is not None:
+            _append_request(document, append)
         contents = document.unwrap()
 
         def entries(key: str) -> list[dict[str, Any]]:
@@ -273,7 +327,7 @@ def form(text: str, changes: dict[str, str]) -> dict[str, object]:
         derived = cast(dict[str, Any], selection) if isinstance(selection, dict) else {}
         ids = derived.get("publication_ids")
         return {
-            "text": tomlkit.dumps(document) if changes else text,
+            "text": tomlkit.dumps(document) if changes or append is not None else text,
             "derivedSource": derived.get("source")
             if isinstance(derived.get("source"), str)
             else None,

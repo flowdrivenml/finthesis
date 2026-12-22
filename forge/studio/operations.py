@@ -96,10 +96,20 @@ class Confirmation(monitor_preferences.MonitorPreferences):
     review: str = Field(pattern=r"^[a-f0-9]{32}$")
 
 
+class AppendRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    exchange: str = Field(max_length=32, pattern=r"^[a-z][a-z0-9_]*$")
+    instrument_type: Literal["spot", "perpetual", "future", "option"]
+    market_category: Literal["spot", "linear", "inverse", "option"]
+    identifier: str = Field(max_length=128, min_length=1)
+    data_type: Literal["trades", "order_book_l2"] = "trades"
+
+
 class Form(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     text: str = Field(max_length=recipes.MAX_BYTES, min_length=1)
     changes: dict[str, str] = Field(max_length=48)
+    append: AppendRequest | None = None
 
 
 class Edit(BaseModel):
@@ -376,7 +386,7 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @routes.post("/workflows/form")
     async def form(body: Form) -> dict[str, object]:
-        return await disk(recipes.form, body.text, body.changes)
+        return await disk(recipes.form, body.text, body.changes, body.append)
 
     @routes.post("/workflows/{family}/{name}/save")
     async def save(family: recipes.Family, name: str, edit: Edit) -> dict[str, str]:

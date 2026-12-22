@@ -236,6 +236,42 @@ async def test_form_comments_and_exact_values(client: httpx.AsyncClient) -> None
 
 
 @pytest.mark.asyncio
+async def test_form_append_preserves_existing_requests(client: httpx.AsyncClient) -> None:
+    append = {
+        "exchange": "binance",
+        "instrument_type": "perpetual",
+        "market_category": "linear",
+        "identifier": "ETHUSDT",
+        "data_type": "trades",
+    }
+    response = await client.post(
+        "/workflows/form", json={"text": TEMPLATES["acquisition"], "changes": {}, "append": append}
+    )
+    text = response.raise_for_status().json()["text"]
+    assert text.count("\n[[requests]]") == 2
+    assert 'exchange = "bybit"' in text  # original request preserved
+    assert 'identifier = "ETHUSDT"' in text
+    assert 'exchange = "binance"' in text
+    # Duplicate identity + data type is rejected.
+    duplicate = await client.post(
+        "/workflows/form", json={"text": text, "changes": {}, "append": append}
+    )
+    assert duplicate.status_code == 409
+    # Same instrument with a different data type is legitimate.
+    depth = await client.post(
+        "/workflows/form",
+        json={"text": text, "changes": {}, "append": {**append, "data_type": "order_book_l2"}},
+    )
+    assert depth.raise_for_status().json()["text"].count("\n[[requests]]") == 3
+    # The appended document still validates as an acquisition recipe.
+    saved = await client.post(
+        "/workflows/acquisition/multi/save",
+        json={"text": depth.raise_for_status().json()["text"], "version": ""},
+    )
+    assert saved.status_code == 200, saved.text
+
+
+@pytest.mark.asyncio
 async def test_missing_merge_inputs_preserve_evidence(client: httpx.AsyncClient) -> None:
     created = (
         (
