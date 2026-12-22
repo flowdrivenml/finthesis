@@ -2,11 +2,15 @@
 //!
 //! Columns are appended from precomputed typed values; no dynamic row
 //! encoding, JSON serialization or per-event schema lookup takes place.
+//! File digests are computed incrementally while writing, so publication
+//! manifests never re-read completed files. Independent verification still
+//! re-reads and re-hashes committed bytes by design.
 
 use std::{
     fs::{self, File},
+    io::Write,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 
 use arrow_array::{
@@ -23,6 +27,7 @@ use parquet::{
     basic::{Compression, ZstdLevel},
     file::properties::WriterProperties,
 };
+use sha2::{Digest, Sha256};
 
 use crate::{
     historical::normalize::custom::config::StreamContext,
@@ -38,14 +43,32 @@ fn invalid(message: impl Into<String>) -> FinThesisError {
 }
 
 /// One record ready to be appended to the column builders.
+///
+/// The envelope fields are owned buffers: `clear` retains their capacity so a
+/// merge can reuse one allocation per input stream across all of its rows.
 #[derive(Debug, Default)]
 pub struct RowValues {
     pub event_timestamp_ns: i64,
     pub system_timestamp_ns: Option<i64>,
+    pub exchange: String,
+    pub instrument_id: i64,
+    pub symbol: String,
+    pub stream_id: String,
     pub payload: Vec<Option<Scalar>>,
 }
 
 impl RowValues {
+    /// Prepare the row for the given stream context without reallocating.
+    pub fn set_context(&mut self, context: &StreamContext) {
+        self.exchange.clear();
+        self.exchange.push_str(&context.exchange);
+        self.instrument_id = context.instrument_id;
+        self.symbol.clear();
+        self.symbol.push_str(&context.symbol);
+        self.stream_id.clear();
+        self.stream_id.push_str(&context.stream_id);
+    }
+
     pub fn clear(&mut self) {
         self.system_timestamp_ns = None;
         self.payload.fill(None);
@@ -69,6 +92,74 @@ pub struct WrittenFile {
     pub row_groups: u64,
     pub start_timestamp_ns: Option<i64>,
     pub end_timestamp_ns: Option<i64>,
+    /// Incremental SHA-256 computed while writing the file.
+    pub sha256: String,
+}
+
+/// State shared between the hashing sink and the publication writer so the
+/// digest and durability outcome survive `ArrowWriter::close`, which consumes
+/// the sink while writing the Parquet footer through it.
+#[derive(Default)]
+struct SinkState {
+    hasher: Sha256,
+    bytes: u64,
+    /// Incremental full-file digest, finalized when the sink is dropped.
+    digest: Option<String>,
+    /// `sync_all` failure observed while dropping the sink.
+    sync_error: Option<String>,
+}
+
+/// A file sink that hashes every byte written through it.
+struct HashingFile {
+    file: File,
+    state: Arc<Mutex<SinkState>>,
+}
+
+impl Write for HashingFile {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let written = self.file.write(buf)?;
+        let mut state = self.state.lock().expect("publication sink state");
+        state.hasher.update(&buf[..written]);
+        state.bytes += written as u64;
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.file.flush()
+    }
+}
+
+impl Drop for HashingFile {
+    fn drop(&mut self) {
+        let mut state = self.state.lock().expect("publication sink state");
+        let digest = state.hasher.clone().finalize();
+        let mut text = String::with_capacity(digest.len() * 2);
+        for byte in digest {
+            text.push_str(&format!("{byte:02x}"));
+        }
+        state.digest = Some(text);
+        if let Err(error) = self.file.sync_all() {
+            state.sync_error = Some(error.to_string());
+        }
+    }
+}
+
+impl HashingFile {
+    fn create(path: &Path) -> Result<(Self, Arc<Mutex<SinkState>>)> {
+        let file = File::create(path)
+            .map_err(|error| invalid(format!("failed to create {}: {error}", path.display())))?;
+        let state = Arc::new(Mutex::new(SinkState {
+            hasher: Sha256::new(),
+            ..SinkState::default()
+        }));
+        Ok((
+            Self {
+                file,
+                state: Arc::clone(&state),
+            },
+            state,
+        ))
+    }
 }
 
 enum ColumnBuilder {
@@ -210,9 +301,7 @@ impl ColumnBuilder {
                 return Err(mismatch("unsigned integer"));
             }
             (Self::Float32(_) | Self::Float64(_), _) => return Err(mismatch("floating-point")),
-            (Self::Decimal128(_) | Self::Decimal256(_), _) => {
-                return Err(mismatch("decimal"));
-            }
+            (Self::Decimal128(_) | Self::Decimal256(_), _) => return Err(mismatch("decimal")),
             (Self::Utf8(_), _) => return Err(mismatch("string")),
             (Self::Binary(_), _) => return Err(mismatch("binary")),
             (Self::Timestamp(_), _) => return Err(mismatch("timestamp")),
@@ -255,12 +344,14 @@ fn scalar_bytes(value: Option<&Scalar>) -> u64 {
     }
 }
 
-/// Column builders for one publication schema.
-struct BatchBuilder {
-    schema: SchemaRef,
-    context: StreamContext,
-    count: usize,
-    estimated_bytes: u64,
+/// Column builders for one canonical schema publication.
+///
+/// The envelope is read from each [`RowValues`], so one builder can serve a
+/// merge of several streams with different instruments.
+pub(crate) struct BatchBuilder {
+    pub(crate) schema: SchemaRef,
+    pub(crate) count: usize,
+    pub(crate) estimated_bytes: u64,
     event_timestamp: Int64Builder,
     system_timestamp: Int64Builder,
     exchange: StringBuilder,
@@ -272,7 +363,7 @@ struct BatchBuilder {
 }
 
 impl BatchBuilder {
-    fn new(schema: &CanonicalSchema, context: &StreamContext) -> Result<Self> {
+    pub(crate) fn new(schema: &CanonicalSchema) -> Result<Self> {
         let payload: Vec<ColumnBuilder> = schema
             .fields
             .iter()
@@ -280,7 +371,6 @@ impl BatchBuilder {
             .collect::<Result<_>>()?;
         Ok(Self {
             schema: schema.arrow_schema(),
-            context: context.clone(),
             count: 0,
             estimated_bytes: 0,
             event_timestamp: Int64Builder::new(),
@@ -298,7 +388,7 @@ impl BatchBuilder {
         })
     }
 
-    fn push(&mut self, row: &RowValues) -> Result<()> {
+    pub(crate) fn push(&mut self, row: &RowValues) -> Result<()> {
         if row.payload.len() != self.payload.len() {
             return Err(invalid(
                 "record payload length disagrees with the compiled schema",
@@ -309,16 +399,16 @@ impl BatchBuilder {
             Some(timestamp) => self.system_timestamp.append_value(timestamp),
             None => self.system_timestamp.append_null(),
         }
-        self.exchange.append_value(&self.context.exchange);
-        self.instrument_id.append_value(self.context.instrument_id);
-        self.symbol.append_value(&self.context.symbol);
-        self.stream_id.append_value(&self.context.stream_id);
+        self.exchange.append_value(row.exchange.as_str());
+        self.instrument_id.append_value(row.instrument_id);
+        self.symbol.append_value(row.symbol.as_str());
+        self.stream_id.append_value(row.stream_id.as_str());
         let mut bytes = 8
             + 8
             + 8
-            + self.context.exchange.len() as u64
-            + self.context.symbol.len() as u64
-            + self.context.stream_id.len() as u64;
+            + row.exchange.len() as u64
+            + row.symbol.len() as u64
+            + row.stream_id.len() as u64;
         for (index, value) in row.payload.iter().enumerate() {
             self.payload[index].append(value.as_ref(), &self.payload_names[index])?;
             bytes += scalar_bytes(value.as_ref());
@@ -328,7 +418,7 @@ impl BatchBuilder {
         Ok(())
     }
 
-    fn finish(&mut self) -> Result<Option<RecordBatch>> {
+    pub(crate) fn finish(&mut self) -> Result<Option<RecordBatch>> {
         if self.count == 0 {
             return Ok(None);
         }
@@ -359,7 +449,7 @@ pub struct CustomParquetWriter {
     schema: SchemaRef,
     resources: ParquetResourceConfig,
     builder: BatchBuilder,
-    writer: Option<ArrowWriter<File>>,
+    writer: Option<ArrowWriter<HashingFile>>,
     current_file_rows: u64,
     current_file_start: Option<i64>,
     current_file_end: Option<i64>,
@@ -367,6 +457,7 @@ pub struct CustomParquetWriter {
     pending_end: Option<i64>,
     current_file_row_groups: u64,
     current_file_bytes: u64,
+    current_sink_state: Option<Arc<Mutex<SinkState>>>,
     next_file_index: u64,
     current_relative: Option<String>,
     files: Vec<WrittenFile>,
@@ -379,7 +470,6 @@ impl CustomParquetWriter {
     pub fn new(
         output_root: impl AsRef<Path>,
         schema: &CanonicalSchema,
-        context: &StreamContext,
         resources: ParquetResourceConfig,
     ) -> Result<Self> {
         if resources.row_group_target_bytes == 0 || resources.file_target_bytes == 0 {
@@ -403,7 +493,7 @@ impl CustomParquetWriter {
             output_root: output_root.clone(),
             schema: schema.arrow_schema(),
             resources,
-            builder: BatchBuilder::new(schema, context)?,
+            builder: BatchBuilder::new(schema)?,
             writer: None,
             current_file_rows: 0,
             current_file_start: None,
@@ -412,6 +502,7 @@ impl CustomParquetWriter {
             pending_end: None,
             current_file_row_groups: 0,
             current_file_bytes: 0,
+            current_sink_state: None,
             next_file_index: 0,
             current_relative: None,
             files: Vec::new(),
@@ -468,14 +559,14 @@ impl CustomParquetWriter {
                 path.display()
             )));
         }
-        let file = File::create(&path)
-            .map_err(|error| invalid(format!("failed to create {}: {error}", path.display())))?;
+        let (sink, state) = HashingFile::create(&path)?;
+        self.current_sink_state = Some(state);
         let properties = WriterProperties::builder()
             .set_compression(Compression::ZSTD(ZstdLevel::try_new(3).map_err(
                 |error| invalid(format!("invalid ZSTD compression level: {error}")),
             )?))
             .build();
-        let writer = ArrowWriter::try_new(file, Arc::clone(&self.schema), Some(properties))
+        let writer = ArrowWriter::try_new(sink, Arc::clone(&self.schema), Some(properties))
             .map_err(|error| invalid(format!("failed to initialize Parquet writer: {error}")))?;
         self.writer = Some(writer);
         self.next_file_index += 1;
@@ -529,6 +620,16 @@ impl CustomParquetWriter {
         let metadata = writer
             .close()
             .map_err(|error| invalid(format!("failed to finalize Parquet file: {error}")))?;
+        let sink_state = self
+            .current_sink_state
+            .take()
+            .expect("open publication sink");
+        let state = sink_state.lock().expect("publication sink state");
+        if let Some(error) = &state.sync_error {
+            return Err(invalid(format!("failed to sync publication file: {error}")));
+        }
+        let sha256 = state.digest.clone().expect("sealed sink digest");
+        drop(state);
         let relative = self.current_relative.take().expect("open file path");
         let path = self.output_root.join(&relative);
         let size_bytes = fs::metadata(&path)
@@ -541,6 +642,7 @@ impl CustomParquetWriter {
             row_groups: self.current_file_row_groups,
             start_timestamp_ns: self.current_file_start,
             end_timestamp_ns: self.current_file_end,
+            sha256,
         });
         self.metrics.files_written += 1;
         self.current_file_bytes = 0;

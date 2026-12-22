@@ -52,6 +52,8 @@ use finthesis_engine::tui::processing::{
             "canonical_schema_validate",
             "canonical_plan_validate",
             "canonical_normalize",
+            "canonical_merge",
+            "canonical_recording_inspect",
             "canonical_verify",
         ])
 ))]
@@ -95,6 +97,12 @@ struct Args {
     /// Execute one custom canonical normalization job document.
     #[arg(long)]
     canonical_normalize: Option<PathBuf>,
+    /// Execute one homogeneous custom canonical merge document.
+    #[arg(long)]
+    canonical_merge: Option<PathBuf>,
+    /// Inspect one user recording and print structured evidence.
+    #[arg(long)]
+    canonical_recording_inspect: Option<PathBuf>,
     /// Verify a committed custom canonical publication and print registration evidence.
     #[arg(long)]
     canonical_verify: Option<PathBuf>,
@@ -441,6 +449,78 @@ fn canonical_commands(args: &Args) -> std::process::ExitCode {
             std::process::ExitCode::FAILURE
         };
     }
+    if let Some(path) = &args.canonical_merge {
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) => {
+                eprintln!(
+                    "cannot read custom canonical merge {}: {error}",
+                    path.display()
+                );
+                return std::process::ExitCode::FAILURE;
+            }
+        };
+        let response = match finthesis_engine::historical::normalize::custom::CanonicalMergeJob::parse_json(&text) {
+            Ok(job) => finthesis_engine::historical::normalize::custom::execute_canonical_merge_response(&job),
+            Err(error) => finthesis_engine::historical::normalize::custom::CustomJobResponse {
+                schema_version: 1,
+                kind: "canonical_custom_merge_result".to_owned(),
+                job_id: 0,
+                dataset_id: 0,
+                status: "failed".to_owned(),
+                events_written: 0,
+                files_written: 0,
+                registration_evidence: None,
+                error: Some(
+                    finthesis_engine::historical::normalize::custom::config::CustomJobError {
+                        code: "invalid_job".to_owned(),
+                        message: error.to_string(),
+                    },
+                ),
+            },
+        };
+        let success = response.status == "complete";
+        println!("{}", serde_json::to_string(&response).unwrap_or_default());
+        return if success {
+            std::process::ExitCode::SUCCESS
+        } else {
+            std::process::ExitCode::FAILURE
+        };
+    }
+    if let Some(path) = &args.canonical_recording_inspect {
+        let text = match fs::read_to_string(path) {
+            Ok(text) => text,
+            Err(error) => {
+                eprintln!(
+                    "cannot read recording inspection request {}: {error}",
+                    path.display()
+                );
+                return std::process::ExitCode::FAILURE;
+            }
+        };
+        let request: finthesis_engine::historical::normalize::custom::inspect::RecordingInspectRequest =
+            match serde_json::from_str(&text) {
+                Ok(request) => request,
+                Err(error) => {
+                    eprintln!("invalid recording inspection request: {error}");
+                    return std::process::ExitCode::FAILURE;
+                }
+            };
+        let response =
+            finthesis_engine::historical::normalize::custom::recording_inspection_response(
+                &request,
+            );
+        let valid = serde_json::from_str::<serde_json::Value>(&response)
+            .ok()
+            .and_then(|value| value.get("valid").and_then(|valid| valid.as_bool()))
+            .unwrap_or(false);
+        println!("{response}");
+        return if valid {
+            std::process::ExitCode::SUCCESS
+        } else {
+            std::process::ExitCode::FAILURE
+        };
+    }
     if let Some(path) = &args.canonical_verify {
         return match finthesis_engine::historical::normalize::custom::verify_custom_publication(
             path,
@@ -663,6 +743,8 @@ fn main() -> std::process::ExitCode {
     if args.canonical_schema_validate.is_some()
         || args.canonical_plan_validate.is_some()
         || args.canonical_normalize.is_some()
+        || args.canonical_merge.is_some()
+        || args.canonical_recording_inspect.is_some()
         || args.canonical_verify.is_some()
     {
         return canonical_commands(&args);

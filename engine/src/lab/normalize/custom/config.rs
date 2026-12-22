@@ -105,6 +105,14 @@ pub struct SourceSpec {
     pub delimiter: Option<String>,
     #[serde(default)]
     pub ordering: SourceOrdering,
+    /// Registered content fingerprint pin. The Engine compares it against the
+    /// digest computed while streaming, so a changed recording fails instead
+    /// of silently normalizing different bytes.
+    #[serde(default)]
+    pub input_sha256: Option<String>,
+    /// Registered byte size pin.
+    #[serde(default)]
+    pub input_size_bytes: Option<u64>,
 }
 
 fn default_container() -> SourceContainer {

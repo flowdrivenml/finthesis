@@ -10,8 +10,9 @@ use super::config::{
     CustomJob, CustomOutput, MappingConversion, MappingEntry, ProfilePin, SchemaPin, SourceFormat,
     SourceSpec, StreamContext,
 };
-use super::executor::{execute_custom_job, verify_custom_publication};
 use super::plan::CompiledPlan;
+use super::run::execute_custom_job;
+use super::verify::verify_custom_publication;
 use crate::shared::{
     canonical_schema::CanonicalSchema,
     historical::{IntegrityPolicy, ResourceConfig, limits::NormalizationLimits},
@@ -148,6 +149,8 @@ fn csv_source(root: &Path, body: &str) -> SourceSpec {
         header: Some(true),
         delimiter: None,
         ordering: Default::default(),
+        input_sha256: None,
+        input_size_bytes: None,
     }
 }
 
@@ -162,6 +165,8 @@ fn jsonl_source(root: &Path, body: &str) -> SourceSpec {
         header: None,
         delimiter: None,
         ordering: Default::default(),
+        input_sha256: None,
+        input_size_bytes: None,
     }
 }
 
@@ -203,6 +208,7 @@ fn read_batches(root: &Path) -> Vec<arrow_array::RecordBatch> {
 
 #[test]
 fn csv_profile_publishes_typed_columns_and_evidence() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(FUNDING_RATE);
     let source = csv_source(
@@ -334,6 +340,7 @@ fn csv_profile_publishes_typed_columns_and_evidence() {
 
 #[test]
 fn jsonl_profile_supports_enums_constants_and_exact_multipliers() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(
         r#"
@@ -438,6 +445,7 @@ type = "string"
 
 #[test]
 fn positional_csv_mapping_does_not_require_headers() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(
         r#"
@@ -469,6 +477,8 @@ type = "string"
         header: Some(false),
         delimiter: Some(",".to_owned()),
         ordering: Default::default(),
+        input_sha256: None,
+        input_size_bytes: None,
     };
     let mut mapping = BTreeMap::new();
     let mut ts = entry("");
@@ -516,6 +526,8 @@ fn schema_validation_runs_before_reading_records() {
         header: Some(true),
         delimiter: None,
         ordering: Default::default(),
+        input_sha256: None,
+        input_size_bytes: None,
     };
 
     let mut job_doc = job(
@@ -578,6 +590,7 @@ fn schema_validation_runs_before_reading_records() {
 
 #[test]
 fn invalid_numeric_values_fail_the_job_under_failing_policy() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(FUNDING_RATE);
     let source = csv_source(
@@ -601,6 +614,7 @@ fn invalid_numeric_values_fail_the_job_under_failing_policy() {
 
 #[test]
 fn degrade_policy_publishes_accepted_records_and_reports_violations() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(FUNDING_RATE);
     let source = csv_source(
@@ -618,18 +632,40 @@ fn degrade_policy_publishes_accepted_records_and_reports_violations() {
         source,
         funding_mapping(),
     );
-    job.integrity_policy = policy("degrade", Some(0));
+    job.integrity_policy = policy("degrade", Some(8));
     let evidence = execute_custom_job(&job).expect("degraded publication");
     assert_eq!(evidence["events_written"], 2);
     assert_eq!(evidence["integrity_status"], "degraded");
-    assert_eq!(evidence["processing_metrics"]["timestamp_regression"], 1);
-    assert_eq!(evidence["processing_metrics"]["invalid_record"], 1);
     assert_eq!(evidence["processing_metrics"]["rejected_records"], 2);
     assert_eq!(evidence["processing_metrics"]["accepted_records"], 2);
+    let observations = &evidence["processing_metrics"]["observations"];
+    assert_eq!(
+        observations["timestamp_regression"]["violations"], 1,
+        "{observations}"
+    );
+    assert_eq!(
+        observations["invalid_record"]["violations"], 1,
+        "{observations}"
+    );
+    // The regressed record is rejected before record validation, so only
+    // three records reached the invalid-record check.
+    assert_eq!(
+        observations["invalid_record"]["eligible"], 3,
+        "{observations}"
+    );
+    assert_eq!(
+        observations["timestamp_regression"]["eligible"], 3,
+        "{observations}"
+    );
+    assert_eq!(
+        observations["parse_failure"]["eligible"], 4,
+        "{observations}"
+    );
 }
 
 #[test]
 fn multiple_files_and_row_groups_are_published_and_verified() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(FUNDING_RATE);
     let mut body = String::from("fundingTime,fundingRate,markPrice,nextFundingTime\n");
@@ -675,6 +711,7 @@ fn multiple_files_and_row_groups_are_published_and_verified() {
 
 #[test]
 fn wide_decimal256_values_round_trip_exactly() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     use arrow_array::Decimal256Array;
     let dir = TempDir::new().unwrap();
     let schema = schema(
@@ -722,6 +759,7 @@ scale = 24
 
 #[test]
 fn existing_destination_is_never_overwritten() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(FUNDING_RATE);
     let source = csv_source(
@@ -748,6 +786,7 @@ fn existing_destination_is_never_overwritten() {
 
 #[test]
 fn physical_tampering_is_detected_by_verification() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(FUNDING_RATE);
     let source = csv_source(
@@ -779,6 +818,7 @@ fn physical_tampering_is_detected_by_verification() {
 
 #[test]
 fn malformed_source_records_are_classified_per_policy() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     let dir = TempDir::new().unwrap();
     let schema = schema(FUNDING_RATE);
     let path = dir.path().join("source.jsonl");
@@ -799,6 +839,8 @@ fn malformed_source_records_are_classified_per_policy() {
         header: None,
         delimiter: None,
         ordering: Default::default(),
+        input_sha256: None,
+        input_size_bytes: None,
     };
     let mut job = job(
         dir.path(),
@@ -807,12 +849,24 @@ fn malformed_source_records_are_classified_per_policy() {
         source,
         funding_mapping(),
     );
-    job.integrity_policy = policy("degrade", Some(0));
+    job.integrity_policy = policy("degrade", Some(8));
     let evidence = execute_custom_job(&job).expect("degraded publication");
-    assert_eq!(evidence["processing_metrics"]["parse_failure"], 1);
-    assert_eq!(evidence["processing_metrics"]["invalid_record"], 0);
+    assert_eq!(evidence["processing_metrics"]["accepted_records"], 2);
     assert_eq!(evidence["events_written"], 2);
     assert_eq!(evidence["integrity_status"], "degraded");
+    let observations = &evidence["processing_metrics"]["observations"];
+    assert_eq!(
+        observations["parse_failure"]["violations"], 1,
+        "{observations}"
+    );
+    assert_eq!(
+        observations["parse_failure"]["eligible"], 3,
+        "{observations}"
+    );
+    assert_eq!(
+        observations["invalid_record"]["violations"], 0,
+        "{observations}"
+    );
 }
 
 #[test]
@@ -890,6 +944,7 @@ fn profile_fingerprint_pins_mapping_but_not_job_destinations() {
 
 #[test]
 fn gzip_csv_recording_is_supported_and_verified() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
     use flate2::{Compression, write::GzEncoder};
     use std::io::Write;
 
@@ -909,6 +964,8 @@ fn gzip_csv_recording_is_supported_and_verified() {
         header: Some(true),
         delimiter: None,
         ordering: Default::default(),
+        input_sha256: None,
+        input_size_bytes: None,
     };
     let job = job(
         dir.path(),
@@ -921,4 +978,117 @@ fn gzip_csv_recording_is_supported_and_verified() {
     assert_eq!(evidence["events_written"], 1);
     assert_eq!(evidence["input"]["container"], "gzip");
     verify_custom_publication(&dir.path().join("out/dataset")).unwrap();
+}
+
+static VERIFICATION_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+#[test]
+fn successful_normalization_verifies_exactly_once() {
+    let _guard = VERIFICATION_LOCK.lock().unwrap();
+    // Instrumented build only: production carries no counters.
+    let dir = TempDir::new().unwrap();
+    let schema = schema(FUNDING_RATE);
+    let source = csv_source(
+        dir.path(),
+        "fundingTime,fundingRate,markPrice,nextFundingTime\n1700000000000,0.0001,65000.5,1700028800000\n",
+    );
+    let job = job(
+        dir.path(),
+        &schema,
+        "bybit.perpetual.linear.funding_rate",
+        source,
+        funding_mapping(),
+    );
+    let before = super::verify::verification_count();
+    let evidence = execute_custom_job(&job).expect("publication");
+    let after = super::verify::verification_count();
+    assert_eq!(
+        after - before,
+        1,
+        "verification must run exactly once per successful job"
+    );
+    // The evidence comes from that single verification pass; re-verifying from
+    // disk reproduces the same authoritative document.
+    let audit_before = super::verify::verification_count();
+    let verified = verify_custom_publication(&dir.path().join("out/dataset")).unwrap();
+    assert_eq!(verified["manifest_sha256"], evidence["manifest_sha256"]);
+    assert_eq!(
+        super::verify::verification_count() - audit_before,
+        1,
+        "explicit re-verification is a separate audit pass"
+    );
+}
+
+#[test]
+fn failed_jobs_never_verify_or_publish() {
+    let _guard = VERIFICATION_LOCK.lock().unwrap();
+    let dir = TempDir::new().unwrap();
+    let schema = schema(FUNDING_RATE);
+    let source = csv_source(
+        dir.path(),
+        "fundingTime,fundingRate,markPrice,nextFundingTime\n1700000000000,not-a-number,1,\n",
+    );
+    let job = job(
+        dir.path(),
+        &schema,
+        "bybit.perpetual.linear.funding_rate",
+        source,
+        funding_mapping(),
+    );
+    let before = super::verify::verification_count();
+    assert!(execute_custom_job(&job).is_err());
+    assert_eq!(super::verify::verification_count() - before, 0);
+    assert!(!dir.path().join("out/dataset").exists());
+}
+
+#[test]
+fn manifest_file_digests_match_independent_recomputation() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
+    let dir = TempDir::new().unwrap();
+    let schema = schema(FUNDING_RATE);
+    let source = csv_source(
+        dir.path(),
+        "fundingTime,fundingRate,markPrice,nextFundingTime\n1700000000000,0.0001,65000.5,1700028800000\n",
+    );
+    let job = job(
+        dir.path(),
+        &schema,
+        "bybit.perpetual.linear.funding_rate",
+        source,
+        funding_mapping(),
+    );
+    let evidence = execute_custom_job(&job).expect("publication");
+    for file in evidence["files"].as_array().unwrap() {
+        let path = dir
+            .path()
+            .join("out/dataset")
+            .join(file["path"].as_str().unwrap());
+        let digest = crate::historical::normalize::manifest::file_sha256(&path).unwrap();
+        assert_eq!(digest, file["sha256"].as_str().unwrap());
+    }
+}
+
+#[test]
+fn pinned_input_detects_changed_recording_in_one_pass() {
+    let _verification_serial = VERIFICATION_LOCK.lock().unwrap();
+    let dir = TempDir::new().unwrap();
+    let schema = schema(FUNDING_RATE);
+    let source = csv_source(
+        dir.path(),
+        "fundingTime,fundingRate,markPrice,nextFundingTime\n1700000000000,0.0001,65000.5,1700028800000\n",
+    );
+    let mut job = job(
+        dir.path(),
+        &schema,
+        "bybit.perpetual.linear.funding_rate",
+        source,
+        funding_mapping(),
+    );
+    job.source.input_sha256 = Some("a".repeat(64));
+    let error = execute_custom_job(&job).expect_err("pinned digest must reject changed bytes");
+    assert!(
+        error.to_string().contains("changed since registration"),
+        "{error}"
+    );
+    assert!(!dir.path().join("out/dataset").exists());
 }

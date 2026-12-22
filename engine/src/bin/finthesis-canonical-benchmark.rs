@@ -448,6 +448,8 @@ fn custom_job(
             header: Some(true),
             delimiter: None,
             ordering: SourceOrdering::SourceOrdered,
+            input_sha256: None,
+            input_size_bytes: None,
         },
         timestamp_encoding: TimestampEncoding::Milliseconds,
         null_values: vec![String::new()],
