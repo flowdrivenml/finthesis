@@ -13,7 +13,7 @@ from pydantic import Field
 
 from forge.datasets.query import DatasetRequest, browse
 from forge.historical.archives.storage.files import disk
-from forge.historical.authoring import recipe_writer, replace_reviewed
+from forge.historical.authoring import RecipeBusyError, recipe_writer, replace_reviewed
 from forge.historical.conversion.discovery import discover
 from forge.historical.conversion.evidence import inspect_publication_source
 from forge.historical.conversion.planning import references
@@ -23,7 +23,6 @@ from forge.historical.registration import models as registration
 from forge.historical.registration import service
 from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
-from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
 from forge.studio import datasets, imports
 from forge.studio import operation_recipes as recipes
@@ -179,39 +178,43 @@ def router(context: ApplicationContext) -> APIRouter:
     async def rebind(body: Rebind) -> dict[str, str]:
         if body.family not in {"convert", "registration", "import"}:
             raise HTTPException(422, "Choose a conversion or external data recipe.")
-        with WorkspaceOwnership(context.paths):
-            source = await disk(checked, context, body)
-            recipes.validate_edit(body.family, source.submitted.decode())
-            build = convert if body.family == "convert" else recordings
-            try:
-                text, evidence = await build(context, body, source)
-            except (FinThesisError, ValueError, OSError) as exc:
-                raise HTTPException(
-                    422,
-                    "Check publication eligibility or recording coverage, profile and specification.",
-                ) from exc
-            recipes.validate_edit(body.family, text)
-            registry = await selected_registry_id(context.paths.root)
-            digest = hashlib.sha256(
-                json.dumps(
-                    [registry, body.model_dump(exclude={"digest"}), text, evidence], sort_keys=True
-                ).encode()
-            ).hexdigest()
-            if body.digest is not None:
-                if body.digest != digest:
-                    raise HTTPException(409, "This source changed after review. Preview again.")
+        initial = await disk(checked, context, body)
+        try:
+            with recipe_writer(initial.path):
+                source = await disk(checked, context, body)
+                recipes.validate_edit(body.family, source.submitted.decode())
+                build = convert if body.family == "convert" else recordings
+                try:
+                    text, evidence = await build(context, body, source)
+                except (FinThesisError, ValueError, OSError) as exc:
+                    raise HTTPException(
+                        422,
+                        "Check publication eligibility or recording coverage, profile and specification.",
+                    ) from exc
+                recipes.validate_edit(body.family, text)
+                registry = await selected_registry_id(context.paths.root)
+                digest = hashlib.sha256(
+                    json.dumps(
+                        [registry, body.model_dump(exclude={"digest"}), text, evidence],
+                        sort_keys=True,
+                    ).encode()
+                ).hexdigest()
+                if body.digest is not None:
+                    if body.digest != digest:
+                        raise HTTPException(409, "This source changed after review. Preview again.")
 
-                def save() -> None:
-                    with recipe_writer(source.path):
+                    def save() -> None:
                         if body.family != "convert":
                             imports.resolve_recordings(context.paths, body.folder, body.keys)
                         replace_reviewed(source.path, source.submitted, text)
 
-                await disk(save)
-            return {
-                "digest": digest,
-                "text": text,
-                "version": hashlib.sha256(text.encode()).hexdigest(),
-            }
+                    await disk(save)
+                return {
+                    "digest": digest,
+                    "text": text,
+                    "version": hashlib.sha256(text.encode()).hexdigest(),
+                }
+        except RecipeBusyError as exc:
+            raise HTTPException(409, str(exc)) from exc
 
     return routes

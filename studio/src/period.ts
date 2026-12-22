@@ -80,7 +80,11 @@ export function formatPeriodDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+  const fraction =
+    value.match(/T\d{2}:\d{2}:\d{2}(\.\d+)?/)?.[1]?.replace(/0+$/, "") ?? "";
+  const seconds = date.getUTCSeconds();
+  const clock = `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}${seconds || fraction ? `:${pad(seconds)}${fraction}` : ""}`;
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()} ${clock}`;
 }
 
 export function toDatetimeLocal(value: string): string {

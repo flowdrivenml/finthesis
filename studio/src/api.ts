@@ -12,6 +12,16 @@ export type Workspace = PageProps & {
   select: (id: string) => void;
 };
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export async function request<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch("/api/v1" + path, {
     ...init,
@@ -20,12 +30,13 @@ export async function request<T>(path: string, init: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
-    throw new Error(
+    throw new ApiError(
       typeof problem?.detail === "string"
         ? problem.detail
         : "Request failed (" +
             response.status +
             "). Check your selection and retry.",
+      response.status,
     );
   }
   return response.status === 204 ? (undefined as T) : response.json();

@@ -22,6 +22,7 @@ from forge.application.workflows import Progress
 from forge.features import workloads
 from forge.historical.archives.progress import ProgressSnapshot
 from forge.historical.archives.storage.files import disk
+from forge.historical.authoring import RecipeBusyError
 from forge.historical.conversion import recipes as conversion
 from forge.historical.conversion.evidence import inspect_publication_source
 from forge.historical.engine import monitor
@@ -39,7 +40,6 @@ from forge.orchestration.registry import (
 )
 from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
-from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.redaction import sensitive_field
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
@@ -371,26 +371,25 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
     async def create_conversion(body: ConversionDraft) -> dict[str, str]:
         paths = context.paths
         ref = body.reference
-        with WorkspaceOwnership(paths):
-            await disk(recipes.read_source, paths, "convert", body.name, create=True)
-            source: conversion.Source | conversion.PublicationSource
-            if body.kind == "publication":
-                if not ref.isdecimal() or ref.startswith("0") or int(ref) >= 2**63 or body.version:
-                    raise HTTPException(422, "Choose an exact merged registry publication ID.")
-                source = await inspect_publication_source(paths, int(ref))
-                interval = source.interval
-            else:
-                selected = await disk(recipes.read_source, paths, body.kind, ref)
-                loaded = await disk(conversion.load_source, paths, body.kind, ref)
-                source = loaded.declaration
-                if (
-                    selected.digest != body.version
-                    or source.sha256 != body.version
-                    or source.path != str(selected.path)
-                ):
-                    raise HTTPException(409, "Upstream recipe changed. Review the current source.")
-                interval = loaded.interval
-            await disk(conversion.create_bound, paths, body.name, source, interval, body.target)
+        await disk(recipes.read_source, paths, "convert", body.name, create=True)
+        source: conversion.Source | conversion.PublicationSource
+        if body.kind == "publication":
+            if not ref.isdecimal() or ref.startswith("0") or int(ref) >= 2**63 or body.version:
+                raise HTTPException(422, "Choose an exact merged registry publication ID.")
+            source = await inspect_publication_source(paths, int(ref))
+            interval = source.interval
+        else:
+            selected = await disk(recipes.read_source, paths, body.kind, ref)
+            loaded = await disk(conversion.load_source, paths, body.kind, ref)
+            source = loaded.declaration
+            if (
+                selected.digest != body.version
+                or source.sha256 != body.version
+                or source.path != str(selected.path)
+            ):
+                raise HTTPException(409, "Upstream recipe changed. Review the current source.")
+            interval = loaded.interval
+        await disk(conversion.create_bound, paths, body.name, source, interval, body.target)
         return {"name": body.name}
 
     @routes.post("/workflows/form")
@@ -399,11 +398,26 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
 
     @routes.post("/workflows/{family}/{name}/save")
     async def save(family: recipes.Family, name: str, edit: Edit) -> dict[str, str]:
-        def apply() -> dict[str, str]:
-            with WorkspaceOwnership(context.paths):
-                return recipes.save(context.paths, family, name, edit.version, edit.text)
-
-        return await disk(apply)
+        try:
+            return await disk(recipes.save, context.paths, family, name, edit.version, edit.text)
+        except RecipeBusyError as error:
+            operation = owner.current
+            prefix = recipes.FAMILIES[family][1]
+            if (
+                owner.active()
+                and operation is not None
+                and operation.reference == name
+                and operation.title.startswith(prefix + " ")
+            ):
+                detail = (
+                    f"Cannot save {name}: {operation.title} operation {operation.id[:8]} "
+                    "is using this recipe snapshot. Wait for it to finish and retry."
+                )
+            else:
+                detail = str(error)
+            raise HTTPException(409, detail) from error
+        except FinThesisError as error:
+            raise HTTPException(409, str(error)) from error
 
     @routes.post("/workflows/review")
     async def review(request: Request) -> dict[str, str | bool]:
@@ -468,8 +482,16 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
                 owner.current.run_id = execution.id
 
         observer = execution_started.set(started)
+        recipe_lock = (
+            current.path if request.action not in {"resume", "register", "execute"} else None
+        )
         try:
-            owner.launch(BY_KEY[key], values, reviewed=(current.path, current.submitted))
+            owner.launch(
+                BY_KEY[key],
+                values,
+                reviewed=(current.path, current.submitted),
+                recipe_lock=recipe_lock,
+            )
         finally:
             execution_started.reset(observer)
         operation = owner.current
@@ -561,15 +583,19 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
             or not isinstance(data.get("indices"), list)
             or len(data["indices"]) != data["width"] * data["height"]
             or any(
-                not isinstance(i, int) or not 0 <= i < len(data["palette"])
-                for i in data["indices"]
+                not isinstance(i, int) or not 0 <= i < len(data["palette"]) for i in data["indices"]
             )
             or any(
                 not isinstance(cell, dict)
                 or not (cell.get("symbol") is None or isinstance(cell.get("symbol"), str))
                 or (isinstance(cell.get("symbol"), str) and len(cell["symbol"]) > 64)
-                or (isinstance(cell.get("symbol"), str)
-                    and any(ord(c) < 32 or "\u202a" <= c <= "\u202e" or "\u2066" <= c <= "\u2069" for c in cell["symbol"]))
+                or (
+                    isinstance(cell.get("symbol"), str)
+                    and any(
+                        ord(c) < 32 or "\u202a" <= c <= "\u202e" or "\u2066" <= c <= "\u2069"
+                        for c in cell["symbol"]
+                    )
+                )
                 for cell in data["palette"]
             )
         ):

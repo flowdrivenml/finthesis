@@ -1,6 +1,7 @@
 """Studio drives real Forge operations without constructing CLI arguments."""
 
 import asyncio
+import tomllib
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from pathlib import Path
@@ -15,6 +16,7 @@ from fastapi import FastAPI
 
 from forge.application.actions import Values
 from forge.application.workflows import Progress
+from forge.historical.archives.config import AcquisitionConfig
 from forge.orchestration.registry import begin
 from forge.shared.identity import RunOperation
 from forge.shared.ownership import OwnershipConflictError, WorkspaceOwnership
@@ -189,6 +191,152 @@ def test_exact_result_and_redaction(context: ApplicationContext) -> None:
         context,
     )
     assert result == {"ns": ["1793059200000000001", "1793059200000000002"]}
+
+
+@pytest.mark.asyncio
+async def test_custom_acquisition_period_survives_save_reload_and_execution(
+    client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    original = (
+        TEMPLATES["acquisition"]
+        .replace("2026-09-01T00:00:00Z", "2026-12-01T00:00:00Z")
+        .replace("2026-09-02T00:00:00Z", "2026-12-21T00:00:00Z")
+    )
+    created = (
+        (
+            await client.post(
+                "/workflows/acquisition/bybit_start/save",
+                json={"text": original, "version": ""},
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    edited = (
+        (
+            await client.post(
+                "/workflows/form",
+                json={
+                    "text": original,
+                    "changes": {
+                        "interval.start": "2026-12-20T00:00:00Z",
+                        "interval.end": "2026-12-21T00:00:00Z",
+                    },
+                },
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    saved = (
+        (
+            await client.post(
+                "/workflows/acquisition/bybit_start/save",
+                json={"text": edited["text"], "version": created["version"]},
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    loaded = (await client.get("/workflows/acquisition/bybit_start")).raise_for_status().json()
+    recipe = AcquisitionConfig.model_validate(tomllib.loads(loaded["text"]))
+    assert recipe.interval.start.isoformat() == "2026-12-20T00:00:00+00:00"
+    assert recipe.interval.end.isoformat() == "2026-12-21T00:00:00+00:00"
+
+    def preserve_result(value: object, ctx: ApplicationContext, depth: int = 0) -> object:
+        return value
+
+    monkeypatch.setattr(operations, "compact", preserve_result)
+    review = (
+        (
+            await client.post(
+                "/workflows/review",
+                json={
+                    "family": "acquisition",
+                    "reference": "bybit_start",
+                    "version": saved["version"],
+                    "action": "validate",
+                },
+            )
+        )
+        .raise_for_status()
+        .json()
+    )
+    operation = (
+        (await client.post("/workflows/confirm", json={"review": review["review"]}))
+        .raise_for_status()
+        .json()
+    )
+    result = await settled(client, operation["id"])
+    assert result["state"] == "valid", result
+    interval = result["result"]["configuration"]["interval"]
+    assert interval["start"] == "2026-12-20T00:00:00Z"
+    assert interval["end"] == "2026-12-21T00:00:00Z"
+
+
+@pytest.mark.asyncio
+async def test_recipe_writes_are_optimistic_under_concurrent_edits(
+    client: httpx.AsyncClient,
+) -> None:
+    source = (await client.get("/workflows/pipeline/example")).raise_for_status().json()
+    first = {"text": source["text"] + "\n# first browser\n", "version": source["version"]}
+    second = {"text": source["text"] + "\n# second browser\n", "version": source["version"]}
+    responses = await asyncio.gather(
+        client.post("/workflows/pipeline/example/save", json=first),
+        client.post("/workflows/pipeline/example/save", json=second),
+    )
+    assert sorted(response.status_code for response in responses) == [200, 409]
+    saved = (await client.get("/workflows/pipeline/example")).raise_for_status().json()
+    assert saved["text"] in {first["text"], second["text"]}
+
+
+@pytest.mark.asyncio
+async def test_unrelated_recipe_edits_during_operation_and_active_recipe_is_pinned(
+    client: httpx.AsyncClient,
+    context: ApplicationContext,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entered = asyncio.Event()
+    release = asyncio.Event()
+    captured: list[bytes] = []
+
+    async def workflow(
+        key: str, values: Values, ctx: ApplicationContext, progress: Progress
+    ) -> object:
+        captured.append((ctx.paths.pipeline_config_dir / "example.toml").read_bytes())
+        entered.set()
+        await release.wait()
+        return {"status": "valid"}
+
+    monkeypatch.setattr(operations, "execute", workflow)
+    original = (await client.get("/workflows/pipeline/example")).raise_for_status().json()
+    token = await review(client, "run")
+    started = (await client.post("/workflows/confirm", json=token)).raise_for_status().json()
+    await asyncio.wait_for(entered.wait(), 3)
+
+    unrelated = await client.post(
+        "/workflows/acquisition/unrelated/save",
+        json={"text": TEMPLATES["acquisition"], "version": ""},
+    )
+    assert unrelated.status_code == 200, unrelated.text
+
+    blocked = await client.post(
+        "/workflows/pipeline/example/save",
+        json={
+            "text": original["text"] + "\n# attempted while executing\n",
+            "version": original["version"],
+        },
+    )
+    assert blocked.status_code == 409 and "pipeline run operation" in blocked.text
+    assert (await client.get("/workflows/pipeline/example")).raise_for_status().json()[
+        "text"
+    ] == original["text"]
+
+    release.set()
+    result = await settled(client, started["id"])
+    assert result["state"] == "valid"
+    assert captured == [original["text"].encode()]
 
 
 @pytest.mark.asyncio

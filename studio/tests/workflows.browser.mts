@@ -3,6 +3,9 @@ import { test, type TestContext } from "node:test";
 import { startHarness } from "./browser-harness.mts";
 
 const TEMPLATE = `version = 1
+[interval]
+start = 2026-12-01T00:00:00Z
+end = 2026-12-21T00:00:00Z
 [[requests]]
 exchange = "bybit"
 instrument_type = "perpetual"
@@ -15,6 +18,7 @@ identifier = "BTCUSDT"
 type Behavior = {
   reviewStatus?: number;
   confirmStatus?: number;
+  saveStatus?: number;
   operationStates?: Record<string, unknown>[];
   engineFrame?: boolean;
 };
@@ -27,8 +31,25 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
   t.after(cleanup);
   const page = await (await browser.newContext()).newPage();
   const calls: string[] = [];
-  type MockReq = { exchange: string; scope: { identifier: string }; market_category: string; instrument_type: string; data_type: string; start: string; end: string };
-  const mockState: { requests?: MockReq[]; snapshots?: Map<string, MockReq[]> } = {};
+  const reviewedVersions: string[] = [];
+  type MockReq = {
+    exchange: string;
+    scope: { identifier: string };
+    market_category: string;
+    instrument_type: string;
+    data_type: string;
+    start: string;
+    end: string;
+  };
+  type MockPeriod = { start: string; end: string };
+  type FormSnapshot = { requests: MockReq[]; period: MockPeriod };
+  const mockState: {
+    requests?: MockReq[];
+    period?: MockPeriod;
+    snapshots?: Map<string, FormSnapshot>;
+    savedText?: string;
+    savedVersion?: string;
+  } = {};
   let opCalls = 0;
   page.on("dialog", (dialog) => void dialog.accept());
   await page.route("**/api/v1/**", async (route) => {
@@ -53,61 +74,171 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
     } else if (
       /^\/api\/v1\/workflows\/acquisition\/[^/]+$/.test(reqUrl.pathname)
     ) {
-      await route.fulfill({ json: { text: TEMPLATE, version: "v1" } });
+      await route.fulfill({
+        json: {
+          text: mockState.savedText ?? TEMPLATE,
+          version: mockState.savedVersion ?? "v1",
+        },
+      });
+    } else if (
+      /^\/api\/v1\/workflows\/[^/]+\/[^/]+\/save$/.test(reqUrl.pathname)
+    ) {
+      calls.push("save");
+      if (behavior.saveStatus) {
+        await route.fulfill({
+          status: behavior.saveStatus,
+          json: {
+            detail:
+              behavior.saveStatus === 409
+                ? "Recipe changed. Reload and review it again."
+                : "Temporary save failure. Retry after checking the workspace.",
+          },
+        });
+      } else {
+        const body = route.request().postDataJSON() as {
+          text: string;
+          version: string;
+        };
+        mockState.savedText = body.text;
+        mockState.savedVersion = "v2";
+        await route.fulfill({ json: { version: mockState.savedVersion } });
+      }
     } else if (reqUrl.pathname === "/api/v1/workflows/form") {
       const body = route.request().postDataJSON() as {
         text: string;
+        changes?: Record<string, string>;
         append?: Record<string, string> | Record<string, string>[];
         remove?: number[];
       };
+      mockState.period ??= {
+        start: "2026-12-01T00:00:00Z",
+        end: "2026-12-21T00:00:00Z",
+      };
       mockState.requests ??= [
-        { exchange: "bybit", scope: { identifier: "BTCUSDT" }, market_category: "linear", instrument_type: "perpetual", data_type: "trades", start: "2026-09-01T00:00:00Z", end: "2026-09-02T00:00:00Z" },
+        {
+          exchange: "bybit",
+          scope: { identifier: "BTCUSDT" },
+          market_category: "linear",
+          instrument_type: "perpetual",
+          data_type: "trades",
+          start: mockState.period.start,
+          end: mockState.period.end,
+        },
       ];
-      if (!body.append && !body.remove) {
+      if (
+        !body.append &&
+        !body.remove &&
+        Object.keys(body.changes ?? {}).length === 0
+      ) {
         const snap = mockState.snapshots?.get(body.text);
-        if (snap) mockState.requests = structuredClone(snap);
+        if (snap) {
+          mockState.requests = structuredClone(snap.requests);
+          mockState.period = structuredClone(snap.period);
+        }
+      }
+      for (const [key, value] of Object.entries(body.changes ?? {})) {
+        if (key === "interval.start") mockState.period.start = value;
+        if (key === "interval.end") mockState.period.end = value;
       }
       const reqs = mockState.requests!;
+      for (const request of reqs) {
+        request.start = mockState.period.start;
+        request.end = mockState.period.end;
+      }
       if (body.append) {
         const items = Array.isArray(body.append) ? body.append : [body.append];
         for (const item of items) {
-          if (reqs.some((r) => r.exchange === item.exchange && r.scope.identifier === item.identifier && r.data_type === item.data_type)) {
-            await route.fulfill({ status: 409, json: { detail: `${item.exchange} ${item.identifier} (${item.data_type}) is already configured.` } });
+          if (
+            reqs.some(
+              (r) =>
+                r.exchange === item.exchange &&
+                r.scope.identifier === item.identifier &&
+                r.data_type === item.data_type,
+            )
+          ) {
+            await route.fulfill({
+              status: 409,
+              json: {
+                detail: `${item.exchange} ${item.identifier} (${item.data_type}) is already configured.`,
+              },
+            });
             return;
           }
-          reqs.push({ exchange: item.exchange, scope: { identifier: item.identifier }, market_category: item.market_category, instrument_type: item.instrument_type, data_type: item.data_type, start: "2026-09-01T00:00:00Z", end: "2026-09-02T00:00:00Z" });
+          reqs.push({
+            exchange: item.exchange,
+            scope: { identifier: item.identifier },
+            market_category: item.market_category,
+            instrument_type: item.instrument_type,
+            data_type: item.data_type,
+            start: mockState.period.start,
+            end: mockState.period.end,
+          });
         }
       }
       if (body.remove) {
-        for (const n of [...body.remove].sort((a, b) => b - a)) reqs.splice(n - 1, 1);
+        for (const n of [...body.remove].sort((a, b) => b - a))
+          reqs.splice(n - 1, 1);
       }
       const fields = reqs.flatMap((r, i) => [
         { key: `requests.${i + 1}.exchange`, value: r.exchange },
-        { key: `requests.${i + 1}.scope.identifier`, value: r.scope.identifier },
+        {
+          key: `requests.${i + 1}.scope.identifier`,
+          value: r.scope.identifier,
+        },
         { key: `requests.${i + 1}.market_category`, value: r.market_category },
         { key: `requests.${i + 1}.instrument_type`, value: r.instrument_type },
         { key: `requests.${i + 1}.data_type`, value: r.data_type },
         { key: `requests.${i + 1}.start`, value: r.start },
         { key: `requests.${i + 1}.end`, value: r.end },
       ]);
-      fields.push({ key: "interval.start", value: "2026-09-01T00:00:00Z" });
-      const returnedText = body.append || body.remove
-        ? body.text + "#" + reqs.length + (body.append ? "a" : "r")
-        : body.text;
-      (mockState.snapshots ??= new Map()).set(returnedText, structuredClone(reqs));
+      fields.push({ key: "interval.start", value: mockState.period.start });
+      fields.push({ key: "interval.end", value: mockState.period.end });
+      const returnedText =
+        body.append || body.remove
+          ? body.text +
+            "\n# mock request edit " +
+            reqs.length +
+            (body.append ? "a" : "r")
+          : Object.keys(body.changes ?? {}).length
+            ? body.text +
+              "\n# mock period " +
+              mockState.period.start +
+              " " +
+              mockState.period.end
+            : body.text;
+      (mockState.snapshots ??= new Map()).set(returnedText, {
+        requests: structuredClone(reqs),
+        period: structuredClone(mockState.period),
+      });
       await route.fulfill({
         json: {
           text: returnedText,
           fields,
-          requests: reqs.map((r) => `${r.exchange} · ${r.scope.identifier} · ${r.data_type}`),
-          archives: [], files: [], conversion: false, sourcePublication: null,
-          registeredGroups: [], pinned: false, derivedSource: null, approved: [],
-          appended: null, skipped: [],
+          requests: reqs.map(
+            (r) => `${r.exchange} · ${r.scope.identifier} · ${r.data_type}`,
+          ),
+          archives: [],
+          files: [],
+          conversion: false,
+          sourcePublication: null,
+          registeredGroups: [],
+          pinned: false,
+          derivedSource: null,
+          approved: [],
+          appended: null,
+          skipped: [],
         },
       });
     } else if (reqUrl.pathname === "/api/v1/workflows/review") {
       calls.push("review");
-      if (behavior.reviewStatus) {
+      const reviewed = route.request().postDataJSON() as { version: string };
+      reviewedVersions.push(reviewed.version);
+      if (reviewed.version !== (mockState.savedVersion ?? "v1")) {
+        await route.fulfill({
+          status: 409,
+          json: { detail: "Input changed. Review it again." },
+        });
+      } else if (behavior.reviewStatus) {
         await route.fulfill({
           status: behavior.reviewStatus,
           json: { detail: "Input changed. Review it again." },
@@ -119,7 +250,7 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
             monitorable: true,
             action: "acquisition validate",
             registry: "test-registry",
-            version: "v1",
+            version: mockState.savedVersion ?? "v1",
             reference: "saved_recipe",
             effect: "read",
             environment: "production",
@@ -128,9 +259,14 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
       }
     } else if (reqUrl.pathname === "/api/v1/workflows/confirm") {
       calls.push("confirm");
-      const confirmBody = JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>;
+      const confirmBody = JSON.parse(
+        route.request().postData() ?? "{}",
+      ) as Record<string, unknown>;
       if (confirmBody.browser !== true) {
-        await route.fulfill({ status: 422, json: { detail: "browser flag missing" } });
+        await route.fulfill({
+          status: 422,
+          json: { detail: "browser flag missing" },
+        });
         return;
       }
       if (behavior.confirmStatus) {
@@ -174,7 +310,9 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
         json: states[Math.min(opCalls - 1, states.length - 1)],
       });
     } else if (reqUrl.pathname === "/api/v1/operations/op-1/navigation") {
-      calls.push("navigation:" + JSON.parse(route.request().postData() ?? "{}").action);
+      calls.push(
+        "navigation:" + JSON.parse(route.request().postData() ?? "{}").action,
+      );
       await route.fulfill({ json: { accepted: true } });
     } else if (reqUrl.pathname === "/api/v1/operations/op-1/frame") {
       if (!behavior.engineFrame) {
@@ -191,10 +329,34 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
             width: 4,
             height: 1,
             palette: [
-              { symbol: "N", fg: "Cyan", bg: "Reset", modifier: "BOLD", skip: false },
-              { symbol: "o", fg: "Reset", bg: "Reset", modifier: "", skip: false },
-              { symbol: "r", fg: "Reset", bg: "Reset", modifier: "", skip: false },
-              { symbol: "m", fg: "Reset", bg: "Reset", modifier: "", skip: false },
+              {
+                symbol: "N",
+                fg: "Cyan",
+                bg: "Reset",
+                modifier: "BOLD",
+                skip: false,
+              },
+              {
+                symbol: "o",
+                fg: "Reset",
+                bg: "Reset",
+                modifier: "",
+                skip: false,
+              },
+              {
+                symbol: "r",
+                fg: "Reset",
+                bg: "Reset",
+                modifier: "",
+                skip: false,
+              },
+              {
+                symbol: "m",
+                fg: "Reset",
+                bg: "Reset",
+                modifier: "",
+                skip: false,
+              },
             ],
             indices: [0, 1, 2, 3],
           },
@@ -222,7 +384,29 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
   });
   await page.goto(url + "/workflows?family=acquisition&recipe=saved_recipe");
   await page.getByText("Instruments · 1").waitFor();
-  return { page, calls };
+  return { page, calls, reviewedVersions };
+}
+
+async function setStartToOneDay(
+  page: Awaited<ReturnType<typeof setup>>["page"],
+) {
+  const start = page.getByLabel("Period start");
+  await start.fill("2026-12-20T00:00:00");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("button")].some(
+      (button) => button.textContent?.trim() === "Validate" && button.disabled,
+    ),
+  );
+  await start.evaluate((input) => (input as HTMLInputElement).blur());
+  await page.waitForFunction(() => {
+    const button = document.querySelector<HTMLButtonElement>(
+      ".save-bar button.primary",
+    );
+    const status = document.querySelector(".save-bar [role=status]");
+    return (
+      button && !button.disabled && status?.textContent === "Unsaved changes"
+    );
+  });
 }
 
 async function runAction(
@@ -230,14 +414,89 @@ async function runAction(
   action: string,
 ) {
   await page
-    .getByRole("button", { name: action === "Download" ? "Run" : action, exact: true })
+    .getByRole("button", {
+      name: action === "Download" ? "Run" : action,
+      exact: true,
+    })
     .click();
 }
+
+test("custom historical period saves, reloads, and previews the reviewed recipe", async (t) => {
+  const { page, calls, reviewedVersions } = await setup(t);
+  await setStartToOneDay(page);
+  assert.equal(
+    await page.getByLabel("Period start").inputValue(),
+    "2026-12-20T00:00",
+  );
+  await page.locator(".save-bar button.primary").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".save-bar [role=status]")?.textContent ===
+      "Saved",
+  );
+
+  const preview = page.getByLabel("Execution preview");
+  await preview
+    .getByText(/20 Dec 2026 00:00 → 21 Dec 2026 00:00 · 1 day/)
+    .waitFor();
+  await preview.getByText(/1 instrument · Trades · 1 request/).waitFor();
+  await preview.getByText(/1 expected daily archive · estimate/).waitFor();
+  await page.reload();
+  await page
+    .getByLabel("Execution preview")
+    .getByText(/20 Dec 2026 00:00 → 21 Dec 2026 00:00 · 1 day/)
+    .waitFor();
+  await runAction(page, "Validate");
+  await page
+    .locator(".op-console")
+    .getByText(/Completed/)
+    .waitFor();
+  assert.equal(reviewedVersions.at(-1), "v2");
+  assert.deepEqual(calls.slice(-2), ["review", "confirm"]);
+});
+
+test("unsaved and failed historical period edits cannot execute and remain recoverable", async (t) => {
+  const { page, calls } = await setup(t, { saveStatus: 503 });
+  await setStartToOneDay(page);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Validate", exact: true })
+      .isDisabled(),
+    true,
+  );
+  await page
+    .getByText(/Save the current recipe before running an action/)
+    .waitFor();
+  await page.locator(".save-bar button.primary").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".save-bar [role=status]")?.textContent ===
+      "Save failed",
+  );
+  assert.equal(
+    await page.getByLabel("Period start").inputValue(),
+    "2026-12-20T00:00",
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Validate", exact: true })
+      .isDisabled(),
+    true,
+  );
+  assert.match(
+    await page.getByRole("alert").first().innerText(),
+    /Temporary save failure/,
+  );
+  assert.deepEqual(calls, ["save"]);
+});
 
 test("one-click validation runs review and confirm without leaving the page", async (t) => {
   const { page, calls } = await setup(t);
   await runAction(page, "Validate");
-  await page.locator(".op-console").getByText(/Completed/).waitFor();
+  await page
+    .locator(".op-console")
+    .getByText(/Completed/)
+    .waitFor();
   assert.deepEqual(calls, ["review", "confirm"]);
   assert.match(
     page.url(),
@@ -252,7 +511,10 @@ test("double-clicking the action submits only once", async (t) => {
   const button = page.getByRole("button", { name: "Validate", exact: true });
   await button.click();
   await button.click({ force: true }).catch(() => {});
-  await page.locator(".op-console").getByText(/Completed/).waitFor();
+  await page
+    .locator(".op-console")
+    .getByText(/Completed/)
+    .waitFor();
   assert.deepEqual(calls, ["review", "confirm"]);
 });
 
@@ -303,7 +565,10 @@ test("running operation shows live progress inline", async (t) => {
     .getByText(/Acquisition: 128 \/ 200 requests completed/)
     .waitFor();
   await page.screenshot({ path: "/tmp/workflow-download-progress.png" });
-  await page.locator(".op-console").getByText(/Completed/).waitFor();
+  await page
+    .locator(".op-console")
+    .getByText(/Completed/)
+    .waitFor();
 });
 
 test("failed operation shows the actual error inline", async (t) => {
@@ -354,7 +619,10 @@ test("cancel requests backend cancellation and shows cancelled state", async (t)
   await page.getByRole("button", { name: /Cancel/ }).waitFor();
   await page.getByRole("button", { name: /Cancel/ }).click();
   await page.getByRole("button", { name: "Confirm cancel" }).click();
-  await page.locator(".op-console").getByText(/Cancelled/).waitFor();
+  await page
+    .locator(".op-console")
+    .getByText(/Cancelled/)
+    .waitFor();
   assert.ok(calls.includes("cancel"));
 });
 
@@ -386,7 +654,7 @@ test("requests render as a structured table without raw field names", async (t) 
   const { page } = await setup(t);
   await page.getByText("Instruments · 1").waitFor();
   await page.getByRole("button", { name: "BTCUSDT", exact: true }).waitFor();
-  await page.getByText("Bybit").waitFor();
+  await page.getByRole("button", { name: "Bybit", exact: true }).waitFor();
   assert.equal(await page.getByText("requests.1.exchange").count(), 0);
   assert.equal(
     await page.locator(".instruments-table input[type=text]").count(),
@@ -410,16 +678,15 @@ test("removing the only instrument empties the table and undo restores it", asyn
   await page.getByText("Instruments · 1").waitFor();
 });
 
-
 test("native Engine frame appears in the console Engine tab", async (t) => {
   const { page } = await setup(t, { engineFrame: true });
   await runAction(page, "Validate");
   await page.getByRole("tab", { name: "Engine" }).waitFor();
   await page.locator(".engine-tui").waitFor();
   const text = await page.locator(".engine-tui").innerText();
-  for (const letter of ["N", "o", "r", "m"]) assert.ok(text.includes(letter), letter);
+  for (const letter of ["N", "o", "r", "m"])
+    assert.ok(text.includes(letter), letter);
 });
-
 
 test("focused Engine terminal forwards navigation keys", async (t) => {
   const { page, calls } = await setup(t, { engineFrame: true });
@@ -431,11 +698,12 @@ test("focused Engine terminal forwards navigation keys", async (t) => {
   await page.waitForTimeout(60);
   await page.keyboard.press("d");
   await page.keyboard.press("Escape");
-  await page.waitForFunction(() => document.activeElement?.className !== "engine-tui");
+  await page.waitForFunction(
+    () => document.activeElement?.className !== "engine-tui",
+  );
   assert.ok(calls.includes("navigation:down"), calls.join(","));
   assert.ok(calls.includes("navigation:d"), calls.join(","));
 });
-
 
 test("execution toolbar has one row and no session buttons", async (t) => {
   const { page } = await setup(t);
@@ -446,20 +714,14 @@ test("execution toolbar has one row and no session buttons", async (t) => {
   assert.equal(await page.locator(".op-console-sessions").count(), 0);
   assert.equal(await page.locator(".op-console").count(), 1);
   assert.equal(await page.locator(".execute-actions button").count(), 4);
-  assert.ok(await page.getByRole("button", { name: "Run", exact: true }).isVisible());
-  assert.equal(await page.getByRole("button", { name: "Run pipeline" }).count(), 0);
+  assert.ok(
+    await page.getByRole("button", { name: "Run", exact: true }).isVisible(),
+  );
+  assert.equal(
+    await page.getByRole("button", { name: "Run pipeline" }).count(),
+    0,
+  );
 });
-
-
-
-
-
-
-
-
-
-
-
 
 test("rapid Depth toggling stays consistent", async (t) => {
   const { page } = await setup(t);
@@ -467,8 +729,8 @@ test("rapid Depth toggling stays consistent", async (t) => {
   const depth = page.getByRole("checkbox", { name: "Depth for BTCUSDT" });
   // 21 rapid toggles: on, off, on, ... ending on.
   for (let i = 0; i < 21; i++) await depth.click({ force: true });
-  await page.waitForFunction(() =>
-    document.querySelectorAll(".instruments-table tbody tr").length === 1,
+  await page.waitForFunction(
+    () => document.querySelectorAll(".instruments-table tbody tr").length === 1,
   );
   await page.waitForTimeout(300);
   assert.equal(await depth.isChecked(), true);

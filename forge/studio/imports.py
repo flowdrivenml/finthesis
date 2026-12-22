@@ -24,7 +24,6 @@ from forge.historical.registration.models import Recipe, recipe_path
 from forge.shared.config.toml import dumps
 from forge.shared.database.connection import database_connection, database_dsn, selected_registry_id
 from forge.shared.errors import FinThesisError
-from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.paths import ProjectPaths
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
@@ -351,15 +350,15 @@ def router(context: ApplicationContext) -> APIRouter:
             publish_new(_destination(context.paths, request), text)
 
         try:
-            with WorkspaceOwnership(context.paths):
-                plan = await _review(context, request)
-                if plan.digest != request.digest:
-                    raise HTTPException(409, "The reviewed binding changed. Review again.")
-                await disk(publish, plan.text)
-                return {"name": request.name}
+            plan = await _review(context, request)
+            if plan.digest != request.digest:
+                raise HTTPException(409, "The reviewed binding changed. Review again.")
+            await disk(publish, plan.text)
+            return {"name": request.name}
         except (OSError, FinThesisError) as exc:
             raise HTTPException(
-                409, "Workspace busy or recipe already exists. Review again."
+                409,
+                "The recipe could not be published. Refresh the reviewed source and choose a new name.",
             ) from exc
 
     return api

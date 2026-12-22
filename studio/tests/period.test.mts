@@ -96,5 +96,9 @@ test("datetime-local round trip preserves UTC wall time", () => {
   const iso = "2026-10-27T05:30:15Z";
   assert.equal(toDatetimeLocal(iso), "2026-10-27T05:30:15");
   assert.equal(fromDatetimeLocal(toDatetimeLocal(iso)), iso);
-  assert.equal(formatPeriodDate(iso), "27 Oct 2026 05:30");
+  assert.equal(formatPeriodDate(iso), "27 Oct 2026 05:30:15");
+  assert.equal(
+    formatPeriodDate("2026-10-27T05:30:15.123456Z"),
+    "27 Oct 2026 05:30:15.123456",
+  );
 });

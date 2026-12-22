@@ -27,15 +27,31 @@ from forge.shared.paths import ProjectPaths
 
 
 @contextmanager
-def recipe_writer(path: Path) -> Generator[None]:
-    """Coordinate Forge writers and editor handoffs using a stable sidecar lock."""
+def recipe_writer(path: Path, *, owner: str = "recipe edit") -> Generator[None]:
+    """Coordinate recipe writers and operations with a stable diagnostic sidecar."""
     lock = path.with_name("." + path.name + ".forge.lock")
-    with lock.open("a") as handle:
+    with lock.open("a+", encoding="utf-8") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise FinThesisError(f"{path.name} is being edited by Forge.") from None
-        yield
+            handle.seek(0)
+            holder = handle.read(512).strip()
+            detail = (
+                f"{path.name} is pinned by {holder}. Wait for it to finish, then retry."
+                if holder
+                else f"{path.name} is locked by another Forge edit or operation. Retry when it finishes."
+            )
+            raise RecipeBusyError(detail) from None
+        handle.seek(0)
+        handle.truncate()
+        handle.write(owner[:512])
+        handle.flush()
+        try:
+            yield
+        finally:
+            handle.seek(0)
+            handle.truncate()
+            handle.flush()
 
 
 def create_pipeline(directory: Path, name: str) -> Path:
@@ -91,6 +107,10 @@ class RecipeChange:
     path: Path
     added: int
     already_present: int
+
+
+class RecipeBusyError(FinThesisError):
+    """Raised when a recipe is pinned by another edit or operation."""
 
 
 def add_requests(

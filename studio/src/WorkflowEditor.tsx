@@ -7,7 +7,6 @@ import {
   activePreset,
   describeDuration,
   formatPeriodDate,
-  fromDatetimeLocal,
   parsePeriodInput,
   presetRange,
   startOfUtcDay,
@@ -30,7 +29,7 @@ import {
   ArrowLeftRight,
   Trash2,
 } from "lucide-react";
-import { api, post, type Workspace } from "./api";
+import { ApiError, api, post, type Workspace } from "./api";
 import { ExecuteConsole } from "./ExecutionConsole";
 import {
   title,
@@ -630,7 +629,9 @@ function groupsFromFields(
     byIndex.set(Number(match[1]), row);
   }
   const groups: RequestGroup[] = [];
-  for (const [index, row] of [...byIndex.entries()].sort((a, b) => a[0] - b[0])) {
+  for (const [index, row] of [...byIndex.entries()].sort(
+    (a, b) => a[0] - b[0],
+  )) {
     const identity = {
       exchange: row.exchange ?? "",
       market_category: row.market_category ?? "",
@@ -783,7 +784,9 @@ function RequestTable({
       const next = { ...group.identity, [field]: value };
       const types = groupsFromFields(fields)
         .find((g) => g.id === group.id)
-        ?.indices.map((i) => fields.find((f) => f.key === `requests.${i}.data_type`)?.value)
+        ?.indices.map(
+          (i) => fields.find((f) => f.key === `requests.${i}.data_type`)?.value,
+        )
         .filter(Boolean) as string[];
       if (
         capabilities.data &&
@@ -807,7 +810,11 @@ function RequestTable({
     setEditError(null);
     update.mutate({ changes });
   };
-  const editableCell = (group: RequestGroup, field: string, display: string) => {
+  const editableCell = (
+    group: RequestGroup,
+    field: string,
+    display: string,
+  ) => {
     if (editing?.groupId === group.id && editing.field === field) {
       const current =
         group.identity[field === "scope.identifier" ? "identifier" : field] ??
@@ -1098,23 +1105,34 @@ function PeriodEditor({
   fields,
   busy,
   update,
+  onDraftState,
 }: {
   fields: { key: string; value: string }[];
   busy: boolean;
   update: FormMutation;
+  onDraftState: (pending: boolean, error: string | null) => void;
 }) {
   const start = fields.find((f) => f.key === "interval.start")?.value ?? "";
   const end = fields.find((f) => f.key === "interval.end")?.value ?? "";
+  const [startInput, setStartInput] = useState(() => toDatetimeLocal(start));
+  const [endInput, setEndInput] = useState(() => toDatetimeLocal(end));
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => setStartInput(toDatetimeLocal(start)), [start]);
+  useEffect(() => setEndInput(toDatetimeLocal(end)), [end]);
   const now = new Date();
   const active = activePreset(start, end, now);
   const duration = describeDuration(start, end);
   const apply = (nextStart: string, nextEnd: string) => {
-    if (nextEnd <= nextStart) {
-      setError("End must be after start. End is exclusive.");
+    if (Date.parse(nextEnd) <= Date.parse(nextStart)) {
+      const message = "End must be after start. End is exclusive.";
+      setError(message);
+      onDraftState(true, message);
       return;
     }
+    setStartInput(toDatetimeLocal(nextStart));
+    setEndInput(toDatetimeLocal(nextEnd));
     setError(null);
+    onDraftState(false, null);
     update.mutate({
       changes: { "interval.start": nextStart, "interval.end": nextEnd },
     });
@@ -1122,9 +1140,14 @@ function PeriodEditor({
   const commit = (which: "start" | "end", raw: string) => {
     const parsed = parsePeriodInput(raw);
     if (!parsed) {
-      setError(
-        `Enter a valid UTC date for ${which}, for example 2026-10-27T00:00.`,
-      );
+      const message = `Enter a valid UTC date for ${which}, for example 2026-10-27T00:00.`;
+      setError(message);
+      onDraftState(true, message);
+      return;
+    }
+    if (parsed === (which === "start" ? start : end)) {
+      setError(null);
+      onDraftState(false, null);
       return;
     }
     apply(which === "start" ? parsed : start, which === "end" ? parsed : end);
@@ -1157,18 +1180,17 @@ function PeriodEditor({
             type="datetime-local"
             step={1}
             aria-label="Period start"
-            defaultValue={toDatetimeLocal(start)}
+            value={startInput}
             disabled={busy}
+            onChange={(event) => {
+              setStartInput(event.target.value);
+              setError(null);
+              onDraftState(true, null);
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
             }}
-            onBlur={(event) => {
-              if (
-                event.target.value &&
-                fromDatetimeLocal(event.target.value) !== start
-              )
-                commit("start", event.target.value);
-            }}
+            onBlur={(event) => commit("start", event.target.value)}
           />
         </label>
         <label>
@@ -1177,18 +1199,17 @@ function PeriodEditor({
             type="datetime-local"
             step={1}
             aria-label="Period end"
-            defaultValue={toDatetimeLocal(end)}
+            value={endInput}
             disabled={busy}
+            onChange={(event) => {
+              setEndInput(event.target.value);
+              setError(null);
+              onDraftState(true, null);
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
             }}
-            onBlur={(event) => {
-              if (
-                event.target.value &&
-                fromDatetimeLocal(event.target.value) !== end
-              )
-                commit("end", event.target.value);
-            }}
+            onBlur={(event) => commit("end", event.target.value)}
           />
         </label>
         <span className="muted period-duration" aria-live="polite">
@@ -1246,6 +1267,142 @@ function PeriodEditor({
   );
 }
 
+function timestampFromNanoseconds(value: string | undefined): string {
+  if (!value || !/^-?\d+$/.test(value)) return "";
+  try {
+    const nanoseconds = BigInt(value);
+    let seconds = nanoseconds / 1_000_000_000n;
+    let fraction = nanoseconds % 1_000_000_000n;
+    if (fraction < 0n) {
+      seconds -= 1n;
+      fraction += 1_000_000_000n;
+    }
+    const date = new Date(Number(seconds) * 1000);
+    if (Number.isNaN(date.getTime())) return "";
+    const base = date.toISOString().replace(/\.\d{3}Z$/, "");
+    const decimal = fraction.toString().padStart(9, "0").replace(/0+$/, "");
+    return `${base}${decimal ? `.${decimal}` : ""}Z`;
+  } catch {
+    return "";
+  }
+}
+
+function ExecutionPreview({
+  family,
+  recipe,
+  version,
+  fields,
+  saved,
+}: {
+  family: string;
+  recipe: string;
+  version: string;
+  fields: { key: string; value: string }[];
+  saved: boolean;
+}) {
+  const groups = groupsFromFields(fields);
+  const requestCount = groups.reduce(
+    (count, group) => count + group.indices.length,
+    0,
+  );
+  const identities = [
+    ...new Map(
+      groups.map((group) => {
+        const identity = group.identity;
+        return [
+          [
+            identity.exchange,
+            identity.market_category,
+            identity.instrument_type,
+            identity.identifier,
+          ].join("|"),
+          identity,
+        ] as const;
+      }),
+    ).values(),
+  ];
+  const exchanges = [...new Set(identities.map((item) => item.exchange))];
+  const identityLine =
+    identities.length === 1
+      ? `${identities[0].identifier} · ${humanizeEnum(identities[0].exchange)} · ${humanizeEnum(identities[0].market_category)} ${humanizeEnum(identities[0].instrument_type).toLowerCase()}`
+      : identities.length > 1
+        ? `${identities.length} instruments · ${exchanges.map(humanizeEnum).join(", ")}`
+        : "No market requests in this recipe";
+  const types = [
+    ...new Set(
+      fields
+        .filter((field) => /^requests\.\d+\.data_type$/.test(field.key))
+        .map(
+          (field) => DATA_TYPE_LABELS[field.value] ?? humanizeEnum(field.value),
+        ),
+    ),
+  ];
+  const sharedStart = fields.find(
+    (field) => field.key === "interval.start",
+  )?.value;
+  const sharedEnd = fields.find((field) => field.key === "interval.end")?.value;
+  const numericStart = timestampFromNanoseconds(
+    fields.find((field) =>
+      ["start_ns", "interval.start_ns"].includes(field.key),
+    )?.value,
+  );
+  const numericEnd = timestampFromNanoseconds(
+    fields.find((field) => ["end_ns", "interval.end_ns"].includes(field.key))
+      ?.value,
+  );
+  const start =
+    sharedStart ||
+    numericStart ||
+    (identities.length === 1 ? identities[0].start : "");
+  const end =
+    sharedEnd ||
+    numericEnd ||
+    (identities.length === 1 ? identities[0].end : "");
+  const duration = start && end ? describeDuration(start, end) : null;
+  const interval = duration
+    ? `${formatPeriodDate(start)} → ${formatPeriodDate(end)} · ${duration}`
+    : identities.length > 1
+      ? "Individual request intervals"
+      : "No historical interval";
+  const startTime = start ? Date.parse(start) : Number.NaN;
+  const endTime = end ? Date.parse(end) : Number.NaN;
+  const dailySpan = endTime - startTime;
+  const wholeUtcDays =
+    Number.isFinite(dailySpan) &&
+    dailySpan > 0 &&
+    dailySpan % 86_400_000 === 0 &&
+    new Date(startTime).toISOString().slice(11, 19) === "00:00:00" &&
+    new Date(endTime).toISOString().slice(11, 19) === "00:00:00";
+  const estimate =
+    wholeUtcDays && requestCount
+      ? `${requestCount * (dailySpan / 86_400_000)} expected daily archive${requestCount * (dailySpan / 86_400_000) === 1 ? "" : "s"} · estimate`
+      : "Archive count resolved during preparation";
+  return (
+    <section className="panel pad stack" aria-label="Execution preview">
+      <div className="between">
+        <h3>Execution preview · {recipe}</h3>
+        <span className="op-stage-state">
+          {saved ? "Configuration saved" : "Draft · not saved"}
+        </span>
+      </div>
+      <strong>{identityLine}</strong>
+      <span>{interval}</span>
+      {requestCount > 0 && (
+        <span>
+          {identities.length} instrument{identities.length === 1 ? "" : "s"} ·{" "}
+          {types.join(" + ") ||
+            `${requestCount} request${requestCount === 1 ? "" : "s"}`}{" "}
+          · {requestCount} request{requestCount === 1 ? "" : "s"}
+        </span>
+      )}
+      {requestCount > 0 && <span className="muted">{estimate}</span>}
+      <span className="muted">
+        {family} · revision {version.slice(0, 12)}
+      </span>
+    </section>
+  );
+}
+
 function Editor({
   workflow,
   workspace,
@@ -1279,6 +1436,13 @@ function Editor({
   const [limit, setLimit] = useState("100");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [undoText, setUndoText] = useState<string | null>(null);
+  const [periodPending, setPeriodPending] = useState(false);
+  const [periodError, setPeriodError] = useState<string | null>(null);
+  const [periodReset, setPeriodReset] = useState(0);
+  // A clean editor follows the saved recipe (for example after another tab saves).
+  useEffect(() => {
+    if (!drafts.has(key)) setDraft(source);
+  }, [source.version]);
   const dirty = draft.text !== source.text;
   const stale = draft.version !== source.version;
   const draftRef = useRef(draft);
@@ -1419,6 +1583,28 @@ function Editor({
   const [composing, setComposing] = useState(false);
   const busy =
     save.isPending || update.isPending || composing || form.isPlaceholderData;
+  const conflict =
+    stale ||
+    (save.error instanceof ApiError && save.error.status === 409) ||
+    (update.error instanceof ApiError && update.error.status === 409);
+  const configurationState = save.isPending
+    ? "Saving"
+    : conflict
+      ? "Configuration conflict"
+      : save.isError
+        ? "Save failed"
+        : periodError || form.isError || update.isError
+          ? "Invalid configuration"
+          : periodPending || update.isPending || composing || dirty || !recipe
+            ? "Unsaved changes"
+            : "Saved";
+  const canExecute =
+    !!recipe &&
+    !!form.data &&
+    configurationState === "Saved" &&
+    !busy &&
+    !form.isError &&
+    !update.isError;
   return (
     <>
       {family === "pipeline" && (
@@ -1509,9 +1695,14 @@ function Editor({
                     }}
                   />
                   <PeriodEditor
+                    key={periodReset}
                     fields={form.data.fields}
                     busy={busy}
                     update={update}
+                    onDraftState={(pending, error) => {
+                      setPeriodPending(pending);
+                      setPeriodError(error);
+                    }}
                   />
                   {pickerOpen && (
                     <Picker
@@ -1596,13 +1787,7 @@ function Editor({
       </div>
       <div className="between save-bar">
         <span role="status">
-          {save.isPending
-            ? "Saving…"
-            : save.isError
-              ? "Save failed"
-              : dirty || !recipe
-                ? "Unsaved changes"
-                : "Saved"}
+          {configurationState === "Saving" ? "Saving…" : configurationState}
         </span>
         <div className="row">
           {(dirty || stale) && (
@@ -1611,6 +1796,9 @@ function Editor({
               onClick={() => {
                 drafts.delete(key);
                 setDraft(source);
+                setPeriodReset((n) => n + 1);
+                setPeriodPending(false);
+                setPeriodError(null);
                 save.reset();
                 update.reset();
               }}
@@ -1622,8 +1810,12 @@ function Editor({
             className="primary"
             disabled={
               busy ||
+              periodPending ||
+              !!periodError ||
               (!!recipe && !dirty) ||
               update.isError ||
+              form.isError ||
+              !form.data ||
               stale ||
               !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,159}$/.test(name)
             }
@@ -1683,16 +1875,53 @@ function Editor({
             </label>
           )}
         </div>
-        {!recipe || dirty || stale || busy || update.isError ? (
-          <p className="muted">
-            Save the current recipe to run an action. Unsaved drafts never
-            execute stale saved configuration.
+        {!!recipe && form.data && (
+          <ExecutionPreview
+            family={family}
+            recipe={recipe}
+            version={source.version}
+            fields={form.data.fields}
+            saved={configurationState === "Saved"}
+          />
+        )}
+        {!canExecute && (
+          <p
+            className={
+              configurationState === "Configuration conflict" ||
+              configurationState === "Save failed"
+                ? "op-warning"
+                : "muted"
+            }
+            role={
+              configurationState === "Configuration conflict" ||
+              configurationState === "Save failed"
+                ? "alert"
+                : undefined
+            }
+          >
+            {configurationState === "Configuration conflict"
+              ? save.error instanceof ApiError && save.error.status === 409
+                ? save.error.message
+                : stale
+                  ? "Another session changed this recipe. Refresh and reconcile the saved version; your local draft is preserved."
+                  : update.error instanceof ApiError
+                    ? update.error.message
+                    : "This configuration conflicts with the saved recipe. Refresh and review it before retrying."
+              : configurationState === "Save failed"
+                ? "Save failed. Your draft is preserved; resolve the diagnostic and retry Save recipe before running."
+                : configurationState === "Invalid configuration"
+                  ? "Correct the invalid configuration before saving or running."
+                  : configurationState === "Saving"
+                    ? "Wait for the configuration save to finish."
+                    : "Save the current recipe before running an action. Unsaved drafts never execute stale saved configuration."}
           </p>
-        ) : (
+        )}
+        {!!recipe && (
+          // Stays mounted while editing so a running operation keeps its monitor.
           <ExecuteConsole
             actions={workflow.actions}
             requestFor={requestFor}
-            disabled={false}
+            disabled={!canExecute}
           />
         )}
       </section>
@@ -1855,7 +2084,10 @@ export function Workflows(props: Workspace) {
   const recipe = instrument
     ? ""
     : (url.get("recipe") ?? workflow?.recipes[0] ?? "");
-  const [actionSignal, setActionSignal] = useState<{ kind: string; n: number } | null>(null);
+  const [actionSignal, setActionSignal] = useState<{
+    kind: string;
+    n: number;
+  } | null>(null);
   const fireAction = (kind: string) =>
     setActionSignal((prev) => ({ kind, n: (prev?.n ?? 0) + 1 }));
   const scope = context.environment + "/" + context.registry;
@@ -1961,7 +2193,9 @@ export function Workflows(props: Workspace) {
     ? drafts.get(scope + "/" + family + "/" + recipe)
     : undefined;
   const headerDirty =
-    draftEntry !== undefined && file.data ? draftEntry.text !== file.data.text : false;
+    draftEntry !== undefined && file.data
+      ? draftEntry.text !== file.data.text
+      : false;
   return (
     <>
       <div className="between">
@@ -1994,34 +2228,34 @@ export function Workflows(props: Workspace) {
               <label className="row">
                 <Workflow /> Managed recipe
                 <select
-                value={recipe}
-                disabled={
-                  !workflow.template &&
-                  family !== "convert" &&
-                  !workflow.recipes.length
-                }
-                onChange={(event) =>
-                  navigate(
-                    "/workflows?family=" +
-                      family +
-                      "&recipe=" +
-                      event.target.value,
-                  )
-                }
-              >
-                {!recipe && (workflow.template || family === "convert") && (
-                  <option value="">Unsaved new recipe</option>
-                )}
-                {!workflow.template &&
-                  family !== "convert" &&
-                  !workflow.recipes.length && (
-                    <option value="">No saved recipes</option>
+                  value={recipe}
+                  disabled={
+                    !workflow.template &&
+                    family !== "convert" &&
+                    !workflow.recipes.length
+                  }
+                  onChange={(event) =>
+                    navigate(
+                      "/workflows?family=" +
+                        family +
+                        "&recipe=" +
+                        event.target.value,
+                    )
+                  }
+                >
+                  {!recipe && (workflow.template || family === "convert") && (
+                    <option value="">Unsaved new recipe</option>
                   )}
-                {workflow.recipes.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
+                  {!workflow.template &&
+                    family !== "convert" &&
+                    !workflow.recipes.length && (
+                      <option value="">No saved recipes</option>
+                    )}
+                  {workflow.recipes.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
                 </select>
               </label>
               {(workflow.template || family === "convert") && (

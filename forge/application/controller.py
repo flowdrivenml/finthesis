@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,7 @@ from forge.application.actions import Action, Values, read_only
 from forge.application.services import execute
 from forge.application.workflows import Progress
 from forge.historical.archives.storage.files import disk
+from forge.historical.authoring import recipe_writer
 from forge.historical.engine.process import Shutdown, shutdown
 from forge.orchestration.registry import current_execution
 from forge.shared.database.connection import DatabaseError, database_environment, pinned_registry
@@ -85,6 +87,7 @@ class Controller:
         apply: Callable[[], Awaitable[object]] | None = None,
         *,
         reviewed: tuple[Path, bytes] | None = None,
+        recipe_lock: Path | None = None,
     ) -> asyncio.Task[Operation]:
         if self.shutdown.emergency:
             raise ValueError("Emergency shutdown has started.")
@@ -97,7 +100,9 @@ class Controller:
             environment="testing" if self.context.testing else "production",
         )
         self.current = op
-        self.task = asyncio.create_task(self._run(op, action, dict(values), apply, reviewed))
+        self.task = asyncio.create_task(
+            self._run(op, action, dict(values), apply, reviewed, recipe_lock)
+        )
         return self.task
 
     async def _run(
@@ -107,6 +112,7 @@ class Controller:
         values: Values,
         apply: Callable[[], Awaitable[object]] | None,
         reviewed: tuple[Path, bytes] | None,
+        recipe_lock: Path | None,
     ) -> Operation:
         def progress(value: object) -> None:
             op.progress = value
@@ -130,10 +136,13 @@ class Controller:
 
         token_shutdown = shutdown.set(self.shutdown)
         try:
-            if not read_only(action, values):
-                with WorkspaceOwnership(self.context.paths):
-                    op.result = await invoke()
-            else:
+            with ExitStack() as locks:
+                if not read_only(action, values):
+                    locks.enter_context(WorkspaceOwnership(self.context.paths))
+                if recipe_lock is not None:
+                    locks.enter_context(
+                        recipe_writer(recipe_lock, owner=f"{op.title} operation ({op.id[:8]})")
+                    )
                 op.result = await invoke()
             op.state = outcome(op.result)
         except asyncio.CancelledError:

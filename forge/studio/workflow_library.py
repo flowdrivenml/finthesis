@@ -7,10 +7,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.historical.archives.storage.files import disk
-from forge.historical.authoring import publish_new
+from forge.historical.authoring import publish_new, recipe_writer
 from forge.historical.recipe_dependencies import inspect_references
 from forge.shared.config import deletion
-from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
 from forge.studio import operation_recipes as recipes
 
@@ -61,7 +60,8 @@ def router(context: ApplicationContext) -> APIRouter:
             if body.action == "duplicate":
                 if not body.destination:
                     raise HTTPException(422, "Enter a new recipe name.")
-                with WorkspaceOwnership(paths):
+                initial = checked(context, body)
+                with recipe_writer(initial.path):
                     source = checked(context, body)
                     text = source.submitted.decode()
                     recipes.validate_edit(body.family, text)
