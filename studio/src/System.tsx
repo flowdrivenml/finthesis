@@ -18,6 +18,13 @@ import {
 } from "./Administration";
 import { MonitorSettings } from "./NativeMonitor";
 import { SwitchEnvironment } from "./SwitchEnvironment";
+import {
+  SECTION_DOCS,
+  choiceLabel,
+  formatSettingValue,
+  settingLabel,
+  settingValue,
+} from "./settingsPresentation";
 
 type Setting = components["schemas"]["Setting"];
 type ArchivePage = components["schemas"]["ArchivePage"];
@@ -53,7 +60,7 @@ function Configuration({ context }: Workspace) {
       api<Setting[]>("/configuration?section=" + section, signal),
   });
   const rows = query.data?.filter((s) =>
-    [s.field, s.source, s.value, s.purpose].some((v) =>
+    [s.field, settingLabel(s.field), s.source, s.value, s.purpose].some((v) =>
       v.toLowerCase().includes(filter.toLowerCase()),
     ),
   );
@@ -126,11 +133,17 @@ function Configuration({ context }: Workspace) {
         )}
       </div>
       {section === "application" && <MonitorSettings />}
-      <p className="muted">
-        {section === "application"
-          ? "Values reflect the selected file on disk. Restart Studio to use changes. Custom files and editor commands are read-only. To choose another data directory, launch Studio with FINTHESIS_DATA_ROOTS set to approved absolute directories separated by colons."
-          : "Validated by the installed Engine. Pipeline overrides inherit omitted values from Normalize and Merge. Stage linked edits together. Integrity-sensitive changes require acknowledgement."}
-      </p>
+      <div className="between">
+        <span className="muted">Configuration</span>
+        <a
+          href={SECTION_DOCS[section]?.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={SECTION_DOCS[section]?.label + " (opens in a new tab)"}
+        >
+          Documentation ↗
+        </a>
+      </div>
       <div className="between">
         <input
           placeholder="Filter settings"
@@ -179,9 +192,10 @@ function Configuration({ context }: Workspace) {
           </div>
           {queued.map((item) => (
             <div className="between" key={item.field}>
-              <code>
-                {item.field} → {item.value ?? "Reset"}
-              </code>
+              <span>
+                {settingLabel(item.field)} →{" "}
+                <strong>{item.value ?? "Reset"}</strong>
+              </span>
               <button
                 disabled={!!editing || locked}
                 onClick={() =>
@@ -201,7 +215,7 @@ function Configuration({ context }: Workspace) {
       )}
       {editing ? (
         <section className="panel stack pad system-review max-w-3xl items-start">
-          <h2 className="mono">{editing.field}</h2>
+          <h2>{settingLabel(editing.field)}</h2>
           <p>{editing.purpose}</p>
           {editing.field === "storage.data_root" && (
             <p role="note">
@@ -210,7 +224,8 @@ function Configuration({ context }: Workspace) {
             </p>
           )}
           <p className="muted">
-            Current · <code>{editing.value}</code> · {editing.source}
+            Current · <strong>{settingValue(editing)}</strong> ·{" "}
+            {editing.source}
           </p>
           <span className="muted">
             {editing.kind} · {editing.risk}
@@ -219,9 +234,23 @@ function Configuration({ context }: Workspace) {
             <>
               <p>Effective settings</p>
               {review.updates.map((item) => (
-                <p className="mono" key={item.field}>
-                  {item.field} · {item.before} → <strong>{item.after}</strong> ·{" "}
-                  {item.source}
+                <p key={item.field}>
+                  {settingLabel(item.field)} ·{" "}
+                  {formatSettingValue(
+                    item.field,
+                    query.data?.find((s) => s.field === item.field)?.kind ?? "",
+                    item.before,
+                  )}{" "}
+                  →{" "}
+                  <strong>
+                    {formatSettingValue(
+                      item.field,
+                      query.data?.find((s) => s.field === item.field)?.kind ??
+                        "",
+                      item.after,
+                    )}
+                  </strong>{" "}
+                  · {item.source}
                 </p>
               ))}
               {review.acknowledgement && (
@@ -260,7 +289,9 @@ function Configuration({ context }: Workspace) {
                   >
                     {!input && <option value="">Select…</option>}
                     {editing.choices.map((value) => (
-                      <option key={value}>{value}</option>
+                      <option key={value} value={value}>
+                        {choiceLabel(editing.kind, value)}
+                      </option>
                     ))}
                   </select>
                 ) : (
@@ -337,23 +368,29 @@ function Configuration({ context }: Workspace) {
               <thead>
                 <tr>
                   <th>Setting</th>
-                  <th>Effective value</th>
+                  <th>Value</th>
                   <th>Source</th>
-                  <th>Change</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((s) => (
                   <tr key={s.field}>
-                    <td className="mono" title={s.purpose}>
-                      {s.field}
+                    <td title={s.purpose}>{settingLabel(s.field)}</td>
+                    <td
+                      className={
+                        s.kind === "path" || s.kind === "string"
+                          ? "mono system-value"
+                          : "system-value"
+                      }
+                    >
+                      {settingValue(s)}
                     </td>
-                    <td className="mono system-value">{s.value}</td>
                     <td>{s.source}</td>
                     <td>
                       {s.editable ? (
                         <button
-                          aria-label={"Edit " + s.field}
+                          aria-label={"Edit " + settingLabel(s.field)}
                           disabled={
                             !!editing ||
                             query.isFetching ||
@@ -971,15 +1008,7 @@ function Storage({ context }: Workspace) {
 export default function System(props: Workspace) {
   return (
     <div className="stack system">
-      <div>
-        <h1>{props.page[0].toUpperCase() + props.page.slice(1)}</h1>
-        <p className="muted mt-2">
-          {props.context.environment} ·{" "}
-          <span className="mono">
-            {props.context.registry ?? "Registry unavailable"}
-          </span>
-        </p>
-      </div>
+      <h1>{props.page[0].toUpperCase() + props.page.slice(1)}</h1>
       {props.page === "storage" ? (
         <Storage {...props} />
       ) : props.page === "configuration" ? (
