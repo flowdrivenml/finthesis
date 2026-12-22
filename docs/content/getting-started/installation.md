@@ -20,6 +20,8 @@ The installer verifies or installs Neovim, Python 3.12 or newer, uv, and Rust/Ca
 
 The standard installation includes Studio, marimo and managed JupyterLab. The installer uses a pinned Node.js toolchain to build the browser assets and can provision it temporarily from a verified archive. Running Studio needs no separate Node server. The installer creates missing Engine runtime files for normalization, merge, conversion and pipeline under `data/.config/engine/`. It preserves existing files.
 
+Optional MLflow and Optuna Dashboard tracking support is available via the `tracking` extra (`uv sync --project forge --extra tracking`), keeping minimal installations lightweight.
+
 It installs the `ft` and `finthesis` entry points under `~/.local/bin`. If they are missing from your PATH, add that directory using your shell’s setup or run `~/.local/bin/ft` directly. An occupied launcher path is reported and left alone. Installed launchers work outside the checkout. To choose another workspace explicitly, pass `--project-root PATH` before the command.
 
 The managed Engine builds include the [native execution monitor](../reference/cli/engine.md#native-execution-monitor). It stays off unless requested. The CLI can show it in the current terminal. Studio and Python use a separate desktop terminal when available. Normal headless operation needs no terminal window.

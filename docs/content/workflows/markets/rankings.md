@@ -2,6 +2,8 @@
 
 Rankings publish an immutable view of eligible retained observations under a named TOML policy. They describe measured activity, not trading signals. Changing current statistics or a policy does not rewrite an existing snapshot.
 
+In Studio, **Markets → Rankings** opens directly to ranked results for the latest snapshot, while ranking rules are edited visually under **Configuration → Market rankings** (with lossless TOML round-trip serialization, duplicate/reset actions, and separate save, recalculate, and refresh steps). Legacy `/catalogue` links redirect to `/markets`.
+
 ## Choose the comparison
 
 **Turnover** (`metric = "turnover_24h"`) compares monetary activity in one explicit currency. Optional stored spot prices value aggregate native turnover at reference prices; this is not reconstruction of FX at each trade. Derivative last prices are not conversion sources. USD/USDT/USDC equivalence is never automatic.

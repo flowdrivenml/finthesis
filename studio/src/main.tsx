@@ -98,7 +98,7 @@ const routes: Record<string, string> = {
   diagnostics: "System",
 };
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{Datasets,Projects,Inventory,Operations,System,History,Templates,Environments}.tsx",
+  "./{Datasets,Projects,Inventory,Operations,System,History,Templates,Environments,Tracking}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
