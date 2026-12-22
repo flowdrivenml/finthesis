@@ -56,8 +56,17 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
       await route.fulfill({
         json: {
           text: body.text,
-          fields: [],
-          requests: [],
+          fields: [
+            { key: "requests.1.exchange", value: "bybit" },
+            { key: "requests.1.scope.identifier", value: "BTCUSDT" },
+            { key: "requests.1.market_category", value: "linear" },
+            { key: "requests.1.instrument_type", value: "perpetual" },
+            { key: "requests.1.data_type", value: "trades" },
+            { key: "requests.1.start", value: "2026-09-01T00:00:00Z" },
+            { key: "requests.1.end", value: "2026-09-02T00:00:00Z" },
+            { key: "interval.start", value: "2026-09-01T00:00:00Z" },
+          ],
+          requests: ["bybit · BTCUSDT · trades"],
           archives: [],
           files: [],
           conversion: false,
@@ -293,6 +302,7 @@ test("cancel requests backend cancellation and shows cancelled state", async (t)
   await runAction(page, "Download");
   await page.getByRole("button", { name: /Cancel/ }).waitFor();
   await page.getByRole("button", { name: /Cancel/ }).click();
+  await page.getByRole("button", { name: "Confirm cancel" }).click();
   await page.getByText("Cancelled", { exact: true }).waitFor();
   assert.ok(calls.includes("cancel"));
 });
@@ -319,4 +329,16 @@ test("refresh restores the active operation monitor without resubmitting", async
   await page.reload();
   await page.getByRole("button", { name: /Cancel/ }).waitFor();
   assert.deepEqual(calls, ["review", "confirm"]);
+});
+
+test("requests render as a structured table without raw field names", async (t) => {
+  const { page } = await setup(t);
+  await page.getByLabel("Recipe TOML").waitFor();
+  await page.getByLabel("Request 1 Start").waitFor();
+  assert.equal(await page.getByText("requests.1.exchange").count(), 0);
+  assert.equal(await page.getByText("Ready").count(), 1);
+  await page
+    .getByRole("combobox", { name: "Request 1 data type" })
+    .selectOption("order_book_l2");
+  await page.waitForTimeout(100);
 });

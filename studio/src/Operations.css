@@ -237,3 +237,7 @@
   align-items: center;
   flex-wrap: wrap;
 }
+
+.op-warning-row td {
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+}

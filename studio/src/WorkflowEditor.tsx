@@ -94,6 +94,109 @@ function recordUnsavedDraft(family: string, recipe: string, key: string) {
   }
 }
 
+function RequestTable({
+  fields,
+  busy,
+  update,
+}: {
+  fields: { key: string; value: string }[];
+  busy: boolean;
+  update: { mutate: (changes: Record<string, string>) => void };
+}) {
+  const byIndex = new Map<number, Record<string, string>>();
+  for (const field of fields) {
+    const match = /^requests\.(\d+)\.(.+)$/.exec(field.key);
+    if (!match) continue;
+    const row = byIndex.get(Number(match[1])) ?? {};
+    row[match[2]] = field.value;
+    byIndex.set(Number(match[1]), row);
+  }
+  if (!byIndex.size) return null;
+  const rows = [...byIndex.entries()].sort((a, b) => a[0] - b[0]);
+  const seen = new Set<string>();
+  const duplicates = new Set<number>();
+  for (const [index, row] of rows) {
+    const key = [row.exchange, row["scope.identifier"], row.data_type].join(
+      "|",
+    );
+    if (seen.has(key)) duplicates.add(index);
+    seen.add(key);
+  }
+  const cell = (index: number, name: string, type: string = "text") => (
+    <input
+      type={type}
+      aria-label={`Request ${index} ${name}`}
+      defaultValue={byIndex.get(index)?.[name] ?? ""}
+      disabled={busy}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+      onBlur={(event) => {
+        if (event.target.value !== (byIndex.get(index)?.[name] ?? ""))
+          update.mutate({
+            [`requests.${index + 1}.${name}`]: event.target.value,
+          });
+      }}
+    />
+  );
+  return (
+    <section className="panel table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Exchange</th>
+            <th>Instrument</th>
+            <th>Market category</th>
+            <th>Instrument type</th>
+            <th>Data type</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([index, row]) => (
+            <tr
+              key={index}
+              className={duplicates.has(index) ? "op-warning-row" : ""}
+            >
+              <td>{cell(index, "exchange")}</td>
+              <td>{cell(index, "scope.identifier")}</td>
+              <td>{cell(index, "market_category")}</td>
+              <td>{cell(index, "instrument_type")}</td>
+              <td>
+                <select
+                  aria-label={`Request ${index} data type`}
+                  defaultValue={row.data_type ?? ""}
+                  disabled={busy}
+                  onChange={(event) =>
+                    update.mutate({
+                      [`requests.${index + 1}.data_type`]: event.target.value,
+                    })
+                  }
+                >
+                  <option value="">Select…</option>
+                  <option value="trades">Trades</option>
+                  <option value="order_book_l2">Depth</option>
+                </select>
+              </td>
+              <td>{cell(index, "start")}</td>
+              <td>{cell(index, "end")}</td>
+              <td>
+                {duplicates.has(index)
+                  ? "Duplicate"
+                  : !row.data_type
+                    ? "Incomplete"
+                    : "Ready"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function Editor({
   workflow,
   workspace,
@@ -302,24 +405,38 @@ function Editor({
               <ErrorNotice error={form.error || update.error} />
               {appendError && <p role="alert">{appendError}</p>}
               {form.data && (
-                <div className="op-fields">
-                  {form.data.fields.map((field) => (
-                    <label key={draft.text.length + field.key + field.value}>
-                      <span className="muted">{field.key}</span>
-                      <input
-                        defaultValue={field.value}
-                        disabled={busy}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") event.currentTarget.blur();
-                        }}
-                        onBlur={(event) => {
-                          if (event.target.value !== field.value)
-                            update.mutate({ [field.key]: event.target.value });
-                        }}
-                      />
-                    </label>
-                  ))}
-                </div>
+                <>
+                  <RequestTable
+                    fields={form.data.fields}
+                    busy={busy}
+                    update={update}
+                  />
+                  <div className="op-fields">
+                    {form.data.fields
+                      .filter((field) => !field.key.startsWith("requests."))
+                      .map((field) => (
+                        <label
+                          key={draft.text.length + field.key + field.value}
+                        >
+                          <span className="muted">{field.key}</span>
+                          <input
+                            defaultValue={field.value}
+                            disabled={busy}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter")
+                                event.currentTarget.blur();
+                            }}
+                            onBlur={(event) => {
+                              if (event.target.value !== field.value)
+                                update.mutate({
+                                  [field.key]: event.target.value,
+                                });
+                            }}
+                          />
+                        </label>
+                      ))}
+                  </div>
+                </>
               )}
               <p className="muted">
                 Apply a field with Enter. Intervals include the start and
