@@ -134,6 +134,11 @@ path = "src/bin/finthesis-normalize-benchmark.rs"
 required-features = ["historical"]
 
 [[bin]]
+name = "finthesis-canonical-benchmark"
+path = "src/bin/finthesis-canonical-benchmark.rs"
+required-features = ["historical"]
+
+[[bin]]
 name = "finthesis-merge"
 path = "src/bin/finthesis-merge.rs"
 required-features = ["historical"]
