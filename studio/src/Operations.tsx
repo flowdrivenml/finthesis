@@ -114,6 +114,8 @@ function Activity({ value }: { value: unknown }) {
   );
 }
 function Monitor({ id, navigate }: { id: string } & Nav) {
+  const [cancelConfirm, setCancelConfirm] = useState(false);
+  const [emergencyConfirm, setEmergencyConfirm] = useState(false);
   const query = useQueryClient();
   const path = "/operations/" + encodeURIComponent(id);
   const status = useQuery({
@@ -161,39 +163,65 @@ function Monitor({ id, navigate }: { id: string } & Nav) {
                   Run evidence <ChevronRight />
                 </button>
               )}
-              {item.active && (
-                <button
-                  className="danger"
-                  disabled={emergency.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Shorten the shutdown grace period for this Studio operation and its managed processes? Verify retained evidence before retrying.",
-                      )
-                    )
-                      emergency.mutate();
-                  }}
-                >
-                  Emergency stop
-                </button>
-              )}
-              {item.active && (
-                <button
-                  className="danger"
-                  disabled={stop.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Interrupt this operation and wait for cleanup?",
-                      )
-                    )
-                      stop.mutate();
-                  }}
-                >
-                  <Square />
-                  {stop.isPending ? "Waiting for cleanup…" : "Cancel"}
-                </button>
-              )}
+              {item.active &&
+                (emergencyConfirm ? (
+                  <span className="row">
+                    <span>
+                      Shorten the shutdown grace period for this operation and
+                      its managed processes? Verify retained evidence before
+                      retrying.
+                    </span>
+                    <button
+                      className="danger"
+                      disabled={emergency.isPending}
+                      onClick={() => {
+                        emergency.mutate();
+                        setEmergencyConfirm(false);
+                      }}
+                    >
+                      Confirm emergency stop
+                    </button>
+                    <button onClick={() => setEmergencyConfirm(false)}>
+                      Keep running
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    className="danger"
+                    disabled={emergency.isPending}
+                    onClick={() => setEmergencyConfirm(true)}
+                  >
+                    Emergency stop
+                  </button>
+                ))}
+              {item.active &&
+                (cancelConfirm ? (
+                  <span className="row">
+                    <span>Interrupt and wait for cleanup?</span>
+                    <button
+                      className="danger"
+                      disabled={stop.isPending}
+                      onClick={() => {
+                        stop.mutate();
+                        setCancelConfirm(false);
+                      }}
+                    >
+                      Confirm cancel
+                    </button>
+                    <button onClick={() => setCancelConfirm(false)}>
+                      Keep running
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    className="danger"
+                    disabled={stop.isPending}
+                    onClick={() => setCancelConfirm(true)}
+                  >
+                    <Square />
+                    {stop.isPending ? "Waiting for cleanup…" : "Cancel"}
+                  </button>
+                ))}
             </div>
           </div>
           {item.events?.length ? (

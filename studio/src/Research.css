@@ -223,3 +223,7 @@
 .project-create dd {
   overflow-wrap: anywhere;
 }
+
+.activity-failed {
+  color: var(--red);
+}

@@ -75,6 +75,7 @@ export function InlineOperationMonitor({
   });
   const item = status.data;
   const [now, setNow] = useState(() => Date.now());
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     if (!item?.active) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -185,21 +186,32 @@ export function InlineOperationMonitor({
             Run evidence <ChevronRight />
           </button>
         )}
-        {item.active && (
-          <button
-            className="danger"
-            disabled={stop.isPending}
-            onClick={() => {
-              if (
-                window.confirm("Interrupt this operation and wait for cleanup?")
-              )
-                stop.mutate();
-            }}
-          >
-            <Square />
-            {stop.isPending ? "Waiting for cleanup…" : "Cancel"}
-          </button>
-        )}
+        {item.active &&
+          (confirming ? (
+            <span className="row">
+              <span>Interrupt and wait for cleanup?</span>
+              <button
+                className="danger"
+                disabled={stop.isPending}
+                onClick={() => {
+                  stop.mutate();
+                  setConfirming(false);
+                }}
+              >
+                Confirm cancel
+              </button>
+              <button onClick={() => setConfirming(false)}>Keep running</button>
+            </span>
+          ) : (
+            <button
+              className="danger"
+              disabled={stop.isPending}
+              onClick={() => setConfirming(true)}
+            >
+              <Square />
+              {stop.isPending ? "Waiting for cleanup…" : "Cancel"}
+            </button>
+          ))}
         {!item.active && (
           <button onClick={onDismiss}>
             {failed || cancelled ? "Dismiss" : "Dismiss"}
