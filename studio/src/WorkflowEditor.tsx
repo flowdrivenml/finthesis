@@ -477,7 +477,7 @@ function PeriodEditor({
   return (
     <section className="stack">
       <h3>Historical period (UTC)</h3>
-      <div className="row">
+      <div className="row period-presets">
         {(
           [
             ["Previous 7 days", 7],
@@ -492,7 +492,7 @@ function PeriodEditor({
           </button>
         ))}
       </div>
-      <div className="row">
+      <div className="row period-dates">
         <label>
           Start (UTC, inclusive)
           <input
@@ -723,7 +723,7 @@ function Editor({
           }}
         />
       )}
-      <div className="op-editor panel">
+      <div className="op-editor op-editor--single panel">
         <section className="pad stack">
           <div className="between">
             <h2>Recipe settings</h2>

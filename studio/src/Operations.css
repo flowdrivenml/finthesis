@@ -21,8 +21,17 @@
   flex-wrap: wrap;
 }
 .op-stage {
-  flex: 1;
-  min-width: 155px;
+  flex: 1 1 0;
+  min-width: 140px;
+}
+.op-stage button {
+  min-width: 0;
+  text-align: left;
+}
+.op-stage h3 {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 .op-workspace .op-stage > svg.lucide:not(.muted) {
   height: 23px;
@@ -34,6 +43,54 @@
 .op-editor {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+}
+/* The recipe TOML pane was removed from the workflow editor, leaving a
+   single child. Without this override the child stays in the first of the
+   two legacy columns (~45% of the container) and the second column is
+   empty. Profiles still uses the two-column form, so scope the fix. */
+.op-editor--single {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+}
+.op-editor--single > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.op-editor--single .op-fields {
+  max-height: none;
+  overflow: visible;
+}
+.op-editor--single label input,
+.op-editor--single label select {
+  width: 100%;
+  box-sizing: border-box;
+}
+.op-editor--single .table-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+.op-editor--single .table-wrap table {
+  width: 100%;
+  min-width: 680px;
+  table-layout: auto;
+}
+.op-editor--single .table-wrap td input {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+.period-presets {
+  flex-wrap: nowrap;
+}
+.period-presets button {
+  white-space: nowrap;
+  flex: 0 1 auto;
+}
+.period-dates label {
+  flex: 1 1 240px;
+  min-width: min(100%, 240px);
 }
 .op-editor label:not(.row) {
   display: grid;
@@ -142,6 +199,11 @@
   white-space: normal;
   min-width: 140px;
   overflow-wrap: anywhere;
+}
+@container (max-width:900px) {
+  .period-presets {
+    flex-wrap: wrap;
+  }
 }
 @container (max-width:730px) {
   .op-editor {
