@@ -11,6 +11,7 @@ import pytest
 from forge.canonical import merge as merge_service
 from forge.canonical import publications as publication_service
 from forge.canonical import service, workflow
+from forge.historical.archives.storage.files import disk
 from forge.shared.database.connection import database_connection, database_dsn
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -356,6 +357,8 @@ async def test_merge_rejects_corrupted_input_and_stale_manifest_pin(
     physical.write_bytes(original + b"\x00")
     with pytest.raises(FinThesisError, match="merge"):
         await merge_service.execute_merge(workspace, prepared, executable=engine)
+    assert not await disk(Path(prepared["output"]["staging_path"]).exists)
+    assert not await disk(Path(prepared["output"]["dataset_path"]).exists)
     physical.write_bytes(original)
     # A stale manifest pin is rejected explicitly.
     stale = merge_job(
@@ -422,3 +425,79 @@ async def test_merge_recovery_is_idempotent_and_requires_registered_inputs(
         await merge_service.prepare_merge_job(
             workspace, dataset_ids=[first["registration"]["dataset_id"]], executable=engine
         )
+
+
+@pytest.mark.asyncio
+async def test_nested_merge_preserves_complete_lineage(
+    workspace: ProjectPaths, engine: Path
+) -> None:
+    ids = await instruments(workspace)
+    await service.register_schema(workspace, SCHEMA, executable=engine)
+    service.register_custom_profile(workspace, PROFILE, executable=engine)
+    first = await publish(
+        workspace,
+        engine,
+        name="a.csv",
+        content="t,s,w,l\n1000,0.000000000001,,A1\n2000,0.000000000002,,A2\n",
+        instrument_id=ids[0],
+        dataset_name="lineage-a",
+    )
+    second = await publish(
+        workspace,
+        engine,
+        name="b.csv",
+        content="t,s,w,l\n1500,0.000000000003,,B1\n",
+        instrument_id=ids[1],
+        dataset_name="lineage-b",
+    )
+    third = await publish(
+        workspace,
+        engine,
+        name="c.csv",
+        content="t,s,w,l\n2500,0.000000000004,,C1\n",
+        instrument_id=ids[0],
+        dataset_name="lineage-c",
+    )
+    first_id = first["registration"]["dataset_id"]
+    second_id = second["registration"]["dataset_id"]
+    third_id = third["registration"]["dataset_id"]
+    prepared = await merge_service.prepare_merge_job(
+        workspace,
+        dataset_ids=[first_id, second_id],
+        dataset_name="lineage-ab",
+        executable=engine,
+    )
+    merged = await merge_service.execute_merge(workspace, prepared, executable=engine)
+    merged_id = merged["registration"]["dataset_id"]
+    nested = await merge_service.prepare_merge_job(
+        workspace,
+        dataset_ids=[merged_id, third_id],
+        dataset_name="lineage-abc",
+        executable=engine,
+    )
+    final = await merge_service.execute_merge(workspace, nested, executable=engine)
+    assert final["events_written"] == 4
+    final_id = final["registration"]["dataset_id"]
+    lineage = await publication_service.publication_lineage(workspace, final_id)
+    assert sorted(item["input_dataset_id"] for item in lineage["merge_lineage"]) == sorted(
+        [merged_id, third_id]
+    )
+    merge_inputs = lineage["merge_inputs"]
+    assert [entry["dataset_id"] for entry in merge_inputs] == [merged_id, third_id]
+    nested_entry, leaf_entry = merge_inputs
+    assert len(nested_entry["streams"]) == 2
+    assert sorted(stream["stream_id"] for stream in nested_entry["streams"]) == [
+        "bybit.perpetual.linear.BTCUSDT.pulse_observation",
+        "bybit.perpetual.linear.ETHUSDT.pulse_observation",
+    ]
+    assert len(nested_entry["recordings"]) == 2
+    assert {entry["manifest_sha256"] for entry in nested_entry["source_publications"]} == {
+        first["manifest_sha256"],
+        second["manifest_sha256"],
+    }
+    ancestor_paths = {entry["path"] for entry in nested_entry["source_publications"]}
+    assert len(ancestor_paths) == 2
+    assert len(leaf_entry["recordings"]) == 1
+    assert leaf_entry["source_publications"] == []
+    assert len(lineage["source_recordings"]) == 3
+    assert len(lineage["source_publications"]) == 2
