@@ -192,7 +192,7 @@ async def test_reconnect_during_startup(tmp_path: Path) -> None:
             body = b"access=" + urlsplit(url).fragment.encode()
             assert session.exchange(body)
             assert not session.exchange(body)
-        with pytest.raises(FinThesisError, match="different settings.*ft --testing studio restart"):
+        with pytest.raises(FinThesisError, match="different settings.*ft studio restart --testing"):
             await server.reconnect(tmp_path, b"y" * 32, None, context)
     assert not (tmp_path / "control").exists()
 

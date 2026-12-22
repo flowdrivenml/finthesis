@@ -118,7 +118,7 @@ def test_lock_without_record_is_starting(home: Path, tmp_path: Path) -> None:
     with acquire_file_lock(folder / "owner"):
         report = lifecycle.status(tmp_path, True)
     assert report["state"] == "starting"
-    assert "ft --testing studio status" in report["advice"]
+    assert "ft studio status --testing" in report["advice"]
 
 
 def test_stop_is_idempotent(home: Path, tmp_path: Path) -> None:

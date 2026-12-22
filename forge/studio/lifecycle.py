@@ -485,15 +485,17 @@ def answering(port: int) -> bool:
 
 def advice(state: str, testing: bool) -> str | None:
     """The exact supported command for a state that needs attention."""
-    ft = "ft --testing studio" if testing else "ft studio"
+    flag = " --testing" if testing else ""
+    status_command = f"ft studio status{flag}"
+    restart = f"ft studio restart{flag}"
     return {
-        "starting": f"Wait a few seconds, then run {ft} status.",
-        "suspended": f"Resume it with fg in its terminal, or run {ft} restart.",
-        "unreachable": f"Run {ft} restart. Add nothing else unless it stays running.",
-        "unresponsive": f"Run {ft} restart. If it does not stop: {ft} stop --force.",
+        "starting": f"Wait a few seconds, then run {status_command}.",
+        "suspended": f"Resume it with fg in its terminal, or run {restart}.",
+        "unreachable": f"Run {restart}.",
+        "unresponsive": f"Run {restart}. If it does not stop: ft studio stop --force{flag}.",
         "unverified": (
             "The recorded process could not be verified and will not be signalled. "
-            f"Check it yourself, then run {ft} status."
+            f"Check it yourself, then run {status_command}."
         ),
     }.get(state)
 

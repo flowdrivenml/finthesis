@@ -98,16 +98,16 @@ def control_socket(folder: Path) -> Path:
 
 def unavailable(context: ApplicationContext, *, answered: bool) -> str:
     """Explain why the running instance could not be reopened."""
-    ft = "ft --testing studio" if context.testing else "ft studio"
+    flag = " --testing" if context.testing else ""
     if answered:
         return (
             "The running Studio was started with different settings, data roots, registry "
-            f"or installation, so it cannot be reopened from here. Save notebooks, then run {ft} restart."
+            f"or installation, so it cannot be reopened from here. Save notebooks, then run ft studio restart{flag}."
         )
     report = lifecycle.status(context.paths.root, context.testing, notebooks=False)
     state = report["state"]
     found = "is not answering" if state == "running" else f"is {state}"
-    return f"Studio {found}. " + (report["advice"] or f"Run {ft} restart.")
+    return f"Studio {found}. " + (report["advice"] or f"Run ft studio restart{flag}.")
 
 
 async def reconnect(
