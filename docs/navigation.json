@@ -36,6 +36,7 @@
     "workflows/normalization",
     "workflows/normalization/author-profile",
     "workflows/normalization/profile-troubleshooting",
+    "workflows/custom-canonical",
     "workflows/merge",
     "workflows/conversion"
   ],
@@ -48,6 +49,7 @@
     "concepts/depth",
     "concepts/ordering",
     "concepts/normalization",
+    "concepts/canonical-schemas",
     "concepts/merge",
     "concepts/conversion",
     "concepts/evidence",
@@ -106,6 +108,7 @@
         "reference/cli/engine",
         "reference/cli/registration",
         "reference/cli/normalize",
+        "reference/cli/schema",
         "reference/cli/merge",
         "reference/cli/convert",
         "reference/cli/pipeline",

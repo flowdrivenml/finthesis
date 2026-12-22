@@ -13,6 +13,7 @@ Start with the outcome you need. For the objects and guarantees shared by these 
 | Bring existing bytes into the managed workflow | [External recordings](acquisition/external-data.md) |
 | Map supported raw formats into canonical trades or book observations | [Profile authoring](normalization/author-profile.md) |
 | Turn managed inputs into canonical output | [Normalization](normalization/index.md) |
+| Normalize a user-defined canonical schema from a local recording | [Custom canonical schema](custom-canonical.md) |
 | Build an ordered timeline from normalized files | [Merge](merge.md) |
 | Express price or notional in another quote currency | [Conversion](conversion.md) |
 | Orchestrate acquisition, normalization, and merge | [Historical pipeline](pipeline.md) |
