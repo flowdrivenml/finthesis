@@ -57,6 +57,22 @@ class DatabaseInspectionError(MigrationError):
         self.status = status
 
 
+def _cause(error: Exception) -> str:
+    """Name the failure without echoing SQL, values or driver internals."""
+    if isinstance(error, MigrationError | DatabaseError):
+        return str(error)
+    text = str(error).lower()
+    if "locked" in text or "busy" in text:
+        return "The registry is locked by another process; retry when it finishes."
+    if "malformed" in text or "not a database" in text:
+        return "The registry file is damaged or is not a SQLite database."
+    if isinstance(error, OSError | sqlite3.OperationalError):
+        return "The registry file is unavailable; check that it is readable."
+    if isinstance(error, ValueError):
+        return "The registry holds invalid identity or configuration values."
+    return "Unexpected SQLite failure."
+
+
 def inspect_database(
     *, project_root: Path | None = None, testing: bool | None = None
 ) -> DatabaseStatus:
@@ -109,7 +125,8 @@ def inspect_database(
             )
     except (MigrationError, DatabaseError, sqlite3.Error, OSError, ValueError) as error:
         raise DatabaseInspectionError(
-            "SQLite registry inspection failed during " + stage + ".",
+            f"SQLite registry inspection failed during {stage}. {_cause(error)} "
+            "Nothing was repaired or changed.",
             stage,
             status=status if status and status.initialized else None,
         ) from error
