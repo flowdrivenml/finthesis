@@ -7,12 +7,8 @@ import Imports from "./Imports";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Download,
   ExternalLink,
-  GitMerge,
   History,
-  Layers,
-  RefreshCw,
   Save,
   Workflow,
   ChevronRight,
@@ -42,25 +38,74 @@ const guides: Record<string, string> = {
   convert: "conversion",
   pipeline: "pipeline",
 };
-function Stages({ configured }: { configured: boolean }) {
-  const stages = [
-    [Download, "Acquire", "Verified raw archives", "cyan"],
-    [Layers, "Normalize", "Primary Parquet files", "violet"],
-    [GitMerge, "Merge", "Merged publication", "green"],
-    [RefreshCw, "Convert", "Indexed conversion", "orange"],
-  ] as const;
+function Stages({
+  configured,
+  fields,
+}: {
+  configured: boolean;
+  fields: { key: string; value: string }[];
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  const requests = new Set(
+    fields
+      .filter((f) => /^requests\.\d+\.data_type$/.test(f.key))
+      .map((f) => f.value),
+  );
+  const count = fields.filter((f) =>
+    /^requests\.\d+\.exchange$/.test(f.key),
+  ).length;
+  const workers = fields.find((f) => f.key === "normalize.workers")?.value;
+  const memory = fields.find(
+    (f) => f.key === "normalize.memory_limit_mb",
+  )?.value;
+  const stages: [string, string, string, string, string][] = [
+    [
+      "Acquire",
+      "Verified raw archives",
+      "cyan",
+      `${count} request${count === 1 ? "" : "s"}${requests.size ? " · " + [...requests].join(" + ") : ""}`,
+      "Requests are configured in the instrument table below.",
+    ],
+    [
+      "Normalize",
+      "Primary Parquet files",
+      "violet",
+      workers || memory
+        ? `${workers ? workers + " workers" : ""}${workers && memory ? " · " : ""}${memory ? memory + " MiB" : ""}`
+        : "Inherited from global configuration",
+      "Normalize settings are edited in the stage settings below. Inherited values follow the global configuration until overridden here.",
+    ],
+    [
+      "Merge",
+      "Merged publication",
+      "green",
+      "Inherited from global configuration",
+      "Merge settings are edited in the stage settings below.",
+    ],
+    [
+      "Convert",
+      "Indexed conversion",
+      "orange",
+      "Configured",
+      "Conversion settings are edited in the stage settings below.",
+    ],
+  ];
   return (
     <div className="op-flow panel">
       {stages
         .slice(0, configured ? 4 : 3)
-        .map(([Icon, name, result, color], index) => (
+        .map(([name, result, , summary, detail], index) => (
           <div className="op-stage" key={name}>
             {index > 0 && <ChevronRight className="muted" />}
-            <Icon style={{ color: "var(--" + color + ")" }} />
-            <div>
+            <button
+              aria-expanded={open === name}
+              onClick={() => setOpen(open === name ? null : name)}
+            >
               <h3>{name}</h3>
               <small className="muted">{result}</small>
-            </div>
+              <small>{summary}</small>
+            </button>
+            {open === name && <p className="muted">{detail}</p>}
           </div>
         ))}
     </div>
@@ -595,7 +640,10 @@ function Editor({
   return (
     <>
       {family === "pipeline" && (
-        <Stages configured={/^\s*\[convert[.\]]/m.test(draft.text)} />
+        <Stages
+          configured={/^\s*\[convert[.\]]/m.test(draft.text)}
+          fields={form.data?.fields ?? []}
+        />
       )}
       {form.data && (
         <Composer
