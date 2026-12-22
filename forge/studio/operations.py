@@ -493,6 +493,29 @@ def router(context: ApplicationContext) -> APIRouter:
     async def operation(operation_id: str) -> dict[str, Any]:
         return snapshot(find(operation_id), context)
 
+    @routes.post("/operations/{operation_id}/navigation")
+    async def navigation(operation_id: str, body: dict[str, Any]) -> dict[str, bool]:
+        """Forward one whitelisted native navigation event to the running Engine."""
+        op = find(operation_id)
+        if op.finished_at is not None or op.state not in ("running", "interrupting"):
+            raise HTTPException(409, "Navigation requires an active operation.")
+        session = monitor.session_for(operation_id)
+        if session is None or session.directory is None or not session.browser:
+            raise HTTPException(404, "No native Engine session is available.")
+        action = body.get("action")
+        if not isinstance(action, str) or action not in monitor.Session.NAVIGATION_CODES:
+            raise HTTPException(422, "Unsupported navigation action.")
+        try:
+            frame = json.loads((session.directory / "frame.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise HTTPException(409, "No native Engine frame is available yet.") from None
+        engine = frame.get("engine") if isinstance(frame, dict) else None
+        if not isinstance(engine, int) or engine <= 0:
+            raise HTTPException(409, "Native Engine identity is unavailable.")
+        if not session.navigate(action, engine):
+            raise HTTPException(503, "Could not forward navigation to the Engine.")
+        return {"accepted": True}
+
     @routes.get("/operations/{operation_id}/frame")
     async def frame(
         operation_id: str,

@@ -451,6 +451,7 @@
   border-bottom: 1px solid var(--line);
 }
 .op-terminal {
+  position: relative;
   overflow: auto;
   background: #141210;
   color: #e8e2d6;
@@ -498,4 +499,25 @@
 .engine-tui-row > span {
   min-width: 1ch;
   text-align: center;
+}
+
+.engine-tui-probe {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.engine-tui {
+  overflow: hidden;
+}
+.engine-tui:focus {
+  outline: 2px solid var(--gold, #e5c07b);
+  outline-offset: -2px;
+}
+.op-engine-help {
+  font-size: 12px;
+  color: var(--muted, #9a917f);
+  white-space: nowrap;
 }

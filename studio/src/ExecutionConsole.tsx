@@ -117,10 +117,25 @@ export function ExecuteConsole({
   const [expanded, setExpanded] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const [height, setHeight] = useState(340);
+  const manualHeight = useRef<number | null>(null);
+  const dimsRef = useRef<{ width: number; height: number } | null>(null);
+  const navInFlight = useRef(false);
+  const lastNavAt = useRef(0);
+  const fastPollUntil = useRef(0);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const running = useRef(false);
   const activeId = sessions.find((s) => s.active)?.id ?? null;
+  useEffect(() => {
+    if (tab !== "engine" || manualHeight.current !== null) return;
+    const apply = () =>
+      setHeight(
+        Math.round(Math.min(800, Math.max(420, window.innerHeight * 0.7))),
+      );
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, [tab]);
   activeRef.current = activeId !== null;
 
   const merge = (op: Operation) => {
@@ -211,11 +226,13 @@ export function ExecuteConsole({
       if (inFlight || cancelled) return;
       inFlight = true;
       try {
+        const dims = dimsRef.current;
+        const query = dims ? `?width=${dims.width}&height=${dims.height}` : "";
         const data = await api<{
           frame: unknown;
           stage: string;
           state: string;
-        }>("/operations/" + encodeURIComponent(activeId) + "/frame");
+        }>("/operations/" + encodeURIComponent(activeId) + "/frame" + query);
         const parsed = parseFrame(data.frame);
         if (cancelled) return;
         if (!parsed) {
@@ -256,7 +273,15 @@ export function ExecuteConsole({
       }
     };
     void fetchFrame();
+    let lastFetch = 0;
     const timer = setInterval(() => {
+      if (Date.now() < fastPollUntil.current) {
+        void fetchFrame();
+        lastFetch = Date.now();
+        return;
+      }
+      if (Date.now() - lastFetch < 500) return;
+      lastFetch = Date.now();
       if (!activeRef.current) {
         // Operation finished: one final fetch, then stop polling.
         clearInterval(timer);
@@ -266,12 +291,69 @@ export function ExecuteConsole({
         return;
       }
       void fetchFrame();
-    }, 500);
+    }, 200);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
   }, [activeId]);
+
+  // Measure the terminal content area and report bounded native dimensions.
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const measure = () => {
+      const probe = el.querySelector<HTMLElement>(".engine-tui-probe");
+      if (!probe) return;
+      const charWidth = probe.offsetWidth / 10;
+      const lineHeight = parseFloat(getComputedStyle(probe).lineHeight) || 17;
+      const style = getComputedStyle(el);
+      const padX =
+        parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const padY =
+        parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const width = Math.min(
+        240,
+        Math.max(80, Math.floor((el.clientWidth - padX) / charWidth)),
+      );
+      const height = Math.min(
+        80,
+        Math.max(22, Math.floor((el.clientHeight - padY) / lineHeight)),
+      );
+      if (
+        dimsRef.current?.width !== width ||
+        dimsRef.current?.height !== height
+      ) {
+        dimsRef.current = { width, height };
+      }
+    };
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = setTimeout(measure, 150);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [tab, collapsed]);
+
+  const sendNavigation = (action: string) => {
+    if (!activeId || navInFlight.current) return;
+    const now = Date.now();
+    if (now - lastNavAt.current < 40) return;
+    lastNavAt.current = now;
+    navInFlight.current = true;
+    fastPollUntil.current = now + 1500;
+    void post("/operations/" + encodeURIComponent(activeId) + "/navigation", {
+      action,
+    })
+      .catch(() => undefined)
+      .finally(() => {
+        navInFlight.current = false;
+      });
+  };
 
   // Restore an active operation after navigation / refresh without resubmitting.
   useEffect(() => {
@@ -405,6 +487,15 @@ export function ExecuteConsole({
                 </button>
               ))}
             </div>
+            {tab === "engine" && frame && (
+              <span className="op-engine-help" title="Native navigation keys">
+                {frameStage === "merge"
+                  ? "↑↓ Scroll · PgUp/PgDn Page · d/Enter/Tab Detail · Esc Close"
+                  : frameStage === "convert"
+                    ? "↑↓ Navigate · PgUp/PgDn Page · d/Enter/Tab Detail · ? Help · Esc Overview"
+                    : "↑↓ Navigate · PgUp/PgDn Scroll · d/Enter/Tab Detail · a Next active · ? Help · Esc Close"}
+              </span>
+            )}
             <div className="row">
               {selected.active &&
                 (confirmingCancel ? (
@@ -494,7 +585,7 @@ export function ExecuteConsole({
               <div
                 ref={bodyRef}
                 className="op-terminal"
-                style={{ height: expanded ? "calc(100vh - 320px)" : height }}
+                style={{ height: expanded ? "calc(100vh - 180px)" : height }}
                 tabIndex={0}
               >
                 {tab === "engine" && !frame && (
@@ -509,6 +600,11 @@ export function ExecuteConsole({
                     </span>
                   </p>
                 )}
+                {tab === "engine" && (
+                  <span className="engine-tui-probe" aria-hidden="true">
+                    0000000000
+                  </span>
+                )}
                 {tab === "engine" && frame && (
                   <>
                     <p className="op-term-line">
@@ -520,7 +616,11 @@ export function ExecuteConsole({
                           : "Live"}
                       </span>
                     </p>
-                    <EngineTui frame={frame} live={frameLive} />
+                    <EngineTui
+                      frame={frame}
+                      live={frameLive && frameStatus !== "done"}
+                      onNavigate={sendNavigation}
+                    />
                   </>
                 )}
                 {tab === "output" && (
@@ -657,13 +757,14 @@ export function ExecuteConsole({
                 onPointerDown={(event) => {
                   const startY = event.clientY;
                   const startHeight = height;
-                  const move = (e: PointerEvent) =>
-                    setHeight(
-                      Math.min(
-                        720,
-                        Math.max(160, startHeight + e.clientY - startY),
-                      ),
+                  const move = (e: PointerEvent) => {
+                    const next = Math.min(
+                      900,
+                      Math.max(160, startHeight + e.clientY - startY),
                     );
+                    manualHeight.current = next;
+                    setHeight(next);
+                  };
                   const up = () => {
                     window.removeEventListener("pointermove", move);
                     window.removeEventListener("pointerup", up);

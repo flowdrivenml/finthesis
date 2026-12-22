@@ -19,12 +19,26 @@ function cellStyle(cell: FrameCell): React.CSSProperties {
   return style;
 }
 
+export const NAV_KEYS: Record<string, string> = {
+  ArrowUp: "up",
+  ArrowDown: "down",
+  PageUp: "page_up",
+  PageDown: "page_down",
+  Home: "home",
+  End: "end",
+  Tab: "tab",
+  Enter: "enter",
+  Backspace: "backspace",
+};
+
 export const EngineTui = memo(function EngineTui({
   frame,
   live,
+  onNavigate,
 }: {
   frame: EngineFrame;
   live: boolean;
+  onNavigate?: (action: string) => void;
 }) {
   const rows: React.ReactNode[] = [];
   for (let y = 0; y < frame.height; y++) {
@@ -46,13 +60,29 @@ export const EngineTui = memo(function EngineTui({
   return (
     <div
       className="engine-tui"
-      role="img"
+      role="application"
+      tabIndex={live ? 0 : -1}
       aria-label={
         live
-          ? "Live native Engine display"
+          ? "Native Engine display. Click to focus, then use arrow keys, Page Up, Page Down, Home, End, Tab, Enter, d, a, or question mark to navigate."
           : "Retained final native Engine display"
       }
       data-live={live}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.currentTarget.blur();
+          return;
+        }
+        if (!live || !onNavigate) return;
+        const action =
+          NAV_KEYS[event.key] ??
+          (event.key.length === 1 && ["d", "D", "a", "?"].includes(event.key)
+            ? event.key
+            : undefined);
+        if (!action) return;
+        event.preventDefault();
+        onNavigate(action);
+      }}
     >
       {rows}
     </div>

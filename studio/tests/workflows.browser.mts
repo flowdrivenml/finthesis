@@ -203,6 +203,9 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
       await route.fulfill({
         json: states[Math.min(opCalls - 1, states.length - 1)],
       });
+    } else if (reqUrl.pathname === "/api/v1/operations/op-1/navigation") {
+      calls.push("navigation:" + JSON.parse(route.request().postData() ?? "{}").action);
+      await route.fulfill({ json: { accepted: true } });
     } else if (reqUrl.pathname === "/api/v1/operations/op-1/frame") {
       if (!behavior.engineFrame) {
         await route.fulfill({ status: 404, json: { detail: "No frame" } });
@@ -443,4 +446,20 @@ test("native Engine frame appears in the console Engine tab", async (t) => {
   await page.locator(".engine-tui").waitFor();
   const text = await page.locator(".engine-tui").innerText();
   for (const letter of ["N", "o", "r", "m"]) assert.ok(text.includes(letter), letter);
+});
+
+
+test("focused Engine terminal forwards navigation keys", async (t) => {
+  const { page, calls } = await setup(t, { engineFrame: true });
+  await runAction(page, "Validate");
+  await page.getByRole("tab", { name: "Engine" }).waitFor();
+  const terminal = page.locator(".engine-tui");
+  await terminal.click();
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(60);
+  await page.keyboard.press("d");
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => document.activeElement?.className !== "engine-tui");
+  assert.ok(calls.includes("navigation:down"), calls.join(","));
+  assert.ok(calls.includes("navigation:d"), calls.join(","));
 });

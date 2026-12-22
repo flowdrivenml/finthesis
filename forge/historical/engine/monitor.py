@@ -15,7 +15,7 @@ import tempfile
 import threading
 from collections.abc import AsyncGenerator
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
@@ -88,6 +88,10 @@ class Session:
     state: State = "running"
     message: str = ""
     browser: bool = False
+    nav_viewer: int = 0
+    nav_sequence: int = 0
+    nav_recent: list[int] = field(default_factory=list)
+    nav_engine: int = 0
     _observer: subprocess.Popen[bytes] | None = None
     cleanup: asyncio.Task[None] | None = None
 
@@ -109,6 +113,41 @@ class Session:
             temporary.replace(self.directory / "status.json")
         except OSError:
             self.warning = "Cannot update the native monitor. Workflow execution is independent."
+
+    # Native navigation codes mirror engine/src/tui/frames.rs NAVIGATION.
+    NAVIGATION_CODES = {
+        "up": 0, "down": 1, "page_up": 2, "page_down": 3, "home": 4, "end": 5,
+        "tab": 6, "enter": 7, "d": 8, "D": 9, "?": 10, "a": 11, "backspace": 12,
+    }
+
+    def navigate(self, action: str, engine: int) -> bool:
+        """Write one whitelisted navigation event atomically, like the observer."""
+        code = self.NAVIGATION_CODES.get(action)
+        if code is None or self.directory is None or engine <= 0:
+            return False
+        if self.nav_engine != engine:
+            self.nav_engine = engine
+            self.nav_viewer = os.getpid()
+            self.nav_sequence = 0
+            self.nav_recent = []
+        if len(self.nav_recent) == 32:
+            self.nav_recent.pop(0)
+        self.nav_recent.append(code)
+        self.nav_sequence += 1
+        payload = json.dumps({
+            "engine": engine,
+            "viewer": self.nav_viewer,
+            "sequence": self.nav_sequence,
+            "recent": self.nav_recent,
+        }).encode()
+        try:
+            temporary = self.directory / f".navigation.{os.getpid()}"
+            temporary.write_bytes(payload)
+            temporary.chmod(0o600)
+            temporary.replace(self.directory / "navigation")
+        except OSError:
+            return False
+        return True
 
     def finish(self, success: bool, message: str = "") -> None:
         """Report the application outcome, including verification and registration."""

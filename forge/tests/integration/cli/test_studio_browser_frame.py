@@ -97,3 +97,35 @@ async def test_real_engine_frame_reaches_studio_endpoint(
             Path("/tmp/real-frame-response.json").write_text(json.dumps(payload))
     finally:
         owner.history.clear()
+
+
+@pytest.mark.asyncio
+async def test_navigation_writes_native_protocol_file(
+    studio: tuple[httpx.AsyncClient, Any, ApplicationContext],
+) -> None:
+    client, owner, context = studio
+    operation_id = "nav-op"
+    owner.history.append(
+        Operation(operation_id, "normalize execute", reference="example", environment="testing")
+    )
+    try:
+        async with monitor.observe(
+            context.paths, "testing · normalize execute · example", "browser", key=operation_id
+        ) as session:
+            assert session is not None
+            (session.directory / "frame.json").write_text(  # type: ignore[union-attr]
+                json.dumps({"version": 1, "engine": 4242, "width": 80, "height": 24, "palette": [], "indices": []})
+            )
+            response = await client.post(
+                f"/operations/{operation_id}/navigation", json={"action": "down"}
+            )
+            assert response.status_code == 200, response.text
+            written = json.loads((session.directory / "navigation").read_text())  # type: ignore[union-attr]
+            assert written["engine"] == 4242 and written["sequence"] == 1
+            assert written["recent"] == [1]
+            bad = await client.post(
+                f"/operations/{operation_id}/navigation", json={"action": "rm -rf /"}
+            )
+            assert bad.status_code == 422
+    finally:
+        owner.history.clear()
