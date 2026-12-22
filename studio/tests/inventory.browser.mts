@@ -172,13 +172,21 @@ async function setup(t: TestContext, path: string) {
       const body = route.request().postDataJSON() as {
         text: string;
         changes: Record<string, string>;
-        append?: {
-          exchange: string;
-          instrument_type: string;
-          market_category: string;
-          identifier: string;
-          data_type: string;
-        };
+        append?:
+          | {
+              exchange: string;
+              instrument_type: string;
+              market_category: string;
+              identifier: string;
+              data_type: string;
+            }
+          | {
+              exchange: string;
+              instrument_type: string;
+              market_category: string;
+              identifier: string;
+              data_type: string;
+            }[];
       };
       let text = body.text;
       for (const [key, value] of Object.entries(body.changes)) {
@@ -188,17 +196,32 @@ async function setup(t: TestContext, path: string) {
           `${field} = "${value}"`,
         );
       }
+      let appended: number | null = null;
+      const skipped: string[] = [];
       if (body.append) {
-        const a = body.append;
-        const duplicate =
-          text.includes(`exchange = "${a.exchange}"`) &&
-          text.includes(`identifier = "${a.identifier}"`) &&
-          text.includes(`data_type = "${a.data_type}"`);
-        if (duplicate) {
-          await route.fulfill({ status: 409, json: { detail: "duplicate" } });
-          return;
+        const appends = Array.isArray(body.append)
+          ? body.append
+          : [body.append];
+        for (const a of appends) {
+          const duplicate =
+            text.includes(`exchange = "${a.exchange}"`) &&
+            text.includes(`identifier = "${a.identifier}"`) &&
+            text.includes(`data_type = "${a.data_type}"`);
+          if (duplicate) {
+            if (appends.length === 1) {
+              await route.fulfill({
+                status: 409,
+                json: { detail: "duplicate" },
+              });
+              return;
+            }
+            skipped.push(a.data_type);
+            continue;
+          }
+          text += `\n[[requests]]\nexchange = "${a.exchange}"\ninstrument_type = "${a.instrument_type}"\nmarket_category = "${a.market_category}"\ndata_type = "${a.data_type}"\n[requests.scope]\nkind = "instrument"\nidentifier = "${a.identifier}"\n`;
+          appended = (appended ?? 0) + 1;
         }
-        text += `\n[[requests]]\nexchange = "${a.exchange}"\ninstrument_type = "${a.instrument_type}"\nmarket_category = "${a.market_category}"\ndata_type = "${a.data_type}"\n[requests.scope]\nkind = "instrument"\nidentifier = "${a.identifier}"\n`;
+        appended ??= 0;
       }
       const fields = [...text.matchAll(/^([a-z_]+) = "([^"]*)"$/gm)].map(
         (m) => ({
@@ -222,6 +245,8 @@ async function setup(t: TestContext, path: string) {
           pinned: false,
           derivedSource: null,
           approved: [],
+          appended,
+          skipped,
         },
       });
     } else {
@@ -452,7 +477,7 @@ test("appending to an existing saved recipe keeps both requests", async (t) => {
     .click();
   await page.getByLabel("Add to existing recipe").check();
   await page
-    .getByRole("combobox", { name: "Recipe" })
+    .getByRole("combobox", { name: "Select" })
     .selectOption("saved_recipe");
   await page.getByRole("button", { name: "Add request" }).click();
   const editor = page.getByLabel("Recipe TOML");
@@ -492,8 +517,8 @@ test("appending to an unsaved draft preserves existing edits", async (t) => {
   await page
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
-  await page.getByText("Add to current draft (saved_recipe)").waitFor();
-  await page.getByLabel("Add to current draft (saved_recipe)").check();
+  await page.getByText("Add to current draft").waitFor();
+  await page.getByLabel("Add to current draft").check();
   await page.getByRole("button", { name: "Add request" }).click();
   await editor.waitFor();
   await page.waitForFunction(
@@ -520,7 +545,7 @@ test("duplicate request is rejected without modifying the draft", async (t) => {
     .click();
   await page.getByLabel("Add to existing recipe").check();
   await page
-    .getByRole("combobox", { name: "Recipe" })
+    .getByRole("combobox", { name: "Select" })
     .selectOption("saved_recipe");
   await page.getByRole("button", { name: "Add request" }).click();
   const editor = page.getByLabel("Recipe TOML");
@@ -536,7 +561,7 @@ test("duplicate request is rejected without modifying the draft", async (t) => {
   await page
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
-  await page.getByLabel("Add to current draft (saved_recipe)").check();
+  await page.getByLabel("Add to current draft").check();
   await page.getByRole("button", { name: "Add request" }).click();
   await editor.waitFor();
   await page.getByRole("alert").waitFor();
@@ -553,14 +578,16 @@ test("trades and depth for the same instrument are both kept", async (t) => {
     await page
       .getByRole("menuitem", { name: "Add to acquisition recipe" })
       .click();
-    await page.getByLabel("Data type").selectOption(dataType);
+    await page
+      .getByRole("radio", { name: dataType === "trades" ? "Trades" : "Depth" })
+      .click();
     await page.locator("dialog").waitFor();
-    if (await page.getByLabel("Add to current draft (saved_recipe)").count()) {
-      await page.getByLabel("Add to current draft (saved_recipe)").check();
+    if (await page.getByLabel("Add to current draft").count()) {
+      await page.getByLabel("Add to current draft").check();
     } else {
       await page.getByLabel("Add to existing recipe").check();
       await page
-        .getByRole("combobox", { name: "Recipe" })
+        .getByRole("combobox", { name: "Select" })
         .selectOption("saved_recipe");
     }
     await page.getByRole("button", { name: "Add request" }).click();
@@ -623,4 +650,179 @@ test("search and pagination still work", async (t) => {
     () =>
       document.querySelector("table tbody tr td")?.textContent !== "BTCUSDT",
   );
+});
+
+async function openDestination(page: Page, family: "acquisition" | "pipeline") {
+  await firstSymbol(page).click();
+  await page
+    .getByRole("menuitem", {
+      name:
+        family === "pipeline" ? "Add to pipeline" : "Add to acquisition recipe",
+    })
+    .click();
+  await page.locator("dialog").waitFor();
+}
+
+async function chooseExisting(page: Page) {
+  await page.getByLabel("Add to existing recipe").check();
+  await page
+    .getByRole("combobox", { name: "Select" })
+    .selectOption("saved_recipe");
+}
+
+async function requestCount(page: Page) {
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  return (await editor.inputValue()).match(/\[\[requests\]\]/g)?.length ?? 0;
+}
+
+test("Both adds two independent requests to an existing recipe", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await openDestination(page, "acquisition");
+  await page.getByRole("radio", { name: "Both" }).click();
+  await chooseExisting(page);
+  await page.getByRole("button", { name: "Add 2 requests" }).click();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  await page.waitForFunction(
+    () =>
+      (
+        (
+          document.querySelector(
+            'textarea[aria-label="Recipe TOML"]',
+          ) as HTMLTextAreaElement | null
+        )?.value.match(/\[\[requests\]\]/g) ?? []
+      ).length === 3,
+  );
+  const text = await editor.inputValue();
+  assert.match(text, /data_type = "trades"/);
+  assert.match(text, /data_type = "order_book_l2"/);
+});
+
+test("Both adds only the missing request", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await openDestination(page, "acquisition");
+  await page.getByRole("radio", { name: "Trades" }).click();
+  await chooseExisting(page);
+  await page.getByRole("button", { name: "Add request" }).click();
+  assert.equal(await requestCount(page), 2);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/catalogue");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.locator("table tbody tr").first().waitFor();
+  await openDestination(page, "acquisition");
+  await page.getByRole("radio", { name: "Both" }).click();
+  await page.getByLabel("Add to current draft").check();
+  await page.getByRole("button", { name: "Add 2 requests" }).click();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  await page.waitForFunction(
+    () =>
+      (
+        (
+          document.querySelector(
+            'textarea[aria-label="Recipe TOML"]',
+          ) as HTMLTextAreaElement | null
+        )?.value.match(/\[\[requests\]\]/g) ?? []
+      ).length === 3,
+  );
+  assert.match(await editor.inputValue(), /data_type = "order_book_l2"/);
+});
+
+test("Both with both requests present adds nothing", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await openDestination(page, "acquisition");
+  await page.getByRole("radio", { name: "Both" }).click();
+  await chooseExisting(page);
+  await page.getByRole("button", { name: "Add 2 requests" }).click();
+  assert.equal(await requestCount(page), 3);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/catalogue");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.locator("table tbody tr").first().waitFor();
+  await openDestination(page, "acquisition");
+  await page.getByRole("radio", { name: "Both" }).click();
+  await page.getByLabel("Add to current draft").check();
+  await page.getByRole("button", { name: "Add 2 requests" }).click();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  await page.getByRole("alert").waitFor();
+  assert.equal(await requestCount(page), 3);
+});
+
+test("Both creates a new recipe with two requests", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await openDestination(page, "acquisition");
+  await page.getByRole("radio", { name: "Both" }).click();
+  await page.getByRole("button", { name: "Add 2 requests" }).click();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  await page.waitForFunction(
+    () =>
+      (
+        (
+          document.querySelector(
+            'textarea[aria-label="Recipe TOML"]',
+          ) as HTMLTextAreaElement | null
+        )?.value.match(/\[\[requests\]\]/g) ?? []
+      ).length === 2,
+  );
+  const text = await editor.inputValue();
+  assert.match(text, /data_type = "trades"/);
+  assert.match(text, /data_type = "order_book_l2"/);
+});
+
+test("pipeline destination dialog supports Both", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await openDestination(page, "pipeline");
+  await page.getByRole("radio", { name: "Both" }).click();
+  await page.getByRole("button", { name: "Add 2 requests" }).click();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  await page.waitForFunction(
+    () =>
+      (
+        (
+          document.querySelector(
+            'textarea[aria-label="Recipe TOML"]',
+          ) as HTMLTextAreaElement | null
+        )?.value.match(/\[\[requests\]\]/g) ?? []
+      ).length === 2,
+  );
+});
+
+test("destination dialog radios align with labels and stay compact", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await openDestination(page, "acquisition");
+  const box = await page.locator("dialog").boundingBox();
+  assert.ok(
+    box && box.width >= 400 && box.width <= 500,
+    `dialog width ${box?.width}`,
+  );
+  const radio = page.getByLabel("Create new recipe").first();
+  const labelBox = await radio.locator("xpath=ancestor::label").boundingBox();
+  const inputBox = await radio.boundingBox();
+  assert.ok(labelBox && inputBox);
+  assert.ok(
+    inputBox.y + inputBox.height / 2 >= labelBox.y &&
+      inputBox.y + inputBox.height / 2 <= labelBox.y + labelBox.height,
+    "radio centered within its label row",
+  );
+  assert.ok(
+    inputBox.width <= 20 && inputBox.height <= 20,
+    "standard-sized radio",
+  );
+  await page.screenshot({ path: "/tmp/destination-dialog.png" });
+});
+
+test("destination dialog fits a narrow viewport", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.reload();
+  await page.locator("table tbody tr").first().waitFor();
+  await openDestination(page, "acquisition");
+  const box = await page.locator("dialog").boundingBox();
+  assert.ok(box && box.width <= 390 && box.x >= 0);
 });

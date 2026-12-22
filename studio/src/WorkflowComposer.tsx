@@ -18,6 +18,8 @@ export type Form = {
   pinned: boolean;
   derivedSource: string | null;
   approved: string[];
+  appended?: number | null;
+  skipped?: string[] | null;
 };
 type Draft = { text: string };
 type Family = { family: string; recipes: string[] };

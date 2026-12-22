@@ -425,9 +425,9 @@ function DestinationDialog({
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [dataType, setDataType] = useState<"trades" | "order_book_l2">(
-    "trades",
-  );
+  const [dataChoice, setDataChoice] = useState<
+    "trades" | "order_book_l2" | "both"
+  >("trades");
   const [target, setTarget] = useState<"new" | "draft" | "existing">("new");
   const [existing, setExisting] = useState("");
   const workflows = useQuery({
@@ -442,6 +442,8 @@ function DestinationDialog({
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
+  const dataTypes: ("trades" | "order_book_l2")[] =
+    dataChoice === "both" ? ["trades", "order_book_l2"] : [dataChoice];
   const confirm = () => {
     const { row, family } = destination;
     const identity = {
@@ -453,90 +455,134 @@ function DestinationDialog({
     if (target === "new") {
       navigate(
         "/workflows?" +
-          new URLSearchParams({ family, ...identity, data_type: dataType }),
+          new URLSearchParams({
+            family,
+            ...identity,
+            data_type: dataTypes[0],
+            ...(dataTypes.length > 1
+              ? { data_types: dataTypes.join(",") }
+              : {}),
+          }),
       );
       return;
     }
     const recipe = target === "draft" ? unsaved : existing;
     if (!recipe) return;
+    const appends = dataTypes.map((data_type) => ({
+      exchange: identity.exchange,
+      market_category: identity.market_category,
+      instrument_type: identity.instrument_type,
+      identifier: identity.instrument,
+      data_type,
+    }));
     navigate(
       "/workflows?" +
         new URLSearchParams({
           family,
           recipe,
-          append: JSON.stringify({
-            exchange: identity.exchange,
-            market_category: identity.market_category,
-            instrument_type: identity.instrument_type,
-            identifier: identity.instrument,
-            data_type: dataType,
-          }),
+          append: JSON.stringify(appends.length === 1 ? appends[0] : appends),
+          nonce: Math.random().toString(36).slice(2),
         }),
     );
   };
   return (
     <dialog
       ref={dialog}
-      className="panel pad stack destination-dialog"
+      className="destination-dialog"
       aria-label={`Add ${destination.row.symbol} to ${destination.family}`}
       onClose={close}
     >
-      <h2>
-        {destination.row.symbol} · {destination.row.exchange} ·{" "}
-        {destination.row.market_category}
-      </h2>
-      <label>
-        Data type
-        <select
-          value={dataType}
-          onChange={(e) => setDataType(e.target.value as typeof dataType)}
+      <div className="destination-head">
+        <div>
+          <h2>{destination.row.symbol}</h2>
+          <p>
+            {destination.row.exchange} · {destination.row.market_category} ·{" "}
+            {destination.row.instrument_type}
+          </p>
+        </div>
+        <button
+          className="icon destination-close"
+          aria-label="Close"
+          onClick={() => dialog.current?.close()}
         >
-          <option value="trades">Trades</option>
-          <option value="order_book_l2">Depth</option>
-        </select>
-      </label>
-      <fieldset>
-        <legend>Destination</legend>
-        <label>
+          ×
+        </button>
+      </div>
+      <div className="destination-section">
+        <span className="destination-label" id="data-type-label">
+          Data type
+        </span>
+        <div
+          className="segmented"
+          role="radiogroup"
+          aria-labelledby="data-type-label"
+        >
+          {(
+            [
+              ["trades", "Trades"],
+              ["order_book_l2", "Depth"],
+              ["both", "Both"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={dataChoice === value}
+              className={dataChoice === value ? "selected" : ""}
+              onClick={() => setDataChoice(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <fieldset className="destination-section">
+        <legend className="destination-label">Destination</legend>
+        <label className="destination-option">
           <input
             type="radio"
             name="destination"
             checked={target === "new"}
             onChange={() => setTarget("new")}
           />
-          Create new
+          Create new {destination.family === "pipeline" ? "pipeline" : "recipe"}
         </label>
         {unsaved && (
-          <label>
+          <label className="destination-option">
             <input
               type="radio"
               name="destination"
               checked={target === "draft"}
               onChange={() => setTarget("draft")}
             />
-            Add to current draft ({unsaved})
+            Add to current draft
           </label>
         )}
         {recipes.length > 0 && (
-          <label>
+          <label className="destination-option">
             <input
               type="radio"
               name="destination"
               checked={target === "existing"}
               onChange={() => setTarget("existing")}
             />
-            Add to existing recipe
+            Add to existing{" "}
+            {destination.family === "pipeline" ? "pipeline" : "recipe"}
           </label>
         )}
       </fieldset>
       {target === "existing" && (
-        <label>
-          Recipe
+        <label className="destination-select">
+          <span className="destination-label">Select</span>
           <select
             value={existing}
             onChange={(e) => setExisting(e.target.value)}
           >
-            <option value="">Select a recipe</option>
+            <option value="">
+              Select a{" "}
+              {destination.family === "pipeline" ? "pipeline" : "recipe"}
+            </option>
             {recipes.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -545,18 +591,17 @@ function DestinationDialog({
           </select>
         </label>
       )}
-      <p className="muted">
-        The request is added as an unsaved edit. Review it in the editor and
-        save explicitly.
+      <p className="muted destination-note">
+        Changes remain unsaved until explicitly saved.
       </p>
-      <div className="row">
+      <div className="destination-actions">
         <button onClick={() => dialog.current?.close()}>Cancel</button>
         <button
           className="primary"
           disabled={target === "existing" && !existing}
           onClick={confirm}
         >
-          Add request
+          Add {dataTypes.length > 1 ? "2 requests" : "request"}
         </button>
       </div>
     </dialog>

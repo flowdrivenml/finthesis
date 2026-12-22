@@ -155,13 +155,16 @@ def save(paths: ProjectPaths, family: Family, name: str, version: str, text: str
     return {"name": name, "version": hashlib.sha256(text.encode()).hexdigest()}
 
 
-def _append_request(document: Any, append: Any) -> None:
+def _append_request(document: Any, append: Any, *, skip_duplicates: bool = False) -> bool:
     """Append one request cloned from the first, preserving its other options.
 
     The clone keeps comments-free structure, scope kind and any extra keys
     (for example source_options) from the existing request, then replaces
     only the identity fields. Exact duplicates on identity plus data type
     are rejected; the same instrument with a different data type is allowed.
+    With ``skip_duplicates`` (combined additions) an existing equivalent
+    request is skipped instead of failing, so the batch stays atomic.
+    Returns whether a request was added.
     """
     requests = document.get("requests")
     if not isinstance(requests, AoT) or not len(requests):
@@ -186,6 +189,8 @@ def _append_request(document: Any, append: Any) -> None:
             )
             == key
         ):
+            if skip_duplicates:
+                return False
             raise HTTPException(
                 409,
                 f"{append.exchange} {append.identifier} ({append.data_type}) is already configured.",
@@ -200,6 +205,7 @@ def _append_request(document: Any, append: Any) -> None:
         raise HTTPException(422, "The first request has no instrument scope to extend.")
     scope["identifier"] = append.identifier
     requests.append(clone)
+    return True
 
 
 def form(
@@ -307,8 +313,15 @@ def form(
         visit(document)
         if remaining:
             raise HTTPException(409, "Refresh the form for the current recipe.")
+        appended = 0
+        skipped: list[str] = []
         if append is not None:
-            _append_request(document, append)
+            appends = append if isinstance(append, list) else [append]
+            for item in appends:
+                if _append_request(document, item, skip_duplicates=len(appends) > 1):
+                    appended += 1
+                else:
+                    skipped.append(item.data_type)
         contents = document.unwrap()
 
         def entries(key: str) -> list[dict[str, Any]]:
@@ -328,6 +341,8 @@ def form(
         ids = derived.get("publication_ids")
         return {
             "text": tomlkit.dumps(document) if changes or append is not None else text,
+            "appended": appended if append is not None else None,
+            "skipped": skipped if append is not None else None,
             "derivedSource": derived.get("source")
             if isinstance(derived.get("source"), str)
             else None,

@@ -110,7 +110,7 @@ function Editor({
   scope: string;
   recipe: string;
   source: Source;
-  append?: AppendRequest | null;
+  append?: AppendRequest | AppendRequest[] | null;
 } & Nav) {
   const family = workflow.family;
   const key = scope + "/" + family + "/" + recipe;
@@ -148,7 +148,10 @@ function Editor({
       append,
     })
       .then((next) => {
-        if (!cancelled) change(next.text);
+        if (cancelled) return;
+        if (next.appended === 0)
+          setAppendError("Already configured for the selected data types.");
+        else change(next.text);
       })
       .catch((error: Error) => {
         if (!cancelled) setAppendError(error.message);
@@ -642,20 +645,47 @@ export function Workflows(props: Workspace) {
           : {}),
       }
     : null;
-  let append: AppendRequest | null = null;
+  const validAppend = (item: unknown): item is AppendRequest => {
+    if (!item || typeof item !== "object") return false;
+    const candidate = item as Record<string, unknown>;
+    return (
+      typeof candidate.exchange === "string" &&
+      candidate.exchange.length > 0 &&
+      typeof candidate.instrument_type === "string" &&
+      candidate.instrument_type.length > 0 &&
+      typeof candidate.market_category === "string" &&
+      candidate.market_category.length > 0 &&
+      typeof candidate.identifier === "string" &&
+      candidate.identifier.length > 0 &&
+      (candidate.data_type === "trades" ||
+        candidate.data_type === "order_book_l2")
+    );
+  };
+  let append: AppendRequest | AppendRequest[] | null = null;
   try {
-    const parsed = JSON.parse(url.get("append") ?? "null") as AppendRequest;
-    if (
-      parsed &&
-      parsed.exchange &&
-      parsed.instrument_type &&
-      parsed.market_category &&
-      parsed.identifier &&
-      (parsed.data_type === "trades" || parsed.data_type === "order_book_l2")
-    )
-      append = parsed;
+    const parsed = JSON.parse(url.get("append") ?? "null") as unknown;
+    if (Array.isArray(parsed) && parsed.length && parsed.every(validAppend))
+      append = parsed as AppendRequest[];
+    else if (validAppend(parsed)) append = parsed;
   } catch {
     append = null;
+  }
+  // A new recipe created with both data types: the market draft carries the
+  // first type; append the second as an unsaved edit on top of it.
+  if (!append && instrument && url.get("data_types")) {
+    const types = url
+      .get("data_types")!
+      .split(",")
+      .filter((t) => t === "trades" || t === "order_book_l2");
+    if (types.length === 2) {
+      append = {
+        exchange: url.get("exchange") ?? "",
+        instrument_type: url.get("instrument_type") ?? "",
+        market_category: url.get("market_category") ?? "",
+        identifier: instrument,
+        data_type: types[1] as AppendRequest["data_type"],
+      };
+    }
   }
   const market = useQuery({
     // Family distinguishes acquisition and pipeline templates: the same
@@ -786,7 +816,14 @@ export function Workflows(props: Workspace) {
               inventory={inventory.data ?? []}
               workflow={workflow}
               scope={identity}
-              key={identity + family + "/" + recipe + JSON.stringify(append)}
+              key={
+                identity +
+                family +
+                "/" +
+                recipe +
+                JSON.stringify(append) +
+                (url.get("nonce") ?? "")
+              }
               recipe={recipe}
               source={source}
               append={append}

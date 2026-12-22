@@ -109,7 +109,7 @@ class Form(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     text: str = Field(max_length=recipes.MAX_BYTES, min_length=1)
     changes: dict[str, str] = Field(max_length=48)
-    append: AppendRequest | None = None
+    append: AppendRequest | list[AppendRequest] | None = None
 
 
 class Edit(BaseModel):
