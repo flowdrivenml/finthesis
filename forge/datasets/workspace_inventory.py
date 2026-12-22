@@ -174,9 +174,17 @@ SELECT p.publication, reg.engine_dataset_id AS engine_publication,p.start,p.fini
           THEN reg.evidence->'manifest'->'files' ELSE '[]' END) item
 ) AS partitions, json_group_array(DISTINCT m.exchange) FILTER (WHERE m.exchange IS NOT NULL) AS exchanges,
        count(DISTINCT json_array(m.exchange,m.instrument)) FILTER (WHERE m.instrument IS NOT NULL) AS instruments,
-       json_group_array(DISTINCT concat_ws(' · ',initcap(m.instrument_type),
-           CASE WHEN m.category<>m.instrument_type THEN initcap(m.category) END))
-           FILTER (WHERE m.instrument_type IS NOT NULL) AS markets,
+       json_group_array(DISTINCT json_object(
+           'instrument_id', m.instrument,
+           'symbol', m.symbol,
+           'exchange', m.exchange,
+           'market_category', m.category,
+           'instrument_type', m.instrument_type,
+           'kind', m.kind
+       )) FILTER (WHERE m.instrument IS NOT NULL OR m.symbol IS NOT NULL) AS members,
+       json_group_array(DISTINCT concat_ws(' ',initcap(m.category),
+           CASE WHEN m.category<>m.instrument_type THEN lower(m.instrument_type) END))
+           FILTER (WHERE m.instrument_type IS NOT NULL OR m.category IS NOT NULL) AS markets,
        'Registered' AS state,
        json_group_array(DISTINCT m.kind) FILTER (WHERE m.kind IS NOT NULL) AS kinds
 FROM page p JOIN historical_dataset_publications reg ON reg.id=p.publication
@@ -220,14 +228,24 @@ SELECT work_key AS output_ref, result->'publication' AS publication_evidence, re
        result->>'$.publication.materialized_partitions' AS partitions,
        coalesce(result->>'$.conversion.target_quote',result->>'$.policy.target_quote',
                 result->>'target_quote') AS target_quote,
-       members.exchanges,members.instruments,members.markets,
+       members.exchanges,members.instruments,members.markets,members.members,
        'Indexed' AS state
 FROM batch
 LEFT JOIN (
-    SELECT work_key,json_group_array(DISTINCT concat_ws(' · ',initcap(item->>'instrument_type'),
+    SELECT work_key,json_group_array(DISTINCT concat_ws(' ',initcap(item->>'market_category'),
              CASE WHEN item->>'market_category'<>item->>'instrument_type'
-                  THEN initcap(item->>'market_category') END))
-             FILTER (WHERE json_type(item,'$.instrument_type') IS NOT NULL) AS markets,
+                  THEN lower(item->>'instrument_type') END))
+             FILTER (WHERE json_type(item,'$.instrument_type') IS NOT NULL
+                        OR json_type(item,'$.market_category') IS NOT NULL) AS markets,
+           json_group_array(DISTINCT json_object(
+               'instrument_id', item->>'instrument_id',
+               'symbol', item->>'symbol',
+               'exchange', item->>'exchange',
+               'market_category', item->>'market_category',
+               'instrument_type', item->>'instrument_type',
+               'kind', coalesce(item->>'content_type', item->>'kind', item->>'event_kind')
+           )) FILTER (WHERE json_type(item,'$.instrument_id') IS NOT NULL
+                         OR json_type(item,'$.symbol') IS NOT NULL) AS members,
            json_group_array(DISTINCT item->>'exchange') FILTER (WHERE json_type(item,'$.exchange') IS NOT NULL) AS exchanges,
            count(DISTINCT json_array(item->>'exchange',item->>'instrument_id'))
                FILTER (WHERE json_type(item,'$.instrument_id') IS NOT NULL) AS instruments
@@ -323,8 +341,8 @@ async def stage_page(
     fields = {
         "Raw": "exchange symbol instrument instruments scope_kind instrument_type market_category data_type source feed provider start finish file_count recorded_bytes state archives",
         "Normalized": "publication namespace instrument exchange symbol instrument_type market_category stream data_type start finish file_count recorded_bytes primary_files paths engine_publication generation verification state partitions",
-        "Merged": "publication engine_publication start finish file_count recorded_bytes partitions exchanges instruments markets state kinds",
-        "Converted": "output_ref publication_evidence data_type start finish file_count recorded_bytes partitions target_quote exchanges instruments markets state",
+        "Merged": "publication engine_publication start finish file_count recorded_bytes partitions exchanges instruments members markets state kinds",
+        "Converted": "output_ref publication_evidence data_type start finish file_count recorded_bytes partitions target_quote exchanges instruments members markets state",
     }[stage]
     predicate = (
         "CAST(publication AS TEXT) = :search OR engine_publication = :search"
@@ -378,6 +396,7 @@ async def stage_page(
             "paths",
             "exchanges",
             "markets",
+            "members",
             "kinds",
             "publication_evidence",
         ):

@@ -8,6 +8,11 @@ import { post, type Workspace } from "./api";
 import { useLab, LabStatus, NewProject, editorTab } from "./Projects";
 import type { Row, Selection, Stream } from "./model";
 import { utc } from "./time";
+import {
+  formatDataType,
+  formatExchange,
+  formatMarketLabel,
+} from "./marketIdentity";
 
 import { type Editor, label, parameters } from "./notebooks";
 import { NotebookFields, useDraft } from "./NotebookFields";
@@ -78,14 +83,13 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
     <>
       <div className="panel pad">
         <div className="eyebrow">
-          {row.stage} · {stream.exchange} · {stream.kind}
+          {row.stage} · {formatExchange(stream.exchange)} ·{" "}
+          {formatDataType(stream.kind)}
         </div>
         <h2 className="mt-1">
           {stream.symbol ?? stream.stream_id}{" "}
           <span className="muted">
-            {[stream.market_category, stream.instrument_type]
-              .filter(Boolean)
-              .join(" ")}
+            {formatMarketLabel(stream.market_category, stream.instrument_type)}
           </span>
         </h2>
         <div className="mono mt-3">
@@ -208,7 +212,13 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
                         )
                       }
                     />
-                    {s.stream_id} · {s.kind}
+                    {[
+                      s.symbol ?? s.instrument_id ?? s.stream_id,
+                      formatExchange(s.exchange),
+                      formatMarketLabel(s.market_category, s.instrument_type),
+                      formatDataType(s.kind),
+                      s.stream_id.slice(0, 8),
+                    ].join(" · ")}
                   </label>
                 ))}
             </details>

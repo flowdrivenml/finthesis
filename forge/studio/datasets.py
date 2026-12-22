@@ -56,6 +56,15 @@ class Selection(BaseModel):
     time_field: Clock = "event_timestamp_ns"
 
 
+class InstrumentSummary(BaseModel):
+    instrument_id: str | None = None
+    symbol: str | None = None
+    exchange: str | None = None
+    market_category: str | None = None
+    instrument_type: str | None = None
+    data_types: list[str] = Field(default_factory=list)
+
+
 class Row(BaseModel):
     key: str
     stage: Stage
@@ -74,6 +83,8 @@ class Row(BaseModel):
     recorded_bytes: str | None
     state: str
     synthetic: bool = False
+    instrument_count: int | None = None
+    instruments: list[InstrumentSummary] = Field(default_factory=list)
 
 
 class Page(BaseModel):
@@ -99,6 +110,7 @@ class Stream(BaseModel):
     instrument_id: str | None
     start: str | None
     finish: str | None
+    event_count: str | None = None
     files: list[str]
     fingerprint: str | None
 
@@ -111,6 +123,7 @@ class Entry(BaseModel):
 class Detail(BaseModel):
     row: Row
     streams: list[Stream] = Field(default_factory=list[Stream])
+    instruments: list[InstrumentSummary] = Field(default_factory=list[InstrumentSummary])
     lineage: list[Entry] = Field(default_factory=list[Entry])
     partitions: list[Entry] = Field(default_factory=list[Entry])
     requested_start_ns: str | None = None
@@ -167,7 +180,53 @@ def _key(stage: Stage, row: RawRow, registry: str) -> str:
     return f"{stage}.{anchor}." + hashlib.sha256(json.dumps(identity).encode()).hexdigest()
 
 
+def _group_instruments(raw_members: list[dict[str, Any]]) -> list[InstrumentSummary]:
+    """Group data types strictly when canonical financial instrument identity matches."""
+    grouped: dict[tuple[str | None, ...], tuple[dict[str, str | None], set[str]]] = {}
+    for item in raw_members:
+        if not isinstance(item, dict):
+            continue
+        exchange = _text(item.get("exchange"))
+        instrument_id = _text(item.get("instrument_id"))
+        symbol = _text(item.get("symbol"))
+        market_category = _text(item.get("market_category"))
+        instrument_type = _text(item.get("instrument_type"))
+        kind = _text(item.get("kind"))
+        key = (exchange, instrument_id, symbol, market_category, instrument_type)
+        if key not in grouped:
+            grouped[key] = (
+                {
+                    "exchange": exchange,
+                    "instrument_id": instrument_id,
+                    "symbol": symbol,
+                    "market_category": market_category,
+                    "instrument_type": instrument_type,
+                },
+                set(),
+            )
+        if kind:
+            grouped[key][1].add(kind)
+    return [
+        InstrumentSummary(**meta, data_types=sorted(kinds))
+        for _, (meta, kinds) in sorted(
+            grouped.items(),
+            key=lambda kv: tuple(part or "" for part in kv[0]),
+        )
+    ]
+
+
 def _row(stage: Stage, row: RawRow, registry: str) -> Row:
+    raw_value = row.get("members")
+    raw_members = raw_value if isinstance(raw_value, list) else []
+    instruments = _group_instruments(raw_members)
+    count_val = row.get("instruments")
+    instrument_count = (
+        int(count_val)
+        if isinstance(count_val, int) and not isinstance(count_val, bool)
+        else len(instruments)
+        if instruments
+        else None
+    )
     return Row(
         key=_key(stage, row, registry),
         stage=stage,
@@ -186,6 +245,8 @@ def _row(stage: Stage, row: RawRow, registry: str) -> Row:
         recorded_bytes=_text(row["recorded_bytes"]),
         state=row["state"],
         synthetic=bool(row.get("synthetic")),
+        instrument_count=instrument_count,
+        instruments=instruments,
     )
 
 
@@ -284,6 +345,19 @@ def _describe(ds: Dataset, groups: tuple[handoff.Group, ...], row: Row) -> Detai
                 files=[str(m.source.file_id) for m in group.members if m.source.file_id],
             )
         )
+    detail.instruments = _group_instruments(
+        [
+            {
+                "instrument_id": s.instrument_id,
+                "symbol": s.symbol,
+                "exchange": s.exchange,
+                "market_category": s.market_category,
+                "instrument_type": s.instrument_type,
+                "kind": s.kind,
+            }
+            for s in detail.streams
+        ]
+    )
     if ds.instrument_namespace == LEGACY_SAMPLE:
         row.synthetic = True
     evidence = ds.lineage()

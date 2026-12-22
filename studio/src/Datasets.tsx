@@ -20,8 +20,18 @@ import { interval, utc } from "./time";
 import { Integrity, Migration } from "./Integrity";
 import { Handoff } from "./Handoff";
 import Preview from "./Preview";
+import { InstrumentPopover } from "./InstrumentPopover";
+import { StreamsTable } from "./StreamsTable";
+import { TimeRangeControl } from "./TimeRangeControl";
+import {
+  formatDataType,
+  formatExchange,
+  formatMarketLabel,
+  summarizeDataTypes,
+  summarizeExchanges,
+  summarizeMarkets,
+} from "./marketIdentity";
 import "./datasets.css";
-const Coverage = lazy(() => import("./Coverage"));
 const Lineage = lazy(() => import("./Lineage"));
 import { describe, type Page } from "./model";
 function title(r: Row) {
@@ -88,13 +98,39 @@ function Explorer({
       ? "Choose one exact stream for preview and research."
       : preview.error?.message);
   const tabs = streams.length
-    ? ["Preview", "Streams", "Schema", "Partitions", "Lineage"]
+    ? ["Preview", "Schema", "Partitions", "Lineage"]
     : ["Lineage"];
   if (row.stage !== "Raw") tabs.push("Integrity");
   const active = tabs.includes(tab) ? tab : tabs[0];
+  const memberList = detail.instruments.length
+    ? detail.instruments
+    : streams.map((s) => ({
+        instrument_id: s.instrument_id,
+        symbol: s.symbol,
+        exchange: s.exchange,
+        market_category: s.market_category,
+        instrument_type: s.instrument_type,
+        kind: s.kind,
+      }));
+  const headerSubtitle = selected
+    ? [
+        formatExchange(selected.exchange),
+        formatMarketLabel(selected.market_category, selected.instrument_type),
+        formatDataType(selected.kind),
+        row.target_quote,
+      ]
+        .filter((v) => v && v !== "—")
+        .join(" · ")
+    : [
+        summarizeExchanges(memberList, row.exchange),
+        summarizeMarkets(memberList, row.market_category, row.instrument_type),
+        summarizeDataTypes(memberList, row.data_type),
+      ]
+        .filter((v) => v && v !== "—")
+        .join(" · ");
   return (
     <div className="stack">
-      <div className="between">
+      <div className="between" style={{ flexWrap: "wrap", gap: 12 }}>
         <div>
           <div className="eyebrow">
             {row.synthetic ? "Legacy sample · " : ""}
@@ -106,35 +142,33 @@ function Explorer({
                 : ""}
           </div>
           <h2 className="subject">{selected?.symbol ?? title(row)}</h2>
-          <p className="muted">
-            {selected
-              ? [
-                  selected.exchange,
-                  selected.market_category,
-                  selected.instrument_type,
-                  selected.kind,
-                  row.target_quote,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-              : title(row)}
-          </p>
+          <p className="muted">{headerSubtitle || title(row)}</p>
         </div>
-        {selected && preview.data && !why ? (
-          <Handoff
-            workspace={workspace}
-            selection={request}
-            row={row}
-            stream={selected}
-            streams={streams}
-          />
-        ) : (
-          <button className="primary" disabled>
-            <FlaskConical />
-            Use in Research
-          </button>
-        )}
+        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <TimeRangeControl applied={applied} apply={apply} />
+          {selected && preview.data && !why ? (
+            <Handoff
+              workspace={workspace}
+              selection={request}
+              row={row}
+              stream={selected}
+              streams={streams}
+            />
+          ) : (
+            <button className="primary" disabled>
+              <FlaskConical />
+              Use in Research
+            </button>
+          )}
+        </div>
       </div>
+      {(applied.start || applied.end) && (
+        <p className="muted mono text-sm">
+          Time range · {applied.time_field} ·{" "}
+          {applied.start ? utc(applied.start) : "Unbounded"} →{" "}
+          {applied.end ? utc(applied.end) : "Unbounded"}
+        </p>
+      )}
       {!!evidence.length && (
         <div className="row">
           <span className="muted">Historical specifications</span>
@@ -151,7 +185,7 @@ function Explorer({
       )}
       {!!streams.length && (
         <div className="row">
-          <label htmlFor="stream">Stream</label>
+          <label htmlFor="stream">Selected stream</label>
           <select
             className="flex-1 mono"
             id="stream"
@@ -163,14 +197,29 @@ function Explorer({
             )}
             {streams.map((s) => (
               <option key={s.key} value={s.key}>
-                {s.stream_id} · {s.kind} {s.instrument_id}
+                {[
+                  s.symbol ?? s.instrument_id ?? s.stream_id,
+                  formatExchange(s.exchange),
+                  formatMarketLabel(s.market_category, s.instrument_type),
+                  formatDataType(s.kind),
+                  s.stream_id.slice(0, 8),
+                ].join(" · ")}
               </option>
             ))}
           </select>
         </div>
       )}
       {why && <p className="muted">{why}</p>}
-      <Coverage detail={detail} applied={applied} apply={apply} />
+      {!!streams.length && (
+        <StreamsTable
+          streams={streams}
+          selectedKey={selected?.key}
+          onPreview={(streamKey) => {
+            choose(streamKey);
+            view("Preview");
+          }}
+        />
+      )}
       <section className="panel">
         <div className="tabs">
           {tabs.map((t) => (
@@ -195,39 +244,6 @@ function Explorer({
                   ))
                 : "No partition evidence."}
             </dl>
-          ) : active === "Streams" ? (
-            <div className="stack">
-              {streams.map((s) => (
-                <div className="between" key={s.key}>
-                  <div>
-                    <strong>{s.stream_id}</strong>
-                    <p>
-                      {[
-                        s.exchange,
-                        s.market_category,
-                        s.instrument_type,
-                        s.symbol,
-                        s.kind,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    <p className="mono">
-                      {utc(s.start)} → {utc(s.finish)}
-                    </p>
-                  </div>
-                  <button
-                    aria-pressed={selected?.key === s.key}
-                    onClick={() => {
-                      choose(s.key);
-                      view("Preview");
-                    }}
-                  >
-                    Select stream
-                  </button>
-                </div>
-              ))}
-            </div>
           ) : preview.data ? (
             active === "Preview" ? (
               <Preview
@@ -585,17 +601,28 @@ function Inventory({ workspace }: { workspace: Workspace }) {
         <table className="ds-table">
           <thead>
             <tr>
-              {[
-                ["symbol", "Instrument"],
-                ["exchange", "Exchange"],
-                ["market_category", "Market category"],
-                ["instrument_type", "Instrument type"],
-                ["data_type", "Data type"],
-                ["start", "Historical period"],
-                ["file_count", "Files"],
-                ["recorded_bytes", "Size"],
-                ["state", "Status"],
-              ].map(([column, label]) => {
+              {(stage === "Merged" || stage === "Converted"
+                ? [
+                    ["symbol", "Instruments"],
+                    ["exchange", "Exchanges"],
+                    ["market_category", "Markets"],
+                    ["data_type", "Data types"],
+                    ["start", "Historical period"],
+                    ["file_count", "Files"],
+                    ["recorded_bytes", "Size"],
+                    ["state", "Status"],
+                  ]
+                : [
+                    ["symbol", "Instrument"],
+                    ["exchange", "Exchange"],
+                    ["market_category", "Market"],
+                    ["data_type", "Data type"],
+                    ["start", "Historical period"],
+                    ["file_count", "Files"],
+                    ["recorded_bytes", "Size"],
+                    ["state", "Status"],
+                  ]
+              ).map(([column, label]) => {
                 const sortableColumn = sortable.find((c) => c.key === column);
                 const numeric = ["file_count", "recorded_bytes"].includes(
                   column,
@@ -617,40 +644,71 @@ function Inventory({ workspace }: { workspace: Workspace }) {
             </tr>
           </thead>
           <tbody>
-            {list.data?.rows.map((r) => (
-              <tr
-                key={r.key}
-                className={
-                  key === encodeURIComponent(r.key) ? "selected" : undefined
-                }
-                onClick={() => navigate(path + "/" + encodeURIComponent(r.key))}
-              >
-                <td className="ds-symbol">
-                  {r.symbol ??
-                    (r.stage === "Merged" || r.stage === "Converted"
-                      ? "Multi-instrument"
-                      : title(r))}
-                </td>
-                <td>{humanize(r.exchange)}</td>
-                <td>{humanize(r.market_category)}</td>
-                <td>{humanize(r.instrument_type)}</td>
-                <td>{humanize(r.data_type)}</td>
-                <td>{period(r)}</td>
-                <td className="num">{r.file_count ?? "—"}</td>
-                <td className="num">{formatBytes(r.recorded_bytes)}</td>
-                <td>{humanize(r.state)}</td>
-                <td>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(path + "/" + encodeURIComponent(r.key));
-                    }}
-                  >
-                    Inspect
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {list.data?.rows.map((r) => {
+              const members = r.instruments ?? [];
+              const multiStage =
+                r.stage === "Merged" || r.stage === "Converted";
+              const count = r.instrument_count ?? members.length;
+              const instrumentLabel = multiStage
+                ? members.length === 1
+                  ? (members[0].symbol ?? title(r))
+                  : count > 1
+                    ? `${count} instruments`
+                    : (r.symbol ?? title(r))
+                : (r.symbol ?? title(r));
+              const marketDisplay = multiStage
+                ? summarizeMarkets(
+                    members,
+                    r.market_category,
+                    r.instrument_type,
+                  )
+                : formatMarketLabel(r.market_category, r.instrument_type);
+              const exchangeDisplay = multiStage
+                ? summarizeExchanges(members, r.exchange)
+                : formatExchange(r.exchange);
+              const dataTypeDisplay = multiStage
+                ? summarizeDataTypes(members, r.data_type)
+                : formatDataType(r.data_type);
+              return (
+                <tr
+                  key={r.key}
+                  className={
+                    key === encodeURIComponent(r.key) ? "selected" : undefined
+                  }
+                  onClick={() =>
+                    navigate(path + "/" + encodeURIComponent(r.key))
+                  }
+                >
+                  <td className="ds-symbol">
+                    {multiStage && members.length > 0 ? (
+                      <InstrumentPopover
+                        label={instrumentLabel}
+                        members={members}
+                      />
+                    ) : (
+                      instrumentLabel
+                    )}
+                  </td>
+                  <td>{exchangeDisplay}</td>
+                  <td>{marketDisplay}</td>
+                  <td>{dataTypeDisplay}</td>
+                  <td>{period(r)}</td>
+                  <td className="num">{r.file_count ?? "—"}</td>
+                  <td className="num">{formatBytes(r.recorded_bytes)}</td>
+                  <td>{humanize(r.state)}</td>
+                  <td>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(path + "/" + encodeURIComponent(r.key));
+                      }}
+                    >
+                      Inspect
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {list.isLoading && <p className="pad">Loading…</p>}

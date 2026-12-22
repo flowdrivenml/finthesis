@@ -111,57 +111,94 @@ summary {
   text-transform: capitalize;
   flex: 1 1 155px;
 }
-.range-track {
-  position: absolute;
-  inset: 8px 14px 9px 130px;
-  pointer-events: none;
-}
-.range-track div {
-  height: 100%;
-  border-inline: 1px dashed var(--gold);
-  background: color-mix(in srgb, var(--gold) 6%, transparent);
-}
-.brush {
-  margin-left: 124px;
-  margin-right: 8px;
-  background: linear-gradient(
-    to bottom,
-    transparent 8px,
-    var(--line) 8px 12px,
-    transparent 12px
-  );
+.instrument-popover-anchor {
   position: relative;
-  height: 22px;
-  margin-bottom: 8px;
+  display: inline-flex;
+  align-items: center;
 }
-.brush input {
+.instrument-trigger {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+  border-bottom: 1px dashed var(--line-strong, var(--muted));
+}
+.instrument-trigger:hover,
+.instrument-trigger:focus-visible {
+  color: var(--cyan);
+  border-bottom-color: var(--cyan);
+  outline: none;
+}
+.instrument-popover {
   position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  min-width: 360px;
+  max-width: min(560px, 85vw);
+  max-height: 280px;
+  overflow: auto;
+  padding: 10px 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.instrument-popover table {
   width: 100%;
-  height: 4px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.instrument-popover th,
+.instrument-popover td {
+  padding: 5px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.instrument-popover th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.instrument-popover tbody tr:last-child td {
+  border-bottom: 0;
+}
+.streams-section {
+  overflow: hidden;
+}
+.streams-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.streams-table th button {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+  font-weight: 600;
+}
+.streams-table th button:hover {
+  color: var(--text);
+}
+.expand-btn {
+  padding: 2px;
   min-height: 0;
-  top: 8px;
-  pointer-events: none;
-  appearance: none;
   border: 0;
   background: transparent;
-  padding: 0;
 }
-.brush input::-webkit-slider-thumb {
-  pointer-events: all;
-  appearance: none;
-  width: 13px;
-  height: 18px;
-  border-radius: 4px;
-  background: var(--gold);
-  cursor: ew-resize;
+.stream-detail-row td {
+  background: var(--field);
+  padding: 10px 16px;
 }
-.brush input::-moz-range-thumb {
-  pointer-events: all;
-  width: 13px;
-  height: 18px;
-  border-radius: 4px;
-  background: var(--gold);
-  cursor: ew-resize;
+.stream-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+  font-size: 12px;
+}
+.stream-detail-grid dt {
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.stream-detail-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .preview {
   max-height: 400px;
