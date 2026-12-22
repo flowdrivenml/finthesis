@@ -21,7 +21,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 from forge.canonical import service
-from forge.canonical.engine import engine_binary, engine_issue_messages
+from forge.canonical.engine import engine_binary, engine_issue_messages, run_engine_async
 from forge.canonical.profiles import read_profile_file
 from forge.canonical.publications import check_evidence, register_publication
 from forge.historical.archives.storage.acquire import root_key
@@ -112,6 +112,57 @@ def inspect_recording_with_engine(
             timeout=600,
         )
     payload = read_engine_output(response.stdout, "recording inspection")
+    if not payload.get("valid"):
+        error = payload.get("error")
+        if isinstance(error, dict):
+            message = str(cast(dict[str, object], error).get("message", "unknown error"))
+        else:
+            message = str(error)
+        raise invalid(f"Recording inspection failed: {message}")
+    evidence = cast(dict[str, Any], payload["evidence"])
+    for key in ("sha256", "size_bytes", "columns"):
+        if key not in evidence:
+            raise invalid("Recording inspection evidence is incomplete.")
+    if evidence["path"] != str(path):
+        raise invalid("Recording inspection evidence points at a different file.")
+    return evidence
+
+
+async def inspect_recording_with_engine_async(
+    paths: ProjectPaths,
+    path: Path,
+    *,
+    format: str,
+    container: str,
+    member: str | None,
+    header: bool | None,
+    delimiter: str | None,
+    executable: Path | None = None,
+) -> dict[str, Any]:
+    """Inspect a recording through the supervised async Engine process."""
+    request = {
+        "path": str(path),
+        "format": format,
+        "container": container,
+        "member": member,
+        "header": header,
+        "delimiter": delimiter,
+    }
+    directory = Path(await disk(tempfile.mkdtemp, prefix="finthesis-recording-"))
+    try:
+        request_path = directory / "request.json"
+        await disk(request_path.write_text, json.dumps(request), encoding="utf-8")
+        _, stdout, stderr = await run_engine_async(
+            paths,
+            ["--canonical-recording-inspect", str(request_path)],
+            executable=executable,
+            limit=600,
+            directory=directory,
+            log_prefix="recording-inspect",
+        )
+        payload = read_engine_output(stdout or stderr, "recording inspection")
+    finally:
+        await disk(shutil.rmtree, directory, ignore_errors=True)
     if not payload.get("valid"):
         error = payload.get("error")
         if isinstance(error, dict):
@@ -268,8 +319,7 @@ async def register_recording(
         )
     relative = str(candidate.relative_to(raw_root))
     contained(raw_root, relative)
-    evidence = await disk(
-        inspect_recording_with_engine,
+    evidence = await inspect_recording_with_engine_async(
         paths,
         candidate,
         format=format,
@@ -386,12 +436,12 @@ async def prepare_job(
     if not instrument_namespace.strip():
         raise invalid("instrument_namespace must not be empty.")
     profile_info = service.find_profile(paths, profile_id)
-    profile_text = read_profile_file(Path(profile_info["location"]))
-    validation = service.validate_custom_profile(
+    profile_text = await disk(read_profile_file, Path(profile_info["location"]))
+    validation = await service.validate_custom_profile_async(
         paths, profile_text, expected_id=profile_id, executable=executable
     )
     profile = profile_info["path"]
-    schema = service.find_installed(
+    schema = await service.find_installed_async(
         paths, profile["schema_id"], profile["schema_version"], executable=executable
     )
     raw_root = paths.raw_dir.resolve()
@@ -451,7 +501,7 @@ async def prepare_job(
     dataset = paths.datasets_dir / name
     if dataset.exists():
         raise invalid(f"Output path already exists for dataset '{name}'.")
-    clear_stale_staging(paths, staging, dataset)
+    await disk(clear_stale_staging, paths, staging, dataset)
     if staging.exists():
         raise invalid(f"Staging path already exists for dataset '{name}'.")
     header_columns = recording.columns if recording.format == "csv" and recording.header else []
@@ -479,7 +529,7 @@ async def prepare_job(
         },
         output={"staging_path": str(staging), "dataset_path": str(dataset)},
     )
-    plan = service.validate_job_document(paths, job, executable=executable)
+    plan = await service.validate_job_document_async(paths, job, executable=executable)
     if not plan.get("valid"):
         issues = "; ".join(engine_issue_messages(plan))
         raise invalid(f"Custom normalization plan is invalid: {issues}")
@@ -570,14 +620,19 @@ async def execute_job(
     job_path.write_bytes(json.dumps(prepared["job"], indent=2).encode())
     binary = engine_binary(paths, executable)
     pinned = operation / binary.name
-    shutil.copyfile(binary, pinned)
-    pinned.chmod(0o755)
-    if checksum(pinned) != checksum(binary):
+    await disk(shutil.copyfile, binary, pinned)
+    await disk(pinned.chmod, 0o755)
+    if await disk(checksum, pinned) != await disk(checksum, binary):
         raise invalid("Managed Engine changed during execution preparation.")
-    response = supervised(
-        [str(pinned), "--canonical-normalize", str(job_path)], cwd=paths.root, timeout=limit
+    _, stdout, stderr = await run_engine_async(
+        paths,
+        ["--canonical-normalize", str(job_path)],
+        executable=pinned,
+        limit=limit,
+        directory=operation,
+        log_prefix="canonical-normalize",
     )
-    payload = read_engine_output(response.stdout, "custom canonical normalization")
+    payload = read_engine_output(stdout or stderr, "custom canonical normalization")
     (operation / "response.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     if payload.get("status") != "complete":
         error = payload.get("error")
@@ -631,15 +686,19 @@ async def recover_registration(
     staging = Path(prepared["output"]["staging_path"])
     if not (root / "manifest.json").is_file():
         raise invalid(f"No committed publication manifest is available at {root}.")
-    clear_stale_staging(paths, staging, root)
+    await disk(clear_stale_staging, paths, staging, root)
     binary = engine_binary(paths, executable)
-    response = supervised(
-        [str(binary), "--canonical-verify", str(root)], cwd=paths.root, timeout=limit
+    code, stdout, stderr = await run_engine_async(
+        paths,
+        ["--canonical-verify", str(root)],
+        executable=binary,
+        limit=limit,
+        log_prefix="canonical-verify",
     )
-    if response.returncode:
-        raise invalid(f"Engine verification of {root} failed: {response.stdout[-512:]}")
+    if code:
+        raise invalid(f"Engine verification of {root} failed: {(stdout or stderr)[-512:]}")
     evidence = check_evidence(
-        read_engine_output(response.stdout, "custom canonical verification"), prepared
+        read_engine_output(stdout or stderr, "custom canonical verification"), prepared
     )
     receipt = {
         "operation": "normalize_custom",

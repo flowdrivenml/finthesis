@@ -140,8 +140,7 @@ class Schemas:
                     else (self._paths.root / Path(path).expanduser()).resolve()
                 )
             )
-            return await asyncio.to_thread(
-                workflow.inspect_recording_with_engine,
+            return await workflow.inspect_recording_with_engine_async(
                 self._paths,
                 candidate,
                 format=format,

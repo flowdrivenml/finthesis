@@ -7,15 +7,19 @@ plans. This module owns the process boundary and its versioned JSON responses.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any, cast
 
 from forge.canonical.models import SchemaValidation
+from forge.historical.archives.storage.files import disk
 from forge.historical.engine.managed import resolve, supervised
+from forge.historical.engine.process import supervise
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
@@ -56,6 +60,57 @@ def run_engine(
     binary = engine_binary(paths, executable)
     response = supervised([str(binary), *arguments], cwd=paths.root, timeout=timeout)
     return response.returncode, response.stdout
+
+
+def _read_log(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+async def run_engine_async(
+    paths: ProjectPaths,
+    arguments: list[str],
+    *,
+    executable: Path | None = None,
+    limit: float | None = 120,
+    directory: Path | None = None,
+    log_prefix: str = "canonical-engine",
+) -> tuple[int, str, str]:
+    """Run the Engine without blocking the caller's event loop.
+
+    Uses the shared asynchronous process supervisor so cancellation reaps the
+    Engine's process group and waits for its log readers before returning.
+    """
+    binary = engine_binary(paths, executable)
+    owned = directory is None
+    if directory is None:
+        directory = Path(await disk(tempfile.mkdtemp, prefix="finthesis-engine-"))
+    else:
+        await disk(directory.mkdir, parents=True, exist_ok=True)
+    try:
+        argv = [str(binary), *arguments]
+        if limit is None:
+            code, interrupted = await supervise(argv, paths.root, directory, log_prefix=log_prefix)
+        else:
+            try:
+                async with asyncio.timeout(limit):
+                    code, interrupted = await supervise(
+                        argv, paths.root, directory, log_prefix=log_prefix
+                    )
+            except TimeoutError:
+                raise invalid(
+                    f"Engine {log_prefix} timed out after {limit:g}s; inspect {directory}."
+                ) from None
+        if interrupted:
+            raise asyncio.CancelledError
+        stdout = await disk(_read_log, directory / f"{log_prefix}-stdout.log")
+        stderr = await disk(_read_log, directory / f"{log_prefix}-stderr.log")
+        return code, stdout, stderr
+    finally:
+        if owned:
+            await disk(shutil.rmtree, directory, ignore_errors=True)
 
 
 def parse_engine_json(output: str, subject: str) -> dict[str, Any]:
@@ -116,6 +171,38 @@ def validate_schema_file(
     return validate_schema_text(paths, read_schema_file(path), executable=executable)
 
 
+async def validate_schema_text_async(
+    paths: ProjectPaths, text: str, *, executable: Path | None = None
+) -> SchemaValidation:
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    cached = _VALIDATION_CACHE.get(digest)
+    if cached is None:
+        directory = Path(await disk(tempfile.mkdtemp, prefix="finthesis-schema-"))
+        try:
+            candidate = directory / "schema.toml"
+            await disk(candidate.write_text, text, encoding="utf-8")
+            _, output, diagnostic = await run_engine_async(
+                paths,
+                ["--canonical-schema-validate", str(candidate)],
+                executable=executable,
+                directory=directory,
+                log_prefix="schema-validate",
+            )
+            payload = parse_engine_json(output or diagnostic, "canonical schema validation")
+        finally:
+            await disk(shutil.rmtree, directory, ignore_errors=True)
+        _VALIDATION_CACHE[digest] = payload
+        cached = payload
+    return SchemaValidation.model_validate(cached)
+
+
+async def validate_schema_file_async(
+    paths: ProjectPaths, path: Path, *, executable: Path | None = None
+) -> SchemaValidation:
+    text = await disk(read_schema_file, path)
+    return await validate_schema_text_async(paths, text, executable=executable)
+
+
 def engine_issue_messages(result: dict[str, Any]) -> list[str]:
     """Render Engine validation issues as actionable diagnostics."""
     issues = result.get("issues")
@@ -142,3 +229,22 @@ def validate_job_document(
             paths, ["--canonical-plan-validate", str(candidate)], executable=executable
         )
     return parse_engine_json(output, "canonical plan validation")
+
+
+async def validate_job_document_async(
+    paths: ProjectPaths, job: dict[str, Any], *, executable: Path | None = None
+) -> dict[str, Any]:
+    directory = Path(await disk(tempfile.mkdtemp, prefix="finthesis-plan-"))
+    try:
+        candidate = directory / "job.json"
+        await disk(candidate.write_text, json.dumps(job), encoding="utf-8")
+        _, output, diagnostic = await run_engine_async(
+            paths,
+            ["--canonical-plan-validate", str(candidate)],
+            executable=executable,
+            directory=directory,
+            log_prefix="plan-validate",
+        )
+        return parse_engine_json(output or diagnostic, "canonical plan validation")
+    finally:
+        await disk(shutil.rmtree, directory, ignore_errors=True)

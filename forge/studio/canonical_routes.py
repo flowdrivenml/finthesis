@@ -111,7 +111,14 @@ def router(context: ApplicationContext) -> APIRouter:
     @routes.post("/schemas/validate")
     async def validate(body: SchemaText) -> dict[str, object]:
         try:
-            return await disk(_validate, paths, body.text)
+            validation = await service.validate_schema_text_async(paths, body.text)
+            return {
+                "valid": validation.valid,
+                "schema": validation.schema_summary.model_dump()
+                if validation.schema_summary is not None
+                else None,
+                "issues": [issue.model_dump() for issue in validation.issues],
+            }
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -142,7 +149,7 @@ def router(context: ApplicationContext) -> APIRouter:
     @routes.post("/canonical/profiles/validate")
     async def validate_profile(body: SchemaText) -> dict[str, object]:
         try:
-            return await disk(service.validate_custom_profile, paths, body.text)
+            return await service.validate_custom_profile_async(paths, body.text)
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -150,7 +157,7 @@ def router(context: ApplicationContext) -> APIRouter:
     async def register_profile(body: SchemaText) -> dict[str, object]:
         try:
             with WorkspaceOwnership(paths):
-                return await disk(service.register_custom_profile, paths, body.text)
+                return await service.register_custom_profile_async(paths, body.text)
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -168,8 +175,7 @@ def router(context: ApplicationContext) -> APIRouter:
     async def inspect_recording(body: RecordingInspection) -> dict[str, object]:
         candidate = await disk(resolve_candidate, body.path)
         try:
-            return await disk(
-                workflow.inspect_recording_with_engine,
+            return await workflow.inspect_recording_with_engine_async(
                 paths,
                 candidate,
                 format=body.format,

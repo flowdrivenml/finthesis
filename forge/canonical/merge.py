@@ -16,7 +16,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 from forge.canonical import service
-from forge.canonical.engine import engine_binary
+from forge.canonical.engine import engine_binary, run_engine_async
 from forge.canonical.publications import check_evidence, register_publication
 from forge.canonical.workflow import (
     FORMAT_NAME,
@@ -25,7 +25,8 @@ from forge.canonical.workflow import (
     invalid,
     read_engine_output,
 )
-from forge.historical.engine.managed import checksum, supervised
+from forge.historical.archives.storage.files import disk
+from forge.historical.engine.managed import checksum
 from forge.shared.database.connection import database_connection, database_dsn
 from forge.shared.paths import ProjectPaths
 
@@ -121,10 +122,10 @@ async def prepare_merge_job(
     dataset = paths.datasets_dir / name
     if dataset.exists():
         raise invalid(f"Output path already exists for dataset '{name}'.")
-    clear_stale_staging(paths, staging, dataset)
+    await disk(clear_stale_staging, paths, staging, dataset)
     if staging.exists():
         raise invalid(f"Staging path already exists for dataset '{name}'.")
-    default_resources, _policy = service.runtime_defaults(paths)
+    default_resources, _policy = await disk(service.runtime_defaults, paths)
     document = {
         "protocol_version": 1,
         "kind": "canonical_custom_merge",
@@ -168,14 +169,19 @@ async def execute_merge(
     document_path.write_bytes(json.dumps(prepared["merge"], indent=2).encode())
     binary = engine_binary(paths, executable)
     pinned = operation / binary.name
-    shutil.copyfile(binary, pinned)
-    pinned.chmod(0o755)
-    if checksum(pinned) != checksum(binary):
+    await disk(shutil.copyfile, binary, pinned)
+    await disk(pinned.chmod, 0o755)
+    if await disk(checksum, pinned) != await disk(checksum, binary):
         raise invalid("Managed Engine changed during merge preparation.")
-    response = supervised(
-        [str(pinned), "--canonical-merge", str(document_path)], cwd=paths.root, timeout=limit
+    _, stdout, stderr = await run_engine_async(
+        paths,
+        ["--canonical-merge", str(document_path)],
+        executable=pinned,
+        limit=limit,
+        directory=operation,
+        log_prefix="canonical-merge",
     )
-    payload = read_engine_output(response.stdout, "custom canonical merge")
+    payload = read_engine_output(stdout or stderr, "custom canonical merge")
     (operation / "response.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     if payload.get("status") != "complete":
         error = payload.get("error")
@@ -220,15 +226,19 @@ async def recover_merge(
     staging = Path(prepared["output"]["staging_path"])
     if not (root / "manifest.json").is_file():
         raise invalid(f"No committed merge manifest is available at {root}.")
-    clear_stale_staging(paths, staging, root)
+    await disk(clear_stale_staging, paths, staging, root)
     binary = engine_binary(paths, executable)
-    response = supervised(
-        [str(binary), "--canonical-verify", str(root)], cwd=paths.root, timeout=limit
+    code, stdout, stderr = await run_engine_async(
+        paths,
+        ["--canonical-verify", str(root)],
+        executable=binary,
+        limit=limit,
+        log_prefix="canonical-verify",
     )
-    if response.returncode:
-        raise invalid(f"Engine verification of {root} failed: {response.stdout[-512:]}")
+    if code:
+        raise invalid(f"Engine verification of {root} failed: {(stdout or stderr)[-512:]}")
     evidence = check_evidence(
-        read_engine_output(response.stdout, "custom canonical merge verification"), prepared
+        read_engine_output(stdout or stderr, "custom canonical merge verification"), prepared
     )
     receipt = {
         "operation": "merge_custom",

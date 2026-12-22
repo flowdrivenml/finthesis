@@ -15,6 +15,7 @@ from typing import Any, cast
 from forge.canonical.engine import (
     engine_issue_messages,
     validate_job_document,
+    validate_job_document_async,
 )
 from forge.canonical.service import (
     CONTAINERS,
@@ -28,12 +29,14 @@ from forge.canonical.service import (
     SOURCE_KEYS,
     TIMESTAMP_ENCODINGS,
     find_installed,
+    find_installed_async,
     invalid,
     profile_catalogue,
     profile_path,
     synthetic_job,
     write_exclusive,
 )
+from forge.historical.archives.storage.files import disk
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths
 
@@ -392,6 +395,40 @@ def validate_custom_profile(
     }
 
 
+async def validate_custom_profile_async(
+    paths: ProjectPaths,
+    text: str,
+    *,
+    expected_id: str | None = None,
+    executable: Path | None = None,
+) -> dict[str, Any]:
+    """Compile a custom profile asynchronously through the Engine supervisor."""
+    profile = parse_profile(text, expected_id=expected_id)
+    schema = await find_installed_async(
+        paths, profile["schema_id"], profile["schema_version"], executable=executable
+    )
+    if schema.fingerprint == "":
+        raise invalid("Canonical schema fingerprint is unavailable.")
+    job = synthetic_job(paths, profile, schema, executable=executable)
+    result = await validate_job_document_async(paths, job, executable=executable)
+    if not result.get("valid"):
+        details = "; ".join(engine_issue_messages(result))
+        raise invalid(f"Custom profile '{profile['id']}' is invalid: {details}")
+    plan = result["plan"]
+    return {
+        "id": profile["id"],
+        "schema_id": profile["schema_id"],
+        "schema_version": profile["schema_version"],
+        "schema_fingerprint": schema.fingerprint,
+        "fingerprint": plan.get("profile_fingerprint"),
+        "location": str(profile_path(paths, profile["id"])),
+        "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "definition": profile["definition"],
+        "plan": plan,
+        "validation": "Rust normalization plan compilation",
+    }
+
+
 def register_custom_profile(
     paths: ProjectPaths, text: str, *, executable: Path | None = None
 ) -> dict[str, Any]:
@@ -417,6 +454,40 @@ def register_custom_profile(
             validation = current
         else:
             write_exclusive(destination, text.encode("utf-8"))
+            created = True
+            publication = "installed"
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
+    finally:
+        lock.close()
+    return {**validation, "publication": publication}
+
+
+async def register_custom_profile_async(
+    paths: ProjectPaths, text: str, *, executable: Path | None = None
+) -> dict[str, Any]:
+    """Validate and install one profile without blocking the event loop."""
+    validation = await validate_custom_profile_async(paths, text, executable=executable)
+    destination = profile_path(paths, validation["id"])
+    lock = await disk(acquire_file_lock, paths.root / ".finthesis-schemas.lock")
+    created = False
+    try:
+        if destination.exists():
+            existing = await disk(read_profile_file, destination)
+            current = await validate_custom_profile_async(
+                paths, existing, expected_id=validation["id"], executable=executable
+            )
+            if current["fingerprint"] != validation["fingerprint"]:
+                raise invalid(
+                    f"Different interpretation already installed for profile '{validation['id']}'. "
+                    "Install a new profile ID or remove the existing profile first."
+                )
+            publication = "reused"
+            validation = current
+        else:
+            await disk(write_exclusive, destination, text.encode("utf-8"))
             created = True
             publication = "installed"
     except BaseException:

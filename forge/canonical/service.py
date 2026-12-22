@@ -24,9 +24,13 @@ from forge.canonical.engine import (
     parse_engine_json,
     read_schema_file,
     run_engine,
+    run_engine_async,
     validate_job_document,
+    validate_job_document_async,
     validate_schema_file,
+    validate_schema_file_async,
     validate_schema_text,
+    validate_schema_text_async,
 )
 from forge.canonical.models import (
     BuiltinSchema,
@@ -34,6 +38,7 @@ from forge.canonical.models import (
     SchemaSummary,
     SchemaValidation,
 )
+from forge.historical.archives.storage.files import disk
 from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths
 
@@ -294,6 +299,76 @@ def installed_schemas(
     return entries
 
 
+async def installed_schemas_async(
+    paths: ProjectPaths, *, executable: Path | None = None
+) -> list[InstalledSchema]:
+    root = catalogue(paths)
+    if not root.exists():
+        return []
+    if root.is_symlink():
+        raise invalid(f"Canonical schema catalogue must not be a symlink: {root}")
+    entries: list[InstalledSchema] = []
+    for directory in sorted(root.iterdir()):
+        if not directory.is_dir() or directory.is_symlink():
+            continue
+        if IDENTIFIER.fullmatch(directory.name) is None:
+            continue
+        for path in sorted(directory.glob("*.toml")):
+            if re.fullmatch(r"[1-9][0-9]*", path.stem) is None:
+                continue
+            text = await disk(read_schema_file, path)
+            validation = await validate_schema_text_async(paths, text, executable=executable)
+            if not validation.valid or validation.schema_summary is None:
+                details = "; ".join(issue.render() for issue in validation.issues)
+                raise invalid(f"Installed schema {path} fails validation: {details}")
+            summary = validation.schema_summary
+            if summary.id != directory.name or str(summary.version) != path.stem:
+                raise invalid(
+                    f"Installed schema location disagrees with its identity: {path} declares {summary.reference}"
+                )
+            entries.append(
+                InstalledSchema(
+                    id=summary.id,
+                    version=summary.version,
+                    fingerprint=summary.fingerprint,
+                    description=summary.description,
+                    location=str(path),
+                    definition_sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(),
+                    summary=summary,
+                    document=validation.document or {},
+                    definition=text,
+                )
+            )
+    entries.sort(key=lambda item: (item.id, item.version))
+    return entries
+
+
+async def find_installed_async(
+    paths: ProjectPaths,
+    schema_id: str,
+    version: int | None = None,
+    *,
+    executable: Path | None = None,
+) -> InstalledSchema:
+    installed = await installed_schemas_async(paths, executable=executable)
+    candidates = [item for item in installed if item.id == schema_id]
+    if not candidates:
+        available = sorted({item.id for item in installed})
+        raise invalid(
+            f"Canonical schema '{schema_id}' is not installed. "
+            f"Available: {', '.join(available) or 'none'}"
+        )
+    if version is None:
+        return max(candidates, key=lambda item: item.version)
+    for item in candidates:
+        if item.version == version:
+            return item
+    raise invalid(
+        f"Canonical schema '{schema_id}' has no version {version}; installed versions: "
+        f"{', '.join(str(item.version) for item in candidates)}"
+    )
+
+
 def find_installed(
     paths: ProjectPaths,
     schema_id: str,
@@ -394,7 +469,7 @@ async def register_schema(
     """Validate and install one canonical schema version, idempotently."""
     from forge.shared.database.connection import database_connection, database_dsn
 
-    validation = validate_schema_text(paths, text, executable=executable)
+    validation = await validate_schema_text_async(paths, text, executable=executable)
     if not validation.valid or validation.schema_summary is None or validation.document is None:
         details = "; ".join(issue.render() for issue in validation.issues)
         raise invalid(f"Canonical schema is invalid: {details}")
@@ -408,7 +483,7 @@ async def register_schema(
     created = False
     try:
         if destination.exists():
-            current = validate_schema_file(paths, destination, executable=executable)
+            current = await validate_schema_file_async(paths, destination, executable=executable)
             if not current.valid or current.schema_summary is None:
                 raise invalid(f"Installed schema {destination} is invalid; repair it first.")
             if current.schema_summary.fingerprint != fingerprint:
@@ -607,9 +682,11 @@ __all__ = [
     "duplicate_schema",
     "export_schema",
     "find_installed",
+    "find_installed_async",
     "find_profile",
     "installed_profiles",
     "installed_schemas",
+    "installed_schemas_async",
     "new_profile_template",
     "new_template",
     "parse_profile",
@@ -617,9 +694,12 @@ __all__ = [
     "profile_job_parts",
     "profile_path",
     "register_custom_profile",
+    "register_custom_profile_async",
     "register_schema",
     "validate_custom_profile",
+    "validate_custom_profile_async",
     "validate_job_document",
+    "validate_job_document_async",
     "validate_schema_file",
     "validate_schema_text",
     "ENGINE_BINARY_ENV",
@@ -628,6 +708,7 @@ __all__ = [
     "parse_engine_json",
     "read_schema_file",
     "run_engine",
+    "run_engine_async",
 ]
 
 
@@ -640,5 +721,7 @@ from forge.canonical.profiles import (  # noqa: E402
     parse_profile,
     profile_job_parts,
     register_custom_profile,
+    register_custom_profile_async,
     validate_custom_profile,
+    validate_custom_profile_async,
 )

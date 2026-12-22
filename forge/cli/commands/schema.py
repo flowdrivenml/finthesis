@@ -537,8 +537,7 @@ async def _recording(args: argparse.Namespace, paths: ProjectPaths) -> tuple[obj
         return {"schema_version": 1, "recordings": entries}, "\n".join(lines) or "No recordings."
     if action == "inspect":
         candidate = await disk(_resolve_candidate, paths, args.file)
-        evidence = await disk(
-            workflow.inspect_recording_with_engine,
+        evidence = await workflow.inspect_recording_with_engine_async(
             paths,
             candidate,
             format=args.format,
