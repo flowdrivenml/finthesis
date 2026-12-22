@@ -2,6 +2,8 @@
 
 Declare the execution venue in [exchange.toml](../../examples/catalogue/exchange.toml). The exchange code is the stable key and uses lowercase letters, digits, and underscores. Exact re-registration returns the same ID. A different name under the same code is rejected.
 
+The example venue and records are synthetic, so these commands use the testing registry.
+
 ```toml
 code = "example_exchange"
 name = "Example Exchange"

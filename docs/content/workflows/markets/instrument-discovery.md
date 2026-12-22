@@ -4,14 +4,16 @@
 
 Synchronization is a network and registry-writing operation. For a small selection:
 
+The commands use the production registry. To try them apart from your research data, add `--testing` to every command.
+
 ```bash
-ft markets sync --exchange bybit --market spot --instrument BTCUSDT --testing
+ft markets sync --exchange bybit --market spot --instrument BTCUSDT
 ```
 
 For a broader scope, omit `--instrument`; repeat exchange and market options for subsets:
 
 ```bash
-ft markets sync --exchange bybit --exchange okx --market linear --testing
+ft markets sync --exchange bybit --exchange okx --market linear
 ```
 
 Exchange and market filters select supported combinations. The exact symbol is applied within each provider scope, whose endpoints can still return full pages. With neither, collection visits all 14 scopes. An unsupported-only selection fails. Independent scope failures do not stop other scopes; inspect the final per-source outcomes.
@@ -29,10 +31,10 @@ Options are excluded from current markets collection. A dated-contract parser do
 ## Browse stored instruments
 
 ```bash
-ft markets list --testing --exchange bybit --market spot --limit 20
-ft markets list --testing --base-asset ETH --quote-asset USDT --match 'ETH*'
-ft --json markets list --testing --exchange okx --market inverse
-ft markets show bybit.spot.BTCUSDT --testing
+ft markets list --exchange bybit --market spot --limit 20
+ft markets list --base-asset ETH --quote-asset USDT --match 'ETH*'
+ft --json markets list --exchange okx --market inverse
+ft markets show bybit.spot.BTCUSDT
 ```
 
 Asset filters are exact and case-insensitive. `--instrument` matches an exact native symbol; `--match` is a case-insensitive full-symbol glob supporting `*` and `?`, not regular expressions. Quote it in the shell. `%`, `_` and bracket expressions are literal. Filters combine with AND. The list default is 50 rows, bounded to 1–10000; JSON lists obey the limit and report truncation.
@@ -52,7 +54,7 @@ See the [unified Forge workflow](../acquisition/forge.md) for managed builds, ma
 
 ## Historical authority during initialization
 
-`ft init --testing` now appends historical specification and family evidence after
+`ft init` now appends historical specification and family evidence after
 catalogue synchronization, before ranking publication. Existing downloaded bytes
 remain in place. See [historical inference policy](../../reference/configuration/markets.md#historical-metadata-inference)
 for evidence precedence, BTC reference constraints, provenance, incomplete family

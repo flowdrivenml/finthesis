@@ -4,9 +4,11 @@
 
 After a successful matching [metadata sync](instrument-discovery.md), refresh statistics:
 
+The commands use the production registry. To try them apart from your research data, add `--testing` to every command.
+
 ```bash
-ft markets refresh --exchange bybit --market spot --instrument BTCUSDT --testing
-ft markets show bybit.spot.BTCUSDT --testing
+ft markets refresh --exchange bybit --market spot --instrument BTCUSDT
+ft markets show bybit.spot.BTCUSDT
 ```
 
 Refresh contacts public endpoints and writes retained observations. Browsing reads stored values only. A current successful metadata membership is required for each selected scope; older or incomplete syncs do not certify the universe. A broad successful sync can support a symbol-filtered refresh; a narrow sync does not certify an unfiltered refresh. Refresh does not automatically synchronize metadata.
@@ -66,9 +68,9 @@ These are retained current/rolling observations, not historical tick data or a b
 ## Filter, sort and inspect
 
 ```bash
-ft markets list --testing --exchange okx --market linear --sort turnover --limit 30
-ft markets list --testing --base-asset ETH --sort freshness --limit 20
-ft --json markets show bybit.spot.BTCUSDT --testing
+ft markets list --exchange okx --market linear --sort turnover --limit 30
+ft markets list --base-asset ETH --sort freshness --limit 20
+ft --json markets show bybit.spot.BTCUSDT
 ```
 
 `identity` is the default sort. `turnover` sorts descending **within native denomination groups**, never by a hidden cross-currency conversion. `freshness` orders by stored measured/window-end time, not the one-hour fetch-time indicator. There is no `--instrument-type` option on `markets list`; use returned type metadata, exact symbols or qualified `show` references.

@@ -1,5 +1,7 @@
 # Bring external data
 
+Register recordings you already have, such as your own captures or purchased files, so FinThesis can normalize them. The original bytes are preserved and their source is recorded.
+
 See the [BYOD guide](../../examples/bring-your-own-data/index.md) for the complete workflow and a real recording example.
 
 ```flow
@@ -9,6 +11,8 @@ external
 Register the [venue, instrument, historical specifications, and Rust profiles](../catalogue/index.md) first. Archive recipes refer to those existing entities and record separate source provider and product information.
 
 The complete [synthetic archive example](../../examples/catalogue/registration.toml) registers one trade file and one L2 depth file. Each input gives its canonical instrument, profile ID, content type, and file selection. The declared half-open coverage interval applies to every file in the recipe. Add an optional `specification` fingerprint to an input to pin its applicable historical evidence.
+
+This example uses synthetic data, so it runs against the testing registry to keep it apart from your research data.
 
 ```bash
 recipe="$PWD/docs/content/examples/catalogue/registration.toml"
@@ -30,7 +34,7 @@ Repeating registration can reuse an existing managed copy after checksum verific
 3. Select up to 32 files for one instrument and content type. Enter the canonical `exchange.instrument_type.market_category.symbol` and select trades or L2 depth. Use a new recipe name.
 4. For import, select a catalogue instrument or enable **Supply specifications for an uncatalogued instrument**. Supply the retrieval time, base and quote assets, quantity units and applicable contract value and denomination.
 5. For registration, supply provider, product, provenance and the UTC start and exclusive end. The catalogue instrument needs applicable historical specifications and an installed profile. Check the profile and specification fingerprints in the review.
-6. Choose **Check and review** and inspect the declaration. Registration runs the profile and sample checks before you can **Save reviewed recipe**. A changed file or registry requires a new review. **Validate** and **Plan** before confirming **Run**. Saving the declaration alone does not publish an archive.
+6. Choose **Check and review** and inspect the declaration. Registration runs the profile and sample checks before you can **Save reviewed recipe**. A changed file or registry requires a new review. Select **Validate** and **Plan** before **Run**. **Run** starts immediately, without asking you to confirm. Saving the declaration alone does not publish an archive.
 
 The picker recognizes CSV, JSON, JSONL, NDJSON, TSV, text, Parquet, XLSX, ZIP, GZ and ZST filenames. File visibility does not establish that a profile can decode the contents. Use a locally authored recipe for multiple instruments or a directory with more than 1,024 entries.
 
@@ -296,7 +300,7 @@ For example:
 
 ### Registration preflight
 
-Uses the testing registry and installed profiles to check the complete registration binding.
+Uses the selected registry and installed profiles to check the complete registration binding.
 
 For example:
 

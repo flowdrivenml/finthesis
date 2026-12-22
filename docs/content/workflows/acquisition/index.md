@@ -24,10 +24,10 @@ Application settings default to `data/.config/forge/finthesis.toml`. Raw copies 
 | `acquisition list`, `validate` | Read local configuration with no provider or database access. |
 | `acquisition sources` | Read historical capabilities from the installed adapters. |
 | `acquisition new`, `edit` | Write a saved TOML recipe; do not acquire data. |
-| `acquisition plan ... --testing --cache-only` | Read registry/cache; optional read-only local hashing. No HTTP or writes. |
-| `acquisition map ... --testing` | May contact providers; writes discovery/cache records and run artifacts, without downloading archive bodies. |
-| `acquisition download ... --testing` | Maps as needed, downloads/reuses files, and updates registry and run artifacts. |
-| `storage list`, `show`, `coverage` | Read registry records without rehashing files. Use `--testing` to select the testing registry. |
+| `acquisition plan ... --cache-only` | Read registry/cache; optional read-only local hashing. No HTTP or writes. |
+| `acquisition map ...` | May contact providers; writes discovery/cache records and run artifacts, without downloading archive bodies. |
+| `acquisition download ...` | Maps as needed, downloads/reuses files, and updates registry and run artifacts. |
+| `storage list`, `show`, `coverage` | Read registry records without rehashing files. |
 | `storage verify`, `reconcile` | Maintenance: can update records and recover reserved files, without HTTP. |
 
 > **Testing is a destination guard, not a dry run.** Mapping, downloading, importing, synchronization, and publication perform real work when passed `--testing`.

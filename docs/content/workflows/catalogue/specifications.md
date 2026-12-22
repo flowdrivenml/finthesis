@@ -1,10 +1,8 @@
 # Instrument specifications
 
-In **Catalogue → Specifications**, choose **New** and use **Find** to
-select the instrument by venue, type, market and symbol. Exact decimal
-values can be entered directly. The form reveals applicable sizing fields
-and marks contract value and denomination as required when quantity is
-measured in contracts. Review the validity interval before **Register**.
+In Studio, open **Markets** and select **Add declaration**. Choose the **Declaration type**, paste the TOML, then **Validate declaration** and **Review declaration**. Check the instrument, validity interval and registry before **Confirm registration**. The **Specifications** tab lists the retained entries.
+
+Declarations for quantities measured in contracts must include the contract value and its denomination.
 
 Use a quoted decimal or an exact TOML integer for economic values. An instrument declaration supplies the default base, quote, and settlement assets. Derivative quantities expressed in contracts require an explicit value and denomination. Historical declarations need provenance and an inclusive start and exclusive end. An observation timestamp can be supplied when known.
 
