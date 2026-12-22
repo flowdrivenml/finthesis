@@ -148,3 +148,100 @@ export function choiceLabel(kind: string, value: string): string {
   if (kind === "enum") return humanizeEnum(value);
   return value;
 }
+
+export const APPLICATION_ORDER = [
+  "http.requests_per_second",
+  "http.max_concurrent",
+  "http.timeout_seconds",
+  "http.max_attempts",
+  "storage.data_root",
+  "presentation.mode",
+  "presentation.color",
+  "presentation.editor",
+  "version",
+];
+
+const GROUP_ORDER = [
+  "Network and acquisition",
+  "Execution and parallelism",
+  "Memory management",
+  "Temporary storage",
+  "Processing",
+  "Output and compression",
+  "Integrity",
+  "Storage",
+  "Presentation",
+  "General",
+  "Advanced",
+];
+
+export function settingGroup(field: string): string {
+  const last = field.split(".").pop() ?? field;
+  if (field.startsWith("http.")) return "Network and acquisition";
+  if (field.startsWith("storage.")) return "Storage";
+  if (field.startsWith("presentation.")) return "Presentation";
+  if (last === "schema_version" || last === "version") return "General";
+  if (/worker|parallel|thread|concurren/i.test(last))
+    return "Execution and parallelism";
+  if (/memory|bytes|mib|budget/i.test(last)) return "Memory management";
+  if (/scratch|temp|tmp/i.test(last)) return "Temporary storage";
+  if (/compress|output|format/i.test(last)) return "Output and compression";
+  if (/integrity|verif|checksum|hash/i.test(last)) return "Integrity";
+  if (/batch|chunk|block|window|lookback/i.test(last)) return "Processing";
+  return "Processing";
+}
+
+export function settingPriority(field: string): number {
+  const index = APPLICATION_ORDER.indexOf(field);
+  if (index >= 0) return index;
+  const group = GROUP_ORDER.indexOf(settingGroup(field));
+  return 100 + (group < 0 ? 50 : group) * 10;
+}
+
+export function sortSettings(settings: Setting[]): Setting[] {
+  return [...settings].sort(
+    (a, b) =>
+      settingPriority(a.field) - settingPriority(b.field) ||
+      a.field.localeCompare(b.field),
+  );
+}
+
+export type ControlKind =
+  "boolean" | "select" | "bytes" | "duration" | "integer" | "decimal" | "text";
+
+export function controlKind(setting: Setting): ControlKind {
+  if (setting.kind === "boolean") return "boolean";
+  if (setting.kind === "enum" || setting.choices.length > 1) return "select";
+  if (setting.kind === "bytes") return "bytes";
+  if (setting.kind === "milliseconds" || setting.field.endsWith("_seconds"))
+    return "duration";
+  if (setting.kind === "integer") return "integer";
+  if (setting.kind === "rate") return "decimal";
+  return "text";
+}
+
+export function constraintNumber(
+  setting: Setting,
+  key: "minimum" | "maximum",
+): number | undefined {
+  const value = setting.constraint?.[key];
+  return typeof value === "number" ? value : undefined;
+}
+
+export const DESCRIPTIONS: Record<string, string> = {
+  "http.requests_per_second":
+    "Limits how many provider requests may be started per second. Lower values reduce rate-limit risk; higher values can improve acquisition throughput.",
+  "http.max_concurrent":
+    "Controls how many HTTP requests may be active at the same time. Increasing it can improve throughput but raises memory use and provider rate-limit risk.",
+  "http.timeout_seconds":
+    "How long to wait for a provider response before giving up. Shorter timeouts fail faster; longer timeouts tolerate slow providers.",
+  "http.max_attempts":
+    "How many times a failed request is retried before giving up. More attempts improve resilience but can delay failure reporting.",
+  "storage.data_root":
+    "The directory holding FinThesis data. Changing it affects both registries after restart; existing data stays in its original location.",
+  "presentation.mode":
+    "Controls how progress is displayed in the terminal during long-running operations.",
+  "presentation.color": "Controls whether terminal output uses color codes.",
+  "presentation.editor":
+    "The editor opened when Studio launches an external editor. Automatic uses the system default.",
+};

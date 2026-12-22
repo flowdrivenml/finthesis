@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -21,10 +21,16 @@ import { SwitchEnvironment } from "./SwitchEnvironment";
 import {
   SECTION_DOCS,
   choiceLabel,
+  constraintNumber,
+  controlKind,
   formatSettingValue,
+  settingGroup,
   settingLabel,
   settingValue,
+  sortSettings,
+  DESCRIPTIONS,
 } from "./settingsPresentation";
+import { ErrorNotice } from "./OperationControls";
 
 type Setting = components["schemas"]["Setting"];
 type ArchivePage = components["schemas"]["ArchivePage"];
@@ -49,7 +55,10 @@ function Configuration({ context }: Workspace) {
   const [section, change] = useState("application");
   const [filter, search] = useState("");
   const [editing, edit] = useState<Setting>();
-  const [input, type] = useState("");
+  const [draft, setDraft] = useState("");
+  const [unit, setUnit] = useState("GiB");
+  const [editError, setEditError] = useState("");
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [acknowledged, acknowledge] = useState(false);
   const [queued, queue] = useState<
     { field: string; value: string | null; version: string }[]
@@ -59,10 +68,16 @@ function Configuration({ context }: Workspace) {
     queryFn: ({ signal }) =>
       api<Setting[]>("/configuration?section=" + section, signal),
   });
-  const rows = query.data?.filter((s) =>
-    [s.field, settingLabel(s.field), s.source, s.value, s.purpose].some((v) =>
-      v.toLowerCase().includes(filter.toLowerCase()),
-    ),
+  const sorted = sortSettings(query.data ?? []);
+  const rows = sorted.filter((s) =>
+    [
+      s.field,
+      settingLabel(s.field),
+      s.source,
+      s.value,
+      s.purpose,
+      settingGroup(s.field),
+    ].some((v) => v.toLowerCase().includes(filter.toLowerCase())),
   );
   const proposal = useMutation({
     mutationFn: ({
@@ -84,6 +99,33 @@ function Configuration({ context }: Workspace) {
           .map(({ field, value }) => ({ field, value })),
       }),
   });
+  const stage = useMutation({
+    mutationFn: ({
+      field,
+      version,
+      value,
+    }: {
+      field: string;
+      version: string;
+      value: string | null;
+    }) =>
+      post<components["schemas"]["SettingReview"]>("/configuration/preview", {
+        section,
+        field,
+        version,
+        value,
+        additional: queued
+          .filter((item) => item.field !== field)
+          .map(({ field, value }) => ({ field, value })),
+      }),
+    onSuccess: (_data, vars) => {
+      queue([
+        ...queued.filter((item) => item.field !== vars.field),
+        { field: vars.field, value: vars.value, version: vars.version },
+      ]);
+      edit(undefined);
+    },
+  });
   const save = useMutation({
     mutationFn: (id: string) =>
       post<{ message: string }>("/configuration/confirm", {
@@ -97,20 +139,210 @@ function Configuration({ context }: Workspace) {
       edit(undefined);
     },
   });
-  const locked = proposal.isPending || save.isPending;
+  const locked = proposal.isPending || save.isPending || stage.isPending;
   const review = proposal.data;
-  function select(field?: Setting) {
-    proposal.reset();
-    acknowledge(false);
-    save.reset();
-    edit(field);
-    type(
-      field &&
-        field.value !== "Unset" &&
-        (!field.choices.length || field.choices.includes(field.value))
-        ? field.value
-        : "",
+  function startEdit(setting: Setting) {
+    edit(setting);
+    setEditError("");
+    const kind = controlKind(setting);
+    if (kind === "bytes") {
+      const bytes = Number(setting.value);
+      const units: [string, number][] = [
+        ["TiB", 2 ** 40],
+        ["GiB", 2 ** 30],
+        ["MiB", 2 ** 20],
+        ["KiB", 1024],
+      ];
+      const pick = units.find(
+        ([, factor]) => Number.isFinite(bytes) && bytes % factor === 0,
+      );
+      setUnit(pick?.[0] ?? "KiB");
+      setDraft(pick ? String(bytes / pick[1]) : setting.value);
+    } else if (kind === "duration") {
+      setUnit(setting.kind === "milliseconds" ? "ms" : "seconds");
+      setDraft(setting.value);
+    } else {
+      setDraft(
+        setting.value !== "Unset" &&
+          (!setting.choices.length || setting.choices.includes(setting.value))
+          ? setting.value
+          : "",
+      );
+    }
+  }
+  function rawValue(setting: Setting): string | null {
+    const kind = controlKind(setting);
+    if (kind === "bytes") {
+      const factors: Record<string, number> = {
+        KiB: 1024,
+        MiB: 2 ** 20,
+        GiB: 2 ** 30,
+        TiB: 2 ** 40,
+      };
+      const bytes = Number(draft) * factors[unit];
+      if (!Number.isFinite(bytes) || !Number.isInteger(bytes)) return null;
+      return String(bytes);
+    }
+    if (kind === "duration") {
+      const factors: Record<string, number> = {
+        ms: 1,
+        seconds: 1000,
+        minutes: 60_000,
+        hours: 3_600_000,
+      };
+      const base = setting.kind === "milliseconds" ? "ms" : "seconds";
+      const value = Number(draft) * (factors[unit] / factors[base]);
+      if (!Number.isFinite(value) || !Number.isInteger(value)) return null;
+      return String(value);
+    }
+    return draft;
+  }
+  function validate(setting: Setting): string {
+    const raw = rawValue(setting);
+    if (raw === null) return "Enter a whole number in the selected unit.";
+    const kind = controlKind(setting);
+    if (
+      kind === "integer" ||
+      kind === "decimal" ||
+      kind === "bytes" ||
+      kind === "duration"
+    ) {
+      const num = Number(raw);
+      if (!Number.isFinite(num)) return "Enter a number.";
+      const min = constraintNumber(setting, "minimum");
+      const max = constraintNumber(setting, "maximum");
+      if (min !== undefined && num < min) return `Must be at least ${min}.`;
+      if (max !== undefined && num > max) return `Must be at most ${max}.`;
+    }
+    return "";
+  }
+  function confirmEdit() {
+    if (!editing) return;
+    const problem = validate(editing);
+    if (problem) {
+      setEditError(problem);
+      return;
+    }
+    stage.mutate({ ...editing, value: rawValue(editing) });
+  }
+  function cancelEdit() {
+    edit(undefined);
+    setEditError("");
+  }
+  function renderControl(setting: Setting) {
+    const kind = controlKind(setting);
+    const common = {
+      autoFocus: true,
+      disabled: locked,
+      onChange: (event: { target: { value: string } }) =>
+        setDraft(event.target.value),
+      onKeyDown: (event: { key: string }) => {
+        if (event.key === "Enter") confirmEdit();
+        if (event.key === "Escape") cancelEdit();
+      },
+    };
+    if (kind === "boolean") {
+      return (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={draft === "true"}
+          aria-label={settingLabel(setting.field)}
+          disabled={locked}
+          onClick={() => setDraft(draft === "true" ? "false" : "true")}
+          onKeyDown={(event: { key: string }) => {
+            if (event.key === "Enter") confirmEdit();
+            if (event.key === "Escape") cancelEdit();
+          }}
+        >
+          {draft === "true" ? "On" : "Off"}
+        </button>
+      );
+    }
+    if (kind === "select") {
+      return (
+        <select
+          aria-label={settingLabel(setting.field)}
+          value={draft}
+          {...common}
+        >
+          {!draft && <option value="">Select…</option>}
+          {setting.choices.map((value) => (
+            <option key={value} value={value}>
+              {choiceLabel(setting.kind, value)}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    if (kind === "bytes") {
+      return (
+        <span className="row">
+          <input
+            type="number"
+            step="any"
+            aria-label={settingLabel(setting.field)}
+            value={draft}
+            {...common}
+          />
+          <select
+            aria-label="Unit"
+            value={unit}
+            disabled={locked}
+            onChange={(event) => setUnit(event.target.value)}
+          >
+            {["KiB", "MiB", "GiB", "TiB"].map((u) => (
+              <option key={u}>{u}</option>
+            ))}
+          </select>
+        </span>
+      );
+    }
+    if (kind === "duration") {
+      const units =
+        setting.kind === "milliseconds"
+          ? ["ms", "seconds", "minutes", "hours"]
+          : ["seconds", "minutes", "hours"];
+      return (
+        <span className="row">
+          <input
+            type="number"
+            step="any"
+            aria-label={settingLabel(setting.field)}
+            value={draft}
+            {...common}
+          />
+          <select
+            aria-label="Unit"
+            value={unit}
+            disabled={locked}
+            onChange={(event) => setUnit(event.target.value)}
+          >
+            {units.map((u) => (
+              <option key={u}>{u}</option>
+            ))}
+          </select>
+        </span>
+      );
+    }
+    return (
+      <input
+        type={kind === "text" ? "text" : "number"}
+        step={kind === "integer" ? 1 : "any"}
+        min={constraintNumber(setting, "minimum")}
+        max={constraintNumber(setting, "maximum")}
+        aria-label={settingLabel(setting.field)}
+        value={draft}
+        {...common}
+      />
     );
+  }
+  const groups: { name: string; items: Setting[] }[] = [];
+  for (const row of rows) {
+    const name = settingGroup(row.field);
+    const group = groups.find((g) => g.name === name);
+    if (group) group.items.push(row);
+    else groups.push({ name, items: [row] });
   }
   return (
     <>
@@ -122,7 +354,7 @@ function Configuration({ context }: Workspace) {
               disabled={locked || !!editing || !!queued.length}
               aria-pressed={section === s}
               onClick={() => {
-                select();
+                edit(undefined);
                 change(s);
                 search("");
               }}
@@ -165,258 +397,215 @@ function Configuration({ context }: Workspace) {
       {save.error && <p role="alert">{save.error.message}</p>}
       {save.data && <p role="status">{save.data.message}</p>}
       {!!queued.length && (
-        <section className="panel stack pad">
-          <div className="between">
-            <h2>Staged settings</h2>
+        <div className="op-inline staged-bar" role="status">
+          <strong>
+            {queued.length} unsaved change{queued.length === 1 ? "" : "s"}
+          </strong>
+          <span className="muted">
+            {queued.map((item) => settingLabel(item.field)).join(" · ")}
+          </span>
+          <button disabled={locked} onClick={() => queue([])}>
+            Discard
+          </button>
+          <button
+            className="primary"
+            disabled={locked || queued[0].version !== query.data?.[0]?.version}
+            onClick={() => proposal.mutate(queued[0])}
+          >
+            Review &amp; save
+          </button>
+        </div>
+      )}
+      {query.data &&
+        queued.length &&
+        queued[0].version !== query.data[0]?.version && (
+          <p role="alert">
+            Settings changed on disk. Discard these edits and start again.
+          </p>
+        )}
+      {review && (
+        <section className="panel stack pad system-review" aria-live="polite">
+          <h2>Review changes</h2>
+          {review.updates.map((item) => (
+            <p key={item.field}>
+              {settingLabel(item.field)} ·{" "}
+              {formatSettingValue(
+                item.field,
+                query.data?.find((s) => s.field === item.field)?.kind ?? "",
+                item.before,
+              )}{" "}
+              →{" "}
+              <strong>
+                {formatSettingValue(
+                  item.field,
+                  query.data?.find((s) => s.field === item.field)?.kind ?? "",
+                  item.after,
+                )}
+              </strong>{" "}
+              · {item.source}
+            </p>
+          ))}
+          {review.acknowledgement && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={acknowledged}
+                onChange={(event) => acknowledge(event.target.checked)}
+              />
+              I accept the integrity risk of changing these Engine settings.
+            </label>
+          )}
+          <p>
+            Changes apply to this checkout across registries.{" "}
+            {section === "application"
+              ? "Restart Studio after saving."
+              : "Existing runs keep their original settings."}
+          </p>
+          <div className="row">
             <button
-              disabled={
-                !!editing ||
-                locked ||
-                queued[0].version !== query.data?.[0]?.version
-              }
-              onClick={() => {
-                const setting = query.data?.find(
-                  (s) => s.field === queued[0].field,
-                );
-                if (setting) {
-                  select(setting);
-                  proposal.mutate(queued[0]);
-                }
-              }}
+              disabled={locked || (review.acknowledgement && !acknowledged)}
+              className="primary"
+              onClick={() => save.mutate(review.id)}
             >
-              Review staged changes
+              {save.isPending ? "Saving…" : "Apply change"}
             </button>
-            <button disabled={!!editing || locked} onClick={() => queue([])}>
-              Discard staged changes
+            <button disabled={locked} onClick={() => proposal.reset()}>
+              Cancel
             </button>
           </div>
-          {queued.map((item) => (
-            <div className="between" key={item.field}>
-              <span>
-                {settingLabel(item.field)} →{" "}
-                <strong>{item.value ?? "Reset"}</strong>
-              </span>
-              <button
-                disabled={!!editing || locked}
-                onClick={() =>
-                  queue(queued.filter((q) => q.field !== item.field))
-                }
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-          {query.data && queued[0].version !== query.data[0]?.version && (
-            <p role="alert">
-              Settings changed on disk. Discard these edits and start again.
-            </p>
-          )}
         </section>
       )}
-      {editing ? (
-        <section className="panel stack pad system-review max-w-3xl items-start">
-          <h2>{settingLabel(editing.field)}</h2>
-          <p>{editing.purpose}</p>
-          {editing.field === "storage.data_root" && (
-            <p role="note">
-              Changing roots affects both registries after restart. Existing
-              data remains in its original location. No files are moved.
-            </p>
-          )}
-          <p className="muted">
-            Current · <strong>{settingValue(editing)}</strong> ·{" "}
-            {editing.source}
-          </p>
-          <span className="muted">
-            {editing.kind} · {editing.risk}
-          </span>
-          {review ? (
-            <>
-              <p>Effective settings</p>
-              {review.updates.map((item) => (
-                <p key={item.field}>
-                  {settingLabel(item.field)} ·{" "}
-                  {formatSettingValue(
-                    item.field,
-                    query.data?.find((s) => s.field === item.field)?.kind ?? "",
-                    item.before,
-                  )}{" "}
-                  →{" "}
-                  <strong>
-                    {formatSettingValue(
-                      item.field,
-                      query.data?.find((s) => s.field === item.field)?.kind ??
-                        "",
-                      item.after,
-                    )}
-                  </strong>{" "}
-                  · {item.source}
-                </p>
-              ))}
-              {review.acknowledgement && (
-                <label className="row">
-                  <input
-                    type="checkbox"
-                    checked={acknowledged}
-                    onChange={(event) => acknowledge(event.target.checked)}
-                  />
-                  I accept the integrity risk of changing these Engine settings.
-                </label>
-              )}
-              <p>
-                Changes apply to this checkout across registries.{" "}
-                {section === "application"
-                  ? "Restart Studio after saving."
-                  : "Existing runs keep their original settings."}
-              </p>
-              <button
-                disabled={locked || (review.acknowledgement && !acknowledged)}
-                className="primary"
-                onClick={() => save.mutate(review.id)}
-              >
-                {save.isPending ? "Saving…" : "Apply change"}
-              </button>
-            </>
-          ) : (
-            <>
-              <label>
-                New value{" "}
-                {editing.choices.length ? (
-                  <select
-                    disabled={locked}
-                    value={input}
-                    onChange={(e) => type(e.target.value)}
-                  >
-                    {!input && <option value="">Select…</option>}
-                    {editing.choices.map((value) => (
-                      <option key={value} value={value}>
-                        {choiceLabel(editing.kind, value)}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    disabled={locked}
-                    className="mono"
-                    value={input}
-                    maxLength={80}
-                    onChange={(e) => type(e.target.value)}
-                  />
-                )}
-              </label>
-              <div className="row">
-                <button
-                  disabled={locked || !input}
-                  onClick={() => proposal.mutate({ ...editing, value: input })}
-                >
-                  Review change
-                </button>
-                <button
-                  disabled={locked || !input || queued.length >= 63}
-                  onClick={() => {
-                    queue([
-                      ...queued,
-                      {
-                        field: editing.field,
-                        value: input,
-                        version: editing.version,
-                      },
-                    ]);
-                    select();
-                  }}
-                >
-                  Stage and continue
-                </button>
-                {editing.reset && (
-                  <button
-                    disabled={locked || queued.length >= 63}
-                    onClick={() => {
-                      queue([
-                        ...queued,
-                        {
-                          field: editing.field,
-                          value: null,
-                          version: editing.version,
-                        },
-                      ]);
-                      select();
-                    }}
-                  >
-                    Stage reset
-                  </button>
-                )}
-                {editing.reset && (
-                  <button
-                    disabled={locked}
-                    onClick={() => proposal.mutate({ ...editing, value: null })}
-                  >
-                    Review reset
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-          {proposal.error && <p role="alert">{proposal.error.message}</p>}
-          <button disabled={locked} onClick={() => select()}>
-            Cancel
-          </button>
-        </section>
-      ) : (
-        rows && (
-          <section className="panel table-wrap settings-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Setting</th>
-                  <th>Value</th>
-                  <th>Source</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((s) => (
-                  <tr key={s.field}>
-                    <td title={s.purpose}>{settingLabel(s.field)}</td>
-                    <td
-                      className={
-                        s.kind === "path" || s.kind === "string"
-                          ? "mono system-value"
-                          : "system-value"
-                      }
-                    >
-                      {settingValue(s)}
-                    </td>
-                    <td>{s.source}</td>
-                    <td>
-                      {s.editable ? (
-                        <button
-                          aria-label={"Edit " + settingLabel(s.field)}
-                          disabled={
-                            !!editing ||
-                            query.isFetching ||
-                            locked ||
-                            queued.some(
-                              (item) =>
-                                item.field === s.field ||
-                                item.version !== s.version,
-                            )
-                          }
-                          onClick={() => select(s)}
-                        >
-                          Edit
-                        </button>
-                      ) : (
-                        <span className="muted">Read-only</span>
-                      )}
-                    </td>
+      {rows && (
+        <section className="panel table-wrap settings-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Setting</th>
+                <th>Value</th>
+                <th>Source</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((group) => (
+                <Fragment key={group.name}>
+                  <tr className="settings-group">
+                    <td colSpan={4}>{group.name}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {!rows.length && <p className="pad">No matching settings.</p>}
-          </section>
-        )
+                  {group.items.map((s) => (
+                    <Fragment key={s.field}>
+                      <tr>
+                        <td title={s.purpose}>
+                          <button
+                            className="settings-disclosure"
+                            aria-expanded={expanded === s.field}
+                            onClick={() =>
+                              setExpanded(expanded === s.field ? null : s.field)
+                            }
+                          >
+                            {expanded === s.field ? "▾" : "▸"}
+                          </button>{" "}
+                          {settingLabel(s.field)}
+                        </td>
+                        <td
+                          className={
+                            s.kind === "path" || s.kind === "string"
+                              ? "mono system-value"
+                              : "system-value"
+                          }
+                        >
+                          {editing?.field === s.field ? (
+                            <>
+                              {renderControl(s)}
+                              {editError && (
+                                <p className="op-warning" role="alert">
+                                  {editError}
+                                </p>
+                              )}
+                            </>
+                          ) : (
+                            settingValue(s)
+                          )}
+                        </td>
+                        <td>{s.source}</td>
+                        <td>
+                          {editing?.field === s.field ? (
+                            <span className="row">
+                              <button
+                                className="primary"
+                                disabled={locked}
+                                aria-label={"Confirm " + settingLabel(s.field)}
+                                onClick={confirmEdit}
+                              >
+                                ✓
+                              </button>
+                              <button
+                                disabled={locked}
+                                aria-label={"Cancel " + settingLabel(s.field)}
+                                onClick={cancelEdit}
+                              >
+                                ×
+                              </button>
+                              {s.reset && (
+                                <button
+                                  disabled={locked}
+                                  onClick={() =>
+                                    stage.mutate({ ...s, value: null })
+                                  }
+                                >
+                                  Reset
+                                </button>
+                              )}
+                            </span>
+                          ) : s.editable ? (
+                            <button
+                              aria-label={"Edit " + settingLabel(s.field)}
+                              disabled={
+                                !!editing ||
+                                query.isFetching ||
+                                locked ||
+                                queued.some(
+                                  (item) =>
+                                    item.field === s.field ||
+                                    item.version !== s.version,
+                                )
+                              }
+                              onClick={() => startEdit(s)}
+                            >
+                              Edit
+                            </button>
+                          ) : (
+                            <span className="muted">Read-only</span>
+                          )}
+                        </td>
+                      </tr>
+                      {expanded === s.field && (
+                        <tr className="settings-description">
+                          <td colSpan={4}>
+                            <p>{DESCRIPTIONS[s.field] ?? s.purpose}</p>
+                            <p className="muted">
+                              {s.default != null && (
+                                <>Default: {s.default} · </>
+                              )}
+                              {constraintNumber(s, "minimum") !== undefined &&
+                                `Allowed range: ${constraintNumber(s, "minimum")} – ${constraintNumber(s, "maximum") ?? "∞"} · `}
+                              {section === "application"
+                                ? "Restart Studio after saving."
+                                : "Applies to new runs."}
+                            </p>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+          {!rows.length && <p className="pad">No matching settings.</p>}
+        </section>
       )}
+      <ErrorNotice error={stage.error} />
     </>
   );
 }
