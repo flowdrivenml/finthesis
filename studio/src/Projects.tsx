@@ -539,23 +539,13 @@ function NotebookDirectory({
   );
   return (
     <section className="panel pad stack">
-      <div className="between">
-        <h2>All project notebooks</h2>
-        <input
-          type="search"
-          aria-label="Search all projects"
-          placeholder="Project, notebook or editor"
-          value={query}
-          onChange={(e) => {
-            search(e.target.value);
-            show(24);
-          }}
-        />
-      </div>
-      <div className="row">
-        <label>
-          Project filter
-          <select value={id} onChange={(e) => setId(e.target.value)}>
+      <div className="between" style={{ flexWrap: "wrap", gap: 10 }}>
+        <div className="row" style={{ flexWrap: "wrap", gap: 10 }}>
+          <select
+            aria-label="Filter by project"
+            value={id}
+            onChange={(e) => setId(e.target.value)}
+          >
             <option value="">All projects</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -563,21 +553,17 @@ function NotebookDirectory({
               </option>
             ))}
           </select>
-        </label>
-        <label>
-          Editor filter
           <select
+            aria-label="Filter by editor"
             value={editorFilter}
             onChange={(e) => setEditor(e.target.value)}
           >
-            <option value="">Both editors</option>
+            <option value="">All editors</option>
             <option value="marimo">marimo</option>
             <option value="jupyter">JupyterLab</option>
           </select>
-        </label>
-        <label>
-          Environment filter
           <select
+            aria-label="Filter by environment"
             value={environment}
             onChange={(e) => setEnvironment(e.target.value)}
           >
@@ -588,54 +574,86 @@ function NotebookDirectory({
               </option>
             ))}
           </select>
-        </label>
+        </div>
+        <input
+          type="search"
+          aria-label="Search notebooks"
+          placeholder="Search notebooks…"
+          value={query}
+          onChange={(e) => {
+            search(e.target.value);
+            show(24);
+          }}
+        />
       </div>
       {!matches.length ? (
-        <p className="muted">
-          {filter || editorFilter || id || environment
-            ? "No matching notebooks."
-            : "Create or select a project to start a notebook, or choose Use in Research in Datasets."}
-        </p>
+        <div className="stack" style={{ padding: "16px 0" }}>
+          <p className="muted">
+            {filter || editorFilter || id || environment
+              ? "No notebooks match these filters."
+              : "No notebooks yet. Create a notebook or choose Use in Research from Datasets."}
+          </p>
+        </div>
       ) : (
-        <div className="grid gap-2">
-          {matches
-            .slice(0, limit)
-            .map(({ project, file, name, editor, environment, modified }) => (
-              <button
-                key={project.id + ":" + file}
-                style={{ justifyContent: "space-between", flexWrap: "wrap" }}
-                onClick={() => choose(project.id, name)}
-              >
-                <span className="row">
-                  <BookOpen />
-                  <span className="mono">{name}</span>
-                </span>
-                <span className="row">
-                  <span className="muted">{project.name}</span>
-                  <span>
-                    {envs.data?.find((e) => e.id === environment)?.name ??
-                      "Unavailable"}
-                  </span>
-                  <small>
-                    {new Date(modified * 1000).toLocaleDateString()}
-                  </small>
-                  <span
-                    style={{
-                      color:
-                        editor === "marimo" ? "var(--cyan)" : "var(--violet)",
-                    }}
-                  >
-                    {label[editor]}
-                  </span>
-                </span>
-              </button>
-            ))}
+        <>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Notebook</th>
+                  <th>Project</th>
+                  <th>Environment</th>
+                  <th>Editor</th>
+                  <th>Updated</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {matches
+                  .slice(0, limit)
+                  .map(
+                    ({ project, file, name, editor, environment, modified }) => (
+                      <tr key={project.id + ":" + file}>
+                        <td>
+                          <strong className="mono">{name}</strong>
+                        </td>
+                        <td>{project.name}</td>
+                        <td className="muted">
+                          {envs.data?.find((e) => e.id === environment)?.name ??
+                            "—"}
+                        </td>
+                        <td>
+                          <span
+                            style={{
+                              color:
+                                editor === "marimo"
+                                  ? "var(--cyan)"
+                                  : "var(--violet)",
+                            }}
+                          >
+                            {label[editor]}
+                          </span>
+                        </td>
+                        <td className="muted">
+                          {new Date(modified * 1000).toLocaleDateString()}
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <button onClick={() => choose(project.id, name)}>
+                            <BookOpen size={14} /> Open
+                          </button>
+                        </td>
+                      </tr>
+                    ),
+                  )}
+              </tbody>
+            </table>
+          </div>
           {matches.length > limit && (
             <button onClick={() => show(limit + 24)}>
               Show more notebooks
             </button>
           )}
-        </div>
+        </>
       )}
     </section>
   );
@@ -666,22 +684,25 @@ export default function Projects(workspace: Workspace) {
         <h1>{page === "projects" ? "Projects" : "Notebooks"}</h1>
         <div className="row">
           {page === "notebooks" && (
-            <button
-              className="primary"
-              onClick={() =>
-                navigate(
-                  active
-                    ? "/notebooks/" + active.id + "?new=1"
-                    : "/projects?new=notebook",
-                )
-              }
-            >
-              <BookOpen />
-              New notebook
-            </button>
+            <>
+              <button onClick={() => navigate("/templates")}>Templates</button>
+              <button
+                className="primary"
+                onClick={() =>
+                  navigate(
+                    active
+                      ? "/notebooks/" + active.id + "?new=1"
+                      : "/projects?new=notebook",
+                  )
+                }
+              >
+                <BookOpen size={14} />
+                New notebook
+              </button>
+            </>
           )}
           <button onClick={() => navigate("/projects?new=1")}>
-            <FolderPlus />
+            <FolderPlus size={14} />
             New project
           </button>
         </div>
@@ -697,18 +718,8 @@ export default function Projects(workspace: Workspace) {
               navigate={navigate}
             />
           )}
-          <div className="grid gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
-            <aside className="stack">
-              <div className="eyebrow">Local research</div>
-              {page === "notebooks" && (
-                <button
-                  aria-pressed={!route && !active}
-                  onClick={() => choose("")}
-                >
-                  All projects
-                  <BookOpen className="ml-auto" />
-                </button>
-              )}
+          {page === "projects" && projects.length > 0 && (
+            <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
               {projects.map((p) => (
                 <button
                   key={p.id}
@@ -716,26 +727,34 @@ export default function Projects(workspace: Workspace) {
                   onClick={() => choose(p.id)}
                 >
                   {p.name}
-                  <span className="ml-auto">{p.notebooks.length}</span>
+                  <span className="muted" style={{ marginLeft: 6 }}>
+                    {p.notebooks.length}
+                  </span>
                 </button>
               ))}
-            </aside>
-            {active ? (
-              <ProjectDetail
-                key={active.id + location.search}
-                project={active}
-                workspace={workspace}
-              />
-            ) : page === "notebooks" && !route ? (
-              <NotebookDirectory projects={projects} choose={choose} />
-            ) : (
-              <p className="panel pad">
-                {route
-                  ? "The selected project is unavailable."
-                  : "Create or select a project to inspect notebooks and manage editor sessions."}
-              </p>
-            )}
-          </div>
+            </div>
+          )}
+          {page === "notebooks" && active && (
+            <div className="row">
+              <button onClick={() => choose("")}>← All notebooks</button>
+              <span className="muted">Project: {active.name}</span>
+            </div>
+          )}
+          {active ? (
+            <ProjectDetail
+              key={active.id + location.search}
+              project={active}
+              workspace={workspace}
+            />
+          ) : page === "notebooks" && !route ? (
+            <NotebookDirectory projects={projects} choose={choose} />
+          ) : (
+            <p className="panel pad">
+              {route
+                ? "The selected project is unavailable."
+                : "Create or select a project to inspect notebooks and manage editor sessions."}
+            </p>
+          )}
         </>
       )}
     </div>

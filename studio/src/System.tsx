@@ -19,6 +19,7 @@ import {
 } from "./Administration";
 import { MonitorSettings } from "./NativeMonitor";
 import { RankingSettings } from "./InventoryPolicies";
+import { ResearchDiagnostics } from "./ResearchDiagnostics";
 import { SwitchEnvironment } from "./SwitchEnvironment";
 import {
   SECTION_DOCS,
@@ -776,6 +777,7 @@ function Diagnostics({ context }: Workspace) {
       {query.error && <p role="alert">{query.error.message}</p>}
       <DatabaseAdmin />
       <SwitchEnvironment />
+      <ResearchDiagnostics />
       {query.data && <EnvironmentReport checks={query.data} />}
       <EngineAdmin />
       <p className="muted">

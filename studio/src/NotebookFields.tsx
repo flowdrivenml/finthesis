@@ -2,6 +2,40 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 import { type Template, type Editor } from "./notebooks";
+const TEMPLATE_LABELS: Record<string, string> = {
+  blank: "Blank notebook",
+  exploration: "Explore dataset",
+  optimize: "Optimize and track",
+  "dataset-inspection": "Dataset inspection",
+  pipeline: "Historical data pipeline",
+  "cross-exchange": "Cross-exchange research",
+  trades: "Trade analysis",
+  depth: "Order book inspection",
+  quality: "Data quality and integrity",
+  distribution: "Event distribution",
+  "multi-instrument": "Multi-instrument research",
+  parameterized: "Parameterized experiment",
+  studies: "Study comparison",
+};
+
+export function templateDisplayName(reference: string, editor: Editor): string {
+  const parts = reference.split(":");
+  const name = parts.length > 1 ? parts.slice(1).join(":") : reference;
+  if (parts[0] === "builtin" && editor === "jupyter" && name === "exploration") {
+    return "Explore dataset (Jupyter)";
+  }
+  return TEMPLATE_LABELS[name] ?? name;
+}
+
+function findTemplate(list: Template[], initial: string): Template | undefined {
+  if (!initial) return undefined;
+  return (
+    list.find((t) => t.reference === initial) ??
+    list.find((t) => t.reference === `builtin:${initial}`) ??
+    list.find((t) => t.reference.endsWith(`:${initial}`))
+  );
+}
+
 export function useDraft(
   project: string,
   editor: Editor,
@@ -24,10 +58,8 @@ export function useDraft(
   });
   const list = templates.data ?? [];
   const template = reference
-    ? list.find((t) => t.reference === reference)
-    : (list.find((t) =>
-        t.reference.includes(blank ? "blank" : "exploration"),
-      ) ?? list[0]);
+    ? (findTemplate(list, reference) ?? list[0])
+    : (findTemplate(list, blank ? "blank" : "exploration") ?? list[0]);
 
   function reset() {
     setReference("");
@@ -76,7 +108,7 @@ export function NotebookFields({
         </label>
       )}
       <label>
-        Python template
+        Template
         <select
           disabled={!project}
           value={template?.reference ?? ""}
@@ -97,7 +129,9 @@ export function NotebookFields({
             </option>
           )}
           {list.map((t) => (
-            <option key={t.reference}>{t.reference}</option>
+            <option key={t.reference} value={t.reference}>
+              {templateDisplayName(t.reference, editor)}
+            </option>
           ))}
         </select>
       </label>

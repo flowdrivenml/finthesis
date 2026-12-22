@@ -15,17 +15,14 @@ import {
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
 import {
   BookOpen,
-  ChartNoAxesCombined,
   CircleHelp,
   Database,
-  FileChartColumn,
   FlaskConical,
   FolderOpen,
   Globe2,
   HardDrive,
   History,
   House,
-  LayoutTemplate,
   Boxes,
   Moon,
   PanelLeft,
@@ -37,7 +34,8 @@ import {
   Workflow,
 } from "lucide-react";
 import mark from "../../docs/content/assets/branding/mark.svg";
-import { api, type Context, type Project, type Workspace } from "./api";
+import { api, post, type Context, type Project, type Workspace } from "./api";
+import { editorTab } from "./notebooks";
 import "./theme.css";
 import Overview from "./Overview";
 import ActivityPanel from "./ActivityPanel";
@@ -48,7 +46,6 @@ const groups = {
     Home: House,
     Notebooks: BookOpen,
     Projects: FolderOpen,
-    Templates: LayoutTemplate,
     Environments: Boxes,
   },
   Data: {
@@ -57,8 +54,6 @@ const groups = {
     Workflows: Workflow,
   },
   Experiments: {
-    Studies: ChartNoAxesCombined,
-    Results: FileChartColumn,
     MLflow: FlaskConical,
     Optuna: SlidersHorizontal,
   },
@@ -312,6 +307,70 @@ function Studio({ context }: { context: Context }) {
                 onClick={(e) => {
                   if (!e.metaKey && !e.ctrlKey) {
                     e.preventDefault();
+                    if (href === "/mlflow") {
+                      const tab = editorTab();
+                      void post<{ state: string; url: string | null }>(
+                        "/tracking/mlflow/open",
+                        {},
+                      )
+                        .then((res) => {
+                          if (res.state === "ready" && res.url && tab && !tab.closed) {
+                            tab.location.replace(res.url);
+                          } else {
+                            tab?.close();
+                            navigate(href);
+                          }
+                        })
+                        .catch(() => {
+                          tab?.close();
+                          navigate(href);
+                        });
+                      return;
+                    }
+                    if (href === "/optuna") {
+                      const tab = editorTab();
+                      const query = project
+                        ? "?project_id=" + encodeURIComponent(project)
+                        : "";
+                      void api<
+                        Array<{
+                          study_id: string;
+                          project_id: string;
+                          has_storage: boolean;
+                        }>
+                      >("/tracking/studies" + query)
+                        .then((studies) => {
+                          const ready = studies.filter((s) => s.has_storage);
+                          if (ready.length === 1) {
+                            return post<{ state: string; url: string | null }>(
+                              "/tracking/optuna/open",
+                              {
+                                project_id: ready[0].project_id,
+                                study_id: ready[0].study_id,
+                              },
+                            ).then((res) => {
+                              if (
+                                res.state === "ready" &&
+                                res.url &&
+                                tab &&
+                                !tab.closed
+                              ) {
+                                tab.location.replace(res.url);
+                              } else {
+                                tab?.close();
+                                navigate(href);
+                              }
+                            });
+                          }
+                          tab?.close();
+                          navigate(href);
+                        })
+                        .catch(() => {
+                          tab?.close();
+                          navigate(href);
+                        });
+                      return;
+                    }
                     navigate(href);
                   }
                 }}

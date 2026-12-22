@@ -134,15 +134,15 @@ If trials remain unresolved, inspect
 its actual outcome or use `session.fail_interrupted(number)` to mark a
 failed attempt. Use native Optuna handles only inside the session.
 
-## Track experiments with optional MLflow and Optuna
+## Track experiments with MLflow and Optuna
 
-For new optimization and experiment tracking workflows, install the optional tracking extra:
+Standard Studio installations include `mlflow`, `optuna-integration[mlflow]`, and `optuna-dashboard`. For minimal CLI installs, add them with:
 
 ```bash
 uv sync --project forge --extra tracking
 ```
 
-This adds `mlflow`, `optuna-integration[mlflow]`, and `optuna-dashboard` without enlarging minimal installs. In Studio, open **Experiments → MLflow** or **Experiments → Optuna** to start loopback-only tracking servers backed by isolated per-environment SQLite and artifact storage under `data/tracking/{testing,production}/`. Managed notebooks started from Studio automatically inherit `MLFLOW_TRACKING_URI`, `MLFLOW_ARTIFACT_ROOT`, and `FINTHESIS_OPTUNA_STORAGE`.
+In Studio, clicking **Experiments → MLflow** launches the native MLflow UI backed by isolated per-environment SQLite and artifact storage under `data/tracking/{testing,production}/`. Clicking **Experiments → Optuna** opens the native Optuna Dashboard against a consistent read-only snapshot of a managed study (`research/.experiments/<project UUID>/studies/<study UUID>/optuna/trials.db`), protecting active writers and trial budgets. Service status, storage paths, and restart/stop controls live under **System → Diagnostics → Research services**. Managed notebooks automatically inherit `MLFLOW_TRACKING_URI`, `MLFLOW_ARTIFACT_ROOT`, and `FINTHESIS_TRACKING_DIR`.
 
 Retained **Studies** and **Results** views remain available as read-only provenance records.
 

@@ -68,7 +68,6 @@ const scopes: Record<string, string> = {
   workspace: "Personal",
   project: "Project",
 };
-const suffix = { marimo: ".py", jupyter: ".ipynb" };
 function title(item: Item) {
   return item.scope !== "builtin"
     ? item.name
@@ -104,15 +103,36 @@ function options(value: Draft) {
   void notebook;
   return fields;
 }
-function download(item: Item, source: string) {
-  const url = URL.createObjectURL(
-    new Blob([source], { type: "text/plain;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = item.name + suffix[item.editor];
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+function structuredPreview(editor: "marimo" | "jupyter", raw: string): string {
+  if (editor === "jupyter") {
+    try {
+      const doc = JSON.parse(raw) as {
+        cells?: Array<{ cell_type?: string; source?: string | string[] }>;
+      };
+      if (Array.isArray(doc.cells)) {
+        const blocks = doc.cells.map((cell, idx) => {
+          const text = Array.isArray(cell.source)
+            ? cell.source.join("")
+            : String(cell.source ?? "");
+          const label = cell.cell_type === "markdown" ? "Markdown" : `Code ${idx + 1}`;
+          return `── ${label} ──\n${text.trim()}`;
+        });
+        return blocks.join("\n\n").trim() || "Empty notebook.";
+      }
+    } catch {
+      return raw.trim();
+    }
+  }
+  const lines = raw
+    .split("\n")
+    .filter(
+      (line) =>
+        !/^__generated_with\s*=/.test(line.trim()) &&
+        !/^app\s*=\s*marimo\.App/.test(line.trim()) &&
+        !/^if __name__\s*==/.test(line.trim()) &&
+        !/^app\.run\(\)/.test(line.trim()),
+    );
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() || "Empty notebook.";
 }
 
 function Details({
@@ -121,16 +141,19 @@ function Details({
   navigate,
   begin,
   refresh,
+  close,
 }: {
   item: Item;
   project: string;
   navigate: Workspace["navigate"];
   begin: (mode: Mode, draft: Draft) => void;
   refresh: () => void;
+  close: () => void;
 }) {
   const [rename, setRename] = useState(false);
   const [name, setName] = useState(item.name);
   const [remove, setRemove] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const params = options(fields(project, "", item));
   const preview = useQuery({
     queryKey: [
@@ -140,6 +163,7 @@ function Details({
       item.editor,
       item.fingerprint,
     ],
+    enabled: showPreview,
     queryFn: () => post<string>("/templates/preview", params),
     retry: false,
   });
@@ -157,15 +181,25 @@ function Details({
   });
   return (
     <section className="panel pad stack gallery-info">
-      <div>
-        <p className="eyebrow">
-          {label[item.editor]} · {scopes[item.scope]}
-        </p>
-        <h2>{title(item)}</h2>
+      <div className="between">
+        <div>
+          <p className="eyebrow">
+            {label[item.editor]} · {scopes[item.scope]}
+          </p>
+          <h2>{title(item)}</h2>
+        </div>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Close preview"
+          onClick={close}
+        >
+          <X size={16} />
+        </button>
       </div>
       <p>
         {item.description ||
-          "Write a research question and inspect reviewed data in a new notebook."}
+          "Start a clean notebook tailored to your research task."}
       </p>
       <div className="row">
         <button
@@ -186,79 +220,61 @@ function Details({
           <Plus />
           Use template
         </button>
+        <button onClick={() => setShowPreview((v) => !v)}>
+          {showPreview ? "Hide preview" : "Preview"}
+        </button>
         <button onClick={() => begin("copy", fields(project, "", item))}>
           <Files />
           Duplicate
         </button>
       </div>
-      {item.scope === "builtin" &&
-        item.editor === "marimo" &&
-        !["blank", "studies", "pipeline"].includes(item.name) && (
-          <p className="muted text-sm">
-            To start with specific data, choose{" "}
-            <button
-              className="gallery-link"
-              onClick={() => navigate("/datasets")}
-            >
-              Datasets
-            </button>{" "}
-            → Use in Research and select this template.
-          </p>
-        )}
       <dl>
         <dt>Dependencies</dt>
         <dd>{item.dependencies.join(", ") || "None declared"}</dd>
-        <dt>Parameters</dt>
-        <dd>{Object.keys(item.parameters).join(", ") || "None"}</dd>
+        {Object.keys(item.parameters).length > 0 && (
+          <>
+            <dt>Parameters</dt>
+            <dd>{Object.keys(item.parameters).join(", ")}</dd>
+          </>
+        )}
         {item.tags && (
           <>
             <dt>Tags</dt>
             <dd>{item.tags}</dd>
           </>
         )}
-        <dt>Reference</dt>
-        <dd>
-          <code>{item.reference}</code>
-        </dd>
       </dl>
       {preview.error && <p role="alert">{preview.error.message}</p>}
-      {preview.data && (
-        <>
-          <details>
-            <summary>Preview notebook source</summary>
-            <pre tabIndex={0}>{preview.data}</pre>
-          </details>
-          <div className="row">
-            <button onClick={() => download(item, preview.data)}>
-              Export {suffix[item.editor]}
-            </button>
-            {item.scope !== "builtin" && (
-              <>
-                <button
-                  onClick={() => begin("edit", fields(project, "", item, true))}
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => {
-                    setRename(true);
-                    setRemove(false);
-                  }}
-                >
-                  Rename
-                </button>
-                <button
-                  onClick={() => {
-                    setRemove(true);
-                    setRename(false);
-                  }}
-                >
-                  Delete
-                </button>
-              </>
-            )}
-          </div>
-        </>
+      {showPreview && preview.isLoading && (
+        <p className="muted">Loading preview…</p>
+      )}
+      {showPreview && preview.data && (
+        <pre tabIndex={0}>{structuredPreview(item.editor, preview.data)}</pre>
+      )}
+      {item.scope !== "builtin" && (
+        <div className="row">
+          <button
+            onClick={() => begin("edit", fields(project, "", item, true))}
+          >
+            Edit
+          </button>
+          <button
+            onClick={() => {
+              setRename(true);
+              setRemove(false);
+            }}
+          >
+            Rename
+          </button>
+          <button
+            onClick={() => {
+              setRemove(true);
+              setRename(false);
+            }}
+          >
+            Delete
+          </button>
+        </div>
       )}
       {(rename || remove) && (
         <form
@@ -652,8 +668,7 @@ function Gallery({ project, navigate }: Workspace) {
   const legacy = visible.filter(
     (t) => t.scope === "builtin" && !PRIMARY_BUILTINS.has(t.name),
   );
-  const selected =
-    visible.find((t) => identity(t) === active) ?? primary[0] ?? visible[0];
+  const selected = visible.find((t) => identity(t) === active);
   function renderCard(t: Item) {
     const Icon =
       t.editor === "jupyter"
@@ -774,7 +789,7 @@ function Gallery({ project, navigate }: Workspace) {
               {legacy.length > 0 && (
                 <details open={Boolean(search.trim())}>
                   <summary className="muted">
-                    Legacy built-in templates ({legacy.length})
+                    Additional examples ({legacy.length})
                   </summary>
                   <div className="gallery-cards" style={{ marginTop: 10 }}>
                     {legacy.map(renderCard)}
@@ -790,6 +805,7 @@ function Gallery({ project, navigate }: Workspace) {
                 navigate={navigate}
                 begin={begin}
                 refresh={refresh}
+                close={() => setActive("")}
               />
             )}
           </div>
