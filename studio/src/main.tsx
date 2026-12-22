@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-query";
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
 import {
+  BookMarked,
   BookOpen,
   BookText,
   ChartNoAxesCombined,
@@ -54,6 +55,7 @@ const groups = {
     Datasets: Database,
     Markets: Globe2,
     Catalogue: BookText,
+    Schemas: BookMarked,
     Workflows: Workflow,
   },
   Experiments: {
@@ -78,6 +80,7 @@ const navigation = Object.entries(groups).map(([group, items]) => ({
 const links = navigation.flatMap((g) => g.items);
 const routes: Record<string, string> = {
   datasets: "Datasets",
+  schemas: "CanonicalSchemas",
   projects: "Projects",
   templates: "Templates",
   environments: "Environments",
@@ -91,7 +94,7 @@ const routes: Record<string, string> = {
   diagnostics: "System",
 };
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{Datasets,Projects,Inventory,Operations,System,History,Templates,Environments}.tsx",
+  "./{CanonicalSchemas,Datasets,Projects,Inventory,Operations,System,History,Templates,Environments}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),

@@ -42,12 +42,23 @@ class RecordingRegistration(BaseModel):
     delimiter: str | None = Field(default=None, min_length=1, max_length=1)
 
 
+class RecordingInspection(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    path: str = Field(min_length=1, max_length=4096)
+    format: Literal["csv", "jsonl"]
+    container: Literal["plain", "gzip", "zip", "tar_gzip"] = "plain"
+    member: str | None = Field(default=None, max_length=1024)
+    header: bool | None = None
+    delimiter: str | None = Field(default=None, min_length=1, max_length=1)
+
+
 class NormalizationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     registry: str | None = Field(default=None, max_length=36, min_length=36)
     profile_id: str = Field(min_length=1, max_length=180)
     recording_id: int = Field(gt=0)
     dataset_name: str | None = Field(default=None, max_length=64)
+    execute: bool = False
 
 
 class MergeRequest(BaseModel):
@@ -55,6 +66,7 @@ class MergeRequest(BaseModel):
     registry: str | None = Field(default=None, max_length=36, min_length=36)
     dataset_ids: list[int] = Field(min_length=2, max_length=256)
     dataset_name: str | None = Field(default=None, max_length=64)
+    execute: bool = False
 
 
 def _inventory(paths: ProjectPaths) -> dict[str, object]:
@@ -145,6 +157,29 @@ def router(context: ApplicationContext) -> APIRouter:
     async def recordings() -> dict[str, object]:
         return {"recordings": await workflow.recordings(paths)}
 
+    def resolve_candidate(raw: str) -> Path:
+        candidate = Path(raw).expanduser()
+        return (
+            candidate.resolve() if candidate.is_absolute() else (paths.root / candidate).resolve()
+        )
+
+    @routes.post("/canonical/recordings/inspect")
+    async def inspect_recording(body: RecordingInspection) -> dict[str, object]:
+        candidate = await disk(resolve_candidate, body.path)
+        try:
+            return await disk(
+                workflow.inspect_recording_with_engine,
+                paths,
+                candidate,
+                format=body.format,
+                container=body.container,
+                member=body.member,
+                header=body.header,
+                delimiter=body.delimiter,
+            )
+        except FinThesisError as error:
+            raise HTTPException(422, str(error)) from error
+
     @routes.post("/canonical/recordings")
     async def register_recording(body: RecordingRegistration) -> dict[str, object]:
         try:
@@ -206,21 +241,25 @@ def router(context: ApplicationContext) -> APIRouter:
     async def normalize(body: NormalizationRequest) -> dict[str, object]:
         await check_registry(body.registry)
         try:
-            receipt = await workflow.prepare_job(
+            prepared = await workflow.prepare_job(
                 paths,
                 profile_id=body.profile_id,
                 recording_id=body.recording_id,
                 dataset_name=body.dataset_name,
             )
-            return {
-                "prepared": {
-                    "job_id": receipt["job"]["job_id"],
-                    "dataset_id": receipt["job"]["dataset_id"],
-                    "dataset_root": receipt["output"]["dataset_path"],
-                    "header_check": receipt.get("header_check", {}),
-                    "columns": receipt["plan"]["columns"],
-                }
+            summary: dict[str, object] = {
+                "job_id": prepared["job"]["job_id"],
+                "dataset_id": prepared["job"]["dataset_id"],
+                "dataset_root": prepared["output"]["dataset_path"],
+                "header_check": prepared.get("header_check", {}),
+                "columns": prepared["plan"]["columns"],
+                "schema": prepared["schema"],
+                "profile": prepared["profile"],
             }
+            if not body.execute:
+                return {"prepared": summary}
+            receipt = await workflow.execute_job(paths, prepared)
+            return {"prepared": summary, "receipt": receipt}
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -228,20 +267,22 @@ def router(context: ApplicationContext) -> APIRouter:
     async def merge(body: MergeRequest) -> dict[str, object]:
         await check_registry(body.registry)
         try:
-            receipt = await workflow.prepare_merge_job(
+            prepared = await workflow.prepare_merge_job(
                 paths,
                 dataset_ids=list(body.dataset_ids),
                 dataset_name=body.dataset_name,
             )
-            return {
-                "prepared": {
-                    "job_id": receipt["merge"]["job_id"],
-                    "dataset_id": receipt["merge"]["dataset_id"],
-                    "dataset_root": receipt["output"]["dataset_path"],
-                    "schema": receipt["schema"],
-                    "inputs": receipt["inputs"],
-                }
+            summary: dict[str, object] = {
+                "job_id": prepared["merge"]["job_id"],
+                "dataset_id": prepared["merge"]["dataset_id"],
+                "dataset_root": prepared["output"]["dataset_path"],
+                "schema": prepared["schema"],
+                "inputs": prepared["inputs"],
             }
+            if not body.execute:
+                return {"prepared": summary}
+            receipt = await workflow.execute_merge(paths, prepared)
+            return {"prepared": summary, "receipt": receipt}
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from error
 
