@@ -21,6 +21,8 @@ from typing import Any, cast
 from uuid import uuid4
 
 from forge.canonical import service
+from forge.canonical.engine import engine_binary, engine_issue_messages
+from forge.canonical.profiles import read_profile_file
 from forge.canonical.publications import check_evidence, register_publication
 from forge.historical.archives.storage.acquire import root_key
 from forge.historical.archives.storage.files import contained, disk
@@ -92,7 +94,7 @@ def inspect_recording_with_engine(
     The Engine reads the raw bytes: it hashes the complete stream and samples
     a bounded structure prefix. Forge performs no payload I/O.
     """
-    binary = service.engine_binary(paths, executable)
+    binary = engine_binary(paths, executable)
     request = {
         "path": str(path),
         "format": format,
@@ -109,7 +111,7 @@ def inspect_recording_with_engine(
             cwd=paths.root,
             timeout=600,
         )
-    payload = _read_engine_output(response.stdout, "recording inspection")
+    payload = read_engine_output(response.stdout, "recording inspection")
     if not payload.get("valid"):
         error = payload.get("error")
         if isinstance(error, dict):
@@ -356,7 +358,7 @@ def _slug(value: str) -> str:
     return slug or "dataset"
 
 
-def _clear_stale_staging(paths: ProjectPaths, staging: Path, dataset: Path) -> None:
+def clear_stale_staging(paths: ProjectPaths, staging: Path, dataset: Path) -> None:
     """A staging directory is owned scratch: a crash may leave one behind and
     a committed dataset never lives there."""
     if staging.exists() and staging.parent == dataset.parent and not dataset.exists():
@@ -384,7 +386,7 @@ async def prepare_job(
     if not instrument_namespace.strip():
         raise invalid("instrument_namespace must not be empty.")
     profile_info = service.find_profile(paths, profile_id)
-    profile_text = service.read_profile_file(Path(profile_info["location"]))
+    profile_text = read_profile_file(Path(profile_info["location"]))
     validation = service.validate_custom_profile(
         paths, profile_text, expected_id=profile_id, executable=executable
     )
@@ -449,7 +451,7 @@ async def prepare_job(
     dataset = paths.datasets_dir / name
     if dataset.exists():
         raise invalid(f"Output path already exists for dataset '{name}'.")
-    _clear_stale_staging(paths, staging, dataset)
+    clear_stale_staging(paths, staging, dataset)
     if staging.exists():
         raise invalid(f"Staging path already exists for dataset '{name}'.")
     header_columns = recording.columns if recording.format == "csv" and recording.header else []
@@ -479,7 +481,7 @@ async def prepare_job(
     )
     plan = service.validate_job_document(paths, job, executable=executable)
     if not plan.get("valid"):
-        issues = "; ".join(service.engine_issue_messages(plan))
+        issues = "; ".join(engine_issue_messages(plan))
         raise invalid(f"Custom normalization plan is invalid: {issues}")
     planned = plan["plan"]
     if planned["profile"]["fingerprint"] != validation["fingerprint"]:
@@ -530,7 +532,7 @@ def override_job(prepared: dict[str, Any], **changes: Any) -> dict[str, Any]:
 # -----------------------------------------------------------------------------
 
 
-def _read_engine_output(output: str, subject: str) -> dict[str, Any]:
+def read_engine_output(output: str, subject: str) -> dict[str, Any]:
     text = output.strip()
     if not text:
         raise invalid(f"Engine returned no output for {subject}.")
@@ -566,7 +568,7 @@ async def execute_job(
     if hashlib.sha256(encoded).hexdigest() != prepared["job_sha256"]:
         raise invalid("Prepared job changed after preparation.")
     job_path.write_bytes(json.dumps(prepared["job"], indent=2).encode())
-    binary = service.engine_binary(paths, executable)
+    binary = engine_binary(paths, executable)
     pinned = operation / binary.name
     shutil.copyfile(binary, pinned)
     pinned.chmod(0o755)
@@ -575,7 +577,7 @@ async def execute_job(
     response = supervised(
         [str(pinned), "--canonical-normalize", str(job_path)], cwd=paths.root, timeout=limit
     )
-    payload = _read_engine_output(response.stdout, "custom canonical normalization")
+    payload = read_engine_output(response.stdout, "custom canonical normalization")
     (operation / "response.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     if payload.get("status") != "complete":
         error = payload.get("error")
@@ -629,15 +631,15 @@ async def recover_registration(
     staging = Path(prepared["output"]["staging_path"])
     if not (root / "manifest.json").is_file():
         raise invalid(f"No committed publication manifest is available at {root}.")
-    _clear_stale_staging(paths, staging, root)
-    binary = service.engine_binary(paths, executable)
+    clear_stale_staging(paths, staging, root)
+    binary = engine_binary(paths, executable)
     response = supervised(
         [str(binary), "--canonical-verify", str(root)], cwd=paths.root, timeout=limit
     )
     if response.returncode:
         raise invalid(f"Engine verification of {root} failed: {response.stdout[-512:]}")
     evidence = check_evidence(
-        _read_engine_output(response.stdout, "custom canonical verification"), prepared
+        read_engine_output(response.stdout, "custom canonical verification"), prepared
     )
     receipt = {
         "operation": "normalize_custom",
@@ -661,225 +663,3 @@ async def recover_registration(
 
 
 # -----------------------------------------------------------------------------
-# Homogeneous merge
-# -----------------------------------------------------------------------------
-
-
-async def prepare_merge_job(
-    paths: ProjectPaths,
-    *,
-    dataset_ids: list[int],
-    job_id: int | None = None,
-    dataset_id: int | None = None,
-    instrument_namespace: str = "local",
-    dataset_name: str | None = None,
-    executable: Path | None = None,
-) -> dict[str, Any]:
-    """Compile a pinned homogeneous merge over registered custom publications.
-
-    Every input must share the canonical schema fingerprint. Inputs are pinned
-    by registry dataset id and manifest digest; the Engine re-verifies the
-    committed bytes during the merge.
-    """
-    if (job_id is None) != (dataset_id is None):
-        raise invalid("Supply both job_id and dataset_id, or neither.")
-    if len(set(dataset_ids)) != len(dataset_ids):
-        raise invalid("Select each dataset once.")
-    if len(dataset_ids) < 2:
-        raise invalid("Homogeneous merge requires at least two registered publications.")
-    async with database_connection(database_dsn(paths.root)) as connection:
-        async with connection.transaction():
-            allocated_job, allocated_dataset = job_id, dataset_id
-            if allocated_job is None:
-                allocated_job = await allocate_identity(connection, "job")
-                allocated_dataset = await allocate_identity(connection, "dataset")
-            inputs: list[dict[str, Any]] = []
-            schema: dict[str, Any] | None = None
-            for dataset_id_value in dataset_ids:
-                cursor = await connection.execute(
-                    """SELECT canonical_schema_id,canonical_schema_version,
-                              canonical_schema_fingerprint,manifest_sha256,storage_root,
-                              instrument_namespace,rows
-                       FROM canonical_datasets WHERE id=? AND status='complete'""",
-                    (dataset_id_value,),
-                )
-                row = await cursor.fetchone()
-                if row is None:
-                    raise invalid(
-                        f"Dataset {dataset_id_value} is not a registered custom publication."
-                    )
-                if row[0] is None or row[2] is None:
-                    raise invalid(f"Dataset {dataset_id_value} has no canonical schema identity.")
-                evidence_cursor = await connection.execute(
-                    "SELECT evidence FROM canonical_datasets WHERE id=?",
-                    (dataset_id_value,),
-                )
-                evidence_row = await evidence_cursor.fetchone()
-                retained = evidence_row[0] if evidence_row else None
-                if isinstance(retained, str):
-                    retained = json.loads(retained)
-                document = (
-                    retained.get("canonical_schema", {}).get("document")
-                    if isinstance(retained, dict)
-                    else None
-                )
-                if document is None:
-                    raise invalid(f"Dataset {dataset_id_value} has no retained schema document.")
-                if schema is None:
-                    schema = {
-                        "id": str(row[0]),
-                        "version": int(row[1]),
-                        "fingerprint": str(row[2]),
-                        "document": document,
-                    }
-                elif (
-                    schema["id"] != str(row[0])
-                    or schema["version"] != int(row[1])
-                    or schema["fingerprint"] != str(row[2])
-                ):
-                    raise invalid(
-                        f"Dataset {dataset_id_value} declares canonical schema {row[0]}@{row[1]}; "
-                        f"all merge inputs must share {schema['id']}@{schema['version']}."
-                    )
-                inputs.append(
-                    {
-                        "path": str(row[4]),
-                        "manifest_sha256": str(row[3]),
-                        "dataset_id": dataset_id_value,
-                    }
-                )
-    assert schema is not None
-    name = dataset_name or f"{schema['id']}-merge-{allocated_dataset}"
-    if not FORMAT_NAME.fullmatch(name):
-        raise invalid(f"Invalid dataset_name {name!r}.")
-    staging = paths.datasets_dir / f".{name}.staging"
-    dataset = paths.datasets_dir / name
-    if dataset.exists():
-        raise invalid(f"Output path already exists for dataset '{name}'.")
-    _clear_stale_staging(paths, staging, dataset)
-    if staging.exists():
-        raise invalid(f"Staging path already exists for dataset '{name}'.")
-    default_resources, _policy = service.runtime_defaults(paths)
-    document = {
-        "protocol_version": 1,
-        "kind": "canonical_custom_merge",
-        "job_id": allocated_job,
-        "dataset_id": allocated_dataset,
-        "instrument_namespace": instrument_namespace,
-        "canonical_schema": schema,
-        "inputs": inputs,
-        "output": {"staging_path": str(staging), "dataset_path": str(dataset)},
-        "resources": default_resources,
-    }
-    encoded = json.dumps(document, sort_keys=True, separators=(",", ":")).encode()
-    return {
-        "merge": document,
-        "merge_sha256": hashlib.sha256(encoded).hexdigest(),
-        "schema": schema,
-        "inputs": inputs,
-        "output": {
-            "dataset_name": name,
-            "staging_path": str(staging),
-            "dataset_path": str(dataset),
-        },
-        "identities_allocated": job_id is None,
-    }
-
-
-async def execute_merge(
-    paths: ProjectPaths,
-    prepared: dict[str, Any],
-    *,
-    executable: Path | None = None,
-    limit: float = 3600,
-) -> dict[str, Any]:
-    """Run the managed Engine merge and register the verified publication."""
-    operation = paths.runs_dir / f"canonical-merge-{uuid4().hex}"
-    operation.mkdir(parents=True, exist_ok=False)
-    document_path = operation / "merge.json"
-    encoded = json.dumps(prepared["merge"], sort_keys=True, separators=(",", ":")).encode()
-    if hashlib.sha256(encoded).hexdigest() != prepared["merge_sha256"]:
-        raise invalid("Prepared merge changed after preparation.")
-    document_path.write_bytes(json.dumps(prepared["merge"], indent=2).encode())
-    binary = service.engine_binary(paths, executable)
-    pinned = operation / binary.name
-    shutil.copyfile(binary, pinned)
-    pinned.chmod(0o755)
-    if checksum(pinned) != checksum(binary):
-        raise invalid("Managed Engine changed during merge preparation.")
-    response = supervised(
-        [str(pinned), "--canonical-merge", str(document_path)], cwd=paths.root, timeout=limit
-    )
-    payload = _read_engine_output(response.stdout, "custom canonical merge")
-    (operation / "response.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    if payload.get("status") != "complete":
-        error = payload.get("error")
-        message = str(cast(dict[str, object], error).get("message", "unknown error"))
-        raise invalid(f"Custom canonical merge failed: {message}")
-    evidence = check_evidence(payload.get("registration_evidence"), prepared)
-    receipt = {
-        "operation": "merge_custom",
-        "job_id": prepared["merge"]["job_id"],
-        "engine_dataset_id": prepared["merge"]["dataset_id"],
-        "dataset_root": prepared["output"]["dataset_path"],
-        "dataset_name": prepared["output"]["dataset_name"],
-        "schema": prepared["schema"],
-        "profile": {"id": "homogeneous-merge", "fingerprint": prepared["schema"]["fingerprint"]},
-        "merge_inputs": prepared["inputs"],
-        "events_written": evidence["events_written"],
-        "files_written": evidence["files_written"],
-        "start_timestamp_ns": evidence.get("start_timestamp_ns"),
-        "end_timestamp_ns": evidence.get("end_timestamp_ns"),
-        "integrity_status": evidence.get("integrity_status"),
-        "manifest_sha256": evidence.get("manifest_sha256"),
-        "operation_directory": str(operation),
-        "recovery": False,
-    }
-    registration = await register_publication(
-        paths, evidence, prepared={**prepared, "receipt": receipt}
-    )
-    receipt["registration"] = registration
-    (operation / "execution.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
-    return receipt
-
-
-async def recover_merge(
-    paths: ProjectPaths,
-    prepared: dict[str, Any],
-    *,
-    executable: Path | None = None,
-    limit: float = 600,
-) -> dict[str, Any]:
-    """Register an already committed merge from retained Engine evidence."""
-    root = Path(prepared["output"]["dataset_path"])
-    staging = Path(prepared["output"]["staging_path"])
-    if not (root / "manifest.json").is_file():
-        raise invalid(f"No committed merge manifest is available at {root}.")
-    _clear_stale_staging(paths, staging, root)
-    binary = service.engine_binary(paths, executable)
-    response = supervised(
-        [str(binary), "--canonical-verify", str(root)], cwd=paths.root, timeout=limit
-    )
-    if response.returncode:
-        raise invalid(f"Engine verification of {root} failed: {response.stdout[-512:]}")
-    evidence = check_evidence(
-        _read_engine_output(response.stdout, "custom canonical merge verification"), prepared
-    )
-    receipt = {
-        "operation": "merge_custom",
-        "job_id": prepared["merge"]["job_id"],
-        "engine_dataset_id": prepared["merge"]["dataset_id"],
-        "dataset_root": str(root),
-        "schema": prepared["schema"],
-        "profile": {"id": "homogeneous-merge", "fingerprint": prepared["schema"]["fingerprint"]},
-        "events_written": evidence["events_written"],
-        "files_written": evidence["files_written"],
-        "integrity_status": evidence.get("integrity_status"),
-        "manifest_sha256": evidence.get("manifest_sha256"),
-        "recovery": True,
-    }
-    registration = await register_publication(
-        paths, evidence, prepared={**prepared, "receipt": receipt}
-    )
-    receipt["registration"] = registration
-    return receipt

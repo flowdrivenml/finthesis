@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from forge.canonical import merge as merge_service
 from forge.canonical import publications as publication_service
 from forge.canonical import service, workflow
 from forge.shared.database.connection import database_connection, database_dsn
@@ -210,13 +211,13 @@ async def test_merge_two_instruments_and_recordings_chronologically(
     dataset_a = first["registration"]["dataset_id"]
     dataset_b = second["registration"]["dataset_id"]
 
-    prepared = await workflow.prepare_merge_job(
+    prepared = await merge_service.prepare_merge_job(
         workspace,
         dataset_ids=[dataset_a, dataset_b],
         dataset_name="pulse-merged",
         executable=engine,
     )
-    receipt = await workflow.execute_merge(workspace, prepared, executable=engine)
+    receipt = await merge_service.execute_merge(workspace, prepared, executable=engine)
     assert receipt["operation"] == "merge_custom"
     assert receipt["events_written"] == 5
     assert receipt["integrity_status"] == "ok"
@@ -237,30 +238,40 @@ async def test_merge_two_instruments_and_recordings_chronologically(
     assert [entry["input_rows"] for entry in lineage] == [2, 3]
 
     # Deterministic ordering: timestamp, then input ordinal, then file/row order.
-    import pyarrow.parquet as pq
-
-    table = pq.read_table(merged["files"][0]["path"])
-    # Milliseconds in the source become nanoseconds in the canonical envelope.
-    timestamps = table.column("event_timestamp_ns").to_pylist()
-    assert timestamps == [1_000_000_000, 1_000_000_000, 2_000_000_000, 3_000_000_000, 3_000_000_000]
-    labels = table.column("label").to_pylist()
-    assert labels == ["A1", "B1", "B2", "A3", None]
-    instruments_out = table.column("instrument_id").to_pylist()
-    assert instruments_out == [ids[0], ids[1], ids[1], ids[0], ids[1]]
-    # Exact decimals preserved, both Decimal128 and Decimal256.
-    assert format(table.column("strength")[0].as_py(), "f") == "0.000000000001"
-    assert (
-        format(table.column("wide")[0].as_py(), "f")
-        == "123456789012345678901234567890.12345678901234567890"
-    )
-    assert table.column("wide")[1].as_py() is None
-    # Research access through the existing discovery contract.
     from forge.datasets import MarketData
 
     market = MarketData(root=workspace.root, data_root=workspace.data_root)
     found = market.discover(scope="all").find(operation="merge")
     assert len(found) == 1
-    frame = found.one().scan(columns=["instrument_id", "strength"]).collect()
+    dataset = found.one()
+    batch = next(
+        dataset.batches(
+            columns=[
+                "event_timestamp_ns",
+                "instrument_id",
+                "strength",
+                "wide",
+                "label",
+            ],
+            batch_size=16,
+        )
+    )
+    rows = batch.to_pydict()
+    # Milliseconds in the source become nanoseconds in the canonical envelope.
+    assert rows["event_timestamp_ns"] == [
+        1_000_000_000,
+        1_000_000_000,
+        2_000_000_000,
+        3_000_000_000,
+        3_000_000_000,
+    ]
+    assert rows["label"] == ["A1", "B1", "B2", "A3", None]
+    assert rows["instrument_id"] == [ids[0], ids[1], ids[1], ids[0], ids[1]]
+    # Exact decimals preserved, both Decimal128 and Decimal256.
+    assert format(rows["strength"][0], "f") == "0.000000000001"
+    assert format(rows["wide"][0], "f") == "123456789012345678901234567890.12345678901234567890"
+    assert rows["wide"][1] is None
+    frame = dataset.scan(columns=["instrument_id", "strength"]).collect()
     assert frame.height == 5
 
 
@@ -297,7 +308,7 @@ async def test_merge_rejects_incompatible_schema_fingerprints(
     )
     second = await workflow.execute_job(workspace, other, executable=engine)
     with pytest.raises(FinThesisError, match="all merge inputs must share"):
-        await workflow.prepare_merge_job(
+        await merge_service.prepare_merge_job(
             workspace,
             dataset_ids=[first["registration"]["dataset_id"], second["registration"]["dataset_id"]],
             executable=engine,
@@ -327,7 +338,7 @@ async def test_merge_rejects_corrupted_input_and_stale_manifest_pin(
         instrument_id=ids[0],
         dataset_name="pulse-b",
     )
-    prepared = await workflow.prepare_merge_job(
+    prepared = await merge_service.prepare_merge_job(
         workspace,
         dataset_ids=[first["registration"]["dataset_id"], second["registration"]["dataset_id"]],
         dataset_name="pulse-merged",
@@ -344,7 +355,7 @@ async def test_merge_rejects_corrupted_input_and_stale_manifest_pin(
     original = physical.read_bytes()
     physical.write_bytes(original + b"\x00")
     with pytest.raises(FinThesisError, match="merge"):
-        await workflow.execute_merge(workspace, prepared, executable=engine)
+        await merge_service.execute_merge(workspace, prepared, executable=engine)
     physical.write_bytes(original)
     # A stale manifest pin is rejected explicitly.
     stale = merge_job(
@@ -355,7 +366,7 @@ async def test_merge_rejects_corrupted_input_and_stale_manifest_pin(
         ],
     )
     with pytest.raises(FinThesisError, match="changed since preparation"):
-        await workflow.execute_merge(workspace, stale, executable=engine)
+        await merge_service.execute_merge(workspace, stale, executable=engine)
 
 
 @pytest.mark.asyncio
@@ -381,7 +392,7 @@ async def test_merge_recovery_is_idempotent_and_requires_registered_inputs(
         instrument_id=ids[0],
         dataset_name="pulse-b",
     )
-    prepared = await workflow.prepare_merge_job(
+    prepared = await merge_service.prepare_merge_job(
         workspace,
         dataset_ids=[first["registration"]["dataset_id"], second["registration"]["dataset_id"]],
         dataset_name="pulse-merged",
@@ -401,13 +412,13 @@ async def test_merge_recovery_is_idempotent_and_requires_registered_inputs(
     payload = json.loads(response.stdout)
     assert payload["status"] == "complete", payload
     assert await publication_service.find_publications(workspace, operation="merge") == []
-    recovered = await workflow.recover_merge(workspace, prepared, executable=engine)
+    recovered = await merge_service.recover_merge(workspace, prepared, executable=engine)
     assert recovered["registration"]["publication"] == "registered"
-    again = await workflow.recover_merge(workspace, prepared, executable=engine)
+    again = await merge_service.recover_merge(workspace, prepared, executable=engine)
     assert again["registration"]["publication"] == "reused"
     assert again["registration"]["dataset_id"] == recovered["registration"]["dataset_id"]
     # Merge requires at least two registered inputs.
     with pytest.raises(FinThesisError, match="at least two"):
-        await workflow.prepare_merge_job(
+        await merge_service.prepare_merge_job(
             workspace, dataset_ids=[first["registration"]["dataset_id"]], executable=engine
         )

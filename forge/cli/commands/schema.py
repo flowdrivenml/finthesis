@@ -8,7 +8,10 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
+from forge.canonical import merge as merge_service
 from forge.canonical import service, workflow
+from forge.canonical.engine import read_schema_file
+from forge.canonical.profiles import read_profile_file
 from forge.cli.environment import add_database_options
 from forge.historical.archives.storage.files import disk
 from forge.shared.errors import FinThesisError
@@ -397,7 +400,7 @@ def _show_schema(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object,
 
 
 def _validate_schema_file(paths: ProjectPaths, path: Path) -> tuple[object, str]:
-    text = service.read_schema_file(path)
+    text = read_schema_file(path)
     validation = service.validate_schema_text(paths, text)
     if not validation.valid or validation.schema_summary is None:
         raise SchemaDiagnostics(
@@ -426,7 +429,7 @@ def _validate_schema_file(paths: ProjectPaths, path: Path) -> tuple[object, str]
 
 
 def _register_schema(paths: ProjectPaths, path: Path) -> tuple[object, str]:
-    text = service.read_schema_file(path)
+    text = read_schema_file(path)
     result = asyncio.run(service.register_schema(paths, text))
     return result, (
         f"{result['publication'].title()} {result['reference']} "
@@ -503,7 +506,7 @@ def _profile(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object, str
         )
         return _write_or_print(args.output, text, args.profile_id)
     if action == "validate":
-        text = service.read_profile_file(args.file)
+        text = read_profile_file(args.file)
         validation = service.validate_custom_profile(paths, text)
         lines = [
             f"VALID {validation['id']}",
@@ -513,7 +516,7 @@ def _profile(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object, str
         ]
         return validation, "\n".join(lines)
     if action == "register":
-        text = service.read_profile_file(args.file)
+        text = read_profile_file(args.file)
         result = service.register_custom_profile(paths, text)
         return result, (
             f"{result['publication'].title()} {result['id']} fingerprint {result['fingerprint']}\n"
@@ -644,7 +647,7 @@ def _receipt_text(receipt: dict[str, Any]) -> str:
 async def _merge(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object, str]:
     action = cast(str, args.merge_action)
     if action == "prepare":
-        prepared = await workflow.prepare_merge_job(
+        prepared = await merge_service.prepare_merge_job(
             paths,
             dataset_ids=list(args.datasets),
             job_id=args.job_id,
@@ -671,10 +674,10 @@ async def _merge(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object,
         )
     if action == "execute":
         prepared = _load_prepared(args.plan, kind="canonical_custom_prepared_merge")
-        receipt = await workflow.execute_merge(paths, prepared)
+        receipt = await merge_service.execute_merge(paths, prepared)
         return receipt, _receipt_text(receipt)
     if action == "run":
-        prepared = await workflow.prepare_merge_job(
+        prepared = await merge_service.prepare_merge_job(
             paths,
             dataset_ids=list(args.datasets),
             job_id=args.job_id,
@@ -682,11 +685,11 @@ async def _merge(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object,
             instrument_namespace=args.namespace,
             dataset_name=args.dataset_name,
         )
-        receipt = await workflow.execute_merge(paths, prepared)
+        receipt = await merge_service.execute_merge(paths, prepared)
         return receipt, _receipt_text(receipt)
     if action == "recover":
         prepared = _load_prepared(args.plan, kind="canonical_custom_prepared_merge")
-        receipt = await workflow.recover_merge(paths, prepared)
+        receipt = await merge_service.recover_merge(paths, prepared)
         return receipt, _receipt_text(receipt)
     raise FinThesisError(f"Unknown merge action: {action}")
 

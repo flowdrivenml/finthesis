@@ -6,7 +6,7 @@ from typing import cast
 
 import pytest
 
-from forge.canonical import service
+from forge.canonical import profiles, service
 from forge.shared.errors import FinThesisError
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -227,10 +227,10 @@ def test_profile_structural_validation_rejects_invalid_definitions(
     overrides: dict[str, object], message: str
 ) -> None:
     with pytest.raises(FinThesisError, match=re.escape(message)):
-        service.validate_profile_document(profile_document(**overrides))
+        profiles.validate_profile_document(profile_document(**overrides))
 
 
 def test_profile_structural_validation_accepts_minimal_definition() -> None:
-    parsed = service.validate_profile_document(profile_document())
+    parsed = profiles.validate_profile_document(profile_document())
     assert parsed["schema_id"] == "funding_rate"
     assert parsed["mapping"] == {"event_timestamp_ns": {"source": "fundingTime"}}

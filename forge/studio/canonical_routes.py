@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.canonical import merge as merge_service
 from forge.canonical import publications as publication_service
 from forge.canonical import service, workflow
 from forge.historical.archives.storage.files import disk
@@ -267,7 +268,7 @@ def router(context: ApplicationContext) -> APIRouter:
     async def merge(body: MergeRequest) -> dict[str, object]:
         await check_registry(body.registry)
         try:
-            prepared = await workflow.prepare_merge_job(
+            prepared = await merge_service.prepare_merge_job(
                 paths,
                 dataset_ids=list(body.dataset_ids),
                 dataset_name=body.dataset_name,
@@ -281,7 +282,7 @@ def router(context: ApplicationContext) -> APIRouter:
             }
             if not body.execute:
                 return {"prepared": summary}
-            receipt = await workflow.execute_merge(paths, prepared)
+            receipt = await merge_service.execute_merge(paths, prepared)
             return {"prepared": summary, "receipt": receipt}
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from error

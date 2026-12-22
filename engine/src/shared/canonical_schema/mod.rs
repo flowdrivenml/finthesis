@@ -5,6 +5,7 @@
 //! normalization profile. The common event envelope stays managed by FinThesis.
 
 mod model;
+mod validate;
 mod value;
 
 #[cfg(feature = "parquet")]
@@ -13,9 +14,10 @@ pub use model::{
     CanonicalField, CanonicalSchema, CanonicalSchemaDocument, DECIMAL128_MAX_PRECISION,
     ENVELOPE_COLUMNS, ENVELOPE_FIELDS, EnvelopeColumn, FieldDefinition, FieldKind, MAX_FIELDS,
     MAX_NAME_LEN, MAX_PRECISION, RESERVED_SCHEMA_IDS, SCHEMA_DOCUMENT_VERSION, SchemaError,
-    SchemaHeader, SchemaIssue, canonical_document_json, compare_scalars, envelope_context_fields,
+    SchemaHeader, SchemaIssue, canonical_document_json, envelope_context_fields,
     envelope_source_fields, fingerprint_document,
 };
+pub use validate::compare_scalars;
 pub use value::{DecimalParseError, Scalar, decimal_digits, parse_exact_decimal, rescale_exact};
 
 #[cfg(test)]

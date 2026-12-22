@@ -163,7 +163,12 @@ def _custom_merge_streams(
     expose the required envelope columns. Single-stream custom publications
     keep the constant-footer verification path.
     """
-    declared = [s for s in manifest.get("streams", []) if isinstance(s, Mapping)]
+    streams_declared = manifest.get("streams", [])
+    declared: list[Mapping[str, Any]] = []
+    if isinstance(streams_declared, list):
+        for entry_item in cast(list[object], streams_declared):
+            if isinstance(entry_item, Mapping):
+                declared.append(cast(Mapping[str, Any], entry_item))
     if len(declared) <= 1:
         return None
     required = {"instrument_id", "stream_id", "exchange", "symbol"}
@@ -179,8 +184,9 @@ def _custom_merge_streams(
             raise DiscoveryError(
                 "conflicting_metadata", "Custom merge stream declaration lacks instrument identity."
             )
+        instrument_table = cast(Mapping[str, Any], instrument)
         identity = _combine_identity(
-            _declared_identity(instrument),
+            _declared_identity(instrument_table),
             {
                 "stream_id": entry.get("stream_id"),
                 "instrument_namespace": manifest.get("instrument_namespace"),

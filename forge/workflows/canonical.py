@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from forge.canonical import merge as merge_service
 from forge.canonical import publications as publication_service
 from forge.canonical import service, workflow
 from forge.datasets.metadata import timestamp_ns
@@ -232,7 +233,7 @@ class Schemas:
         """Compile and pin a homogeneous merge over compatible publications."""
         async with self._session.scope():
             try:
-                return await workflow.prepare_merge_job(
+                return await merge_service.prepare_merge_job(
                     self._paths,
                     dataset_ids=dataset_ids,
                     job_id=job_id,
@@ -247,7 +248,7 @@ class Schemas:
         """Execute a prepared merge through the Rust Engine and register it."""
         async with self._session.scope():
             try:
-                return await workflow.execute_merge(self._paths, prepared)
+                return await merge_service.execute_merge(self._paths, prepared)
             except FinThesisError as error:
                 raise WorkflowError(str(error)) from error
 
@@ -263,7 +264,7 @@ class Schemas:
         """Merge compatible custom canonical datasets chronologically."""
         async with self._session.scope():
             try:
-                prepared = await workflow.prepare_merge_job(
+                prepared = await merge_service.prepare_merge_job(
                     self._paths,
                     dataset_ids=dataset_ids,
                     job_id=job_id,
@@ -271,7 +272,7 @@ class Schemas:
                     instrument_namespace=instrument_namespace,
                     dataset_name=dataset_name,
                 )
-                return await workflow.execute_merge(self._paths, prepared)
+                return await merge_service.execute_merge(self._paths, prepared)
             except FinThesisError as error:
                 raise WorkflowError(str(error)) from error
 
@@ -279,7 +280,7 @@ class Schemas:
         """Register a committed merge from retained Engine evidence."""
         async with self._session.scope():
             try:
-                return await workflow.recover_merge(self._paths, prepared)
+                return await merge_service.recover_merge(self._paths, prepared)
             except FinThesisError as error:
                 raise WorkflowError(str(error)) from error
 

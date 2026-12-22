@@ -331,7 +331,7 @@ async def test_failed_transaction_leaves_no_recording(
                 raise sqlite3.OperationalError("injected rollback")
         cursor = await connection.execute("SELECT COUNT(*) FROM canonical_recordings")
         assert (await cursor.fetchone()) == (0,)
-    _ = (original, failing, broken_commit, workflow_module)
+    _ = (original, failing, broken_commit, workflow_module, path)
 
 
 @pytest.mark.asyncio
