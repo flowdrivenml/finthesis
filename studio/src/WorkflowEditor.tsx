@@ -1439,7 +1439,11 @@ function Editor({
   const [draft, setDraft] = useState(drafts.get(key) ?? source);
   const [name, setName] = useState(recipe);
   const action = workflow.actions[0];
-  const [flag, setFlag] = useState(false);
+  // Each execution option has its own state; none is shared between behaviors.
+  const [verifyLocal, setVerifyLocal] = useState(false);
+  const [refresh, setRefresh] = useState(false);
+  const [allowPartial, setAllowPartial] = useState(false);
+  const [dryRun, setDryRun] = useState(false);
   const [stopAfterPrepare, setStopAfterPrepare] = useState(false);
   const [conversionFocus, setConversionFocus] = useState(0);
   const [rate, setRate] = useState("");
@@ -1563,6 +1567,21 @@ function Editor({
       if (!recipe) navigate("/workflows?family=" + family + "&recipe=" + name);
     },
   });
+  const hasDryRun =
+    ["normalize", "merge", "convert"].includes(family) &&
+    workflow.actions.includes("prepare");
+  const limitError =
+    family === "acquisition" &&
+    limit !== "" &&
+    !(Number.isInteger(Number(limit)) && +limit >= 1 && +limit <= 10000)
+      ? "Result limit must be a whole number from 1 to 10000, or empty."
+      : null;
+  const rateError =
+    family === "acquisition" &&
+    rate !== "" &&
+    !(Number.isFinite(Number(rate)) && +rate > 0)
+      ? "Requests per second must be above zero, or empty."
+      : null;
   const requestFor = (item: string): Request => {
     const request: Request = {
       family,
@@ -1574,18 +1593,18 @@ function Editor({
       request.stop_after_prepare = stopAfterPrepare;
     }
     if (family === "acquisition" && item === "plan") {
-      request.verify_local = flag;
-      request.limit = Number(limit);
+      request.verify_local = verifyLocal;
+      if (limit) request.limit = Number(limit);
     }
     if (family === "acquisition" && ["map", "download"].includes(item)) {
-      request.refresh = flag;
+      request.refresh = refresh;
       if (rate) request.rate = Number(rate);
     }
     if (family === "normalize" && item === "run") {
-      request.allow_partial = flag;
+      request.allow_partial = allowPartial;
     }
-    if (item === "prepare") {
-      request.dry_run = flag;
+    if (hasDryRun && item === "prepare") {
+      request.dry_run = dryRun;
     }
     return request;
   };
@@ -1849,42 +1868,79 @@ function Editor({
         <h2>Execute</h2>
         <div className="row">
           {family === "acquisition" && (
-            <label>
-              Result limit
-              <input
-                type="number"
-                min={1}
-                max={10000}
-                value={limit}
-                onChange={(event) => setLimit(event.target.value)}
-              />
-            </label>
+            <>
+              <label>
+                Result limit · Plan
+                <input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  placeholder="Default"
+                  aria-invalid={!!limitError}
+                  value={limit}
+                  onChange={(event) => setLimit(event.target.value)}
+                />
+              </label>
+              <label>
+                Requests per second · Map, Download
+                <input
+                  type="number"
+                  step="any"
+                  min={0}
+                  placeholder="Provider default"
+                  aria-invalid={!!rateError}
+                  value={rate}
+                  onChange={(event) => setRate(event.target.value)}
+                />
+              </label>
+              <label
+                className="row"
+                title="Check existing local files while planning"
+              >
+                <input
+                  type="checkbox"
+                  checked={verifyLocal}
+                  onChange={(event) => setVerifyLocal(event.target.checked)}
+                />
+                Verify local archives · Plan only
+              </label>
+              <label
+                className="row"
+                title="Ask the provider again instead of using cached discovery"
+              >
+                <input
+                  type="checkbox"
+                  checked={refresh}
+                  onChange={(event) => setRefresh(event.target.checked)}
+                />
+                Refresh provider metadata · Map, Download
+              </label>
+            </>
           )}
-          {family === "acquisition" && (
-            <label>
-              Requests per second
-              <input
-                type="number"
-                step="any"
-                placeholder="Provider default"
-                value={rate}
-                onChange={(event) => setRate(event.target.value)}
-              />
-            </label>
-          )}
-          {family !== "pipeline" && (
+          {family === "normalize" && (
             <label className="row">
               <input
                 type="checkbox"
-                checked={flag}
-                onChange={(event) => setFlag(event.target.checked)}
+                checked={allowPartial}
+                onChange={(event) => setAllowPartial(event.target.checked)}
               />
-              {family === "acquisition"
-                ? "Refresh provider metadata"
-                : "Allow partial registration"}
+              Allow partial registration · Run
+            </label>
+          )}
+          {hasDryRun && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={dryRun}
+                onChange={(event) => setDryRun(event.target.checked)}
+              />
+              Dry run · Prepare only
             </label>
           )}
         </div>
+        {(limitError || rateError) && (
+          <p role="alert">{limitError ?? rateError}</p>
+        )}
         {!!recipe && form.data && (
           <ExecutionPreview
             family={family}
@@ -1931,7 +1987,7 @@ function Editor({
           <ExecuteConsole
             actions={workflow.actions}
             requestFor={requestFor}
-            disabled={!canExecute}
+            disabled={!canExecute || !!limitError || !!rateError}
           />
         )}
       </section>

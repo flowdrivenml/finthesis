@@ -748,3 +748,23 @@ test("rapid Depth toggling stays consistent", async (t) => {
   await page.waitForTimeout(300);
   assert.equal(await depth.isChecked(), true);
 });
+
+test("each execution option submits only its own behavior", async (t) => {
+  const { page } = await setup(t);
+  const bodies: Record<string, unknown>[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/workflows/review"))
+      bodies.push(request.postDataJSON() as Record<string, unknown>);
+  });
+  await page.getByLabel("Refresh provider metadata").check();
+  await runAction(page, "Plan");
+  await page.waitForTimeout(500);
+  await page.getByLabel("Verify local archives").check();
+  await page.getByLabel("Refresh provider metadata").uncheck();
+  await runAction(page, "Map");
+  await page.waitForTimeout(500);
+  assert.equal(bodies[0].verify_local, false);
+  assert.equal(bodies[0].refresh, undefined);
+  assert.equal(bodies[1].refresh, false);
+  assert.equal(bodies[1].verify_local, undefined);
+});
