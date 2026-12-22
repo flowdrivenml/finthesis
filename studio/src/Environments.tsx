@@ -612,14 +612,59 @@ function Detail({
                     return (
                       <tr key={p.name}>
                         <td>
-                          {p.dependencies.length ? (
-                            <details>
-                              <summary>{p.name}</summary>
-                              <small>{p.dependencies.join(", ")}</small>
-                            </details>
-                          ) : (
-                            p.name
-                          )}
+                          <details>
+                            <summary>
+                              <strong>{p.name}</strong>{" "}
+                              <span className=\"muted\">({p.category})</span>
+                            </summary>
+                            <div className=\"stack\" style={{ padding: "8px 0", fontSize: "13px" }}>
+                              {p.summary && <p>{p.summary}</p>}
+                              <p className=\"muted\">{p.explanation}</p>
+                              {p.homepage && (
+                                <p>
+                                  <a href={p.homepage} target=\"_blank\" rel=\"noreferrer\">
+                                    Official documentation ↗
+                                  </a>
+                                </p>
+                              )}
+                              <p>
+                                <strong>Dependencies:</strong>{" "}
+                                {p.dependencies.length > 0 ? (
+                                  p.dependencies.map((dep, idx) => (
+                                    <span key={dep}>
+                                      <button
+                                        type=\"button\"
+                                        style={{ background: "none", border: "none", color: "var(--cyan)", cursor: "pointer", padding: 0, textDecoration: "underline" }}
+                                        onClick={() => filter(dep)}
+                                      >
+                                        {dep}
+                                      </button>
+                                      {idx < p.dependencies.length - 1 ? ", " : ""}
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className=\"muted\">None</span>
+                                )}
+                              </p>
+                              {p.dependents.length > 0 && (
+                                <p>
+                                  <strong>Required by:</strong>{" "}
+                                  {p.dependents.map((d, idx) => (
+                                    <span key={d}>
+                                      <button
+                                        type=\"button\"
+                                        style={{ background: "none", border: "none", color: "var(--cyan)", cursor: "pointer", padding: 0, textDecoration: "underline" }}
+                                        onClick={() => filter(d)}
+                                      >
+                                        {d}
+                                      </button>
+                                      {idx < p.dependents.length - 1 ? ", " : ""}
+                                    </span>
+                                  ))}
+                                </p>
+                              )}
+                            </div>
+                          </details>
                         </td>
                         <td className="mono">
                           {p.version}

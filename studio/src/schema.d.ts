@@ -3219,10 +3219,18 @@ export interface components {
             size?: number | null;
             /** Category */
             category?: string;
+            /** Summary */
+            summary?: string | null;
+            /** Homepage */
+            homepage?: string | null;
             /** Dependencies */
             dependencies: string[];
+            /** Dependents */
+            dependents: string[];
             /** Direct */
             direct: boolean;
+            /** Explanation */
+            explanation: string;
         };
         /** PackageChange */
         PackageChange: {

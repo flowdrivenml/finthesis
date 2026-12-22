@@ -59,8 +59,12 @@ class Package(BaseModel):
     version: str
     size: int | None = Field(default=None, description="Installed size in bytes")
     category: str = "Other"
-    dependencies: list[str]
+    summary: str | None = None
+    homepage: str | None = None
+    dependencies: list[str] = Field(default_factory=list[str])
+    dependents: list[str] = Field(default_factory=list[str])
     direct: bool
+    explanation: str = ""
 
 
 class EnvironmentDetails(BaseModel):
@@ -131,7 +135,7 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
             entries = distributions(path=[str(folder)])
         else:
             entries = distributions()
-        packages: list[Package] = []
+        raw_pkgs = []
         for dist in entries:
             path = getattr(dist, "_path", None)
             pkg_size: int | None = None
@@ -180,14 +184,51 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
                     if req.strip() and "extra ==" not in req
                 }
             )
+            summary = dist.metadata.get("Summary")
+            homepage = dist.metadata.get("Home-page") or dist.metadata.get("Project-URL")
+            raw_pkgs.append({
+                "name": dist.name,
+                "version": dist.version,
+                "size": pkg_size,
+                "category": _categorize(dist.name),
+                "summary": summary,
+                "homepage": homepage,
+                "dependencies": requirements,
+                "direct": normalize(dist.name) in direct,
+            })
+
+        dep_map: dict[str, set[str]] = {}
+        for p in raw_pkgs:
+            p_norm = normalize(p["name"])
+            for dep in p["dependencies"]:
+                dep_map.setdefault(dep, set()).add(p["name"])
+
+        packages: list[Package] = []
+        for p in raw_pkgs:
+            p_norm = normalize(p["name"])
+            dependents = sorted(dep_map.get(p_norm, set()))
+            is_direct = p["direct"]
+            if is_direct:
+                explanation = "Installed directly by you."
+            elif environment == STANDARD:
+                explanation = "Included in the protected research runtime."
+            elif dependents:
+                explanation = f"Required by {', '.join(dependents)}."
+            else:
+                explanation = "Installed as an indirect dependency."
+
             packages.append(
                 Package(
-                    name=dist.name,
-                    version=dist.version,
-                    size=pkg_size,
-                    category=_categorize(dist.name),
-                    dependencies=requirements,
-                    direct=normalize(dist.name) in direct,
+                    name=p["name"],
+                    version=p["version"],
+                    size=p["size"],
+                    category=p["category"],
+                    summary=p["summary"],
+                    homepage=p["homepage"],
+                    dependencies=p["dependencies"],
+                    dependents=dependents,
+                    direct=is_direct,
+                    explanation=explanation,
                 )
             )
         notes: list[str] = []
