@@ -367,3 +367,47 @@
 .op-warning-row td {
   background: color-mix(in srgb, var(--red) 8%, transparent);
 }
+
+.instruments-table th,
+.instruments-table td {
+  padding: 6px 10px;
+  font-size: 14px;
+  vertical-align: middle;
+}
+.instruments-table tbody tr:hover {
+  background: var(--accent);
+}
+.instruments-table tbody tr.selected {
+  background: var(--accent);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.instruments-table input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.instruments-table th:first-child,
+.instruments-table td:first-child,
+.instruments-table th:nth-child(6),
+.instruments-table td:nth-child(6),
+.instruments-table th:nth-child(7),
+.instruments-table td:nth-child(7) {
+  text-align: center;
+}
+.instruments-table .instrument-symbol {
+  font-weight: 650;
+}
+.cell-edit {
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.cell-edit:hover {
+  background: var(--raised);
+  color: var(--gold);
+}

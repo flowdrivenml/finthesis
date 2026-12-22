@@ -382,8 +382,10 @@ test("refresh restores the active operation monitor without resubmitting", async
 test("requests render as a structured table without raw field names", async (t) => {
   const { page } = await setup(t);
   await page.getByText("Instruments · 1").waitFor();
-  await page.getByLabel("Request 1 start").waitFor();
+  await page.getByRole("button", { name: "BTCUSDT", exact: true }).waitFor();
+  await page.getByText("Bybit").waitFor();
   assert.equal(await page.getByText("requests.1.exchange").count(), 0);
+  assert.equal(await page.locator(".instruments-table input[type=text]").count(), 0);
   assert.equal(await page.getByLabel("Trades for BTCUSDT").count(), 1);
   assert.equal(await page.getByLabel("Depth for BTCUSDT").count(), 1);
   assert.equal(

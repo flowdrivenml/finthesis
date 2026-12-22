@@ -18,6 +18,7 @@ import {
   Layers,
   GitMerge,
   ArrowLeftRight,
+  Trash2,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import {
@@ -305,6 +306,253 @@ type FormMutation = {
   }) => void;
 };
 
+type Capability = {
+  exchange: string;
+  instrument_type: string;
+  market_category: string;
+  data_type: string;
+  scope: string;
+};
+
+function PasteSymbolsPanel({
+  fields,
+  update,
+  busy,
+  onClose,
+}: {
+  fields: { key: string; value: string }[];
+  update: FormMutation;
+  busy: boolean;
+  onClose: () => void;
+}) {
+  const capabilities = useQuery({
+    queryKey: ["composer-capabilities"],
+    queryFn: ({ signal }) =>
+      api<Capability[]>("/composer/capabilities", signal),
+    staleTime: Infinity,
+  });
+  const [text, setText] = useState("");
+  const [exchange, setExchange] = useState("");
+  const [category, setCategory] = useState("");
+  const [kind, setKind] = useState("");
+  const [results, setResults] = useState<
+    {
+      identity: string;
+      exchange: string;
+      market_category: string;
+      instrument_type: string;
+      symbol: string;
+      trades: boolean;
+      depth: boolean;
+      status: string;
+    }[]
+  >([]);
+  const [unknown, setUnknown] = useState<string[]>([]);
+  const [resolving, setResolving] = useState(false);
+  const existing = new Set(
+    fields
+      .filter((f) => /^requests\.\d+\.scope\.identifier$/.test(f.key))
+      .map((f) => f.value.toUpperCase()),
+  );
+  const resolve = async () => {
+    const symbols = [...new Set(text.split(/[\s,]+/).filter(Boolean))];
+    setResolving(true);
+    const found: typeof results = [];
+    const missing: string[] = [];
+    for (const symbol of symbols) {
+      let rows: {
+        exchange: string;
+        instrument_type: string;
+        market_category: string;
+        symbol: string;
+      }[] = [];
+      try {
+        rows = (
+          await api<{ rows: typeof rows }>(
+            "/inventory/markets?search=" +
+              encodeURIComponent(symbol) +
+              "&offset=0",
+          )
+        ).rows;
+      } catch {
+        rows = [];
+      }
+      const matches = rows.filter(
+        (row) =>
+          row.symbol.toUpperCase() === symbol.toUpperCase() &&
+          (!exchange || row.exchange === exchange) &&
+          (!category || row.market_category === category) &&
+          (!kind || row.instrument_type === kind),
+      );
+      if (!matches.length) missing.push(symbol);
+      for (const row of matches) {
+        const identity = [
+          row.exchange,
+          row.market_category,
+          row.instrument_type,
+          row.symbol,
+        ].join("|");
+        if (!found.some((r) => r.identity === identity))
+          found.push({
+            identity,
+            ...row,
+            trades: true,
+            depth: false,
+            status: existing.has(row.symbol.toUpperCase())
+              ? "Already included"
+              : "Matched",
+          });
+      }
+    }
+    setResults(found);
+    setUnknown(missing);
+    setResolving(false);
+  };
+  const addSelected = () => {
+    const appends = results.flatMap((r) => [
+      ...(r.trades
+        ? [
+            {
+              exchange: r.exchange,
+              market_category: r.market_category,
+              instrument_type: r.instrument_type,
+              identifier: r.symbol,
+              data_type: "trades" as const,
+            },
+          ]
+        : []),
+      ...(r.depth
+        ? [
+            {
+              exchange: r.exchange,
+              market_category: r.market_category,
+              instrument_type: r.instrument_type,
+              identifier: r.symbol,
+              data_type: "order_book_l2" as const,
+            },
+          ]
+        : []),
+    ]);
+    if (appends.length) update.mutate({ append: appends });
+    onClose();
+  };
+  const distinct = (key: "exchange" | "market_category" | "instrument_type") =>
+    [...new Set((capabilities.data ?? []).map((c) => c[key]))].sort();
+  return (
+    <div className="panel pad stack">
+      <div className="between">
+        <h3>Paste symbols</h3>
+        <button onClick={onClose}>Cancel</button>
+      </div>
+      <label>
+        Symbols (comma, space, or newline separated)
+        <textarea
+          aria-label="Paste symbols"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={3}
+        />
+      </label>
+      <div className="row">
+        <label>
+          Exchange
+          <select
+            value={exchange}
+            onChange={(e) => setExchange(e.target.value)}
+          >
+            <option value="">Any</option>
+            {distinct("exchange").map((v) => (
+              <option key={v} value={v}>
+                {humanizeEnum(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Market category
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="">Any</option>
+            {distinct("market_category").map((v) => (
+              <option key={v} value={v}>
+                {humanizeEnum(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Instrument type
+          <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">Any</option>
+            {distinct("instrument_type").map((v) => (
+              <option key={v} value={v}>
+                {humanizeEnum(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button disabled={!text.trim() || resolving || busy} onClick={resolve}>
+          Resolve symbols
+        </button>
+      </div>
+      {results.map((r) => (
+        <div className="row" key={r.identity}>
+          <strong>{r.symbol}</strong>
+          <span className="muted">
+            {humanizeEnum(r.exchange)} · {humanizeEnum(r.market_category)} ·{" "}
+            {humanizeEnum(r.instrument_type)}
+          </span>
+          <span className="muted">{r.status}</span>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={r.trades}
+              onChange={(e) =>
+                setResults((rs) =>
+                  rs.map((x) =>
+                    x.identity === r.identity
+                      ? { ...x, trades: e.target.checked }
+                      : x,
+                  ),
+                )
+              }
+            />{" "}
+            Trades
+          </label>
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={r.depth}
+              onChange={(e) =>
+                setResults((rs) =>
+                  rs.map((x) =>
+                    x.identity === r.identity
+                      ? { ...x, depth: e.target.checked }
+                      : x,
+                  ),
+                )
+              }
+            />{" "}
+            Depth
+          </label>
+        </div>
+      ))}
+      {unknown.length > 0 && (
+        <p className="muted">Unknown: {unknown.join(", ")}</p>
+      )}
+      {results.length > 0 && (
+        <div>
+          <button className="primary" disabled={busy} onClick={addSelected}>
+            Add selected
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RequestTable({
   fields,
   busy,
@@ -321,6 +569,20 @@ function RequestTable({
   onUndo: () => void;
 }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [search, setSearch] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [editing, setEditing] = useState<{
+    groupId: string;
+    field: string;
+  } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const anchorRef = useRef<string | null>(null);
+  const capabilities = useQuery({
+    queryKey: ["composer-capabilities"],
+    queryFn: ({ signal }) =>
+      api<Capability[]>("/composer/capabilities", signal),
+    staleTime: Infinity,
+  });
   const byIndex = new Map<number, Record<string, string>>();
   for (const field of fields) {
     const match = /^requests\.(\d+)\.(.+)$/.exec(field.key);
@@ -329,8 +591,6 @@ function RequestTable({
     row[match[2]] = field.value;
     byIndex.set(Number(match[1]), row);
   }
-  // Group requests by instrument identity when every other parameter
-  // matches; differing requests stay separate rows.
   type Group = {
     id: string;
     identity: Record<string, string>;
@@ -366,6 +626,20 @@ function RequestTable({
       });
     }
   }
+  const visible = search
+    ? groups.filter((g) =>
+        [
+          g.identity.identifier,
+          g.identity.exchange,
+          g.identity.market_category,
+          g.identity.instrument_type,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+      )
+    : groups;
+  const requestCount = groups.reduce((n, g) => n + g.indices.length, 0);
   const removeIndices = (indices: number[]) => {
     update.mutate({ remove: indices });
     setSelected(new Set());
@@ -390,65 +664,245 @@ function RequestTable({
       removeIndices([current]);
     }
   };
-  const cell = (index: number, name: string) => (
-    <input
-      type="text"
-      aria-label={`Request ${index} ${name}`}
-      defaultValue={byIndex.get(index)?.[name] ?? ""}
-      disabled={busy}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.currentTarget.blur();
-      }}
-      onBlur={(event) => {
-        if (event.target.value !== (byIndex.get(index)?.[name] ?? ""))
-          update.mutate({
-            changes: { [`requests.${index}.${name}`]: event.target.value },
-          });
-      }}
-    />
-  );
+  const enableForSelected = (types: ("trades" | "order_book_l2")[]) => {
+    const appends = groups
+      .filter((g) => selected.has(g.id))
+      .flatMap((g) =>
+        types
+          .filter(
+            (type) => (type === "trades" ? g.trades : g.depth) === undefined,
+          )
+          .map((type) => ({
+            exchange: g.identity.exchange,
+            market_category: g.identity.market_category,
+            instrument_type: g.identity.instrument_type,
+            identifier: g.identity.identifier,
+            data_type: type,
+          })),
+      );
+    if (appends.length) update.mutate({ append: appends });
+  };
+  const supported = (
+    exchange: string,
+    category: string,
+    kind: string,
+    dataType: string,
+  ) =>
+    (capabilities.data ?? []).some(
+      (c) =>
+        c.exchange === exchange &&
+        c.market_category === category &&
+        c.instrument_type === kind &&
+        c.data_type === dataType,
+    );
+  const commitEdit = (group: Group, field: string, value: string) => {
+    const current =
+      group.identity[field === "scope.identifier" ? "identifier" : field] ?? "";
+    if (value === current || !value.trim()) {
+      setEditing(null);
+      setEditError(null);
+      return;
+    }
+    if (field !== "scope.identifier") {
+      const next = { ...group.identity, [field]: value };
+      const types = group.indices
+        .map((i) => byIndex.get(i)?.data_type)
+        .filter(Boolean) as string[];
+      if (
+        capabilities.data &&
+        !types.some((t) =>
+          supported(
+            next.exchange,
+            next.market_category,
+            next.instrument_type,
+            t,
+          ),
+        )
+      ) {
+        setEditError("That combination is not supported for this data type.");
+        return;
+      }
+    }
+    const changes: Record<string, string> = {};
+    for (const index of group.indices)
+      changes[`requests.${index}.${field}`] = value;
+    setEditing(null);
+    setEditError(null);
+    update.mutate({ changes });
+  };
+  const editableCell = (group: Group, field: string, display: string) => {
+    if (editing?.groupId === group.id && editing.field === field) {
+      const current =
+        group.identity[field === "scope.identifier" ? "identifier" : field] ??
+        "";
+      if (field === "scope.identifier") {
+        return (
+          <input
+            autoFocus
+            defaultValue={current}
+            aria-label={"Edit instrument " + current}
+            list="instrument-symbols"
+            onKeyDown={(e) => {
+              if (e.key === "Enter")
+                commitEdit(group, field, e.currentTarget.value);
+              if (e.key === "Escape") setEditing(null);
+            }}
+            onBlur={(e) => commitEdit(group, field, e.target.value)}
+          />
+        );
+      }
+      const options = [
+        ...new Set(
+          (capabilities.data ?? []).map(
+            (c) =>
+              c[field as "exchange" | "market_category" | "instrument_type"],
+          ),
+        ),
+      ].sort();
+      return (
+        <select
+          autoFocus
+          defaultValue={current}
+          aria-label={"Edit " + field + " for " + group.identity.identifier}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setEditing(null);
+          }}
+          onChange={(e) => commitEdit(group, field, e.target.value)}
+        >
+          {options.map((v) => (
+            <option key={v} value={v}>
+              {humanizeEnum(v)}
+            </option>
+          ))}
+        </select>
+      );
+    }
+    return (
+      <button
+        className="cell-edit"
+        disabled={busy}
+        onClick={() => {
+          setEditing({ groupId: group.id, field });
+          setEditError(null);
+        }}
+      >
+        {display}
+      </button>
+    );
+  };
+  const toggleRow = (
+    group: Group,
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const checked = event.target.checked;
+    setSelected((current) => {
+      const next = new Set(current);
+      if ((event.nativeEvent as MouseEvent).shiftKey && anchorRef.current) {
+        const ids = visible.map((g) => g.id);
+        const from = ids.indexOf(anchorRef.current);
+        const to = ids.indexOf(group.id);
+        if (from >= 0 && to >= 0) {
+          for (const id of ids.slice(
+            Math.min(from, to),
+            Math.max(from, to) + 1,
+          )) {
+            if (checked) next.add(id);
+            else next.delete(id);
+          }
+        }
+      } else if (checked) next.add(group.id);
+      else next.delete(group.id);
+      return next;
+    });
+    anchorRef.current = group.id;
+  };
   return (
     <section className="stack" id="instruments">
       <div className="between">
-        <h3>Instruments · {groups.length}</h3>
+        <h3>
+          Instruments · {groups.length}{" "}
+          <span className="muted">({requestCount} requests)</span>
+        </h3>
         <div className="row">
           {undoText && <button onClick={onUndo}>Undo removal</button>}
-          {selected.size > 0 && (
-            <button
-              className="danger"
-              disabled={busy}
-              onClick={() =>
-                removeIndices(
-                  groups
-                    .filter((g) => selected.has(g.id))
-                    .flatMap((g) => g.indices),
-                )
-              }
-            >
-              Remove {selected.size} selected
-            </button>
-          )}
+          <button onClick={() => setPasteOpen((v) => !v)}>Paste symbols</button>
           <button className="primary" onClick={onAdd}>
             Add instruments
           </button>
         </div>
       </div>
+      {groups.length > 10 && (
+        <label className="row">
+          Search instruments
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+      )}
+      {pasteOpen && (
+        <PasteSymbolsPanel
+          fields={fields}
+          update={update}
+          busy={busy}
+          onClose={() => setPasteOpen(false)}
+        />
+      )}
+      {selected.size > 0 && (
+        <div className="row" aria-label="Selected instrument actions">
+          <span className="muted">{selected.size} selected</span>
+          <button disabled={busy} onClick={() => enableForSelected(["trades"])}>
+            Enable Trades
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => enableForSelected(["order_book_l2"])}
+          >
+            Enable Depth
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => enableForSelected(["trades", "order_book_l2"])}
+          >
+            Enable Both
+          </button>
+          <button
+            className="danger"
+            disabled={busy}
+            onClick={() =>
+              removeIndices(
+                groups
+                  .filter((g) => selected.has(g.id))
+                  .flatMap((g) => g.indices),
+              )
+            }
+          >
+            Remove selected
+          </button>
+          <button onClick={() => setSelected(new Set())}>
+            Clear selection
+          </button>
+        </div>
+      )}
       {!groups.length ? (
         <div className="panel pad stack">
           <p>No instruments selected.</p>
-          <p className="muted">
-            Add instruments from the catalogue or paste symbols to build this
-            recipe. Nothing is saved until you save the recipe.
-          </p>
-          <div>
+          <div className="row">
             <button className="primary" onClick={onAdd}>
               Add instruments
             </button>
+            <button onClick={() => setPasteOpen(true)}>Paste symbols</button>
           </div>
         </div>
       ) : (
         <div className="panel table-wrap">
-          <table>
+          <datalist id="instrument-symbols">
+            {[...new Set(groups.map((g) => g.identity.identifier))].map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+          <table className="instruments-table">
             <thead>
               <tr>
                 <th>
@@ -456,13 +910,13 @@ function RequestTable({
                     type="checkbox"
                     aria-label="Select all instruments"
                     checked={
-                      groups.length > 0 &&
-                      groups.every((g) => selected.has(g.id))
+                      visible.length > 0 &&
+                      visible.every((g) => selected.has(g.id))
                     }
                     onChange={(event) =>
                       setSelected(
                         event.target.checked
-                          ? new Set(groups.map((g) => g.id))
+                          ? new Set(visible.map((g) => g.id))
                           : new Set(),
                       )
                     }
@@ -474,39 +928,57 @@ function RequestTable({
                 <th>Instrument type</th>
                 <th>Trades</th>
                 <th>Depth</th>
-                <th>Start</th>
-                <th>End</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {groups.map((group) => (
-                <tr key={group.id}>
+              {visible.map((group) => (
+                <tr
+                  key={group.id}
+                  className={selected.has(group.id) ? "selected" : undefined}
+                >
                   <td>
                     <input
                       type="checkbox"
                       aria-label={"Select " + group.identity.identifier}
                       checked={selected.has(group.id)}
-                      onChange={(event) =>
-                        setSelected((current) => {
-                          const next = new Set(current);
-                          if (event.target.checked) next.add(group.id);
-                          else next.delete(group.id);
-                          return next;
-                        })
-                      }
+                      onChange={(event) => toggleRow(group, event)}
                     />
                   </td>
-                  <td>{cell(group.indices[0], "scope.identifier")}</td>
-                  <td>{cell(group.indices[0], "exchange")}</td>
-                  <td>{cell(group.indices[0], "market_category")}</td>
-                  <td>{cell(group.indices[0], "instrument_type")}</td>
+                  <td className="instrument-symbol">
+                    {editableCell(
+                      group,
+                      "scope.identifier",
+                      group.identity.identifier,
+                    )}
+                  </td>
+                  <td>
+                    {editableCell(
+                      group,
+                      "exchange",
+                      humanizeEnum(group.identity.exchange),
+                    )}
+                  </td>
+                  <td>
+                    {editableCell(
+                      group,
+                      "market_category",
+                      humanizeEnum(group.identity.market_category),
+                    )}
+                  </td>
+                  <td>
+                    {editableCell(
+                      group,
+                      "instrument_type",
+                      humanizeEnum(group.identity.instrument_type),
+                    )}
+                  </td>
                   <td>
                     <input
                       type="checkbox"
                       aria-label={"Trades for " + group.identity.identifier}
                       checked={group.trades !== undefined}
-                      disabled={busy || group.depth === undefined}
+                      disabled={busy}
                       onChange={(event) =>
                         toggleType(group, "trades", event.target.checked)
                       }
@@ -517,28 +989,27 @@ function RequestTable({
                       type="checkbox"
                       aria-label={"Depth for " + group.identity.identifier}
                       checked={group.depth !== undefined}
-                      disabled={busy || group.trades === undefined}
+                      disabled={busy}
                       onChange={(event) =>
                         toggleType(group, "order_book_l2", event.target.checked)
                       }
                     />
                   </td>
-                  <td>{cell(group.indices[0], "start")}</td>
-                  <td>{cell(group.indices[0], "end")}</td>
                   <td>
                     <button
-                      className="danger"
+                      className="icon danger"
                       disabled={busy}
                       aria-label={"Remove " + group.identity.identifier}
                       onClick={() => removeIndices(group.indices)}
                     >
-                      Remove
+                      <Trash2 />
                     </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          {editError && <p role="alert">{editError}</p>}
         </div>
       )}
     </section>
@@ -729,18 +1200,32 @@ function Editor({
     retry: false,
     gcTime: 0,
   });
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const updateChain = useRef<Promise<void>>(Promise.resolve());
   const update = useMutation({
     mutationFn: (body: {
       changes?: Record<string, string>;
       append?: AppendRequest | AppendRequest[];
       remove?: number[];
-    }) =>
-      post<Form>("/workflows/form", {
-        text: draft.text,
-        changes: body.changes ?? {},
-        ...(body.append ? { append: body.append } : {}),
-        ...(body.remove ? { remove: body.remove } : {}),
-      }),
+    }) => {
+      const run = updateChain.current.then(() =>
+        post<Form>("/workflows/form", {
+          text: draftRef.current.text,
+          changes: body.changes ?? {},
+          ...(body.append ? { append: body.append } : {}),
+          ...(body.remove ? { remove: body.remove } : {}),
+        }),
+      );
+      updateChain.current = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run.then((next) => {
+        draftRef.current = { ...draftRef.current, text: next.text };
+        return next;
+      });
+    },
     onSuccess: (next) => {
       query.setQueryData(["recipe-form", key, next.text], next);
       change(next.text);
