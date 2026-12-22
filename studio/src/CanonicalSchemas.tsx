@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { InstrumentSelect, type Instrument } from "./InstrumentSelect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -355,18 +356,19 @@ function SchemaEditor({
   const [version, setVersion] = useState(String(entry?.version ?? 1));
   const [description, setDescription] = useState(entry?.description ?? "");
   const [rows, setRows] = useState<FieldRow[]>([emptyRow()]);
-  const [diagnostics, setDiagnostics] = useState<Validation | null>(null);
   useEffect(() => {
     setText(entry?.definition ?? "");
     setId(entry?.id ?? "");
     setVersion(String(entry?.version ?? 1));
     setDescription(entry?.description ?? "");
-    setDiagnostics(null);
   }, [entry]);
   const validate = useMutation({
-    mutationFn: () => post<Validation>("/schemas/validate", { text }),
-    onSuccess: (result) => setDiagnostics(result),
+    mutationFn: (submitted: string) =>
+      post<Validation>("/schemas/validate", { text: submitted }),
   });
+  // Evidence counts only for the exact text it validated.
+  const diagnostics =
+    validate.variables === text ? (validate.data ?? null) : null;
   const register = useMutation({
     mutationFn: () =>
       post<{ reference: string; publication: string; fingerprint: string }>(
@@ -377,7 +379,6 @@ function SchemaEditor({
   });
   function compose() {
     setText(composeSchema(id, Number(version) || 1, description, rows));
-    setDiagnostics(null);
   }
   if (!entry) {
     return (
@@ -508,14 +509,13 @@ function SchemaEditor({
             value={text}
             onChange={(event) => {
               setText(event.target.value);
-              setDiagnostics(null);
             }}
           />
         )}
         <div className="row">
           <button
             disabled={validate.isPending || !text}
-            onClick={() => validate.mutate()}
+            onClick={() => validate.mutate(text)}
           >
             <ShieldCheck />
             Validate in Rust
@@ -588,7 +588,6 @@ function SchemaEditor({
                   rowsFromSummary(summary),
                 );
                 setText(next);
-                setDiagnostics(null);
               }}
             >
               <CopyPlus />
@@ -603,7 +602,6 @@ function SchemaEditor({
                   rowsFromSummary(summary),
                 );
                 setText(next);
-                setDiagnostics(null);
               }}
             >
               Duplicate definition
@@ -635,13 +633,12 @@ function SchemaEditor({
             value={text}
             onChange={(event) => {
               setText(event.target.value);
-              setDiagnostics(null);
             }}
           />
           <div className="row">
             <button
               disabled={validate.isPending || !text}
-              onClick={() => validate.mutate()}
+              onClick={() => validate.mutate(text)}
             >
               <ShieldCheck />
               Validate in Rust
@@ -710,17 +707,16 @@ function ProfileSection({
   const [market, setMarket] = useState("linear");
   const [format, setFormat] = useState("csv");
   const [container, setContainer] = useState("plain");
-  const [diagnostics, setDiagnostics] = useState<Record<
-    string,
-    unknown
-  > | null>(null);
   const profiles = inventory.data?.profiles ?? [];
   const current = profiles.find((profile) => profile.id === selected);
   const validate = useMutation({
-    mutationFn: () =>
-      post<Record<string, unknown>>("/canonical/profiles/validate", { text }),
-    onSuccess: (result) => setDiagnostics(result),
+    mutationFn: (submitted: string) =>
+      post<Record<string, unknown>>("/canonical/profiles/validate", {
+        text: submitted,
+      }),
   });
+  const diagnostics =
+    validate.variables === text ? (validate.data ?? null) : null;
   const register = useMutation({
     mutationFn: () =>
       post<{ publication: string; id: string; fingerprint: string }>(
@@ -856,13 +852,12 @@ function ProfileSection({
         value={text}
         onChange={(event) => {
           setText(event.target.value);
-          setDiagnostics(null);
         }}
       />
       <div className="row">
         <button
           disabled={!text || validate.isPending}
-          onClick={() => validate.mutate()}
+          onClick={() => validate.mutate(text)}
         >
           <ShieldCheck />
           Validate profile
@@ -899,37 +894,34 @@ function RecordingSection({ onRegistered }: { onRegistered: () => void }) {
       api<{ recordings: Recording[] }>("/canonical/recordings", signal),
   });
   const [path, setPath] = useState("");
-  const [instrument, setInstrument] = useState("1");
+  const [instrument, setInstrument] = useState<Instrument | null>(null);
   const [format, setFormat] = useState("csv");
   const [container, setContainer] = useState("plain");
   const [member, setMember] = useState("");
   const [header, setHeader] = useState(true);
   const [delimiter, setDelimiter] = useState(",");
-  const [evidence, setEvidence] = useState<Record<string, unknown> | null>(
-    null,
-  );
+  const interpretation = {
+    path,
+    format,
+    container,
+    member: member || null,
+    header: format === "csv" ? header : null,
+    delimiter: format === "csv" && delimiter ? delimiter : null,
+  };
+  const signature = JSON.stringify(interpretation);
   const inspect = useMutation({
-    mutationFn: () =>
-      post<Record<string, unknown>>("/canonical/recordings/inspect", {
-        path,
-        format,
-        container,
-        member: member || null,
-        header: format === "csv" ? header : null,
-        delimiter: format === "csv" && delimiter ? delimiter : null,
-      }),
-    onSuccess: (result) => setEvidence(result),
+    mutationFn: (submitted: string) =>
+      post<Record<string, unknown>>(
+        "/canonical/recordings/inspect",
+        JSON.parse(submitted) as typeof interpretation,
+      ),
   });
+  const evidence = inspect.variables === signature ? inspect.data : undefined;
   const register = useMutation({
     mutationFn: () =>
       post<{ recording: Recording }>("/canonical/recordings", {
-        path,
-        instrument_id: Number(instrument),
-        format,
-        container,
-        member: member || null,
-        header: format === "csv" ? header : null,
-        delimiter: format === "csv" && delimiter ? delimiter : null,
+        ...interpretation,
+        instrument_id: instrument!.id,
       }),
     onSuccess: async () => {
       await query.invalidateQueries({ queryKey: ["canonical-recordings"] });
@@ -986,13 +978,6 @@ function RecordingSection({ onRegistered }: { onRegistered: () => void }) {
           value={path}
           onChange={(event) => setPath(event.target.value)}
         />
-        <input
-          aria-label="Catalogue instrument ID"
-          type="number"
-          min={1}
-          value={instrument}
-          onChange={(event) => setInstrument(event.target.value)}
-        />
         <select
           value={format}
           onChange={(event) => setFormat(event.target.value)}
@@ -1034,16 +1019,17 @@ function RecordingSection({ onRegistered }: { onRegistered: () => void }) {
           onChange={(event) => setMember(event.target.value)}
         />
       </div>
+      <InstrumentSelect value={instrument} onChange={setInstrument} />
       <div className="row">
         <button
           disabled={!path || inspect.isPending}
-          onClick={() => inspect.mutate()}
+          onClick={() => inspect.mutate(signature)}
         >
           Inspect recording
         </button>
         <button
           className="primary"
-          disabled={!path || register.isPending}
+          disabled={!path || !instrument || register.isPending}
           onClick={() => register.mutate()}
         >
           Register recording
@@ -1290,9 +1276,19 @@ export default function CanonicalSchemas({
   const [profileId, setProfile] = useState("");
   const [recordingId, setRecording] = useState("");
   const [datasetName, setDatasetName] = useState("");
-  const [prepared, setPrepared] = useState<Record<string, unknown> | null>(
-    null,
-  );
+  const [summary, setSummary] = useState<{
+    inputs: string;
+    value: Record<string, unknown>;
+  } | null>(null);
+  const inputs = JSON.stringify([
+    context.registry,
+    profileId,
+    profiles.data?.profiles.find((p) => p.id === profileId)?.definition,
+    recordingId,
+    datasetName,
+  ]);
+  const prepared = summary?.inputs === inputs ? summary.value : null;
+  const submitted = useRef(inputs);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [operationId, setOperationId] = useState<string | null>(null);
   const [resultError, setResultError] = useState<Error | null>(null);
@@ -1309,7 +1305,8 @@ export default function CanonicalSchemas({
       const raw = await api<OperationResult>(
         "/canonical/operations/" + encodeURIComponent(operationId),
       );
-      if (raw.result?.prepared) setPrepared(raw.result.prepared);
+      if (raw.result?.prepared)
+        setSummary({ inputs: submitted.current, value: raw.result.prepared });
       if (raw.result?.receipt) setReceipt(raw.result.receipt);
       bump((value) => value + 1);
       void query.invalidateQueries({ queryKey: ["canonical-datasets"] });
@@ -1318,8 +1315,9 @@ export default function CanonicalSchemas({
     }
   }
   const prepare = useMutation({
-    mutationFn: () =>
-      post<{ prepared: Record<string, unknown>; receipt?: Receipt }>(
+    mutationFn: async (requested: string) => ({
+      requested,
+      ...(await post<{ prepared: Record<string, unknown>; receipt?: Receipt }>(
         "/canonical/normalize",
         {
           registry: context.registry,
@@ -1328,9 +1326,10 @@ export default function CanonicalSchemas({
           dataset_name: datasetName || null,
           execute: false,
         },
-      ),
+      )),
+    }),
     onSuccess: (result) => {
-      setPrepared(result.prepared);
+      setSummary({ inputs: result.requested, value: result.prepared });
       setReceipt(null);
       setResultError(null);
     },
@@ -1355,7 +1354,8 @@ export default function CanonicalSchemas({
       if (result.operation?.id) {
         setOperationId(result.operation.id);
       } else if (result.receipt) {
-        setPrepared(result.prepared ?? null);
+        if (result.prepared)
+          setSummary({ inputs: submitted.current, value: result.prepared });
         setReceipt(result.receipt);
         bump((value) => value + 1);
         void query.invalidateQueries({ queryKey: ["canonical-datasets"] });
@@ -1484,7 +1484,7 @@ export default function CanonicalSchemas({
         <div className="row">
           <button
             disabled={!profileId || !recordingId || prepare.isPending}
-            onClick={() => prepare.mutate()}
+            onClick={() => prepare.mutate(inputs)}
           >
             Prepare
           </button>
@@ -1496,7 +1496,10 @@ export default function CanonicalSchemas({
               execute.isPending ||
               Boolean(operationId)
             }
-            onClick={() => execute.mutate()}
+            onClick={() => {
+              submitted.current = inputs;
+              execute.mutate();
+            }}
           >
             <Play />
             Normalize and publish
