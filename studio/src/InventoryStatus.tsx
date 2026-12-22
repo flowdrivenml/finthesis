@@ -376,7 +376,7 @@ export function MarketSetup({ status, navigate }: Props) {
               <tr>
                 <th>Provider</th>
                 <th>Market</th>
-                <th>Catalogue</th>
+                <th>Instruments</th>
                 <th>Records</th>
                 <th>Last sync</th>
                 <th>Observations</th>

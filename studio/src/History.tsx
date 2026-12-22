@@ -386,15 +386,22 @@ export default function History({
   return (
     <div className="stack">
       <div className="between">
-        <h1>{page === "studies" ? "Studies" : "Results"}</h1>
-        <button
-          onClick={() =>
-            navigate(active ? "/notebooks/" + active.id : "/projects")
-          }
-        >
-          <BookOpen />
-          {active ? "Open notebooks" : "Manage projects"}
-        </button>
+        <div>
+          <div className="eyebrow">Experiments · Retained provenance</div>
+          <h1>{page === "studies" ? "Studies" : "Results"}</h1>
+        </div>
+        <div className="row">
+          <button onClick={() => navigate("/mlflow")}>MLflow</button>
+          <button onClick={() => navigate("/optuna")}>Optuna</button>
+          <button
+            onClick={() =>
+              navigate(active ? "/notebooks/" + active.id : "/projects")
+            }
+          >
+            <BookOpen />
+            {active ? "Open notebooks" : "Manage projects"}
+          </button>
+        </div>
       </div>
       {active ? (
         <>
