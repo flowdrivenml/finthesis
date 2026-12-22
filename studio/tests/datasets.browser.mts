@@ -334,6 +334,86 @@ test("pagination moves between pages and applying filters returns to page one", 
   assert.equal(await pageLabel.innerText(), "Page 1");
 });
 
+async function scrollInventory(page: Page, y: number) {
+  await page.locator(".inventory button").first().waitFor();
+  await page.evaluate((target) => {
+    const el = document.querySelector(".inventory")!;
+    el.scrollTop = target;
+  }, y);
+  await page.waitForFunction(
+    (target) => document.querySelector(".inventory")?.scrollTop === target,
+    y,
+  );
+}
+
+async function inventoryScrollTop(page: Page) {
+  return page.evaluate(() => document.querySelector(".inventory")?.scrollTop);
+}
+
+test("pagination starts at the top of the new page", async (t) => {
+  const { page, requests } = await setup(t);
+  await scrollInventory(page, 200);
+  await page.getByLabel("Next page").click();
+  await waitForRequests(requests, 2);
+  assert.equal(await inventoryScrollTop(page), 0);
+  await scrollInventory(page, 200);
+  await page.getByLabel("Previous page").click();
+  await waitForRequests(requests, 3);
+  assert.equal(await inventoryScrollTop(page), 0);
+});
+
+test("applying and clearing filters reset inventory scroll", async (t) => {
+  const { page, requests } = await setup(t);
+  await scrollInventory(page, 200);
+  await openFilters(page);
+  await searchInput(page).fill("AAPL");
+  await apply(page);
+  await waitForRequests(requests, 2);
+  assert.equal(await inventoryScrollTop(page), 0);
+  await scrollInventory(page, 200);
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await waitForRequests(requests, 3);
+  assert.equal(await inventoryScrollTop(page), 0);
+});
+
+test("invalid submission and selection preserve inventory scroll", async (t) => {
+  const { page, requests } = await setup(t);
+  await openFilters(page);
+  await searchInput(page).fill("A");
+  await apply(page);
+  await waitForRequests(requests, 2);
+  await scrollInventory(page, 200);
+  await field(page, "start").fill("2026-11-03 00:00:00Z");
+  await field(page, "end").fill("2026-11-02 00:00:00Z");
+  await apply(page);
+  await page.getByRole("alert").waitFor();
+  assert.equal(await inventoryScrollTop(page), 200);
+  // Click a row already in view so the click itself does not scroll.
+  await page.locator(".inventory button").nth(3).click();
+  await page.getByRole("heading", { name: "AMZN" }).waitFor();
+  assert.equal(await inventoryScrollTop(page), 200);
+});
+
+test("background refresh preserves inventory scroll", async (t) => {
+  const { page, requests } = await setup(t);
+  await scrollInventory(page, 200);
+  const before = requests.length;
+  await page.getByRole("button", { name: "Refresh datasets" }).click();
+  await waitForRequests(requests, before + 1);
+  assert.equal(await inventoryScrollTop(page), 200);
+});
+
+test("returning to an unchanged inventory restores its saved scroll", async (t) => {
+  const { page } = await setup(t);
+  await scrollInventory(page, 200);
+  await page.getByRole("button", { name: "Raw", exact: true }).click();
+  await page.getByRole("heading", { name: "Datasets" }).waitFor();
+  await page.getByRole("button", { name: "Merged", exact: true }).click();
+  await page.waitForFunction(
+    () => document.querySelector(".inventory")?.scrollTop === 200,
+  );
+});
+
 test("selecting a row marks it pressed and opens its detail", async (t) => {
   const { page } = await setup(t);
   const row = page.locator(".inventory button").first();

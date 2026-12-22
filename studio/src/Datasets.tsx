@@ -323,16 +323,29 @@ function Inventory({ workspace }: { workspace: Workspace }) {
         describe,
       ),
   });
+  // Restore the saved position only once per mount/scope, when the first
+  // page of results arrives. Later data changes (pagination, filters,
+  // background refreshes) must not re-apply a stale saved offset.
+  const restored = useRef(false);
   useEffect(() => {
+    restored.current = false;
+  }, [scope]);
+  useEffect(() => {
+    if (restored.current || !list.data) return;
+    restored.current = true;
     if (scroll.current)
-      scroll.current.scrollTop = Number(
-        sessionStorage.getItem(scope + "scroll"),
-      );
+      scroll.current.scrollTop =
+        Number(sessionStorage.getItem(scope + "scroll")) || 0;
   }, [scope, list.data]);
+  function top() {
+    if (scroll.current) scroll.current.scrollTop = 0;
+    sessionStorage.removeItem(scope + "scroll");
+  }
   function reset(next: Record<string, string>) {
     setFilters(next);
     bumpForm((v) => v + 1);
     setOffset(0);
+    top();
     navigate(path);
     warn("");
   }
@@ -492,14 +505,20 @@ function Inventory({ workspace }: { workspace: Workspace }) {
             <button
               disabled={!offset}
               aria-label="Previous page"
-              onClick={() => setOffset(offset - 20)}
+              onClick={() => {
+                setOffset(offset - 20);
+                top();
+              }}
             >
               <ChevronLeft />
             </button>
             <button
               disabled={!list.data?.more}
               aria-label="Next page"
-              onClick={() => setOffset(offset + 20)}
+              onClick={() => {
+                setOffset(offset + 20);
+                top();
+              }}
             >
               <ChevronRight />
             </button>
