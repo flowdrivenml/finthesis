@@ -44,6 +44,8 @@ class Setting(BaseModel):
     editable: bool
     reset: bool
     risk: str
+    constraint: dict[str, Any] = Field(default_factory=dict)
+    default: str | None = None
 
 
 class SettingUpdate(BaseModel):
@@ -181,6 +183,14 @@ def describe(draft: ConfigurationDraft, field: dict[str, Any], version: str) -> 
         else [str(item) for item in field.get("choices", [])],
         editable=can_edit,
         reset=can_edit and explicit and (section == "pipeline" or not field["required"]),
+        constraint={
+            key: value
+            for key, value in field.get("constraint", {}).items()
+            if key in {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "pattern"}
+        }
+        if isinstance(field.get("constraint"), dict)
+        else {},
+        default=str(field["default"]) if field.get("default") is not None else None,
     )
 
 

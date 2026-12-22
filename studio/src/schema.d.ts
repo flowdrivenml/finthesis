@@ -3833,6 +3833,10 @@ export interface components {
             reset: boolean;
             /** Risk */
             risk: string;
+            /** Constraint */
+            constraint: Record<string, unknown>;
+            /** Default */
+            default: string | null;
         };
         /** SettingConfirmation */
         SettingConfirmation: {
