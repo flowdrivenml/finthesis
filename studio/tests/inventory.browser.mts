@@ -352,6 +352,55 @@ test("Escape and clicking outside close the menu", async (t) => {
   await page.waitForFunction(() => !document.querySelector('[role="menu"]'));
 });
 
+test("keyboard opens the menu, arrows navigate, Escape restores focus", async (t) => {
+  const { page } = await setup(t, "/markets");
+  const trigger = firstSymbol(page);
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menu").waitFor();
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.textContent?.trim()),
+    "Add to acquisition recipe",
+  );
+  await page.keyboard.press("ArrowDown");
+  assert.equal(
+    await page.evaluate(() => document.activeElement?.textContent?.trim()),
+    "Add to pipeline",
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector('[role="menu"]'));
+  assert.equal(
+    await page.evaluate(
+      () =>
+        document.activeElement ===
+        document.querySelector("table tbody tr td button"),
+    ),
+    true,
+  );
+});
+
+test("menu stays within the viewport near the bottom edge", async (t) => {
+  const { page } = await setup(t, "/markets");
+  await page.setViewportSize({ width: 900, height: 320 });
+  await page.locator("table tbody tr").last().scrollIntoViewIfNeeded();
+  await page
+    .locator("table tbody tr")
+    .last()
+    .locator("td")
+    .first()
+    .locator("button")
+    .click();
+  const menu = page.getByRole("menu");
+  await menu.waitFor();
+  const box = await menu.boundingBox();
+  assert.ok(box, "menu has a bounding box");
+  assert.ok(box!.y >= 0, `menu top ${box!.y} is within viewport`);
+  assert.ok(
+    box!.y + box!.height <= 320,
+    `menu bottom ${box!.y + box!.height} is within viewport`,
+  );
+});
+
 test("acquisition action prepopulates the full instrument identity", async (t) => {
   const { page } = await setup(t, "/catalogue");
   await firstSymbol(page).click();

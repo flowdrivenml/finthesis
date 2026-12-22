@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ChevronLeft,
@@ -292,7 +298,7 @@ const actionable = (row: Row) =>
     categories.includes(row.market_category)
   );
 
-type MenuState = { row: Row; x: number; y: number; above: boolean };
+type MenuState = { row: Row; trigger: HTMLElement };
 
 function InstrumentMenu({
   menu,
@@ -301,14 +307,37 @@ function InstrumentMenu({
 }: {
   menu: MenuState;
   onDestination: (destination: { row: Row; family: string }) => void;
-  close: () => void;
+  close: (restoreFocus: boolean) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  // Measure the rendered menu and clamp it inside the viewport, flipping
+  // above the trigger when there is not enough room below.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const margin = 8;
+    const trigger = menu.trigger.getBoundingClientRect();
+    const x = Math.max(
+      margin,
+      Math.min(trigger.left, window.innerWidth - rect.width - margin),
+    );
+    const y =
+      trigger.bottom + 4 + rect.height <= window.innerHeight - margin
+        ? trigger.bottom + 4
+        : Math.max(margin, trigger.top - rect.height - 4);
+    setPosition({ x, y });
+  }, [menu.trigger]);
   useEffect(() => {
-    first.current?.focus();
+    if (position) first.current?.focus();
+  }, [position]);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") close(true);
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         const buttons =
@@ -326,17 +355,22 @@ function InstrumentMenu({
       }
     };
     const onPointer = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) close();
+      if (!root.current?.contains(e.target as Node)) close(false);
     };
+    const dismiss = () => close(false);
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
     };
   }, [close]);
   const go = (family: string) => {
-    close();
+    close(false);
     onDestination({ row: menu.row, family });
   };
   return (
@@ -345,11 +379,11 @@ function InstrumentMenu({
       className="instrument-menu"
       role="menu"
       aria-label={menu.row.symbol + " actions"}
-      style={{
-        left: menu.x,
-        top: menu.y,
-        transform: menu.above ? "translateY(-100%)" : undefined,
-      }}
+      style={
+        position
+          ? { left: position.x, top: position.y }
+          : { visibility: "hidden" }
+      }
     >
       <p className="instrument-menu-head">
         <strong>{menu.row.symbol}</strong>
@@ -551,15 +585,14 @@ function Browser({
     setMenu(null);
   }
   function openMenu(row: Row, trigger: HTMLElement) {
-    const rect = trigger.getBoundingClientRect();
-    const width = 260;
-    setMenu({
-      row,
-      x: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
-      y: rect.bottom + 4,
-      above: rect.bottom + 170 > window.innerHeight,
-    });
+    setMenu({ row, trigger });
   }
+  const closeMenu = useCallback((restoreFocus: boolean) => {
+    setMenu((current) => {
+      if (restoreFocus && current) current.trigger.focus();
+      return null;
+    });
+  }, []);
   function switchView(next: View, id = "") {
     page(0);
     setView(next);
@@ -789,7 +822,7 @@ function Browser({
             <InstrumentMenu
               menu={menu}
               onDestination={setDestination}
-              close={() => setMenu(null)}
+              close={closeMenu}
             />
           )}
           {destination && (
