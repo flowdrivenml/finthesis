@@ -191,12 +191,23 @@ class Workflows:
             raise WorkflowError("Choose a supported recipe family.")
         return self._session.paths.workflow_dir(FAMILIES[family][0])
 
-    def load(self, family: Family, name: str) -> Recipe:
+    def load(
+        self, family: Family, name: str, *, expected_sha256: str | None = None
+    ) -> Recipe:
         """Capture a managed recipe and reject changes between review and execution."""
         try:
+            import hashlib
+
             path = resolve_config_file(self._library(family), name)
+            raw = path.read_bytes()
+            if expected_sha256 is not None:
+                actual = hashlib.sha256(raw).hexdigest()
+                if actual != expected_sha256:
+                    raise WorkflowError(
+                        f"Recipe '{name}' changed since export (expected {expected_sha256[:12]}…, got {actual[:12]}…)."
+                    )
             return Recipe(
-                self._session, family, path.read_bytes().decode(), config_filename(name)[:-5], True
+                self._session, family, raw.decode(), config_filename(name)[:-5], True
             )
         except (OSError, ValueError, FinThesisError) as exc:
             raise WorkflowError(str(exc)) from exc

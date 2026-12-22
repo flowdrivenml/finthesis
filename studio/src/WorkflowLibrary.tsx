@@ -1,17 +1,24 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArchiveRestore,
-  Copy,
-} from "lucide-react";
+import { ArchiveRestore } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import { ErrorNotice, title, type Request } from "./OperationControls";
 import { NewProject, LabStatus, useLab } from "./Projects";
+import { PythonPreview } from "./PythonPreview";
 import { label, type Editor } from "./notebooks";
 
 export type Saved = { family: string; name: string; version: string };
 type Entry = { name: string; slot: string };
-type Preview = { code: string; registry: string; plan: string; run: string };
+type Preview = {
+  code: string;
+  snippet: string;
+  script: string;
+  registry: string;
+  sha256: string;
+  mode: "reference" | "snapshot";
+  plan: string;
+  run: string;
+};
 type Revision = {
   name: string;
   status: string;
@@ -59,9 +66,13 @@ export function Archived({
   });
   return (
     <div className="stack">
-      <button aria-expanded={open} onClick={() => expand(!open)}>
+      <button
+        aria-expanded={open}
+        title="Browse and restore archived recipes"
+        onClick={() => expand(!open)}
+      >
         <ArchiveRestore />
-        Archived recipes
+        Archived
       </button>
       {open && (
         <div className="stack">
@@ -99,29 +110,27 @@ function Python({
   preview,
   saved,
   workspace,
+  exportMode,
+  onSwitchMode,
+  loadingMode,
 }: {
   preview: Preview;
   saved: Saved & { options: Partial<Request> };
   workspace: Workspace;
+  exportMode: "reference" | "snapshot";
+  onSwitchMode: (mode: "reference" | "snapshot") => void;
+  loadingMode: boolean;
 }) {
   const { projects, project, select } = workspace;
   const [editor, choose] = useState<Editor>("marimo");
   const [notebook, setName] = useState(saved.name);
   const client = useQueryClient();
-  const code =
-    preview.code +
-    "\n\n# Review before running in a notebook.\n" +
-    (preview.run
-      ? "# plan = await " + preview.plan + "\n# result = await " + preview.run
-      : "# result = await " + preview.plan) +
-    "\n";
-  const copy = useMutation({
-    mutationFn: () => navigator.clipboard.writeText(code),
-  });
+
   const create = useMutation({
     mutationFn: async () => {
       const payload = {
         ...saved,
+        mode: exportMode,
         registry: preview.registry,
         editor,
         project,
@@ -135,36 +144,76 @@ function Python({
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ["projects"] }),
   });
+
   const created = create.data;
   const lab = useLab(
     created?.project ?? "",
     created?.editor ?? editor,
     created?.editor === "marimo" ? created.notebook : undefined,
   );
+
   return (
     <section className="stack">
-      <h3>Reproduce this workflow · {saved.options.action ? title(saved.options.action) : ""}</h3>
-      <p>
-        Setup reconstructs the saved recipe in the selected registry. Choose the
-        action before exporting. Planning can contact providers and retain
-        evidence. For existing outputs, choose Use in Research in Datasets.
-      </p>
+      <div className="between">
+        <h3>
+          Python · {saved.name}
+          {saved.options.action ? ` (${title(saved.options.action)})` : ""}
+        </h3>
+        <div className="segmented" role="radiogroup" aria-label="Export mode">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={exportMode === "reference"}
+            className={exportMode === "reference" ? "selected" : ""}
+            disabled={loadingMode}
+            onClick={() => onSwitchMode("reference")}
+          >
+            Saved recipe
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={exportMode === "snapshot"}
+            className={exportMode === "snapshot" ? "selected" : ""}
+            disabled={loadingMode}
+            onClick={() => onSwitchMode("snapshot")}
+          >
+            Self-contained
+          </button>
+        </div>
+      </div>
+
+      <PythonPreview
+        code={preview.snippet}
+        downloadCode={preview.script}
+        filename={`${saved.name}.py`}
+        title={
+          exportMode === "reference"
+            ? `${saved.name}.py — loads saved recipe with revision check`
+            : `${saved.name}.py — self-contained snapshot`
+        }
+      />
+
       {preview.run && (
         <p className="op-warning">
           Execution can download archives, run the Engine and write registry
-          records. Review the plan before execution.
+          records. Review the plan before executing.
         </p>
       )}
-      <pre className="mono">{code}</pre>
-      <div className="row">
-        <button onClick={() => copy.mutate()}>
-          <Copy />
-          {copy.isSuccess ? "Copied Python" : "Copy Python"}
-        </button>
-        <span className="muted">
-          {workspace.context.environment} · {preview.registry}
-        </span>
-      </div>
+
+      <details>
+        <summary className="muted">Reproducibility details</summary>
+        <div className="stack muted" style={{ fontSize: 13 }}>
+          <span>
+            Reflects the saved recipe <strong>{saved.name}</strong> in{" "}
+            <strong>{workspace.context.environment}</strong>. Unsaved edits are
+            not included.
+          </span>
+          <span className="mono">Registry: {preview.registry}</span>
+          <span className="mono">Recipe SHA-256: {preview.sha256}</span>
+        </div>
+      </details>
+
       {created ? (
         <div className="stack">
           <div className="row">
@@ -241,11 +290,11 @@ function Python({
             >
               Create workflow notebook
             </button>
-            <span className="muted">No cells will run on creation.</span>
+            <span className="muted">No cells run on creation.</span>
           </div>
         </>
       )}
-      <ErrorNotice error={copy.error || create.error} />
+      <ErrorNotice error={create.error} />
     </section>
   );
 }
@@ -264,13 +313,17 @@ export function Library({
   const reopen = useReopen(saved.family, workspace);
   const [destination, setName] = useState("");
   const [mode, show] = useState("");
+  const [exportMode, setExportMode] = useState<"reference" | "snapshot">(
+    "reference",
+  );
   const options = { ...request } as Partial<Request>;
   delete options.family;
   delete options.reference;
   delete options.version;
+
   const python = useMutation({
-    mutationFn: () =>
-      post<Preview>("/recipe-library/python", { ...saved, options }),
+    mutationFn: (m: "reference" | "snapshot") =>
+      post<Preview>("/recipe-library/python", { ...saved, options, mode: m }),
   });
   const revise = useMutation({
     mutationFn: (action: string) =>
@@ -291,10 +344,11 @@ export function Library({
       setHandledSignal(actionSignal.n);
       show(actionSignal.kind);
       revise.reset();
-      if (actionSignal.kind === "python") python.mutate();
+      if (actionSignal.kind === "python") python.mutate(exportMode);
       if (actionSignal.kind === "archive") revise.mutate("review");
     }
-  }, [actionSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [actionSignal, exportMode, handledSignal, python, revise]);
+
   return (
     <div className="secondary-actions">
       {mode === "python" && python.data && (
@@ -302,6 +356,12 @@ export function Library({
           preview={python.data}
           saved={{ ...saved, options }}
           workspace={workspace}
+          exportMode={exportMode}
+          loadingMode={python.isPending}
+          onSwitchMode={(next) => {
+            setExportMode(next);
+            python.mutate(next);
+          }}
         />
       )}
       {mode === "duplicate" && (

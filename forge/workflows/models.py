@@ -152,6 +152,35 @@ def parse_model(family: Family, text: str) -> RecipeModel:
     raise WorkflowError("Choose a supported recipe family.")
 
 
+def saved_recipe_python(
+    family: Family,
+    name: str,
+    *,
+    testing: bool,
+    registry_id: str,
+    expected_sha256: str | None = None,
+) -> str:
+    """Return concise Python that loads a saved managed recipe with revision verification."""
+    from uuid import UUID
+
+    config_filename(name)
+    if type(testing) is not bool or str(UUID(registry_id)) != registry_id:
+        raise WorkflowError("Choose a verified registry.")
+    if expected_sha256 is not None and (
+        len(expected_sha256) != 64
+        or not all(ch in "0123456789abcdef" for ch in expected_sha256)
+    ):
+        raise WorkflowError("Invalid recipe revision digest.")
+    load_args = f"{family!r}, {name!r}"
+    if expected_sha256 is not None:
+        load_args += f", expected_sha256={expected_sha256!r}"
+    return (
+        "from forge.workflows import Workflows\n\n"
+        f"ft = Workflows.open(testing={testing!r}, registry_id={registry_id!r})\n"
+        f"recipe = ft.load({load_args})\n"
+    )
+
+
 def recipe_python(family: Family, text: str, *, testing: bool, registry_id: str, name: str) -> str:
     """Return inert Python source for an exact, reviewed recipe and registry."""
     from uuid import UUID
@@ -162,6 +191,13 @@ def recipe_python(family: Family, text: str, *, testing: bool, registry_id: str,
     if type(testing) is not bool or str(UUID(registry_id)) != registry_id:
         raise WorkflowError("Choose a verified registry.")
     parse_model(family, text)
+    if '"""' not in text and "\r" not in text and "\\" not in text and not text.endswith('"'):
+        return (
+            "from forge.workflows import Workflows\n\n"
+            f'RECIPE_TOML = """\\\n{text}"""\n\n'
+            f"ft = Workflows.open(testing={testing!r}, registry_id={registry_id!r})\n"
+            f"recipe = ft.parse({family!r}, RECIPE_TOML, name={name!r})\n"
+        )
     lines = "\n".join(f"    {line!r}" for line in text.splitlines(keepends=True))
     return (
         "from forge.workflows import Workflows\n\n"

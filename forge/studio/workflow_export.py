@@ -1,5 +1,6 @@
 """Reproduce the exact saved recipe in a private, explicitly executed notebook."""
 
+import hashlib
 import json
 import os
 from contextlib import ExitStack
@@ -96,6 +97,7 @@ class Options(BaseModel):
 
 class Export(Saved):
     options: Options
+    mode: Literal["reference", "snapshot"] = "reference"
 
 
 class WorkflowNotebook(Export):
@@ -105,14 +107,69 @@ class WorkflowNotebook(Export):
     registry: str
 
 
-def setup(context: ApplicationContext, body: Saved, registry: str) -> str:
-    from forge.workflows import recipe_python
+def setup(
+    context: ApplicationContext,
+    body: Saved,
+    registry: str,
+    *,
+    mode: Literal["reference", "snapshot"] = "reference",
+) -> tuple[str, str]:
+    from forge.workflows import recipe_python, saved_recipe_python
 
-    text = checked(context, body).submitted.decode()
+    raw = checked(context, body).submitted
+    text = raw.decode()
+    sha256 = hashlib.sha256(raw).hexdigest()
     recipes.validate_edit(body.family, text)
-    return recipe_python(
-        body.family, text, testing=context.testing, registry_id=registry, name=body.name
-    ).rstrip()
+    if mode == "snapshot":
+        code = recipe_python(
+            body.family, text, testing=context.testing, registry_id=registry, name=body.name
+        ).rstrip()
+    else:
+        code = saved_recipe_python(
+            body.family,
+            body.name,
+            testing=context.testing,
+            registry_id=registry,
+            expected_sha256=sha256,
+        ).rstrip()
+    return code, sha256
+
+
+def format_notebook_snippet(code: str, plan: str, run: str) -> str:
+    """Return the exact inert notebook-ready Python preview."""
+    lines = [code, "", "# Review before running in a notebook."]
+    if run:
+        lines.append(f"# plan = await {plan}")
+        lines.append(f"# result = await {run}")
+    else:
+        lines.append(f"# result = await {plan}")
+    return "\n".join(lines) + "\n"
+
+
+def format_standalone_script(code: str, plan: str, run: str) -> str:
+    """Return a standalone executable Python script using asyncio.run()."""
+    body_lines = [code]
+    if run:
+        body_lines.extend(
+            [
+                "",
+                f"plan = await {plan}",
+                "print(plan)",
+                "# Uncomment after reviewing the plan to execute:",
+                f"# result = await {run}",
+                "# print(result)",
+            ]
+        )
+    else:
+        body_lines.extend(["", f"result = await {plan}", "print(result)"])
+    indented = indent("\n".join(body_lines), "    ")
+    return (
+        "import asyncio\n\n\n"
+        "async def main() -> None:\n"
+        f"{indented}\n\n\n"
+        'if __name__ == "__main__":\n'
+        "    asyncio.run(main())\n"
+    )
 
 
 def marimo(code: str, plan: str, run: str) -> str:
@@ -254,7 +311,7 @@ def publish(context: ApplicationContext, body: WorkflowNotebook) -> dict[str, st
         if project.id != body.project:
             raise HTTPException(409, "Choose the current project again.")
         projects.validate_name(body.notebook)
-        code = setup(context, body, body.registry)
+        code, _ = setup(context, body, body.registry, mode=body.mode)
         renderer = marimo if body.editor == "marimo" else jupyter
         content = renderer(code, **body.options.calls(body.family))
         filename = body.notebook + (".py" if body.editor == "marimo" else ".ipynb")
@@ -278,10 +335,16 @@ def router(context: ApplicationContext) -> APIRouter:
     @routes.post("/python")
     async def python(body: Export) -> dict[str, str]:
         registry = await selected_registry_id(context.paths.root)
+        code, sha256 = await disk(setup, context, body, registry, mode=body.mode)
+        calls = body.options.calls(body.family)
         return {
-            "code": await disk(setup, context, body, registry),
+            "code": code,
+            "snippet": format_notebook_snippet(code, **calls),
+            "script": format_standalone_script(code, **calls),
             "registry": registry,
-            **body.options.calls(body.family),
+            "sha256": sha256,
+            "mode": body.mode,
+            **calls,
         }
 
     @routes.post("/notebook")

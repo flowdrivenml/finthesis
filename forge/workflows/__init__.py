@@ -20,6 +20,7 @@ from forge.workflows.models import (
     RegistrationRecipe,
     WorkflowError,
     recipe_python,
+    saved_recipe_python,
 )
 from forge.workflows.recipes import Recipe
 from forge.workflows.results import Progress, Result
@@ -53,4 +54,5 @@ __all__ = [
     "WorkflowError",
     "Workflows",
     "recipe_python",
+    "saved_recipe_python",
 ]
