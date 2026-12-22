@@ -2,7 +2,7 @@ import Profiles from "./Profiles";
 import { Bindings } from "./WorkflowBindings";
 import { Composer, type Form } from "./WorkflowComposer";
 import { Picker } from "./WorkflowPicker";
-import { settingLabel } from "./settingsPresentation";
+import { humanizeEnum, settingLabel } from "./settingsPresentation";
 import { Library, Archived } from "./WorkflowLibrary";
 import Imports from "./Imports";
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +14,10 @@ import {
   Workflow,
   ChevronRight,
   RefreshCw,
+  Download,
+  Layers,
+  GitMerge,
+  ArrowLeftRight,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import {
@@ -21,6 +25,7 @@ import {
   ErrorNotice,
   Submit,
   type Nav,
+  type Operation,
   type Request,
 } from "./OperationControls";
 type Family = {
@@ -40,76 +45,228 @@ const guides: Record<string, string> = {
   convert: "conversion",
   pipeline: "pipeline",
 };
+const DATA_TYPE_LABELS: Record<string, string> = {
+  trades: "Trades",
+  order_book_l2: "Depth",
+};
+
+function formatMemory(mb: string): string {
+  const value = Number(mb);
+  if (Number.isFinite(value) && value >= 1024 && value % 1024 === 0)
+    return `${value / 1024} GiB`;
+  return `${mb} MiB`;
+}
+
+type StageDef = {
+  name: string;
+  icon: typeof Download;
+  line1: string;
+  line2: string;
+  prefixes: string[];
+};
+
 function Stages({
   configured,
   fields,
+  update,
+  busy,
+  recipe,
+  dirty,
+  environment,
 }: {
   configured: boolean;
   fields: { key: string; value: string }[];
+  update: FormMutation;
+  busy: boolean;
+  recipe: string;
+  dirty: boolean;
+  environment: string;
 }) {
   const [open, setOpen] = useState<string | null>(null);
-  const requests = new Set(
+  const operations = useQuery({
+    queryKey: ["operations"],
+    queryFn: ({ signal }) =>
+      api<{ operations: Operation[] }>("/operations", signal),
+    enabled: !!recipe && !dirty,
+    refetchInterval: 4000,
+  });
+  const latest = (operations.data?.operations ?? [])
+    .filter((op) => op.reference === recipe && op.environment === environment)
+    .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))[0];
+  const stageStates = new Map<string, string>();
+  const progressStages = (
+    latest?.progress as
+      { stages?: { name: string; state: string }[] } | undefined
+  )?.stages;
+  if (Array.isArray(progressStages)) {
+    for (const stage of progressStages)
+      stageStates.set(stage.name.toLowerCase(), stage.state);
+  }
+  const value = (key: string) => fields.find((f) => f.key === key)?.value;
+  const instruments = new Set(
     fields
-      .filter((f) => /^requests\.\d+\.data_type$/.test(f.key))
+      .filter((f) => /^requests\.\d+\.scope\.identifier$/.test(f.key))
       .map((f) => f.value),
   );
-  const count = fields.filter((f) =>
-    /^requests\.\d+\.exchange$/.test(f.key),
+  const requestCount = fields.filter((f) =>
+    /^requests\.\d+\.data_type$/.test(f.key),
   ).length;
-  const workers = fields.find((f) => f.key === "normalize.workers")?.value;
-  const memory = fields.find(
-    (f) => f.key === "normalize.memory_limit_mb",
-  )?.value;
-  const stages: [string, string, string, string, string][] = [
-    [
-      "Acquire",
-      "Verified raw archives",
-      "cyan",
-      `${count} request${count === 1 ? "" : "s"}${requests.size ? " · " + [...requests].join(" + ") : ""}`,
-      "Requests are configured in the instrument table below.",
-    ],
-    [
-      "Normalize",
-      "Primary Parquet files",
-      "violet",
-      workers || memory
-        ? `${workers ? workers + " workers" : ""}${workers && memory ? " · " : ""}${memory ? memory + " MiB" : ""}`
-        : "Inherited from global configuration",
-      "Normalize settings are edited in the stage settings below. Inherited values follow the global configuration until overridden here.",
-    ],
-    [
-      "Merge",
-      "Merged publication",
-      "green",
-      "Inherited from global configuration",
-      "Merge settings are edited in the stage settings below.",
-    ],
-    [
-      "Convert",
-      "Indexed conversion",
-      "orange",
-      "Configured",
-      "Conversion settings are edited in the stage settings below.",
-    ],
+  const dataTypes = [
+    ...new Set(
+      fields
+        .filter((f) => /^requests\.\d+\.data_type$/.test(f.key))
+        .map((f) => DATA_TYPE_LABELS[f.value] ?? f.value.replaceAll("_", " ")),
+    ),
   ];
+  const workers = value("normalize.workers");
+  const memory = value("normalize.memory_limit_mb");
+  const normalizeFormatRaw =
+    value("normalize.output_format") ?? value("normalize.format");
+  const normalizeFormat = normalizeFormatRaw
+    ? humanizeEnum(normalizeFormatRaw)
+    : undefined;
+  const mergeStrategyRaw =
+    value("merge.strategy") ?? value("merge.partitioning");
+  const mergeStrategy = mergeStrategyRaw
+    ? humanizeEnum(mergeStrategyRaw)
+    : undefined;
+  const convertTargetRaw =
+    value("conversion.target_format") ?? value("convert.target_format");
+  const convertTarget = convertTargetRaw
+    ? humanizeEnum(convertTargetRaw)
+    : undefined;
+  const hasPrefix = (prefixes: string[]) =>
+    fields.some((f) => prefixes.some((prefix) => f.key.startsWith(prefix)));
+  const all: StageDef[] = [
+    {
+      name: "Acquire",
+      icon: Download,
+      line1: `${instruments.size} instrument${instruments.size === 1 ? "" : "s"} · ${requestCount} request${requestCount === 1 ? "" : "s"}`,
+      line2: dataTypes.join(" + ") || "No instruments yet",
+      prefixes: [],
+    },
+    {
+      name: "Normalize",
+      icon: Layers,
+      line1:
+        workers || memory
+          ? `${workers ? `${workers} workers` : ""}${workers && memory ? " · " : ""}${memory ? formatMemory(memory) : ""}`
+          : "Global settings",
+      line2: normalizeFormat ?? "",
+      prefixes: ["normalize."],
+    },
+    {
+      name: "Merge",
+      icon: GitMerge,
+      line1: mergeStrategy ?? "Global settings",
+      line2: "Merged publication",
+      prefixes: ["merge."],
+    },
+    {
+      name: "Convert",
+      icon: ArrowLeftRight,
+      line1: convertTarget ?? "Global settings",
+      line2: "",
+      prefixes: ["convert.", "conversion."],
+    },
+  ];
+  const stages = all.slice(0, configured ? 4 : 3);
+  const active = stages.find((stage) => stage.name === open);
   return (
-    <div className="op-flow panel">
-      {stages
-        .slice(0, configured ? 4 : 3)
-        .map(([name, result, , summary, detail], index) => (
-          <div className="op-stage" key={name}>
-            {index > 0 && <ChevronRight className="muted" />}
-            <button
-              aria-expanded={open === name}
-              onClick={() => setOpen(open === name ? null : name)}
-            >
-              <h3>{name}</h3>
-              <small className="muted">{result}</small>
-              <small>{summary}</small>
-            </button>
-            {open === name && <p className="muted">{detail}</p>}
-          </div>
-        ))}
+    <div>
+      <div className="op-flow" role="list">
+        {stages.map((stage, index) => {
+          const Icon = stage.icon;
+          const state = stageStates.get(stage.name.toLowerCase());
+          return (
+            <div className="op-stage" role="listitem" key={stage.name}>
+              {index > 0 && <ChevronRight className="muted op-connector" />}
+              <button
+                aria-expanded={open === stage.name}
+                onClick={() => setOpen(open === stage.name ? null : stage.name)}
+              >
+                <span className="op-stage-head">
+                  <Icon aria-hidden />
+                  <h3>{stage.name}</h3>
+                  {state && (
+                    <span className="op-stage-state">{title(state)}</span>
+                  )}
+                </span>
+                <small>{stage.line1}</small>
+                {stage.line2 && <small className="muted">{stage.line2}</small>}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {active && (
+        <section
+          className="panel pad stack op-stage-panel"
+          aria-label={`${active.name} configuration`}
+        >
+          <h3>{active.name} configuration</h3>
+          {active.name === "Acquire" ? (
+            <>
+              <p className="muted">
+                Acquisition is configured in the instrument table. Add or remove
+                instruments, choose data types, and set per-request dates there.
+              </p>
+              <div>
+                <button
+                  onClick={() => {
+                    document
+                      .getElementById("instruments")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                >
+                  View instruments
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {hasPrefix(active.prefixes) ? (
+                <div className="op-fields">
+                  {fields
+                    .filter((field) =>
+                      active.prefixes.some((prefix) =>
+                        field.key.startsWith(prefix),
+                      ),
+                    )
+                    .map((field) => (
+                      <label key={field.key + field.value}>
+                        <span className="muted">
+                          {settingLabel(field.key)}{" "}
+                          <span className="op-override">Recipe override</span>
+                        </span>
+                        <input
+                          defaultValue={field.value}
+                          disabled={busy}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter")
+                              event.currentTarget.blur();
+                          }}
+                          onBlur={(event) => {
+                            if (event.target.value !== field.value)
+                              update.mutate({
+                                changes: { [field.key]: event.target.value },
+                              });
+                          }}
+                        />
+                      </label>
+                    ))}
+                </div>
+              ) : (
+                <p className="muted">
+                  Global settings — no recipe-specific overrides. Effective
+                  values come from global configuration; editing them here would
+                  not change global configuration.
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -251,7 +408,7 @@ function RequestTable({
     />
   );
   return (
-    <section className="stack">
+    <section className="stack" id="instruments">
       <div className="between">
         <h3>Instruments · {groups.length}</h3>
         <div className="row">
@@ -641,6 +798,11 @@ function Editor({
         <Stages
           configured={/^\s*\[convert[.\]]/m.test(draft.text)}
           fields={form.data?.fields ?? []}
+          update={update}
+          busy={busy}
+          recipe={recipe}
+          dirty={dirty}
+          environment={workspace.context.environment}
         />
       )}
       {form.data && (
@@ -741,7 +903,16 @@ function Editor({
                       .filter(
                         (field) =>
                           !field.key.startsWith("requests.") &&
-                          !field.key.startsWith("interval."),
+                          !field.key.startsWith("interval.") &&
+                          !(
+                            family === "pipeline" &&
+                            [
+                              "normalize.",
+                              "merge.",
+                              "convert.",
+                              "conversion.",
+                            ].some((prefix) => field.key.startsWith(prefix))
+                          ),
                       )
                       .map((field) => (
                         <label

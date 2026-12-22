@@ -17,21 +17,73 @@
   gap: 12px;
 }
 .op-flow {
-  padding: 16px;
+  padding: 12px;
   flex-wrap: wrap;
+  align-items: stretch;
 }
 .op-stage {
   flex: 1 1 0;
-  min-width: 140px;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
 }
 .op-stage button {
+  flex: 1;
   min-width: 0;
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  background: var(--raised);
+  border-color: var(--line);
+}
+.op-stage button:hover {
+  border-color: var(--cyan);
+}
+.op-stage button[aria-expanded="true"] {
+  border-color: var(--gold);
+  background: var(--accent);
+}
+.op-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.op-stage-head svg {
+  flex: none;
+  color: var(--cyan);
 }
 .op-stage h3 {
   white-space: nowrap;
   overflow-wrap: normal;
   word-break: normal;
+  font-size: 16px;
+}
+.op-stage small {
+  display: block;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.op-connector {
+  align-self: center;
+  flex: none;
+}
+.op-stage-state {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.op-stage-panel {
+  margin-top: 12px;
+}
+.op-override {
+  color: var(--gold);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .op-workspace .op-stage > svg.lucide:not(.muted) {
   height: 23px;

@@ -53,6 +53,7 @@ const WORDS: Record<string, string> = {
   csv: "CSV",
   utc: "UTC",
   l2: "L2",
+  mb: "MiB",
 };
 
 function humanize(segment: string): string {
