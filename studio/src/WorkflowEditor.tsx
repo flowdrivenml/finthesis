@@ -84,6 +84,9 @@ function Stages({
   recipe,
   dirty,
   environment,
+  stopAfterPrepare,
+  onStopAfterPrepare,
+  onEnableConversion,
 }: {
   configured: boolean;
   fields: { key: string; value: string }[];
@@ -92,6 +95,9 @@ function Stages({
   recipe: string;
   dirty: boolean;
   environment: string;
+  stopAfterPrepare: boolean;
+  onStopAfterPrepare: (value: boolean) => void;
+  onEnableConversion: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const operations = useQuery({
@@ -176,12 +182,12 @@ function Stages({
     {
       name: "Convert",
       icon: ArrowLeftRight,
-      line1: convertTarget ?? "Global settings",
-      line2: "",
+      line1: configured ? (convertTarget ?? "Global settings") : "Disabled",
+      line2: configured ? "" : "Optional stage",
       prefixes: ["convert.", "conversion."],
     },
   ];
-  const stages = all.slice(0, configured ? 4 : 3);
+  const stages = all;
   const active = stages.find((stage) => stage.name === open);
   return (
     <div>
@@ -193,6 +199,11 @@ function Stages({
             <div className="op-stage" role="listitem" key={stage.name}>
               {index > 0 && <ChevronRight className="muted op-connector" />}
               <button
+                className={
+                  stage.name === "Convert" && !configured
+                    ? "disabled"
+                    : undefined
+                }
                 aria-expanded={open === stage.name}
                 onClick={() => setOpen(open === stage.name ? null : stage.name)}
               >
@@ -216,6 +227,31 @@ function Stages({
           aria-label={`${active.name} configuration`}
         >
           <h3>{active.name} configuration</h3>
+          {active.name === "Normalize" && (
+            <fieldset className="stack">
+              <legend>Execution policy</legend>
+              <label className="row">
+                <input
+                  type="radio"
+                  name="normalize-policy"
+                  checked={!stopAfterPrepare}
+                  onChange={() => onStopAfterPrepare(false)}
+                />
+                Run full pipeline — acquire, normalize, merge, and convert when
+                enabled.
+              </label>
+              <label className="row">
+                <input
+                  type="radio"
+                  name="normalize-policy"
+                  checked={stopAfterPrepare}
+                  onChange={() => onStopAfterPrepare(true)}
+                />
+                Stop after normalization preparation — prepare normalization
+                jobs only; do not execute normalization or later stages.
+              </label>
+            </fieldset>
+          )}
           {active.name === "Acquire" ? (
             <>
               <p className="muted">
@@ -232,6 +268,16 @@ function Stages({
                 >
                   View instruments
                 </button>
+              </div>
+            </>
+          ) : active.name === "Convert" && !configured ? (
+            <>
+              <p className="muted">
+                Conversion is disabled. It runs after Merge only when a
+                conversion section is present in the recipe.
+              </p>
+              <div>
+                <button onClick={onEnableConversion}>Add conversion</button>
               </div>
             </>
           ) : (
@@ -1203,6 +1249,8 @@ function Editor({
   const [name, setName] = useState(recipe);
   const action = workflow.actions[0];
   const [flag, setFlag] = useState(false);
+  const [stopAfterPrepare, setStopAfterPrepare] = useState(false);
+  const [conversionFocus, setConversionFocus] = useState(0);
   const [rate, setRate] = useState("");
   const [limit, setLimit] = useState("100");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -1317,7 +1365,7 @@ function Editor({
       action: item,
     };
     if (family === "pipeline" && item === "run") {
-      request.stop_after_prepare = flag;
+      request.stop_after_prepare = stopAfterPrepare;
     }
     if (family === "acquisition" && item === "plan") {
       request.verify_local = flag;
@@ -1350,6 +1398,9 @@ function Editor({
           recipe={recipe}
           dirty={dirty}
           environment={workspace.context.environment}
+          stopAfterPrepare={stopAfterPrepare}
+          onStopAfterPrepare={setStopAfterPrepare}
+          onEnableConversion={() => setConversionFocus((n) => n + 1)}
         />
       )}
       {form.data && (
@@ -1362,6 +1413,7 @@ function Editor({
           change={change}
           busy={busy}
           pending={setComposing}
+          conversionFocus={conversionFocus}
         />
       )}
       {recipe && !dirty && !stale && form.data && (
@@ -1567,18 +1619,18 @@ function Editor({
               />
             </label>
           )}
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={flag}
-              onChange={(event) => setFlag(event.target.checked)}
-            />
-            {family === "pipeline"
-              ? "Stop after normalization preparation"
-              : family === "acquisition"
+          {family !== "pipeline" && (
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={flag}
+                onChange={(event) => setFlag(event.target.checked)}
+              />
+              {family === "acquisition"
                 ? "Refresh provider metadata"
                 : "Allow partial registration"}
-          </label>
+            </label>
+          )}
         </div>
         {!recipe || dirty || stale || busy || update.isError ? (
           <p className="muted">

@@ -428,3 +428,7 @@
 .period-presets button[aria-pressed="true"] {
   border-color: var(--gold);
 }
+
+.op-stage button.disabled {
+  opacity: 0.65;
+}

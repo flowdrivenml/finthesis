@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Layers, RefreshCw, GitMerge } from "lucide-react";
 import { api, post } from "./api";
@@ -32,6 +32,7 @@ type Props = {
   testing: boolean;
   busy: boolean;
   pending: (v: boolean) => void;
+  conversionFocus?: number;
 };
 type Update = (path: string, body: Record<string, unknown>) => void;
 
@@ -252,8 +253,17 @@ export function Composer({
   testing,
   busy,
   pending,
+  conversionFocus = 0,
 }: Props) {
   const [view, setView] = useState("");
+  useEffect(() => {
+    if (conversionFocus > 0) {
+      setView("references");
+      document
+        .getElementById("conversion-settings")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [conversionFocus]);
   const [resolve, setResolve] = useState(false);
   const compose = useMutation({
     mutationFn: ({
@@ -300,8 +310,13 @@ export function Composer({
   // remaining tools (e.g. acquisition) get no toolbar at all.
   if (!showExact && !derive && !["pipeline", "convert"].includes(family))
     return null;
+  if (family === "pipeline" && view !== "references") return null;
   return (
-    <fieldset className="wf-tools panel pad stack" disabled={busy}>
+    <fieldset
+      id="conversion-settings"
+      className="wf-tools panel pad stack"
+      disabled={busy}
+    >
       <div className="row">
         {showExact && (
           <button
@@ -321,7 +336,7 @@ export function Composer({
             From recipe
           </button>
         )}
-        {["pipeline", "convert"].includes(family) && (
+        {family === "convert" && (
           <button
             aria-expanded={view === "references"}
             onClick={() => switchView("references")}
