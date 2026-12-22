@@ -1486,6 +1486,25 @@ function Editor({
                       view="Markets"
                       scope={key}
                       canAppend
+                      existing={(form.data?.fields ?? [])
+                        .filter((f) => /^requests\.\d+\.data_type$/.test(f.key))
+                        .map((f) => {
+                          const index = f.key.split(".")[1];
+                          const get = (name: string) =>
+                            form.data?.fields.find(
+                              (x) => x.key === `requests.${index}.${name}`,
+                            )?.value ?? "";
+                          return {
+                            identity: [
+                              get("exchange"),
+                              get("market_category"),
+                              get("instrument_type"),
+                              get("scope.identifier"),
+                            ].join("|"),
+                            data_type: f.value,
+                          };
+                        })}
+                      onCancel={() => setPickerOpen(false)}
                       onApply={(_, requests, mode) => {
                         setPickerOpen(false);
                         post<{ text: string }>("/composer/requests", {

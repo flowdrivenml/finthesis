@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ChevronLeft,
@@ -11,6 +11,7 @@ import {
 import { api } from "./api";
 import type { Row } from "./model";
 import { ErrorNotice } from "./OperationControls";
+import { humanizeEnum } from "./settingsPresentation";
 import "./WorkflowPicker.css";
 
 type Market = {
@@ -36,6 +37,8 @@ type Props = {
   canAppend?: boolean;
   single?: boolean;
   derived?: boolean;
+  existing?: { identity: string; data_type: string }[];
+  onCancel?: () => void;
 };
 type Page = { rows: (Market | Row)[]; more: boolean };
 
@@ -184,6 +187,404 @@ function PasteSymbols({
   );
 }
 
+type MarketRow = {
+  exchange: string;
+  instrument_type: string;
+  market_category: string;
+  symbol: string;
+  base_asset?: string;
+  quote_asset?: string;
+  status?: string;
+};
+
+function MarketsView({
+  capabilities,
+  existing,
+  onApply,
+  onCancel,
+}: {
+  capabilities: ReturnType<typeof useQuery<Capability[]>>;
+  existing: { identity: string; data_type: string }[];
+  onApply: (
+    keys: string[],
+    requests: Request[],
+    mode: "append" | "replace" | "whole" | "derived",
+  ) => void;
+  onCancel?: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [exchange, setExchange] = useState("");
+  const [market, setMarket] = useState("");
+  const [kind, setKind] = useState("");
+  const [base, setBase] = useState("");
+  const [quote, setQuote] = useState("");
+  const [status, setStatus] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [dataChoice, setDataChoice] = useState<
+    "trades" | "order_book_l2" | "both"
+  >("both");
+  const [selected, setSelected] = useState<Map<string, MarketRow>>(new Map());
+  const anchorRef = useRef<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+  useEffect(() => {
+    setOffset(0);
+  }, [debounced, exchange, market, kind, base, quote, status]);
+  const args = new URLSearchParams({
+    search: debounced,
+    offset: String(offset),
+  });
+  if (exchange) args.set("exchange", exchange);
+  if (market) args.set("market", market);
+  if (kind) args.set("instrument_type", kind);
+  if (base) args.set("base_asset", base);
+  if (quote) args.set("quote_asset", quote);
+  if (status) args.set("status", status);
+  const results = useQuery({
+    queryKey: [
+      "composer-markets",
+      debounced,
+      exchange,
+      market,
+      kind,
+      base,
+      quote,
+      status,
+      offset,
+    ],
+    queryFn: ({ signal }) =>
+      api<{ rows: MarketRow[]; more: boolean }>(
+        "/inventory/markets?" + args,
+        signal,
+      ),
+  });
+  const rows = results.data?.rows ?? [];
+  const identityOf = (row: MarketRow) =>
+    [row.exchange, row.market_category, row.instrument_type, row.symbol].join(
+      "|",
+    );
+  const supported = (row: MarketRow) =>
+    new Set(
+      (capabilities.data ?? [])
+        .filter(
+          (c) =>
+            c.exchange === row.exchange &&
+            c.market_category === row.market_category &&
+            c.instrument_type === row.instrument_type,
+        )
+        .map((c) => c.data_type),
+    );
+  const existingTypes = (row: MarketRow) =>
+    new Set(
+      existing
+        .filter((e) => e.identity === identityOf(row))
+        .map((e) => e.data_type),
+    );
+  const distinct = (key: "exchange" | "market_category" | "instrument_type") =>
+    [...new Set((capabilities.data ?? []).map((c) => c[key]))].sort();
+  const toggle = (row: MarketRow, shift: boolean) => {
+    const id = identityOf(row);
+    setSelected((current) => {
+      const next = new Map(current);
+      if (shift && anchorRef.current) {
+        const ids = rows.map(identityOf);
+        const from = ids.indexOf(anchorRef.current);
+        const to = ids.indexOf(id);
+        if (from >= 0 && to >= 0) {
+          for (const r of rows.slice(
+            Math.min(from, to),
+            Math.max(from, to) + 1,
+          )) {
+            if (next.has(identityOf(r))) next.delete(identityOf(r));
+            else next.set(identityOf(r), r);
+          }
+          return next;
+        }
+      }
+      if (next.has(id)) next.delete(id);
+      else next.set(id, row);
+      return next;
+    });
+    anchorRef.current = id;
+  };
+  const apply = () => {
+    const requests: Request[] = [];
+    const keys: string[] = [];
+    for (const row of selected.values()) {
+      const types =
+        dataChoice === "both" ? ["trades", "order_book_l2"] : [dataChoice];
+      const have = existingTypes(row);
+      for (const data_type of types) {
+        if (!supported(row).has(data_type) || have.has(data_type)) continue;
+        requests.push({
+          exchange: row.exchange,
+          instrument_type: row.instrument_type,
+          market_category: row.market_category,
+          data_type,
+          scope: { kind: "instrument", identifier: row.symbol },
+        });
+        keys.push(identityOf(row) + "|" + data_type);
+      }
+    }
+    if (!requests.length) {
+      setNotice("All selected requests are already included or unsupported.");
+      return;
+    }
+    onApply(keys, requests, "append");
+  };
+  const selectPage = () => {
+    setSelected((current) => {
+      const next = new Map(current);
+      const allSelected = rows.every((r) => next.has(identityOf(r)));
+      for (const r of rows) {
+        if (allSelected) next.delete(identityOf(r));
+        else next.set(identityOf(r), r);
+      }
+      return next;
+    });
+  };
+  return (
+    <div className="stack wf-picker">
+      <div className="between">
+        <h3>Add instruments</h3>
+        {onCancel && (
+          <button aria-label="Close instrument picker" onClick={onCancel}>
+            <X />
+          </button>
+        )}
+      </div>
+      <div className="row wf-filters">
+        <label className="row">
+          <Search />
+          Search
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Symbol or exchange"
+          />
+        </label>
+        <label>
+          Exchange
+          <select
+            value={exchange}
+            onChange={(e) => setExchange(e.target.value)}
+          >
+            <option value="">All</option>
+            {distinct("exchange").map((v) => (
+              <option key={v} value={v}>
+                {humanizeEnum(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Market
+          <select value={market} onChange={(e) => setMarket(e.target.value)}>
+            <option value="">All</option>
+            {distinct("market_category").map((v) => (
+              <option key={v} value={v}>
+                {humanizeEnum(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Type
+          <select value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">All</option>
+            {distinct("instrument_type").map((v) => (
+              <option key={v} value={v}>
+                {humanizeEnum(v)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Base asset
+          <input
+            value={base}
+            onChange={(e) => setBase(e.target.value)}
+            placeholder="BTC"
+          />
+        </label>
+        <label>
+          Quote asset
+          <input
+            value={quote}
+            onChange={(e) => setQuote(e.target.value)}
+            placeholder="USDT"
+          />
+        </label>
+        <label>
+          Status
+          <input
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            placeholder="active"
+          />
+        </label>
+        <button
+          onClick={() => {
+            setSearch("");
+            setExchange("");
+            setMarket("");
+            setKind("");
+            setBase("");
+            setQuote("");
+            setStatus("");
+          }}
+        >
+          Clear filters
+        </button>
+      </div>
+      <div className="row" role="group" aria-label="Data types">
+        <span className="muted">Data types:</span>
+        {(["trades", "order_book_l2", "both"] as const).map((choice) => (
+          <button
+            key={choice}
+            aria-pressed={dataChoice === choice}
+            className={dataChoice === choice ? "primary" : undefined}
+            onClick={() => setDataChoice(choice)}
+          >
+            {choice === "trades"
+              ? "Trades"
+              : choice === "order_book_l2"
+                ? "Depth"
+                : "Both"}
+          </button>
+        ))}
+      </div>
+      <ErrorNotice error={results.error || capabilities.error} />
+      <div className="wf-results">
+        <table className="wf-results-table">
+          <thead>
+            <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Select current page"
+                  checked={
+                    rows.length > 0 &&
+                    rows.every((r) => selected.has(identityOf(r)))
+                  }
+                  onChange={selectPage}
+                />
+              </th>
+              <th>Symbol</th>
+              <th>Exchange</th>
+              <th>Market category</th>
+              <th>Instrument type</th>
+              <th>Base asset</th>
+              <th>Quote asset</th>
+              <th>Available data types</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const id = identityOf(row);
+              const types = supported(row);
+              const have = existingTypes(row);
+              const fullyIncluded =
+                have.has("trades") && have.has("order_book_l2");
+              return (
+                <tr
+                  key={id}
+                  className={selected.has(id) ? "selected" : undefined}
+                  onClick={(e) => {
+                    if (!fullyIncluded) toggle(row, e.shiftKey);
+                  }}
+                >
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={
+                        "Select " + row.symbol + " on " + row.exchange
+                      }
+                      checked={selected.has(id)}
+                      disabled={fullyIncluded}
+                      onChange={() => toggle(row, false)}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </td>
+                  <td className="wf-symbol">
+                    {row.symbol}
+                    {fullyIncluded && (
+                      <span className="muted"> · Included</span>
+                    )}
+                    {!fullyIncluded && have.size > 0 && (
+                      <span className="muted">
+                        {" "}
+                        ·{" "}
+                        {[...have]
+                          .map((t) => (t === "trades" ? "Trades" : "Depth"))
+                          .join(" + ")}{" "}
+                        included
+                      </span>
+                    )}
+                  </td>
+                  <td>{humanizeEnum(row.exchange)}</td>
+                  <td>{humanizeEnum(row.market_category)}</td>
+                  <td>{humanizeEnum(row.instrument_type)}</td>
+                  <td>{row.base_asset ?? "—"}</td>
+                  <td>{row.quote_asset ?? "—"}</td>
+                  <td>
+                    {[
+                      types.has("trades") && "Trades",
+                      types.has("order_book_l2") && "Depth",
+                    ]
+                      .filter(Boolean)
+                      .join(" + ") || "—"}
+                  </td>
+                  <td>{row.status ?? "—"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!results.isFetching && rows.length === 0 && (
+          <p className="muted">No instruments match these filters.</p>
+        )}
+        {results.isFetching && <p role="status">Loading instruments…</p>}
+      </div>
+      <div className="between wf-picker-footer">
+        <div className="row">
+          <button
+            aria-label="Previous page"
+            disabled={!offset}
+            onClick={() => setOffset((o) => Math.max(0, o - 25))}
+          >
+            <ChevronLeft />
+          </button>
+          <span className="muted">Page {1 + offset / 25}</span>
+          <button
+            aria-label="Next page"
+            disabled={!results.data?.more}
+            onClick={() => setOffset((o) => o + 25)}
+          >
+            <ChevronRight />
+          </button>
+          <span aria-live="polite">{selected.size} selected</span>
+          {selected.size > 0 && (
+            <button onClick={() => setSelected(new Map())}>
+              Clear selection
+            </button>
+          )}
+        </div>
+        <button className="primary" disabled={!selected.size} onClick={apply}>
+          Add selected instruments
+        </button>
+      </div>
+      {notice && <p role="alert">{notice}</p>}
+    </div>
+  );
+}
+
 export function Picker({
   scope,
   view,
@@ -191,6 +592,8 @@ export function Picker({
   canAppend = false,
   single = false,
   derived = false,
+  existing = [],
+  onCancel,
 }: Props) {
   const key = scope + "/" + view;
   const [selected, update] = useState<Item[]>(() => baskets.get(key) ?? []);
@@ -214,7 +617,18 @@ export function Picker({
         (markets ? "/inventory/markets?" : "/datasets?") + args,
         signal,
       ),
+    enabled: !markets,
   });
+  if (markets) {
+    return (
+      <MarketsView
+        capabilities={capabilities}
+        existing={existing}
+        onApply={onApply}
+        onCancel={onCancel}
+      />
+    );
+  }
   const items =
     page.data?.rows.flatMap<Item>((row) => {
       if ("key" in row)

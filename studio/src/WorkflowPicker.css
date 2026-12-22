@@ -56,3 +56,61 @@
 .wf-tools .row > label select {
   max-width: 100%;
 }
+
+.wf-filters {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.wf-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.wf-results {
+  max-height: 480px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.wf-results-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.wf-results-table th,
+.wf-results-table td {
+  padding: 6px 10px;
+  font-size: 14px;
+  text-align: left;
+  vertical-align: middle;
+}
+.wf-results-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--raised);
+  z-index: 1;
+}
+.wf-results-table tbody tr {
+  cursor: pointer;
+}
+.wf-results-table tbody tr:hover {
+  background: var(--accent);
+}
+.wf-results-table tbody tr.selected {
+  background: var(--accent);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.wf-results-table .wf-symbol {
+  font-weight: 650;
+}
+.wf-results-table input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 16px;
+  height: 16px;
+}
+.wf-picker-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding-top: 8px;
+}
