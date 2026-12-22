@@ -11,6 +11,7 @@ source "$root/scripts/install/studio.sh"
 mode=runtime
 environment=production
 dry_run=false
+stop_studio=false
 skip_market_init=false
 init_markets=false
 launch=true
@@ -35,6 +36,7 @@ for option in "$@"; do
     ;;
   --init-markets) init_markets=true ;;
   --skip-market-init) skip_market_init=true ;;
+  --stop-studio) stop_studio=true ;;
   --help | -h)
     usage
     exit 0
@@ -102,6 +104,7 @@ printf '  Verified %s\n' "$neovim_version"
 stage "Forge and CLI"
 install_forge
 check_launchers
+stop_studio_before_install
 if [[ $mode != minimal ]]; then
   stage "FinThesis Studio and Research"
   build_studio

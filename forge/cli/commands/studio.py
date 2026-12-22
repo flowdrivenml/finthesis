@@ -19,14 +19,86 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "--port", type=int, help="Require this loopback port. Omit for automatic selection."
     )
     add_database_options(parser)
-    doctor = parser.add_subparsers(dest="studio_action").add_parser(
-        "doctor", help="Check installed Studio and Research components."
-    )
+    actions = parser.add_subparsers(dest="studio_action")
+    doctor = actions.add_parser("doctor", help="Check installed Studio and Research components.")
     add_database_options(doctor)
     doctor.add_argument(
         "--smoke-test", action="store_true", help="Execute an isolated disposable notebook."
     )
+    status = actions.add_parser("status", help="Report the Studio instance for this checkout.")
+    add_database_options(status)
+    stop = actions.add_parser("stop", help="Gracefully stop Studio and managed notebook servers.")
+    add_database_options(stop)
+    stop.add_argument(
+        "--notebooks",
+        action="store_true",
+        help="Also stop managed notebook servers for the selected environment.",
+    )
+    stop.add_argument(
+        "--all",
+        action="store_true",
+        help="Stop Studio and managed notebook servers in both environments.",
+    )
+    stop.add_argument(
+        "--force",
+        action="store_true",
+        help="Force-terminate verified processes that ignore graceful shutdown.",
+    )
+    stop.add_argument(
+        "--timeout",
+        type=float,
+        default=30.0,
+        help="Graceful shutdown period in seconds (default: 30).",
+    )
+    restart = actions.add_parser("restart", help="Gracefully stop and relaunch Studio.")
+    add_database_options(restart)
+    restart.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Print a one-use, two-minute local link without opening a browser.",
+    )
+    restart.add_argument(
+        "--port", type=int, help="Require this loopback port. Omit for automatic selection."
+    )
     parser.set_defaults(service_handler=run)
+
+
+def _print_report(report: dict, *, as_json: bool, render) -> None:
+    if as_json:
+        print(json.dumps(report))
+    else:
+        render(report)
+
+
+def _render_status(report: dict) -> None:
+    print(f"State        {report['state']}")
+    print(f"Environment  {report['environment']}")
+    print(f"Project root {report['project_root']}")
+    if report.get("pid"):
+        print(f"PID          {report['pid']}")
+        print(f"Address      {report['address']}")
+        if report.get("uptime_seconds") is not None:
+            print(f"Uptime       {report['uptime_seconds']:.0f}s")
+    for notebook in report.get("notebooks", []):
+        location = notebook.get("notebook") or notebook["project_dir"]
+        suffix = " (orphaned)" if notebook.get("orphaned") else ""
+        print(f"Notebook     {notebook['editor']} pid {notebook['pid']} · {location}{suffix}")
+    for lock in report.get("blocking_locks", []):
+        print(f"Lock held    {lock}")
+
+
+def _render_stop(report: dict) -> None:
+    for studio in report["studios"]:
+        outcome = "stopped" if studio["stopped"] else "still running"
+        print(
+            f"Studio ({studio['environment']}): {outcome}"
+            + (f" (pid {studio['pid']})" if studio.get("pid") else "")
+        )
+        for remaining in studio.get("remaining", []):
+            print(f"  Remaining: {remaining}")
+    for notebook in report["notebooks"]:
+        outcome = "stopped" if notebook["stopped"] else "still running"
+        print(f"Notebook {notebook['editor']} pid {notebook['pid']}: {outcome}")
 
 
 def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
@@ -50,6 +122,48 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             for name, value in report.items():
                 print(f"{name:<25} {value}")
         return 0 if ok else 1
+    if arguments.studio_action == "status":
+        from forge.studio import lifecycle
+
+        report = lifecycle.status(context.paths.root, context.testing)
+        _print_report(report, as_json=arguments.as_json, render=_render_status)
+        return 0 if report["state"] in ("running", "stopped") else 1
+    if arguments.studio_action == "stop":
+        from forge.studio import lifecycle
+
+        if arguments.timeout <= 0:
+            raise FinThesisError("Choose a positive --timeout.")
+        report = lifecycle.stop(
+            context.paths.root,
+            context.testing,
+            notebooks=arguments.notebooks,
+            all_environments=arguments.all,
+            timeout=arguments.timeout,
+            force=arguments.force,
+        )
+        _print_report(report, as_json=arguments.as_json, render=_render_stop)
+        return 0 if report["stopped"] else 1
+    if arguments.studio_action == "restart":
+        from forge.studio import lifecycle
+
+        if arguments.port is not None and not 1 <= arguments.port <= 65535:
+            raise FinThesisError("Choose a port between 1 and 65535.")
+        report = lifecycle.stop(context.paths.root, context.testing, timeout=30.0)
+        if not report["stopped"]:
+            raise FinThesisError(
+                "Studio did not stop. Run ft studio stop --force to force-terminate verified processes."
+            )
+        try:
+            from forge.studio.server import serve
+        except ImportError as exc:
+            raise FinThesisError(
+                "Studio is unavailable. Run ./install.sh without --minimal."
+            ) from exc
+        try:
+            asyncio.run(serve(context, port=arguments.port, browser=not arguments.no_browser))
+        except KeyboardInterrupt:
+            return 0
+        return 0
     if arguments.as_json:
         raise FinThesisError("Use ft --json studio doctor for a diagnostic report.")
     if arguments.port is not None and not 1 <= arguments.port <= 65535:

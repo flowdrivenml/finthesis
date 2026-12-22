@@ -14,6 +14,19 @@ Keep the terminal open. Check the environment in the header and the registry UUI
 
 Studio opens your default browser on a free `127.0.0.1` port. If you close the tab, rerun the same command. The new tab connects to the running instance for that checkout, registry and settings. If the browser stays closed, use `ft studio --no-browser` and open the one-use link on this computer within two minutes. Stop the original instance before changing the registry file, settings or [port](../reference/cli/forge.md#browser-workspace).
 
+## Manage the Studio lifecycle
+
+```bash
+ft studio status
+ft studio stop
+ft studio stop --notebooks
+ft studio stop --all
+ft studio restart
+ft studio restart --testing --no-browser
+```
+
+`ft studio status` reports the state (running, stopped, suspended or unresponsive), environment, PID, address, uptime, managed notebook servers and migration-blocking locks. `ft studio stop` gracefully terminates the selected instance; `--notebooks` also stops managed notebook servers for that environment, and `--all` covers both environments. Only verified FinThesis processes are signalled — unrelated JupyterLab or Marimo servers are left alone. Add `--force` only for verified processes that ignore graceful shutdown. `ft studio restart` stops the instance, waits for its locks and port to be released, and relaunches it. Add `--json` before the subcommand (for example `ft --json studio status`) for machine-readable reports.
+
 In **Diagnostics**, check the environment before opening the other registry in a new tab. Your current operations stay with their original registry. An additional server started from Studio shares the lifetime of the launching process.
 
 > [!IMPORTANT]

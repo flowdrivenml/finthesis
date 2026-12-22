@@ -19,6 +19,7 @@ import uvicorn
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import OwnershipConflictError, acquire_file_lock
 from forge.startup.context import ApplicationContext
+from forge.studio import lifecycle
 from forge.studio.app import ASSETS, create_app, registry
 from forge.studio.session import Session, open_or_print, private_directory, wait_for_start
 
@@ -165,6 +166,15 @@ async def serve(
         except OSError as exc:
             raise FinThesisError("Port unavailable. Choose another --port or omit it.") from exc
         session = Session(listener.getsockname()[1])
+        with suppress(OSError):
+            lifecycle.write_record(
+                folder,
+                pid=os.getpid(),
+                port=listener.getsockname()[1],
+                environment="testing" if context.testing else "production",
+                project_root=context.paths.root,
+                data_root=context.paths.data_root,
+            )
         secondary: asyncio.Task[None] | None = None
         switching = asyncio.Lock()
 
@@ -223,3 +233,5 @@ async def serve(
                     await secondary
             if not task.done():
                 await task
+            with suppress(OSError):
+                lifecycle.remove_record(folder, os.getpid())

@@ -1,3 +1,39 @@
+# Gracefully stop verified Studio and managed notebook servers before
+# migrations. Uses the checkout's lifecycle module, so upgrades from an
+# ft executable without `studio stop` are handled too.
+stop_studio_before_install() {
+    local report rc=0
+    if [[ $stop_studio == true ]]; then
+        printf '  Stopping Studio and managed notebook servers (graceful).\n'
+        printf '  Save notebook work first; unsaved edits are not preserved by shutdown.\n'
+        python3 "$root/scripts/install/stop_studio.py" "$root" stop ||
+            fail "Studio or managed notebook servers did not stop. Run ft studio status, then ft studio stop --all (add --force only for verified processes)."
+        return 0
+    fi
+    report=$(python3 "$root/scripts/install/stop_studio.py" "$root" check) || rc=$?
+    if [[ $rc == 0 ]]; then
+        return 0
+    fi
+    printf '%s\n' "$report" >&2
+    if [[ -t 0 ]]; then
+        printf '  Studio or managed notebook servers hold migration locks. Save notebook work first.\n'
+        printf '  Stop them gracefully now? [y/N] '
+        local answer
+        IFS= read -r answer || answer=n
+        case "$answer" in
+        y | Y | yes | YES)
+            python3 "$root/scripts/install/stop_studio.py" "$root" stop ||
+                fail "Studio or managed notebook servers did not stop. Run ft studio status, then ft studio stop --all."
+            ;;
+        *)
+            fail "Installation paused: migration-blocking locks are held. Save notebook work, run ft studio stop --all, or rerun with --stop-studio."
+            ;;
+        esac
+    else
+        fail "Migration-blocking locks are held by Studio or managed notebook servers. Save notebook work, run ft studio stop --all, or rerun with --stop-studio."
+    fi
+}
+
 # Build in a subshell so an installer-provisioned toolchain never changes PATH.
 studio_node_version=24.22.0
 

@@ -46,6 +46,7 @@ For the development installer and testing registry, see [contributor setup](../d
 | `--desktop` | Add a FinThesis Studio application menu entry on Linux. Use `--remove-desktop` to remove the managed entry. |
 | `--init-markets` | Explicitly collect the full catalogue, enrich specifications and publish rankings. Requires network access. |
 | `--skip-market-init` | Finish local setup and database migrations without collecting provider metadata or building rankings. |
+| `--stop-studio` | Gracefully stop verified Studio and managed notebook servers before migrations. Never force-closes. |
 | `--help` | Show usage. |
 
 Use one profile per invocation. Run `./install.sh` again to upgrade a minimal installation. The installer refuses to redirect full launchers to a minimal profile. A development installation initializes testing, but commands still default to production.
@@ -67,6 +68,8 @@ The installer options `--init-markets` and `--skip-market-init` are mutually exc
 ## Launch and PATH
 
 Rerun the same installer after updating or moving a checkout. It checks managed artifacts, rebuilds changed components and retains existing configuration and data. If a browser cannot open, the installation remains complete. Use `ft studio --no-browser` for a short-lived sign-in link on this machine. Do not share that link. Launch again to get a new link if it expires.
+
+If Studio or managed notebook servers are still running, the installer detects the migration-blocking locks before migrating. Save notebook work first, then either stop them with `ft studio stop --all` or rerun with `--stop-studio` to shut them down gracefully. The installer never force-closes active notebooks.
 
 When your shell cannot find the installed command, check `~/.local/bin/ft --version`. For Bash or Zsh, use `export PATH="$HOME/.local/bin:$PATH"` in the current terminal. In Fish, use `fish_add_path ~/.local/bin`. The installer leaves shell configuration alone.
 

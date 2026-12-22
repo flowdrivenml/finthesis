@@ -24,6 +24,8 @@ Usage: ./install.sh [--dev | --minimal] [--dry-run] [--no-launch]
   --dry-run           Inspect executable availability and print the plan.
   --init-markets      Request full provider collection, enrichment and rankings.
   --skip-market-init  Explicitly skip provider collection and rankings.
+  --stop-studio       Gracefully stop verified Studio and managed notebook
+                      servers before migrations (never force-closes).
   --help              Show this help.
 HELP
 }
