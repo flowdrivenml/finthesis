@@ -33,6 +33,7 @@ class EnvironmentSummary(BaseModel):
 class Package(BaseModel):
     name: str
     version: str
+    size: int | None = Field(default=None, description="Installed size in bytes")
     dependencies: list[str]
     direct: bool
 
@@ -107,6 +108,46 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
             entries = distributions()
         packages: list[Package] = []
         for dist in entries:
+            path = getattr(dist, "_path", None)
+            pkg_size: int | None = None
+            if path:
+                dist_info = Path(str(path))
+                site_packages = dist_info.parent
+                rec = dist.read_text("RECORD")
+                total = 0
+                if rec:
+                    for line in rec.splitlines():
+                        parts = line.split(",")
+                        if parts:
+                            try:
+                                fp = site_packages / parts[0]
+                                if fp.is_file():
+                                    total += fp.stat().st_size
+                            except Exception:
+                                pass
+                else:
+                    try:
+                        for p in dist_info.rglob("*"):
+                            if p.is_file():
+                                total += p.stat().st_size
+                        top_level = dist.read_text("top_level.txt")
+                        if top_level:
+                            for tl in top_level.splitlines():
+                                tl = tl.strip()
+                                if not tl:
+                                    continue
+                                for cand in [site_packages / tl, site_packages / f"{tl}.py", site_packages / f"{tl}.so"]:
+                                    if cand.is_file():
+                                        total += cand.stat().st_size
+                                    elif cand.is_dir():
+                                        for p in cand.rglob("*"):
+                                            if p.is_file():
+                                                total += p.stat().st_size
+                    except Exception:
+                        pass
+                if total > 0:
+                    pkg_size = total
+
             requirements = sorted(
                 {
                     normalize(re.split(r"[^a-zA-Z0-9._-]", req.strip(), maxsplit=1)[0])
@@ -118,6 +159,7 @@ def details(paths: ProjectPaths, environment: str) -> EnvironmentDetails:
                 Package(
                     name=dist.name,
                     version=dist.version,
+                    size=pkg_size,
                     dependencies=requirements,
                     direct=normalize(dist.name) in direct,
                 )

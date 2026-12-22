@@ -382,9 +382,50 @@ function Detail({
   });
   const busy = change.isPending || remove.isPending;
   const blocked = busy || !!item.active?.length;
-  const rows = data?.packages.filter((p) =>
+  const [sortBy, setSortBy] = useState<"name" | "version" | "size" | "management">("name");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+
+  function formatSize(bytes?: number | null) {
+    if (bytes == null || bytes <= 0) return "—";
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KiB";
+    if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MiB";
+    return (bytes / (1024 * 1024 * 1024)).toFixed(1) + " GiB";
+  }
+
+  const filtered = data?.packages.filter((p) =>
     p.name.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  ) || [];
+
+  const rows = [...filtered].sort((a, b) => {
+    let cmp = 0;
+    if (sortBy === "name") {
+      cmp = a.name.localeCompare(b.name);
+    } else if (sortBy === "version") {
+      cmp = a.version.localeCompare(b.version, undefined, { numeric: true });
+    } else if (sortBy === "size") {
+      const sa = a.size ?? -1;
+      const sb = b.size ?? -1;
+      if (sa === -1 && sb === -1) cmp = a.name.localeCompare(b.name);
+      else if (sa === -1) cmp = 1;
+      else if (sb === -1) cmp = -1;
+      else cmp = sa - sb;
+    } else if (sortBy === "management") {
+      const ma = a.direct ? "User" : (item.id === standard ? "Protected" : "Dependency");
+      const mb = b.direct ? "User" : (item.id === standard ? "Protected" : "Dependency");
+      cmp = ma.localeCompare(mb) || a.name.localeCompare(b.name);
+    }
+    return sortDir === "asc" ? cmp : -cmp;
+  });
+
+  function toggleSort(col: "name" | "version" | "size" | "management") {
+    if (sortBy === col) {
+      setSortDir(sortDir === "asc" ? "desc" : "asc");
+    } else {
+      setSortBy(col);
+      setSortDir(col === "size" ? "desc" : "asc");
+    }
+  }
   return (
     <section className="panel pad stack env-detail">
       <div className="between">
@@ -531,9 +572,19 @@ function Detail({
               <table>
                 <thead>
                   <tr>
-                    <th>Package</th>
-                    <th>Version</th>
-                    <th>Management</th>
+                    <th onClick={() => toggleSort("name")} style={{ cursor: "pointer" }}>
+                      Package {sortBy === "name" ? (sortDir === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th onClick={() => toggleSort("version")} style={{ cursor: "pointer" }}>
+                      Version {sortBy === "version" ? (sortDir === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th onClick={() => toggleSort("size")} style={{ cursor: "pointer" }}>
+                      Installed size {sortBy === "size" ? (sortDir === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th onClick={() => toggleSort("management")} style={{ cursor: "pointer" }}>
+                      Management {sortBy === "management" ? (sortDir === "asc" ? "▲" : "▼") : ""}
+                    </th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -557,6 +608,20 @@ function Detail({
                             <span className="env-ready">
                               {" "}
                               → {next.latest_version}
+                            </span>
+                          )}
+                        </td>
+                        <td className="mono">
+                          {formatSize(p.size)}
+                        </td>
+                        <td>
+                          {p.direct ? (
+                            <span className="env-ready">User</span>
+                          ) : (
+                            <span className="muted">
+                              {item.id === standard
+                                ? "Protected"
+                                : "Dependency"}
                             </span>
                           )}
                         </td>
@@ -588,11 +653,7 @@ function Detail({
                               </button>
                             </div>
                           ) : (
-                            <span className="muted">
-                              {item.id === standard
-                                ? "Protected"
-                                : "Dependency"}
-                            </span>
+                            <span className="muted">—</span>
                           )}
                         </td>
                       </tr>
