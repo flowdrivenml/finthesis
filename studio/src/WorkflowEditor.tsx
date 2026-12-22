@@ -341,6 +341,110 @@ function RequestTable({
   );
 }
 
+function PeriodEditor({
+  fields,
+  busy,
+  update,
+}: {
+  fields: { key: string; value: string }[];
+  busy: boolean;
+  update: FormMutation;
+}) {
+  const start = fields.find((f) => f.key === "interval.start")?.value ?? "";
+  const end = fields.find((f) => f.key === "interval.end")?.value ?? "";
+  const apply = (nextStart: string, nextEnd: string) => {
+    update.mutate({
+      changes: { "interval.start": nextStart, "interval.end": nextEnd },
+    });
+  };
+  const preset = (days: number | "ytd") => {
+    const now = new Date();
+    const endDate = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const startDate =
+      days === "ytd"
+        ? new Date(Date.UTC(now.getUTCFullYear(), 0, 1))
+        : new Date(endDate.getTime() - days * 86_400_000);
+    apply(
+      startDate.toISOString().replace(/\.\d{3}Z$/, "Z"),
+      endDate.toISOString().replace(/\.\d{3}Z$/, "Z"),
+    );
+  };
+  const duration = (() => {
+    const a = Date.parse(start);
+    const b = Date.parse(end);
+    if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return null;
+    const days = Math.round((b - a) / 86_400_000);
+    return days === 1 ? "1 day" : `${days} days`;
+  })();
+  return (
+    <section className="stack">
+      <h3>Historical period (UTC)</h3>
+      <div className="row">
+        {(
+          [
+            ["Previous 7 days", 7],
+            ["Previous 30 days", 30],
+            ["Previous 90 days", 90],
+            ["Previous 365 days", 365],
+            ["Year to date", "ytd"],
+          ] as const
+        ).map(([label, value]) => (
+          <button key={label} disabled={busy} onClick={() => preset(value)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        <label>
+          Start (UTC, inclusive)
+          <input
+            type="text"
+            aria-label="Period start"
+            defaultValue={start}
+            disabled={busy}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+            onBlur={(event) => {
+              if (event.target.value !== start) {
+                update.mutate({
+                  changes: { "interval.start": event.target.value },
+                });
+              }
+            }}
+          />
+        </label>
+        <label>
+          End (UTC, exclusive)
+          <input
+            type="text"
+            aria-label="Period end"
+            defaultValue={end}
+            disabled={busy}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+            onBlur={(event) => {
+              if (event.target.value !== end) {
+                update.mutate({
+                  changes: { "interval.end": event.target.value },
+                });
+              }
+            }}
+          />
+        </label>
+        {duration && <span className="muted">{duration}</span>}
+      </div>
+      <p className="muted">
+        The interval includes the start and excludes the end. Individual
+        requests keep their own start and end in the table above.
+      </p>
+    </section>
+  );
+}
+
 function Editor({
   workflow,
   workspace,
@@ -554,6 +658,11 @@ function Editor({
               {appendError && <p role="alert">{appendError}</p>}
               {form.data && (
                 <>
+                  <PeriodEditor
+                    fields={form.data.fields}
+                    busy={busy}
+                    update={update}
+                  />
                   <RequestTable
                     fields={form.data.fields}
                     busy={busy}

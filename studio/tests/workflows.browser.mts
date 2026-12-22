@@ -58,7 +58,21 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
       };
       if (body.text === "removed") {
         await route.fulfill({
-          json: { text: "removed", fields: [], requests: [], archives: [], files: [], conversion: false, sourcePublication: null, registeredGroups: [], pinned: false, derivedSource: null, approved: [], appended: null, skipped: [] },
+          json: {
+            text: "removed",
+            fields: [],
+            requests: [],
+            archives: [],
+            files: [],
+            conversion: false,
+            sourcePublication: null,
+            registeredGroups: [],
+            pinned: false,
+            derivedSource: null,
+            approved: [],
+            appended: null,
+            skipped: [],
+          },
         });
         return;
       }
@@ -73,11 +87,24 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
           { key: "requests.1.end", value: "2026-09-02T00:00:00Z" },
           { key: "interval.start", value: "2026-09-01T00:00:00Z" },
         ].filter(
-          (f) =>
-            !body.remove!.some((n) => f.key.startsWith(`requests.${n}.`)),
+          (f) => !body.remove!.some((n) => f.key.startsWith(`requests.${n}.`)),
         );
         await route.fulfill({
-          json: { text: "removed", fields, requests: [], archives: [], files: [], conversion: false, sourcePublication: null, registeredGroups: [], pinned: false, derivedSource: null, approved: [], appended: null, skipped: [] },
+          json: {
+            text: "removed",
+            fields,
+            requests: [],
+            archives: [],
+            files: [],
+            conversion: false,
+            sourcePublication: null,
+            registeredGroups: [],
+            pinned: false,
+            derivedSource: null,
+            approved: [],
+            appended: null,
+            skipped: [],
+          },
         });
         return;
       }
