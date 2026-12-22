@@ -119,6 +119,71 @@ function Custom({
   );
 }
 
+function PasteSymbols({
+  items,
+  selected,
+  add,
+}: {
+  items: Item[];
+  selected: Item[];
+  add: (item: Item) => void;
+}) {
+  const [text, setText] = useState("");
+  const [report, setReport] = useState<string | null>(null);
+  const resolve = () => {
+    const symbols = [...new Set(text.split(/[\s,]+/).filter(Boolean))];
+    const matched: Item[] = [];
+    const unknown: string[] = [];
+    const ambiguous: string[] = [];
+    for (const symbol of symbols) {
+      const candidates = items.filter((item) =>
+        item.label.toUpperCase().includes(symbol.toUpperCase()),
+      );
+      const distinct = new Map(candidates.map((c) => [c.key, c]));
+      if (distinct.size === 1) matched.push([...distinct.values()][0]);
+      else if (distinct.size > 1) ambiguous.push(symbol);
+      else unknown.push(symbol);
+    }
+    matched.forEach(add);
+    setReport(
+      [
+        matched.length ? `${matched.length} matched and added` : null,
+        ambiguous.length
+          ? `Ambiguous (not added): ${ambiguous.join(", ")}`
+          : null,
+        unknown.length ? `Unknown on this page: ${unknown.join(", ")}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || "No symbols entered.",
+    );
+  };
+  return (
+    <details>
+      <summary>Paste symbols</summary>
+      <p className="muted">
+        Separate symbols with commas, spaces, or new lines. Symbols are resolved
+        against the current page; ambiguous symbols are never guessed.
+      </p>
+      <label>
+        Symbols
+        <textarea
+          aria-label="Paste symbols"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={3}
+        />
+      </label>
+      <div className="row">
+        <button onClick={resolve} disabled={!text.trim()}>
+          Resolve symbols
+        </button>
+        <span className="muted">{selected.length} selected</span>
+      </div>
+      {report && <p role="status">{report}</p>}
+    </details>
+  );
+}
+
 export function Picker({
   scope,
   view,
@@ -259,6 +324,7 @@ export function Picker({
       {markets && capabilities.data && (
         <Custom capabilities={capabilities.data} add={add} />
       )}
+      {markets && <PasteSymbols items={items} selected={selected} add={add} />}
       <div className="between">
         <h3 aria-live="polite">{selected.length} selected</h3>
         {selected.length > 0 && (
