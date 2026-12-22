@@ -19,6 +19,7 @@ import stat
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 RECORD_NAME = "studio.json"
 DEFAULT_TIMEOUT = 30.0
@@ -473,17 +474,45 @@ def blocking_locks(root: Path) -> list[str]:
     return held
 
 
-def status(root: Path, testing: bool, *, notebooks: bool = True) -> dict:
+def answering(port: int) -> bool:
+    """Bounded check that something accepts connections on the loopback port."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def advice(state: str, testing: bool) -> str | None:
+    """The exact supported command for a state that needs attention."""
+    ft = "ft --testing studio" if testing else "ft studio"
+    return {
+        "starting": f"Wait a few seconds, then run {ft} status.",
+        "suspended": f"Resume it with fg in its terminal, or run {ft} restart.",
+        "unreachable": f"Run {ft} restart. Add nothing else unless it stays running.",
+        "unresponsive": f"Run {ft} restart. If it does not stop: {ft} stop --force.",
+        "unverified": (
+            "The recorded process could not be verified and will not be signalled. "
+            f"Check it yourself, then run {ft} status."
+        ),
+    }.get(state)
+
+
+def status(root: Path, testing: bool, *, notebooks: bool = True) -> dict[str, Any]:
     folder = state_folder(root, testing)
     info = verify_studio(folder, root, testing)
     record = read_record(folder)
-    if info is None and record and process_state(record["pid"]) is not None:
-        state = "unresponsive"
-    elif info is None:
-        state = "stopped"
+    live = bool(record) and process_state(record["pid"]) is not None
+    if info is None:
+        # A held lock without a live record is a launch that has not published yet.
+        state = "unverified" if live else "stopped"
+        if not live and lock_held(folder / "owner"):
+            state = "starting"
+    elif info.state == "running" and info.port and not answering(info.port):
+        state = "unreachable"
     else:
         state = info.state
-    notebook_list: list[dict] = []
+    notebook_list: list[dict[str, Any]] = []
     if notebooks:
         studio_pid = info.pid if info else None
         for item in discover_notebooks(root, testing):
@@ -500,6 +529,8 @@ def status(root: Path, testing: bool, *, notebooks: bool = True) -> dict:
             )
     return {
         "state": state,
+        "stale_record": bool(record) and not live,
+        "advice": advice(state, testing),
         "environment": "testing" if testing else "production",
         "project_root": str(root),
         "pid": info.pid if info else None,

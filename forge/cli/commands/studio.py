@@ -79,6 +79,8 @@ def _render_status(report: dict) -> None:
         print(f"Address      {report['address']}")
         if report.get("uptime_seconds") is not None:
             print(f"Uptime       {report['uptime_seconds']:.0f}s")
+    if report.get("advice"):
+        print(f"Next         {report['advice']}")
     for notebook in report.get("notebooks", []):
         location = notebook.get("notebook") or notebook["project_dir"]
         suffix = " (orphaned)" if notebook.get("orphaned") else ""

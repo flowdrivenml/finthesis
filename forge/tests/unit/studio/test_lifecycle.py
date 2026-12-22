@@ -86,11 +86,18 @@ def test_status_stopped_when_nothing_runs(home: Path, tmp_path: Path) -> None:
     assert report["notebooks"] == []
 
 
-def test_status_running_and_stop(home: Path, tmp_path: Path) -> None:
+def test_status_running_and_stop(
+    home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     proc = fake_studio(tmp_path)
     try:
         folder = record_for(tmp_path, proc)
         with acquire_file_lock(folder / "owner"):
+            monkeypatch.setattr(lifecycle, "answering", lambda port: False)
+            unreachable = lifecycle.status(tmp_path, False)
+            assert unreachable["state"] == "unreachable"
+            assert "ft studio restart" in unreachable["advice"]
+            monkeypatch.setattr(lifecycle, "answering", lambda port: True)
             report = lifecycle.status(tmp_path, False)
             assert report["state"] == "running"
             assert report["pid"] == proc.pid
@@ -103,6 +110,15 @@ def test_status_running_and_stop(home: Path, tmp_path: Path) -> None:
     finally:
         proc.kill()
         proc.wait()
+
+
+def test_lock_without_record_is_starting(home: Path, tmp_path: Path) -> None:
+    folder = lifecycle.state_folder(tmp_path, True)
+    folder.mkdir(parents=True, mode=0o700)
+    with acquire_file_lock(folder / "owner"):
+        report = lifecycle.status(tmp_path, True)
+    assert report["state"] == "starting"
+    assert "ft --testing studio status" in report["advice"]
 
 
 def test_stop_is_idempotent(home: Path, tmp_path: Path) -> None:

@@ -4,6 +4,8 @@ import asyncio
 import socket
 from contextlib import suppress
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -11,7 +13,7 @@ import pytest
 
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
-from forge.startup.context import build_context
+from forge.startup.context import ApplicationContext, build_context
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
@@ -72,7 +74,7 @@ async def test_resources(workspace: Path, tmp_path: Path, monkeypatch: pytest.Mo
     (tmp_path / "index.html").touch()
     monkeypatch.setattr(server, "ASSETS", tmp_path)
     with acquire_file_lock(private_directory(context) / "owner"):
-        with pytest.raises(FinThesisError, match="already owns"):
+        with pytest.raises(FinThesisError, match="Studio is starting"):
             await server.serve(context, port=None, browser=False)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -177,20 +179,21 @@ async def test_reconnect_during_startup(tmp_path: Path) -> None:
     from forge.studio.session import Session
 
     session = Session(49230)
+    context = cast(ApplicationContext, SimpleNamespace(testing=True))
     owner = b"x" * 32
-    pending = asyncio.create_task(server.reconnect(tmp_path, owner, None))
+    pending = asyncio.create_task(server.reconnect(tmp_path, owner, None, context))
     await asyncio.sleep(0.075)
     assert not pending.done()
     async with server.control(tmp_path, session, owner):
         original = await pending
-        repeat = await server.reconnect(tmp_path, owner, None)
+        repeat = await server.reconnect(tmp_path, owner, None, context)
         assert repeat != original
         for url in (original, repeat):
             body = b"access=" + urlsplit(url).fragment.encode()
             assert session.exchange(body)
             assert not session.exchange(body)
-        with pytest.raises(FinThesisError, match="settings"):
-            await server.reconnect(tmp_path, b"y" * 32, None)
+        with pytest.raises(FinThesisError, match="different settings.*ft --testing studio restart"):
+            await server.reconnect(tmp_path, b"y" * 32, None, context)
     assert not (tmp_path / "control").exists()
 
 

@@ -96,7 +96,24 @@ def control_socket(folder: Path) -> Path:
     return path
 
 
-async def reconnect(folder: Path, owner: bytes, port: int | None) -> str:
+def unavailable(context: ApplicationContext, *, answered: bool) -> str:
+    """Explain why the running instance could not be reopened."""
+    ft = "ft --testing studio" if context.testing else "ft studio"
+    if answered:
+        return (
+            "The running Studio was started with different settings, data roots, registry "
+            f"or installation, so it cannot be reopened from here. Save notebooks, then run {ft} restart."
+        )
+    report = lifecycle.status(context.paths.root, context.testing, notebooks=False)
+    state = report["state"]
+    found = "is not answering" if state == "running" else f"is {state}"
+    return f"Studio {found}. " + (report["advice"] or f"Run {ft} restart.")
+
+
+async def reconnect(
+    folder: Path, owner: bytes, port: int | None, context: ApplicationContext
+) -> str:
+    answered = False
     try:
         async with asyncio.timeout(4):
             while True:
@@ -111,6 +128,8 @@ async def reconnect(folder: Path, owner: bytes, port: int | None) -> str:
                 writer.write(owner)
                 await writer.drain()
                 url = (await reader.readline()).decode().strip()
+                # The listener closes without a ticket when the identity differs.
+                answered = not url
             finally:
                 writer.close()
             target = urlsplit(url)
@@ -122,10 +141,8 @@ async def reconnect(folder: Path, owner: bytes, port: int | None) -> str:
             ):
                 raise ValueError
     except (OSError, ValueError, TimeoutError):
-        raise FinThesisError(
-            "Studio already owns this checkout and environment. Its registry or settings "
-            "may have changed. Wait for startup or stop the running instance and retry."
-        ) from None
+        message = await asyncio.to_thread(unavailable, context, answered=answered)
+        raise FinThesisError(message) from None
     if port and target.port != port:
         raise FinThesisError("Studio is already running on another port. Omit --port to reopen it.")
     return url
@@ -153,7 +170,7 @@ async def serve(
     try:
         lock = acquire_file_lock(folder / "owner")
     except OwnershipConflictError:
-        url = await reconnect(folder, owner, port)
+        url = await reconnect(folder, owner, port, context)
         if ready is not None:
             ready.set_result(url)
         else:
@@ -183,7 +200,7 @@ async def serve(
             other = replace(context, testing=not context.testing)
             async with switching:
                 if ready is not None or (secondary and not secondary.done()):
-                    return await reconnect(private_directory(other), identity(other), None)
+                    return await reconnect(private_directory(other), identity(other), None, other)
                 started = asyncio.get_running_loop().create_future()
                 secondary = asyncio.create_task(
                     serve(other, port=None, browser=False, ready=started), context=Context()
