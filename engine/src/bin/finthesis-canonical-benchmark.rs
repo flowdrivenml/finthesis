@@ -18,9 +18,12 @@ use finthesis_engine::{
                 CustomJob, CustomOutput, MappingEntry, ProfilePin, SchemaPin, SourceFormat,
                 SourceOrdering, SourceSpec, StreamContext,
             },
+            decode::{RawField, decode_payload, decode_timestamp},
             execute_custom_job,
-            plan::CompiledPlan,
-            verify_custom_publication,
+            integrity::IntegrityRecorder,
+            merge::{CanonicalMergeJob, execute_canonical_merge},
+            plan::{CompiledPlan, Extract, SourceKey},
+            verify::verify_custom_publication,
         },
         parquet::{ParquetTradeWriter, trade_schema},
     },
@@ -30,8 +33,10 @@ use finthesis_engine::{
         },
         domain::canonical::{EventEnvelope, Exchange, Trade, TradeSide},
         historical::{IntegrityPolicy, ResourceConfig, limits::NormalizationLimits},
+        io::source::{JsonlDecoder, with_validated_source_reader},
         normalization::{TimestampEncoding, parse_decimal},
         persistence::config::ParquetResourceConfig,
+        validation::IntegrityObservationTrace,
     },
 };
 use serde_json::json;
@@ -657,6 +662,376 @@ fn type_sizes() -> serde_json::Value {
     })
 }
 
+// -----------------------------------------------------------------------------
+// Stage benchmarks
+// -----------------------------------------------------------------------------
+
+fn stage_report(
+    case: &str,
+    description: &str,
+    records: u64,
+    iterations: u32,
+    mut run: impl FnMut() -> f64,
+) -> serde_json::Value {
+    let mut durations = Vec::with_capacity(iterations as usize);
+    for _ in 0..iterations {
+        durations.push(run());
+    }
+    durations.sort_by(|left, right| left.partial_cmp(right).unwrap());
+    let median = durations[durations.len() / 2];
+    json!({
+        "case": case,
+        "description": description,
+        "path": "stage",
+        "records": records,
+        "iterations": iterations,
+        "median_seconds": median,
+        "records_per_second": if median > 0.0 { records as f64 / median } else { 0.0 },
+        "peak_rss_bytes": peak_rss_bytes(),
+    })
+}
+
+fn run_schema_parse_case(records: u64, iterations: u32) -> serde_json::Value {
+    let text = r#"schema_version = 1
+
+[schema]
+id = "bench_schema"
+version = 1
+description = "Benchmark schema"
+
+[[fields]]
+name = "funding_rate"
+type = "decimal"
+precision = 38
+scale = 18
+nullable = false
+unit = "ratio"
+
+[[fields]]
+name = "mark_price"
+type = "decimal"
+precision = 38
+scale = 18
+nullable = true
+
+[[fields]]
+name = "wide"
+type = "decimal"
+precision = 60
+scale = 20
+nullable = true
+
+[[fields]]
+name = "label"
+type = "string"
+nullable = true
+
+[[fields]]
+name = "when"
+type = "timestamp_ns"
+nullable = true
+"#;
+    let per_iteration = 1000u64;
+    let mut report = stage_report(
+        "schema_parse",
+        "TOML parse, validation and fingerprint",
+        0,
+        iterations,
+        || {
+            let start = Instant::now();
+            for _ in 0..per_iteration {
+                let schema = CanonicalSchema::parse_toml(text).expect("benchmark schema");
+                std::hint::black_box(schema.fingerprint());
+            }
+            start.elapsed().as_secs_f64()
+        },
+    );
+    let median = report["median_seconds"].as_f64().unwrap_or(1.0);
+    report["operations"] = json!(per_iteration * iterations as u64);
+    report["operations_per_second"] = json!(per_iteration as f64 / median);
+    let _ = records;
+    report
+}
+
+fn decode_plan(records: u64, format: SourceFormat) -> (CompiledPlan, PathBuf, Temporary) {
+    let case = cases()
+        .into_iter()
+        .find(|case| case.name == "decimal_heavy")
+        .expect("case");
+    let directory = Temporary::new("decode");
+    let source = directory.0.join(if format == SourceFormat::Csv {
+        "source.csv"
+    } else {
+        "source.jsonl"
+    });
+    if format == SourceFormat::Csv {
+        write_custom_csv(&source, &case, records);
+    } else {
+        let mut body = String::new();
+        for index in 0..records {
+            body.push_str(&format!(
+                "{{\"event_time\":{},\"d0\":\"0.{:018}\",\"d1\":\"0.{:018}\",\"d2\":\"0.{:018}\",\"d3\":\"0.{:018}\",\"d4\":\"0.{:018}\"}}\n",
+                timestamp(index),
+                index % 1000,
+                index % 997,
+                index % 991,
+                index % 983,
+                index % 977
+            ));
+        }
+        fs::write(&source, body).expect("write benchmark JSONL");
+    }
+    let mut job = custom_job(
+        &directory.0,
+        &case,
+        &source,
+        &directory.0.join("dataset"),
+        &directory.0.join("staging"),
+    );
+    job.source.format = format;
+    if format == SourceFormat::Jsonl {
+        job.source.header = None;
+    }
+    job.profile.fingerprint = CompiledPlan::compile_unpinned(&job)
+        .expect("compilable decode job")
+        .profile_fingerprint();
+    let plan = CompiledPlan::compile(&job).expect("compile decode plan");
+    (plan, source, directory)
+}
+
+fn run_decode_case(name: &str, records: u64, iterations: u32) -> serde_json::Value {
+    let format = if name == "decode_jsonl" {
+        SourceFormat::Jsonl
+    } else {
+        SourceFormat::Csv
+    };
+    let (mut plan, source, _directory) = decode_plan(records, format);
+    if format == SourceFormat::Csv {
+        let mut header_reader = csv::ReaderBuilder::new()
+            .has_headers(true)
+            .from_path(&source)
+            .expect("benchmark CSV");
+        let headers: Vec<String> = header_reader
+            .byte_headers()
+            .expect("benchmark header")
+            .iter()
+            .map(|field| String::from_utf8(field.to_vec()).expect("utf8 header"))
+            .collect();
+        plan.resolve_header(&headers)
+            .expect("resolve benchmark header");
+    }
+    let mut row_buffer: Vec<Option<finthesis_engine::shared::canonical_schema::Scalar>> =
+        vec![None; plan.columns.len()];
+    let label = if format == SourceFormat::Csv {
+        "CSV decode, decimal parsing and constraint checks (no Arrow/Parquet)"
+    } else {
+        "JSONL decode, decimal parsing and constraint checks (no Arrow/Parquet)"
+    };
+    stage_report(name, label, records, iterations, || {
+        let start = Instant::now();
+        let mut accepted = 0u64;
+        with_validated_source_reader(
+            &source,
+            plan.container(),
+            plan.source.member.as_deref(),
+            |reader| {
+                match format {
+                    SourceFormat::Csv => {
+                        let mut csv_reader = csv::ReaderBuilder::new()
+                            .has_headers(true)
+                            .from_reader(reader);
+                        for record in csv_reader.byte_records() {
+                            let record = record.expect("csv record");
+                            row_buffer.fill(None);
+                            let timestamp_raw = match &plan.event_timestamp.extract {
+                                Extract::Source(SourceKey::Position(position)) => record
+                                    .get(*position)
+                                    .map(RawField::Bytes)
+                                    .unwrap_or(RawField::Missing),
+                                _ => RawField::Missing,
+                            };
+                            let timestamp = decode_timestamp(
+                                &plan.event_timestamp,
+                                timestamp_raw,
+                                plan.trim,
+                                "event_timestamp_ns",
+                            )
+                            .expect("timestamp")
+                            .expect("value");
+                            for (index, column) in plan.columns.iter().enumerate() {
+                                if let Extract::Source(SourceKey::Position(position)) =
+                                    &column.extract
+                                {
+                                    let raw = record
+                                        .get(*position)
+                                        .map(RawField::Bytes)
+                                        .unwrap_or(RawField::Missing);
+                                    row_buffer[index] =
+                                        decode_payload(column, raw, plan.trim).expect("decode");
+                                }
+                            }
+                            std::hint::black_box((timestamp, &row_buffer));
+                            accepted += 1;
+                        }
+                    }
+                    SourceFormat::Jsonl => {
+                        let mut decoder = JsonlDecoder::new(reader);
+                        while let Some(value) = decoder.next_json().expect("jsonl") {
+                            row_buffer.fill(None);
+                            let timestamp_raw = match &plan.event_timestamp.extract {
+                                Extract::Source(SourceKey::Name(name)) => RawField::Json(
+                                    value.get(name).unwrap_or(&serde_json::Value::Null),
+                                ),
+                                _ => RawField::Missing,
+                            };
+                            let timestamp = decode_timestamp(
+                                &plan.event_timestamp,
+                                timestamp_raw,
+                                plan.trim,
+                                "event_timestamp_ns",
+                            )
+                            .expect("timestamp")
+                            .expect("value");
+                            for (index, column) in plan.columns.iter().enumerate() {
+                                if let Extract::Source(SourceKey::Name(name)) = &column.extract {
+                                    let raw = RawField::Json(
+                                        value.get(name).unwrap_or(&serde_json::Value::Null),
+                                    );
+                                    row_buffer[index] =
+                                        decode_payload(column, raw, plan.trim).expect("decode");
+                                }
+                            }
+                            std::hint::black_box((timestamp, &row_buffer));
+                            accepted += 1;
+                        }
+                    }
+                }
+                Ok(accepted)
+            },
+        )
+        .expect("decode run");
+        start.elapsed().as_secs_f64()
+    })
+}
+
+fn run_integrity_case(records: u64, iterations: u32) -> serde_json::Value {
+    let policy = strict_policy();
+    stage_report(
+        "integrity_evaluation",
+        "per-record observation recording and policy evaluation",
+        records,
+        iterations,
+        || {
+            let start = Instant::now();
+            let mut recorder = IntegrityRecorder::new("benchmark", "benchmark");
+            let mut trace = IntegrityObservationTrace::default();
+            trace.passed(finthesis_engine::shared::validation::IntegrityCategory::ParseFailure);
+            trace.passed(finthesis_engine::shared::validation::IntegrityCategory::InvalidRecord);
+            trace.passed(
+                finthesis_engine::shared::validation::IntegrityCategory::TransformationFailure,
+            );
+            let mut last = None;
+            for index in 0..records {
+                let timestamp = timestamp(index);
+                if let Some(previous) = last {
+                    recorder
+                        .ordering(timestamp < previous, timestamp)
+                        .expect("ordering");
+                }
+                trace.event_timestamp_ns = Some(timestamp);
+                recorder
+                    .observe(&trace, None, Some(timestamp))
+                    .expect("observe");
+                last = Some(timestamp);
+            }
+            let outcome = recorder.evaluate(&policy).expect("evaluate");
+            std::hint::black_box(outcome.status);
+            start.elapsed().as_secs_f64()
+        },
+    )
+}
+
+fn run_merge_case(records: u64, iterations: u32) -> serde_json::Value {
+    let directory = Temporary::new("merge");
+    let case = cases()
+        .into_iter()
+        .find(|case| case.name == "decimal_heavy")
+        .expect("case");
+    let half = records / 2;
+    let mut datasets = Vec::new();
+    for part in 0..2u64 {
+        let source = directory.0.join(format!("input-{part}.csv"));
+        let mut body = String::from("event_time,d0,d1,d2,d3,d4\n");
+        for index in 0..half {
+            body.push_str(&format!(
+                "{},0.{:018},0.{:018},0.{:018},0.{:018},0.{:018}\n",
+                timestamp(index * 2 + part),
+                index % 1000,
+                index % 997,
+                index % 991,
+                index % 983,
+                index % 977
+            ));
+        }
+        fs::write(&source, body).expect("write merge input");
+        let dataset = directory.0.join(format!("dataset-{part}"));
+        let job = custom_job(
+            &directory.0,
+            &case,
+            &source,
+            &dataset,
+            &directory.0.join(format!("staging-{part}")),
+        );
+        let evidence = execute_custom_job(&job).expect("normalize merge input");
+        datasets.push((
+            dataset.to_string_lossy().into_owned(),
+            evidence["manifest_sha256"]
+                .as_str()
+                .expect("manifest digest")
+                .to_owned(),
+        ));
+    }
+    let mut durations = Vec::new();
+    for iteration in 0..iterations {
+        let job: CanonicalMergeJob = serde_json::from_value(json!({
+            "protocol_version": 1,
+            "kind": "canonical_custom_merge",
+            "job_id": 1,
+            "dataset_id": 1,
+            "canonical_schema": {
+                "id": case.schema.id,
+                "version": 1,
+                "fingerprint": case.schema.fingerprint(),
+                "document": serde_json::to_value(case.schema.document()).expect("document"),
+            },
+            "inputs": datasets.iter().map(|(path, digest)| json!({"path": path, "manifest_sha256": digest})).collect::<Vec<_>>(),
+            "output": {
+                "staging_path": directory.0.join(format!("merge-staging-{iteration}")),
+                "dataset_path": directory.0.join(format!("merge-dataset-{iteration}")),
+            },
+            "resources": resources(&directory.0),
+        }))
+        .expect("merge job");
+        let start = Instant::now();
+        let evidence = execute_canonical_merge(&job).expect("merge");
+        durations.push(start.elapsed().as_secs_f64());
+        std::hint::black_box(evidence);
+    }
+    durations.sort_by(|left, right| left.partial_cmp(right).unwrap());
+    let median = durations[durations.len() / 2];
+    let merged = (half * 2) as u64;
+    json!({
+        "case": "merge_homogeneous",
+        "description": "homogeneous chronological merge of two normalized datasets (input verification + write + output verification)",
+        "path": "merge",
+        "records": merged,
+        "iterations": iterations,
+        "median_seconds": median,
+        "records_per_second": merged as f64 / median,
+        "peak_rss_bytes": peak_rss_bytes(),
+    })
+}
+
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let case_arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
@@ -664,10 +1039,13 @@ fn main() {
         let name = case_arguments.get(index + 1).copied().unwrap_or("narrow");
         let records = parse_u64(&case_arguments, "--records", 100_000);
         let iterations = parse_u64(&case_arguments, "--iterations", 3) as u32;
-        let value = if name == "baseline_trade" {
-            run_baseline_case(records, iterations)
-        } else {
-            run_custom_case(name, records, iterations)
+        let value = match name {
+            "baseline_trade" => run_baseline_case(records, iterations),
+            "decode_csv" | "decode_jsonl" => run_decode_case(name, records, iterations),
+            "integrity_evaluation" => run_integrity_case(records, iterations),
+            "merge_homogeneous" => run_merge_case(records, iterations),
+            "schema_parse" => run_schema_parse_case(records, iterations),
+            _ => run_custom_case(name, records, iterations),
         };
         println!("{value}");
         return;
@@ -683,6 +1061,11 @@ fn main() {
         "wide_schema",
         "multi_source_mapping",
         "baseline_trade",
+        "decode_csv",
+        "decode_jsonl",
+        "integrity_evaluation",
+        "merge_homogeneous",
+        "schema_parse",
     ];
     let executable = std::env::current_exe().expect("current executable");
     let mut results = Vec::new();

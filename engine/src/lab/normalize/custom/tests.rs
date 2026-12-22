@@ -1146,3 +1146,62 @@ fn windowed_integrity_policy_reuses_shared_evaluator() {
     );
     assert!(!dir.path().join("out/dataset").exists());
 }
+
+#[test]
+fn recording_inspection_digest_covers_the_complete_stream() {
+    let dir = TempDir::new().unwrap();
+    let mut body = String::from("t,v\n");
+    for index in 0..500u64 {
+        body.push_str(&format!("{index},0.{index:018}\n"));
+    }
+    let path = dir.path().join("recording.csv");
+    fs::write(&path, &body).unwrap();
+    let request = super::inspect::RecordingInspectRequest {
+        path: path.to_string_lossy().into_owned(),
+        format: super::config::SourceFormat::Csv,
+        container: crate::shared::io::container::SourceContainer::Plain,
+        member: None,
+        header: Some(true),
+        delimiter: None,
+        sample_records: Some(2),
+    };
+    let evidence = super::inspect::inspect_recording(&request).expect("inspection");
+    let expected = crate::historical::normalize::manifest::file_sha256(&path).unwrap();
+    assert_eq!(evidence.sha256, expected);
+    assert_eq!(evidence.size_bytes, fs::metadata(&path).unwrap().len());
+    assert_eq!(evidence.sample_records, 2);
+    assert_eq!(evidence.columns, vec!["t".to_owned(), "v".to_owned()]);
+}
+
+#[test]
+fn recording_inspection_rejects_invalid_requests() {
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("recording.csv");
+    fs::write(&path, "t,v\n1,2\n").unwrap();
+    let base = super::inspect::RecordingInspectRequest {
+        path: path.to_string_lossy().into_owned(),
+        format: super::config::SourceFormat::Csv,
+        container: crate::shared::io::container::SourceContainer::Plain,
+        member: None,
+        header: Some(true),
+        delimiter: None,
+        sample_records: None,
+    };
+    let mut bad = base;
+    bad.delimiter = Some(",,".to_owned());
+    assert!(super::inspect::inspect_recording(&bad).is_err());
+    let missing = super::inspect::RecordingInspectRequest {
+        path: dir
+            .path()
+            .join("missing.csv")
+            .to_string_lossy()
+            .into_owned(),
+        format: super::config::SourceFormat::Csv,
+        container: crate::shared::io::container::SourceContainer::Plain,
+        member: None,
+        header: Some(true),
+        delimiter: None,
+        sample_records: None,
+    };
+    assert!(super::inspect::inspect_recording(&missing).is_err());
+}

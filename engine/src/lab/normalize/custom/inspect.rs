@@ -149,6 +149,14 @@ pub fn inspect_recording(request: &RecordingInspectRequest) -> Result<RecordingE
                     sample_jsonl(path, &mut counting, sample_records, &mut warnings)?
                 }
             });
+            // The digest covers the complete stream, not only the sampled
+            // prefix: drain every remaining byte through the hashing reader.
+            std::io::copy(&mut counting, &mut std::io::sink()).map_err(|error| {
+                FinThesisError::SourceRead {
+                    path: path.to_path_buf(),
+                    source: error,
+                }
+            })?;
             Ok(())
         },
     )?;
