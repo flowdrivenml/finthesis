@@ -257,6 +257,42 @@ async def readonly(paths: ProjectPaths) -> AsyncGenerator[AsyncConnection[TupleR
         yield connection
 
 
+SORT_COLUMNS: dict[str, dict[str, str]] = {
+    "Raw": {
+        "symbol": "symbol",
+        "exchange": "exchange",
+        "start": "start",
+        "finish": "finish",
+        "file_count": "file_count",
+        "recorded_bytes": "recorded_bytes",
+        "state": "state",
+    },
+    "Normalized": {
+        "symbol": "symbol",
+        "exchange": "exchange",
+        "start": "start",
+        "finish": "finish",
+        "file_count": "file_count",
+        "recorded_bytes": "recorded_bytes",
+        "state": "state",
+    },
+    "Merged": {
+        "start": "start",
+        "finish": "finish",
+        "file_count": "file_count",
+        "recorded_bytes": "recorded_bytes",
+        "state": "state",
+    },
+    "Converted": {
+        "start": "start",
+        "finish": "finish",
+        "file_count": "file_count",
+        "recorded_bytes": "recorded_bytes",
+        "state": "state",
+    },
+}
+
+
 async def stage_page(
     paths: ProjectPaths,
     stage: str,
@@ -265,6 +301,8 @@ async def stage_page(
     *,
     anchor: str | None = None,
     label_namespace: str | None = None,
+    sort: str | None = None,
+    order: str | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     queries: dict[str, LiteralString] = {
         "Raw": ARCHIVE_WINDOWS,
@@ -312,9 +350,20 @@ async def stage_page(
     if stage == "Merged" and label_namespace:
         projection += ", EXISTS(SELECT 1 FROM historical_dataset_publications p WHERE p.id=inventory.publication AND p.instrument_namespace=:label_namespace) AS synthetic"
         params["label_namespace"] = label_namespace
+    ordering = ""
+    column = SORT_COLUMNS.get(stage, {}).get(sort or "")
+    if column:
+        direction = "DESC" if (order or "asc").lower() == "desc" else "ASC"
+        tie = {
+            "Raw": "json_extract(archives,'$[0]')",
+            "Normalized": "json_extract(primary_files,'$[0]')",
+            "Merged": "publication",
+            "Converted": "output_ref",
+        }[stage]
+        ordering = f" ORDER BY {column} {direction} NULLS LAST, {tie} ASC"
     async with readonly(paths) as connection, connection.cursor(row_factory=dict_row) as cursor:
         await cursor.execute(
-            f"SELECT {projection} FROM ({str(queries[stage])}) inventory WHERE {predicate} LIMIT :limit OFFSET :offset",
+            f"SELECT {projection} FROM ({str(queries[stage])}) inventory WHERE {predicate}{ordering} LIMIT :limit OFFSET :offset",
             params,
         )
         result = await cursor.fetchall()

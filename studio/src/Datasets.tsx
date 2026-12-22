@@ -34,17 +34,6 @@ function title(r: Row) {
         : (r.exchange ?? r.stage))
   );
 }
-function description(r: Row) {
-  return [
-    r.exchange,
-    r.market_category,
-    r.instrument_type,
-    r.data_type,
-    r.target_quote,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
 function useSaved<T>(key: string, initial: T): [T, (v: T) => void] {
   const [value, set] = useState<T>(
     () => JSON.parse(sessionStorage.getItem(key) ?? "null") ?? initial,
@@ -128,7 +117,7 @@ function Explorer({
                 ]
                   .filter(Boolean)
                   .join(" · ")
-              : description(row)}
+              : title(row)}
           </p>
         </div>
         {selected && preview.data && !why ? (
@@ -283,6 +272,97 @@ export default function Datasets(workspace: Workspace) {
     />
   );
 }
+function humanize(value: string | null | undefined): string {
+  if (!value) return "—";
+  return (
+    (
+      {
+        order_book_l2: "Depth",
+        trades: "Trades",
+        trade: "Trades",
+        depth: "Depth",
+        perpetual: "Perpetual",
+        linear: "Linear",
+        inverse: "Inverse",
+        spot: "Spot",
+        future: "Future",
+        complete: "Complete",
+        verified: "Verified",
+        partial: "Partial",
+        missing: "Missing",
+        unverified: "Unverified",
+        failed: "Failed",
+        available: "Available",
+      } as Record<string, string>
+    )[value] ?? titleCase(value)
+  );
+}
+function titleCase(value: string): string {
+  return value.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+function formatBytes(value: string | null | undefined): string {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  if (n >= 2 ** 30) return (n / 2 ** 30).toFixed(1) + " GiB";
+  if (n >= 2 ** 20) return (n / 2 ** 20).toFixed(1) + " MiB";
+  if (n >= 1024) return (n / 1024).toFixed(1) + " KiB";
+  return n + " B";
+}
+function formatDate(ns: string | null | undefined): string {
+  if (!ns || !/^-?\d+$/.test(ns)) return "—";
+  const d = new Date(Number(BigInt(ns) / 1_000_000n));
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+function period(r: Row): string {
+  if (!r.start && !r.finish) return "—";
+  return formatDate(r.start) + " – " + formatDate(r.finish);
+}
+const SORTABLE: Record<string, { key: string; label: string }[]> = {
+  Raw: [
+    { key: "symbol", label: "Instrument" },
+    { key: "exchange", label: "Exchange" },
+    { key: "start", label: "Earliest" },
+    { key: "finish", label: "Latest" },
+    { key: "recorded_bytes", label: "Size" },
+    { key: "file_count", label: "Files" },
+    { key: "state", label: "Status" },
+  ],
+  Normalized: [
+    { key: "symbol", label: "Instrument" },
+    { key: "exchange", label: "Exchange" },
+    { key: "start", label: "Earliest" },
+    { key: "finish", label: "Latest" },
+    { key: "recorded_bytes", label: "Size" },
+    { key: "file_count", label: "Files" },
+    { key: "state", label: "Status" },
+  ],
+  Merged: [
+    { key: "start", label: "Earliest" },
+    { key: "finish", label: "Latest" },
+    { key: "recorded_bytes", label: "Size" },
+    { key: "file_count", label: "Files" },
+    { key: "state", label: "Status" },
+  ],
+  Converted: [
+    { key: "start", label: "Earliest" },
+    { key: "finish", label: "Latest" },
+    { key: "recorded_bytes", label: "Size" },
+    { key: "file_count", label: "Files" },
+    { key: "state", label: "Status" },
+  ],
+};
+type Summary = {
+  registered: string;
+  with_history: string;
+  exchanges: string;
+  storage: Record<string, [string | null, string]>;
+};
 function Inventory({ workspace }: { workspace: Workspace }) {
   const { navigate, context } = workspace;
   const [, , section, key] = location.pathname.split("/");
@@ -300,19 +380,26 @@ function Inventory({ workspace }: { workspace: Workspace }) {
     {},
   );
   const [offset, setOffset] = useSaved(scope + "offset", 0);
-  const [width, resize] = useSaved("explorer-width", 254);
   const [error, warn] = useState("");
   const [expanded, expand] = useState(false);
   const [formVersion, bumpForm] = useState(0);
+  const [sort, setSort] = useSaved(scope + "sort", "");
+  const [order, setOrder] = useSaved(scope + "order", "asc");
   const scroll = useRef<HTMLDivElement>(null);
   const query = new URLSearchParams({
     ...filters,
     stage,
     offset: String(offset),
+    ...(sort ? { sort, order } : {}),
   });
   const list = useQuery({
     queryKey: ["datasets", scope, query.toString()],
     queryFn: ({ signal }) => api<Page>("/datasets?" + query, signal),
+  });
+  const summary = useQuery({
+    queryKey: ["datasets", "summary", context.environment, context.registry],
+    queryFn: ({ signal }) => api<Summary>("/datasets/summary", signal),
+    staleTime: 60_000,
   });
   const path = "/datasets/" + stage;
   const detail = useQuery({
@@ -323,9 +410,6 @@ function Inventory({ workspace }: { workspace: Workspace }) {
         describe,
       ),
   });
-  // Restore the saved position only once per mount/scope, when the first
-  // page of results arrives. Later data changes (pagination, filters,
-  // background refreshes) must not re-apply a stale saved offset.
   const restored = useRef(false);
   useEffect(() => {
     restored.current = false;
@@ -367,7 +451,20 @@ function Inventory({ workspace }: { workspace: Workspace }) {
       warn(String(err));
     }
   }
+  function toggleSort(column: string) {
+    if (sort === column) {
+      setOrder(order === "asc" ? "desc" : "asc");
+    } else {
+      setSort(column);
+      setOrder("asc");
+    }
+    setOffset(0);
+  }
   const id = scope + key;
+  const hasFilters = Object.keys(filters).length > 0;
+  const sortable = SORTABLE[stage] ?? [];
+  const sortLabel = (column: string) =>
+    sort === column ? (order === "asc" ? " ↑" : " ↓") : "";
   return (
     <div className="stack">
       <div className="between">
@@ -399,16 +496,34 @@ function Inventory({ workspace }: { workspace: Workspace }) {
           </button>
         ))}
       </div>
-      {/* Uncontrolled form: remount on every reset, even when the applied
-          filters are unchanged (e.g. clearing draft-only edits), so stale
-          draft values are discarded. formVersion guarantees a fresh key. */}
+      {summary.data && (
+        <p className="muted ds-summary" aria-label="Inventory summary">
+          <span>
+            <strong>{summary.data.registered}</strong> registered instruments
+          </span>
+          <span>
+            <strong>{summary.data.with_history}</strong> with history
+          </span>
+          <span>
+            <strong>{summary.data.exchanges}</strong> exchanges
+          </span>
+          {Object.entries(summary.data.storage)
+            .filter(([, [bytes]]) => bytes)
+            .map(([name, [bytes]]) => (
+              <span key={name}>
+                {titleCase(name)}: <strong>{formatBytes(bytes)}</strong>
+              </span>
+            ))}
+          <span className="muted">All stages</span>
+        </p>
+      )}
       <form
         key={scope + formVersion + JSON.stringify(filters)}
         onSubmit={(e) => {
           e.preventDefault();
           submit(e.currentTarget);
         }}
-        className={"row " + (expanded ? "panel pad" : "")}
+        className={"row ds-filters " + (expanded ? "panel pad" : "")}
       >
         <input
           className="flex-1"
@@ -422,173 +537,193 @@ function Inventory({ workspace }: { workspace: Workspace }) {
           Search
         </button>
         <div className="filter-fields" hidden={!expanded}>
-          {[
-            "exchange",
-            "symbol",
-            "instrument_type",
-            "market_category",
-            "start",
-            "end",
-          ].map((name) => (
-            <label key={name}>
-              {name.replace("_", " ")}
-              <input
-                name={name}
-                defaultValue={filters[name]}
-                placeholder={
-                  ["start", "end"].includes(name) ? "UTC or ns" : "Exact value"
-                }
-              />
-            </label>
-          ))}
+          {["exchange", "symbol", "instrument_type", "market_category"].map(
+            (name) => (
+              <label key={name}>
+                {name.replace("_", " ")}
+                <input
+                  name={name}
+                  defaultValue={filters[name]}
+                  placeholder="Exact value"
+                />
+              </label>
+            ),
+          )}
           <label>
-            Event kind
+            Data type
             <select name="kind" defaultValue={filters.kind}>
-              <option value="">Any kind</option>
+              <option value="">Any</option>
               <option value="trades">Trades</option>
               <option value="depth">Depth</option>
             </select>
           </label>
+          <label>
+            Start (UTC or ns)
+            <input name="start" defaultValue={filters.start} />
+          </label>
+          <label>
+            End (UTC or ns)
+            <input name="end" defaultValue={filters.end} />
+          </label>
           <button>Apply filters</button>
           <button type="button" onClick={() => reset({})}>
-            Clear
+            Clear filters
           </button>
-          <p className="muted text-sm">
-            Exact filters apply to this inventory page. Preview bounds are
-            applied separately.
-          </p>
         </div>
       </form>
       {error && <p role="alert">{error}</p>}
       <div
-        className="explorer"
-        style={{ "--rail": width + "px" } as React.CSSProperties}
+        className="ds-table-wrap"
+        ref={scroll}
+        onScroll={(e) =>
+          sessionStorage.setItem(
+            scope + "scroll",
+            String(e.currentTarget.scrollTop),
+          )
+        }
       >
-        <aside className="panel">
-          <div className="between pad">
-            <strong>{stage}</strong>
-            <span className="mono muted">Page {offset / 20 + 1}</span>
-          </div>
-          <div
-            className="inventory"
-            ref={scroll}
-            onScroll={(e) =>
-              sessionStorage.setItem(
-                scope + "scroll",
-                String(e.currentTarget.scrollTop),
-              )
-            }
-          >
-            {list.isLoading && <p className="pad">Loading…</p>}
-            {list.error && <p role="alert">{list.error.message}</p>}
+        <table className="ds-table">
+          <thead>
+            <tr>
+              {[
+                ["symbol", "Instrument"],
+                ["exchange", "Exchange"],
+                ["market_category", "Market category"],
+                ["instrument_type", "Instrument type"],
+                ["data_type", "Data type"],
+                ["start", "Historical period"],
+                ["file_count", "Files"],
+                ["recorded_bytes", "Size"],
+                ["state", "Status"],
+              ].map(([column, label]) => {
+                const sortableColumn = sortable.find((c) => c.key === column);
+                const numeric = ["file_count", "recorded_bytes"].includes(
+                  column,
+                );
+                return (
+                  <th key={column} className={numeric ? "num" : undefined}>
+                    {sortableColumn ? (
+                      <button onClick={() => toggleSort(sortableColumn.key)}>
+                        {label}
+                        {sortLabel(sortableColumn.key)}
+                      </button>
+                    ) : (
+                      label
+                    )}
+                  </th>
+                );
+              })}
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
             {list.data?.rows.map((r) => (
-              <button
+              <tr
                 key={r.key}
-                aria-pressed={key === encodeURIComponent(r.key)}
+                className={
+                  key === encodeURIComponent(r.key) ? "selected" : undefined
+                }
                 onClick={() => navigate(path + "/" + encodeURIComponent(r.key))}
               >
-                <strong>{title(r)}</strong>
-                <span>{description(r)}</span>
-                <span>
-                  {r.synthetic ? "Legacy sample · " : ""}
-                  {r.file_count ?? "—"}{" "}
-                  {r.file_count === "1" ? "file" : "files"} · {r.state}
-                </span>
-                <span>{r.start ? utc(r.start, true) : "Unknown start"}</span>
-              </button>
+                <td className="ds-symbol">
+                  {r.symbol ??
+                    (r.stage === "Merged" || r.stage === "Converted"
+                      ? "Multi-instrument"
+                      : title(r))}
+                </td>
+                <td>{humanize(r.exchange)}</td>
+                <td>{humanize(r.market_category)}</td>
+                <td>{humanize(r.instrument_type)}</td>
+                <td>{humanize(r.data_type)}</td>
+                <td>{period(r)}</td>
+                <td className="num">{r.file_count ?? "—"}</td>
+                <td className="num">{formatBytes(r.recorded_bytes)}</td>
+                <td>{humanize(r.state)}</td>
+                <td>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      navigate(path + "/" + encodeURIComponent(r.key));
+                    }}
+                  >
+                    Inspect
+                  </button>
+                </td>
+              </tr>
             ))}
-            {list.data && !list.data.rows.length && (
-              <p className="pad muted">No matching records on this page.</p>
+          </tbody>
+        </table>
+        {list.isLoading && <p className="pad">Loading…</p>}
+        {list.error && (
+          <p role="alert">
+            {list.error.message}{" "}
+            <button onClick={() => void list.refetch()}>Retry</button>
+          </p>
+        )}
+        {list.data && !list.data.rows.length && !list.error && (
+          <p className="pad muted">
+            {hasFilters ? (
+              <>
+                No datasets match these filters.{" "}
+                <button onClick={() => reset({})}>Clear filters</button>
+              </>
+            ) : (
+              <>
+                No datasets available.{" "}
+                <button
+                  onClick={() => navigate("/workflows?family=acquisition")}
+                >
+                  Acquire historical data
+                </button>{" "}
+                <button onClick={() => navigate("/markets")}>
+                  Browse markets
+                </button>
+              </>
             )}
-          </div>
-          <div className="between pad">
-            <button
-              disabled={!offset}
-              aria-label="Previous page"
-              onClick={() => {
-                setOffset(offset - 20);
-                top();
-              }}
-            >
-              <ChevronLeft />
-            </button>
-            <button
-              disabled={!list.data?.more}
-              aria-label="Next page"
-              onClick={() => {
-                setOffset(offset + 20);
-                top();
-              }}
-            >
-              <ChevronRight />
-            </button>
-          </div>
-        </aside>
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize inventory"
-          tabIndex={0}
-          aria-valuenow={width}
-          aria-valuemin={190}
-          aria-valuemax={370}
-          className="resizer"
-          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-          onPointerMove={(e) => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId))
-              resize(
-                Math.min(
-                  370,
-                  Math.max(
-                    190,
-                    e.clientX -
-                      e.currentTarget.parentElement!.getBoundingClientRect()
-                        .left,
-                  ),
-                ),
-              );
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowRight" || e.key === "ArrowLeft")
-              resize(
-                Math.min(
-                  370,
-                  Math.max(190, width + (e.key === "ArrowRight" ? 10 : -10)),
-                ),
-              );
-          }}
-        />
-        {detail.error ? (
-          <p role="alert">{detail.error.message}</p>
-        ) : detail.data ? (
-          <Explorer
-            key={id}
-            detail={detail.data}
-            workspace={workspace}
-            scope={id}
-          />
-        ) : key ? (
-          <p>Opening dataset…</p>
-        ) : (
-          <div className="panel pad stack items-start">
-            <h2>Select a {stage.toLowerCase()} record</h2>
-            <p>
-              Inspect recorded coverage and lineage. Choose one registered
-              stream to preview its data and create a research notebook.
-            </p>
-            <div className="row">
-              <button onClick={() => navigate("/workflows?family=acquisition")}>
-                Acquire historical data
-              </button>
-              <button
-                onClick={() => navigate("/workflows?family=registration")}
-              >
-                Register recordings
-              </button>
-            </div>
-          </div>
+          </p>
         )}
       </div>
+      <div className="between">
+        <div className="row">
+          <button
+            disabled={!offset}
+            aria-label="Previous page"
+            onClick={() => {
+              setOffset(offset - 20);
+              top();
+            }}
+          >
+            <ChevronLeft />
+          </button>
+          <span className="muted">Page {offset / 20 + 1} · 20 per page</span>
+          <button
+            disabled={!list.data?.more}
+            aria-label="Next page"
+            onClick={() => {
+              setOffset(offset + 20);
+              top();
+            }}
+          >
+            <ChevronRight />
+          </button>
+        </div>
+        <span className="muted">
+          {list.data?.rows.length ?? 0} shown
+          {list.data?.more ? " · more available" : ""}
+        </span>
+      </div>
+      {detail.error ? (
+        <p role="alert">{detail.error.message}</p>
+      ) : detail.data ? (
+        <Explorer
+          key={id}
+          detail={detail.data}
+          workspace={workspace}
+          scope={id}
+        />
+      ) : key ? (
+        <p>Opening dataset…</p>
+      ) : null}
       <Migration environment={context.environment} />
     </div>
   );

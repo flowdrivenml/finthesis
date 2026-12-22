@@ -41,6 +41,8 @@ class Filters(BaseModel):
     kind: Literal["trade", "trades", "depth"] | None = None
     start: Bound | None = None
     end: Bound | None = None
+    sort: str | None = None
+    order: Literal["asc", "desc"] | None = None
 
 
 class Selection(BaseModel):
@@ -49,6 +51,8 @@ class Selection(BaseModel):
     stream: str = Field(pattern="^[0-9a-f]{64}$")
     start: Bound | None = None
     end: Bound | None = None
+    sort: str | None = None
+    order: Literal["asc", "desc"] | None = None
     time_field: Clock = "event_timestamp_ns"
 
 
@@ -461,6 +465,8 @@ def router(context: ApplicationContext) -> APIRouter:
             filters.offset,
             filters.search,
             label_namespace=LEGACY_SAMPLE,
+            sort=filters.sort,
+            order=filters.order,
         )
         rows = [_row(filters.stage, item, registry) for item in items]
         return Page(rows=[row for row in rows if await _matches(context, row, filters)], more=more)

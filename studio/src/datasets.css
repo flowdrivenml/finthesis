@@ -246,3 +246,53 @@ summary {
 .coverage input[type="range"] {
   accent-color: var(--gold);
 }
+
+.ds-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.ds-filters {
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.ds-table-wrap {
+  max-height: 560px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.ds-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ds-table th,
+.ds-table td {
+  padding: 6px 10px;
+  font-size: 14px;
+  text-align: left;
+  vertical-align: middle;
+}
+.ds-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--raised);
+  z-index: 1;
+}
+.ds-table tbody tr {
+  cursor: pointer;
+}
+.ds-table tbody tr:hover {
+  background: var(--accent);
+}
+.ds-table tbody tr.selected {
+  background: var(--accent);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+.ds-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ds-symbol {
+  font-weight: 650;
+}
