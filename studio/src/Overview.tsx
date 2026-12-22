@@ -45,6 +45,21 @@ export default function Overview({
     queryFn: ({ signal }) =>
       api<Schema["Page"]>("/datasets?stage=Merged", signal),
   });
+  const operations = useQuery({
+    queryKey: ["operations"],
+    queryFn: ({ signal }) =>
+      api<{
+        operations: {
+          id: string;
+          action: string;
+          reference: string;
+          state: string;
+          active: boolean;
+          error?: string;
+        }[];
+      }>("/operations", signal),
+    refetchInterval: 5000,
+  });
   const files = notebookList(projects);
   const latest = projects.toSorted(
     (a, b) =>
@@ -138,6 +153,38 @@ export default function Overview({
           </button>
         </div>
       </section>
+      {operations.data &&
+        (operations.data.operations.some((op) => op.active) ||
+          operations.data.operations.some((op) => op.error)) && (
+          <div className="panel pad stack">
+            <div className="between">
+              <h2>Operations</h2>
+              <button className="quiet" onClick={() => navigate("/runs")}>
+                Run history <ArrowRight />
+              </button>
+            </div>
+            {operations.data.operations
+              .filter((op) => op.active || op.error)
+              .slice(0, 4)
+              .map((op) => (
+                <button
+                  key={op.id}
+                  className="home-item"
+                  onClick={() =>
+                    navigate("/runs?operation=" + encodeURIComponent(op.id))
+                  }
+                >
+                  <span>
+                    <strong>
+                      {op.action} · {op.reference}
+                    </strong>
+                    <small>{op.error ?? op.state}</small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+          </div>
+        )}
       {!!sessions.data?.length && (
         <div className="panel pad row">
           <span className="active-dot" />

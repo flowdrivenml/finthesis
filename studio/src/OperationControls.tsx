@@ -68,12 +68,18 @@ export const title = (text: string) =>
   text.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 export const stamp = (value: string) => value.replace("T", " ").slice(0, 19);
 export function ErrorNotice({ error }: { error: Error | null }) {
+  if (!error) return null;
+  const detail = (error as Error & { detail?: string }).detail;
   return (
-    error && (
-      <p className="op-warning" role="alert">
-        {error.message}
-      </p>
-    )
+    <div className="op-warning" role="alert">
+      <p>{error.message}</p>
+      {detail && detail !== error.message && (
+        <details>
+          <summary>Technical details</summary>
+          <pre>{detail}</pre>
+        </details>
+      )}
+    </div>
   );
 }
 export function Status({ state }: { state: string }) {

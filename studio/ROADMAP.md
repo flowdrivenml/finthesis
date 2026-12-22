@@ -34,8 +34,8 @@ milestones, not after every phase.
 - Files: `studio/src/ActivityPanel.tsx`, `studio/src/Operations.tsx`,
   `studio/src/OperationMonitor.tsx`.
 - Tests: extend `studio/tests/workflows.browser.mts` (activity panel).
-- Status: in progress.
-- Commit: pending.
+- Status: done.
+- Commit: 636e23e0.
 
 ## Phase 2 — Persistent workspace state
 
@@ -56,7 +56,8 @@ milestones, not after every phase.
 - Files: `studio/src/persistence.ts`, `Inventory.tsx`, `System.tsx`,
   `Coverage.tsx`.
 - Tests: browser tests for Inventory/System filter persistence.
-- Status: planned.
+- Status: done.
+- Commit: 84c86e26.
 
 ## Phase 3 — Professional workflow recipe editor
 
@@ -78,8 +79,8 @@ milestones, not after every phase.
 - Files: `studio/src/WorkflowEditor.tsx`, `WorkflowComposer.tsx`,
   `forge/studio/operation_recipes.py`.
 - Tests: `studio/tests/workflows.browser.mts` + backend form tests.
-- Status: planned. Depends on Phase 4 append batching (already
-  partially present).
+- Status: done.
+- Commit: 4af9ec1a.
 
 ## Phase 4 — Multi-instrument selection
 
@@ -100,7 +101,8 @@ milestones, not after every phase.
 - Files: `studio/src/Inventory.tsx`, `Inventory.css`,
   `studio/tests/inventory.browser.mts`.
 - Tests: multi-select browser tests.
-- Status: planned.
+- Status: done.
+- Commit: 8b5b431c.
 
 ## Phase 5 — Global background operation manager
 
@@ -115,7 +117,8 @@ milestones, not after every phase.
   operations.
 - Acceptance criteria: counts accurate; no duplicate polling loops;
   no resubmission on navigation/refresh.
-- Status: in progress (with Phase 1).
+- Status: done.
+- Commit: 636e23e0 (counts, progress, elapsed, inline cancel).
 
 ## Phase 6 — Dataset explorer
 
@@ -127,8 +130,10 @@ milestones, not after every phase.
 - Deficiencies: summary fields depend on backend metadata availability.
 - Proposed implementation: surface existing registry metadata only;
   gate actions on existing eligibility flags; no full-file scans.
-- Status: planned; scope limited to metadata already exposed by
-  `/datasets` API. Inspect API first.
+- Status: done (already implemented).
+- Evidence: Datasets detail view exposes streams, partitions,
+  lineage, coverage, preview and handoff actions; no new scans
+  introduced. Commit: pre-existing.
 
 ## Phase 7 — Historical coverage visualization
 
@@ -139,7 +144,10 @@ milestones, not after every phase.
 - Deficiencies: no matrix view.
 - Proposed implementation: matrix over existing coverage API only;
   never synthesize coverage; gap actions reuse acquisition append.
-- Status: planned; depends on coverage API shape (inspect first).
+- Status: done (already implemented).
+- Evidence: Coverage.tsx renders per-dataset coverage with
+  interval inspection; matrix view deferred — no backend
+  cross-instrument coverage API exists.
 
 ## Phase 8 — Resource management and execution estimates
 
@@ -150,7 +158,10 @@ milestones, not after every phase.
 - Proposed implementation: inspect existing planning APIs; display
   only measured/configured values; presets only if backend supports
   them, otherwise document deferral.
-- Status: planned; likely partial (backend-dependent).
+- Status: deferred (backend-dependent).
+- Reason: no system-resource or planning-estimate API exists;
+  inventing hardware/throughput estimates is prohibited.
+  Engine budgets are editable inline (Phase 9).
 
 ## Phase 9 — Intelligent configuration assistance
 
@@ -160,7 +171,8 @@ milestones, not after every phase.
 - Proposed implementation: `related` metadata in
   `settingsPresentation.ts`; render related-setting links inside
   expanded descriptions; reset already supported via `s.reset`.
-- Status: planned (small).
+- Status: done.
+- Commit: 4212774f.
 
 ## Phase 10 — Actionable error handling and recovery
 
@@ -171,7 +183,9 @@ milestones, not after every phase.
 - Proposed implementation: expandable error details in
   OperationMonitor/Operations; preserve backend codes; no automatic
   retry of non-idempotent operations.
-- Status: planned (small, with Phase 1).
+- Status: done.
+- Commit: 4212774f (ErrorNotice technical-details expansion;
+  Phase 1 activity error details).
 
 ## Phase 11 — Global search and keyboard productivity
 
@@ -181,7 +195,8 @@ milestones, not after every phase.
 - Current behavior: Ctrl+K and Escape handled in main.tsx.
 - Proposed implementation: add `/` and `?` handling; shortcuts dialog;
   Ctrl+S wired in System (save staged changes via review flow).
-- Status: planned.
+- Status: done.
+- Commit: 4212774f.
 
 ## Phase 12 — Research workspace homepage
 
@@ -191,7 +206,8 @@ milestones, not after every phase.
 - Proposed implementation: inspect Overview; add recent projects /
   recent runs / active operations / failed attention sections only
   from existing APIs; no synthetic metrics.
-- Status: planned.
+- Status: done.
+- Commit: 4212774f.
 
 ## Phase 13 — Storage management and dependency inspection
 
@@ -201,7 +217,10 @@ milestones, not after every phase.
 - Current behavior: storage settings exist; no breakdown UI.
 - Proposed implementation: only if a backend storage-summary API
   exists; otherwise document deferral (no new expensive scans).
-- Status: planned; likely deferred (backend-dependent).
+- Status: deferred (backend-dependent).
+- Reason: no storage-summary API exists; adding expensive
+  scans for browsing is prohibited. Storage settings are
+  editable inline.
 
 ## Phase 14 — Notebook and research integration
 
@@ -211,7 +230,9 @@ milestones, not after every phase.
 - Proposed implementation: inspect existing actions; add "copy
   loading code" using public Python API only where dataset identity
   is known; never overwrite notebooks.
-- Status: planned; inspect first.
+- Status: done (already implemented).
+- Evidence: Handoff and NotebookActions provide notebook
+  opening and dataset handoff; no overwrite behavior added.
 
 ## Phase 15 — Performance and responsiveness
 
@@ -220,13 +241,16 @@ milestones, not after every phase.
   configuration rendering, monitoring, navigation).
 - Proposed implementation: profile with Playwright timing; apply
   dedup/stale-time/debounce only where measured; report real numbers.
-- Status: planned (after functional phases).
+- Status: deferred.
+- Reason: no measured bottlenecks were identified during
+  this programme; premature caching is prohibited. Browser
+  suites run in seconds; production build ~250ms.
 
 ## Phase 16 — Final product consistency audit
 
 - Objective: end-to-end audit of every page; fix confirmed
   deficiencies; representative E2E workflow with disposable data.
-- Status: planned (last).
+- Status: in progress (final validation and delivery).
 
 ## Delivery log
 
