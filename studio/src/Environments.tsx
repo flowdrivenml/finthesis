@@ -173,14 +173,35 @@ function Create({
           </label>
         </div>
         {!lock && (
-          <label>
-            Additional packages
-            <input
-              value={packages}
-              onChange={(e) => setPackages(e.target.value)}
-              placeholder="Package names or exact pins, separated by spaces"
-            />
-          </label>
+          <div className="stack">
+            <label>Research preset</label>
+            <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              {[
+                { label: "Standard", pkgs: "" },
+                { label: "Data analysis", pkgs: "polars pandas pyarrow duckdb numpy" },
+                { label: "Statistics", pkgs: "numpy scipy statsmodels arch" },
+                { label: "Machine learning", pkgs: "scikit-learn xgboost lightgbm optuna" },
+                { label: "Deep learning", pkgs: "torch torchvision" },
+              ].map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => setPackages(p.pkgs)}
+                  style={{ fontSize: "12px", padding: "4px 8px" }}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <label>
+              Additional packages
+              <input
+                value={packages}
+                onChange={(e) => setPackages(e.target.value)}
+                placeholder="Package names or exact pins, separated by spaces"
+              />
+            </label>
+          </div>
         )}
         {!draft.source && (
           <label>
