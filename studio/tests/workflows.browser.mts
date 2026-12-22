@@ -27,6 +27,8 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
   t.after(cleanup);
   const page = await (await browser.newContext()).newPage();
   const calls: string[] = [];
+  type MockReq = { exchange: string; scope: { identifier: string }; market_category: string; instrument_type: string; data_type: string; start: string; end: string };
+  const mockState: { requests?: MockReq[]; snapshots?: Map<string, MockReq[]> } = {};
   let opCalls = 0;
   page.on("dialog", (dialog) => void dialog.accept());
   await page.route("**/api/v1/**", async (route) => {
@@ -55,84 +57,52 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
     } else if (reqUrl.pathname === "/api/v1/workflows/form") {
       const body = route.request().postDataJSON() as {
         text: string;
+        append?: Record<string, string> | Record<string, string>[];
         remove?: number[];
       };
-      if (body.text === "removed") {
-        await route.fulfill({
-          json: {
-            text: "removed",
-            fields: [],
-            requests: [],
-            archives: [],
-            files: [],
-            conversion: false,
-            sourcePublication: null,
-            registeredGroups: [],
-            pinned: false,
-            derivedSource: null,
-            approved: [],
-            appended: null,
-            skipped: [],
-          },
-        });
-        return;
+      mockState.requests ??= [
+        { exchange: "bybit", scope: { identifier: "BTCUSDT" }, market_category: "linear", instrument_type: "perpetual", data_type: "trades", start: "2026-09-01T00:00:00Z", end: "2026-09-02T00:00:00Z" },
+      ];
+      if (!body.append && !body.remove) {
+        const snap = mockState.snapshots?.get(body.text);
+        if (snap) mockState.requests = structuredClone(snap);
+      }
+      const reqs = mockState.requests!;
+      if (body.append) {
+        const items = Array.isArray(body.append) ? body.append : [body.append];
+        for (const item of items) {
+          if (reqs.some((r) => r.exchange === item.exchange && r.scope.identifier === item.identifier && r.data_type === item.data_type)) {
+            await route.fulfill({ status: 409, json: { detail: `${item.exchange} ${item.identifier} (${item.data_type}) is already configured.` } });
+            return;
+          }
+          reqs.push({ exchange: item.exchange, scope: { identifier: item.identifier }, market_category: item.market_category, instrument_type: item.instrument_type, data_type: item.data_type, start: "2026-09-01T00:00:00Z", end: "2026-09-02T00:00:00Z" });
+        }
       }
       if (body.remove) {
-        const fields = [
-          { key: "requests.1.exchange", value: "bybit" },
-          { key: "requests.1.scope.identifier", value: "BTCUSDT" },
-          { key: "requests.1.market_category", value: "linear" },
-          { key: "requests.1.instrument_type", value: "perpetual" },
-          { key: "requests.1.data_type", value: "trades" },
-          { key: "requests.1.start", value: "2026-09-01T00:00:00Z" },
-          { key: "requests.1.end", value: "2026-09-02T00:00:00Z" },
-          { key: "interval.start", value: "2026-09-01T00:00:00Z" },
-        ].filter(
-          (f) => !body.remove!.some((n) => f.key.startsWith(`requests.${n}.`)),
-        );
-        await route.fulfill({
-          json: {
-            text: "removed",
-            fields,
-            requests: [],
-            archives: [],
-            files: [],
-            conversion: false,
-            sourcePublication: null,
-            registeredGroups: [],
-            pinned: false,
-            derivedSource: null,
-            approved: [],
-            appended: null,
-            skipped: [],
-          },
-        });
-        return;
+        for (const n of [...body.remove].sort((a, b) => b - a)) reqs.splice(n - 1, 1);
       }
+      const fields = reqs.flatMap((r, i) => [
+        { key: `requests.${i + 1}.exchange`, value: r.exchange },
+        { key: `requests.${i + 1}.scope.identifier`, value: r.scope.identifier },
+        { key: `requests.${i + 1}.market_category`, value: r.market_category },
+        { key: `requests.${i + 1}.instrument_type`, value: r.instrument_type },
+        { key: `requests.${i + 1}.data_type`, value: r.data_type },
+        { key: `requests.${i + 1}.start`, value: r.start },
+        { key: `requests.${i + 1}.end`, value: r.end },
+      ]);
+      fields.push({ key: "interval.start", value: "2026-09-01T00:00:00Z" });
+      const returnedText = body.append || body.remove
+        ? body.text + "#" + reqs.length + (body.append ? "a" : "r")
+        : body.text;
+      (mockState.snapshots ??= new Map()).set(returnedText, structuredClone(reqs));
       await route.fulfill({
         json: {
-          text: body.text,
-          fields: [
-            { key: "requests.1.exchange", value: "bybit" },
-            { key: "requests.1.scope.identifier", value: "BTCUSDT" },
-            { key: "requests.1.market_category", value: "linear" },
-            { key: "requests.1.instrument_type", value: "perpetual" },
-            { key: "requests.1.data_type", value: "trades" },
-            { key: "requests.1.start", value: "2026-09-01T00:00:00Z" },
-            { key: "requests.1.end", value: "2026-09-02T00:00:00Z" },
-            { key: "interval.start", value: "2026-09-01T00:00:00Z" },
-          ],
-          requests: ["bybit · BTCUSDT · trades"],
-          archives: [],
-          files: [],
-          conversion: false,
-          sourcePublication: null,
-          registeredGroups: [],
-          pinned: false,
-          derivedSource: null,
-          approved: [],
-          appended: null,
-          skipped: [],
+          text: returnedText,
+          fields,
+          requests: reqs.map((r) => `${r.exchange} · ${r.scope.identifier} · ${r.data_type}`),
+          archives: [], files: [], conversion: false, sourcePublication: null,
+          registeredGroups: [], pinned: false, derivedSource: null, approved: [],
+          appended: null, skipped: [],
         },
       });
     } else if (reqUrl.pathname === "/api/v1/workflows/review") {
@@ -481,3 +451,34 @@ test("execution toolbar has one row and no session buttons", async (t) => {
 });
 
 
+
+
+
+
+
+
+
+
+
+
+test("rapid Depth toggling stays consistent", async (t) => {
+  const { page } = await setup(t);
+  await page.getByText("Instruments · 1").waitFor();
+  const depth = page.getByRole("checkbox", { name: "Depth for BTCUSDT" });
+  // 21 rapid toggles: on, off, on, ... ending on.
+  for (let i = 0; i < 21; i++) await depth.click({ force: true });
+  await page.waitForFunction(() =>
+    document.querySelectorAll(".instruments-table tbody tr").length === 1,
+  );
+  await page.waitForTimeout(300);
+  assert.equal(await depth.isChecked(), true);
+  assert.equal(await page.getByText("Instruments · 1 (2 requests)").count(), 1);
+  assert.equal(await page.locator('[role="alert"]').count(), 0);
+  // One more toggle off, then on again.
+  await depth.click({ force: true });
+  await page.waitForTimeout(300);
+  assert.equal(await depth.isChecked(), false);
+  await depth.click({ force: true });
+  await page.waitForTimeout(300);
+  assert.equal(await depth.isChecked(), true);
+});

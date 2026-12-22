@@ -354,12 +354,13 @@ function recordUnsavedDraft(family: string, recipe: string, key: string) {
   }
 }
 
+type FormBody = {
+  changes?: Record<string, string>;
+  append?: AppendRequest | AppendRequest[];
+  remove?: number[];
+};
 type FormMutation = {
-  mutate: (body: {
-    changes?: Record<string, string>;
-    append?: AppendRequest | AppendRequest[];
-    remove?: number[];
-  }) => void;
+  mutate: (body: FormBody | ((current: Form) => FormBody | null)) => void;
 };
 
 type Capability = {
@@ -609,6 +610,54 @@ function PasteSymbolsPanel({
   );
 }
 
+type RequestGroup = {
+  id: string;
+  identity: Record<string, string>;
+  indices: number[];
+  trades?: number;
+  depth?: number;
+};
+
+function groupsFromFields(
+  fields: { key: string; value: string }[],
+): RequestGroup[] {
+  const byIndex = new Map<number, Record<string, string>>();
+  for (const field of fields) {
+    const match = /^requests\.(\d+)\.(.+)$/.exec(field.key);
+    if (!match) continue;
+    const row = byIndex.get(Number(match[1])) ?? {};
+    row[match[2]] = field.value;
+    byIndex.set(Number(match[1]), row);
+  }
+  const groups: RequestGroup[] = [];
+  for (const [index, row] of [...byIndex.entries()].sort((a, b) => a[0] - b[0])) {
+    const identity = {
+      exchange: row.exchange ?? "",
+      market_category: row.market_category ?? "",
+      instrument_type: row.instrument_type ?? "",
+      identifier: row["scope.identifier"] ?? "",
+      start: row.start ?? "",
+      end: row.end ?? "",
+    };
+    const signature = JSON.stringify(identity);
+    const group = groups.find((g) => g.id === signature);
+    if (group) {
+      group.indices.push(index);
+      if (row.data_type === "trades") group.trades = index;
+      if (row.data_type === "order_book_l2") group.depth = index;
+    } else {
+      groups.push({
+        id: signature,
+        identity,
+        indices: [index],
+        ...(row.data_type === "trades" ? { trades: index } : {}),
+        ...(row.data_type === "order_book_l2" ? { depth: index } : {}),
+      });
+    }
+  }
+  return groups;
+}
+
 function RequestTable({
   fields,
   busy,
@@ -639,49 +688,7 @@ function RequestTable({
       api<Capability[]>("/composer/capabilities", signal),
     staleTime: Infinity,
   });
-  const byIndex = new Map<number, Record<string, string>>();
-  for (const field of fields) {
-    const match = /^requests\.(\d+)\.(.+)$/.exec(field.key);
-    if (!match) continue;
-    const row = byIndex.get(Number(match[1])) ?? {};
-    row[match[2]] = field.value;
-    byIndex.set(Number(match[1]), row);
-  }
-  type Group = {
-    id: string;
-    identity: Record<string, string>;
-    indices: number[];
-    trades?: number;
-    depth?: number;
-  };
-  const groups: Group[] = [];
-  for (const [index, row] of [...byIndex.entries()].sort(
-    (a, b) => a[0] - b[0],
-  )) {
-    const identity = {
-      exchange: row.exchange ?? "",
-      market_category: row.market_category ?? "",
-      instrument_type: row.instrument_type ?? "",
-      identifier: row["scope.identifier"] ?? "",
-      start: row.start ?? "",
-      end: row.end ?? "",
-    };
-    const signature = JSON.stringify(identity);
-    const group = groups.find((g) => g.id === signature);
-    if (group) {
-      group.indices.push(index);
-      if (row.data_type === "trades") group.trades = index;
-      if (row.data_type === "order_book_l2") group.depth = index;
-    } else {
-      groups.push({
-        id: signature,
-        identity,
-        indices: [index],
-        ...(row.data_type === "trades" ? { trades: index } : {}),
-        ...(row.data_type === "order_book_l2" ? { depth: index } : {}),
-      });
-    }
-  }
+  const groups = groupsFromFields(fields);
   const visible = search
     ? groups.filter((g) =>
         [
@@ -696,47 +703,60 @@ function RequestTable({
       )
     : groups;
   const requestCount = groups.reduce((n, g) => n + g.indices.length, 0);
-  const removeIndices = (indices: number[]) => {
-    update.mutate({ remove: indices });
+  const removeGroup = (group: RequestGroup) => {
+    update.mutate((current) => {
+      const fresh = groupsFromFields(current.fields).find(
+        (g) => g.id === group.id,
+      );
+      return fresh ? { remove: fresh.indices } : null;
+    });
     setSelected(new Set());
   };
   const toggleType = (
-    group: Group,
+    group: RequestGroup,
     type: "trades" | "order_book_l2",
     on: boolean,
   ) => {
-    const current = type === "trades" ? group.trades : group.depth;
-    if (on && current === undefined) {
-      update.mutate({
-        append: {
-          exchange: group.identity.exchange,
-          market_category: group.identity.market_category,
-          instrument_type: group.identity.instrument_type,
-          identifier: group.identity.identifier,
-          data_type: type,
-        },
-      });
-    } else if (!on && current !== undefined) {
-      removeIndices([current]);
-    }
+    update.mutate((current) => {
+      const fresh = groupsFromFields(current.fields).find(
+        (g) => g.id === group.id,
+      );
+      if (!fresh) return null;
+      const currentIndex = type === "trades" ? fresh.trades : fresh.depth;
+      if (on && currentIndex === undefined) {
+        return {
+          append: {
+            exchange: fresh.identity.exchange,
+            market_category: fresh.identity.market_category,
+            instrument_type: fresh.identity.instrument_type,
+            identifier: fresh.identity.identifier,
+            data_type: type,
+          },
+        };
+      }
+      if (!on && currentIndex !== undefined) return { remove: [currentIndex] };
+      return null;
+    });
   };
   const enableForSelected = (types: ("trades" | "order_book_l2")[]) => {
-    const appends = groups
-      .filter((g) => selected.has(g.id))
-      .flatMap((g) =>
-        types
-          .filter(
-            (type) => (type === "trades" ? g.trades : g.depth) === undefined,
-          )
-          .map((type) => ({
-            exchange: g.identity.exchange,
-            market_category: g.identity.market_category,
-            instrument_type: g.identity.instrument_type,
-            identifier: g.identity.identifier,
-            data_type: type,
-          })),
-      );
-    if (appends.length) update.mutate({ append: appends });
+    update.mutate((current) => {
+      const appends = groupsFromFields(current.fields)
+        .filter((g) => selected.has(g.id))
+        .flatMap((g) =>
+          types
+            .filter(
+              (type) => (type === "trades" ? g.trades : g.depth) === undefined,
+            )
+            .map((type) => ({
+              exchange: g.identity.exchange,
+              market_category: g.identity.market_category,
+              instrument_type: g.identity.instrument_type,
+              identifier: g.identity.identifier,
+              data_type: type,
+            })),
+        );
+      return appends.length ? { append: appends } : null;
+    });
   };
   const supported = (
     exchange: string,
@@ -751,7 +771,7 @@ function RequestTable({
         c.instrument_type === kind &&
         c.data_type === dataType,
     );
-  const commitEdit = (group: Group, field: string, value: string) => {
+  const commitEdit = (group: RequestGroup, field: string, value: string) => {
     const current =
       group.identity[field === "scope.identifier" ? "identifier" : field] ?? "";
     if (value === current || !value.trim()) {
@@ -761,8 +781,9 @@ function RequestTable({
     }
     if (field !== "scope.identifier") {
       const next = { ...group.identity, [field]: value };
-      const types = group.indices
-        .map((i) => byIndex.get(i)?.data_type)
+      const types = groupsFromFields(fields)
+        .find((g) => g.id === group.id)
+        ?.indices.map((i) => fields.find((f) => f.key === `requests.${i}.data_type`)?.value)
         .filter(Boolean) as string[];
       if (
         capabilities.data &&
@@ -786,7 +807,7 @@ function RequestTable({
     setEditError(null);
     update.mutate({ changes });
   };
-  const editableCell = (group: Group, field: string, display: string) => {
+  const editableCell = (group: RequestGroup, field: string, display: string) => {
     if (editing?.groupId === group.id && editing.field === field) {
       const current =
         group.identity[field === "scope.identifier" ? "identifier" : field] ??
@@ -847,7 +868,7 @@ function RequestTable({
     );
   };
   const toggleRow = (
-    group: Group,
+    group: RequestGroup,
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const checked = event.target.checked;
@@ -927,11 +948,12 @@ function RequestTable({
             className="danger"
             disabled={busy}
             onClick={() =>
-              removeIndices(
-                groups
+              update.mutate((current) => {
+                const indices = groupsFromFields(current.fields)
                   .filter((g) => selected.has(g.id))
-                  .flatMap((g) => g.indices),
-              )
+                  .flatMap((g) => g.indices);
+                return indices.length ? { remove: indices } : null;
+              })
             }
           >
             Remove selected
@@ -1056,7 +1078,7 @@ function RequestTable({
                       className="icon danger"
                       disabled={busy}
                       aria-label={"Remove " + group.identity.identifier}
-                      onClick={() => removeIndices(group.indices)}
+                      onClick={() => removeGroup(group)}
                     >
                       <Trash2 />
                     </button>
@@ -1259,9 +1281,9 @@ function Editor({
   const [undoText, setUndoText] = useState<string | null>(null);
   const dirty = draft.text !== source.text;
   const stale = draft.version !== source.version;
+  const draftRef = useRef(draft);
   const change = (text: string) => {
-    if (text !== draft.text) setUndoText(draft.text);
-    const next = { text, version: draft.version };
+    const next = { text, version: draftRef.current.version };
     setDraft(next);
     if (text !== source.text) {
       drafts.set(key, next);
@@ -1312,33 +1334,41 @@ function Editor({
     retry: false,
     gcTime: 0,
   });
-  const draftRef = useRef(draft);
   draftRef.current = draft;
+  const formRef = useRef<Form | null>(null);
+  useEffect(() => {
+    if (form.data) formRef.current = form.data;
+  }, [form.data]);
   const updateChain = useRef<Promise<void>>(Promise.resolve());
   const update = useMutation({
-    mutationFn: (body: {
-      changes?: Record<string, string>;
-      append?: AppendRequest | AppendRequest[];
-      remove?: number[];
-    }) => {
-      const run = updateChain.current.then(() =>
-        post<Form>("/workflows/form", {
-          text: draftRef.current.text,
-          changes: body.changes ?? {},
-          ...(body.append ? { append: body.append } : {}),
-          ...(body.remove ? { remove: body.remove } : {}),
-        }),
-      );
+    mutationFn: (body: FormBody | ((current: Form) => FormBody | null)) => {
+      const run = updateChain.current.then(() => {
+        const current = formRef.current;
+        if (!current) return null;
+        const resolved = typeof body === "function" ? body(current) : body;
+        if (!resolved) return current;
+        return post<Form>("/workflows/form", {
+          text: current.text,
+          changes: resolved.changes ?? {},
+          ...(resolved.append ? { append: resolved.append } : {}),
+          ...(resolved.remove ? { remove: resolved.remove } : {}),
+        });
+      });
       updateChain.current = run.then(
         () => undefined,
         () => undefined,
       );
       return run.then((next) => {
-        draftRef.current = { ...draftRef.current, text: next.text };
+        if (next && next.text !== draftRef.current.text) {
+          setUndoText(draftRef.current.text);
+          formRef.current = next;
+          draftRef.current = { ...draftRef.current, text: next.text };
+        }
         return next;
       });
     },
     onSuccess: (next) => {
+      if (!next) return;
       query.setQueryData(["recipe-form", key, next.text], next);
       change(next.text);
     },
