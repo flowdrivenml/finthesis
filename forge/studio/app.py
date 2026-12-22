@@ -21,6 +21,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import (
+    canonical_routes,
     datasets,
     environments,
     history,
@@ -230,6 +231,7 @@ def create_app(
     app.include_router(history.router(context), prefix=API)
     app.include_router(imports.router(context), prefix=API)
     app.include_router(profile_routes.router(context), prefix=API)
+    app.include_router(canonical_routes.router(context), prefix=API)
     app.mount("/assets", StaticFiles(directory=assets / "assets", check_dir=False), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
