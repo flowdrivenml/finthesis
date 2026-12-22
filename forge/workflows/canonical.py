@@ -7,6 +7,7 @@ evidence. Every method here delegates to the canonical services.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -120,6 +121,38 @@ class Schemas:
         async with self._session.scope():
             return await workflow.recordings(self._paths)
 
+    async def inspect_recording(
+        self,
+        *,
+        path: str | Path,
+        format: str,
+        container: str = "plain",
+        member: str | None = None,
+        header: bool | None = None,
+        delimiter: str | None = None,
+    ) -> dict[str, Any]:
+        """Inspect a recording through the Engine without registering it."""
+        try:
+            candidate = await asyncio.to_thread(
+                lambda: (
+                    Path(path).expanduser().resolve()
+                    if Path(path).expanduser().is_absolute()
+                    else (self._paths.root / Path(path).expanduser()).resolve()
+                )
+            )
+            return await asyncio.to_thread(
+                workflow.inspect_recording_with_engine,
+                self._paths,
+                candidate,
+                format=format,
+                container=container,
+                member=member,
+                header=header,
+                delimiter=delimiter,
+            )
+        except FinThesisError as error:
+            raise WorkflowError(str(error)) from error
+
     async def register_recording(
         self,
         *,
@@ -155,13 +188,17 @@ class Schemas:
         *,
         profile_id: str,
         recording_id: int,
-        job_id: int,
-        dataset_id: int,
+        job_id: int | None = None,
+        dataset_id: int | None = None,
         instrument_namespace: str = "local",
         dataset_name: str | None = None,
         stream_id: str | None = None,
     ) -> dict[str, Any]:
-        """Compile and pin a custom canonical job without reading records."""
+        """Compile and pin a custom canonical job without reading records.
+
+        Internal job and dataset identities are allocated automatically when
+        not supplied.
+        """
         async with self._session.scope():
             try:
                 return await workflow.prepare_job(
