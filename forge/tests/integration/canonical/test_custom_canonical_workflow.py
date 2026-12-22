@@ -46,7 +46,34 @@ def workspace(tmp_path: Path) -> ProjectPaths:
 
 
 def example(name: str) -> str:
+    """Read one tracked documentation example (schemas and profiles only)."""
     return (EXAMPLES / name).read_text(encoding="utf-8")
+
+
+# Deterministic inline recordings: ignored external datasets are never required
+# for a clean checkout to run the suite.
+FUNDING_BYBIT_CSV = (
+    "fundingTime,fundingRate,markPrice,indexPrice,nextFundingTime\n"
+    "1700000000000,0.000100000000000000,65000.50,64990.25,1700028800000\n"
+    "1700003600000,-0.000237500000000000,,64981.75,1700032400000\n"
+    "1700007200000,0.000125000000000000,65012.25,65005.00,1700036000000\n"
+)
+FUNDING_BINANCE_JSONL = (
+    '{"eventTime":1700000000000,"fundingRate":"0.000100000000000000","markPrice":"65000.5",'
+    '"indexPrice":"64990.25","nextFundingTime":"2023-11-15T06:13:20.000000000Z"}\n'
+    '{"eventTime":1700003600000,"fundingRate":"-0.000237500000000000","markPrice":null,'
+    '"indexPrice":"64981.75","nextFundingTime":"2023-11-15T07:13:20.000000000Z"}\n'
+    '{"eventTime":1700007200000,"fundingRate":"0.000125000000000000","markPrice":"65012.25",'
+    '"indexPrice":"65005.0","nextFundingTime":"2023-11-15T08:13:20.000000000Z"}\n'
+)
+OPEN_INTEREST_BYBIT_CSV = (
+    "1700000000000,123456.789000000000000000,8029310200.500000000000000000\n"
+    "1700000600000,123500.000000000000000000,8032000500.250000000000000000\n"
+)
+LIQUIDATION_BYBIT_JSONL = (
+    '{"ts":1700000000000,"side":"Buy","price":"65000.12345678","qty_contracts":"250","id":"L-1001"}\n'
+    '{"ts":1700000001000,"side":"Sell","price":"64999.5","qty_contracts":"1000","id":null}\n'
+)
 
 
 async def instruments(paths: ProjectPaths) -> dict[str, int]:
@@ -275,7 +302,7 @@ async def test_two_provider_profiles_publish_equivalent_canonical_payloads(
         engine,
         profile="bybit.perpetual.linear.funding_rate",
         recording_name="funding_bybit.csv",
-        content=example("funding_rate_bybit.csv"),
+        content=FUNDING_BYBIT_CSV,
         instrument_id=ids["bybit.BTCUSDT"],
         job_id=11,
         dataset_id=111,
@@ -287,7 +314,7 @@ async def test_two_provider_profiles_publish_equivalent_canonical_payloads(
         engine,
         profile="binance.perpetual.linear.funding_rate",
         recording_name="funding_binance.jsonl",
-        content=example("funding_rate_binance.jsonl"),
+        content=FUNDING_BINANCE_JSONL,
         instrument_id=ids["binance.BTCUSDT"],
         job_id=12,
         dataset_id=112,
@@ -398,7 +425,7 @@ async def test_open_interest_and_liquidation_examples_publish_typed_columns(
         engine,
         profile="bybit.perpetual.linear.open_interest",
         recording_name="oi.csv",
-        content=example("open_interest_bybit.csv"),
+        content=OPEN_INTEREST_BYBIT_CSV,
         instrument_id=ids["bybit.BTCUSDT"],
         job_id=21,
         dataset_id=121,
@@ -415,7 +442,7 @@ async def test_open_interest_and_liquidation_examples_publish_typed_columns(
         engine,
         profile="bybit.perpetual.linear.liquidation",
         recording_name="liq.jsonl",
-        content=example("liquidation_bybit.jsonl"),
+        content=LIQUIDATION_BYBIT_JSONL,
         instrument_id=ids["bybit.BTCUSDT"],
         job_id=22,
         dataset_id=122,
@@ -891,7 +918,7 @@ def test_cli_schema_family_end_to_end(
     assert main(["schema", "profile", "register", "--file", str(profile_file)]) == 0
     capsys.readouterr()
 
-    recording = recording_file(workspace, "cli_funding.csv", example("funding_rate_bybit.csv"))
+    recording = recording_file(workspace, "cli_funding.csv", FUNDING_BYBIT_CSV)
     assert (
         main(
             [
