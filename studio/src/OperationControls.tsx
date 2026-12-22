@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMonitorPreferences } from "./NativeMonitor";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck, Check } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { post, type Workspace } from "./api";
+import { InlineOperationMonitor } from "./OperationMonitor";
 export type Nav = Pick<Workspace, "navigate">;
 export type Request = {
   family: string;
@@ -95,122 +95,83 @@ export function Status({ state }: { state: string }) {
 
 export function Submit({ request, navigate }: { request: Request } & Nav) {
   const query = useQueryClient();
-  const review = useMutation({
-    mutationFn: () => post<Review>("/workflows/review", request),
-  });
-  const item = review.data;
-  const settings = useMonitorPreferences(!!item?.monitorable);
-  const [override, setOverride] = useState<boolean>();
-  const monitor = override ?? settings.value.monitor;
-  const confirm = useMutation({
-    mutationFn: (review: string) =>
-      post<Operation>("/workflows/confirm", {
-        review,
-        ...(item?.monitorable && monitor ? { ...settings.value, monitor } : {}),
-      }),
-    onSuccess: async (op) => {
+  const settings = useMonitorPreferences();
+  const [operationId, setOperationId] = useState<string | null>(() =>
+    sessionStorage.getItem(
+      "finthesis:operation:" + request.family + ":" + request.reference,
+    ),
+  );
+  const [phase, setPhase] = useState<"idle" | "reviewing" | "confirming">(
+    "idle",
+  );
+  const [error, setError] = useState<Error | null>(null);
+  const running = useRef(false);
+  async function run() {
+    if (running.current) return;
+    running.current = true;
+    setError(null);
+    try {
+      setPhase("reviewing");
+      const review = await post<Review>("/workflows/review", request);
+      setPhase("confirming");
+      const op = await post<Operation>("/workflows/confirm", {
+        review: review.review,
+        ...(review.monitorable && settings.value.monitor
+          ? { ...settings.value, monitor: true }
+          : {}),
+      });
       query.setQueryData(["operation", op.id], op);
       await query.invalidateQueries({ queryKey: ["operations"] });
-      navigate("/runs?operation=" + op.id);
-    },
-  });
-  const flags = [
-    request.stop_after_prepare && "Stop after normalization preparation",
-    request.verify_local && "Verify local archives",
-    request.refresh && "Refresh provider metadata",
-    request.dry_run && "Preview without writing",
-    request.allow_partial && "Allow partial registration",
-    request.limit && "Limit " + request.limit,
-    request.rate && request.rate + " requests/s",
-    request.action === "execute" && "Execute retained preparation",
-  ].filter(Boolean);
+      sessionStorage.setItem(
+        "finthesis:operation:" + request.family + ":" + request.reference,
+        op.id,
+      );
+      setOperationId(op.id);
+    } catch (err) {
+      setError(err instanceof Error ? err : new Error(String(err)));
+    } finally {
+      running.current = false;
+      setPhase("idle");
+    }
+  }
   return (
     <div className="stack">
-      {!item ? (
-        <div className="row">
-          <button
-            className="primary"
-            disabled={review.isPending}
-            onClick={() => review.mutate()}
-          >
-            <ShieldCheck /> Review {request.action}
-          </button>
-          <span className="muted">Check the target before submitting.</span>
-        </div>
-      ) : (
-        <div className="op-review stack" aria-live="polite">
-          <div className="between">
-            <h3>
-              {title(item.action)} · {item.reference}
-            </h3>
-            <span className="op-env">{title(item.environment)}</span>
-          </div>
-          <div>
-            {request.dry_run || item.effect === "read"
-              ? "Inspects the selected inputs."
-              : item.effect === "network" ||
-                  item.action === "pipeline run" ||
-                  item.action === "pipeline resume"
-                ? "May contact providers, download archives and write files and registry records. Check free disk space before starting."
-                : "Writes local files or registry records. Existing ownership and verification checks apply."}{" "}
-            {item.effect === "engine" &&
-              "Engine processing may use significant CPU and disk."}
-          </div>
-          {flags.length > 0 && <strong>{flags.join(" · ")}</strong>}
-          <div className="mono muted">
-            Registry · {item.registry}
-            <br />
-            SHA-256 · {item.version}
-          </div>
-          {item.monitorable && (
-            <>
-              <div className="row">
-                <label className="row">
-                  <input
-                    type="checkbox"
-                    checked={monitor}
-                    disabled={settings.pending || confirm.isPending}
-                    onChange={(event) => setOverride(event.target.checked)}
-                  />
-                  Open native execution monitor
-                </label>
-                {monitor && (
-                  <span className="muted">
-                    {settings.terminal}
-                    {settings.value.hold && " · Stays open after completion"}
-                  </span>
-                )}
-              </div>
-              {settings.error && (
-                <p role="status">
-                  Monitor preferences unavailable. Using defaults for this run.
-                </p>
-              )}
-            </>
-          )}
-          <div className="row">
-            <button
-              disabled={confirm.isPending || settings.pending}
-              className="primary"
-              onClick={() => confirm.mutate(item.review)}
-            >
-              <Check />
-              Confirm {request.action}
-            </button>
-            <button
-              disabled={confirm.isPending}
-              onClick={() => {
-                setOverride(undefined);
-                review.reset();
-                confirm.reset();
-              }}
-            >
-              Back
-            </button>
-          </div>
-        </div>
+      <div className="row">
+        <button
+          className="primary"
+          disabled={phase !== "idle" || !!operationId}
+          onClick={() => void run()}
+        >
+          {phase === "reviewing"
+            ? "Validating…"
+            : phase === "confirming"
+              ? "Starting…"
+              : title(request.action)}
+        </button>
+        {phase === "idle" && !operationId && (
+          <span className="muted">
+            Runs immediately. Progress appears below.
+          </span>
+        )}
+      </div>
+      {error && (
+        <p className="op-warning" role="alert">
+          {phase === "reviewing" ? "Validation failed: " : ""}
+          {error.message}
+        </p>
       )}
-      <ErrorNotice error={review.error || confirm.error} />
+      {operationId && (
+        <InlineOperationMonitor
+          id={operationId}
+          navigate={navigate}
+          onDismiss={() => {
+            sessionStorage.removeItem(
+              "finthesis:operation:" + request.family + ":" + request.reference,
+            );
+            setOperationId(null);
+          }}
+        />
+      )}
     </div>
   );
 }

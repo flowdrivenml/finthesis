@@ -180,3 +180,34 @@
   color: var(--muted);
   white-space: pre-line;
 }
+
+.op-inline .op-progress {
+  height: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface-2, transparent);
+}
+.op-inline .op-progress > div {
+  height: 100%;
+  background: var(--gold);
+  transition: width 0.3s ease;
+}
+.op-inline .op-progress.indeterminate > div {
+  width: 30%;
+  animation: op-indeterminate 1.2s ease-in-out infinite alternate;
+}
+@keyframes op-indeterminate {
+  from {
+    margin-left: 0;
+  }
+  to {
+    margin-left: 70%;
+  }
+}
+.op-inline .op-output {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

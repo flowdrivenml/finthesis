@@ -1,0 +1,322 @@
+import assert from "node:assert/strict";
+import { test, type TestContext } from "node:test";
+import { startHarness } from "./browser-harness.mts";
+
+const TEMPLATE = `version = 1
+[[requests]]
+exchange = "bybit"
+instrument_type = "perpetual"
+market_category = "linear"
+data_type = "trades"
+[requests.scope]
+identifier = "BTCUSDT"
+`;
+
+type Behavior = {
+  reviewStatus?: number;
+  confirmStatus?: number;
+  operationStates?: Record<string, unknown>[];
+};
+
+async function setup(t: TestContext, behavior: Behavior = {}) {
+  const { browser, url, cleanup } = await startHarness(
+    "tests/inventory-harness.config.ts",
+    "inventory-harness",
+  );
+  t.after(cleanup);
+  const page = await (await browser.newContext()).newPage();
+  const calls: string[] = [];
+  let opCalls = 0;
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.route("**/api/v1/**", async (route) => {
+    const reqUrl = new URL(route.request().url());
+    if (reqUrl.pathname === "/api/v1/workflows") {
+      await route.fulfill({
+        json: [
+          {
+            family: "acquisition",
+            actions: ["validate", "plan", "map", "download"],
+            recipes: ["saved_recipe"],
+            template: TEMPLATE,
+          },
+          {
+            family: "pipeline",
+            actions: ["run"],
+            recipes: [],
+            template: TEMPLATE,
+          },
+        ],
+      });
+    } else if (
+      /^\/api\/v1\/workflows\/acquisition\/[^/]+$/.test(reqUrl.pathname)
+    ) {
+      await route.fulfill({ json: { text: TEMPLATE, version: "v1" } });
+    } else if (reqUrl.pathname === "/api/v1/workflows/form") {
+      const body = route.request().postDataJSON() as { text: string };
+      await route.fulfill({
+        json: {
+          text: body.text,
+          fields: [],
+          requests: [],
+          archives: [],
+          files: [],
+          conversion: false,
+          sourcePublication: null,
+          registeredGroups: [],
+          pinned: false,
+          derivedSource: null,
+          approved: [],
+          appended: null,
+          skipped: [],
+        },
+      });
+    } else if (reqUrl.pathname === "/api/v1/workflows/review") {
+      calls.push("review");
+      if (behavior.reviewStatus) {
+        await route.fulfill({
+          status: behavior.reviewStatus,
+          json: { detail: "Input changed. Review it again." },
+        });
+      } else {
+        await route.fulfill({
+          json: {
+            review: "token-1",
+            monitorable: true,
+            action: "acquisition validate",
+            registry: "test-registry",
+            version: "v1",
+            reference: "saved_recipe",
+            effect: "read",
+            environment: "production",
+          },
+        });
+      }
+    } else if (reqUrl.pathname === "/api/v1/workflows/confirm") {
+      calls.push("confirm");
+      if (behavior.confirmStatus) {
+        await route.fulfill({
+          status: behavior.confirmStatus,
+          json: { detail: "Another operation is active." },
+        });
+      } else {
+        await route.fulfill({
+          json: {
+            id: "op-1",
+            action: "acquisition validate",
+            reference: "saved_recipe",
+            run_id: null,
+            state: "running",
+            active: true,
+            monitored: false,
+            started_at: new Date().toISOString(),
+            finished_at: null,
+            environment: "production",
+          },
+        });
+      }
+    } else if (reqUrl.pathname === "/api/v1/operations/op-1") {
+      opCalls += 1;
+      const states = behavior.operationStates ?? [
+        {
+          id: "op-1",
+          action: "acquisition validate",
+          reference: "saved_recipe",
+          run_id: null,
+          state: "completed",
+          active: false,
+          monitored: false,
+          started_at: new Date().toISOString(),
+          finished_at: new Date().toISOString(),
+          environment: "production",
+        },
+      ];
+      await route.fulfill({
+        json: states[Math.min(opCalls - 1, states.length - 1)],
+      });
+    } else if (reqUrl.pathname === "/api/v1/operations/op-1/cancel") {
+      calls.push("cancel");
+      await route.fulfill({
+        json: {
+          id: "op-1",
+          action: "acquisition validate",
+          reference: "saved_recipe",
+          run_id: null,
+          state: "cancelled",
+          active: false,
+          monitored: false,
+          started_at: new Date().toISOString(),
+          finished_at: new Date().toISOString(),
+          environment: "production",
+        },
+      });
+    } else {
+      await route.fulfill({ status: 404, json: {} });
+    }
+  });
+  await page.goto(url + "/workflows?family=acquisition&recipe=saved_recipe");
+  await page.getByLabel("Recipe TOML").waitFor();
+  return { page, calls };
+}
+
+async function runAction(
+  page: Awaited<ReturnType<typeof setup>>["page"],
+  action: string,
+) {
+  await page.getByRole("button", { name: action, exact: true }).first().click();
+  await page.getByRole("button", { name: action, exact: true }).last().click();
+}
+
+test("one-click validation runs review and confirm without leaving the page", async (t) => {
+  const { page, calls } = await setup(t);
+  await runAction(page, "Validate");
+  await page.getByText("Completed", { exact: true }).waitFor();
+  assert.deepEqual(calls, ["review", "confirm"]);
+  assert.match(
+    page.url(),
+    /\/workflows\?family=acquisition&recipe=saved_recipe/,
+  );
+  assert.ok(await page.getByLabel("Recipe TOML").count());
+  await page.screenshot({ path: "/tmp/workflow-validation-complete.png" });
+});
+
+test("double-clicking the action submits only once", async (t) => {
+  const { page, calls } = await setup(t);
+  await page
+    .getByRole("button", { name: "Validate", exact: true })
+    .first()
+    .click();
+  const button = page
+    .getByRole("button", { name: "Validate", exact: true })
+    .last();
+  await button.click();
+  await button.click({ force: true }).catch(() => {});
+  await page.getByText("Completed", { exact: true }).waitFor();
+  assert.deepEqual(calls, ["review", "confirm"]);
+});
+
+test("review failure is shown inline without confirming", async (t) => {
+  const { page, calls } = await setup(t, { reviewStatus: 409 });
+  await runAction(page, "Validate");
+  await page.getByRole("alert").waitFor();
+  assert.match(await page.getByRole("alert").innerText(), /Input changed/);
+  assert.deepEqual(calls, ["review"]);
+  assert.match(page.url(), /\/workflows/);
+});
+
+test("running operation shows live progress inline", async (t) => {
+  const { page } = await setup(t, {
+    operationStates: [
+      {
+        id: "op-1",
+        action: "acquisition download",
+        reference: "saved_recipe",
+        run_id: null,
+        state: "running",
+        active: true,
+        monitored: false,
+        started_at: new Date().toISOString(),
+        finished_at: null,
+        environment: "production",
+        progress: {
+          acquisition: { requests: { finished: "128" }, total_requests: "200" },
+        },
+      },
+      {
+        id: "op-1",
+        action: "acquisition download",
+        reference: "saved_recipe",
+        run_id: null,
+        state: "completed",
+        active: false,
+        monitored: false,
+        started_at: new Date().toISOString(),
+        finished_at: new Date().toISOString(),
+        environment: "production",
+      },
+    ],
+  });
+  await runAction(page, "Download");
+  await page.getByRole("progressbar").waitFor();
+  assert.equal(
+    await page.getByRole("progressbar").getAttribute("aria-valuenow"),
+    "64",
+  );
+  assert.match(await page.locator(".op-inline").innerText(), /128 \/ 200/);
+  await page.screenshot({ path: "/tmp/workflow-download-progress.png" });
+  await page.getByText("Completed", { exact: true }).waitFor();
+});
+
+test("failed operation shows the actual error inline", async (t) => {
+  const { page } = await setup(t, {
+    operationStates: [
+      {
+        id: "op-1",
+        action: "acquisition download",
+        reference: "saved_recipe",
+        run_id: null,
+        state: "failed",
+        active: false,
+        monitored: false,
+        started_at: new Date().toISOString(),
+        finished_at: new Date().toISOString(),
+        environment: "production",
+        error: "Provider returned 429 for bybit linear BTCUSDT.",
+      },
+    ],
+  });
+  await runAction(page, "Download");
+  await page.getByRole("alert").waitFor();
+  assert.match(
+    await page.getByRole("alert").innerText(),
+    /Provider returned 429/,
+  );
+  assert.match(page.url(), /\/workflows/);
+});
+
+test("cancel requests backend cancellation and shows cancelled state", async (t) => {
+  const { page, calls } = await setup(t, {
+    operationStates: [
+      {
+        id: "op-1",
+        action: "acquisition download",
+        reference: "saved_recipe",
+        run_id: null,
+        state: "running",
+        active: true,
+        monitored: false,
+        started_at: new Date().toISOString(),
+        finished_at: null,
+        environment: "production",
+      },
+    ],
+  });
+  await runAction(page, "Download");
+  await page.getByRole("button", { name: /Cancel/ }).waitFor();
+  await page.getByRole("button", { name: /Cancel/ }).click();
+  await page.getByText("Cancelled", { exact: true }).waitFor();
+  assert.ok(calls.includes("cancel"));
+});
+
+test("refresh restores the active operation monitor without resubmitting", async (t) => {
+  const { page, calls } = await setup(t, {
+    operationStates: [
+      {
+        id: "op-1",
+        action: "acquisition download",
+        reference: "saved_recipe",
+        run_id: null,
+        state: "running",
+        active: true,
+        monitored: false,
+        started_at: new Date().toISOString(),
+        finished_at: null,
+        environment: "production",
+      },
+    ],
+  });
+  await runAction(page, "Download");
+  await page.getByRole("button", { name: /Cancel/ }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: /Cancel/ }).waitFor();
+  assert.deepEqual(calls, ["review", "confirm"]);
+});
