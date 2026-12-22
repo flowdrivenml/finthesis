@@ -1,4 +1,4 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Inventory from "../src/Inventory";
@@ -13,6 +13,11 @@ const client = new QueryClient({
 
 function Harness() {
   const [, setPath] = useState(location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   const workspace: Workspace = {
     page:
       location.pathname.split("/")[1] === "catalogue" ? "catalogue" : "markets",

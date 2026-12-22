@@ -583,7 +583,9 @@ export function Workflows(props: Workspace) {
       }
     : null;
   const market = useQuery({
-    queryKey: ["market-draft", scope, selection],
+    // Family distinguishes acquisition and pipeline templates: the same
+    // instrument selection must never reuse another family's draft.
+    queryKey: ["market-draft", family, scope, selection],
     queryFn: () => {
       if (
         !selection ||

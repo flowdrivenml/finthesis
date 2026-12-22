@@ -337,6 +337,55 @@ test("pipeline action prepopulates the same identity without executing", async (
   );
 });
 
+test("acquisition then pipeline for the same instrument keep separate drafts", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await firstSymbol(page).click();
+  await page
+    .getByRole("menuitem", { name: "Add to acquisition recipe" })
+    .click();
+  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  assert.match(await editor.inputValue(), /version = 1/);
+  // Return to Catalogue via SPA navigation (query cache preserved) and
+  // open the same instrument as a pipeline.
+  await page.evaluate(() => {
+    history.pushState(null, "", "/catalogue");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.locator("table tbody tr").first().waitFor();
+  await firstSymbol(page).click();
+  await page.getByRole("menuitem", { name: "Add to pipeline" }).click();
+  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  await editor.waitFor();
+  const text = await editor.inputValue();
+  assert.match(text, /version = 2/);
+  assert.match(text, /exchange = "binance"/);
+  assert.match(text, /identifier = "BTCUSDT"/);
+});
+
+test("pipeline then acquisition for the same instrument keep separate drafts", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await firstSymbol(page).click();
+  await page.getByRole("menuitem", { name: "Add to pipeline" }).click();
+  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  assert.match(await editor.inputValue(), /version = 2/);
+  await page.evaluate(() => {
+    history.pushState(null, "", "/catalogue");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.locator("table tbody tr").first().waitFor();
+  await firstSymbol(page).click();
+  await page
+    .getByRole("menuitem", { name: "Add to acquisition recipe" })
+    .click();
+  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  await editor.waitFor();
+  assert.match(await editor.inputValue(), /version = 1/);
+});
+
 test("identical symbols on different exchanges stay distinct", async (t) => {
   const { page } = await setup(t, "/catalogue");
   const rows = page.locator("table tbody tr");
