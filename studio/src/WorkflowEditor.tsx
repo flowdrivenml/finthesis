@@ -387,6 +387,56 @@ function RequestTable({
   );
 }
 
+function RecipeSummary({
+  fields,
+  family,
+}: {
+  fields: { key: string; value: string }[];
+  family: string;
+}) {
+  const instruments = new Set(
+    fields
+      .filter((f) => /^requests\.\d+\.scope\.identifier$/.test(f.key))
+      .map((f) => f.value),
+  );
+  const exchanges = new Set(
+    fields
+      .filter((f) => /^requests\.\d+\.exchange$/.test(f.key))
+      .map((f) => f.value),
+  );
+  const types = new Set(
+    fields
+      .filter((f) => /^requests\.\d+\.data_type$/.test(f.key))
+      .map((f) => f.value),
+  );
+  const requests = fields.filter((f) =>
+    /^requests\.\d+\.data_type$/.test(f.key),
+  ).length;
+  const start = fields.find((f) => f.key === "interval.start")?.value;
+  const end = fields.find((f) => f.key === "interval.end")?.value;
+  const items: [string, string][] = [
+    ["Instruments", String(instruments.size)],
+    ["Exchanges", String(exchanges.size)],
+    ["Requests", String(requests)],
+    ["Data types", types.size ? [...types].join(" + ") : "—"],
+    ["Period", start && end ? `${start} → ${end}` : "—"],
+    [
+      "Stages",
+      family === "pipeline" ? "Acquire · Normalize · Merge" : "Acquire",
+    ],
+  ];
+  return (
+    <dl className="recipe-summary">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function PeriodEditor({
   fields,
   busy,
@@ -707,6 +757,7 @@ function Editor({
               {appendError && <p role="alert">{appendError}</p>}
               {form.data && (
                 <>
+                  <RecipeSummary fields={form.data.fields} family={family} />
                   <PeriodEditor
                     fields={form.data.fields}
                     busy={busy}
