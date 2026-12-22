@@ -11,7 +11,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from forge.canonical import publications as publication_service
 from forge.canonical import service, workflow
+from forge.datasets.metadata import timestamp_ns
 from forge.shared.errors import FinThesisError
 from forge.workflows.models import WorkflowError
 from forge.workflows.session import Session
@@ -187,23 +189,28 @@ class Schemas:
         *,
         profile_id: str,
         recording_id: int,
-        job_id: int,
-        dataset_id: int,
+        job_id: int | None = None,
+        dataset_id: int | None = None,
         instrument_namespace: str = "local",
         dataset_name: str | None = None,
         stream_id: str | None = None,
     ) -> dict[str, Any]:
         """Prepare, execute and register one custom canonical normalization."""
-        prepared = await self.prepare(
-            profile_id=profile_id,
-            recording_id=recording_id,
-            job_id=job_id,
-            dataset_id=dataset_id,
-            instrument_namespace=instrument_namespace,
-            dataset_name=dataset_name,
-            stream_id=stream_id,
-        )
-        return await self.execute(prepared)
+        async with self._session.scope():
+            try:
+                prepared = await workflow.prepare_job(
+                    self._paths,
+                    profile_id=profile_id,
+                    recording_id=recording_id,
+                    job_id=job_id,
+                    dataset_id=dataset_id,
+                    instrument_namespace=instrument_namespace,
+                    dataset_name=dataset_name,
+                    stream_id=stream_id,
+                )
+                return await workflow.execute_job(self._paths, prepared)
+            except FinThesisError as error:
+                raise WorkflowError(str(error)) from error
 
     async def recover(self, prepared: dict[str, Any]) -> dict[str, Any]:
         """Register a committed publication from retained Engine evidence."""
@@ -213,22 +220,105 @@ class Schemas:
             except FinThesisError as error:
                 raise WorkflowError(str(error)) from error
 
+    async def prepare_merge(
+        self,
+        *,
+        dataset_ids: list[int],
+        job_id: int | None = None,
+        dataset_id: int | None = None,
+        instrument_namespace: str = "local",
+        dataset_name: str | None = None,
+    ) -> dict[str, Any]:
+        """Compile and pin a homogeneous merge over compatible publications."""
+        async with self._session.scope():
+            try:
+                return await workflow.prepare_merge_job(
+                    self._paths,
+                    dataset_ids=dataset_ids,
+                    job_id=job_id,
+                    dataset_id=dataset_id,
+                    instrument_namespace=instrument_namespace,
+                    dataset_name=dataset_name,
+                )
+            except FinThesisError as error:
+                raise WorkflowError(str(error)) from error
+
+    async def execute_merge(self, prepared: dict[str, Any]) -> dict[str, Any]:
+        """Execute a prepared merge through the Rust Engine and register it."""
+        async with self._session.scope():
+            try:
+                return await workflow.execute_merge(self._paths, prepared)
+            except FinThesisError as error:
+                raise WorkflowError(str(error)) from error
+
+    async def merge(
+        self,
+        *,
+        dataset_ids: list[int],
+        job_id: int | None = None,
+        dataset_id: int | None = None,
+        instrument_namespace: str = "local",
+        dataset_name: str | None = None,
+    ) -> dict[str, Any]:
+        """Merge compatible custom canonical datasets chronologically."""
+        async with self._session.scope():
+            try:
+                prepared = await workflow.prepare_merge_job(
+                    self._paths,
+                    dataset_ids=dataset_ids,
+                    job_id=job_id,
+                    dataset_id=dataset_id,
+                    instrument_namespace=instrument_namespace,
+                    dataset_name=dataset_name,
+                )
+                return await workflow.execute_merge(self._paths, prepared)
+            except FinThesisError as error:
+                raise WorkflowError(str(error)) from error
+
+    async def recover_merge(self, prepared: dict[str, Any]) -> dict[str, Any]:
+        """Register a committed merge from retained Engine evidence."""
+        async with self._session.scope():
+            try:
+                return await workflow.recover_merge(self._paths, prepared)
+            except FinThesisError as error:
+                raise WorkflowError(str(error)) from error
+
     async def publications(
         self,
         *,
         schema_id: str | None = None,
         schema_version: int | None = None,
+        schema_fingerprint: str | None = None,
         instrument_id: int | None = None,
+        exchange: str | None = None,
         profile_id: str | None = None,
+        operation: str | None = None,
+        start: int | str | None = None,
+        end: int | str | None = None,
         include_files: bool = True,
     ) -> list[dict[str, Any]]:
-        """Registered custom canonical publications."""
+        """Registered custom canonical publications with optional filters."""
         async with self._session.scope():
-            return await workflow.find_publications(
+            return await publication_service.find_publications(
                 self._paths,
                 schema_id=schema_id,
                 schema_version=schema_version,
+                schema_fingerprint=schema_fingerprint,
                 instrument_id=instrument_id,
+                exchange=exchange,
                 profile_id=profile_id,
+                operation=operation,
+                start_ns=timestamp_ns(start) if start is not None else None,
+                end_ns=timestamp_ns(end) if end is not None else None,
                 include_files=include_files,
             )
+
+    async def integrity(self, dataset_id: int) -> dict[str, Any]:
+        """Integrity outcome and violation report for one registered publication."""
+        async with self._session.scope():
+            return await publication_service.publication_integrity(self._paths, dataset_id)
+
+    async def lineage(self, dataset_id: int) -> dict[str, Any]:
+        """Source and merge lineage for one registered publication."""
+        async with self._session.scope():
+            return await publication_service.publication_lineage(self._paths, dataset_id)

@@ -441,7 +441,7 @@ class MarketData:
         testing: bool | None = None,
     ) -> list[dict[str, Any]]:
         """Browse registered custom canonical publications without reading Parquet."""
-        from forge.canonical.workflow import find_publications
+        from forge.canonical.publications import find_publications
 
         with self._registry_scope(testing):
             return await find_publications(

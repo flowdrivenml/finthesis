@@ -12,6 +12,7 @@ from typing import Any, cast
 
 import pytest
 
+from forge.canonical import publications as publication_service
 from forge.canonical import service, workflow
 from forge.datasets import MarketData
 from forge.historical.archives.storage.files import disk
@@ -25,12 +26,13 @@ EXAMPLES = ROOT / "docs/content/examples/canonical-schemas"
 
 
 @pytest.fixture
-def engine() -> Path:
+def engine(monkeypatch: pytest.MonkeyPatch) -> Path:
     candidate = Path(
         os.environ.get("FINTHESIS_TEST_NORMALIZE_BINARY", str(ROOT / ".bin/finthesis-normalize"))
     )
     if not candidate.is_file():
         pytest.skip("set FINTHESIS_TEST_NORMALIZE_BINARY to the freshly built normalizer")
+    monkeypatch.setenv("FINTHESIS_ENGINE_BINARY", str(candidate))
     return candidate
 
 
@@ -350,7 +352,7 @@ async def test_two_provider_profiles_publish_equivalent_canonical_payloads(
     assert payloads[0][1][1] is None
     assert payloads[0][2][3] == 1_700_036_000_000_000_000
 
-    publications = await workflow.find_publications(workspace, schema_id="funding_rate")
+    publications = await publication_service.find_publications(workspace, schema_id="funding_rate")
     assert len(publications) == 2
     assert {item["profile"]["id"] for item in publications} == {
         "bybit.perpetual.linear.funding_rate",
@@ -436,7 +438,7 @@ async def test_open_interest_and_liquidation_examples_publish_typed_columns(
 
     liq_path = next(
         Path(item["storage_root"])
-        for item in await workflow.find_publications(workspace, schema_id="liquidation")
+        for item in await publication_service.find_publications(workspace, schema_id="liquidation")
     )
     liq = market.open(liq_path)
     frame = liq.scan(
@@ -490,7 +492,7 @@ async def test_integrity_policy_fails_or_degrades_with_counted_violations(
 
     degrade_rule: dict[str, object] = {
         "action": "degrade",
-        "max_count": 0,
+        "max_count": 8,
         "max_rate": None,
         "minimum_samples": 0,
         "windows": {},
@@ -511,7 +513,7 @@ async def test_integrity_policy_fails_or_degrades_with_counted_violations(
     receipt = await workflow.execute_job(workspace, degraded, executable=engine)
     assert receipt["events_written"] == 1
     assert receipt["integrity_status"] == "degraded"
-    publication = (await workflow.find_publications(workspace, schema_id="funding_rate"))[0]
+    publication = (await publication_service.find_publications(workspace, schema_id="funding_rate"))[0]
     assert publication["integrity_status"] == "degraded"
     async with database_connection(database_dsn(workspace.root)) as connection:
         cursor = await connection.execute(
@@ -524,10 +526,16 @@ async def test_integrity_policy_fails_or_degrades_with_counted_violations(
     assert metrics["records_read"] == 3
     assert metrics["accepted_records"] == 1
     assert metrics["rejected_records"] == 2
-    assert metrics["timestamp_regression"] == 1
-    assert metrics["parse_failure"] == 0
-    assert metrics["invalid_record"] == 1
-    assert evidence["integrity_evaluation"]["status"] == "degraded"
+    observations = metrics["observations"]
+    assert observations["timestamp_regression"]["violations"] == 1
+    assert observations["invalid_record"]["violations"] == 1
+    assert observations["parse_failure"]["violations"] == 0
+    evaluation = evidence["integrity_evaluation"]
+    # Tolerated violations within max_count degrade the publication without
+    # recording threshold violations; exceeding the threshold records them.
+    assert evaluation["status"] == "degraded"
+    assert evaluation["violations"] == []
+    assert evaluation["total_policy_violations"] == 0
 
 
 @pytest.mark.asyncio
@@ -575,12 +583,12 @@ async def test_multiple_files_recovery_and_changed_physical_evidence(
     assert payload["status"] == "complete", payload
     assert payload["files_written"] > 1
     assert await disk(os.path.isdir, dataset_root)
-    assert await workflow.find_publications(workspace) == []
+    assert await publication_service.find_publications(workspace) == []
 
     # Interrupted registration recovers from retained Engine evidence.
     recovered = await workflow.recover_registration(workspace, small, executable=engine)
     assert recovered["registration"]["publication"] == "registered"
-    publications = await workflow.find_publications(workspace, schema_id="funding_rate")
+    publications = await publication_service.find_publications(workspace, schema_id="funding_rate")
     assert len(publications) == 1
     publication = publications[0]
     assert publication["files_written"] == payload["files_written"]
@@ -641,7 +649,7 @@ async def test_conflicting_or_misdirected_evidence_is_rejected(
     )
     receipt = await workflow.execute_job(workspace, prepared, executable=engine)
     with pytest.raises(FinThesisError, match="schema identity"):
-        workflow.check_evidence(
+        publication_service.check_evidence(
             {
                 "registration_version": 1,
                 "schema_version": 1,
@@ -657,7 +665,7 @@ async def test_conflicting_or_misdirected_evidence_is_rejected(
             prepared,
         )
     with pytest.raises(FinThesisError, match="stream identity"):
-        workflow.check_evidence(
+        publication_service.check_evidence(
             {
                 "registration_version": 1,
                 "schema_version": 1,
@@ -682,7 +690,7 @@ async def test_conflicting_or_misdirected_evidence_is_rejected(
         [str(engine), "--canonical-verify", receipt["dataset_root"]], cwd=workspace.root
     )
     evidence = json.loads(verified.stdout)
-    repeated = await workflow.register_publication(workspace, evidence, prepared=prepared)
+    repeated = await publication_service.register_publication(workspace, evidence, prepared=prepared)
     assert repeated["publication"] == "reused"
 
 

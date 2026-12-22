@@ -10,6 +10,7 @@ from typing import Any, cast
 
 from forge.canonical import service, workflow
 from forge.cli.environment import add_database_options
+from forge.historical.archives.storage.files import disk
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
@@ -109,6 +110,17 @@ def configure(parser: argparse.ArgumentParser) -> None:
     add_database_options(child)
     child.set_defaults(service_handler=run)
     child = recording_actions.add_parser(
+        "inspect",
+        help="Inspect a recording through the Engine without registering it.",
+    )
+    child.add_argument("--file", type=Path, required=True)
+    child.add_argument("--format", choices=("csv", "jsonl"), required=True)
+    child.add_argument("--container", choices=("plain", "gzip", "zip", "tar_gzip"), default="plain")
+    child.add_argument("--member", help="Exact archive member name.")
+    child.add_argument("--header", action=argparse.BooleanOptionalAction, default=None)
+    child.add_argument("--delimiter")
+    child.set_defaults(service_handler=run)
+    child = recording_actions.add_parser(
         "register", help="Register a recording from the raw store."
     )
     child.add_argument("--file", type=Path, required=True)
@@ -143,11 +155,50 @@ def configure(parser: argparse.ArgumentParser) -> None:
     add_database_options(child)
     child.set_defaults(service_handler=run)
 
+    merge = actions.add_parser("merge", help="Merge compatible custom canonical datasets.")
+    merge_actions = merge.add_subparsers(dest="merge_action", required=True)
+    for merge_action in ("prepare", "run"):
+        child = merge_actions.add_parser(
+            merge_action, help=f"{merge_action.title()} a homogeneous canonical merge."
+        )
+        child.add_argument(
+            "--dataset",
+            dest="datasets",
+            type=int,
+            action="append",
+            required=True,
+            help="Registered custom publication dataset ID. Repeat for each input.",
+        )
+        child.add_argument("--job-id", type=int)
+        child.add_argument("--dataset-id", type=int)
+        child.add_argument("--dataset-name")
+        child.add_argument("--namespace", default="local")
+        if merge_action == "prepare":
+            child.add_argument("--save", type=Path, required=True)
+        add_database_options(child)
+        child.set_defaults(service_handler=run)
+    child = merge_actions.add_parser("execute", help="Execute a prepared merge document.")
+    child.add_argument("--plan", type=Path, required=True)
+    add_database_options(child)
+    child.set_defaults(service_handler=run)
+    child = merge_actions.add_parser(
+        "recover", help="Register a committed merge from retained Engine evidence."
+    )
+    child.add_argument("--plan", type=Path, required=True)
+    add_database_options(child)
+    child.set_defaults(service_handler=run)
+
     child = actions.add_parser("datasets", help="Browse registered custom canonical publications.")
     child.add_argument("--schema", dest="schema_id")
     child.add_argument("--schema-version", type=int)
+    child.add_argument("--fingerprint", dest="schema_fingerprint")
     child.add_argument("--instrument", type=int)
+    child.add_argument("--exchange")
     child.add_argument("--profile")
+    child.add_argument("--operation", choices=("normalize", "merge"))
+    child.add_argument("--start", help="Start of the half-open interval (ns or ISO 8601).")
+    child.add_argument("--end", help="End of the half-open interval (ns or ISO 8601).")
+    child.add_argument("--lineage", action="store_true", help="Include merge input lineage.")
     add_database_options(child)
     child.set_defaults(service_handler=run)
 
@@ -155,11 +206,26 @@ def configure(parser: argparse.ArgumentParser) -> None:
 def _add_job_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--profile", required=True, help="Installed custom profile ID.")
     parser.add_argument("--recording", type=int, required=True, help="Registered recording ID.")
-    parser.add_argument("--job-id", type=int, required=True)
-    parser.add_argument("--dataset-id", type=int, required=True)
+    parser.add_argument(
+        "--job-id",
+        type=int,
+        help="Optional internal job ID; allocated automatically when omitted.",
+    )
+    parser.add_argument(
+        "--dataset-id",
+        type=int,
+        help="Optional internal dataset ID; allocated automatically when omitted.",
+    )
     parser.add_argument("--dataset-name")
     parser.add_argument("--namespace", default="local")
     parser.add_argument("--stream-id")
+
+
+def _resolve_candidate(paths: ProjectPaths, path: Path) -> Path:
+    candidate = Path(path).expanduser()
+    return (
+        (paths.root / candidate).resolve() if not candidate.is_absolute() else candidate.resolve()
+    )
 
 
 def _prepared_document(prepared: dict[str, Any]) -> dict[str, Any]:
@@ -180,15 +246,27 @@ def _prepared_document(prepared: dict[str, Any]) -> dict[str, Any]:
     return document
 
 
-def _load_prepared(path: Path) -> dict[str, Any]:
+def _prepared_merge_document(prepared: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "kind": "canonical_custom_prepared_merge",
+        "merge_sha256": prepared["merge_sha256"],
+        "merge": prepared["merge"],
+        "schema": prepared["schema"],
+        "inputs": prepared["inputs"],
+        "output": prepared["output"],
+    }
+
+
+def _load_prepared(path: Path, *, kind: str = "canonical_custom_prepared_job") -> dict[str, Any]:
     if not path.is_file():
-        raise FinThesisError(f"Prepared custom job is unavailable: {path}")
+        raise FinThesisError(f"Prepared canonical document is unavailable: {path}")
     raw: object = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
-        raise FinThesisError(f"Not a prepared custom canonical job: {path}")
+        raise FinThesisError(f"Not a prepared canonical document: {path}")
     document = cast(dict[str, Any], raw)
-    if document.get("kind") != "canonical_custom_prepared_job":
-        raise FinThesisError(f"Not a prepared custom canonical job: {path}")
+    if document.get("kind") != kind:
+        raise FinThesisError(f"Expected a {kind} document: {path}")
     return document
 
 
@@ -260,6 +338,8 @@ def _dispatch(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object, st
         return asyncio.run(_recording(args, paths))
     if action == "normalize":
         return asyncio.run(_normalize(args, paths))
+    if action == "merge":
+        return asyncio.run(_merge(args, paths))
     if action == "datasets":
         return asyncio.run(_datasets(args, paths))
     raise FinThesisError(f"Unknown canonical schema action: {action}")
@@ -452,6 +532,26 @@ async def _recording(args: argparse.Namespace, paths: ProjectPaths) -> tuple[obj
             for entry in entries
         ]
         return {"schema_version": 1, "recordings": entries}, "\n".join(lines) or "No recordings."
+    if action == "inspect":
+        candidate = await disk(_resolve_candidate, paths, args.file)
+        evidence = await disk(
+            workflow.inspect_recording_with_engine,
+            paths,
+            candidate,
+            format=args.format,
+            container=args.container,
+            member=args.member,
+            header=args.header,
+            delimiter=args.delimiter,
+        )
+        lines = [
+            f"{evidence['path']}",
+            f"sha256: {evidence['sha256']}",
+            f"size:   {evidence['size_bytes']} bytes",
+            f"format: {evidence['format']} ({evidence['container']})",
+            f"columns: {', '.join(evidence['columns']) or '(none sampled)'}",
+        ]
+        return {"schema_version": 1, "evidence": evidence}, "\n".join(lines)
     if action == "register":
         recording = await workflow.register_recording(
             paths,
@@ -497,6 +597,7 @@ async def _normalize(args: argparse.Namespace, paths: ProjectPaths) -> tuple[obj
             "profile_fingerprint": prepared["profile"]["fingerprint"],
             "plan_columns": prepared["plan"]["columns"],
             "header_check": prepared.get("header_check", {}),
+            "identities_allocated": prepared.get("identities_allocated", False),
             "saved": str(args.save),
         }
         return summary, (
@@ -540,19 +641,85 @@ def _receipt_text(receipt: dict[str, Any]) -> str:
     )
 
 
+async def _merge(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object, str]:
+    action = cast(str, args.merge_action)
+    if action == "prepare":
+        prepared = await workflow.prepare_merge_job(
+            paths,
+            dataset_ids=list(args.datasets),
+            job_id=args.job_id,
+            dataset_id=args.dataset_id,
+            instrument_namespace=args.namespace,
+            dataset_name=args.dataset_name,
+        )
+        document = _prepared_merge_document(prepared)
+        args.save.parent.mkdir(parents=True, exist_ok=True)
+        args.save.write_text(json.dumps(document, indent=2), encoding="utf-8")
+        summary = {
+            "job_id": prepared["merge"]["job_id"],
+            "dataset_id": prepared["merge"]["dataset_id"],
+            "schema": prepared["schema"],
+            "inputs": prepared["inputs"],
+            "dataset_root": prepared["output"]["dataset_path"],
+            "identities_allocated": prepared.get("identities_allocated", False),
+            "saved": str(args.save),
+        }
+        return summary, (
+            f"Prepared merge job {summary['job_id']} over {len(prepared['inputs'])} inputs "
+            f"for {prepared['schema']['id']}@{prepared['schema']['version']} -> "
+            f"{summary['dataset_root']}\n{args.save}"
+        )
+    if action == "execute":
+        prepared = _load_prepared(args.plan, kind="canonical_custom_prepared_merge")
+        receipt = await workflow.execute_merge(paths, prepared)
+        return receipt, _receipt_text(receipt)
+    if action == "run":
+        prepared = await workflow.prepare_merge_job(
+            paths,
+            dataset_ids=list(args.datasets),
+            job_id=args.job_id,
+            dataset_id=args.dataset_id,
+            instrument_namespace=args.namespace,
+            dataset_name=args.dataset_name,
+        )
+        receipt = await workflow.execute_merge(paths, prepared)
+        return receipt, _receipt_text(receipt)
+    if action == "recover":
+        prepared = _load_prepared(args.plan, kind="canonical_custom_prepared_merge")
+        receipt = await workflow.recover_merge(paths, prepared)
+        return receipt, _receipt_text(receipt)
+    raise FinThesisError(f"Unknown merge action: {action}")
+
+
 async def _datasets(args: argparse.Namespace, paths: ProjectPaths) -> tuple[object, str]:
-    publications = await workflow.find_publications(
+    from forge.datasets.metadata import timestamp_ns
+
+    start_ns = timestamp_ns(args.start) if args.start else None
+    end_ns = timestamp_ns(args.end) if args.end else None
+    from forge.canonical import publications as publication_service
+
+    publications = await publication_service.find_publications(
         paths,
         schema_id=args.schema_id,
         schema_version=args.schema_version,
+        schema_fingerprint=args.schema_fingerprint,
         instrument_id=args.instrument,
+        exchange=args.exchange,
         profile_id=args.profile,
+        operation=args.operation,
+        start_ns=start_ns,
+        end_ns=end_ns,
     )
+    if args.lineage:
+        for item in publications:
+            item["merge_lineage"] = await publication_service.merge_lineage(
+                paths, int(item["dataset_id"])
+            )
     lines = [
-        f"{item['dataset_id']:>4} {item['canonical_schema']['id']}@"
+        f"{item['dataset_id']:>4} {item['operation']:<9} {item['canonical_schema']['id']}@"
         f"{item['canonical_schema']['version']} rows={item['rows']} "
         f"files={item['files_written']} instrument={item['instrument_id']} "
-        f"{item['storage_root']}"
+        f"integrity={item['integrity_status']} {item['storage_root']}"
         for item in publications
     ]
     return (
