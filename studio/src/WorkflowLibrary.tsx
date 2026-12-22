@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Archive,
   ArchiveRestore,
   CodeXml,
   Copy,
@@ -259,11 +258,13 @@ export function Library({
   saved,
   request,
   text,
+  archiveSignal = 0,
 }: {
   workspace: Workspace;
   saved: Saved;
   request: Request;
   text: string;
+  archiveSignal?: number;
 }) {
   const reopen = useReopen(saved.family, workspace);
   const [destination, setName] = useState("");
@@ -289,6 +290,15 @@ export function Library({
     },
   });
   const review = revise.data;
+  const [archiveRequested, setArchiveRequested] = useState(0);
+  useEffect(() => {
+    if (archiveSignal > archiveRequested) {
+      setArchiveRequested(archiveSignal);
+      show("archive");
+      revise.reset();
+      revise.mutate("review");
+    }
+  }, [archiveSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   function toggle(view: string) {
     const next = mode === view ? "" : view;
     show(next);
@@ -322,13 +332,6 @@ export function Library({
           >
             <Files />
             Duplicate
-          </button>
-          <button
-            aria-expanded={mode === "archive"}
-            onClick={() => toggle("archive")}
-          >
-            <Archive />
-            Archive
           </button>
         </div>
       </details>

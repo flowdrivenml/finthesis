@@ -1233,6 +1233,7 @@ function Editor({
   source,
   navigate,
   append,
+  archiveSignal = 0,
 }: {
   workspace: Workspace;
   inventory: Family[];
@@ -1241,6 +1242,7 @@ function Editor({
   recipe: string;
   source: Source;
   append?: AppendRequest | AppendRequest[] | null;
+  archiveSignal?: number;
 } & Nav) {
   const family = workflow.family;
   const key = scope + "/" + family + "/" + recipe;
@@ -1609,6 +1611,7 @@ function Editor({
           workspace={workspace}
           saved={{ family, name: recipe, version: source.version }}
           text={source.text}
+          archiveSignal={archiveSignal}
         />
       )}
       <section className="stack panel pad">
@@ -1823,6 +1826,7 @@ export function Workflows(props: Workspace) {
   const recipe = instrument
     ? ""
     : (url.get("recipe") ?? workflow?.recipes[0] ?? "");
+  const [archiveSignal, setArchiveSignal] = useState(0);
   const scope = context.environment + "/" + context.registry;
   const dataType = url.get("data_type");
   const selection = instrument
@@ -1922,6 +1926,11 @@ export function Workflows(props: Workspace) {
       : workflow?.template
         ? { text: workflow.template, version: "" }
         : null;
+  const draftEntry = recipe
+    ? drafts.get(scope + "/" + family + "/" + recipe)
+    : undefined;
+  const headerDirty =
+    draftEntry !== undefined && file.data ? draftEntry.text !== file.data.text : false;
   return (
     <>
       <div className="between">
@@ -1950,9 +1959,10 @@ export function Workflows(props: Workspace) {
       {workflow && (
         <>
           <div className="between">
-            <label className="row">
-              <Workflow /> Managed recipe
-              <select
+            <div className="row">
+              <label className="row">
+                <Workflow /> Managed recipe
+                <select
                 value={recipe}
                 disabled={
                   !workflow.template &&
@@ -1981,18 +1991,43 @@ export function Workflows(props: Workspace) {
                 {(workflow.template || family === "convert") && (
                   <option value="">+ New recipe</option>
                 )}
-              </select>
-            </label>
-            <Archived key={family} family={family} workspace={props} />
-            <button
-              onClick={() => {
-                inventory.refetch();
-                if (recipe) file.refetch();
-              }}
-            >
-              <RefreshCw />
-              Refresh
-            </button>
+                </select>
+              </label>
+              {(workflow.template || family === "convert") && (
+                <button
+                  onClick={() =>
+                    navigate("/workflows?family=" + family + "&recipe=")
+                  }
+                >
+                  New recipe
+                </button>
+              )}
+            </div>
+            <div className="row">
+              <Archived key={family} family={family} workspace={props} />
+              <button
+                disabled={!recipe || headerDirty}
+                title={
+                  !recipe
+                    ? "Select a saved recipe first"
+                    : headerDirty
+                      ? "Save or discard unsaved changes first"
+                      : "Archive the selected recipe"
+                }
+                onClick={() => setArchiveSignal((n) => n + 1)}
+              >
+                Archive current
+              </button>
+              <button
+                onClick={() => {
+                  inventory.refetch();
+                  if (recipe) file.refetch();
+                }}
+              >
+                <RefreshCw />
+                Refresh
+              </button>
+            </div>
           </div>
 
           {instrument && (
@@ -2003,6 +2038,7 @@ export function Workflows(props: Workspace) {
           )}
           {source ? (
             <Editor
+              archiveSignal={archiveSignal}
               workspace={props}
               inventory={inventory.data ?? []}
               workflow={workflow}

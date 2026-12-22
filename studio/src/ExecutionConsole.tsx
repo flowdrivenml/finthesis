@@ -372,9 +372,11 @@ export function ExecuteConsole({
       .catch(() => undefined);
   }, []);
 
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
   async function run(action: string) {
     if (running.current) return;
     running.current = true;
+    setPendingAction(action);
     setError(null);
     setPhase("reviewing");
     try {
@@ -410,6 +412,7 @@ export function ExecuteConsole({
     } finally {
       running.current = false;
       setPhase(null);
+      setPendingAction(null);
     }
   }
 
@@ -439,16 +442,16 @@ export function ExecuteConsole({
         {actions.map((item) => (
           <button
             key={item}
-            className="primary"
+            className={item === "run" || item === "download" ? "primary" : undefined}
             disabled={disabled || phase !== null || !!activeId}
             onClick={() => void run(item)}
           >
-            {phase === "reviewing" && item === actions[0]
+            {pendingAction === item && phase === "reviewing"
               ? "Validating…"
-              : phase === "confirming"
+              : pendingAction === item && phase === "confirming"
                 ? "Starting…"
-                : item === "run"
-                  ? "Run pipeline"
+                : item === "run" || item === "download"
+                  ? "Run"
                   : title(item)}
           </button>
         ))}
@@ -567,19 +570,6 @@ export function ExecuteConsole({
               </button>
             </div>
           </div>
-          {sessions.length > 1 && (
-            <div className="row op-console-sessions">
-              {sessions.map((s) => (
-                <button
-                  key={s.id}
-                  className={s.id === selected.id ? "primary" : undefined}
-                  onClick={() => setSelectedId(s.id)}
-                >
-                  {title(s.action)} · {title(s.state)}
-                </button>
-              ))}
-            </div>
-          )}
           {!collapsed && (
             <>
               <div

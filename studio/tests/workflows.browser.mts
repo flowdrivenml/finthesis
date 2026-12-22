@@ -259,7 +259,9 @@ async function runAction(
   page: Awaited<ReturnType<typeof setup>>["page"],
   action: string,
 ) {
-  await page.getByRole("button", { name: action, exact: true }).click();
+  await page
+    .getByRole("button", { name: action === "Download" ? "Run" : action, exact: true })
+    .click();
 }
 
 test("one-click validation runs review and confirm without leaving the page", async (t) => {
@@ -463,3 +465,19 @@ test("focused Engine terminal forwards navigation keys", async (t) => {
   assert.ok(calls.includes("navigation:down"), calls.join(","));
   assert.ok(calls.includes("navigation:d"), calls.join(","));
 });
+
+
+test("execution toolbar has one row and no session buttons", async (t) => {
+  const { page } = await setup(t);
+  await runAction(page, "Validate");
+  await page.getByRole("tab", { name: "Output" }).waitFor();
+  await runAction(page, "Plan");
+  await page.waitForTimeout(200);
+  assert.equal(await page.locator(".op-console-sessions").count(), 0);
+  assert.equal(await page.locator(".op-console").count(), 1);
+  assert.equal(await page.locator(".execute-actions button").count(), 4);
+  assert.ok(await page.getByRole("button", { name: "Run", exact: true }).isVisible());
+  assert.equal(await page.getByRole("button", { name: "Run pipeline" }).count(), 0);
+});
+
+
