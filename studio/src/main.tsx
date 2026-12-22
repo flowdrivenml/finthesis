@@ -92,6 +92,31 @@ const routes: Record<string, string> = {
   configuration: "System",
   diagnostics: "System",
 };
+const routeTitles: Record<string, string> = {
+  home: "Home",
+  datasets: "Datasets",
+  markets: "Markets",
+  projects: "Projects",
+  notebooks: "Notebooks",
+  templates: "Templates",
+  environments: "Environments",
+  workflows: "Workflows",
+  runs: "Run history",
+  studies: "Studies",
+  results: "Results",
+  tracking: "Tracking",
+  mlflow: "MLflow",
+  optuna: "Optuna",
+  storage: "Storage",
+  configuration: "Configuration",
+  diagnostics: "Diagnostics",
+};
+const routeParents: Record<string, string> = {
+  templates: "notebooks",
+  studies: "projects",
+  results: "projects",
+  tracking: "mlflow",
+};
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
   "./{Datasets,Projects,Inventory,Operations,System,History,Templates,Environments,Tracking}.tsx",
 );
@@ -123,11 +148,16 @@ function Studio({ context }: { context: Context }) {
   const rawPage = !route || route === "overview" ? "home" : route;
   // Preserve compatibility with legacy /catalogue URLs and deep links.
   const page = rawPage === "catalogue" ? "markets" : rawPage;
-  const active = links.find((item) => item.path === "/" + page);
+  const active = links.find(
+    (item) => item.path === "/" + (routeParents[page] ?? page),
+  );
+  const component = routes[page];
   const View =
     page === "home"
       ? Overview
-      : views["./" + (routes[page] ?? "Inventory") + ".tsx"];
+      : component
+        ? views["./" + component + ".tsx"]
+        : undefined;
   useEffect(() => {
     if (rawPage === "catalogue") {
       history.replaceState(null, "", "/markets" + location.search);
@@ -141,8 +171,10 @@ function Studio({ context }: { context: Context }) {
     setPalette(false);
   }
   useEffect(() => {
-    document.title = (active?.label ?? "Workspace") + " · FinThesis Studio";
-  }, [active]);
+    document.title =
+      (routeTitles[page] ?? active?.label ?? "Workspace") +
+      " · FinThesis Studio";
+  }, [active, page]);
   useEffect(() => {
     document.documentElement.dataset.theme = light ? "light" : "dark";
     localStorage.theme = document.documentElement.dataset.theme;
@@ -314,7 +346,12 @@ function Studio({ context }: { context: Context }) {
                         {},
                       )
                         .then((res) => {
-                          if (res.state === "ready" && res.url && tab && !tab.closed) {
+                          if (
+                            res.state === "ready" &&
+                            res.url &&
+                            tab &&
+                            !tab.closed
+                          ) {
                             tab.location.replace(res.url);
                           } else {
                             tab?.close();
@@ -394,7 +431,7 @@ function Studio({ context }: { context: Context }) {
       <main>
         {projects.error && <p role="alert">{projects.error.message}</p>}
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
-          {active && View ? (
+          {View ? (
             <View
               key={page === "datasets" ? page : path}
               context={context}
