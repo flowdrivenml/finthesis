@@ -541,9 +541,10 @@ def router(context: ApplicationContext) -> APIRouter:
             )
             or any(
                 not isinstance(cell, dict)
-                or not isinstance(cell.get("symbol"), str)
-                or len(cell["symbol"]) > 64
-                or any(c.iscontrol() or "\u202a" <= c <= "\u2069" for c in cell["symbol"])
+                or not (cell.get("symbol") is None or isinstance(cell.get("symbol"), str))
+                or (isinstance(cell.get("symbol"), str) and len(cell["symbol"]) > 64)
+                or (isinstance(cell.get("symbol"), str)
+                    and any(ord(c) < 32 or "\u202a" <= c <= "\u202e" or "\u2066" <= c <= "\u2069" for c in cell["symbol"]))
                 for cell in data["palette"]
             )
         ):

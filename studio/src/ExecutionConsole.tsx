@@ -105,7 +105,12 @@ export function ExecuteConsole({
   const [frame, setFrame] = useState<EngineFrame | null>(null);
   const [frameStage, setFrameStage] = useState("");
   const [frameLive, setFrameLive] = useState(false);
+  const [engineEligible, setEngineEligible] = useState(false);
+  const [frameStatus, setFrameStatus] = useState<
+    "idle" | "waiting" | "ready" | "unsupported" | "error" | "done"
+  >("idle");
   const userPickedTab = useRef(false);
+  const activeRef = useRef(false);
   const [phase, setPhase] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
@@ -116,6 +121,7 @@ export function ExecuteConsole({
   const bodyRef = useRef<HTMLDivElement>(null);
   const running = useRef(false);
   const activeId = sessions.find((s) => s.active)?.id ?? null;
+  activeRef.current = activeId !== null;
 
   const merge = (op: Operation) => {
     setSessions((current) => {
@@ -188,13 +194,22 @@ export function ExecuteConsole({
     };
   }, [activeId]);
 
-  // Poll the latest native Engine frame while the operation is active, then
-  // fetch once more so the final frame is retained for inspection.
+  // Poll the latest native Engine frame. Eligible operations show a waiting
+  // state until the first frame; polling stops after completion, after one
+  // final fetch, and never overlaps itself.
   useEffect(() => {
     if (!activeId) return;
+    setFrame(null);
+    setFrameStage("");
+    setFrameLive(false);
+    setFrameStatus(engineEligible ? "waiting" : "idle");
     let cancelled = false;
+    let inFlight = false;
     let lastKey = "";
+    let failures = 0;
     const fetchFrame = async () => {
+      if (inFlight || cancelled) return;
+      inFlight = true;
       try {
         const data = await api<{
           frame: unknown;
@@ -202,25 +217,60 @@ export function ExecuteConsole({
           state: string;
         }>("/operations/" + encodeURIComponent(activeId) + "/frame");
         const parsed = parseFrame(data.frame);
-        if (!parsed || cancelled) return;
+        if (cancelled) return;
+        if (!parsed) {
+          failures += 1;
+          if (failures > 6) setFrameStatus("error");
+          return;
+        }
+        failures = 0;
         const key = JSON.stringify(parsed);
-        if (key === lastKey) return;
-        lastKey = key;
-        setFrame(parsed);
+        if (key !== lastKey) {
+          lastKey = key;
+          setFrame(parsed);
+        }
+        // Stage and liveness update even when the frame itself is unchanged.
         setFrameStage(data.stage);
         setFrameLive(data.state === "running");
+        setFrameStatus("ready");
         if (!userPickedTab.current) setTab("engine");
-      } catch {
-        /* No frame yet, or the session ended; keep general output. */
+      } catch (err) {
+        if (cancelled) return;
+        const status = (err as { status?: number }).status;
+        if (status === 404) {
+          failures += 1;
+          // No session yet, or the operation is not native-supported.
+          setFrameStatus((current) =>
+            current === "ready"
+              ? current
+              : failures > 6
+                ? "unsupported"
+                : "waiting",
+          );
+        } else {
+          failures += 1;
+          if (failures > 6) setFrameStatus("error");
+        }
+      } finally {
+        inFlight = false;
       }
     };
     void fetchFrame();
-    const timer = setInterval(() => void fetchFrame(), 500);
+    const timer = setInterval(() => {
+      if (!activeRef.current) {
+        // Operation finished: one final fetch, then stop polling.
+        clearInterval(timer);
+        void fetchFrame().then(() => {
+          if (!cancelled) setFrameStatus((c) => (c === "ready" ? "done" : c));
+        });
+        return;
+      }
+      void fetchFrame();
+    }, 500);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
   // Restore an active operation after navigation / refresh without resubmitting.
@@ -254,7 +304,9 @@ export function ExecuteConsole({
       // Never request an external monitor from the workflow console.
       const op = await post<Operation>("/workflows/confirm", {
         review: review.review,
+        ...(review.monitorable ? { browser: true } : {}),
       });
+      setEngineEligible(review.monitorable);
       query.setQueryData(["operation", op.id], op);
       void query.invalidateQueries({ queryKey: ["operations"] });
       sessionStorage.setItem(
@@ -330,7 +382,9 @@ export function ExecuteConsole({
             <div className="row" role="tablist" aria-label="Console views">
               {(
                 [
-                  ...(frame ? [["engine", "Engine"] as const] : []),
+                  ...(engineEligible || frame
+                    ? [["engine", "Engine"] as const]
+                    : []),
                   ["output", "Output"],
                   ["logs", "Detailed logs"],
                   ["errors", `Errors${errors ? ` (${errors})` : ""}`],
@@ -443,13 +497,27 @@ export function ExecuteConsole({
                 style={{ height: expanded ? "calc(100vh - 320px)" : height }}
                 tabIndex={0}
               >
+                {tab === "engine" && !frame && (
+                  <p className="op-term-line">
+                    <span className="op-term-time">—</span>
+                    <span>
+                      {frameStatus === "unsupported"
+                        ? "This operation does not produce a native Engine display."
+                        : frameStatus === "error"
+                          ? "Native Engine monitoring failed. General output remains available."
+                          : "Waiting for the first native Engine frame…"}
+                    </span>
+                  </p>
+                )}
                 {tab === "engine" && frame && (
                   <>
                     <p className="op-term-line">
                       <span className="op-term-time">—</span>
                       <span>
                         Native Engine · {frameStage || "stage"} ·{" "}
-                        {frameLive ? "Live" : "Final frame retained"}
+                        {frameStatus === "done" || !frameLive
+                          ? "Final frame retained"
+                          : "Live"}
                       </span>
                     </p>
                     <EngineTui frame={frame} live={frameLive} />

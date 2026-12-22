@@ -1,6 +1,5 @@
-
 export type FrameCell = {
-  symbol: string;
+  symbol: string | null;
   fg: string;
   bg: string;
   modifier: string;
@@ -61,16 +60,18 @@ export function parseFrame(raw: unknown): EngineFrame | null {
     indices.some(
       (i) => typeof i !== "number" || i < 0 || i >= palette.length,
     ) ||
-    palette.some(
-      (cell) =>
-        !cell ||
-        typeof cell !== "object" ||
-        typeof (cell as FrameCell).symbol !== "string" ||
-        (cell as FrameCell).symbol.length > 64 ||
-        [...(cell as FrameCell).symbol].some(
-          (c) => c.codePointAt(0)! < 32 || (c >= "\u202a" && c <= "\u2069"),
-        ),
-    )
+    palette.some((cell) => {
+      if (!cell || typeof cell !== "object") return true;
+      const symbol = (cell as FrameCell).symbol;
+      if (symbol === null) return false;
+      if (typeof symbol !== "string" || symbol.length > 64) return true;
+      return [...symbol].some(
+        (c) =>
+          c.codePointAt(0)! < 32 ||
+          (c >= "\u202a" && c <= "\u202e") ||
+          (c >= "\u2066" && c <= "\u2069"),
+      );
+    })
   )
     return null;
   return data as unknown as EngineFrame;

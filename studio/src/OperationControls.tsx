@@ -134,7 +134,9 @@ export function Submit({
         review: review.review,
         ...(review.monitorable && settings.value.monitor
           ? { ...settings.value, monitor: true }
-          : {}),
+          : review.monitorable
+            ? { browser: true }
+            : {}),
       });
       query.setQueryData(["operation", op.id], op);
       await query.invalidateQueries({ queryKey: ["operations"] });

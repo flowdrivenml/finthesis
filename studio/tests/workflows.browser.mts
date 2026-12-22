@@ -158,6 +158,11 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
       }
     } else if (reqUrl.pathname === "/api/v1/workflows/confirm") {
       calls.push("confirm");
+      const confirmBody = JSON.parse(route.request().postData() ?? "{}") as Record<string, unknown>;
+      if (confirmBody.browser !== true) {
+        await route.fulfill({ status: 422, json: { detail: "browser flag missing" } });
+        return;
+      }
       if (behavior.confirmStatus) {
         await route.fulfill({
           status: behavior.confirmStatus,
