@@ -1,6 +1,6 @@
 # Workflows
 
-Start with the outcome you need. For the objects and guarantees shared by these workflows, see [FinThesis concepts](../concepts/index.md). The [Bybit quick start](../getting-started/quickstart.md) shows how to run the complete historical pipeline and inspect the merged publication.
+Start with the outcome you need. Each guide uses Studio first and ends with the TOML and command line equivalent where one applies. For the objects and guarantees shared by these workflows, see [FinThesis concepts](../concepts/index.md). The [Bybit quick start](../getting-started/quickstart.md) shows how to run the complete historical pipeline and inspect the merged publication.
 
 [Explore interactive workflows →](explorer.md) Try eight starting scenarios and compare Python, TOML and CLI previews. [Inspect the evidence](explorer.md#inspect-publication) behind a committed publication.
 

@@ -1,5 +1,11 @@
 # Installation
 
+Install FinThesis from a clone of the repository. One script sets up Studio, the command line tools and the processing Engine.
+
+## Before you start
+
+You need Ubuntu, Debian or a Homebrew-supported macOS release on x86-64 or ARM64, Git, and an internet connection. Publishing converted outputs currently requires Linux.
+
 ## Standard installation
 
 For a new installation on Ubuntu, Debian or a Homebrew-supported macOS release, clone the repository and run the installer. To update an existing checkout, [review the migration first](#upgrade-an-existing-installation).
@@ -14,7 +20,7 @@ On an interactive desktop the installer reports completion, starts FinThesis Stu
 
 On **Home**, choose **New project** to begin in the standard research environment. **Notebooks** lists your existing work. Use **Templates** to [choose a starting point](../research/templates.md) and **Environments** to [isolate dependencies](../research/environments.md). The [Studio guide](../workflows/studio.md) takes a merged publication through to a notebook.
 
-The installer supports x86-64 and ARM64. Run it as your regular user. Ubuntu and Debian may request `sudo` for packages. On macOS, finish the Apple command-line tools installation and rerun if prompted. The installer asks before bootstrapping Homebrew. It does not run Homebrew as root.
+Run the installer as your regular user. Ubuntu and Debian may request `sudo` for packages. On macOS, finish the Apple command-line tools installation and rerun if prompted. The installer asks before bootstrapping Homebrew. It does not run Homebrew as root.
 
 The installer verifies or installs Neovim, Python 3.12 or newer, uv, and Rust/Cargo. The Python interpreter must link against SQLite 3.45 or newer for ordered JSON aggregates. If the selected interpreter lacks that support, the installer tries a uv-managed Python 3.13 and checks again. The current locked Engine requires Rust 1.89 or newer. It synchronizes Forge in `.install/runtime` and builds and checksums the managed normalize, merge, and convert binaries through Forge. The installer creates a new Forge configuration with `presentation.editor = "nvim"` when there is no existing configuration. Existing editor settings, Neovim configuration, and plugins are preserved. Conversion’s atomic publication step currently requires Linux.
 
@@ -133,5 +139,7 @@ Check that all three Engine targets are verified. On a full installation run `ft
 - If `ft` is unavailable, use the absolute launcher path and check which installation your PATH selects.
 - If a configured registry is rejected, check the workspace, file permissions, database name, purpose, and migration history before retrying. See [database troubleshooting](../maintenance/index.md#find-the-failing-boundary).
 - If a newer toolchain is required, update the active toolchain deliberately, then rerun. A verified binary with an unsupported runtime option needs a managed rebuild using the current checkout.
+
+## What next?
 
 Continue with the [Quick Start](quickstart.md).

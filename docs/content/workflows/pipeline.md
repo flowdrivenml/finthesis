@@ -1,29 +1,100 @@
 # Historical pipeline
 
-A single Forge recipe acquires and registers raw archives, normalizes them, and
-publishes and registers a merged dataset. Add a `[convert]` table to value the
-merged output in a target quote and index the verified result.
+A pipeline downloads historical data, normalizes it and merges it into one timeline from a single recipe. Use it when you want a research-ready dataset without running each step yourself.
 
-Start with the [Quick Start](../getting-started/quickstart.md) to run a minimal Bybit recipe.
+This guide processes one day of Bybit BTCUSDT linear perpetual trades. To run a ready-made example with trades and order book depth instead, follow the [Quick Start](../getting-started/quickstart.md).
+
+If you only need downloaded files or separate normalized datasets, use [acquisition](acquisition/historical-data.md) or [normalization](normalization/index.md) on their own.
+
+## Before you start
+
+Start Studio from your FinThesis checkout.
+
+```bash
+ft studio
+```
+
+Studio opens the production registry, the local database that records your files. You need the [standard installation](../getting-started/installation.md), an internet connection and free disk space for downloads and processed files.
+
+## 1. Create a recipe
+
+1. Open **Workflows** and select **Pipeline**.
+2. Select **New recipe**.
+3. In **New recipe name**, enter `my_pipeline`.
+
+## 2. Choose your instrument and day
+
+The new recipe already lists **BTCUSDT** on Bybit, **Linear** **Perpetual**, with **Trades** enabled and **Depth** disabled. Leave the instrument as it is.
+
+Under **Historical period**, set **End (exclusive)** first, to 28 October 2026 at 00:00:00. Then set **Start** to 27 October 2026 at 00:00:00. Both are UTC. The start is included and the end is excluded.
+
+## 3. Save and check the recipe
+
+Select **Save recipe** and wait for **Saved**. Then select **Plan**.
+
+**Plan** reads what you already hold and shows which work is still pending. It downloads nothing. Archives that have not been discovered yet appear as later work.
+
+## 4. Run the pipeline
+
+> [!WARNING]
+> **Run** starts downloading and processing immediately, without asking you to confirm. Check the dates and data types first. Order book depth and long periods need much more time and disk space.
+
+If you open the **Normalize** stage card, leave **Run full pipeline** selected. Then select **Run**.
+
+The stages run in order.
+
+| Stage | What you get |
+| --- | --- |
+| Acquire | The original Bybit archive, saved and registered |
+| Normalize | A Parquet dataset in the common format |
+| Merge | One registered timeline built from the normalized files |
+| Convert | Target-currency values, only if you added conversion |
+
+Each stage shows its state at the top of the page. Progress appears on the **Output** tab. The run succeeded when the state reads **Complete**.
+
+## 5. Inspect the result
+
+Open **Datasets**. **Merged** is the default view. Select your BTCUSDT publication, then use **Preview**, **Schema** and **Integrity**.
+
+The individual normalized files are under **Normalized**, and the original archive is under **Storage**.
+
+## What next?
+
+[Inspect your dataset](inspection/datasets.md) and use it in your research. To see how each stage can also run alone, try the [Workflow Explorer](explorer.md).
+
+## If something goes wrong
+
+| What you see | Likely cause | What to do |
+| --- | --- | --- |
+| **Run** is disabled | The recipe is not saved, or another operation is running. | Save it, or wait. |
+| Stopped at Acquire | A file or provider request failed. | Read the run report, fix the cause and resume. |
+| Blocked at Normalize | A specification or profile is missing for an archive. | See [troubleshooting](#troubleshooting). |
+| Published but not registered | Registration did not finish. | Resume the run. It registers the existing output. |
+
+To continue a stopped run, select **Runs**, open the run, and under **Recovery** select **Resume**. Completed downloads are kept.
+
+## How the pipeline works
 
 ```flow
 pipeline
 ```
 
-This sequence belongs to the pipeline command. To stop after acquisition, query separate normalized files or reuse an existing merge, compare the standalone operations in the [Workflow Explorer](explorer.md).
+This sequence belongs to the pipeline. The individual workflows do not require it.
 
-## Recipe
+<a id="recipe"></a>
 
-In **Workflows → Pipeline → New recipe**, enter the UTC interval and add **Market requests** in the order you want them saved. Normalization and merge use inherited defaults unless the recipe overrides them. Open **Conversion settings** and choose **Add conversion** to configure a target and reference policy. **Remove conversion** returns the pipeline to a merged publication. Check the stage sequence and TOML before saving.
+## Recipe options
+
+**More data.** Select **Add instruments** to add markets, or enable **Depth**.
+
+**Conversion.** Open the **Convert** stage card and select **Add conversion** to choose a target currency and reference policy. **Remove conversion** returns the recipe to a merged result. Converted output currently requires Linux.
+
+**Stop before processing.** Open the **Normalize** stage card and choose **Stop after normalization preparation**. You can then inspect the planned jobs and resume.
 
 Save named recipes under `data/.config/workflows/data_engineering/pipeline/`. The version 2 recipe uses
 the acquisition request schema and one half-open UTC interval `[start, end)`.
 Use the existing scopes and feed options for each exchange. Forge resolves
 archive, instrument, job, dataset, and registry identities.
-
-Create a starter with `ft pipeline new bybit_spot` and replace its contents
-with the [four-stage example](../reference/configuration/pipeline.md#four-stage-bybit-spot-recipe).
-Use the [recipe reference](../reference/configuration/pipeline.md) to customize it.
 
 Omitting the `[normalize]` or `[merge]` settings table keeps the corresponding stage and uses its defaults. Normalization defaults to turnover
 ranking. Merge accepts `causal` and `chronological`. When omitted, the existing
@@ -42,31 +113,6 @@ streams in that exact publication and retains the selection, ranking evidence,
 and Rust validation in the preparation report. An explicit
 `convert.reference_stream_ids` array overrides automatic selection. Version 1
 recipes keep their existing defaults.
-
-## Inspect and run
-
-Use an initialized registry with current migrations. The commands below use
-the testing registry. Omit `--testing` to use the default production registry.
-Install the managed normalize and merge engines and use the operation runtime
-files, pipeline runtime and normalization profiles. A fresh registry can start
-this pipeline directly. You do not need to initialize every exchange or publish rankings.
-
-```bash
-set -o pipefail
-ft engine build normalize
-ft engine build merge
-ft pipeline validate bybit_spot
-ft pipeline plan bybit_spot --testing
-```
-
-Validation checks recipe structure and options. Planning reads existing
-registered evidence and identifies deferred work. It issues no HTTP requests,
-allocates no output identities, and writes no recipe, job, or registry rows.
-Local archive readiness is confirmed on run.
-
-```bash
-ft pipeline run bybit_spot --testing
-```
 
 The run checks the requested instruments and interval against the selected
 registry. It reuses applicable local metadata and requests missing catalogue
@@ -96,7 +142,7 @@ distinct from registry publication and primary-file IDs.
 ## Inspect a preparation and resume
 
 ```bash
-ft pipeline run bybit_spot --testing --stop-after normalize.prepare
+ft pipeline run my_pipeline --stop-after normalize.prepare
 ```
 
 This stops with validated normalization jobs before execution. The command
@@ -109,10 +155,10 @@ ft --json pipeline status RUN_ID
 ```
 
 ```bash
-ft pipeline resume RUN_ID --testing
+ft pipeline resume RUN_ID
 ```
 
-Resume uses the original workspace, storage root and testing registry. It
+Resume uses the original workspace, storage root and registry. It
 checks retained TOML, settings, profile and executable hashes, prepared jobs,
 and acquisition evidence. Retained jobs preserve the ranking and stream
 ordering selected during preparation. Completed acquisition scans and verified
@@ -142,8 +188,8 @@ stops and retains its evidence for reconciliation. Resume the same run to
 verify a prior commit before starting more processing.
 
 ```bash
-ft runs show RUN_ID --testing
-ft runs report RUN_ID --testing
+ft runs show RUN_ID
+ft runs report RUN_ID
 ```
 
 The parent report lists stage outcomes and relevant publication references.
@@ -185,7 +231,7 @@ identities and a fingerprinted report snapshot. Acquisition has its own
 logical child run. Processing stages link their retained Engine executions and
 prepared artifacts, even when they have no separate logical child run.
 
-Inspect a run and its outputs using the IDs printed in its summary.
+Inspect a run and its outputs using the IDs printed in its summary. The reconciliation commands further down write to run history, so these examples use the testing registry.
 
 ```bash
 ft runs list --testing --operation pipeline
@@ -243,3 +289,57 @@ and add `--testing` for a testing run.
 | Run interrupted | Inspect the retained stage outcome. Resume the same run if the pins and registry identity still match |
 | Stdout is piped or redirected | The human summary uses the shared theme with plain output under automatic color detection. The CLI regression suite covers the former missing-style failure |
 | Processing complete, index incomplete | Inspect the retained result and reconcile the exact run. Preserve the output and attempt evidence |
+
+<a id="inspect-and-run"></a>
+
+## Do it manually with TOML
+
+Use this to script the pipeline or keep the recipe under version control. The commands use the production registry. Add `--testing` to every `plan`, `run`, `resume`, `runs` and `datasets` command to use testing.
+
+You need the standard installation, an internet connection and free disk space. The installer builds the Engines. For a manual installation, build them first with `ft engine build normalize` and `ft engine build merge`.
+
+### Create the recipe file
+
+```bash
+ft pipeline new my_pipeline
+```
+
+The file is created under `data/.config/workflows/data_engineering/pipeline/`. Replace its contents with this complete recipe.
+
+```toml
+version = 2
+
+[interval]
+start = 2026-10-27T00:00:00Z
+end = 2026-10-28T00:00:00Z
+
+[[requests]]
+exchange = "bybit"
+instrument_type = "perpetual"
+market_category = "linear"
+data_type = "trades"
+scope = { kind = "instrument", identifier = "BTCUSDT" }
+```
+
+A fuller example is the [four-stage recipe](../reference/configuration/pipeline.md#four-stage-bybit-spot-recipe). See the [recipe reference](../reference/configuration/pipeline.md) for every field.
+
+### Validate, plan and run
+
+```bash
+ft pipeline validate my_pipeline
+ft pipeline plan my_pipeline
+ft pipeline run my_pipeline
+```
+
+> [!WARNING]
+> `run` downloads and processes immediately.
+
+### Check the result
+
+Use the run ID printed by the command.
+
+```bash
+ft pipeline status RUN_ID
+ft runs report RUN_ID
+ft datasets list --operation merge --view publications
+```

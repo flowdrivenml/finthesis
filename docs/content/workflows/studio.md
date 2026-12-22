@@ -1,10 +1,16 @@
 # FinThesis Studio
 
-Open a registered dataset, isolate one stream and carry the selected interval into a Python notebook. The browser connects to Forge on your computer. SQLite holds the registry, Parquet holds the events and FinThesis Research provides two local editors. Choose **marimo** for new interactive notebooks or **JupyterLab** for existing `.ipynb` workflows.
+Studio is the browser app for FinThesis. Use it to prepare data, inspect datasets and start research notebooks on your own computer.
+
+This guide takes a merged dataset from the [Quick Start](../getting-started/quickstart.md) into a notebook.
+
+## Before you start
+
+You need the [standard installation](../getting-started/installation.md) and a registered dataset. Without one, you can still start a [research project](#start-a-research-project).
 
 ## Start and reopen Studio
 
-The [standard installer](../getting-started/installation.md) opens Studio on an interactive desktop. To start or reopen it yourself, run
+The installer opens Studio on an interactive desktop. To start or reopen it yourself, run
 
 ```bash
 ft studio
@@ -14,23 +20,54 @@ Keep the terminal open. Check the environment in the header and the registry UUI
 
 Studio opens your default browser on a free `127.0.0.1` port. If you close the tab, rerun the same command. The new tab connects to the running instance for that checkout, registry and settings. If the browser stays closed, use `ft studio --no-browser` and open the one-use link on this computer within two minutes. Stop the original instance before changing the registry file, settings or [port](../reference/cli/forge.md#browser-workspace).
 
-## Manage the Studio lifecycle
+## Choose a publication
 
-```bash
-ft studio status
-ft studio stop
-ft studio stop --notebooks
-ft studio stop --all
-ft studio restart
-ft studio restart --testing --no-browser
+- **First visit.** Prepare historical data in **Workflows**, [register existing recordings](acquisition/external-data.md) or open a project without data.
+- **After the Bybit run.** Open **Datasets → Merged**. Match the registry publication ID from the [Quick Start](../getting-started/quickstart.md) and select the Bybit BTCUSDT trade stream. If the publication is missing, [inspect the parent run](inspection/runs.md) before repeating the download.
+
+A merged file can contain multiple instruments and event kinds. Check the exchange, market, instrument and stream before filtering. The primary file ID identifies a particular file. A converted output has its own output reference. Raw archives need normalization before research selection.
+
+Use **Search** or **Filters** to narrow the list, and **Inspect** to open a dataset. The **Streams** table lists its members. **Lineage** shows the retained inputs and **Partitions** shows how the files are organized.
+
+## Select one interval
+
+1. Under **Selected stream**, choose the Bybit BTCUSDT trades.
+2. Select **Set time range**.
+3. Set **Clock** to **Event timestamp**.
+4. Enter the start and end below, then select **Apply to selection**.
+
+| Bound | UTC | Unix nanoseconds |
+| --- | --- | ---: |
+| Start, included | `2026-10-27 00:00:00Z` | `1793059200000000000` |
+| End, excluded | `2026-10-29 00:00:00Z` | `1793232000000000000` |
+
+These bounds select the first two days of the Quick Start. For all three, end at `2026-10-30 00:00:00Z`.
+
+Open **Preview** and compare the raw timestamps with your question. A preview reads the beginning of the files and returns up to 50 matches, so it can be empty when the first match is later. Neither the preview nor the first and last events prove uninterrupted coverage. Use [system time](../concepts/time.mdx) only when your question concerns that clock.
+
+![Dataset inspection with Bybit historical metadata and publication evidence](../assets/screens/studio-dataset.webp)
+
+## Create and open a notebook
+
+1. Select **Use in Research**. Keep just the selected stream for this example. For a comparison you can **Include additional streams** under the same clock and interval. Select a project or create `liquidity`. Creating a project writes its descriptor immediately under `research/`.
+2. Keep **marimo** as the notebook environment and choose the `exploration` template. To create a Jupyter notebook instead, select **JupyterLab** and its `exploration` template. Enter `trade_flow` as a new notebook name without the extension. Review any template parameters and choose **Review selection**.
+3. Check the project, registry, stream, clock, bounds, ordered files, editor, runtime and destination. The preview creates no notebook. If an input changes, return to the selection and preview again.
+4. Choose **Create & open in marimo** or **Create & open in JupyterLab**. To defer the editor launch, use **Create notebook** instead. Confirmation rechecks the reviewed inputs and writes the notebook exclusively. Existing files are preserved.
+5. Read the setup cell before running it. Creation and opening execute no cells. In [marimo](../research/marimo.md), run the setup and the bounded preview. In JupyterLab, choose **FinThesis Research**, press Shift+Enter to run setup and try this in a fresh cell for the single-file example.
+
+```python
+((rows,),) = research_inputs
+print(rows.request)
+print(rows.head(3))
 ```
 
-`ft studio status` reports the state (running, stopped, suspended or unresponsive), environment, PID, address, uptime, managed notebook servers and migration-blocking locks. `ft studio stop` gracefully terminates the selected instance; `--notebooks` also stops managed notebook servers for that environment, and `--all` covers both environments. Only verified FinThesis processes are signalled — unrelated JupyterLab or Marimo servers are left alone. Add `--force` only for verified processes that ignore graceful shutdown. `ft studio restart` stops the instance, waits for its locks and port to be released, and relaunches it. Add `--json` before the subcommand (for example `ft --json studio status`) for machine-readable reports.
+Compare the event time with your preview. The notebook refers to the reviewed inputs, so it still needs the original files and registry. See [reopen a reviewed selection](../research/reviewed-selection.md) to check the scope after a kernel restart and [JupyterLab tools](../research/notebooks.md#work-in-finthesis-research) for completion, formatting and debugging.
 
-In **Diagnostics**, check the environment before opening the other registry in a new tab. Your current operations stay with their original registry. An additional server started from Studio shares the lifetime of the launching process.
+When you use a custom Jupyter template in Studio, choose a Python notebook. Studio sets the FinThesis Research kernel in the new copy before review. The original template stays unchanged.
 
-> [!IMPORTANT]
-> Keep sign-in links and browser sessions private. Never forward the listener or include links or cookies in issue reports. A kernel runs code with your account’s privileges. Inspect unfamiliar notebook sources before you run them.
+## What next?
+
+Read [working with reviewed data](../research/reviewed-selection.md), or compare experiments with [studies](../research/studies.md).
 
 ## Start a research project
 
@@ -50,83 +87,47 @@ In **Notebooks**, search across projects or filter by editor and Python environm
 
 ## Reproduce a workflow
 
-In **Markets**, load missing metadata for the exchange and market you need. Browse existing local data independently of synchronization. In **Workflows**, add instruments and streams to the selection, review the interval and save your recipe. Validate it and review the plan before starting work. Keep the parent run ID for [status and recovery](inspection/runs.md).
+The guides for [acquisition](acquisition/historical-data.md), [normalization](normalization/index.md), [merge](merge.md), [conversion](conversion.md) and the [pipeline](pipeline.md) walk through each workflow.
 
 Choose **View Python** on a saved recipe to inspect the [Python workflow](../python/index.md), copy code or create a notebook for a research project. Review the plan in the notebook before requesting execution. To study an existing publication without processing it again, follow the selection steps below. To reuse a notebook as a project template, start with a standalone notebook. A notebook tied to a reviewed selection belongs to its original research project.
 
 In a saved import or registration recipe, choose **Edit recording selection**. Select up to 32 files per change. Compare **Preview additions** and **Preview replacement** before using **Save reviewed selection**. Saving changes the recipe only. For external files, approve the source directory with `FINTHESIS_RECORDING_ROOTS` before launching Studio. Use `FINTHESIS_DATA_ROOTS` for approved storage destinations. See [application configuration](../reference/configuration/application.md#edit-from-studio).
 
-## Choose a publication
-
-- **First visit** — Prepare historical data in **Workflows**, [register existing recordings](acquisition/external-data.md) or open a project without data.
-- **After the Bybit run** — Open **Datasets → Merged**. Match the registry publication ID from the [Quick Start](../getting-started/quickstart.md) and select the Bybit BTCUSDT trade stream. If the publication is missing, [inspect the parent run](inspection/runs.md) before repeating the download.
-
-A merged file can contain multiple instruments and event kinds. Check the exchange, market, instrument and stream before filtering. The primary file ID identifies a particular file. A converted output has its own output reference. Raw archives need normalization before research selection.
-
-Use **Filters** to narrow the inventory. Filters apply to the current page. Use the next page if there are no matches. Inside a publication, **Streams** lists individual members, **Lineage** shows retained input references and **Partitions** describes physical organization. Changing an inventory filter leaves the preview bounds independent.
-
-## Select one interval
-
-Open **Streams** and choose **Select stream** beside the Bybit BTCUSDT trades. In **Time coverage**, choose **Event** (`event_timestamp_ns`). Enter UTC times or integer nanoseconds. The start is included and the end is excluded. These bounds select the first two requested days of the Quick Start.
-
-| Bound | UTC | Unix nanoseconds |
-| --- | --- | ---: |
-| Start, included | `2026-10-27 00:00:00Z` | `1793059200000000000` |
-| End, excluded | `2026-10-29 00:00:00Z` | `1793232000000000000` |
-
-Choose **Apply to selection** and verify the applied bounds. Open **Preview**. Compare the raw timestamps to your question. The first and last observed events alone cannot rule out internal gaps.
-
-![Dataset inspection with Bybit historical metadata and publication evidence](../assets/screens/studio-dataset.webp)
-
-*This test registry uses local provider responses to exercise the Bybit pipeline. Check the retained specification source for your publication.*
-
-For all three days, use the requested window from `2026-10-27 00:00:00Z` up to `2026-10-30 00:00:00Z`. Use [system time](../concepts/time.mdx) only when the question concerns that clock. A bounded preview reads a physical prefix and returns up to 50 matches. An empty preview can mean the first matching event falls later in the file. Neither the preview nor the observed endpoints prove uninterrupted coverage.
-
-## Create and open a notebook
-
-1. Choose **Use in Research**. Keep just the selected stream for this example. For a comparison you can **Include additional streams** under the same clock and interval. Select a project or create `liquidity`. Creating a project writes its descriptor immediately under `research/`.
-2. Keep **marimo** as the notebook environment and choose the `exploration` template. To create a Jupyter notebook instead, select **JupyterLab** and its `exploration` template. Enter `trade_flow` as a new notebook name without the extension. Review any template parameters and choose **Review selection**.
-3. Check the project, registry, stream, clock, bounds, ordered files, editor, runtime and destination. The preview creates no notebook. If an input changes, return to the selection and preview again.
-4. Choose **Create & open in marimo** or **Create & open in JupyterLab**. To defer the editor launch, use **Create notebook** instead. Confirmation rechecks the reviewed inputs and writes the notebook exclusively. Existing files are preserved.
-5. Read the setup cell before running it. Creation and opening execute no cells. In [marimo](../research/marimo.md), run the setup and the bounded preview. In JupyterLab, choose **FinThesis Research**, press Shift+Enter to run setup and try this in a fresh cell for the single-file example.
-
-```python
-((rows,),) = research_inputs
-print(rows.request)
-print(rows.head(3))
-```
-
-Compare the event time with your preview. The notebook refers to the reviewed inputs, so it still needs the original files and registry. See [reopen a reviewed selection](../research/reviewed-selection.md) to check the scope after a kernel restart and [JupyterLab tools](../research/notebooks.md#work-in-finthesis-research) for completion, formatting and debugging.
-
-When you use a custom Jupyter template in Studio, choose a Python notebook. Studio sets the FinThesis Research kernel in the new copy before review. The original template stays unchanged.
-
 ## Load one market
 
-Open **Markets → Update market**. Select Bybit and linear, choose **Load missing metadata** and check **Review request** before **Confirm provider request**. You can browse local datasets while synchronization runs. A provider failure can leave other scopes usable. Check the affected scope before retrying.
+Studio can list an exchange's instruments before you download their history.
 
-For Bybit-only statistics choose **Refresh observations** for that scope. To publish from retained observations, open **Policies → turnover → Build snapshot**. Inspect the snapshot coverage separately from historical archive availability. See [market discovery](markets/index.md).
+1. Open **Markets** and select **Sync markets**.
+2. Choose Bybit and linear, then **Load missing metadata**.
+3. Select **Review request**, check it, then **Confirm provider request**.
+
+You can browse local data while this runs. If one provider scope fails, the others remain usable. To refresh market statistics, use **Refresh observations**. See [market discovery](markets/index.md).
 
 ## Review a workflow
 
-**Review the Bybit recipe** on Home opens the pipeline recipe. Check `bybit_quickstart` in **Workflows**. Use **Validate** first. Review the action, registry and recipe digest, then confirm. Planning and validation can finish without creating an indexed run. The optional conversion preview leaves the saved recipe unchanged.
+In **Workflows**, choose a family, then a recipe under **Managed recipe**. On **Home**, **Review the Bybit recipe** opens `bybit_quickstart`.
 
-Use at most six fractional digits for recipe datetime boundaries. Fields named `start_ns` or `end_ns` accept integer nanoseconds. Dataset selections retain nanosecond precision.
+| Action | What it does |
+| --- | --- |
+| **Validate** | Checks the saved recipe. |
+| **Plan** | Shows what the recipe needs, for acquisition and pipeline. |
+| **Prepare** | Checks inputs and prepares jobs, for normalization, merge and conversion. |
+| **Run** | Downloads or processes data. |
 
-Select **Run** and check the download and storage implications before confirming. To inspect prepared inputs before Engine execution, use the stop-after-preparation option. Open **Background activity** in the header to follow or cancel an operation. Select **System → Run history** to investigate reports. After a cancellation, wait for cleanup to finish. A retained run marked running cannot establish that an external process is still alive.
+> [!WARNING]
+> Workflow actions start as soon as you select them. There is no confirmation step for **Run**. Check the recipe, data types and dates first.
 
-If a stage fails, inspect the report and diagnostics before retrying. A pipeline stage can retain Engine evidence without a separate child run. For registration recovery, check the exact execution intent and original registry. See [Inspect a run](inspection/runs.md) for the corresponding CLI commands.
+Studio runs only saved recipes. Follow progress in the console on the same page. After **Cancel**, wait for cleanup to finish.
 
-For local inputs, [bind recordings](acquisition/external-data.md#bind-local-recordings-in-studio) before planning an import or registration. For later analysis, [inspect project studies, local snapshots and registered results](../research/studies.md#inspect-history-in-studio).
+If a run fails, read its report under **Runs** before trying again. See [inspect a run](inspection/runs.md).
 
 ## Watch execution in a terminal
 
-In **Configuration → Application → Native execution monitor**, choose whether to **Open by default** for supported runs. The default is off. Select **System default**, **Ghostty** or **Konsole** as the preferred terminal. To leave the final summary visible, enable **Keep terminal open after completion**. Studio saves these settings for the current checkout and registry choice.
+Workflow runs show their progress in the browser and do not open a terminal window.
 
-When reviewing normalization, merge, conversion or a pipeline, set **Open native execution monitor** for that run. A separate terminal follows the computation. If the desktop has no supported terminal, follow progress in **Background activity**. Check the operation before retrying.
+For other supported Engine operations, **Configuration** holds the **Native execution monitor** settings: **Open by default**, **Preferred terminal** (**System default**, **Ghostty** or **Konsole**) and **Keep terminal open after completion**. Where an active operation offers **Open monitor**, it opens the terminal view. On a desktop without a supported terminal, follow progress in **Background activity**.
 
-![Studio run review showing the native monitor override, selected terminal and hold preference](../assets/screens/studio-monitor.png)
-
-Press `q` or Ctrl+C in the monitor window to detach. To return to an active monitored operation, choose **Open monitor**. To cancel the work itself, use Studio. See [monitor controls and outcomes](../reference/cli/engine.md#detach-or-cancel) for the differences between terminal, Python and browser sessions.
+Press `q` or Ctrl+C in the monitor window to detach. That does not cancel the work. See [monitor controls and outcomes](../reference/cli/engine.md#detach-or-cancel).
 
 ## Inspect local settings and storage
 
@@ -147,6 +148,24 @@ Use **Notebooks → All projects** to search by notebook name, project or editor
 Save your work in the editor. Closing a tab leaves the server running. In **Notebooks**, select the same project and open the existing notebook. Studio tracks individual marimo notebooks and a JupyterLab server for the project. If the browser blocks the editor tab, follow the return link for that session. The editor retains its own authentication and runs on a separate local port.
 
 To end a session, save all notebooks and confirm **Stop marimo** for the active notebook or **Stop Lab** for the selected project. Kernel variables disappear. Files remain on disk. Wait for any processing to finish before pressing Ctrl+C in the Studio terminal. This stops Studio and its managed sessions. A separately launched `ft research open liquidity` has its own terminal and lifetime.
+
+## Manage the Studio lifecycle
+
+```bash
+ft studio status
+ft studio stop
+ft studio stop --notebooks
+ft studio stop --all
+ft studio restart
+ft studio restart --testing --no-browser
+```
+
+`ft studio status` reports the state (running, stopped, suspended or unresponsive), environment, PID, address, uptime, managed notebook servers and migration-blocking locks. `ft studio stop` gracefully terminates the selected instance; `--notebooks` also stops managed notebook servers for that environment, and `--all` covers both environments. Only verified FinThesis processes are signalled — unrelated JupyterLab or Marimo servers are left alone. Add `--force` only for verified processes that ignore graceful shutdown. `ft studio restart` stops the instance, waits for its locks and port to be released, and relaunches it. Add `--json` before the subcommand (for example `ft --json studio status`) for machine-readable reports.
+
+In **Diagnostics**, check the environment before opening the other registry in a new tab. Your current operations stay with their original registry. An additional server started from Studio shares the lifetime of the launching process.
+
+> [!IMPORTANT]
+> Keep sign-in links and browser sessions private. Never forward the listener or include links or cookies in issue reports. A kernel runs code with your account’s privileges. Inspect unfamiliar notebook sources before you run them.
 
 ## Diagnose and repair
 

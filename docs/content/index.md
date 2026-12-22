@@ -2,7 +2,9 @@
 
 # Using FinThesis
 
-FinThesis prepares historical trades and Level 2 order book updates for quantitative research. Start with a notebook in [FinThesis Studio](workflows/studio.md), [compose workflows in Python](python/index.md), or run a recipe with the CLI.
+FinThesis prepares historical trades and Level 2 order book updates for quantitative research. You get Parquet datasets on your own computer, with a record of where every row came from.
+
+New here? [Install FinThesis](getting-started/installation.md), then follow the [Quick Start](getting-started/quickstart.md) in [FinThesis Studio](workflows/studio.md). You can also [compose workflows in Python](python/index.md) or run recipes from the command line.
 
 [Explore interactive workflows →](workflows/explorer.md) Compare separate normalized files with a merged timeline, inspect the checks at each stage and trace an event back to its source.
 

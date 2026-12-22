@@ -1,5 +1,7 @@
 # Getting Started
 
+Three steps take you to your first dataset: [install FinThesis](installation.md), run the [Quick Start](quickstart.md), then open the result in [Studio](../workflows/studio.md).
+
 Try the [Workflow Explorer](../workflows/explorer.md) before installing FinThesis. Start with exchange archives, local recordings or an existing dataset and see which outputs you can open in Python.
 
 In the [archive example](../workflows/explorer.md#inspect-acquire), change the bytes without changing the file size. Compare the digest before deciding whether to reuse the copy.

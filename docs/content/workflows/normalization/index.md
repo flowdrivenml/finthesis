@@ -2,44 +2,197 @@
 
 # Normalize historical data
 
-Normalization converts acquired or registered historical archives into canonical trade and order-book datasets. FinThesis resolves the registered files, applies source-format profiles, runs the Rust Engine, and verifies and registers the resulting Parquet files.
+Exchanges describe trades and order book updates in different formats. Normalization turns a downloaded or registered archive into a Parquet dataset with a consistent format, which you can inspect and use in your research.
 
-[Follow one CSV trade](../../concepts/normalization.md#read-one-trade) from its four source fields to a canonical observation.
-
-[Test a missing update and change the permitted loss](../explorer.md#inspect-normalize) without modifying your local policy.
-
-| Input or result | Role |
-| --- | --- |
-| Raw archive | Preserves the original bytes selected through acquisition or external registration. |
-| Normalization profile | Describes the file format, timestamps, raw fields, and trade or order-book operations. |
-| Normalization recipe | Selects registered inputs and a time interval. |
-| Canonical dataset | Contains normalized Parquet and the evidence needed to inspect it or use it in later processing. |
+This guide uses one day of Bybit BTCUSDT linear perpetual trades.
 
 <a id="select-the-raw-inputs"></a>
+<a id="1-check-prerequisites"></a>
 
-## 1. Check prerequisites
+## Before you start
 
-- [Acquire historical archives](../acquisition/historical-data.md) or [register external data](../acquisition/external-data.md), then check the [managed copies](../acquisition/managing-acquisitions.md). A file on disk becomes eligible for managed selection through its registry record.
-- Check your installed [normalization profiles](author-profile.md) and the [instrument and historical specifications](../catalogue/specifications.md) applicable over the full archive intervals. Preparation and Engine validation check the evidence and the selected source interpretation.
-- Use a configured [normalization Engine](../../getting-started/installation.md#verify-and-troubleshoot) and the database that owns the raw records. The commands below use `--testing` throughout.
+Start Studio from your FinThesis checkout.
 
-For the example below, look for a complete Bybit BTCUSDT linear perpetual trades archive for 27 October 2026 in testing storage. If the source format has no applicable profile, use the [profile authoring guide](author-profile.md) before preparing the recipe.
+```bash
+ft studio
+```
 
-## 2. Create a normalization recipe
+Studio opens the production registry, the local database that records your files. This guide uses it throughout.
 
-In **Workflows → Normalize**, use **Market requests** to define a request or **From recipe** to start with a saved acquisition. In Testing, use **Raw archives** to select registered copies. Review the pinned archive IDs and profiles in the draft. **Prepare** checks the retained inputs, profile and Engine requirements.
+Open **Datasets**, select **Raw**, and look for Bybit BTCUSDT linear perpetual trades covering 27 October 2026. A file that is only on disk, or registered in the testing registry, will not be found.
+
+If the archive is missing, download it first. Open **Workflows**, select **Acquisition**, then **New recipe**. Keep the prefilled BTCUSDT trades, set the dates as in [step 2](#2-choose-your-instrument-and-day), name and save the recipe, and select **Run**. This contacts Bybit and writes the archive to your data directory. See [Acquire historical archives](../acquisition/historical-data.md) for details.
+
+The [standard installation](../../getting-started/installation.md) already includes the normalization Engine and the Bybit format profile.
+
+## 1. Create a recipe
+
+A recipe is the saved list of what to process.
+
+1. Open **Workflows** and select **Normalize**.
+2. Select **New recipe**.
+3. In **New recipe name**, enter `my_dataset`. Use another name if you already have that recipe.
+
+## 2. Choose your instrument and day
+
+The new recipe already lists **BTCUSDT** on Bybit, **Linear** **Perpetual**, with **Trades** enabled and **Depth** disabled. Leave the instrument as it is.
+
+Under **Historical period**, enter these UTC values. Set the end first: the period must stay valid after each field, and a start later than the current end is rejected.
+
+1. Set **End (exclusive)** to 28 October 2026 at 00:00:00.
+2. Set **Start** to 27 October 2026 at 00:00:00.
+
+The duration should read one day. The start is included and the end is excluded.
+
+FinThesis processes whole archives. If an archive covers more time than you request, its other records are processed too.
+
+## 3. Save the recipe
+
+Select **Save recipe** and wait for the status **Saved**. Studio runs only the saved version, so save again after any change.
+
+If you see **Save failed** or **Configuration conflict**, the recipe was not updated. See [troubleshooting](#if-something-goes-wrong).
+
+<a id="prepare-and-check-the-batch"></a>
+<a id="3-validate-the-recipe"></a>
+<a id="4-preview-preparation"></a>
+
+## 4. Check what will be processed
+
+Read the **Execution preview**. It should show BTCUSDT, 27 to 28 October, one day, and one trades request. Its archive count is an estimate from the dates, not a list of the files found.
+
+Leave **Dry run · Prepare only** unchecked and select **Prepare**. FinThesis matches your registered archives to the recipe, saves a report, and checks the planned job with the Engine. It may contact Bybit for missing instrument information.
+
+Look for the state **Prepared**. **Partial** here means something is blocking the plan, so [read the report](#if-something-goes-wrong) before continuing. Preparation does not process the data, and it cannot guarantee that processing will succeed.
+
+<a id="run-and-verify"></a>
+<a id="5-execute-normalization"></a>
+
+## 5. Run normalization
+
+> [!WARNING]
+> **Run** starts immediately, without asking you to confirm. Check the dates and data types first. **Dry run · Prepare only** affects **Prepare** and does not turn **Run** into a simulation.
+
+Leave **Allow partial registration · Run** unchecked and select **Run**. FinThesis prepares the inputs again, processes them, verifies the output, and registers the files. Registration is what makes them appear in your datasets.
+
+Progress appears on the **Output** tab below the buttons. When the state reads **Complete**, open **Summary** and check for `verification: verified` and `registration: registered`.
+
+If FinThesis already holds a verified result for the same work, it can reuse it instead of processing the archive again.
+
+<a id="6-inspect-normalized-datasets"></a>
+
+## 6. Inspect the result
+
+1. Open **Datasets** and select **Normalized**. The page opens on **Merged** by default.
+2. Select your BTCUSDT trades dataset.
+3. Open **Preview** to see rows and **Schema** to see the columns.
+4. Open **Integrity** and select **Verify file**.
+
+**Verify file** confirms that the selected file and its manifest, the publication's inventory, match their recorded checksums. It cannot tell you whether the exchange supplied every trade.
+
+<a id="next-steps"></a>
+
+## What next?
+
+[Inspect your dataset further](../inspection/datasets.md), including its schema and lineage, then use it in your research.
+
+To go further:
+
+- [Follow one CSV trade](../../concepts/normalization.md#read-one-trade) from its source fields to a normalized record.
+- [Test a missing update and change the permitted loss](../explorer.md#inspect-normalize) in the Explorer, without changing your settings.
+- [Merge datasets](../merge.md) to combine compatible streams. Quote currency [conversion](../conversion.md) works on an eligible merge publication.
+
+<a id="recover-from-a-failure"></a>
+<a id="troubleshooting"></a>
+
+## If something goes wrong
+
+| What you see | Likely cause | What to do |
+| --- | --- | --- |
+| **Prepare** and **Run** are disabled | The recipe is not saved, or another operation is running. | Save the recipe, or wait for the other operation. |
+| **Save failed** | Studio could not write the recipe. Your draft is kept. | Resolve the message shown, then select **Save recipe** again. |
+| **Configuration conflict** | The saved recipe changed elsewhere. | Copy any edits you need. Select **Refresh**, then **Discard**, and review the saved version. |
+| **Partial** after Prepare, or **Blocked** after Run | An input, instrument specification or profile did not pass preparation. | Read the retained report, described below. |
+| No archives selected | No eligible registered archive matches the recipe. | Check the instrument and dates, and look under **Datasets → Raw**. |
+| **Failed** after processing started | The Engine or output verification reported an error. | Open the **Errors** tab and the run report. |
+| Output committed but not registered | Registration did not finish. | Recover registration, described below. Do not rerun first. |
+
+### Read the preparation report
+
+Select **Runs** on the Workflows page. Under **Registry history**, open the run. The report shows which archives matched, which were selected, and why any were rejected. An Engine batch validation failure appears as its own stage.
+
+For a missing specification, check the exchange, market and symbol named in the report. Restore access to the exchange, or [register a historical specification](../catalogue/specifications.md) that covers the missing period. For a missing or incompatible profile, see [profile troubleshooting](profile-troubleshooting.md).
+
+### Recover registration
+
+The output files can be complete even when registration fails.
+
+1. Select **Runs** and open the failed run.
+2. Check that its output passed verification.
+3. Under **Recovery**, select **Register**.
+
+This checks the saved execution record and registers the existing output without processing the archive again. Studio also shows **Recovery** for runs that stopped before processing. Those have nothing to register, so fix the cause and run the recipe again.
+
+By default, if any job fails, FinThesis registers none of the batch automatically, even jobs that succeeded. See [partial results](../../reference/cli/normalize.md#execution-status-and-partial-results) before changing this.
+
+## How normalization works
+
+| Item | What it is |
+| --- | --- |
+| Raw archive | The original bytes you downloaded or registered. Normalization leaves them unchanged. |
+| Normalization profile | The description of a source format: timestamps, fields, and trade or order book operations. |
+| Recipe | Your choice of inputs and time period. |
+| Normalized dataset | Parquet files with the information needed to inspect them and use them later. |
+
+### When FinThesis contacts the exchange
+
+**Prepare** and **Run** resolve missing market information for recipes that select markets and dates. They check that instrument specifications cover each selected archive's full period. A new archive can need new information even if you processed the same instrument yesterday.
+
+To use only information you already hold, set the environment variable `FINTHESIS_OFFLINE=1` before starting. Recordings you registered yourself keep the specification and profile chosen at registration.
+
+Validation and dry runs leave your registry unchanged. A dry run writes no preparation report and fetches nothing. It can therefore report missing information that a normal **Prepare** would find.
+
+<a id="optional-advanced-execution"></a>
+
+## Advanced options
+
+**More instruments.** Select **Add instruments** to add other markets or exchanges. You can enable trades, depth or both. Each selection needs its own registered archives and a matching profile.
+
+**Order book depth.** Enable **Depth** for an instrument after acquiring its depth archives. Depth files and processing can be much larger than trades.
+
+**Reuse a download recipe.** Select **From recipe**, choose a saved acquisition recipe, then **Replace draft from recipe**. The copy is independent. Review and save it.
+
+**Choose exact archives.** This is available only in the testing registry, started with `ft studio --testing`. Select **Raw archives**. Turn on **Resolve missing specifications when adding archives** if new copies need it. The recipe records a fingerprint of each selection. If that no longer matches the current information, review a new selection.
+
+**Separate preparation and execution.** A successful **Prepare** run can be executed later from **Runs**. From the terminal, see [manual batch submission](../../reference/data-formats/prepared-normalization.md#manual-batch-submission).
+
+**Resources and integrity rules.** See [runtime configuration](../../reference/configuration/normalization-runtime.md). The [publication reference](../../reference/data-formats/publication-normalized.md) describes manifests and integrity records.
+
+## Do it manually with TOML
+
+Use this to automate normalization or keep the recipe under version control. The commands use the production registry. To use testing, add `--testing` to every `download`, `prepare`, `execute`, `register`, `storage` and `datasets` command.
+
+### Before you run the commands
+
+You need a registered Bybit BTCUSDT linear perpetual trades archive for 27 October 2026. Check for it from your FinThesis checkout.
+
+```bash
+ft storage list --exchange bybit --instrument BTCUSDT --data-type trades
+ft engine status
+```
+
+If the archive is missing, [acquire it](../acquisition/historical-data.md) for that period, or [register your own data](../acquisition/external-data.md).
+
+### Create the recipe file
 
 ```bash
 ft normalize new my_dataset
 ```
 
-This creates a managed TOML draft, opens your editor, and checks the saved recipe when the editor exits successfully. Choose an unused recipe name. For an independent copy of an existing acquisition recipe, use the following command in place of plain `new`. The copy can be edited without affecting the acquisition recipe, and later changes to the original do not propagate.
+This creates `data/.config/workflows/data_engineering/normalization/my_dataset.toml`, opens it in your editor and checks its structure when you exit. It will not overwrite a recipe. If you created `my_dataset` in Studio, run `ft normalize edit my_dataset` instead.
 
-```bash
-ft normalize new my_dataset --from-acquisition getting_started
-```
+<a id="2-create-a-normalization-recipe"></a>
 
-For this walkthrough, save one UTC day of Bybit BTCUSDT linear perpetual trades:
+Replace the contents with this complete recipe.
 
 ```toml
 version = 1
@@ -56,82 +209,43 @@ data_type = "trades"
 scope = { kind = "instrument", identifier = "BTCUSDT" }
 ```
 
-The interval includes its start and excludes its end. It selects whole overlapping archives, which can contain records outside the requested dates. See the [configuration reference](../../reference/configuration/normalization.md) for source selection and the older explicit archive-ID recipe format.
+`interval` includes its start and excludes its end. It selects whole overlapping archives. Each `[[requests]]` block selects one market and data type. See the [recipe reference](../../reference/configuration/normalization.md) for every field, including the older format that lists archive IDs.
 
-## 3. Validate the recipe
+To start from a saved acquisition recipe instead, use `ft normalize new my_dataset --from-acquisition SOURCE`, replacing `SOURCE` with its name. Later changes to either recipe do not affect the other.
+
+### Validate and preview
 
 ```bash
 ft normalize validate my_dataset
+ft normalize prepare my_dataset --dry-run
 ```
 
-Validation checks TOML syntax, required fields, and local recipe constraints. Use preparation to resolve registered archives and instrument metadata, and persisted preparation to check the batch with Rust.
+Validation checks TOML syntax, required fields and local rules. It does not look for archives.
 
-<a id="prepare-and-check-the-batch"></a>
+The dry run resolves the plan. Check the selected archives, job, task and stream counts, ranking, and any input, specification, profile or coverage messages. `prepared` means the plan resolved. Its file paths are not created, and the Engine has not checked the batch. If a matched archive is missing from the selected inputs, find its local archive ID in the blockers. Archive dates describe file boundaries, not whether every event is present.
 
-## 4. Preview preparation
+### Run it
 
 ```bash
-ft normalize prepare my_dataset --testing --dry-run
+ft normalize execute my_dataset
 ```
 
-Check the selected archives, job, task and stream counts, ranking resolution, and any input, specification, profile, or coverage diagnostics. A dry run showing `prepared` means Forge resolved the plan. The displayed artifact paths are prospective, and compiled batch validation happens during persisted preparation. A dry run can show missing metadata that persisted preparation will attempt to resolve. If an archive appears among the matches but is missing from the selected inputs, look for its local archive ID in the blockers. Nominal archive intervals describe file boundaries and leave event-level completeness unknown.
+> [!WARNING]
+> This starts processing immediately. It prepares the inputs, runs the Engine, verifies the output and registers it.
 
-<a id="run-and-verify"></a>
+Check the final execution, verification and registration results. If registration failed after the output was committed, use `ft normalize register` with the `execution-intent.json` path shown in the result. See [registration and recovery](../../reference/cli/normalize.md#registration-and-recovery).
 
-## 5. Execute normalization
+### Inspect the dataset
 
 ```bash
-ft normalize execute my_dataset --testing
+ft datasets list --operation normalize --status complete --view files
 ```
 
-This resolves inputs, writes and validates the prepared batch, runs the Rust Engine, verifies committed output, and registers eligible primary files. Check the final execution, verification, and registration statuses. A run can commit Parquet and still need registration recovery before those files appear in the dataset list.
-
-## 6. Inspect normalized datasets
+Copy the primary-file ID of your dataset and use it in place of `DATASET_ID`.
 
 ```bash
-ft datasets list --testing
-ft datasets show DATASET_ID --testing
-ft datasets verify DATASET_ID --testing
+ft datasets show DATASET_ID
+ft datasets verify DATASET_ID
 ```
 
-Use a registry primary-file ID from the list or the normalization result. Engine dataset IDs identify Engine output, publication IDs identify registered groups of files, and execution IDs identify retained attempts. See the [dataset guide](../inspection/datasets.md) for schema, row previews, and lineage.
-
-## Optional advanced execution
-
-Use [manual batch submission](../../reference/data-formats/prepared-normalization.md#manual-batch-submission) when preparation and execution need to happen separately. The [CLI reference](../../reference/cli/normalize.md) compares the execution modes.
-
-<a id="recover-from-a-failure"></a>
-
-## Troubleshooting
-
-| Problem | First check |
-| --- | --- |
-| No selected inputs | Recipe scope, interval, and registered archive status. |
-| Missing specification or incompatible profile | Applicability across the archive and the registered source interpretation. |
-| Rust validation or execution failed | Preparation diagnostics or retained execution report. |
-| Output committed but registration failed | Retained execution intent and [registration recovery](../../reference/cli/normalize.md#registration-and-recovery). |
-
-Validation and dry runs leave metadata unchanged. Persisted preparation of a
-request-based recipe resolves missing catalogue information for the selected
-provider markets and checks the applicable specifications for the full
-archive intervals. With `FINTHESIS_OFFLINE=1`, it can use local observations
-only. A new archive can require additional evidence even for an instrument
-you processed yesterday. External recordings retain the specification and
-profile bound at registration.
-
-In Studio’s testing registry, open **Normalize → Raw archives** and select
-**Resolve missing specifications when adding archives** before adding fresh
-copies to an exact selection. Binding an exact recipe records fingerprints.
-If an existing pin disagrees with current evidence, review a new selection.
-
-If preparation still lacks evidence, check the selected exchange, market
-and symbol in the report. Restore provider access or [register a historical
-specification](../catalogue/specifications.md) covering the missing interval.
-
-If **Run** is blocked at preparation, open the retained report in **Run history**. It shows the matched and selected inputs, prepared job counts, and the archive-specific diagnostic. An Engine batch validation failure has its own stage.
-
-## Next steps
-
-Use registered primary files in [dataset inspection](../inspection/datasets.md) or [merge](../merge.md). See [runtime configuration](../../reference/configuration/normalization-runtime.md) for resource and integrity settings. See the [publication reference](../../reference/data-formats/publication-normalized.md) for manifests and integrity evidence.
-
-For quote-currency valuation, first create an eligible [merge publication](../merge.md), then [convert it](../conversion.md).
+FinThesis uses several IDs. A primary-file ID identifies one registered file, which is what these commands take. An Engine dataset ID identifies Engine output, a publication ID identifies a registered group of files, and an execution ID identifies one attempt. See the [dataset guide](../inspection/datasets.md) and the [command reference](../../reference/cli/normalize.md).
