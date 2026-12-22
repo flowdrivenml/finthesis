@@ -14,7 +14,9 @@ export function formatDecimal(
     if (abs >= 1e6) return (num / 1e6).toFixed(2) + "M";
     if (abs >= 1e3) return (num / 1e3).toFixed(2) + "K";
   }
-  const maxDecimals = options.maxDecimals ?? (abs >= 1000 ? 2 : abs >= 1 ? 4 : abs >= 0.01 ? 6 : 8);
+  const maxDecimals =
+    options.maxDecimals ??
+    (abs >= 1000 ? 2 : abs >= 1 ? 4 : abs >= 0.01 ? 6 : 8);
   return num.toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: maxDecimals,
@@ -75,7 +77,8 @@ export function formatRelativeTime(
   const diffSeconds = Math.max(0, Math.round((now - date.getTime()) / 1000));
   if (diffSeconds < 45) return "just now";
   const minutes = Math.round(diffSeconds / 60);
-  if (minutes < 60) return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+  if (minutes < 60)
+    return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 48) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
   const days = Math.round(hours / 24);
@@ -103,11 +106,14 @@ export function marketLabel(code: string | undefined | null): string {
 export function statusLabel(code: string | undefined | null): string {
   if (!code) return "—";
   const lower = code.toLowerCase();
-  if (["active", "trading", "live", "tradable", "online"].includes(lower)) return "Active";
+  if (["active", "trading", "live", "tradable", "online"].includes(lower))
+    return "Active";
   return code.charAt(0).toUpperCase() + code.slice(1).toLowerCase();
 }
 
 export function isActiveStatus(code: string | undefined | null): boolean {
   if (!code) return false;
-  return ["active", "trading", "live", "tradable", "online"].includes(code.toLowerCase());
+  return ["active", "trading", "live", "tradable", "online"].includes(
+    code.toLowerCase(),
+  );
 }

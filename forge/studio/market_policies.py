@@ -273,9 +273,7 @@ def _clean_document(document: dict[str, Any]) -> dict[str, Any]:
             data.pop("conversion_source", None)
         conv = data.get("conversion")
         if isinstance(conv, dict):
-            cleaned_conv = {
-                k: v for k, v in cast(dict[str, Any], conv).items() if v is not None
-            }
+            cleaned_conv = {k: v for k, v in cast(dict[str, Any], conv).items() if v is not None}
             manual = cleaned_conv.get("manual_rates")
             if isinstance(manual, dict) and not manual:
                 cleaned_conv.pop("manual_rates", None)
@@ -323,7 +321,9 @@ def _update_table(target: Any, source: dict[str, Any], *, is_root: bool = False)
             target[key] = _to_toml_value(val)
 
 
-def render_toml(document: dict[str, Any], *, original: str | None = None) -> tuple[str, dict[str, object]]:
+def render_toml(
+    document: dict[str, Any], *, original: str | None = None
+) -> tuple[str, dict[str, object]]:
     """Validate and serialize a structured policy document back to TOML losslessly."""
     cleaned = _clean_document(document)
     try:
@@ -344,7 +344,13 @@ def render_toml(document: dict[str, Any], *, original: str | None = None) -> tup
             if key in doc:
                 del doc[key]
     else:
-        for opt_key in ("volume_unit", "group_by", "conversion_rates", "conversion_as_of", "conversion_source"):
+        for opt_key in (
+            "volume_unit",
+            "group_by",
+            "conversion_rates",
+            "conversion_as_of",
+            "conversion_source",
+        ):
             if opt_key not in cleaned and opt_key in doc:
                 del doc[opt_key]
         if "conversion" in doc and isinstance(doc["conversion"], dict):

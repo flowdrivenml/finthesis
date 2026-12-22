@@ -103,7 +103,9 @@ function OptunaLauncher({ project, navigate }: Workspace) {
     }) => {
       const tab = editorTab();
       try {
-        const endpoint = refresh ? "/tracking/optuna/refresh" : "/tracking/optuna/open";
+        const endpoint = refresh
+          ? "/tracking/optuna/refresh"
+          : "/tracking/optuna/open";
         const result = await post<ServiceStatus>(endpoint, {
           project_id: study.project_id,
           study_id: study.study_id,
@@ -205,7 +207,10 @@ function OptunaLauncher({ project, navigate }: Workspace) {
                         : "—"}
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <div className="row" style={{ justifyContent: "flex-end" }}>
+                      <div
+                        className="row"
+                        style={{ justifyContent: "flex-end" }}
+                      >
                         <button
                           className="primary"
                           disabled={!study.has_storage || open.isPending}

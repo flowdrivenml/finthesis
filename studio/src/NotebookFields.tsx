@@ -21,7 +21,11 @@ const TEMPLATE_LABELS: Record<string, string> = {
 export function templateDisplayName(reference: string, editor: Editor): string {
   const parts = reference.split(":");
   const name = parts.length > 1 ? parts.slice(1).join(":") : reference;
-  if (parts[0] === "builtin" && editor === "jupyter" && name === "exploration") {
+  if (
+    parts[0] === "builtin" &&
+    editor === "jupyter" &&
+    name === "exploration"
+  ) {
     return "Explore dataset (Jupyter)";
   }
   return TEMPLATE_LABELS[name] ?? name;

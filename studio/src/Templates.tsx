@@ -114,7 +114,8 @@ function structuredPreview(editor: "marimo" | "jupyter", raw: string): string {
           const text = Array.isArray(cell.source)
             ? cell.source.join("")
             : String(cell.source ?? "");
-          const label = cell.cell_type === "markdown" ? "Markdown" : `Code ${idx + 1}`;
+          const label =
+            cell.cell_type === "markdown" ? "Markdown" : `Code ${idx + 1}`;
           return `── ${label} ──\n${text.trim()}`;
         });
         return blocks.join("\n\n").trim() || "Empty notebook.";
@@ -132,7 +133,12 @@ function structuredPreview(editor: "marimo" | "jupyter", raw: string): string {
         !/^if __name__\s*==/.test(line.trim()) &&
         !/^app\.run\(\)/.test(line.trim()),
     );
-  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() || "Empty notebook.";
+  return (
+    lines
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim() || "Empty notebook."
+  );
 }
 
 function Details({

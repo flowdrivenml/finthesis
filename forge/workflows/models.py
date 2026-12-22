@@ -167,8 +167,7 @@ def saved_recipe_python(
     if type(testing) is not bool or str(UUID(registry_id)) != registry_id:
         raise WorkflowError("Choose a verified registry.")
     if expected_sha256 is not None and (
-        len(expected_sha256) != 64
-        or not all(ch in "0123456789abcdef" for ch in expected_sha256)
+        len(expected_sha256) != 64 or not all(ch in "0123456789abcdef" for ch in expected_sha256)
     ):
         raise WorkflowError("Invalid recipe revision digest.")
     load_args = f"{family!r}, {name!r}"

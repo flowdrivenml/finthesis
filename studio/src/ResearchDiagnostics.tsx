@@ -119,7 +119,7 @@ export function ResearchDiagnostics() {
                   <span className="row" style={{ fontSize: 13 }}>
                     <span className="mono muted">
                       {entry.installed
-                        ? entry.version ?? "installed"
+                        ? (entry.version ?? "installed")
                         : "missing"}
                     </span>
                     {entry.status && (

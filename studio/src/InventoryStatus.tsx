@@ -202,7 +202,9 @@ export function Indicator({
                     <td>{s.market}</td>
                     <td data-state={s.state}>{s.state}</td>
                     <td>{s.completed_at ? s.collected : "—"}</td>
-                    <td data-state={s.statistics_state}>{s.statistics_state}</td>
+                    <td data-state={s.statistics_state}>
+                      {s.statistics_state}
+                    </td>
                     <td>{stamp(s.statistics_at ?? s.completed_at)}</td>
                   </tr>
                 ))}

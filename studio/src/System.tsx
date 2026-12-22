@@ -410,254 +410,267 @@ function Configuration({ context, navigate }: Workspace) {
               Documentation ↗
             </a>
           </div>
-      <div className="between">
-        <input
-          placeholder="Filter settings"
-          aria-label="Filter settings"
-          value={filter}
-          disabled={!!editing}
-          onChange={(event) => search(event.target.value)}
-        />
-        <button
-          disabled={query.isFetching || !!editing}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw />
-          Refresh
-        </button>
-      </div>
-      {query.isPending && <p role="status">Reading effective settings…</p>}
-      {query.error && <p role="alert">{query.error.message}</p>}
-      {save.error && <p role="alert">{save.error.message}</p>}
-      {save.data && <p role="status">{save.data.message}</p>}
-      {!!queued.length && (
-        <div className="op-inline staged-bar" role="status">
-          <strong>
-            {queued.length} unsaved change{queued.length === 1 ? "" : "s"}
-          </strong>
-          <span className="muted">
-            {queued.map((item) => settingLabel(item.field)).join(" · ")}
-          </span>
-          <button disabled={locked} onClick={() => queue([])}>
-            Discard
-          </button>
-          <button
-            className="primary"
-            disabled={locked || queued[0].version !== query.data?.[0]?.version}
-            onClick={() => proposal.mutate(queued[0])}
-          >
-            Review &amp; save
-          </button>
-        </div>
-      )}
-      {query.data &&
-        queued.length &&
-        queued[0].version !== query.data[0]?.version && (
-          <p role="alert">
-            Settings changed on disk. Discard these edits and start again.
-          </p>
-        )}
-      {review && (
-        <section className="panel stack pad system-review" aria-live="polite">
-          <h2>Review changes</h2>
-          {review.updates.map((item) => (
-            <p key={item.field}>
-              {settingLabel(item.field)} ·{" "}
-              {formatSettingValue(
-                item.field,
-                query.data?.find((s) => s.field === item.field)?.kind ?? "",
-                item.before,
-              )}{" "}
-              →{" "}
-              <strong>
-                {formatSettingValue(
-                  item.field,
-                  query.data?.find((s) => s.field === item.field)?.kind ?? "",
-                  item.after,
-                )}
-              </strong>{" "}
-              · {item.source}
-            </p>
-          ))}
-          {review.acknowledgement && (
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={acknowledged}
-                onChange={(event) => acknowledge(event.target.checked)}
-              />
-              I accept the integrity risk of changing these Engine settings.
-            </label>
-          )}
-          <p>
-            Changes apply to this checkout across registries.{" "}
-            {section === "application"
-              ? "Restart Studio after saving."
-              : "Existing runs keep their original settings."}
-          </p>
-          <div className="row">
+          <div className="between">
+            <input
+              placeholder="Filter settings"
+              aria-label="Filter settings"
+              value={filter}
+              disabled={!!editing}
+              onChange={(event) => search(event.target.value)}
+            />
             <button
-              disabled={locked || (review.acknowledgement && !acknowledged)}
-              className="primary"
-              onClick={() => save.mutate(review.id)}
+              disabled={query.isFetching || !!editing}
+              onClick={() => void query.refetch()}
             >
-              {save.isPending ? "Saving…" : "Apply change"}
-            </button>
-            <button disabled={locked} onClick={() => proposal.reset()}>
-              Cancel
+              <RefreshCw />
+              Refresh
             </button>
           </div>
-        </section>
-      )}
-      {rows && (
-        <section className="panel table-wrap settings-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Setting</th>
-                <th>Value</th>
-                <th>Source</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((group) => (
-                <Fragment key={group.name}>
-                  <tr className="settings-group">
-                    <td colSpan={4}>{group.name}</td>
+          {query.isPending && <p role="status">Reading effective settings…</p>}
+          {query.error && <p role="alert">{query.error.message}</p>}
+          {save.error && <p role="alert">{save.error.message}</p>}
+          {save.data && <p role="status">{save.data.message}</p>}
+          {!!queued.length && (
+            <div className="op-inline staged-bar" role="status">
+              <strong>
+                {queued.length} unsaved change{queued.length === 1 ? "" : "s"}
+              </strong>
+              <span className="muted">
+                {queued.map((item) => settingLabel(item.field)).join(" · ")}
+              </span>
+              <button disabled={locked} onClick={() => queue([])}>
+                Discard
+              </button>
+              <button
+                className="primary"
+                disabled={
+                  locked || queued[0].version !== query.data?.[0]?.version
+                }
+                onClick={() => proposal.mutate(queued[0])}
+              >
+                Review &amp; save
+              </button>
+            </div>
+          )}
+          {query.data &&
+            queued.length &&
+            queued[0].version !== query.data[0]?.version && (
+              <p role="alert">
+                Settings changed on disk. Discard these edits and start again.
+              </p>
+            )}
+          {review && (
+            <section
+              className="panel stack pad system-review"
+              aria-live="polite"
+            >
+              <h2>Review changes</h2>
+              {review.updates.map((item) => (
+                <p key={item.field}>
+                  {settingLabel(item.field)} ·{" "}
+                  {formatSettingValue(
+                    item.field,
+                    query.data?.find((s) => s.field === item.field)?.kind ?? "",
+                    item.before,
+                  )}{" "}
+                  →{" "}
+                  <strong>
+                    {formatSettingValue(
+                      item.field,
+                      query.data?.find((s) => s.field === item.field)?.kind ??
+                        "",
+                      item.after,
+                    )}
+                  </strong>{" "}
+                  · {item.source}
+                </p>
+              ))}
+              {review.acknowledgement && (
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={acknowledged}
+                    onChange={(event) => acknowledge(event.target.checked)}
+                  />
+                  I accept the integrity risk of changing these Engine settings.
+                </label>
+              )}
+              <p>
+                Changes apply to this checkout across registries.{" "}
+                {section === "application"
+                  ? "Restart Studio after saving."
+                  : "Existing runs keep their original settings."}
+              </p>
+              <div className="row">
+                <button
+                  disabled={locked || (review.acknowledgement && !acknowledged)}
+                  className="primary"
+                  onClick={() => save.mutate(review.id)}
+                >
+                  {save.isPending ? "Saving…" : "Apply change"}
+                </button>
+                <button disabled={locked} onClick={() => proposal.reset()}>
+                  Cancel
+                </button>
+              </div>
+            </section>
+          )}
+          {rows && (
+            <section className="panel table-wrap settings-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Setting</th>
+                    <th>Value</th>
+                    <th>Source</th>
+                    <th>Action</th>
                   </tr>
-                  {group.items.map((s) => (
-                    <Fragment key={s.field}>
-                      <tr>
-                        <td title={s.purpose}>
-                          <button
-                            className="settings-disclosure"
-                            aria-expanded={expanded === s.field}
-                            onClick={() =>
-                              setExpanded(expanded === s.field ? null : s.field)
-                            }
-                          >
-                            {expanded === s.field ? "▾" : "▸"}
-                          </button>{" "}
-                          {settingLabel(s.field)}
-                        </td>
-                        <td
-                          className={
-                            s.kind === "path" || s.kind === "string"
-                              ? "mono system-value"
-                              : "system-value"
-                          }
-                        >
-                          {editing?.field === s.field ? (
-                            <>
-                              {renderControl(s)}
-                              {editError && (
-                                <p className="op-warning" role="alert">
-                                  {editError}
-                                </p>
-                              )}
-                            </>
-                          ) : (
-                            settingValue(s)
-                          )}
-                        </td>
-                        <td>{s.source}</td>
-                        <td>
-                          {editing?.field === s.field ? (
-                            <span className="row">
-                              <button
-                                className="primary"
-                                disabled={locked}
-                                aria-label={"Confirm " + settingLabel(s.field)}
-                                onClick={confirmEdit}
-                              >
-                                ✓
-                              </button>
-                              <button
-                                disabled={locked}
-                                aria-label={"Cancel " + settingLabel(s.field)}
-                                onClick={cancelEdit}
-                              >
-                                ×
-                              </button>
-                              {s.reset && (
-                                <button
-                                  disabled={locked}
-                                  onClick={() =>
-                                    stage.mutate({ ...s, value: null })
-                                  }
-                                >
-                                  Reset
-                                </button>
-                              )}
-                            </span>
-                          ) : s.editable ? (
-                            <button
-                              aria-label={"Edit " + settingLabel(s.field)}
-                              disabled={
-                                !!editing ||
-                                query.isFetching ||
-                                locked ||
-                                queued.some(
-                                  (item) =>
-                                    item.field === s.field ||
-                                    item.version !== s.version,
-                                )
-                              }
-                              onClick={() => startEdit(s)}
-                            >
-                              Edit
-                            </button>
-                          ) : (
-                            <span className="muted">Read-only</span>
-                          )}
-                        </td>
+                </thead>
+                <tbody>
+                  {groups.map((group) => (
+                    <Fragment key={group.name}>
+                      <tr className="settings-group">
+                        <td colSpan={4}>{group.name}</td>
                       </tr>
-                      {expanded === s.field && (
-                        <tr className="settings-description">
-                          <td colSpan={4}>
-                            <p>{DESCRIPTIONS[s.field] ?? s.purpose}</p>
-                            {RELATED[s.field]?.length ? (
-                              <p className="muted">
-                                Related:{" "}
-                                {RELATED[s.field].map((field, i) => (
-                                  <span key={field}>
-                                    {i > 0 && ", "}
-                                    <button
-                                      onClick={() => {
-                                        search("");
-                                        setExpanded(field);
-                                      }}
-                                    >
-                                      {settingLabel(field)}
-                                    </button>
-                                  </span>
-                                ))}
-                              </p>
-                            ) : null}
-                            <p className="muted">
-                              {s.default != null && (
-                                <>Default: {s.default} · </>
+                      {group.items.map((s) => (
+                        <Fragment key={s.field}>
+                          <tr>
+                            <td title={s.purpose}>
+                              <button
+                                className="settings-disclosure"
+                                aria-expanded={expanded === s.field}
+                                onClick={() =>
+                                  setExpanded(
+                                    expanded === s.field ? null : s.field,
+                                  )
+                                }
+                              >
+                                {expanded === s.field ? "▾" : "▸"}
+                              </button>{" "}
+                              {settingLabel(s.field)}
+                            </td>
+                            <td
+                              className={
+                                s.kind === "path" || s.kind === "string"
+                                  ? "mono system-value"
+                                  : "system-value"
+                              }
+                            >
+                              {editing?.field === s.field ? (
+                                <>
+                                  {renderControl(s)}
+                                  {editError && (
+                                    <p className="op-warning" role="alert">
+                                      {editError}
+                                    </p>
+                                  )}
+                                </>
+                              ) : (
+                                settingValue(s)
                               )}
-                              {constraintNumber(s, "minimum") !== undefined &&
-                                `Allowed range: ${constraintNumber(s, "minimum")} – ${constraintNumber(s, "maximum") ?? "∞"} · `}
-                              {section === "application"
-                                ? "Restart Studio after saving."
-                                : "Applies to new runs."}
-                            </p>
-                          </td>
-                        </tr>
-                      )}
+                            </td>
+                            <td>{s.source}</td>
+                            <td>
+                              {editing?.field === s.field ? (
+                                <span className="row">
+                                  <button
+                                    className="primary"
+                                    disabled={locked}
+                                    aria-label={
+                                      "Confirm " + settingLabel(s.field)
+                                    }
+                                    onClick={confirmEdit}
+                                  >
+                                    ✓
+                                  </button>
+                                  <button
+                                    disabled={locked}
+                                    aria-label={
+                                      "Cancel " + settingLabel(s.field)
+                                    }
+                                    onClick={cancelEdit}
+                                  >
+                                    ×
+                                  </button>
+                                  {s.reset && (
+                                    <button
+                                      disabled={locked}
+                                      onClick={() =>
+                                        stage.mutate({ ...s, value: null })
+                                      }
+                                    >
+                                      Reset
+                                    </button>
+                                  )}
+                                </span>
+                              ) : s.editable ? (
+                                <button
+                                  aria-label={"Edit " + settingLabel(s.field)}
+                                  disabled={
+                                    !!editing ||
+                                    query.isFetching ||
+                                    locked ||
+                                    queued.some(
+                                      (item) =>
+                                        item.field === s.field ||
+                                        item.version !== s.version,
+                                    )
+                                  }
+                                  onClick={() => startEdit(s)}
+                                >
+                                  Edit
+                                </button>
+                              ) : (
+                                <span className="muted">Read-only</span>
+                              )}
+                            </td>
+                          </tr>
+                          {expanded === s.field && (
+                            <tr className="settings-description">
+                              <td colSpan={4}>
+                                <p>{DESCRIPTIONS[s.field] ?? s.purpose}</p>
+                                {RELATED[s.field]?.length ? (
+                                  <p className="muted">
+                                    Related:{" "}
+                                    {RELATED[s.field].map((field, i) => (
+                                      <span key={field}>
+                                        {i > 0 && ", "}
+                                        <button
+                                          onClick={() => {
+                                            search("");
+                                            setExpanded(field);
+                                          }}
+                                        >
+                                          {settingLabel(field)}
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </p>
+                                ) : null}
+                                <p className="muted">
+                                  {s.default != null && (
+                                    <>Default: {s.default} · </>
+                                  )}
+                                  {constraintNumber(s, "minimum") !==
+                                    undefined &&
+                                    `Allowed range: ${constraintNumber(s, "minimum")} – ${constraintNumber(s, "maximum") ?? "∞"} · `}
+                                  {section === "application"
+                                    ? "Restart Studio after saving."
+                                    : "Applies to new runs."}
+                                </p>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      ))}
                     </Fragment>
                   ))}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-          {!rows.length && <p className="pad">No matching settings.</p>}
-        </section>
-      )}
-      <ErrorNotice error={stage.error} />
+                </tbody>
+              </table>
+              {!rows.length && <p className="pad">No matching settings.</p>}
+            </section>
+          )}
+          <ErrorNotice error={stage.error} />
         </>
       )}
     </>

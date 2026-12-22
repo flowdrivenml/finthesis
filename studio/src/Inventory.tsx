@@ -63,7 +63,12 @@ type ColumnDef = {
 
 const INSTRUMENT_COLUMNS: ColumnDef[] = [
   { key: "symbol", label: "Instrument", sort: "symbol", defaultVisible: true },
-  { key: "exchange", label: "Exchange", sort: "exchange", defaultVisible: true },
+  {
+    key: "exchange",
+    label: "Exchange",
+    sort: "exchange",
+    defaultVisible: true,
+  },
   {
     key: "market_category",
     label: "Market category",
@@ -90,20 +95,44 @@ const INSTRUMENT_COLUMNS: ColumnDef[] = [
     numeric: true,
     defaultVisible: true,
   },
-  { key: "status", label: "Trading status", sort: "status", defaultVisible: true },
+  {
+    key: "status",
+    label: "Trading status",
+    sort: "status",
+    defaultVisible: true,
+  },
   { key: "base_asset", label: "Base asset" },
   { key: "quote_asset", label: "Quote asset" },
   { key: "settlement_asset", label: "Settlement asset" },
-  { key: "volume_24h_base", label: "Volume (base)", sort: "volume", numeric: true },
-  { key: "open_interest", label: "Open interest", sort: "open_interest", numeric: true },
-  { key: "funding_rate", label: "Funding rate", sort: "funding_rate", numeric: true },
+  {
+    key: "volume_24h_base",
+    label: "Volume (base)",
+    sort: "volume",
+    numeric: true,
+  },
+  {
+    key: "open_interest",
+    label: "Open interest",
+    sort: "open_interest",
+    numeric: true,
+  },
+  {
+    key: "funding_rate",
+    label: "Funding rate",
+    sort: "funding_rate",
+    numeric: true,
+  },
   { key: "tick_size", label: "Tick size", numeric: true },
   { key: "qty_step", label: "Quantity step", numeric: true },
   { key: "min_qty", label: "Min quantity", numeric: true },
   { key: "contract_value", label: "Contract value", numeric: true },
   { key: "launch_time_ns", label: "Launch date" },
   { key: "expiry_ns", label: "Expiration date" },
-  { key: "source_observed_at", label: "Observation timestamp", sort: "observed" },
+  {
+    key: "source_observed_at",
+    label: "Observation timestamp",
+    sort: "observed",
+  },
   { key: "stale", label: "Data freshness", sort: "fetched" },
 ];
 
@@ -122,7 +151,9 @@ const actionable = (row: Row) =>
   );
 
 const identityKey = (row: Row) =>
-  [row.exchange, row.market_category, row.instrument_type, row.symbol].join("|");
+  [row.exchange, row.market_category, row.instrument_type, row.symbol].join(
+    "|",
+  );
 
 function renderInstrumentCell(row: Row, key: string) {
   switch (key) {
@@ -140,8 +171,11 @@ function renderInstrumentCell(row: Row, key: string) {
       );
     case "turnover_24h": {
       if (!row.turnover_24h) return "—";
-      const unit = row.turnover_denomination ? ` ${row.turnover_denomination}` : "";
-      const est = row.turnover_estimated === "True" || row.turnover_estimated === "true";
+      const unit = row.turnover_denomination
+        ? ` ${row.turnover_denomination}`
+        : "";
+      const est =
+        row.turnover_estimated === "True" || row.turnover_estimated === "true";
       return (
         <span
           title={`Exact: ${row.turnover_24h}${unit}${est ? " (estimated)" : ""}`}
@@ -513,7 +547,9 @@ function DestinationDialog({
     dataChoice === "both" ? ["trades", "order_book_l2"] : [dataChoice];
   const confirm = () => {
     const { rows, family } = destination;
-    const uniqueRows = [...new Map(rows.map((r) => [identityKey(r), r])).values()];
+    const uniqueRows = [
+      ...new Map(rows.map((r) => [identityKey(r), r])).values(),
+    ];
     const toAppend = (row: Row, data_type: string) => ({
       exchange: row.exchange,
       market_category: row.market_category,
@@ -733,9 +769,7 @@ const EMPTY_FILTERS: InstrumentFilters = {
 };
 
 function toggleList(list: string[], item: string): string[] {
-  return list.includes(item)
-    ? list.filter((x) => x !== item)
-    : [...list, item];
+  return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
 function RankingsView({
@@ -749,7 +783,12 @@ function RankingsView({
   navigate: Workspace["navigate"];
   onOpenMenu: (row: Row, trigger: HTMLElement) => void;
   selected: Map<string, Row>;
-  onToggleSelect: (row: Row, index: number, shift: boolean, rows: Row[]) => void;
+  onToggleSelect: (
+    row: Row,
+    index: number,
+    shift: boolean,
+    rows: Row[],
+  ) => void;
   onClearSelection: () => void;
   onDestination: (dest: Destination) => void;
 }) {
@@ -857,8 +896,7 @@ function RankingsView({
       }, {})
     : null;
 
-  const isPreset =
-    activePolicy === "turnover" || activePolicy === "volume";
+  const isPreset = activePolicy === "turnover" || activePolicy === "volume";
 
   const renderTable = (tableRows: Row[], groupLabel?: string) => (
     <div key={groupLabel ?? "all"} className="stack">
@@ -887,7 +925,7 @@ function RankingsView({
           <tbody>
             {tableRows.map((r, i) => {
               const rank = isVolume ? r.group_rank : r.position;
-              const value = isVolume ? r.score : r.score ?? r.native_turnover;
+              const value = isVolume ? r.score : (r.score ?? r.native_turnover);
               const unit = isVolume
                 ? r.volume_unit || r.base_asset || "base"
                 : activeSnapshot?.comparison_currency || r.native_unit || "—";
@@ -897,7 +935,10 @@ function RankingsView({
                 r.turnover_estimated === "true" ||
                 r.volume_estimated === "True";
               return (
-                <tr key={r.instrument_reference || i} className={excluded ? "muted" : ""}>
+                <tr
+                  key={r.instrument_reference || i}
+                  className={excluded ? "muted" : ""}
+                >
                   <td className="check-col">
                     {actionable(r) && (
                       <input
@@ -928,19 +969,31 @@ function RankingsView({
                   <td>{exchangeLabel(r.exchange)}</td>
                   <td>{marketLabel(r.market_category)}</td>
                   <td>{isVolume ? "24h volume" : "24h turnover"}</td>
-                  <td className="num" title={value ? `Exact: ${value}` : undefined}>
+                  <td
+                    className="num"
+                    title={value ? `Exact: ${value}` : undefined}
+                  >
                     {value ? formatDecimal(value, { compact: true }) : "—"}
                     {est && <span className="badge-est">Est.</span>}
                   </td>
                   <td>{unit}</td>
-                  <td title={r.source_observed_at ? formatUtcTimestamp(r.source_observed_at) : undefined}>
+                  <td
+                    title={
+                      r.source_observed_at
+                        ? formatUtcTimestamp(r.source_observed_at)
+                        : undefined
+                    }
+                  >
                     {r.source_observed_at
                       ? formatRelativeTime(r.source_observed_at)
                       : "—"}
                   </td>
                   <td>
                     {excluded ? (
-                      <span className="status-stale" title={r.exclusion_reason || undefined}>
+                      <span
+                        className="status-stale"
+                        title={r.exclusion_reason || undefined}
+                      >
                         Excluded
                         {r.exclusion_reason ? `: ${r.exclusion_reason}` : ""}
                       </span>
@@ -995,7 +1048,8 @@ function RankingsView({
                 <option key={s.id} value={s.id}>
                   {idx === 0 ? "Latest · " : ""}
                   {formatUtcTimestamp(s.created_at)}
-                  {s.partial_universe === "True" || s.partial_universe === "true"
+                  {s.partial_universe === "True" ||
+                  s.partial_universe === "true"
                     ? " (partial)"
                     : ""}
                 </option>
@@ -1085,7 +1139,9 @@ function RankingsView({
       </div>
 
       {reviewError && <p role="alert">{reviewError.message}</p>}
-      {snapshotsQuery.error && <p role="alert">{snapshotsQuery.error.message}</p>}
+      {snapshotsQuery.error && (
+        <p role="alert">{snapshotsQuery.error.message}</p>
+      )}
       {entriesQuery.error && <p role="alert">{entriesQuery.error.message}</p>}
 
       {!snapshotsQuery.isLoading && !activeSnapshot ? (
@@ -1264,7 +1320,8 @@ function Browser({
       if (searchQuery) p.set("search", searchQuery);
       for (const ex of filters.exchanges) p.append("exchanges", ex);
       for (const mkt of filters.markets) p.append("markets", mkt);
-      if (filters.instrument_type) p.set("instrument_type", filters.instrument_type);
+      if (filters.instrument_type)
+        p.set("instrument_type", filters.instrument_type);
       if (filters.base_asset) p.set("base_asset", filters.base_asset);
       if (filters.quote_asset) p.set("quote_asset", filters.quote_asset);
       if (filters.settlement_asset)
@@ -1469,9 +1526,15 @@ function Browser({
     } else {
       setSort(field);
       setOrder(
-        ["turnover", "last_price", "volume", "open_interest", "funding_rate", "observed", "fetched"].includes(
-          field,
-        )
+        [
+          "turnover",
+          "last_price",
+          "volume",
+          "open_interest",
+          "funding_rate",
+          "observed",
+          "fetched",
+        ].includes(field)
           ? "desc"
           : "asc",
       );
@@ -1593,7 +1656,9 @@ function Browser({
               >
                 <Filter size={14} /> Filters
                 {activeFilterChips.length > 0 && (
-                  <span className="count-badge">{activeFilterChips.length}</span>
+                  <span className="count-badge">
+                    {activeFilterChips.length}
+                  </span>
                 )}
               </button>
               <div className="columns-popover-wrap">
@@ -1875,7 +1940,11 @@ function Browser({
           )}
 
           {activeFilterChips.length > 0 && (
-            <div className="filter-chips" role="list" aria-label="Active filters">
+            <div
+              className="filter-chips"
+              role="list"
+              aria-label="Active filters"
+            >
               {activeFilterChips.map((chip) => (
                 <button
                   key={chip.label}
@@ -2108,11 +2177,7 @@ function Browser({
                 <Search size={14} /> Search
               </button>
             </form>
-            <Pager
-              offset={offset}
-              more={!!results.data?.more}
-              go={setOffset}
-            />
+            <Pager offset={offset} more={!!results.data?.more} go={setOffset} />
           </div>
           {results.isLoading && <p role="status">Reading registry…</p>}
           {results.error && <p role="alert">{results.error.message}</p>}

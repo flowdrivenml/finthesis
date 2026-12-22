@@ -219,7 +219,9 @@ def list_managed_studies(
         if project_id and item.id != project_id:
             continue
         with suppress(OSError, ValueError, FinThesisError):
-            research = Research.open(item.id, root=context.paths.root, data_root=context.paths.data_root)
+            research = Research.open(
+                item.id, root=context.paths.root, data_root=context.paths.data_root
+            )
             offset = 0
             while True:
                 page = baselines.discover(research, offset=offset, limit=50)
@@ -447,7 +449,9 @@ class TrackingSupervisor:
                 self._mlflow = entry
             if not _wait_http(url + "/health", entry, timeout=30.0):
                 with self._lock:
-                    entry.error = _read_stderr(entry.proc) or "MLflow server failed to become ready."
+                    entry.error = (
+                        _read_stderr(entry.proc) or "MLflow server failed to become ready."
+                    )
                     entry.stop()
                     return self._service_status(entry, "MLflow")
             with self._lock:

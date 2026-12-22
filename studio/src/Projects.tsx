@@ -612,7 +612,14 @@ function NotebookDirectory({
                 {matches
                   .slice(0, limit)
                   .map(
-                    ({ project, file, name, editor, environment, modified }) => (
+                    ({
+                      project,
+                      file,
+                      name,
+                      editor,
+                      environment,
+                      modified,
+                    }) => (
                       <tr key={project.id + ":" + file}>
                         <td>
                           <strong className="mono">{name}</strong>

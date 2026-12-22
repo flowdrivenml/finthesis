@@ -187,7 +187,11 @@ export function PythonPreview({
           </button>
         </div>
       </div>
-      <div className="py-preview-body" role="region" aria-label="Python code preview">
+      <div
+        className="py-preview-body"
+        role="region"
+        aria-label="Python code preview"
+      >
         <table className="py-code-table">
           <tbody>
             {lines.map((tokens, idx) => (

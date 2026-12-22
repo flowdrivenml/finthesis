@@ -139,7 +139,8 @@ function validateClient(
     doc.max_age_seconds < 1 ||
     doc.max_age_seconds > 604800
   ) {
-    errs.max_age_seconds = "Enter a whole number between 1 and 604,800 seconds.";
+    errs.max_age_seconds =
+      "Enter a whole number between 1 and 604,800 seconds.";
   }
   if (
     !Number.isInteger(doc.max_window_skew_seconds) ||
@@ -158,7 +159,8 @@ function validateClient(
     const conv = doc.conversion;
     if (conv) {
       if (!conv.source_exchanges.length) {
-        errs.source_exchanges = "Select at least one conversion source exchange.";
+        errs.source_exchanges =
+          "Select at least one conversion source exchange.";
       }
       if (conv.equivalent_currencies.includes(cc)) {
         errs.equivalent_currencies = `Do not repeat the comparison currency (${cc}).`;
@@ -166,7 +168,11 @@ function validateClient(
       for (const [code, rate] of Object.entries(conv.manual_rates)) {
         if (!/^[A-Z0-9]{1,32}$/.test(code)) {
           errs[`manual_${code}`] = "Use uppercase currency code.";
-        } else if (!rate.rate.trim() || Number(rate.rate) <= 0 || Number.isNaN(Number(rate.rate))) {
+        } else if (
+          !rate.rate.trim() ||
+          Number(rate.rate) <= 0 ||
+          Number.isNaN(Number(rate.rate))
+        ) {
           errs[`manual_${code}`] = "Rate must be a positive number.";
         } else if (!rate.as_of.trim()) {
           errs[`manual_${code}`] = "Provide an ISO timestamp with timezone.";
@@ -245,11 +251,14 @@ function VisualEditor({
 
   const renderAndReview = useMutation({
     mutationFn: async () => {
-      const rendered = await post<{ text: string }>("/inventory/policy/render", {
-        name: isNew ? null : initialName,
-        version: isNew ? "" : initialVersion,
-        document: doc,
-      });
+      const rendered = await post<{ text: string }>(
+        "/inventory/policy/render",
+        {
+          name: isNew ? null : initialName,
+          version: isNew ? "" : initialVersion,
+          document: doc,
+        },
+      );
       return rendered.text;
     },
     onSuccess: (text) => {
@@ -270,7 +279,9 @@ function VisualEditor({
         step={step}
         back={close}
         done={(result) =>
-          result.operation ? navigate("/markets?tab=rankings") : onSaved(name.trim())
+          result.operation
+            ? navigate("/markets?tab=rankings")
+            : onSaved(name.trim())
         }
       />
     );
@@ -304,7 +315,9 @@ function VisualEditor({
                 setDoc(reset);
                 setInstrumentsText(reset.instruments.join("\n"));
                 setPrefsText(reset.manual_preferences.join("\n"));
-                setBridgeText((reset.conversion?.bridge_assets ?? []).join(", "));
+                setBridgeText(
+                  (reset.conversion?.bridge_assets ?? []).join(", "),
+                );
                 setEquivText(
                   (reset.conversion?.equivalent_currencies ?? []).join(", "),
                 );
@@ -321,8 +334,7 @@ function VisualEditor({
           <div className="market-warning-bar" role="status">
             <AlertTriangle size={15} />
             <span>
-              Preserving unsupported fields on save:{" "}
-              {unknownFields.join(", ")}.
+              Preserving unsupported fields on save: {unknownFields.join(", ")}.
             </span>
           </div>
         )}
@@ -372,7 +384,9 @@ function VisualEditor({
                   }
                 }}
               >
-                <option value="turnover_24h">24-hour turnover (monetary)</option>
+                <option value="turnover_24h">
+                  24-hour turnover (monetary)
+                </option>
                 <option value="volume">
                   24-hour volume (grouped by base asset)
                 </option>
@@ -550,9 +564,7 @@ function VisualEditor({
                 <input
                   type="checkbox"
                   checked={conv.automatic}
-                  onChange={(e) =>
-                    updateConv({ automatic: e.target.checked })
-                  }
+                  onChange={(e) => updateConv({ automatic: e.target.checked })}
                 />
                 Automatic conversion using stored spot prices
               </label>
@@ -857,7 +869,11 @@ function VisualEditor({
               }
               onClick={() =>
                 review(
-                  { action: "build", name: initialName, version: initialVersion },
+                  {
+                    action: "build",
+                    name: initialName,
+                    version: initialVersion,
+                  },
                   "Recalculate ranking",
                 )
               }
@@ -872,7 +888,11 @@ function VisualEditor({
               title="Contact providers to update observations, then publish this preset"
               onClick={() =>
                 review(
-                  { action: "update", name: initialName, version: initialVersion },
+                  {
+                    action: "update",
+                    name: initialName,
+                    version: initialVersion,
+                  },
                   "Refresh market data & publish",
                 )
               }
@@ -947,7 +967,9 @@ export function RankingSettings({
                 setMessage("");
               }}
             >
-              {draftCopy && <option value="__copy__">New copy (unsaved)</option>}
+              {draftCopy && (
+                <option value="__copy__">New copy (unsaved)</option>
+              )}
               <option value="">New ranking rule</option>
               {names.map((n) => (
                 <option key={n} value={n}>
@@ -967,10 +989,7 @@ export function RankingSettings({
             <FilePlus2 size={14} /> New rule
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => navigate("/markets?tab=rankings")}
-        >
+        <button type="button" onClick={() => navigate("/markets?tab=rankings")}>
           View rankings
         </button>
       </div>

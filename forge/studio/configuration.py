@@ -186,7 +186,16 @@ def describe(draft: ConfigurationDraft, field: dict[str, Any], version: str) -> 
         constraint={
             key: value
             for key, value in field.get("constraint", {}).items()
-            if key in {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "pattern"}
+            if key
+            in {
+                "minimum",
+                "maximum",
+                "exclusiveMinimum",
+                "exclusiveMaximum",
+                "minLength",
+                "maxLength",
+                "pattern",
+            }
         }
         if isinstance(field.get("constraint"), dict)
         else {},
