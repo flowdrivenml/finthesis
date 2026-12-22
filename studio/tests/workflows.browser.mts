@@ -52,7 +52,35 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
     ) {
       await route.fulfill({ json: { text: TEMPLATE, version: "v1" } });
     } else if (reqUrl.pathname === "/api/v1/workflows/form") {
-      const body = route.request().postDataJSON() as { text: string };
+      const body = route.request().postDataJSON() as {
+        text: string;
+        remove?: number[];
+      };
+      if (body.text === "removed") {
+        await route.fulfill({
+          json: { text: "removed", fields: [], requests: [], archives: [], files: [], conversion: false, sourcePublication: null, registeredGroups: [], pinned: false, derivedSource: null, approved: [], appended: null, skipped: [] },
+        });
+        return;
+      }
+      if (body.remove) {
+        const fields = [
+          { key: "requests.1.exchange", value: "bybit" },
+          { key: "requests.1.scope.identifier", value: "BTCUSDT" },
+          { key: "requests.1.market_category", value: "linear" },
+          { key: "requests.1.instrument_type", value: "perpetual" },
+          { key: "requests.1.data_type", value: "trades" },
+          { key: "requests.1.start", value: "2026-09-01T00:00:00Z" },
+          { key: "requests.1.end", value: "2026-09-02T00:00:00Z" },
+          { key: "interval.start", value: "2026-09-01T00:00:00Z" },
+        ].filter(
+          (f) =>
+            !body.remove!.some((n) => f.key.startsWith(`requests.${n}.`)),
+        );
+        await route.fulfill({
+          json: { text: "removed", fields, requests: [], archives: [], files: [], conversion: false, sourcePublication: null, registeredGroups: [], pinned: false, derivedSource: null, approved: [], appended: null, skipped: [] },
+        });
+        return;
+      }
       await route.fulfill({
         json: {
           text: body.text,
@@ -163,7 +191,7 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
     }
   });
   await page.goto(url + "/workflows?family=acquisition&recipe=saved_recipe");
-  await page.getByLabel("Recipe TOML").waitFor();
+  await page.getByText("Instruments · 1").waitFor();
   return { page, calls };
 }
 
@@ -171,8 +199,7 @@ async function runAction(
   page: Awaited<ReturnType<typeof setup>>["page"],
   action: string,
 ) {
-  await page.getByRole("button", { name: action, exact: true }).first().click();
-  await page.getByRole("button", { name: action, exact: true }).last().click();
+  await page.getByRole("button", { name: action, exact: true }).click();
 }
 
 test("one-click validation runs review and confirm without leaving the page", async (t) => {
@@ -184,19 +211,13 @@ test("one-click validation runs review and confirm without leaving the page", as
     page.url(),
     /\/workflows\?family=acquisition&recipe=saved_recipe/,
   );
-  assert.ok(await page.getByLabel("Recipe TOML").count());
+  assert.equal(await page.getByLabel("Recipe TOML").count(), 0);
   await page.screenshot({ path: "/tmp/workflow-validation-complete.png" });
 });
 
 test("double-clicking the action submits only once", async (t) => {
   const { page, calls } = await setup(t);
-  await page
-    .getByRole("button", { name: "Validate", exact: true })
-    .first()
-    .click();
-  const button = page
-    .getByRole("button", { name: "Validate", exact: true })
-    .last();
+  const button = page.getByRole("button", { name: "Validate", exact: true });
   await button.click();
   await button.click({ force: true }).catch(() => {});
   await page.getByText("Completed", { exact: true }).waitFor();
@@ -333,12 +354,23 @@ test("refresh restores the active operation monitor without resubmitting", async
 
 test("requests render as a structured table without raw field names", async (t) => {
   const { page } = await setup(t);
-  await page.getByLabel("Recipe TOML").waitFor();
-  await page.getByLabel("Request 1 Start").waitFor();
+  await page.getByText("Instruments · 1").waitFor();
+  await page.getByLabel("Request 1 start").waitFor();
   assert.equal(await page.getByText("requests.1.exchange").count(), 0);
-  assert.equal(await page.getByText("Ready").count(), 1);
-  await page
-    .getByRole("combobox", { name: "Request 1 data type" })
-    .selectOption("order_book_l2");
-  await page.waitForTimeout(100);
+  assert.equal(await page.getByLabel("Trades for BTCUSDT").count(), 1);
+  assert.equal(await page.getByLabel("Depth for BTCUSDT").count(), 1);
+  assert.equal(
+    await page.getByRole("button", { name: "Remove BTCUSDT" }).count(),
+    1,
+  );
+  await page.getByRole("button", { name: "Add instruments" }).waitFor();
+});
+
+test("removing the only instrument empties the table and undo restores it", async (t) => {
+  const { page } = await setup(t);
+  await page.getByText("Instruments · 1").waitFor();
+  await page.getByRole("button", { name: "Remove BTCUSDT" }).click();
+  await page.getByText("No instruments selected.").waitFor();
+  await page.getByRole("button", { name: "Undo removal" }).click();
+  await page.getByText("Instruments · 1").waitFor();
 });
