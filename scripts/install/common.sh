@@ -183,7 +183,7 @@ verify_forge() {
     "$install_env/bin/finthesis" --version >/dev/null || return 1
     if [[ $mode != minimal ]]; then
         "$install_env/bin/jupyter" lab --version || return 1
-        "$install_python" -I -c 'import fastapi, uvicorn, ipykernel, polars, pyarrow, optuna, pylsp, jupyter_lsp, jupyterlab_code_formatter, marimo, numpy, scipy, matplotlib, altair, plotly, duckdb' || return 1
+        "$install_python" -I -c 'import fastapi, uvicorn, ipykernel, polars, pyarrow, optuna, mlflow, optuna_integration, optuna_dashboard, pylsp, jupyter_lsp, jupyterlab_code_formatter, marimo, numpy, scipy, matplotlib, altair, plotly, duckdb' || return 1
         "$install_env/bin/ruff" --version || return 1
     fi
     if [[ $mode == dev ]]; then

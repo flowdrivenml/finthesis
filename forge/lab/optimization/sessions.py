@@ -39,12 +39,42 @@ class Session:
             raise ValueError("Expected an unresolved trial number.")
         self.study.tell(number, state=TrialState.FAIL)
 
+    def summary(self) -> dict[str, Any]:
+        """Return concise trial counts and best/Pareto outcome(s) for display."""
+        trials = self.study.trials
+        counts = {
+            "completed": sum(t.state == TrialState.COMPLETE for t in trials),
+            "failed": sum(t.state == TrialState.FAIL for t in trials),
+            "pruned": sum(t.state == TrialState.PRUNED for t in trials),
+            "running": sum(t.state == TrialState.RUNNING for t in trials),
+        }
+        result: dict[str, Any] = {
+            "study_id": str(self.definition.study_id),
+            "objectives": [o.name for o in self.definition.objectives],
+            **counts,
+        }
+        if counts["completed"] > 0:
+            if len(self.definition.objectives) == 1:
+                best = self.study.best_trial
+                result["best_value"] = best.value
+                result["best_params"] = dict(best.params)
+                result["best_trial"] = best.number
+            else:
+                result["pareto_trials"] = [
+                    {"number": t.number, "values": list(t.values), "params": dict(t.params)}
+                    for t in self.study.best_trials
+                ]
+        return result
+
     def optimize(
         self,
         objective: Callable[[optuna.Trial], float | Sequence[float]],
         *,
         n_trials: int,
         tracking_uri: str | None = None,
+        artifact_root: str | None = None,
+        experiment_name: str | None = None,
+        track: bool = True,
     ) -> None:
         trials = self.study.trials
         if any(t.state == TrialState.RUNNING for t in trials):
@@ -57,26 +87,59 @@ class Session:
             or len(trials) + max(0, n_trials - waiting) > self.definition.trial_ceiling
         ):
             raise ValueError("Requested trials outside the remaining budget.")
-        callbacks: list[Callable[[optuna.Study, optuna.trial.FrozenTrial], None]] = []
-        if tracking_uri is not None:
-            try:
-                from optuna_integration.mlflow import MLflowCallback
-            except ImportError as exc:
-                raise ImportError(
-                    "Install optional tracking support (uv sync --extra tracking) to log trials to MLflow."
-                ) from exc
-            metric_names = [o.name for o in self.definition.objectives]
-            metric_name: str | list[str] = (
-                metric_names[0] if len(metric_names) == 1 else metric_names
+        uri = (tracking_uri if tracking_uri is not None else os.environ.get("MLFLOW_TRACKING_URI")) if track else None
+        if not uri:
+            self.study.optimize(objective, n_trials=n_trials, n_jobs=1)
+            return
+
+        import mlflow
+        from mlflow.tracking import MlflowClient
+
+        art_root = artifact_root if artifact_root is not None else os.environ.get("MLFLOW_ARTIFACT_ROOT")
+        exp_name = experiment_name or self.study.study_name
+        mlflow.set_tracking_uri(uri)
+        client = MlflowClient(tracking_uri=uri)
+        existing = client.get_experiment_by_name(exp_name)
+        if existing is None:
+            exp_id = client.create_experiment(
+                exp_name, artifact_location=art_root if art_root else None
             )
-            callbacks.append(
-                MLflowCallback(
-                    tracking_uri=tracking_uri,
-                    metric_name=metric_name,
-                    create_experiment=True,
-                )
-            )
-        self.study.optimize(objective, n_trials=n_trials, n_jobs=1, callbacks=callbacks)
+        else:
+            exp_id = existing.experiment_id
+        metric_names = [o.name for o in self.definition.objectives]
+        base_tags = {
+            "finthesis.project_id": str(self.definition.project_id),
+            "finthesis.study_id": str(self.definition.study_id),
+            "finthesis.definition_digest": self.definition.digest,
+        }
+
+        def tracked_objective(trial: optuna.Trial) -> float | Sequence[float]:
+            tags = {**base_tags, "finthesis.trial_number": str(trial.number)}
+            with mlflow.start_run(
+                experiment_id=exp_id,
+                run_name=f"trial-{trial.number}",
+                tags=tags,
+            ) as run:
+                try:
+                    value = objective(trial)
+                except optuna.TrialPruned:
+                    mlflow.log_params(trial.params)
+                    client.set_tag(run.info.run_id, "finthesis.trial_state", "PRUNED")
+                    client.set_terminated(run.info.run_id, status="KILLED")
+                    raise
+                except Exception:
+                    mlflow.log_params(trial.params)
+                    client.set_tag(run.info.run_id, "finthesis.trial_state", "FAIL")
+                    client.set_terminated(run.info.run_id, status="FAILED")
+                    raise
+                mlflow.log_params(trial.params)
+                values = (value,) if isinstance(value, (int, float)) else tuple(value)
+                for mname, mval in zip(metric_names, values, strict=False):
+                    mlflow.log_metric(mname, float(mval))
+                client.set_tag(run.info.run_id, "finthesis.trial_state", "COMPLETE")
+                return value
+
+        self.study.optimize(tracked_objective, n_trials=n_trials, n_jobs=1)
 
     def selection(
         self, number: int, *, method: str, constraints: dict[str, bool] | None = None

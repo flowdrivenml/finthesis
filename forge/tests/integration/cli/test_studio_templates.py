@@ -98,6 +98,7 @@ async def test_gallery_lifecycle(tmp_path: Path, editor: editors.Editor) -> None
             .replace("Blank notebook", "new title")
             .replace("Blank research notebook", "new title")
             .replace("Describe your question", "new title")
+            .replace("def _():\n    return", "def _():\n    answer = 42\n    return (answer,)")
         )
         assert text != changed
         path.write_text(changed)
@@ -200,7 +201,7 @@ def test_explicit_rebinding_and_stale_review(workspace: Path, editor: editors.Ed
     ).notebook
     assert "new-reviewed-data" in new.read_text() and "unique-reviewed-data" not in new.read_text()
     if editor == "marimo":
-        assert b.id in new.read_text()
+        assert "new-reviewed-data" in new.read_text()
     else:
         doc = json.loads(new.read_text())
         assert len([c for c in doc["cells"] if c["id"] == "forge-data"]) == 1

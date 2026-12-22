@@ -554,46 +554,120 @@ def _(mo, research_project, seconds):
 """
 
 
-_OPTIMIZE = '''
-@app.cell
-def _(research_project):
-    import os
-    import optuna
-    from optuna_integration.mlflow import MLflowCallback
+_BLANK = '''import marimo
 
-    tracking_uri = os.environ.get("MLFLOW_TRACKING_URI") or (
-        "sqlite:///" + str(research_project.directory / "mlflow.db")
-    )
-    study_storage = os.environ.get("FINTHESIS_OPTUNA_STORAGE") or (
-        "sqlite:///" + str(research_project.directory / "optuna.db")
-    )
-    callback = MLflowCallback(
-        tracking_uri=tracking_uri,
-        metric_name="score",
-        create_experiment=True,
-    )
-    return callback, optuna, study_storage, tracking_uri
+__generated_with = "0.26.1"
+app = marimo.App(width="medium")
 
 
 @app.cell
-def _(callback, optuna, study_storage):
+def _():
+    return
+
+
+if __name__ == "__main__":
+    app.run()
+'''
+
+_EXPLORE_HEADER = '''import marimo
+
+__generated_with = "0.26.1"
+app = marimo.App(width="medium")
+
+
+@app.cell
+def _():
+    import marimo as mo
+    import polars as pl
+    return mo, pl
+
+
+$inputs
+
+@app.cell
+def _(research_inputs):
+    # Inspect the selected stream schema and bounded sample lazily.
+    selected = research_inputs[0] if research_inputs else None
+    schema = selected.membership if selected is not None else {}
+    schema
+    return schema, selected
+
+
+@app.cell
+def _(pl, selected):
+    sample = (
+        pl.DataFrame(selected.head(25))
+        if selected is not None
+        else pl.DataFrame()
+    )
+    sample
+    return (sample,)
+
+
+@app.cell
+def _():
+    # Continue your analysis here.
+    return
+
+
+if __name__ == "__main__":
+    app.run()
+'''
+
+_OPTIMIZE = '''import marimo
+
+__generated_with = "0.26.1"
+app = marimo.App(width="medium")
+
+
+@app.cell
+def _():
+    import marimo as mo
+    return (mo,)
+
+
+$inputs
+
+@app.cell
+def _(mo):
+    run_btn = mo.ui.run_button(label="Run optimization")
+    n_trials = mo.ui.number(start=1, stop=500, value=20, label="Trials")
+    mo.hstack([n_trials, run_btn], align="center")
+    return n_trials, run_btn
+
+
+@app.cell
+def _():
+    # Define your objective using the selected dataset and trial parameters.
+    # Return a float score (or raise NotImplementedError until implemented).
     def objective(trial):
-        lookback = trial.suggest_int("lookback", 5, 60)
-        threshold = trial.suggest_float("threshold", 0.001, 0.05, log=True)
-        # Replace with your dataset evaluation returning a float score.
-        return -abs(lookback - 20) * 0.01 - abs(threshold - 0.01)
+        raise NotImplementedError("Define your evaluation metric inside objective(trial).")
+    return (objective,)
 
 
-    study = optuna.create_study(
-        study_name="example-study",
-        storage=study_storage,
-        direction="maximize",
-        load_if_exists=True,
+@app.cell
+def _(mo, n_trials, objective, research_project, run_btn):
+    mo.stop(
+        not run_btn.value,
+        mo.md("Configure your objective above, then click **Run optimization**."),
     )
-    # Uncomment to run optimization and log trials to MLflow:
-    # study.optimize(objective, n_trials=20, callbacks=[callback])
-    study
-    return objective, study
+    # Create or resume a managed Optuna study using forge.lab.optimization:
+    #   from forge.lab.optimization import StudyDefinition
+    #   from forge.lab.optimization.sessions import open_study
+    #
+    # When opened through Studio, MLFLOW_TRACKING_URI and MLFLOW_ARTIFACT_ROOT
+    # are configured automatically; session.optimize(...) logs trials to MLflow.
+    summary = {
+        "project": research_project.project.name,
+        "requested_trials": int(n_trials.value),
+        "status": "Define a StudyDefinition and open_study(...) to execute.",
+    }
+    summary
+    return (summary,)
+
+
+if __name__ == "__main__":
+    app.run()
 '''
 
 _FOOTER = '''
@@ -614,6 +688,36 @@ if __name__ == "__main__":
 
 def inventory() -> Iterator[tuple[Descriptor, bytes]]:
     for name, (title, objective) in _OBJECTIVES.items():
+        if name == "blank":
+            descriptor = Descriptor(
+                schema_version=1,
+                template=Identity(
+                    name=name, version="1.0.0", category="research/notebooks", description=objective
+                ),
+                dependencies=Dependencies(python=["marimo"]),
+            )
+            yield descriptor, "\0".join((_BLANK, BOUND, UNBOUND)).encode()
+            continue
+        if name == "exploration":
+            descriptor = Descriptor(
+                schema_version=1,
+                template=Identity(
+                    name=name, version="1.0.0", category="research/notebooks", description=objective
+                ),
+                dependencies=Dependencies(python=["marimo", "polars"]),
+            )
+            yield descriptor, "\0".join((_EXPLORE_HEADER, BOUND, UNBOUND)).encode()
+            continue
+        if name == "optimize":
+            descriptor = Descriptor(
+                schema_version=1,
+                template=Identity(
+                    name=name, version="1.0.0", category="research/notebooks", description=objective
+                ),
+                dependencies=Dependencies(python=["marimo", "optuna", "mlflow"]),
+            )
+            yield descriptor, "\0".join((_OPTIMIZE, BOUND, UNBOUND)).encode()
+            continue
         descriptor = Descriptor(
             schema_version=1,
             template=Identity(
@@ -626,11 +730,6 @@ def inventory() -> Iterator[tuple[Descriptor, bytes]]:
             cells += _PIPELINE
         elif name == "studies":
             cells += _STUDIES
-        elif name == "optimize":
-            descriptor.dependencies = Dependencies(
-                python=["marimo", "optuna", "optuna-integration", "mlflow"]
-            )
-            cells += _OPTIMIZE
         elif name != "blank":
             cells += Template(_PREVIEW).substitute(
                 kind=name if name in {"trades", "depth"} else "All"
@@ -686,4 +785,4 @@ def render(
         project=project, template=reference, fingerprint=fingerprint, parameters=parameters
     )
     metadata = pformat(provenance, width=84, sort_dicts=False).replace("\n", "\n    ")
-    return Template(cells).substitute(provenance=metadata, inputs=setup)
+    return Template(cells).safe_substitute(provenance=metadata, inputs=setup)

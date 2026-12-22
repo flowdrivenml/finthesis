@@ -33,6 +33,21 @@ from forge.shared.templates import Descriptor, Identity
 
 _CATEGORY = "research/notebooks"
 _LIMIT = 8 * 1024 * 1024
+_BUILTIN_BLANK: dict[str, object] = {
+    "nbformat": 4,
+    "nbformat_minor": 5,
+    "metadata": {"kernelspec": RESEARCH_KERNEL},
+    "cells": [
+        {
+            "cell_type": "code",
+            "id": "analysis",
+            "metadata": {},
+            "source": "",
+            "outputs": [],
+            "execution_count": None,
+        },
+    ],
+}
 _BUILTIN: dict[str, object] = {
     "nbformat": 4,
     "nbformat_minor": 5,
@@ -49,6 +64,27 @@ _BUILTIN: dict[str, object] = {
             "id": "analysis",
             "metadata": {},
             "source": "",
+            "outputs": [],
+            "execution_count": None,
+        },
+    ],
+}
+_BUILTIN_OPTIMIZE: dict[str, object] = {
+    "nbformat": 4,
+    "nbformat_minor": 5,
+    "metadata": {"kernelspec": RESEARCH_KERNEL},
+    "cells": [
+        {
+            "cell_type": "markdown",
+            "id": "intro",
+            "metadata": {},
+            "source": "# Optimize and track\n\nDefine your objective below and run explicitly using a managed study (`forge.lab.optimization.sessions.open_study`). When opened from Studio, MLflow tracking is configured automatically.",
+        },
+        {
+            "cell_type": "code",
+            "id": "objective",
+            "metadata": {},
+            "source": "def objective(trial):\n    raise NotImplementedError('Define your evaluation metric inside objective(trial).')\n",
             "outputs": [],
             "execution_count": None,
         },
@@ -123,14 +159,18 @@ def inventory(
             for descriptor, body in reactive.inventory()
         ]
     else:
-        source = _encode(_BUILTIN).encode()
         result = [
             Notebook(
                 scope="builtin",
-                descriptor=plain_descriptor("exploration"),
-                source=source,
-                fingerprint=_digest(source),
+                descriptor=plain_descriptor(name),
+                source=(raw := _encode(doc).encode()),
+                fingerprint=_digest(raw),
                 location="builtin",
+            )
+            for name, doc in (
+                ("exploration", _BUILTIN),
+                ("blank", _BUILTIN_BLANK),
+                ("optimize", _BUILTIN_OPTIMIZE),
             )
         ]
     extension = ".py" if editor == "marimo" else ".ipynb"

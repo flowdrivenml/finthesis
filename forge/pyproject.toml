@@ -33,7 +33,7 @@ tracking = ["finthesis[tracking]"]
 
 
 [project.optional-dependencies]
-studio = ["finthesis[lab]", "fastapi>=0.120,<1", "uvicorn>=0.34,<1"]
+studio = ["finthesis[lab]", "finthesis[tracking]", "fastapi>=0.120,<1", "uvicorn>=0.34,<1"]
 tracking = [
     "mlflow>=3,<4",
     "optuna-integration[mlflow]>=4.9,<5",

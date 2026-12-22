@@ -1,4 +1,4 @@
-"""On-demand loopback MLflow and Optuna Dashboard servers for local experiments."""
+"""Unified MLflow tracking storage and supervised loopback dashboard services."""
 
 from __future__ import annotations
 
@@ -7,18 +7,24 @@ import importlib.metadata
 import importlib.util
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
-from contextlib import suppress
+from contextlib import closing, suppress
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
+from uuid import UUID
 
 import httpx
 from pydantic import BaseModel, ConfigDict
 
+from forge.lab import Research, projects
+from forge.lab.optimization import baselines
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
@@ -33,14 +39,15 @@ class StoragePaths(BaseModel):
     mlflow_db: str
     mlflow_uri: str
     artifact_root: str
-    optuna_db: str
-    optuna_uri: str
+    artifact_dir: str
 
 
 class PackageInfo(BaseModel):
     name: str
+    kind: Literal["service", "library"]
     installed: bool
     version: str | None = None
+    location: str | None = None
 
 
 class ServiceStatus(BaseModel):
@@ -48,14 +55,40 @@ class ServiceStatus(BaseModel):
     url: str | None = None
     pid: int | None = None
     message: str = ""
+    owner: Literal["studio", "none"] = "none"
+    is_snapshot: bool = False
+    snapshot_at: str | None = None
+    study_id: str | None = None
+    study_name: str | None = None
+    project_name: str | None = None
+
+
+class ManagedStudyInfo(BaseModel):
+    study_id: str
+    name: str
+    project_id: str
+    project_name: str
+    trials: int
+    directions: list[str]
+    last_activity: str | None = None
+    has_storage: bool
+
+
+class DiagnosticsEntry(BaseModel):
+    name: str
+    kind: Literal["service", "library"]
+    installed: bool
+    version: str | None = None
+    location: str | None = None
+    status: ServiceStatus | None = None
     storage: str | None = None
+    artifact_dir: str | None = None
 
 
-class OptunaDatabase(BaseModel):
-    label: str
-    path: str
-    uri: str
-    exists: bool
+class ResearchDiagnostics(BaseModel):
+    environment: Literal["testing", "production"]
+    paths: StoragePaths
+    entries: list[DiagnosticsEntry]
 
 
 class TrackingStatus(BaseModel):
@@ -64,39 +97,38 @@ class TrackingStatus(BaseModel):
     packages: list[PackageInfo]
     mlflow: ServiceStatus
     optuna_dashboard: ServiceStatus
-    optuna_databases: list[OptunaDatabase]
-    install_hint: str
+    studies: list[ManagedStudyInfo]
 
 
-class OptunaStartRequest(BaseModel):
+class OptunaOpenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    db_path: str | None = None
+    project_id: str | None = None
+    study_id: str | None = None
 
 
 def tracking_root(context: ApplicationContext) -> Path:
+    """Authoritative environment-isolated root directory for MLflow tracking."""
     env = "testing" if context.testing else "production"
-    return context.paths.root / "data" / "tracking" / env
+    return (context.paths.root / "data" / "tracking" / env).resolve()
 
 
 def storage_paths(context: ApplicationContext) -> StoragePaths:
     root = tracking_root(context)
     mlflow_db = root / "mlflow.db"
     artifacts = root / "artifacts"
-    optuna_db = root / "optuna.db"
     return StoragePaths(
         root=str(root),
         mlflow_db=str(mlflow_db),
         mlflow_uri=f"sqlite:///{mlflow_db}",
         artifact_root=artifacts.as_uri(),
-        optuna_db=str(optuna_db),
-        optuna_uri=f"sqlite:///{optuna_db}",
+        artifact_dir=str(artifacts),
     )
 
 
 def ensure_storage_dirs(context: ApplicationContext) -> StoragePaths:
     paths = storage_paths(context)
     root = Path(paths.root)
-    artifacts = root / "artifacts"
+    artifacts = Path(paths.artifact_dir)
     root.mkdir(parents=True, exist_ok=True)
     artifacts.mkdir(parents=True, exist_ok=True)
     with suppress(OSError):
@@ -106,24 +138,36 @@ def ensure_storage_dirs(context: ApplicationContext) -> StoragePaths:
 
 
 def notebook_env(context: ApplicationContext) -> dict[str, str]:
-    """Return environment variables binding managed notebooks to the local tracking store."""
-    paths = storage_paths(context)
+    """Bind managed notebooks to the single authoritative MLflow tracking store."""
+    paths = ensure_storage_dirs(context)
     return {
         "MLFLOW_TRACKING_URI": paths.mlflow_uri,
         "MLFLOW_ARTIFACT_ROOT": paths.artifact_root,
-        "FINTHESIS_OPTUNA_STORAGE": paths.optuna_uri,
+        "FINTHESIS_TRACKING_DIR": paths.root,
     }
 
 
-def _package_info(dist_name: str, import_name: str) -> PackageInfo:
+def _package_info(
+    dist_name: str, import_name: str, kind: Literal["service", "library"]
+) -> PackageInfo:
     installed = False
+    location: str | None = None
     with suppress(ModuleNotFoundError, ValueError):
-        installed = importlib.util.find_spec(import_name) is not None
+        spec = importlib.util.find_spec(import_name)
+        if spec is not None:
+            installed = True
+            location = spec.origin
     version: str | None = None
     if installed:
         with suppress(importlib.metadata.PackageNotFoundError):
             version = importlib.metadata.version(dist_name)
-    return PackageInfo(name=dist_name, installed=installed, version=version)
+    return PackageInfo(
+        name=dist_name,
+        kind=kind,
+        installed=installed,
+        version=version,
+        location=location,
+    )
 
 
 def _free_port() -> int:
@@ -140,53 +184,86 @@ def _executable(name: str) -> str:
     if found:
         return found
     raise FinThesisError(
-        f"{name} is not installed. Install optional tracking support with: uv sync --extra tracking"
+        f"{name} is unavailable in the Studio runtime. Rerun ./install.sh to repair it."
     )
 
 
-def _discover_optuna_dbs(context: ApplicationContext) -> list[OptunaDatabase]:
-    paths = storage_paths(context)
-    default_db = Path(paths.optuna_db)
-    results: list[OptunaDatabase] = [
-        OptunaDatabase(
-            label="Workspace Optuna store",
-            path=str(default_db),
-            uri=f"sqlite:///{default_db}",
-            exists=default_db.is_file(),
-        )
-    ]
-    research_dir = context.paths.root / "research"
-    if research_dir.is_dir():
-        for candidate in sorted(research_dir.rglob("*.db")):
-            if candidate.is_symlink() or not candidate.is_file():
-                continue
-            if candidate.name in {"optuna.db", "trials.db"}:
-                rel = candidate.relative_to(context.paths.root)
-                results.append(
-                    OptunaDatabase(
-                        label=str(rel),
-                        path=str(candidate),
-                        uri=f"sqlite:///{candidate}",
-                        exists=True,
-                    )
-                )
+def _study_db_path(project: Research, study_id: str) -> Path:
+    return project.experiments / "studies" / study_id / "optuna" / "trials.db"
+
+
+def _read_study_summary(db_path: Path) -> tuple[int, str | None]:
+    """Read trial count and latest timestamp from a managed Optuna DB without writing."""
+    if not db_path.is_file():
+        return 0, None
+    try:
+        uri = f"file:{db_path}?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True, timeout=2.0)) as conn:
+            row = conn.execute(
+                "SELECT COUNT(*), MAX(COALESCE(datetime_complete, datetime_start)) FROM trials"
+            ).fetchone()
+            if row:
+                return int(row[0] or 0), str(row[1]) if row[1] else None
+    except sqlite3.Error:
+        return 0, None
+    return 0, None
+
+
+def list_managed_studies(
+    context: ApplicationContext, *, project_id: str | None = None
+) -> list[ManagedStudyInfo]:
+    """Discover managed Optuna studies through the official project & baseline indexes."""
+    results: list[ManagedStudyInfo] = []
+    inventory = projects.discover(context.paths)
+    for item in inventory.projects:
+        if project_id and item.id != project_id:
+            continue
+        with suppress(OSError, ValueError, FinThesisError):
+            research = Research.open(item.id, root=context.paths.root, data_root=context.paths.data_root)
+            offset = 0
+            while True:
+                page = baselines.discover(research, offset=offset, limit=50)
+                for raw in page.get("studies", []):
+                    sid = str(raw.get("study_id") or "")
+                    if not sid:
+                        continue
+                    with suppress(ValueError):
+                        UUID(sid)
+                        db_path = _study_db_path(research, sid)
+                        trials, last_activity = _read_study_summary(db_path)
+                        raw_dirs = raw.get("objectives") or []
+                        directions = [
+                            str(obj.get("direction", "maximize"))
+                            for obj in raw_dirs
+                            if isinstance(obj, dict)
+                        ]
+                        name = str(raw.get("label") or raw.get("name") or f"Study {sid[:8]}")
+                        results.append(
+                            ManagedStudyInfo(
+                                study_id=sid,
+                                name=name,
+                                project_id=item.id,
+                                project_name=item.name,
+                                trials=trials,
+                                directions=directions or ["maximize"],
+                                last_activity=last_activity,
+                                has_storage=db_path.is_file(),
+                            )
+                        )
+                next_offset = page.get("next_offset")
+                if next_offset is None or next_offset <= offset:
+                    break
+                offset = int(next_offset)
+    results.sort(key=lambda s: s.last_activity or "", reverse=True)
     return results
 
 
-def _validate_optuna_db(context: ApplicationContext, raw_path: str | None) -> Path:
-    paths = ensure_storage_dirs(context)
-    if not raw_path:
-        return Path(paths.optuna_db)
-    candidate = Path(raw_path).expanduser().resolve()
-    allowed_roots = (
-        Path(paths.root).resolve(),
-        (context.paths.root / "research").resolve(),
-    )
-    if candidate.suffix != ".db" or not any(
-        candidate.is_relative_to(base) for base in allowed_roots
-    ):
-        raise FinThesisError("Choose an Optuna SQLite database inside this workspace.")
-    return candidate
+def _backup_sqlite(source: Path, destination: Path) -> None:
+    """Create a consistent read-only snapshot using SQLite's online backup API."""
+    src_uri = f"file:{source}?mode=ro"
+    with closing(sqlite3.connect(src_uri, uri=True, timeout=5.0)) as src_conn:
+        with closing(sqlite3.connect(str(destination), timeout=5.0)) as dst_conn:
+            src_conn.backup(dst_conn)
 
 
 @dataclass
@@ -195,6 +272,11 @@ class _ManagedProcess:
     url: str
     storage: str
     error: str = ""
+    snapshot_dir: Path | None = None
+    snapshot_at: str | None = None
+    study_id: str | None = None
+    study_name: str | None = None
+    project_name: str | None = None
 
     def alive(self) -> bool:
         return self.proc.poll() is None
@@ -207,14 +289,19 @@ class _ManagedProcess:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait(timeout=4)
+        if self.snapshot_dir is not None:
+            shutil.rmtree(self.snapshot_dir, ignore_errors=True)
+            self.snapshot_dir = None
 
 
 class TrackingSupervisor:
-    """Supervises at most one local loopback MLflow server and one Optuna Dashboard."""
+    """Supervises loopback MLflow and snapshot-isolated Optuna Dashboard processes."""
 
     def __init__(self, context: ApplicationContext) -> None:
         self._context = context
         self._lock = threading.Lock()
+        self._mlflow_flight = threading.Lock()
+        self._optuna_flight = threading.Lock()
         self._mlflow: _ManagedProcess | None = None
         self._optuna: _ManagedProcess | None = None
 
@@ -227,40 +314,111 @@ class TrackingSupervisor:
                 url=entry.url,
                 pid=entry.proc.pid,
                 message=f"Running locally at {entry.url}",
-                storage=entry.storage,
+                owner="studio",
+                is_snapshot=entry.snapshot_dir is not None,
+                snapshot_at=entry.snapshot_at,
+                study_id=entry.study_id,
+                study_name=entry.study_name,
+                project_name=entry.project_name,
             )
         code = entry.proc.returncode
         return ServiceStatus(
             state="failed",
             message=entry.error or f"{name} exited unexpectedly (code {code}).",
-            storage=entry.storage,
+            owner="studio",
+            is_snapshot=entry.snapshot_dir is not None,
+            snapshot_at=entry.snapshot_at,
+            study_id=entry.study_id,
+            study_name=entry.study_name,
+            project_name=entry.project_name,
         )
 
-    def status(self) -> TrackingStatus:
+    def _packages(self) -> list[PackageInfo]:
+        return [
+            _package_info("marimo", "marimo", "service"),
+            _package_info("jupyterlab", "jupyterlab", "service"),
+            _package_info("mlflow", "mlflow", "service"),
+            _package_info("optuna", "optuna", "library"),
+            _package_info("optuna-integration", "optuna_integration.mlflow", "library"),
+            _package_info("optuna-dashboard", "optuna_dashboard", "service"),
+        ]
+
+    def status(self, *, include_studies: bool = False) -> TrackingStatus:
         with self._lock:
-            return TrackingStatus(
-                environment="testing" if self._context.testing else "production",
-                paths=storage_paths(self._context),
-                packages=[
-                    _package_info("mlflow", "mlflow"),
-                    _package_info("optuna", "optuna"),
-                    _package_info("optuna-integration", "optuna_integration.mlflow"),
-                    _package_info("optuna-dashboard", "optuna_dashboard"),
-                ],
-                mlflow=self._service_status(self._mlflow, "MLflow"),
-                optuna_dashboard=self._service_status(self._optuna, "Optuna Dashboard"),
-                optuna_databases=_discover_optuna_dbs(self._context),
-                install_hint="uv sync --extra tracking",
-            )
+            mlflow_status = self._service_status(self._mlflow, "MLflow")
+            optuna_status = self._service_status(self._optuna, "Optuna Dashboard")
+        return TrackingStatus(
+            environment="testing" if self._context.testing else "production",
+            paths=storage_paths(self._context),
+            packages=self._packages(),
+            mlflow=mlflow_status,
+            optuna_dashboard=optuna_status,
+            studies=list_managed_studies(self._context) if include_studies else [],
+        )
+
+    def diagnostics(self) -> ResearchDiagnostics:
+        paths = storage_paths(self._context)
+        pkgs = {p.name: p for p in self._packages()}
+        with self._lock:
+            mlflow_status = self._service_status(self._mlflow, "MLflow")
+            optuna_status = self._service_status(self._optuna, "Optuna Dashboard")
+        entries: list[DiagnosticsEntry] = [
+            DiagnosticsEntry(
+                name="marimo",
+                kind="service",
+                installed=pkgs["marimo"].installed,
+                version=pkgs["marimo"].version,
+                location=pkgs["marimo"].location,
+            ),
+            DiagnosticsEntry(
+                name="JupyterLab",
+                kind="service",
+                installed=pkgs["jupyterlab"].installed,
+                version=pkgs["jupyterlab"].version,
+                location=pkgs["jupyterlab"].location,
+            ),
+            DiagnosticsEntry(
+                name="MLflow",
+                kind="service",
+                installed=pkgs["mlflow"].installed,
+                version=pkgs["mlflow"].version,
+                location=pkgs["mlflow"].location,
+                status=mlflow_status,
+                storage=paths.mlflow_uri,
+                artifact_dir=paths.artifact_dir,
+            ),
+            DiagnosticsEntry(
+                name="Optuna",
+                kind="library",
+                installed=pkgs["optuna"].installed,
+                version=pkgs["optuna"].version,
+                location=pkgs["optuna"].location,
+            ),
+            DiagnosticsEntry(
+                name="Optuna Dashboard",
+                kind="service",
+                installed=pkgs["optuna-dashboard"].installed,
+                version=pkgs["optuna-dashboard"].version,
+                location=pkgs["optuna-dashboard"].location,
+                status=optuna_status,
+            ),
+        ]
+        return ResearchDiagnostics(
+            environment="testing" if self._context.testing else "production",
+            paths=paths,
+            entries=entries,
+        )
 
     def start_mlflow(self) -> ServiceStatus:
-        with self._lock:
-            if self._mlflow is not None and self._mlflow.alive():
-                return self._service_status(self._mlflow, "MLflow")
-            if importlib.util.find_spec("mlflow") is None:
-                raise FinThesisError(
-                    "MLflow is not installed. Install optional tracking support with: uv sync --extra tracking"
-                )
+        with self._mlflow_flight:
+            with self._lock:
+                if self._mlflow is not None and self._mlflow.alive():
+                    return self._service_status(self._mlflow, "MLflow")
+            with suppress(ModuleNotFoundError, ValueError):
+                if importlib.util.find_spec("mlflow") is None:
+                    raise FinThesisError(
+                        "MLflow is unavailable in the Studio runtime. Rerun ./install.sh to repair it."
+                    )
             paths = ensure_storage_dirs(self._context)
             port = _free_port()
             url = f"http://127.0.0.1:{port}"
@@ -285,41 +443,72 @@ class TrackingSupervisor:
                 stderr=subprocess.PIPE,
             )
             entry = _ManagedProcess(proc=proc, url=url, storage=paths.mlflow_uri)
-            self._mlflow = entry
-        if not _wait_http(url + "/health", entry, timeout=25.0):
             with self._lock:
-                entry.error = _read_stderr(entry.proc) or "MLflow server failed to start."
-                entry.stop()
+                self._mlflow = entry
+            if not _wait_http(url + "/health", entry, timeout=30.0):
+                with self._lock:
+                    entry.error = _read_stderr(entry.proc) or "MLflow server failed to become ready."
+                    entry.stop()
+                    return self._service_status(entry, "MLflow")
+            with self._lock:
                 return self._service_status(entry, "MLflow")
-        with self._lock:
-            return self._service_status(entry, "MLflow")
 
     def stop_mlflow(self) -> ServiceStatus:
-        with self._lock:
-            if self._mlflow is not None:
-                self._mlflow.stop()
-                self._mlflow = None
-            return self._service_status(None, "MLflow")
+        with self._mlflow_flight:
+            with self._lock:
+                if self._mlflow is not None:
+                    self._mlflow.stop()
+                    self._mlflow = None
+                return self._service_status(None, "MLflow")
 
-    def start_optuna(self, db_path: str | None = None) -> ServiceStatus:
-        with self._lock:
-            target = _validate_optuna_db(self._context, db_path)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            uri = f"sqlite:///{target}"
-            if self._optuna is not None and self._optuna.alive() and self._optuna.storage == uri:
-                return self._service_status(self._optuna, "Optuna Dashboard")
-            if self._optuna is not None:
-                self._optuna.stop()
-                self._optuna = None
-            if importlib.util.find_spec("optuna_dashboard") is None:
+    def start_optuna_study(
+        self, *, project_id: str, study_id: str, force_refresh: bool = False
+    ) -> ServiceStatus:
+        """Open a safe read-only SQLite backup snapshot of a managed study in Optuna Dashboard."""
+        with self._optuna_flight:
+            UUID(study_id)
+            research = Research.open(
+                project_id, root=self._context.paths.root, data_root=self._context.paths.data_root
+            )
+            db_path = _study_db_path(research, study_id)
+            if not db_path.is_file():
+                raise FinThesisError("This study does not have persistent trial storage yet.")
+            studies = [
+                s
+                for s in list_managed_studies(self._context, project_id=project_id)
+                if s.study_id == study_id
+            ]
+            study_name = studies[0].name if studies else f"Study {study_id[:8]}"
+            with self._lock:
+                if (
+                    not force_refresh
+                    and self._optuna is not None
+                    and self._optuna.alive()
+                    and self._optuna.study_id == study_id
+                ):
+                    return self._service_status(self._optuna, "Optuna Dashboard")
+                if self._optuna is not None:
+                    self._optuna.stop()
+                    self._optuna = None
+            with suppress(ModuleNotFoundError, ValueError):
+                if importlib.util.find_spec("optuna_dashboard") is None:
+                    raise FinThesisError(
+                        "Optuna Dashboard is unavailable in the Studio runtime. Rerun ./install.sh to repair it."
+                    )
+            snap_dir = Path(tempfile.mkdtemp(prefix="finthesis-optuna-snap-"))
+            snap_db = snap_dir / "trials-snapshot.db"
+            try:
+                _backup_sqlite(db_path, snap_db)
+            except sqlite3.Error as exc:
+                shutil.rmtree(snap_dir, ignore_errors=True)
                 raise FinThesisError(
-                    "optuna-dashboard is not installed. Install optional tracking support with: uv sync --extra tracking"
-                )
+                    "Could not create a consistent snapshot of the study database."
+                ) from exc
             port = _free_port()
             url = f"http://127.0.0.1:{port}"
             cmd = [
                 _executable("optuna-dashboard"),
-                uri,
+                f"sqlite:///{snap_db}",
                 "--host",
                 "127.0.0.1",
                 "--port",
@@ -331,22 +520,33 @@ class TrackingSupervisor:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE,
             )
-            entry = _ManagedProcess(proc=proc, url=url, storage=uri)
-            self._optuna = entry
-        if not _wait_http(url + "/", entry, timeout=20.0):
+            entry = _ManagedProcess(
+                proc=proc,
+                url=url,
+                storage=str(snap_db),
+                snapshot_dir=snap_dir,
+                snapshot_at=datetime.now(UTC).isoformat(),
+                study_id=study_id,
+                study_name=study_name,
+                project_name=research.project.name,
+            )
             with self._lock:
-                entry.error = _read_stderr(entry.proc) or "Optuna Dashboard failed to start."
-                entry.stop()
+                self._optuna = entry
+            if not _wait_http(url + "/", entry, timeout=25.0):
+                with self._lock:
+                    entry.error = _read_stderr(entry.proc) or "Optuna Dashboard failed to start."
+                    entry.stop()
+                    return self._service_status(entry, "Optuna Dashboard")
+            with self._lock:
                 return self._service_status(entry, "Optuna Dashboard")
-        with self._lock:
-            return self._service_status(entry, "Optuna Dashboard")
 
     def stop_optuna(self) -> ServiceStatus:
-        with self._lock:
-            if self._optuna is not None:
-                self._optuna.stop()
-                self._optuna = None
-            return self._service_status(None, "Optuna Dashboard")
+        with self._optuna_flight:
+            with self._lock:
+                if self._optuna is not None:
+                    self._optuna.stop()
+                    self._optuna = None
+                return self._service_status(None, "Optuna Dashboard")
 
     def shutdown(self) -> None:
         with self._lock:
@@ -376,7 +576,7 @@ def _wait_http(url: str, entry: _ManagedProcess, *, timeout: float) -> bool:
                 response = client.get(url)
                 if response.status_code < 500:
                     return True
-            time.sleep(0.25)
+            time.sleep(0.2)
     return False
 
 
@@ -386,20 +586,46 @@ def router(context: ApplicationContext, supervisor: TrackingSupervisor) -> APIRo
     routes = APIRouter(prefix="/tracking")
 
     @routes.get("/status")
-    async def status() -> TrackingStatus:
-        return supervisor.status()
+    async def status(include_studies: bool = False) -> TrackingStatus:
+        return await asyncio.to_thread(supervisor.status, include_studies=include_studies)
 
+    @routes.get("/diagnostics")
+    async def diagnostics() -> ResearchDiagnostics:
+        return await asyncio.to_thread(supervisor.diagnostics)
+
+    @routes.get("/studies")
+    async def studies(project_id: str | None = None) -> list[ManagedStudyInfo]:
+        return await asyncio.to_thread(list_managed_studies, context, project_id=project_id)
+
+    @routes.post("/mlflow/open")
     @routes.post("/mlflow/start")
-    async def mlflow_start() -> ServiceStatus:
+    async def mlflow_open() -> ServiceStatus:
         return await asyncio.to_thread(supervisor.start_mlflow)
 
     @routes.post("/mlflow/stop")
     async def mlflow_stop() -> ServiceStatus:
         return await asyncio.to_thread(supervisor.stop_mlflow)
 
-    @routes.post("/optuna/start")
-    async def optuna_start(body: OptunaStartRequest) -> ServiceStatus:
-        return await asyncio.to_thread(supervisor.start_optuna, body.db_path)
+    @routes.post("/optuna/open")
+    async def optuna_open(body: OptunaOpenRequest) -> ServiceStatus:
+        if not body.project_id or not body.study_id:
+            raise FinThesisError("Choose a managed study to open in Optuna Dashboard.")
+        return await asyncio.to_thread(
+            supervisor.start_optuna_study,
+            project_id=body.project_id,
+            study_id=body.study_id,
+        )
+
+    @routes.post("/optuna/refresh")
+    async def optuna_refresh(body: OptunaOpenRequest) -> ServiceStatus:
+        if not body.project_id or not body.study_id:
+            raise FinThesisError("Choose a managed study to refresh.")
+        return await asyncio.to_thread(
+            supervisor.start_optuna_study,
+            project_id=body.project_id,
+            study_id=body.study_id,
+            force_refresh=True,
+        )
 
     @routes.post("/optuna/stop")
     async def optuna_stop() -> ServiceStatus:

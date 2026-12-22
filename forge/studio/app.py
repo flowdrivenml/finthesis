@@ -81,6 +81,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        await asyncio.to_thread(tracking.ensure_storage_dirs, context)
         try:
             yield
         finally:
