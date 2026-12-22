@@ -298,37 +298,40 @@ export function Library({
   }
   return (
     <section className="panel pad stack">
-      <div className="row">
-        <button
-          aria-expanded={mode === "python"}
-          onClick={() => toggle("python")}
-        >
-          <CodeXml />
-          View Python
-        </button>
-        <a
-          className="op-link row"
-          href={"data:text/plain;charset=utf-8," + encodeURIComponent(text)}
-          download={saved.name + ".toml"}
-        >
-          <Download />
-          Export TOML
-        </a>
-        <button
-          aria-expanded={mode === "duplicate"}
-          onClick={() => toggle("duplicate")}
-        >
-          <Files />
-          Duplicate
-        </button>
-        <button
-          aria-expanded={mode === "archive"}
-          onClick={() => toggle("archive")}
-        >
-          <Archive />
-          Archive
-        </button>
-      </div>
+      <details className="secondary-actions">
+        <summary>More actions</summary>
+        <div className="row">
+          <button
+            aria-expanded={mode === "python"}
+            onClick={() => toggle("python")}
+          >
+            <CodeXml />
+            View Python
+          </button>
+          <a
+            className="op-link row"
+            href={"data:text/plain;charset=utf-8," + encodeURIComponent(text)}
+            download={saved.name + ".toml"}
+          >
+            <Download />
+            Export recipe
+          </a>
+          <button
+            aria-expanded={mode === "duplicate"}
+            onClick={() => toggle("duplicate")}
+          >
+            <Files />
+            Duplicate
+          </button>
+          <button
+            aria-expanded={mode === "archive"}
+            onClick={() => toggle("archive")}
+          >
+            <Archive />
+            Archive
+          </button>
+        </div>
+      </details>
       {mode === "python" && python.data && (
         <Python
           preview={python.data}
