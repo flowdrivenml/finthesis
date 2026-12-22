@@ -28,6 +28,23 @@ MIGRATED_SCHEMAS: Final = (
     "research",
 )
 
+# Experimental canonical-schema migration revisions that were applied before
+# their data-preservation defect was corrected. Migration 0004 originally
+# rebuilt canonical_datasets with DROP TABLE while canonical_dataset_files and
+# canonical_dataset_inputs referenced it ON DELETE CASCADE, deleting those
+# rows when foreign key enforcement was active. The corrected SQL preserves
+# every dependent row. Registries that recorded the earlier experimental
+# checksum remain compatible, but rows already deleted by the earlier revision
+# cannot be reconstructed by migration and must be re-registered from retained
+# Engine evidence and physical publications.
+SUPERSEDED_MIGRATION_CHECKSUMS: Final[dict[tuple[int, str], frozenset[str]]] = {
+    (4, "0004_recording_identity.sql"): frozenset(
+        {
+            "7e2f45e6ff17e14d2999247cd9dbce39dfe0b8564b7e8eebb0af1997d319a8c8",
+        }
+    ),
+}
+
 
 class MigrationError(FinThesisError):
     """Raised when migration input or database state is unsuitable."""
@@ -117,10 +134,13 @@ def validate_history(
         applied,
         strict=True,
     ):
+        superseded = SUPERSEDED_MIGRATION_CHECKSUMS.get(
+            (expected.version, expected.name), frozenset()
+        )
         if (
             recorded.version != expected.version
             or recorded.name != expected.name
-            or recorded.checksum != expected.checksum
+            or (recorded.checksum != expected.checksum and recorded.checksum not in superseded)
         ):
             raise MigrationError(
                 f"Migration history mismatch at version {recorded.version}. "

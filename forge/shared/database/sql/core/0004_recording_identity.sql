@@ -19,6 +19,25 @@
 --    level; canonical_id_sequences allocates internal job/dataset identities
 --    so users never invent them; dataset_publications_unified exposes one
 --    browsing view over built-in and custom publications.
+--
+-- Rebuild safety and checksum compatibility:
+-- canonical_dataset_files and canonical_dataset_inputs reference
+-- canonical_datasets with ON DELETE CASCADE. They are detached into temporary
+-- saved tables without foreign keys before canonical_datasets is dropped, then
+-- rebuilt and repopulated after the new parent table exists, so migrations
+-- running with foreign keys enabled preserve every registration and
+-- relationship.
+--
+-- An earlier experimental revision of this file performed DROP TABLE
+-- canonical_datasets without detaching those child tables. Its checksum is
+-- accepted for previously migrated experimental registries through
+-- SUPERSEDED_MIGRATION_CHECKSUMS in forge/shared/database/migrations.py. Rows
+-- already deleted by that earlier revision cannot be reconstructed by a
+-- migration and must be re-registered from retained Engine evidence and
+-- physical publications.
+
+DROP VIEW IF EXISTS canonical_publications;
+DROP VIEW IF EXISTS canonical_publication_files;
 
 CREATE TABLE "canonical_recordings_rebuild" (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,19 +70,46 @@ SELECT
     format,container,member,header,delimiter,description,NULL,created_at
 FROM canonical_recordings;
 
-CREATE TABLE "canonical_dataset_inputs_rebuild" (
-    dataset_id          INT NOT NULL REFERENCES canonical_datasets(id) ON DELETE CASCADE,
-    recording_id        INT NOT NULL REFERENCES "canonical_recordings_rebuild"(id),
+CREATE TABLE "canonical_dataset_inputs_saved" (
+    dataset_id          INT NOT NULL,
+    recording_id        INT NOT NULL,
     input_sha256        TEXT NOT NULL CHECK (input_sha256 REGEXP '^[0-9a-f]{64}$'),
     PRIMARY KEY (dataset_id, recording_id)
 );
 
-INSERT INTO "canonical_dataset_inputs_rebuild"
+INSERT INTO "canonical_dataset_inputs_saved"
     (dataset_id,recording_id,input_sha256)
 SELECT dataset_id,recording_id,input_sha256 FROM canonical_dataset_inputs;
 
+CREATE TABLE "canonical_dataset_files_saved" (
+    id                  INTEGER PRIMARY KEY,
+    dataset_id          INT NOT NULL,
+    relative_path       TEXT NOT NULL CHECK (
+        relative_path <> ''
+        AND substr(relative_path, 1, 1) <> '/'
+        AND instr(relative_path, char(92)) = 0
+        AND relative_path NOT REGEXP '(^|/)[.]{1,2}(/|$)'
+    ),
+    sha256              TEXT NOT NULL CHECK (sha256 REGEXP '^[0-9a-f]{64}$'),
+    size_bytes          INT NOT NULL CHECK (typeof(size_bytes) = 'integer' AND size_bytes > 0),
+    rows                INT NOT NULL CHECK (typeof(rows) = 'integer' AND rows >= 0),
+    row_groups          INT NOT NULL CHECK (typeof(row_groups) = 'integer' AND row_groups >= 0),
+    start_timestamp_ns  INT CHECK (start_timestamp_ns IS NULL OR typeof(start_timestamp_ns) = 'integer'),
+    end_timestamp_ns    INT CHECK (end_timestamp_ns IS NULL OR typeof(end_timestamp_ns) = 'integer'),
+    UNIQUE (dataset_id, relative_path)
+);
+
+INSERT INTO "canonical_dataset_files_saved"
+    (id,dataset_id,relative_path,sha256,size_bytes,rows,row_groups,
+     start_timestamp_ns,end_timestamp_ns)
+SELECT
+    id,dataset_id,relative_path,sha256,size_bytes,rows,row_groups,
+    start_timestamp_ns,end_timestamp_ns
+FROM canonical_dataset_files;
+
 DROP TABLE canonical_dataset_inputs;
 DROP TABLE canonical_recordings;
+DROP TABLE canonical_dataset_files;
 
 CREATE TABLE canonical_recordings (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,18 +142,6 @@ SELECT
     format,container,member,header,delimiter,description,evidence,created_at
 FROM "canonical_recordings_rebuild";
 
-CREATE TABLE canonical_dataset_inputs (
-    dataset_id          INT NOT NULL REFERENCES canonical_datasets(id) ON DELETE CASCADE,
-    recording_id        INT NOT NULL REFERENCES canonical_recordings(id),
-    input_sha256        TEXT NOT NULL CHECK (input_sha256 REGEXP '^[0-9a-f]{64}$'),
-    PRIMARY KEY (dataset_id, recording_id)
-);
-
-INSERT INTO canonical_dataset_inputs
-    (dataset_id,recording_id,input_sha256)
-SELECT dataset_id,recording_id,input_sha256 FROM "canonical_dataset_inputs_rebuild";
-
-DROP TABLE "canonical_dataset_inputs_rebuild";
 DROP TABLE "canonical_recordings_rebuild";
 
 -- Immutable interpretation identity: storage location, content fingerprint,
@@ -234,6 +268,50 @@ SELECT
 FROM "canonical_datasets_rebuild";
 
 DROP TABLE "canonical_datasets_rebuild";
+
+CREATE TABLE canonical_dataset_files (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    dataset_id          INT NOT NULL REFERENCES canonical_datasets(id) ON DELETE CASCADE,
+    relative_path       TEXT NOT NULL CHECK (
+        relative_path <> ''
+        AND substr(relative_path, 1, 1) <> '/'
+        AND instr(relative_path, char(92)) = 0
+        AND relative_path NOT REGEXP '(^|/)[.]{1,2}(/|$)'
+    ),
+    sha256              TEXT NOT NULL CHECK (sha256 REGEXP '^[0-9a-f]{64}$'),
+    size_bytes          INT NOT NULL CHECK (typeof(size_bytes) = 'integer' AND size_bytes > 0),
+    rows                INT NOT NULL CHECK (typeof(rows) = 'integer' AND rows >= 0),
+    row_groups          INT NOT NULL CHECK (typeof(row_groups) = 'integer' AND row_groups >= 0),
+    start_timestamp_ns  INT CHECK (start_timestamp_ns IS NULL OR typeof(start_timestamp_ns) = 'integer'),
+    end_timestamp_ns    INT CHECK (end_timestamp_ns IS NULL OR typeof(end_timestamp_ns) = 'integer'),
+    UNIQUE (dataset_id, relative_path)
+);
+
+INSERT INTO canonical_dataset_files
+    (id,dataset_id,relative_path,sha256,size_bytes,rows,row_groups,
+     start_timestamp_ns,end_timestamp_ns)
+SELECT
+    id,dataset_id,relative_path,sha256,size_bytes,rows,row_groups,
+    start_timestamp_ns,end_timestamp_ns
+FROM "canonical_dataset_files_saved";
+
+DROP TABLE "canonical_dataset_files_saved";
+
+CREATE INDEX canonical_dataset_files_dataset_idx
+    ON canonical_dataset_files(dataset_id);
+
+CREATE TABLE canonical_dataset_inputs (
+    dataset_id          INT NOT NULL REFERENCES canonical_datasets(id) ON DELETE CASCADE,
+    recording_id        INT NOT NULL REFERENCES canonical_recordings(id),
+    input_sha256        TEXT NOT NULL CHECK (input_sha256 REGEXP '^[0-9a-f]{64}$'),
+    PRIMARY KEY (dataset_id, recording_id)
+);
+
+INSERT INTO canonical_dataset_inputs
+    (dataset_id,recording_id,input_sha256)
+SELECT dataset_id,recording_id,input_sha256 FROM "canonical_dataset_inputs_saved";
+
+DROP TABLE "canonical_dataset_inputs_saved";
 
 CREATE TABLE canonical_dataset_merge_inputs (
     dataset_id              INT NOT NULL REFERENCES canonical_datasets(id) ON DELETE CASCADE,

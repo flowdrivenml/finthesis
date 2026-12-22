@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from forge.shared.database.migrations import (
+    SUPERSEDED_MIGRATION_CHECKSUMS,
     AppliedMigration,
     MigrationError,
     load_migrations,
@@ -108,3 +109,19 @@ def test_migration_cannot_commit_partial_schema(tmp_path: Path) -> None:
         migrate_testing_database(tmp_path, dsn=str(path))
     with closing(sqlite3.connect(path)) as db:
         assert db.execute("SELECT name FROM sqlite_schema").fetchall() == []
+
+
+def test_accepts_superseded_experimental_0004_checksum() -> None:
+    migrations = load_migrations()
+    original = migrations[3]
+    superseded = SUPERSEDED_MIGRATION_CHECKSUMS[(4, "0004_recording_identity.sql")]
+    assert original.checksum not in superseded
+    history = tuple(
+        AppliedMigration(
+            migration.version,
+            migration.name,
+            next(iter(superseded)) if migration.version == 4 else migration.checksum,
+        )
+        for migration in migrations
+    )
+    validate_history(migrations, history)

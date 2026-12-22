@@ -144,3 +144,219 @@ def test_metadata_index_upgrade_preserves_registry_and_evidence(tmp_path: Path) 
             == registry
         )
         assert db.execute("SELECT * FROM historical_specification_evidence").fetchall() == evidence
+
+
+def test_canonical_identity_upgrade_preserves_dependents_with_foreign_keys(
+    tmp_path: Path,
+) -> None:
+    """Migration 0004 rebuild-preserves canonical registrations under FK enforcement."""
+    from contextlib import closing
+
+    from forge.shared.database.migrations import load_migrations
+    from forge.shared.database.sqlite import open_database
+
+    migrations = load_migrations()
+    prior = tmp_path / "prior"
+    prior.mkdir()
+    for migration in migrations[:3]:
+        (prior / migration.name).write_text(migration.sql, encoding="utf-8")
+    path = tmp_path / "finthesis_test.sqlite3"
+    assert migrate_testing_database(prior, dsn=str(path)).applied == (1, 2, 3)
+
+    schema = (
+        "funding_rate",
+        1,
+        "a" * 64,
+        1,
+        "Funding observations",
+        "schema_version = 1\n",
+        "b" * 64,
+    )
+    evidence = '{"operation":"normalize_custom","rows":2,"streams":["funding"]}'
+    with closing(open_database(path)) as db:
+        assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
+        exchange_id = db.execute("SELECT id FROM catalog_exchanges WHERE code='bybit'").fetchone()[
+            0
+        ]
+        instrument_id = db.execute(
+            """INSERT INTO catalog_instruments(exchange_id,instrument_type,market_category,symbol)
+               VALUES(?,?,?,?) RETURNING id""",
+            (exchange_id, "perpetual", "linear", "BTCUSDT"),
+        ).fetchone()[0]
+        db.execute(
+            """INSERT INTO canonical_schemas
+               (id,version,fingerprint,document_version,description,definition,definition_sha256)
+               VALUES (?,?,?,?,?,?,?)""",
+            schema,
+        )
+        db.execute(
+            """INSERT INTO canonical_recordings
+               (id,exchange,instrument_id,storage_root_key,relative_path,sha256,size_bytes,
+                format,container,member,header,delimiter,description)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                7,
+                "bybit",
+                instrument_id,
+                "/tmp/raw-root",
+                "recordings/funding.csv",
+                "c" * 64,
+                123,
+                "csv",
+                "plain",
+                None,
+                1,
+                ",",
+                "original recording",
+            ),
+        )
+        db.execute(
+            """INSERT INTO canonical_datasets
+               (id,canonical_schema_id,canonical_schema_version,canonical_schema_fingerprint,
+                profile_id,profile_fingerprint,data_type,instrument_id,exchange_id,stream_id,
+                instrument_namespace,start_timestamp_ns,end_timestamp_ns,rows,files_written,
+                storage_root,manifest_path,manifest_sha256,integrity_status,engine_job_id,
+                engine_dataset_id,status,evidence)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                11,
+                schema[0],
+                schema[1],
+                schema[2],
+                "bybit.perpetual.linear.funding_rate",
+                "d" * 64,
+                "custom",
+                instrument_id,
+                exchange_id,
+                "bybit.perpetual.linear.BTCUSDT.funding_rate",
+                "local",
+                100,
+                200,
+                2,
+                1,
+                "/tmp/dataset-root",
+                "/tmp/dataset-root/manifest.json",
+                "e" * 64,
+                "ok",
+                3,
+                "5",
+                "complete",
+                evidence,
+            ),
+        )
+        db.execute(
+            """INSERT INTO canonical_dataset_files
+               (id,dataset_id,relative_path,sha256,size_bytes,rows,row_groups,
+                start_timestamp_ns,end_timestamp_ns)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (21, 11, "data/part-000000.parquet", "f" * 64, 456, 2, 1, 100, 200),
+        )
+        db.execute(
+            """INSERT INTO canonical_dataset_inputs(dataset_id,recording_id,input_sha256)
+               VALUES (?,?,?)""",
+            (11, 7, "c" * 64),
+        )
+        before = {
+            "schemas": db.execute("SELECT * FROM canonical_schemas").fetchall(),
+            "recordings": db.execute("SELECT * FROM canonical_recordings").fetchall(),
+            "datasets": db.execute("SELECT * FROM canonical_datasets").fetchall(),
+            "files": db.execute("SELECT * FROM canonical_dataset_files").fetchall(),
+            "inputs": db.execute("SELECT * FROM canonical_dataset_inputs").fetchall(),
+        }
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+    result = migrate_testing_database(dsn=str(path))
+    assert result.applied == (4,)
+    assert result.already_applied == (1, 2, 3)
+
+    with closing(open_database(path, mode="ro")) as db:
+        assert db.execute("PRAGMA foreign_keys").fetchone() == (1,)
+        assert db.execute("SELECT * FROM canonical_schemas").fetchall() == before["schemas"]
+        recordings = db.execute("SELECT * FROM canonical_recordings").fetchall()
+        assert len(recordings) == 1
+        assert recordings[0][0] == 7
+        assert recordings[0][1] == "bybit"
+        assert recordings[0][3:13] == before["recordings"][0][3:13]
+        assert recordings[0][13] is None
+        assert recordings[0][14] == before["recordings"][0][13]
+        datasets = db.execute("SELECT * FROM canonical_datasets").fetchall()
+        assert len(datasets) == 1
+        dataset = datasets[0]
+        assert dataset[0] == 11
+        assert dataset[1:19] == before["datasets"][0][1:19]
+        assert dataset[19] == "normalize"
+        assert dataset[20:23] == before["datasets"][0][19:22]
+        assert dataset[23] == before["datasets"][0][22]
+        assert dataset[23] == {
+            "operation": "normalize_custom",
+            "rows": 2,
+            "streams": ["funding"],
+        }
+        assert dataset[24] == before["datasets"][0][23]
+        files = db.execute("SELECT * FROM canonical_dataset_files").fetchall()
+        assert files == before["files"]
+        inputs = db.execute("SELECT * FROM canonical_dataset_inputs").fetchall()
+        assert inputs == before["inputs"]
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        file_fks = db.execute("PRAGMA foreign_key_list(canonical_dataset_files)").fetchall()
+        assert any(row[2] == "canonical_datasets" and row[6] == "CASCADE" for row in file_fks)
+        input_fks = db.execute("PRAGMA foreign_key_list(canonical_dataset_inputs)").fetchall()
+        assert {(row[2], row[6]) for row in input_fks} == {
+            ("canonical_datasets", "CASCADE"),
+            ("canonical_recordings", "NO ACTION"),
+        }
+        assert db.execute("SELECT COUNT(*) FROM canonical_publication_files").fetchone() == (1,)
+        assert db.execute("SELECT COUNT(*) FROM canonical_publications").fetchone() == (1,)
+        assert db.execute(
+            "SELECT dataset_id,recording_id,input_sha256 FROM canonical_dataset_inputs"
+        ).fetchall() == [(11, 7, "c" * 64)]
+
+
+def test_superseded_0004_checksum_remains_compatible(tmp_path: Path) -> None:
+    from contextlib import closing
+
+    from forge.shared.database.migrations import (
+        SUPERSEDED_MIGRATION_CHECKSUMS,
+        require_current,
+    )
+    from forge.shared.database.sqlite import open_database
+
+    path = tmp_path / "finthesis_test.sqlite3"
+    migrate_testing_database(dsn=str(path))
+    old_checksum = next(iter(SUPERSEDED_MIGRATION_CHECKSUMS[(4, "0004_recording_identity.sql")]))
+    with closing(open_database(path)) as db:
+        db.execute(
+            "UPDATE forge_meta_schema_migrations SET checksum=? WHERE stream='core' AND version=4",
+            (old_checksum,),
+        )
+    assert migrate_testing_database(dsn=str(path)).applied == ()
+    assert migrate_testing_database(dsn=str(path)).already_applied == (1, 2, 3, 4)
+    with closing(open_database(path, mode="ro")) as db:
+        require_current(db, True)
+
+
+def test_fresh_database_initialization_includes_canonical_schema_objects(tmp_path: Path) -> None:
+    from contextlib import closing
+
+    from forge.shared.database.migrations import load_migrations
+    from forge.shared.database.sqlite import open_database
+
+    path = tmp_path / "finthesis_test.sqlite3"
+    assert migrate_testing_database(dsn=str(path)).applied == tuple(
+        migration.version for migration in load_migrations()
+    )
+    with closing(open_database(path, mode="ro")) as db:
+        objects = {row[0] for row in db.execute("SELECT name FROM sqlite_schema")}
+        assert {
+            "canonical_schemas",
+            "canonical_recordings",
+            "canonical_datasets",
+            "canonical_dataset_files",
+            "canonical_dataset_inputs",
+            "canonical_dataset_merge_inputs",
+            "canonical_id_sequences",
+            "canonical_publications",
+            "canonical_publication_files",
+            "dataset_publications_unified",
+        } <= objects
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
