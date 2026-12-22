@@ -582,3 +582,35 @@ def test_registration_progress_and_receipt_projection(context: ApplicationContex
     stage = details["normalize"]
     assert stage["registration_timings_ms"] == {"sqlite_writer_wait": 4.125}
     assert stage["registration_phase"] == "transaction_commit"
+
+
+@pytest.mark.asyncio
+async def test_form_remove_deletes_only_the_target_request(client: httpx.AsyncClient) -> None:
+    append = {
+        "exchange": "binance",
+        "instrument_type": "perpetual",
+        "market_category": "linear",
+        "identifier": "ETHUSDT",
+        "data_type": "trades",
+    }
+    text = (
+        await client.post(
+            "/workflows/form",
+            json={"text": TEMPLATES["acquisition"], "changes": {}, "append": append},
+        )
+    ).json()["text"]
+    assert text.count("\n[[requests]]") == 2
+    removed = (
+        await client.post("/workflows/form", json={"text": text, "changes": {}, "remove": [2]})
+    ).json()["text"]
+    assert removed.count("\n[[requests]]") == 1
+    assert 'identifier = "ETHUSDT"' not in removed
+    assert 'exchange = "bybit"' in removed
+    # Removing the last request leaves a valid (empty) draft document.
+    emptied = (
+        await client.post("/workflows/form", json={"text": removed, "changes": {}, "remove": [1]})
+    ).json()["text"]
+    assert "\n[[requests]]" not in emptied
+    # Out-of-range removal is rejected.
+    bad = await client.post("/workflows/form", json={"text": removed, "changes": {}, "remove": [9]})
+    assert bad.status_code == 422

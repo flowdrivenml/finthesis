@@ -212,6 +212,7 @@ def form(
     text: str,
     changes: dict[str, str],
     append: Any | None = None,
+    remove: list[int] | None = None,
 ) -> dict[str, object]:
     """Edit only simple field values. Preserve comments and all other TOML options."""
     if len(text.encode()) > MAX_BYTES or SENSITIVE.search(text):
@@ -304,6 +305,14 @@ def form(
     try:
         document = tomlkit.parse(text)
         check_bounds(text)
+        if remove:
+            requests = document.get("requests")
+            if not isinstance(requests, AoT):
+                raise HTTPException(422, "This recipe has no requests to remove.")
+            for index in sorted(set(remove), reverse=True):
+                if not 1 <= index <= len(requests):
+                    raise HTTPException(422, f"Request {index} does not exist.")
+                del requests[index - 1]
         source_data = document.unwrap().get("source")
         publication = (
             cast(dict[str, Any], source_data).get("registry_publication_id")
@@ -340,7 +349,7 @@ def form(
         derived = cast(dict[str, Any], selection) if isinstance(selection, dict) else {}
         ids = derived.get("publication_ids")
         return {
-            "text": tomlkit.dumps(document) if changes or append is not None else text,
+            "text": tomlkit.dumps(document) if changes or append is not None or remove else text,
             "appended": appended if append is not None else None,
             "skipped": skipped if append is not None else None,
             "derivedSource": derived.get("source")

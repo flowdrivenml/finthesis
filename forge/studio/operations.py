@@ -110,6 +110,7 @@ class Form(BaseModel):
     text: str = Field(max_length=recipes.MAX_BYTES, min_length=1)
     changes: dict[str, str] = Field(max_length=48)
     append: AppendRequest | list[AppendRequest] | None = None
+    remove: list[int] | None = None
 
 
 class Edit(BaseModel):
@@ -386,7 +387,7 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @routes.post("/workflows/form")
     async def form(body: Form) -> dict[str, object]:
-        return await disk(recipes.form, body.text, body.changes, body.append)
+        return await disk(recipes.form, body.text, body.changes, body.append, body.remove)
 
     @routes.post("/workflows/{family}/{name}/save")
     async def save(family: recipes.Family, name: str, edit: Edit) -> dict[str, str]:
