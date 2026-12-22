@@ -39,8 +39,6 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
     market_category: string;
     instrument_type: string;
     data_type: string;
-    start: string;
-    end: string;
   };
   type MockPeriod = { start: string; end: string };
   type FormSnapshot = { requests: MockReq[]; period: MockPeriod };
@@ -122,8 +120,6 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
           market_category: "linear",
           instrument_type: "perpetual",
           data_type: "trades",
-          start: mockState.period.start,
-          end: mockState.period.end,
         },
       ];
       if (
@@ -142,10 +138,6 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
         if (key === "interval.end") mockState.period.end = value;
       }
       const reqs = mockState.requests!;
-      for (const request of reqs) {
-        request.start = mockState.period.start;
-        request.end = mockState.period.end;
-      }
       if (body.append) {
         const items = Array.isArray(body.append) ? body.append : [body.append];
         for (const item of items) {
@@ -171,8 +163,6 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
             market_category: item.market_category,
             instrument_type: item.instrument_type,
             data_type: item.data_type,
-            start: mockState.period.start,
-            end: mockState.period.end,
           });
         }
       }
@@ -180,18 +170,7 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
         for (const n of [...body.remove].sort((a, b) => b - a))
           reqs.splice(n - 1, 1);
       }
-      const fields = reqs.flatMap((r, i) => [
-        { key: `requests.${i + 1}.exchange`, value: r.exchange },
-        {
-          key: `requests.${i + 1}.scope.identifier`,
-          value: r.scope.identifier,
-        },
-        { key: `requests.${i + 1}.market_category`, value: r.market_category },
-        { key: `requests.${i + 1}.instrument_type`, value: r.instrument_type },
-        { key: `requests.${i + 1}.data_type`, value: r.data_type },
-        { key: `requests.${i + 1}.start`, value: r.start },
-        { key: `requests.${i + 1}.end`, value: r.end },
-      ]);
+      const fields: { key: string; value: string }[] = [];
       fields.push({ key: "interval.start", value: mockState.period.start });
       fields.push({ key: "interval.end", value: mockState.period.end });
       const returnedText =
@@ -215,9 +194,16 @@ async function setup(t: TestContext, behavior: Behavior = {}) {
         json: {
           text: returnedText,
           fields,
-          requests: reqs.map(
-            (r) => `${r.exchange} · ${r.scope.identifier} · ${r.data_type}`,
-          ),
+          requests: reqs.map((r, i) => ({
+            index: i + 1,
+            exchange: r.exchange,
+            market_category: r.market_category,
+            instrument_type: r.instrument_type,
+            data_type: r.data_type,
+            scope_kind: "instrument",
+            identifier: r.scope.identifier,
+          })),
+          omittedFields: 0,
           archives: [],
           files: [],
           conversion: false,
@@ -876,4 +862,73 @@ test("clear hides past events and keeps showing new ones", async (t) => {
   states[0] = later;
   await console_.getByText("phase 3").waitFor();
   assert.equal(await console_.getByText("phase 1").count(), 0);
+});
+
+type Page = Awaited<ReturnType<typeof setup>>["page"];
+const validate = (page: Page) =>
+  page.getByRole("button", { name: "Validate", exact: true });
+const periodError = (page: Page) =>
+  page.getByRole("alert").filter({ hasText: /End must be after|valid UTC/ });
+
+for (const [which, value] of [
+  ["start", "2026-12-22T00:00"],
+  ["end", "2026-11-01T00:00"],
+  ["start", ""],
+] as const) {
+  test(`an invalid ${which} (${value || "cleared"}) survives leaving the other date`, async (t) => {
+    const { page } = await setup(t);
+    const start = page.getByLabel("Period start");
+    const end = page.getByLabel("Period end");
+    const [changed, other] = which === "start" ? [start, end] : [end, start];
+    await changed.fill(value);
+    await other.focus();
+    await periodError(page).waitFor();
+    await other.blur();
+    await page.getByRole("button", { name: "Discard" }).focus();
+    assert.equal(await periodError(page).count(), 1);
+    assert.equal(await validate(page).isDisabled(), true);
+    assert.equal(
+      await page.locator(".save-bar button.primary").isDisabled(),
+      true,
+    );
+    await page.getByRole("button", { name: "Discard" }).click();
+    assert.equal(await start.inputValue(), "2026-12-01T00:00");
+    assert.equal(await end.inputValue(), "2026-12-21T00:00");
+    await periodError(page).waitFor({ state: "detached" });
+    assert.equal(await validate(page).isEnabled(), true);
+  });
+}
+
+test("execution stays disabled while an edit is in flight, and after it fails", async (t) => {
+  const { page, calls } = await setup(t);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/workflows/form", async (route) => {
+    const body = route.request().postDataJSON() as { append?: unknown };
+    if (!body.append) return route.fallback();
+    await gate;
+    await route.fulfill({
+      status: 422,
+      json: { detail: "Unsupported depth." },
+    });
+  });
+  const depth = page.getByRole("checkbox", { name: "Depth for BTCUSDT" });
+  await depth.click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".save-bar [role=status]")?.textContent ===
+      "Unsaved changes",
+  );
+  assert.equal(await validate(page).isDisabled(), true);
+  release();
+  await page.getByText("Unsupported depth.").first().waitFor();
+  assert.equal(await validate(page).isDisabled(), true);
+  assert.deepEqual(calls, []);
+  await page.getByRole("button", { name: "Discard" }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".save-bar [role=status]")?.textContent ===
+      "Saved",
+  );
+  assert.equal(await validate(page).isEnabled(), true);
 });

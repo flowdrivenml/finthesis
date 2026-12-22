@@ -60,7 +60,12 @@ export function activePreset(
 ): PeriodPreset {
   for (const preset of ["1D", "7D", "30D", "90D", "1Y", "YTD"] as const) {
     const range = presetRange(preset, now);
-    if (range.start === start && range.end === end) return preset;
+    // Compare instants: the recipe may spell the same UTC time differently.
+    if (
+      Date.parse(range.start) === Date.parse(start) &&
+      Date.parse(range.end) === Date.parse(end)
+    )
+      return preset;
   }
   return "Custom";
 }
@@ -114,6 +119,29 @@ export function parsePeriodInput(value: string): string | null {
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(trimmed))
     return trimmed;
   return null;
+}
+
+/**
+ * Read the two visible inputs as one interval. An input still showing the saved
+ * value keeps the saved text, so its precision is not lost.
+ */
+export function readInterval(
+  startInput: string,
+  endInput: string,
+  savedStart: string,
+  savedEnd: string,
+): { start: string; end: string; error: string | null } {
+  const read = (input: string, saved: string) =>
+    input && input === toDatetimeLocal(saved) ? saved : parsePeriodInput(input);
+  const start = read(startInput, savedStart);
+  const end = read(endInput, savedEnd);
+  const invalid = !start ? "start" : !end ? "end" : null;
+  const error = invalid
+    ? `Enter a valid UTC date for ${invalid}, for example 2026-10-27T00:00.`
+    : Date.parse(end!) <= Date.parse(start!)
+      ? "End must be after start. End is exclusive."
+      : null;
+  return { start: start ?? "", end: end ?? "", error };
 }
 
 export function describeDuration(start: string, end: string): string | null {

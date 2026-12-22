@@ -1,6 +1,6 @@
 import Profiles from "./Profiles";
 import { Bindings } from "./WorkflowBindings";
-import { Composer, type Form } from "./WorkflowComposer";
+import { Composer, type Form, type RecipeRequest } from "./WorkflowComposer";
 import { Picker } from "./WorkflowPicker";
 import { humanizeEnum, settingLabel } from "./settingsPresentation";
 import {
@@ -8,15 +8,20 @@ import {
   describeDuration,
   estimateArchives,
   formatPeriodDate,
-  parsePeriodInput,
   presetRange,
+  readInterval,
   startOfUtcDay,
   toDatetimeLocal,
 } from "./period";
 import { Library, Archived } from "./WorkflowLibrary";
 import Imports from "./Imports";
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useIsMutating,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   ExternalLink,
   History,
@@ -79,6 +84,7 @@ type StageDef = {
 function Stages({
   configured,
   fields,
+  requests,
   update,
   busy,
   recipe,
@@ -90,6 +96,7 @@ function Stages({
 }: {
   configured: boolean;
   fields: { key: string; value: string }[];
+  requests: RecipeRequest[];
   update: FormMutation;
   busy: boolean;
   recipe: string;
@@ -120,21 +127,9 @@ function Stages({
       stageStates.set(stage.name.toLowerCase(), stage.state);
   }
   const value = (key: string) => fields.find((f) => f.key === key)?.value;
-  const instruments = new Set(
-    fields
-      .filter((f) => /^requests\.\d+\.scope\.identifier$/.test(f.key))
-      .map((f) => f.value),
-  );
-  const requestCount = fields.filter((f) =>
-    /^requests\.\d+\.data_type$/.test(f.key),
-  ).length;
-  const dataTypes = [
-    ...new Set(
-      fields
-        .filter((f) => /^requests\.\d+\.data_type$/.test(f.key))
-        .map((f) => DATA_TYPE_LABELS[f.value] ?? f.value.replaceAll("_", " ")),
-    ),
-  ];
+  const instruments = groupRequests(requests);
+  const requestCount = requests.length;
+  const dataTypes = dataTypeLabels(requests);
   const workers = value("normalize.workers");
   const memory = value("normalize.memory_limit_mb");
   const normalizeFormatRaw =
@@ -158,7 +153,7 @@ function Stages({
     {
       name: "Acquire",
       icon: Download,
-      line1: `${instruments.size} instrument${instruments.size === 1 ? "" : "s"} · ${requestCount} request${requestCount === 1 ? "" : "s"}`,
+      line1: `${instruments.length} instrument${instruments.length === 1 ? "" : "s"} · ${requestCount} request${requestCount === 1 ? "" : "s"}`,
       line2: dataTypes.join(" + ") || "No instruments yet",
       prefixes: [],
     },
@@ -256,7 +251,8 @@ function Stages({
             <>
               <p className="muted">
                 Acquisition is configured in the instrument table. Add or remove
-                instruments, choose data types, and set per-request dates there.
+                instruments and choose data types there. One historical period
+                applies to every request.
               </p>
               <div>
                 <button
@@ -358,6 +354,7 @@ type FormBody = {
   changes?: Record<string, string>;
   append?: AppendRequest | AppendRequest[];
   remove?: number[];
+  composer?: { action: "add" | "replace"; requests: unknown[] };
 };
 type FormMutation = {
   mutate: (body: FormBody | ((current: Form) => FormBody | null)) => void;
@@ -372,12 +369,12 @@ type Capability = {
 };
 
 function PasteSymbolsPanel({
-  fields,
+  requests,
   update,
   busy,
   onClose,
 }: {
-  fields: { key: string; value: string }[];
+  requests: RecipeRequest[];
   update: FormMutation;
   busy: boolean;
   onClose: () => void;
@@ -407,9 +404,7 @@ function PasteSymbolsPanel({
   const [unknown, setUnknown] = useState<string[]>([]);
   const [resolving, setResolving] = useState(false);
   const existing = new Set(
-    fields
-      .filter((f) => /^requests\.\d+\.scope\.identifier$/.test(f.key))
-      .map((f) => f.value.toUpperCase()),
+    requests.map((request) => request.identifier.toUpperCase()),
   );
   const resolve = async () => {
     const symbols = [...new Set(text.split(/[\s,]+/).filter(Boolean))];
@@ -618,57 +613,48 @@ type RequestGroup = {
   depth?: number;
 };
 
-function groupsFromFields(
-  fields: { key: string; value: string }[],
-): RequestGroup[] {
-  const byIndex = new Map<number, Record<string, string>>();
-  for (const field of fields) {
-    const match = /^requests\.(\d+)\.(.+)$/.exec(field.key);
-    if (!match) continue;
-    const row = byIndex.get(Number(match[1])) ?? {};
-    row[match[2]] = field.value;
-    byIndex.set(Number(match[1]), row);
-  }
-  const groups: RequestGroup[] = [];
-  for (const [index, row] of [...byIndex.entries()].sort(
-    (a, b) => a[0] - b[0],
-  )) {
+/** One row per instrument identity, built from the complete request list. */
+function groupRequests(requests: RecipeRequest[]): RequestGroup[] {
+  const groups = new Map<string, RequestGroup>();
+  for (const request of requests) {
     const identity = {
-      exchange: row.exchange ?? "",
-      market_category: row.market_category ?? "",
-      instrument_type: row.instrument_type ?? "",
-      identifier: row["scope.identifier"] ?? "",
-      start: row.start ?? "",
-      end: row.end ?? "",
+      exchange: request.exchange,
+      market_category: request.market_category,
+      instrument_type: request.instrument_type,
+      identifier: request.identifier,
+      scope_kind: request.scope_kind,
     };
-    const signature = JSON.stringify(identity);
-    const group = groups.find((g) => g.id === signature);
-    if (group) {
-      group.indices.push(index);
-      if (row.data_type === "trades") group.trades = index;
-      if (row.data_type === "order_book_l2") group.depth = index;
-    } else {
-      groups.push({
-        id: signature,
-        identity,
-        indices: [index],
-        ...(row.data_type === "trades" ? { trades: index } : {}),
-        ...(row.data_type === "order_book_l2" ? { depth: index } : {}),
-      });
-    }
+    const id = JSON.stringify(identity);
+    const group: RequestGroup = groups.get(id) ?? {
+      id,
+      identity,
+      indices: [],
+    };
+    groups.set(id, group);
+    group.indices.push(request.index);
+    if (request.data_type === "trades") group.trades = request.index;
+    if (request.data_type === "order_book_l2") group.depth = request.index;
   }
-  return groups;
+  return [...groups.values()];
 }
 
+function dataTypeLabels(requests: RecipeRequest[]): string[] {
+  return [...new Set(requests.map((request) => request.data_type))].map(
+    (value) => DATA_TYPE_LABELS[value] ?? humanizeEnum(value),
+  );
+}
+
+const PAGE = 100;
+
 function RequestTable({
-  fields,
+  requests,
   busy,
   update,
   onAdd,
   undoText,
   onUndo,
 }: {
-  fields: { key: string; value: string }[];
+  requests: RecipeRequest[];
   busy: boolean;
   update: FormMutation;
   onAdd: () => void;
@@ -690,7 +676,8 @@ function RequestTable({
       api<Capability[]>("/composer/capabilities", signal),
     staleTime: Infinity,
   });
-  const groups = groupsFromFields(fields);
+  const groups = groupRequests(requests);
+  const [shown, setShown] = useState(PAGE);
   const visible = search
     ? groups.filter((g) =>
         [
@@ -707,7 +694,7 @@ function RequestTable({
   const requestCount = groups.reduce((n, g) => n + g.indices.length, 0);
   const removeGroup = (group: RequestGroup) => {
     update.mutate((current) => {
-      const fresh = groupsFromFields(current.fields).find(
+      const fresh = groupRequests(current.requests).find(
         (g) => g.id === group.id,
       );
       return fresh ? { remove: fresh.indices } : null;
@@ -720,7 +707,7 @@ function RequestTable({
     on: boolean,
   ) => {
     update.mutate((current) => {
-      const fresh = groupsFromFields(current.fields).find(
+      const fresh = groupRequests(current.requests).find(
         (g) => g.id === group.id,
       );
       if (!fresh) return null;
@@ -742,7 +729,7 @@ function RequestTable({
   };
   const enableForSelected = (types: ("trades" | "order_book_l2")[]) => {
     update.mutate((current) => {
-      const appends = groupsFromFields(current.fields)
+      const appends = groupRequests(current.requests)
         .filter((g) => selected.has(g.id))
         .flatMap((g) =>
           types
@@ -783,12 +770,9 @@ function RequestTable({
     }
     if (field !== "scope.identifier") {
       const next = { ...group.identity, [field]: value };
-      const types = groupsFromFields(fields)
-        .find((g) => g.id === group.id)
-        ?.indices.map(
-          (i) => fields.find((f) => f.key === `requests.${i}.data_type`)?.value,
-        )
-        .filter(Boolean) as string[];
+      const types = group.indices.map(
+        (i) => requests.find((r) => r.index === i)?.data_type ?? "",
+      );
       if (
         capabilities.data &&
         !types.some((t) =>
@@ -928,7 +912,7 @@ function RequestTable({
       )}
       {pasteOpen && (
         <PasteSymbolsPanel
-          fields={fields}
+          requests={requests}
           update={update}
           busy={busy}
           onClose={() => setPasteOpen(false)}
@@ -957,7 +941,7 @@ function RequestTable({
             disabled={busy}
             onClick={() =>
               update.mutate((current) => {
-                const indices = groupsFromFields(current.fields)
+                const indices = groupRequests(current.requests)
                   .filter((g) => selected.has(g.id))
                   .flatMap((g) => g.indices);
                 return indices.length ? { remove: indices } : null;
@@ -1018,7 +1002,7 @@ function RequestTable({
               </tr>
             </thead>
             <tbody>
-              {visible.map((group) => (
+              {visible.slice(0, shown).map((group) => (
                 <tr
                   key={group.id}
                   className={selected.has(group.id) ? "selected" : undefined}
@@ -1095,6 +1079,11 @@ function RequestTable({
               ))}
             </tbody>
           </table>
+          {visible.length > shown && (
+            <button onClick={() => setShown((n) => n + PAGE)}>
+              Show more · {visible.length - shown} instruments not listed
+            </button>
+          )}
           {editError && <p role="alert">{editError}</p>}
         </div>
       )}
@@ -1123,53 +1112,66 @@ function PeriodEditor({
   const now = new Date();
   const active = activePreset(start, end, now);
   const duration = describeDuration(start, end);
-  const apply = (nextStart: string, nextEnd: string) => {
-    if (Date.parse(nextEnd) <= Date.parse(nextStart)) {
-      const message = "End must be after start. End is exclusive.";
-      setError(message);
-      onDraftState(true, message);
-      return;
-    }
-    setStartInput(toDatetimeLocal(nextStart));
-    setEndInput(toDatetimeLocal(nextEnd));
-    setError(null);
-    onDraftState(false, null);
-    update.mutate({
-      changes: { "interval.start": nextStart, "interval.end": nextEnd },
-    });
+  // Both visible values are one draft. It is pending until the recipe shows it.
+  const differs =
+    startInput !== toDatetimeLocal(start) || endInput !== toDatetimeLocal(end);
+  useEffect(() => onDraftState(differs, error), [differs, error]);
+  const commit = () => {
+    const draft = readInterval(startInput, endInput, start, end);
+    setError(draft.error);
+    if (draft.error !== null) return;
+    if (draft.start !== start || draft.end !== end)
+      update.mutate({
+        changes: { "interval.start": draft.start, "interval.end": draft.end },
+      });
   };
-  const commit = (which: "start" | "end", raw: string) => {
-    const parsed = parsePeriodInput(raw);
-    if (!parsed) {
-      const message = `Enter a valid UTC date for ${which}, for example 2026-10-27T00:00.`;
-      setError(message);
-      onDraftState(true, message);
-      return;
-    }
-    if (parsed === (which === "start" ? start : end)) {
-      setError(null);
-      onDraftState(false, null);
-      return;
-    }
-    apply(which === "start" ? parsed : start, which === "end" ? parsed : end);
-  };
-  const individual = fields.filter((f) =>
-    /^requests\.\d+\.(start|end)$/.test(f.key),
-  );
-  const overrides = individual.filter(
-    (f) => f.value !== (f.key.endsWith(".start") ? start : end),
-  );
-  const applyToAll = () => {
-    const changes: Record<string, string> = {};
-    for (const field of individual) {
-      changes[field.key] = field.key.endsWith(".start") ? start : end;
-    }
-    if (Object.keys(changes).length) update.mutate({ changes });
+  const edit = (next: string, other: string, which: "start" | "end") => {
+    (which === "start" ? setStartInput : setEndInput)(next);
+    // An error already shown is re-evaluated, never merely dismissed.
+    if (error)
+      setError(
+        readInterval(
+          which === "start" ? next : other,
+          which === "end" ? next : other,
+          start,
+          end,
+        ).error,
+      );
   };
   const future =
     end && Date.parse(end) > Date.parse(startOfUtcDay(now).toISOString());
+  const input = (which: "start" | "end") => (
+    <input
+      type="datetime-local"
+      step={1}
+      aria-label={which === "start" ? "Period start" : "Period end"}
+      aria-invalid={!!error}
+      value={which === "start" ? startInput : endInput}
+      disabled={busy}
+      onChange={(event) =>
+        edit(
+          event.target.value,
+          which === "start" ? endInput : startInput,
+          which,
+        )
+      }
+      onKeyDown={(event) => {
+        if (event.key === "Enter") commit();
+      }}
+      onBlur={() =>
+        setError(readInterval(startInput, endInput, start, end).error)
+      }
+    />
+  );
   return (
-    <section className="stack period-editor">
+    <section
+      className="stack period-editor"
+      // The interval is applied once focus leaves the whole period control.
+      onBlur={(event) => {
+        if (differs && !event.currentTarget.contains(event.relatedTarget))
+          commit();
+      }}
+    >
       <div className="between">
         <h3>Historical period</h3>
         <span className="muted">UTC · start inclusive, end exclusive</span>
@@ -1177,46 +1179,18 @@ function PeriodEditor({
       <div className="row period-dates">
         <label>
           Start
-          <input
-            type="datetime-local"
-            step={1}
-            aria-label="Period start"
-            value={startInput}
-            disabled={busy}
-            onChange={(event) => {
-              setStartInput(event.target.value);
-              setError(null);
-              onDraftState(true, null);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
-            onBlur={(event) => commit("start", event.target.value)}
-          />
+          {input("start")}
         </label>
         <label>
           End (exclusive)
-          <input
-            type="datetime-local"
-            step={1}
-            aria-label="Period end"
-            value={endInput}
-            disabled={busy}
-            onChange={(event) => {
-              setEndInput(event.target.value);
-              setError(null);
-              onDraftState(true, null);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.currentTarget.blur();
-            }}
-            onBlur={(event) => commit("end", event.target.value)}
-          />
+          {input("end")}
         </label>
         <span className="muted period-duration" aria-live="polite">
-          {duration
-            ? `${duration} · ${formatPeriodDate(start)} → ${formatPeriodDate(end)}`
-            : "Invalid interval"}
+          {differs
+            ? "Not applied yet"
+            : duration
+              ? `${duration} · ${formatPeriodDate(start)} → ${formatPeriodDate(end)}`
+              : "Invalid interval"}
         </span>
       </div>
       <div
@@ -1227,20 +1201,28 @@ function PeriodEditor({
         {(["1D", "7D", "30D", "90D", "1Y", "YTD"] as const).map((preset) => (
           <button
             key={preset}
-            aria-pressed={active === preset}
-            className={active === preset ? "primary" : undefined}
+            aria-pressed={!differs && active === preset}
+            className={!differs && active === preset ? "primary" : undefined}
             disabled={busy}
             onClick={() => {
               const range = presetRange(preset, new Date());
-              apply(range.start, range.end);
+              setStartInput(toDatetimeLocal(range.start));
+              setEndInput(toDatetimeLocal(range.end));
+              setError(null);
+              update.mutate({
+                changes: {
+                  "interval.start": range.start,
+                  "interval.end": range.end,
+                },
+              });
             }}
           >
             {preset}
           </button>
         ))}
         <button
-          aria-pressed={active === "Custom"}
-          className={active === "Custom" ? "primary" : undefined}
+          aria-pressed={differs || active === "Custom"}
+          className={differs || active === "Custom" ? "primary" : undefined}
           disabled
         >
           Custom
@@ -1252,17 +1234,6 @@ function PeriodEditor({
           End is after the current UTC day; incomplete current-day data may be
           unavailable.
         </p>
-      )}
-      {overrides.length > 0 && (
-        <div className="row">
-          <span className="muted">
-            {overrides.length} individual request interval
-            {overrides.length === 1 ? "" : "s"} differ from the shared range.
-          </span>
-          <button disabled={busy} onClick={applyToAll}>
-            Apply shared range to all
-          </button>
-        </div>
       )}
     </section>
   );
@@ -1293,51 +1264,29 @@ function ExecutionPreview({
   recipe,
   version,
   fields,
+  requests,
   saved,
 }: {
   family: string;
   recipe: string;
   version: string;
   fields: { key: string; value: string }[];
+  requests: RecipeRequest[];
   saved: boolean;
 }) {
-  const groups = groupsFromFields(fields);
-  const requestCount = groups.reduce(
-    (count, group) => count + group.indices.length,
-    0,
-  );
-  const identities = [
-    ...new Map(
-      groups.map((group) => {
-        const identity = group.identity;
-        return [
-          [
-            identity.exchange,
-            identity.market_category,
-            identity.instrument_type,
-            identity.identifier,
-          ].join("|"),
-          identity,
-        ] as const;
-      }),
-    ).values(),
-  ];
+  const groups = groupRequests(requests);
+  const requestCount = requests.length;
+  const identities = groups.map((group) => group.identity);
   const exchanges = [...new Set(identities.map((item) => item.exchange))];
+  const name = (item: RequestGroup["identity"]) =>
+    `${item.identifier}${item.scope_kind === "instrument" ? "" : ` (${humanizeEnum(item.scope_kind).toLowerCase()})`} · ${humanizeEnum(item.exchange)} · ${humanizeEnum(item.market_category)} ${humanizeEnum(item.instrument_type).toLowerCase()}`;
   const identityLine =
     identities.length === 1
-      ? `${identities[0].identifier} · ${humanizeEnum(identities[0].exchange)} · ${humanizeEnum(identities[0].market_category)} ${humanizeEnum(identities[0].instrument_type).toLowerCase()}`
+      ? name(identities[0])
       : identities.length > 1
         ? `${identities.length} instruments · ${exchanges.map(humanizeEnum).join(", ")}`
         : "No market requests in this recipe";
-  const types = [
-    ...new Set(
-      fields
-        .filter((field) => /^requests\.\d+\.data_type$/.test(field.key))
-        .map(
-          (field) => DATA_TYPE_LABELS[field.value] ?? humanizeEnum(field.value),
-        ),
-    ),
-  ];
+  const types = dataTypeLabels(requests);
   const sharedStart = fields.find(
     (field) => field.key === "interval.start",
   )?.value;
@@ -1351,35 +1300,26 @@ function ExecutionPreview({
     fields.find((field) => ["end_ns", "interval.end_ns"].includes(field.key))
       ?.value,
   );
-  const start =
-    sharedStart ||
-    numericStart ||
-    (identities.length === 1 ? identities[0].start : "");
-  const end =
-    sharedEnd ||
-    numericEnd ||
-    (identities.length === 1 ? identities[0].end : "");
+  const start = sharedStart || numericStart;
+  const end = sharedEnd || numericEnd;
   const duration = start && end ? describeDuration(start, end) : null;
   const interval = duration
     ? `${formatPeriodDate(start)} → ${formatPeriodDate(end)} · ${duration}`
-    : identities.length > 1
-      ? "Individual request intervals"
-      : "No historical interval";
+    : "No historical interval";
   const startTime = start ? Date.parse(start) : Number.NaN;
   const endTime = end ? Date.parse(end) : Number.NaN;
   const days = (endTime - startTime) / 86_400_000;
-  const archives = estimateArchives(
-    groups.flatMap((group) =>
-      group.indices.map((index) => ({
-        exchange: group.identity.exchange,
-        dataType:
-          fields.find((field) => field.key === `requests.${index}.data_type`)
-            ?.value ?? "",
-      })),
-    ),
-    start,
-    end,
-  );
+  // Wider scopes expand to an unknown number of instruments at discovery.
+  const archives = identities.every((item) => item.scope_kind === "instrument")
+    ? estimateArchives(
+        requests.map((request) => ({
+          exchange: request.exchange,
+          dataType: request.data_type,
+        })),
+        start,
+        end,
+      )
+    : null;
   const estimate =
     archives === null
       ? "Archive count resolved during discovery"
@@ -1393,6 +1333,22 @@ function ExecutionPreview({
         </span>
       </div>
       <strong>{identityLine}</strong>
+      {identities.length > 1 && (
+        <details>
+          <summary>All {identities.length} instruments</summary>
+          <ul className="op-identities">
+            {groups.map((group) => (
+              <li key={group.id}>
+                {name(group.identity)} ·{" "}
+                {group.indices
+                  .map((index) => requests[index - 1]?.data_type)
+                  .map((type) => DATA_TYPE_LABELS[type ?? ""] ?? type)
+                  .join(" + ")}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <span className={days > 7 ? "op-warning" : undefined}>
         {interval}
         {days > 7 && " · long interval, check the dates"}
@@ -1472,31 +1428,15 @@ function Editor({
         sessionStorage.removeItem(UNSAVED_DRAFT_KEY);
     }
   };
+  const editKey = ["recipe-edit", key];
+  const editing = useIsMutating({ mutationKey: editKey }) > 0;
+  // An edit started before navigating away still lands in this draft.
+  useEffect(() => {
+    if (!editing) setDraft(drafts.get(key) ?? source);
+  }, [editing]);
+  const [editFailure, setEditFailure] = useState<Error | null>(null);
   const [appendError, setAppendError] = useState<string | null>(null);
   const appliedAppend = useRef<string | null>(null);
-  useEffect(() => {
-    if (!append || appliedAppend.current === JSON.stringify(append)) return;
-    appliedAppend.current = JSON.stringify(append);
-    let cancelled = false;
-    post<Form>("/workflows/form", {
-      text: draft.text,
-      changes: {},
-      append,
-    })
-      .then((next) => {
-        if (cancelled) return;
-        if (next.appended === 0)
-          setAppendError("Already configured for the selected data types.");
-        else change(next.text);
-      })
-      .catch((error: Error) => {
-        if (!cancelled) setAppendError(error.message);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // Runs once per append request; Editor remounts when append changes.
-  }, [append]);
   useEffect(() => {
     if (!dirty) return;
     const prevent = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -1518,39 +1458,71 @@ function Editor({
     if (form.data) formRef.current = form.data;
   }, [form.data]);
   const updateChain = useRef<Promise<void>>(Promise.resolve());
+  // Every change to the draft that needs the backend goes through here, in order.
   const update = useMutation({
+    mutationKey: editKey,
     mutationFn: (body: FormBody | ((current: Form) => FormBody | null)) => {
-      const run = updateChain.current.then(() => {
-        const current = formRef.current;
-        if (!current) return null;
+      const run = updateChain.current.then(async () => {
+        const base = draftRef.current.text;
+        const current =
+          formRef.current?.text === base
+            ? formRef.current
+            : await post<Form>("/workflows/form", { text: base, changes: {} });
         const resolved = typeof body === "function" ? body(current) : body;
-        if (!resolved) return current;
-        return post<Form>("/workflows/form", {
-          text: current.text,
+        if (!resolved) return null;
+        let text = current.text;
+        if (resolved.composer)
+          text = (
+            await post<{ text: string }>("/composer/requests", {
+              family,
+              text,
+              ...resolved.composer,
+            })
+          ).text;
+        const next = await post<Form>("/workflows/form", {
+          text,
           changes: resolved.changes ?? {},
           ...(resolved.append ? { append: resolved.append } : {}),
           ...(resolved.remove ? { remove: resolved.remove } : {}),
         });
-      });
-      updateChain.current = run.then(
-        () => undefined,
-        () => undefined,
-      );
-      return run.then((next) => {
-        if (next && next.text !== draftRef.current.text) {
-          setUndoText(draftRef.current.text);
+        // Never replace text that changed while this request was in flight.
+        if (draftRef.current.text !== base) return null;
+        if (next.text !== base) {
+          setUndoText(base);
           formRef.current = next;
           draftRef.current = { ...draftRef.current, text: next.text };
         }
         return next;
       });
+      updateChain.current = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
     },
+    onMutate: () => setEditFailure(null),
+    onError: (error) => setEditFailure(error),
     onSuccess: (next) => {
       if (!next) return;
       query.setQueryData(["recipe-form", key, next.text], next);
       change(next.text);
     },
   });
+  useEffect(() => {
+    if (!append || editing) return;
+    if (appliedAppend.current === JSON.stringify(append)) return;
+    appliedAppend.current = JSON.stringify(append);
+    update.mutate(
+      { append },
+      {
+        onSuccess: (next) => {
+          if (next?.appended === 0)
+            setAppendError("Already configured for the selected data types.");
+        },
+      },
+    );
+    // Runs once per append request; Editor remounts when append changes.
+  }, [append, editing]);
   const save = useMutation({
     mutationFn: () =>
       post<{ version: string }>(
@@ -1610,21 +1582,20 @@ function Editor({
   };
   const request = requestFor(action);
   const [composing, setComposing] = useState(false);
-  const busy =
-    save.isPending || update.isPending || composing || form.isPlaceholderData;
+  const busy = save.isPending || editing || composing || form.isPlaceholderData;
   const conflict =
     stale ||
     (save.error instanceof ApiError && save.error.status === 409) ||
-    (update.error instanceof ApiError && update.error.status === 409);
+    (editFailure instanceof ApiError && editFailure.status === 409);
   const configurationState = save.isPending
     ? "Saving"
     : conflict
       ? "Configuration conflict"
       : save.isError
         ? "Save failed"
-        : periodError || form.isError || update.isError
+        : periodError || form.isError || editFailure
           ? "Invalid configuration"
-          : periodPending || update.isPending || composing || dirty || !recipe
+          : periodPending || editing || composing || dirty || !recipe
             ? "Unsaved changes"
             : "Saved";
   const canExecute =
@@ -1633,13 +1604,14 @@ function Editor({
     configurationState === "Saved" &&
     !busy &&
     !form.isError &&
-    !update.isError;
+    !editFailure;
   return (
     <>
       {family === "pipeline" && (
         <Stages
           configured={/^\s*\[convert[.\]]/m.test(draft.text)}
           fields={form.data?.fields ?? []}
+          requests={form.data?.requests ?? []}
           update={update}
           busy={busy}
           recipe={recipe}
@@ -1708,12 +1680,12 @@ function Editor({
           )}
           {
             <>
-              <ErrorNotice error={form.error || update.error} />
+              <ErrorNotice error={form.error || editFailure} />
               {appendError && <p role="alert">{appendError}</p>}
               {form.data && (
                 <>
                   <RequestTable
-                    fields={form.data.fields}
+                    requests={form.data.requests}
                     busy={busy}
                     update={update}
                     onAdd={() => setPickerOpen(true)}
@@ -1738,34 +1710,28 @@ function Editor({
                       view="Markets"
                       scope={key}
                       canAppend
-                      existing={(form.data?.fields ?? [])
-                        .filter((f) => /^requests\.\d+\.data_type$/.test(f.key))
-                        .map((f) => {
-                          const index = f.key.split(".")[1];
-                          const get = (name: string) =>
-                            form.data?.fields.find(
-                              (x) => x.key === `requests.${index}.${name}`,
-                            )?.value ?? "";
-                          return {
-                            identity: [
-                              get("exchange"),
-                              get("market_category"),
-                              get("instrument_type"),
-                              get("scope.identifier"),
-                            ].join("|"),
-                            data_type: f.value,
-                          };
-                        })}
+                      existing={form.data.requests.map((r) => ({
+                        identity: [
+                          r.exchange,
+                          r.market_category,
+                          r.instrument_type,
+                          r.identifier,
+                        ].join("|"),
+                        data_type: r.data_type,
+                      }))}
                       onCancel={() => setPickerOpen(false)}
-                      onApply={(_, requests, mode) => {
-                        setPickerOpen(false);
-                        post<{ text: string }>("/composer/requests", {
-                          family,
-                          text: draft.text,
-                          action: mode === "append" ? "add" : "replace",
-                          requests,
-                        }).then((result) => change(result.text));
-                      }}
+                      onApply={(_, requests, mode) =>
+                        // The picker stays open, with its selection, on failure.
+                        update.mutate(
+                          {
+                            composer: {
+                              action: mode === "append" ? "add" : "replace",
+                              requests,
+                            },
+                          },
+                          { onSuccess: () => setPickerOpen(false) },
+                        )
+                      }
                     />
                   )}
                   <div className="op-fields">
@@ -1808,6 +1774,12 @@ function Editor({
                         </label>
                       ))}
                   </div>
+                  {form.data.omittedFields > 0 && (
+                    <p className="muted">
+                      {form.data.omittedFields} further settings are not listed
+                      here. Their saved values still apply.
+                    </p>
+                  )}
                 </>
               )}
             </>
@@ -1819,7 +1791,7 @@ function Editor({
           {configurationState === "Saving" ? "Saving…" : configurationState}
         </span>
         <div className="row">
-          {(dirty || stale) && (
+          {(dirty || stale || periodPending || editFailure) && (
             <button
               disabled={busy}
               onClick={() => {
@@ -1830,6 +1802,7 @@ function Editor({
                 setPeriodError(null);
                 save.reset();
                 update.reset();
+                setEditFailure(null);
               }}
             >
               Discard
@@ -1842,7 +1815,7 @@ function Editor({
               periodPending ||
               !!periodError ||
               (!!recipe && !dirty) ||
-              update.isError ||
+              !!editFailure ||
               form.isError ||
               !form.data ||
               stale ||
@@ -1947,6 +1920,7 @@ function Editor({
             recipe={recipe}
             version={source.version}
             fields={form.data.fields}
+            requests={form.data.requests}
             saved={configurationState === "Saved"}
           />
         )}
@@ -1971,8 +1945,8 @@ function Editor({
                 ? save.error.message
                 : stale
                   ? "Another session changed this recipe. Refresh and reconcile the saved version; your local draft is preserved."
-                  : update.error instanceof ApiError
-                    ? update.error.message
+                  : editFailure instanceof ApiError
+                    ? editFailure.message
                     : "This configuration conflicts with the saved recipe. Refresh and review it before retrying."
               : configurationState === "Save failed"
                 ? "Save failed. Your draft is preserved; resolve the diagnostic and retry Save recipe before running."

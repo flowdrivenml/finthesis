@@ -38,6 +38,94 @@ TEMPLATES: dict[Family, str] = {
     "merge": merge.TEMPLATE,
 }
 MAX_BYTES = 131072
+# Generic settings listed for editing. Requests are always returned complete.
+MAX_FIELDS = 256
+EDITABLE = frozenset(
+    """start end start_ns end_ns exchange instrument_type market_category identifier data_type
+    ranking_policy target_quote source_key max_files max_staleness_ns max_hops path_policy
+    timeline_ordering reference_publication_id archive_id instrument_id task_id job_id dataset_id
+    content_type product provider provenance content profile instrument workers memory_limit_mb
+    max_open_files ranking_snapshot temporal_policy feed""".split()
+)
+
+
+def _table(value: object) -> dict[str, Any]:
+    return cast(dict[str, Any], value) if isinstance(value, dict) else {}
+
+
+def _items(value: object) -> list[object]:
+    return cast(list[object], value) if isinstance(value, list) else []
+
+
+def _assign(node: Any, name: str, key: str, raw: str) -> None:
+    value = node[name]
+    try:
+        if name in {"start", "end"}:
+            models.check_timestamp(raw)
+        if isinstance(value, datetime):
+            edited = datetime.fromisoformat(raw)
+            if edited.tzinfo is None:
+                raise ValueError
+            node[name] = edited
+        elif isinstance(value, int):
+            node[name] = int(raw)
+        else:
+            node[name] = raw
+    except models.WorkflowError as error:
+        raise HTTPException(422, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(422, f"Check the timestamp or number in {key}.") from error
+
+
+def _scalar_fields(document: Any, changes: dict[str, str]) -> list[dict[str, str]]:
+    """Every editable scalar, applying ``changes`` on the way. Nothing is omitted."""
+    source = _table(document.unwrap().get("source"))
+    publication = bool(source.get("registry_publication_id"))
+    found: list[dict[str, str]] = []
+    remaining = set(changes)
+
+    def visit(node: Any, prefix: str = "") -> None:
+        if isinstance(node, AoT):
+            for index in range(len(node)):
+                visit(node[index], f"{prefix}{index + 1}.")
+        elif isinstance(node, (tomlkit.TOMLDocument, Table, InlineTable)):
+            for name in tuple(cast(dict[str, Any], node)):
+                if not re.fullmatch(r"[a-z][a-z_0-9]*", name):
+                    continue
+                value = node[name]
+                key = prefix + name
+                if key == "archive_pins" or (publication and key in {"source", "interval"}):
+                    continue
+                if isinstance(value, (Table, InlineTable, AoT)):
+                    visit(value, key + ".")
+                elif name in EDITABLE and isinstance(value, (str, int, datetime)):
+                    if key in changes:
+                        remaining.remove(key)
+                        _assign(node, name, key, changes[key])
+                    found.append({"key": key, "value": str(node[name])})
+
+    visit(document)
+    if remaining:
+        raise HTTPException(409, "Refresh the form for the current recipe.")
+    return found
+
+
+def _requests(contents: dict[str, Any]) -> list[dict[str, object]]:
+    """Every configured market request, numbered as removal expects."""
+    result: list[dict[str, object]] = []
+    for index, value in enumerate(_items(contents.get("requests")), 1):
+        item = _table(value)
+        scope = _table(item.get("scope"))
+        names = ("exchange", "market_category", "instrument_type", "data_type")
+        result.append(
+            {
+                "index": index,
+                **{name: str(item.get(name, "")) for name in names},
+                "scope_kind": str(scope.get("kind", "instrument")),
+                "identifier": str(scope.get("identifier", "")),
+            }
+        )
+    return result
 
 
 def library(paths: ProjectPaths, family: Family) -> Path:
@@ -166,10 +254,10 @@ def _append_request(document: Any, append: Any, *, skip_duplicates: bool = False
     request is skipped instead of failing, so the batch stays atomic.
     Returns whether a request was added.
     """
-    requests = document.get("requests")
-    if not isinstance(requests, AoT):
-        requests = tomlkit.aot()
-        document["requests"] = requests
+    if not isinstance(document.get("requests"), AoT):
+        document["requests"] = tomlkit.aot()
+    # tomlkit containers are untyped.
+    requests: Any = document["requests"]
     if not len(requests):
         # First request in an empty draft: build it from the append fields
         # instead of cloning a nonexistent template request.
@@ -179,6 +267,7 @@ def _append_request(document: Any, append: Any, *, skip_duplicates: bool = False
         entry["market_category"] = append.market_category
         entry["data_type"] = append.data_type
         scope = tomlkit.table()
+        scope["kind"] = "instrument"
         scope["identifier"] = append.identifier
         entry["scope"] = scope
         requests.append(entry)
@@ -187,17 +276,20 @@ def _append_request(document: Any, append: Any, *, skip_duplicates: bool = False
         append.exchange,
         append.instrument_type,
         append.market_category,
+        "instrument",
         append.identifier,
         append.data_type,
     )
-    for existing in requests:
-        scope = existing.get("scope") if isinstance(existing, dict) else None
+    for item in cast(list[Any], requests):
+        existing = _table(item)
+        scope = _table(existing.get("scope"))
         if (
-            isinstance(scope, dict)
+            scope
             and (
                 existing.get("exchange"),
                 existing.get("instrument_type"),
                 existing.get("market_category"),
+                scope.get("kind", "instrument"),
                 scope.get("identifier"),
                 existing.get("data_type"),
             )
@@ -214,9 +306,10 @@ def _append_request(document: Any, append: Any, *, skip_duplicates: bool = False
     clone["instrument_type"] = append.instrument_type
     clone["market_category"] = append.market_category
     clone["data_type"] = append.data_type
-    scope = clone.get("scope")
+    scope: Any = clone.get("scope")
     if not isinstance(scope, (Table, InlineTable)):
         raise HTTPException(422, "The first request has no instrument scope to extend.")
+    scope["kind"] = "instrument"
     scope["identifier"] = append.identifier
     requests.append(clone)
     return True
@@ -231,115 +324,22 @@ def form(
     """Edit only simple field values. Preserve comments and all other TOML options."""
     if len(text.encode()) > MAX_BYTES or SENSITIVE.search(text):
         raise HTTPException(422, "Use a bounded TOML recipe without credentials.")
-    fields: list[dict[str, str]] = []
-    remaining = set(changes)
-
-    def visit(node: Any, prefix: str = "") -> None:
-        if len(fields) >= 48:
-            return
-        if isinstance(node, AoT):
-            for index in range(min(len(node), 48)):
-                visit(node[index], f"{prefix}{index + 1}.")
-        elif isinstance(node, (tomlkit.TOMLDocument, Table, InlineTable)):
-            for name in tuple(cast(dict[str, Any], node)):
-                if not re.fullmatch(r"[a-z][a-z_0-9]*", name):
-                    continue
-                value = node[name]
-                key = prefix + name
-                if key == "archive_pins" or (publication and key in {"source", "interval"}):
-                    continue
-                if isinstance(value, (Table, InlineTable, AoT)):
-                    visit(value, key + ".")
-                elif (
-                    name
-                    in {
-                        "start",
-                        "end",
-                        "start_ns",
-                        "end_ns",
-                        "exchange",
-                        "instrument_type",
-                        "market_category",
-                        "identifier",
-                        "data_type",
-                        "ranking_policy",
-                        "target_quote",
-                        "source_key",
-                        "max_files",
-                        "max_staleness_ns",
-                        "max_hops",
-                        "path_policy",
-                        "timeline_ordering",
-                        "reference_publication_id",
-                        "archive_id",
-                        "instrument_id",
-                        "task_id",
-                        "job_id",
-                        "dataset_id",
-                        "content_type",
-                        "product",
-                        "provider",
-                        "provenance",
-                        "content",
-                        "profile",
-                        "instrument",
-                        "workers",
-                        "memory_limit_mb",
-                        "max_open_files",
-                        "ranking_snapshot",
-                        "temporal_policy",
-                        "feed",
-                    }
-                    and isinstance(value, (str, int, datetime))
-                    and len(fields) < 48
-                ):
-                    if key in changes:
-                        raw = changes[key]
-                        remaining.remove(key)
-                        try:
-                            if name in {"start", "end"}:
-                                models.check_timestamp(raw)
-                            if isinstance(value, datetime):
-                                edited = datetime.fromisoformat(raw)
-                                if edited.tzinfo is None:
-                                    raise ValueError
-                                node[name] = edited
-                            elif isinstance(value, int):
-                                node[name] = int(raw)
-                            else:
-                                node[name] = raw
-                        except models.WorkflowError as error:
-                            raise HTTPException(422, str(error)) from error
-                        except ValueError as error:
-                            raise HTTPException(
-                                422, f"Check the timestamp or number in {key}."
-                            ) from error
-                    fields.append({"key": key, "value": str(node[name])})
-
     try:
         document = tomlkit.parse(text)
         check_bounds(text)
         if remove:
-            requests = document.get("requests")
-            if not isinstance(requests, AoT):
+            if not isinstance(cast(dict[str, Any], document).get("requests"), AoT):
                 raise HTTPException(422, "This recipe has no requests to remove.")
+            requests = cast(list[Any], document["requests"])
             for index in sorted(set(remove), reverse=True):
                 if not 1 <= index <= len(requests):
                     raise HTTPException(422, f"Request {index} does not exist.")
                 del requests[index - 1]
-        source_data = document.unwrap().get("source")
-        publication = (
-            cast(dict[str, Any], source_data).get("registry_publication_id")
-            if isinstance(source_data, dict)
-            else None
-        )
-        visit(document)
-        if remaining:
-            raise HTTPException(409, "Refresh the form for the current recipe.")
+        _scalar_fields(document, changes)
         appended = 0
         skipped: list[str] = []
         if append is not None:
-            appends = append if isinstance(append, list) else [append]
+            appends = cast(list[Any], append if isinstance(append, list) else [append])
             for item in appends:
                 if _append_request(document, item, skip_duplicates=len(appends) > 1):
                     appended += 1
@@ -347,21 +347,23 @@ def form(
                     skipped.append(item.data_type)
         contents = document.unwrap()
 
+        # Describe the resulting document, after removals, changes and additions.
+        generic = [
+            field
+            for field in _scalar_fields(document, {})
+            if not field["key"].startswith("requests.")
+        ]
+        shown = [field for field in generic if field["key"].startswith("interval.")]
+        others = [field for field in generic if not field["key"].startswith("interval.")]
+        shown += others[: MAX_FIELDS - len(shown)]
+
         def entries(key: str) -> list[dict[str, Any]]:
-            value = contents.get(key)
-            return (
-                [
-                    cast(dict[str, Any], item)
-                    for item in cast(list[object], value)
-                    if isinstance(item, dict)
-                ]
-                if isinstance(value, list)
-                else []
-            )
+            return [_table(item) for item in _items(contents.get(key)) if _table(item)]
 
         selection = contents.get("selection")
-        derived = cast(dict[str, Any], selection) if isinstance(selection, dict) else {}
+        derived = _table(selection)
         ids = derived.get("publication_ids")
+        publication = _table(contents.get("source")).get("registry_publication_id")
         return {
             "text": tomlkit.dumps(document) if changes or append is not None or remove else text,
             "appended": appended if append is not None else None,
@@ -375,16 +377,9 @@ def form(
             "sourcePublication": str(publication) if publication else None,
             "registeredGroups": [str(group.get("instrument", "")) for group in entries("inputs")],
             "pinned": "selection_sha256" in contents or "archive_pins" in contents,
-            "fields": fields,
-            "requests": [
-                str(item.get("exchange", ""))
-                + " · "
-                + str(item["scope"].get("identifier", ""))
-                + " · "
-                + str(item.get("data_type", ""))
-                for item in entries("requests")
-                if isinstance(item.get("scope"), dict)
-            ],
+            "fields": shown,
+            "omittedFields": len(generic) - len(shown),
+            "requests": _requests(contents),
             "archives": [str(item.get("archive_id")) for item in entries("archive_pins")],
             "files": [str(item) for item in contents.get("dataset_ids", [])]
             if isinstance(contents.get("dataset_ids"), list)

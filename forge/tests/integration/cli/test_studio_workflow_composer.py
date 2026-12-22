@@ -128,11 +128,20 @@ async def test_reproduction(
 ) -> None:
     saved = {**await save(client), "options": {"action": "run"}}
     preview = (await client.post("/recipe-library/python", json=saved)).raise_for_status().json()
+    # The default export loads the saved recipe and checks its revision.
+    assert preview["mode"] == "reference" and preview["sha256"] in preview["code"]
+    snapshot = (
+        (await client.post("/recipe-library/python", json={**saved, "mode": "snapshot"}))
+        .raise_for_status()
+        .json()
+    )
     code = preview["code"]
-    assert "recipe.run(" not in code and preview["registry"] in code
+    for exported in (code, snapshot["code"]):
+        assert "recipe.run(" not in exported and preview["registry"] in exported
+    # A self-contained export carries the exact saved recipe.
     assert any(
         isinstance(node, ast.Constant) and node.value == TEMPLATES["pipeline"]
-        for node in ast.walk(ast.parse(code))
+        for node in ast.walk(ast.parse(snapshot["code"]))
     )
     project = projects.initialize(context.paths, "liquidity")
     body = {
@@ -382,3 +391,28 @@ task_id=5
     assert (
         await client.post(url, json={"text": text + paths, "version": version})
     ).status_code == 422
+
+
+async def test_large_recipe_preview_matches_the_saved_file(client: httpx.AsyncClient) -> None:
+    head = "version = 2\n[interval]\nstart = 2026-09-01T00:00:00Z\nend = 2026-09-02T00:00:00Z\n"
+    text = head + "".join(
+        f'[[requests]]\nexchange = "{exchange}"\ninstrument_type = "perpetual"\n'
+        f'market_category = "linear"\ndata_type = "{data_type}"\n'
+        f'scope = {{ kind = "instrument", identifier = "C{i}USDT" }}\n'
+        for i in range(20)
+        for exchange in ("bybit" if i % 2 else "gateio",)
+        for data_type in ("trades", "order_book_l2")
+    )
+    saved = await client.post("/workflows/pipeline/large/save", json={"text": text, "version": ""})
+    assert saved.status_code == 200, saved.text
+    stored = (await client.get("/workflows/pipeline/large")).json()["text"]
+    shown = (
+        (await client.post("/workflows/form", json={"text": stored, "changes": {}}))
+        .raise_for_status()
+        .json()["requests"]
+    )
+    assert [(r["identifier"], r["exchange"], r["data_type"]) for r in shown] == [
+        (r["scope"]["identifier"], r["exchange"], r["data_type"])
+        for r in tomllib.loads(stored)["requests"]
+    ]
+    assert len(shown) == 40

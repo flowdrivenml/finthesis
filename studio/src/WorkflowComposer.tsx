@@ -6,10 +6,21 @@ import type { Detail } from "./model";
 import { ErrorNotice } from "./OperationControls";
 import { Picker, InputList } from "./WorkflowPicker";
 
+export type RecipeRequest = {
+  index: number;
+  exchange: string;
+  market_category: string;
+  instrument_type: string;
+  data_type: string;
+  scope_kind: string;
+  identifier: string;
+};
+
 export type Form = {
   text: string;
   fields: { key: string; value: string }[];
-  requests: string[];
+  omittedFields: number;
+  requests: RecipeRequest[];
   archives: string[];
   files: string[];
   conversion: boolean;
@@ -266,6 +277,7 @@ export function Composer({
   }, [conversionFocus]);
   const [resolve, setResolve] = useState(false);
   const compose = useMutation({
+    mutationKey: ["recipe-edit", scope],
     mutationFn: ({
       path,
       body,
