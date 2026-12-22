@@ -74,7 +74,22 @@
   & .table-wrap {
     max-height: 430px;
   }
+  & table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  & th {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 1;
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+  }
   & td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
     overflow-wrap: anywhere;
     min-width: 108px;
   }
