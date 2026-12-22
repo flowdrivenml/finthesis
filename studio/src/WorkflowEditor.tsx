@@ -9,7 +9,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Download,
   ExternalLink,
-  FileCode2,
   GitMerge,
   History,
   Layers,
@@ -365,7 +364,7 @@ function Editor({
   const query = useQueryClient();
   const [draft, setDraft] = useState(drafts.get(key) ?? source);
   const [name, setName] = useState(recipe);
-  const [action, setAction] = useState(workflow.actions[0]);
+  const action = workflow.actions[0];
   const [flag, setFlag] = useState(false);
   const [rate, setRate] = useState("");
   const [limit, setLimit] = useState("100");
@@ -486,16 +485,6 @@ function Editor({
     return request;
   };
   const request = requestFor(action);
-  let option = "";
-  if (family === "pipeline" && action === "run")
-    option = "Stop after normalization preparation";
-  if (family === "acquisition" && action === "plan")
-    option = "Verify local archives";
-  if (family === "acquisition" && ["map", "download"].includes(action))
-    option = "Refresh provider metadata";
-  if (family === "normalize" && action === "run")
-    option = "Allow partial registration";
-  if (action === "prepare") option = "Preview without writing";
   const [composing, setComposing] = useState(false);
   const busy =
     save.isPending || update.isPending || composing || form.isPlaceholderData;
@@ -678,6 +667,44 @@ function Editor({
       )}
       <section className="stack panel pad">
         <h2>Execute</h2>
+        <div className="row">
+          {family === "acquisition" && (
+            <label>
+              Result limit
+              <input
+                type="number"
+                min={1}
+                max={10000}
+                value={limit}
+                onChange={(event) => setLimit(event.target.value)}
+              />
+            </label>
+          )}
+          {family === "acquisition" && (
+            <label>
+              Requests per second
+              <input
+                type="number"
+                step="any"
+                placeholder="Provider default"
+                value={rate}
+                onChange={(event) => setRate(event.target.value)}
+              />
+            </label>
+          )}
+          <label className="row">
+            <input
+              type="checkbox"
+              checked={flag}
+              onChange={(event) => setFlag(event.target.checked)}
+            />
+            {family === "pipeline"
+              ? "Stop after normalization preparation"
+              : family === "acquisition"
+                ? "Refresh provider metadata"
+                : "Allow partial registration"}
+          </label>
+        </div>
         {!recipe || dirty || stale || busy || update.isError ? (
           <p className="muted">
             Save the current recipe to run an action. Unsaved drafts never
