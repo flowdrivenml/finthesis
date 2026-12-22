@@ -113,3 +113,44 @@
 .market-browser p {
   overflow-wrap: anywhere;
 }
+
+.instrument-menu {
+  position: fixed;
+  z-index: 50;
+  width: 260px;
+  padding: 6px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
+}
+.instrument-menu-head {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 6px;
+}
+.instrument-menu-head strong {
+  font-family: var(--mono);
+}
+.instrument-menu-head span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.instrument-menu button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text);
+  cursor: pointer;
+}
+.instrument-menu button:hover,
+.instrument-menu button:focus-visible {
+  background: var(--accent);
+  outline: none;
+}

@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   CloudDownload,
@@ -55,7 +54,6 @@ const columns = {
     "qty_step",
     "fetched_at",
   ],
-  Evidence: ["identity_key", "id", "evidence_kind", "source_observed_at"],
   Instruments: [
     "symbol",
     "exchange",
@@ -67,11 +65,6 @@ const columns = {
   ],
 };
 type View = keyof typeof columns;
-
-const identity = (row: Row) =>
-  [row.exchange, row.instrument_type, row.market_category, row.symbol].join(
-    ".",
-  );
 
 function Pager({
   offset,
@@ -103,77 +96,6 @@ function Pager({
   );
 }
 
-function Details({
-  row,
-  navigate,
-}: {
-  row: Row;
-  navigate: Workspace["navigate"];
-}) {
-  const ref = identity(row);
-  const [offset, go] = useState(0);
-  const args = new URLSearchParams({ identity: ref, offset: String(offset) });
-  const specs = useQuery({
-    queryKey: ["specifications", ref, offset],
-    enabled: !!row.symbol,
-    queryFn: ({ signal }) =>
-      api<Page>("/inventory/specifications?" + args, signal),
-  });
-  const params = new URLSearchParams({
-    family: "acquisition",
-    exchange: row.exchange,
-    market_category: row.market_category,
-    instrument_type: row.instrument_type,
-    instrument: row.symbol,
-  });
-  return (
-    <article className="panel pad stack">
-      <div className="between">
-        <h2>{row.symbol ?? row.name ?? row.code ?? row.identity_key}</h2>
-        {row.symbol &&
-          exchanges.includes(row.exchange) &&
-          categories.includes(row.market_category) && (
-            <button
-              className="primary"
-              onClick={() => navigate("/workflows?" + params)}
-            >
-              Draft acquisition <ArrowRight />
-            </button>
-          )}
-      </div>
-      {row.symbol && (
-        <>
-          <p className="muted">
-            Check the historical dates and provider support before planning a
-            download. Current specifications alone cannot establish historical
-            applicability.
-          </p>
-          <h3>Specification evidence</h3>
-          {specs.error && <p role="alert">{specs.error.message}</p>}
-          {specs.data && !specs.data.rows.length && (
-            <p className="muted">
-              No specification retained for this identity.
-            </p>
-          )}
-          {specs.data?.rows.map((entry, i) => (
-            <details key={i}>
-              <summary>
-                {entry.basis} · {entry.valid_from ?? "No recorded start"} →{" "}
-                {entry.valid_to ?? "No recorded end"}
-              </summary>
-              <Facts data={entry} />
-            </details>
-          ))}
-          {(!!offset || specs.data?.more) && (
-            <Pager offset={offset} more={!!specs.data?.more} go={go} />
-          )}
-        </>
-      )}
-      <h3>Recorded fields</h3>
-      <Facts data={row} />
-    </article>
-  );
-}
 function Declaration() {
   const [entity, kind] = useState("exchange");
   const [declaration, edit] = useState("");
@@ -275,7 +197,6 @@ const filters: Record<View, string[]> = {
   Instruments: ["market_category", "instrument", ...listed],
   Entries: [...common, "excluded", "conversion"],
   Rankings: ["currency", "universe"],
-  Evidence: [],
   Specifications: [],
   Exchanges: [],
 };
@@ -293,7 +214,6 @@ const sorts: Record<View, string[]> = {
   Exchanges: ["code", "name", "id"],
   Entries: ["rank", "symbol", "reference", "observed"],
   Rankings: ["created", "policy", "currency", "ranked", "universe", "id"],
-  Evidence: ["identity", "id", "observed", "kind"],
   Specifications: [],
 };
 const options: Record<string, string[]> = {
@@ -362,6 +282,98 @@ function Filters({ view, apply }: { view: View; apply: (value: Row) => void }) {
     </details>
   );
 }
+const actionable = (row: Row) =>
+  !!(
+    row.symbol &&
+    row.exchange &&
+    row.instrument_type &&
+    row.market_category &&
+    exchanges.includes(row.exchange) &&
+    categories.includes(row.market_category)
+  );
+
+type MenuState = { row: Row; x: number; y: number; above: boolean };
+
+function InstrumentMenu({
+  menu,
+  navigate,
+  close,
+}: {
+  menu: MenuState;
+  navigate: Workspace["navigate"];
+  close: () => void;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    first.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const buttons =
+          root.current?.querySelectorAll<HTMLButtonElement>("button");
+        if (!buttons?.length) return;
+        const index = Array.from(buttons).indexOf(
+          document.activeElement as HTMLButtonElement,
+        );
+        const next =
+          buttons[
+            (index + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) %
+              buttons.length
+          ];
+        next?.focus();
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) close();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [close]);
+  const go = (family: string) => {
+    const params = new URLSearchParams({
+      family,
+      exchange: menu.row.exchange,
+      market_category: menu.row.market_category,
+      instrument_type: menu.row.instrument_type,
+      instrument: menu.row.symbol,
+    });
+    navigate("/workflows?" + params);
+  };
+  return (
+    <div
+      ref={root}
+      className="instrument-menu"
+      role="menu"
+      aria-label={menu.row.symbol + " actions"}
+      style={{
+        left: menu.x,
+        top: menu.y,
+        transform: menu.above ? "translateY(-100%)" : undefined,
+      }}
+    >
+      <p className="instrument-menu-head">
+        <strong>{menu.row.symbol}</strong>
+        <span>
+          {menu.row.exchange} · {menu.row.market_category}
+        </span>
+      </p>
+      <button ref={first} role="menuitem" onClick={() => go("acquisition")}>
+        Add to acquisition recipe
+      </button>
+      <button role="menuitem" onClick={() => go("pipeline")}>
+        {" "}
+        Add to pipeline
+      </button>
+    </div>
+  );
+}
+
 function Browser({
   catalogue,
   navigate,
@@ -375,12 +387,22 @@ function Browser({
   const [applied, filter] = useState<Row>({});
   const provider = useMarketStatus(!catalogue);
   const [offset, setOffset] = useState(0);
-  const [row, select] = useState<Row>();
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const [snapshot, pin] = useState("");
   const [mode, show] = useState<"browse" | "write" | "policies">("browse");
   function page(next: number) {
     setOffset(next);
-    select(undefined);
+    setMenu(null);
+  }
+  function openMenu(row: Row, trigger: HTMLElement) {
+    const rect = trigger.getBoundingClientRect();
+    const width = 260;
+    setMenu({
+      row,
+      x: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      y: rect.bottom + 4,
+      above: rect.bottom + 170 > window.innerHeight,
+    });
   }
   function switchView(next: View, id = "") {
     page(0);
@@ -394,10 +416,10 @@ function Browser({
   const args = new URLSearchParams({ search: query, offset: String(offset) });
   if (catalogue)
     args.set("entity", view === "Exchanges" ? "exchange" : "instrument");
-  const specifications = view === "Specifications" || view === "Evidence";
+  const specifications = view === "Specifications";
   if (specifications) {
     args.delete("entity");
-    args.set("current", String(view === "Specifications"));
+    args.set("current", "true");
   }
   for (const [field, value] of Object.entries(applied)) args.set(field, value);
   if (snapshot) args.set("snapshot", snapshot);
@@ -420,7 +442,7 @@ function Browser({
     queryFn: ({ signal }) => api<Page>(path, signal),
   });
   const tabs: View[] = catalogue
-    ? ["Instruments", "Exchanges", "Specifications", "Evidence"]
+    ? ["Instruments", "Exchanges", "Specifications"]
     : ["Markets", "Rankings"];
   return (
     <div className="stack market-browser">
@@ -575,19 +597,26 @@ function Browser({
                   </thead>
                   <tbody>
                     {results.data.rows.map((r, i) => (
-                      <tr key={i} className={row === r ? "picked" : ""}>
+                      <tr key={i}>
                         {columns[view].map((key, j) => (
                           <td key={key}>
-                            {j === 0 ? (
+                            {j === 0 && view === "Rankings" ? (
                               <button
-                                aria-pressed={row === r}
-                                onClick={() =>
-                                  view === "Rankings"
-                                    ? switchView("Entries", r.id)
-                                    : select(r)
+                                onClick={() => switchView("Entries", r.id)}
+                              >
+                                {r[key]}
+                              </button>
+                            ) : j === 0 && actionable(r) ? (
+                              <button
+                                aria-haspopup="menu"
+                                aria-expanded={menu?.row === r}
+                                onClick={(e) =>
+                                  menu?.row === r
+                                    ? setMenu(null)
+                                    : openMenu(r, e.currentTarget)
                                 }
                               >
-                                {r[key]} <ArrowRight />
+                                {r[key]}
                               </button>
                             ) : (
                               (r[key] ?? "—")
@@ -600,13 +629,12 @@ function Browser({
                 </table>
               </div>
             ))}
-          {row && view === "Entries" ? (
-            <section className="panel pad stack">
-              <h2>Retained entry · {row.instrument_reference}</h2>
-              <Facts data={row} />
-            </section>
-          ) : (
-            row && <Details key={identity(row)} row={row} navigate={navigate} />
+          {menu && (
+            <InstrumentMenu
+              menu={menu}
+              navigate={navigate}
+              close={() => setMenu(null)}
+            />
           )}
         </>
       )}

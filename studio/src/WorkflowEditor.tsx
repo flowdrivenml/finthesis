@@ -566,7 +566,10 @@ export function Workflows(props: Workspace) {
   });
   const family = url.get("family") || url.get("operation") || "pipeline";
   const workflow = inventory.data?.find((item) => item.family === family);
-  const instrument = family === "acquisition" ? url.get("instrument") : null;
+  const instrument =
+    family === "acquisition" || family === "pipeline"
+      ? url.get("instrument")
+      : null;
   const recipe = instrument
     ? ""
     : (url.get("recipe") ?? workflow?.recipes[0] ?? "");
@@ -587,12 +590,12 @@ export function Workflows(props: Workspace) {
         !Object.values(selection).every((value) => value && value.length <= 128)
       )
         throw new Error(
-          "Return to Markets to select the exchange, instrument type and market category.",
+          "Return to Markets or Catalogue to select the exchange, instrument type and market category.",
         );
       return post<Form>("/workflows/form", {
         text: workflow?.template?.replace(
           /^# Working example.*$/m,
-          "# Draft from Markets. Confirm eligibility and coverage.",
+          "# Draft from instrument. Confirm eligibility and coverage.",
         ),
         changes: selection,
       });
@@ -696,8 +699,8 @@ export function Workflows(props: Workspace) {
 
           {instrument && (
             <p className="op-warning">
-              Draft from Markets · {instrument}. Review the dates and data type
-              before saving.
+              Draft from instrument · {instrument}. Review the dates and data
+              type before saving.
             </p>
           )}
           {source ? (
