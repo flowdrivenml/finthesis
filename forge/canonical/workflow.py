@@ -243,9 +243,11 @@ async def recordings(paths: ProjectPaths) -> list[dict[str, Any]]:
     raw_root = paths.raw_dir.resolve()
     async with database_connection(database_dsn(paths.root)) as connection:
         cursor = await connection.execute(
-            """SELECT id,exchange,instrument_id,relative_path,sha256,size_bytes,format,
-                      container,member,header,delimiter,description,evidence
-               FROM canonical_recordings ORDER BY id"""
+            """SELECT r.id,r.exchange,r.instrument_id,r.relative_path,r.sha256,r.size_bytes,
+                      r.format,r.container,r.member,r.header,r.delimiter,r.description,r.evidence,
+                      i.symbol,i.market_category,i.instrument_type
+               FROM canonical_recordings r
+               LEFT JOIN catalog_instruments i ON i.id=r.instrument_id ORDER BY r.id"""
         )
         rows = await cursor.fetchall()
     values: list[dict[str, Any]] = []
@@ -268,6 +270,8 @@ async def recordings(paths: ProjectPaths) -> list[dict[str, Any]]:
                 description=cast(str | None, row[11]),
                 columns=[str(c) for c in cast(list[str], (evidence or {}).get("columns") or [])],
             ).as_dict()
+            # Display identity only; the stored recording identity is unchanged.
+            | {"symbol": row[13], "market_category": row[14], "instrument_type": row[15]}
         )
     return values
 

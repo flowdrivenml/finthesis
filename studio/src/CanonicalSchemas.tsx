@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { InstrumentSelect, type Instrument } from "./InstrumentSelect";
+import {
+  InstrumentSelect,
+  instrumentLabel,
+  type Instrument,
+} from "./InstrumentSelect";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -69,6 +73,9 @@ type Recording = {
   id: number;
   exchange: string;
   instrument_id: number;
+  symbol: string | null;
+  market_category: string | null;
+  instrument_type: string | null;
   relative_path: string;
   sha256: string;
   size_bytes: number;
@@ -960,7 +967,17 @@ function RecordingSection({ onRegistered }: { onRegistered: () => void }) {
             <tr key={recording.id}>
               <td>{recording.id}</td>
               <td>{recording.exchange}</td>
-              <td>{recording.instrument_id}</td>
+              <td>
+                {recording.symbol
+                  ? instrumentLabel({
+                      id: String(recording.instrument_id),
+                      symbol: recording.symbol,
+                      exchange: recording.exchange,
+                      market_category: recording.market_category ?? "",
+                      instrument_type: recording.instrument_type ?? "",
+                    })
+                  : `Unknown instrument ${recording.instrument_id}`}
+              </td>
               <td className="mono">{recording.relative_path}</td>
               <td>
                 {recording.format}

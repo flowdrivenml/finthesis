@@ -69,6 +69,9 @@ try {
       .click();
     await register.click();
     await page.getByText(/Recording \d+ registered\./).waitFor();
+    await page
+      .getByRole("cell", { name: "BTCUSDT · Bybit · Linear · Perpetual" })
+      .waitFor();
     assert.deepEqual(errors, []);
     console.log(
       "Registered a recording against an explicitly chosen instrument.",
