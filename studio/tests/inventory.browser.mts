@@ -204,21 +204,39 @@ async function setup(t: TestContext, path: string) {
           {
             family: "acquisition",
             actions: ["plan"],
-            recipes: [],
+            recipes: ["saved_recipe"],
             template: template(1),
           },
           {
             family: "pipeline",
             actions: ["run"],
-            recipes: [],
+            recipes: ["saved_recipe"],
             template: template(2),
           },
         ],
+      });
+    } else if (
+      /^\/api\/v1\/workflows\/(acquisition|pipeline)\/[^/]+$/.test(
+        reqUrl.pathname,
+      )
+    ) {
+      await route.fulfill({
+        json: {
+          text: template(reqUrl.pathname.includes("pipeline") ? 2 : 1),
+          version: "v1",
+        },
       });
     } else if (reqUrl.pathname === "/api/v1/workflows/form") {
       const body = route.request().postDataJSON() as {
         text: string;
         changes: Record<string, string>;
+        append?: {
+          exchange: string;
+          instrument_type: string;
+          market_category: string;
+          identifier: string;
+          data_type: string;
+        };
       };
       let text = body.text;
       for (const [key, value] of Object.entries(body.changes)) {
@@ -228,10 +246,31 @@ async function setup(t: TestContext, path: string) {
           `${field} = "${value}"`,
         );
       }
+      if (body.append) {
+        const a = body.append;
+        const duplicate =
+          text.includes(`exchange = "${a.exchange}"`) &&
+          text.includes(`identifier = "${a.identifier}"`) &&
+          text.includes(`data_type = "${a.data_type}"`);
+        if (duplicate) {
+          await route.fulfill({ status: 409, json: { detail: "duplicate" } });
+          return;
+        }
+        text += `\n[[requests]]\nexchange = "${a.exchange}"\ninstrument_type = "${a.instrument_type}"\nmarket_category = "${a.market_category}"\ndata_type = "${a.data_type}"\n[requests.scope]\nkind = "instrument"\nidentifier = "${a.identifier}"\n`;
+      }
+      const fields = [...text.matchAll(/^([a-z_]+) = "([^"]*)"$/gm)].map(
+        (m) => ({
+          key:
+            m[1] === "identifier"
+              ? "requests.1.scope.identifier"
+              : `requests.1.${m[1]}`,
+          value: m[2],
+        }),
+      );
       await route.fulfill({
         json: {
           text,
-          fields: [],
+          fields,
           requests: [],
           archives: [],
           files: [],
@@ -248,7 +287,11 @@ async function setup(t: TestContext, path: string) {
     }
   });
   await page.goto(url + path);
-  await page.locator("table tbody tr").first().waitFor();
+  if (path.startsWith("/workflows")) {
+    await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  } else {
+    await page.locator("table tbody tr").first().waitFor();
+  }
   return { page, requests };
 }
 
@@ -259,6 +302,12 @@ const firstSymbol = (page: Page) =>
     .locator("td")
     .first()
     .locator("button");
+
+// The destination dialog defaults to "Create new"; confirm it.
+async function confirmDestination(page: Page) {
+  await page.getByRole("button", { name: "Add request" }).click();
+  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+}
 
 test("catalogue has no Evidence tab and remaining tabs work", async (t) => {
   const { page } = await setup(t, "/catalogue");
@@ -309,7 +358,7 @@ test("acquisition action prepopulates the full instrument identity", async (t) =
   await page
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
-  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  await confirmDestination(page);
   const editor = page.getByLabel("Recipe TOML");
   await editor.waitFor();
   const text = await editor.inputValue();
@@ -324,7 +373,7 @@ test("pipeline action prepopulates the same identity without executing", async (
   const { page, requests } = await setup(t, "/catalogue");
   await firstSymbol(page).click();
   await page.getByRole("menuitem", { name: "Add to pipeline" }).click();
-  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  await confirmDestination(page);
   const editor = page.getByLabel("Recipe TOML");
   await editor.waitFor();
   const text = await editor.inputValue();
@@ -343,7 +392,7 @@ test("acquisition then pipeline for the same instrument keep separate drafts", a
   await page
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
-  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  await confirmDestination(page);
   const editor = page.getByLabel("Recipe TOML");
   await editor.waitFor();
   assert.match(await editor.inputValue(), /version = 1/);
@@ -356,7 +405,7 @@ test("acquisition then pipeline for the same instrument keep separate drafts", a
   await page.locator("table tbody tr").first().waitFor();
   await firstSymbol(page).click();
   await page.getByRole("menuitem", { name: "Add to pipeline" }).click();
-  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  await confirmDestination(page);
   await editor.waitFor();
   const text = await editor.inputValue();
   assert.match(text, /version = 2/);
@@ -368,7 +417,7 @@ test("pipeline then acquisition for the same instrument keep separate drafts", a
   const { page } = await setup(t, "/catalogue");
   await firstSymbol(page).click();
   await page.getByRole("menuitem", { name: "Add to pipeline" }).click();
-  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  await confirmDestination(page);
   const editor = page.getByLabel("Recipe TOML");
   await editor.waitFor();
   assert.match(await editor.inputValue(), /version = 2/);
@@ -381,7 +430,7 @@ test("pipeline then acquisition for the same instrument keep separate drafts", a
   await page
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
-  await page.getByRole("heading", { name: "Workflows" }).waitFor();
+  await confirmDestination(page);
   await editor.waitFor();
   assert.match(await editor.inputValue(), /version = 1/);
 });
@@ -396,11 +445,168 @@ test("identical symbols on different exchanges stay distinct", async (t) => {
   await page
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
+  await confirmDestination(page);
   const editor = page.getByLabel("Recipe TOML");
   await editor.waitFor();
   const text = await editor.inputValue();
   assert.match(text, /market_category = "spot"/);
   assert.match(text, /instrument_type = "spot"/);
+});
+
+test("appending to an existing saved recipe keeps both requests", async (t) => {
+  const { page, requests } = await setup(t, "/catalogue");
+  await firstSymbol(page).click();
+  await page
+    .getByRole("menuitem", { name: "Add to acquisition recipe" })
+    .click();
+  await page.getByLabel("Add to existing recipe").check();
+  await page
+    .getByRole("combobox", { name: "Recipe" })
+    .selectOption("saved_recipe");
+  await page.getByRole("button", { name: "Add request" }).click();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  const text = await editor.inputValue();
+  assert.match(text, /exchange = "bybit"/);
+  assert.match(text, /exchange = "binance"/);
+  assert.equal(text.match(/\[\[requests\]\]/g)?.length, 2);
+  assert.ok(!requests.some((r) => /\/save(\?|$)/.test(r)), "no automatic save");
+});
+
+test("appending to an unsaved draft preserves existing edits", async (t) => {
+  const { page } = await setup(
+    t,
+    "/workflows?family=acquisition&recipe=saved_recipe",
+  );
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  // Edit a form field (blur applies it) to create an unsaved draft.
+  const exchangeField = page.locator('input[value="bybit"]');
+  await exchangeField.waitFor();
+  await exchangeField.fill("okx");
+  await exchangeField.blur();
+  await page.waitForFunction(() =>
+    (
+      document.querySelector(
+        'textarea[aria-label="Recipe TOML"]',
+      ) as HTMLTextAreaElement | null
+    )?.value.includes('exchange = "okx"'),
+  );
+  await page.evaluate(() => {
+    history.pushState(null, "", "/catalogue");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.locator("table tbody tr").first().waitFor();
+  await firstSymbol(page).click();
+  await page
+    .getByRole("menuitem", { name: "Add to acquisition recipe" })
+    .click();
+  await page.getByText("Add to current draft (saved_recipe)").waitFor();
+  await page.getByLabel("Add to current draft (saved_recipe)").check();
+  await page.getByRole("button", { name: "Add request" }).click();
+  await editor.waitFor();
+  await page.waitForFunction(
+    () =>
+      (
+        (
+          document.querySelector(
+            'textarea[aria-label="Recipe TOML"]',
+          ) as HTMLTextAreaElement | null
+        )?.value.match(/\[\[requests\]\]/g) ?? []
+      ).length === 2,
+  );
+  const text = await editor.inputValue();
+  assert.match(text, /exchange = "okx"/, "unsaved edit preserved");
+  assert.match(text, /exchange = "binance"/);
+  assert.equal(text.match(/\[\[requests\]\]/g)?.length, 2);
+});
+
+test("duplicate request is rejected without modifying the draft", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  await firstSymbol(page).click();
+  await page
+    .getByRole("menuitem", { name: "Add to acquisition recipe" })
+    .click();
+  await page.getByLabel("Add to existing recipe").check();
+  await page
+    .getByRole("combobox", { name: "Recipe" })
+    .selectOption("saved_recipe");
+  await page.getByRole("button", { name: "Add request" }).click();
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  // The draft now contains the binance request; appending it again must
+  // be rejected and leave the draft untouched.
+  await page.evaluate(() => {
+    history.pushState(null, "", "/catalogue");
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.locator("table tbody tr").first().waitFor();
+  await firstSymbol(page).click();
+  await page
+    .getByRole("menuitem", { name: "Add to acquisition recipe" })
+    .click();
+  await page.getByLabel("Add to current draft (saved_recipe)").check();
+  await page.getByRole("button", { name: "Add request" }).click();
+  await editor.waitFor();
+  await page.getByRole("alert").waitFor();
+  assert.equal(
+    (await editor.inputValue()).match(/\[\[requests\]\]/g)?.length,
+    2,
+  );
+});
+
+test("trades and depth for the same instrument are both kept", async (t) => {
+  const { page } = await setup(t, "/catalogue");
+  const append = async (dataType: string) => {
+    await firstSymbol(page).click();
+    await page
+      .getByRole("menuitem", { name: "Add to acquisition recipe" })
+      .click();
+    await page.getByLabel("Data type").selectOption(dataType);
+    await page.locator("dialog").waitFor();
+    if (await page.getByLabel("Add to current draft (saved_recipe)").count()) {
+      await page.getByLabel("Add to current draft (saved_recipe)").check();
+    } else {
+      await page.getByLabel("Add to existing recipe").check();
+      await page
+        .getByRole("combobox", { name: "Recipe" })
+        .selectOption("saved_recipe");
+    }
+    await page.getByRole("button", { name: "Add request" }).click();
+    await page.getByLabel("Recipe TOML").waitFor();
+    await page.waitForFunction(
+      (expected) =>
+        (
+          (
+            document.querySelector(
+              'textarea[aria-label="Recipe TOML"]',
+            ) as HTMLTextAreaElement | null
+          )?.value.match(/\[\[requests\]\]/g) ?? []
+        ).length >= expected,
+      dataType === "trades" ? 2 : 3,
+    );
+    await page.evaluate(() => {
+      history.pushState(null, "", "/catalogue");
+      dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await page.locator("table tbody tr").first().waitFor();
+  };
+  await append("trades");
+  await append("order_book_l2");
+  // Return to the draft to inspect the accumulated requests.
+  await page.evaluate(() => {
+    history.pushState(
+      null,
+      "",
+      "/workflows?family=acquisition&recipe=saved_recipe",
+    );
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const editor = page.getByLabel("Recipe TOML");
+  await editor.waitFor();
+  const text = await editor.inputValue();
+  assert.equal(text.match(/\[\[requests\]\]/g)?.length, 3);
+  assert.match(text, /data_type = "order_book_l2"/);
 });
 
 test("non-instrument rows have no action button", async (t) => {

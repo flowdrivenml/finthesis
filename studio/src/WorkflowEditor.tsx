@@ -4,7 +4,7 @@ import { Composer, type Form } from "./WorkflowComposer";
 import { Picker } from "./WorkflowPicker";
 import { Library, Archived } from "./WorkflowLibrary";
 import Imports from "./Imports";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Download,
@@ -70,6 +70,30 @@ function Stages({ configured }: { configured: boolean }) {
 
 // Keep unsaved work scoped to this tab, without persisting recipe content to disk.
 const drafts = new Map<string, Source>();
+export type AppendRequest = {
+  exchange: string;
+  instrument_type: string;
+  market_category: string;
+  identifier: string;
+  data_type: "trades" | "order_book_l2";
+};
+
+const UNSAVED_DRAFT_KEY = "finthesis:unsaved-draft";
+
+function recordUnsavedDraft(family: string, recipe: string, key: string) {
+  try {
+    if (recipe)
+      sessionStorage.setItem(
+        UNSAVED_DRAFT_KEY,
+        JSON.stringify({ family, recipe, key }),
+      );
+    else if (sessionStorage.getItem(UNSAVED_DRAFT_KEY)?.includes(key))
+      sessionStorage.removeItem(UNSAVED_DRAFT_KEY);
+  } catch {
+    // Session storage is a convenience only; drafts live in memory.
+  }
+}
+
 function Editor({
   workflow,
   workspace,
@@ -78,6 +102,7 @@ function Editor({
   recipe,
   source,
   navigate,
+  append,
 }: {
   workspace: Workspace;
   inventory: Family[];
@@ -85,6 +110,7 @@ function Editor({
   scope: string;
   recipe: string;
   source: Source;
+  append?: AppendRequest | null;
 } & Nav) {
   const family = workflow.family;
   const key = scope + "/" + family + "/" + recipe;
@@ -101,9 +127,37 @@ function Editor({
   const change = (text: string) => {
     const next = { text, version: draft.version };
     setDraft(next);
-    if (text !== source.text) drafts.set(key, next);
-    else drafts.delete(key);
+    if (text !== source.text) {
+      drafts.set(key, next);
+      recordUnsavedDraft(family, recipe, key);
+    } else {
+      drafts.delete(key);
+      if (sessionStorage.getItem(UNSAVED_DRAFT_KEY)?.includes(key))
+        sessionStorage.removeItem(UNSAVED_DRAFT_KEY);
+    }
   };
+  const [appendError, setAppendError] = useState<string | null>(null);
+  const appliedAppend = useRef<string | null>(null);
+  useEffect(() => {
+    if (!append || appliedAppend.current === JSON.stringify(append)) return;
+    appliedAppend.current = JSON.stringify(append);
+    let cancelled = false;
+    post<Form>("/workflows/form", {
+      text: draft.text,
+      changes: {},
+      append,
+    })
+      .then((next) => {
+        if (!cancelled) change(next.text);
+      })
+      .catch((error: Error) => {
+        if (!cancelled) setAppendError(error.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Runs once per append request; Editor remounts when append changes.
+  }, [append]);
   useEffect(() => {
     if (!dirty) return;
     const prevent = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -135,6 +189,7 @@ function Editor({
       ),
     onSuccess: async (result) => {
       drafts.delete(key);
+      recordUnsavedDraft(family, recipe, key);
       const next = { ...draft, version: result.version };
       query.setQueryData(["recipe", family, name], next);
       setDraft(next);
@@ -242,6 +297,7 @@ function Editor({
           ) : (
             <>
               <ErrorNotice error={form.error || update.error} />
+              {appendError && <p role="alert">{appendError}</p>}
               {form.data && (
                 <div className="op-fields">
                   {form.data.fields.map((field) => (
@@ -574,14 +630,33 @@ export function Workflows(props: Workspace) {
     ? ""
     : (url.get("recipe") ?? workflow?.recipes[0] ?? "");
   const scope = context.environment + "/" + context.registry;
+  const dataType = url.get("data_type");
   const selection = instrument
     ? {
         "requests.1.exchange": url.get("exchange"),
         "requests.1.instrument_type": url.get("instrument_type"),
         "requests.1.market_category": url.get("market_category"),
         "requests.1.scope.identifier": instrument,
+        ...(dataType === "trades" || dataType === "order_book_l2"
+          ? { "requests.1.data_type": dataType }
+          : {}),
       }
     : null;
+  let append: AppendRequest | null = null;
+  try {
+    const parsed = JSON.parse(url.get("append") ?? "null") as AppendRequest;
+    if (
+      parsed &&
+      parsed.exchange &&
+      parsed.instrument_type &&
+      parsed.market_category &&
+      parsed.identifier &&
+      (parsed.data_type === "trades" || parsed.data_type === "order_book_l2")
+    )
+      append = parsed;
+  } catch {
+    append = null;
+  }
   const market = useQuery({
     // Family distinguishes acquisition and pipeline templates: the same
     // instrument selection must never reuse another family's draft.
@@ -711,9 +786,10 @@ export function Workflows(props: Workspace) {
               inventory={inventory.data ?? []}
               workflow={workflow}
               scope={identity}
-              key={identity + family + "/" + recipe}
+              key={identity + family + "/" + recipe + JSON.stringify(append)}
               recipe={recipe}
               source={source}
+              append={append}
               navigate={navigate}
             />
           ) : (

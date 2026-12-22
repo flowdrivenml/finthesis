@@ -296,11 +296,11 @@ type MenuState = { row: Row; x: number; y: number; above: boolean };
 
 function InstrumentMenu({
   menu,
-  navigate,
+  onDestination,
   close,
 }: {
   menu: MenuState;
-  navigate: Workspace["navigate"];
+  onDestination: (destination: { row: Row; family: string }) => void;
   close: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -336,14 +336,8 @@ function InstrumentMenu({
     };
   }, [close]);
   const go = (family: string) => {
-    const params = new URLSearchParams({
-      family,
-      exchange: menu.row.exchange,
-      market_category: menu.row.market_category,
-      instrument_type: menu.row.instrument_type,
-      instrument: menu.row.symbol,
-    });
-    navigate("/workflows?" + params);
+    close();
+    onDestination({ row: menu.row, family });
   };
   return (
     <div
@@ -374,6 +368,167 @@ function InstrumentMenu({
   );
 }
 
+type Destination = { row: Row; family: string };
+
+function readUnsavedDraft(family: string): string | null {
+  try {
+    const record = JSON.parse(
+      sessionStorage.getItem("finthesis:unsaved-draft") ?? "null",
+    ) as { family?: string; recipe?: string } | null;
+    return record?.family === family && record.recipe ? record.recipe : null;
+  } catch {
+    return null;
+  }
+}
+
+function DestinationDialog({
+  destination,
+  navigate,
+  close,
+}: {
+  destination: Destination;
+  navigate: Workspace["navigate"];
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [dataType, setDataType] = useState<"trades" | "order_book_l2">(
+    "trades",
+  );
+  const [target, setTarget] = useState<"new" | "draft" | "existing">("new");
+  const [existing, setExisting] = useState("");
+  const workflows = useQuery({
+    queryKey: ["workflows"],
+    queryFn: ({ signal }) =>
+      api<{ family: string; recipes: string[] }[]>("/workflows", signal),
+  });
+  const recipes =
+    workflows.data?.find((item) => item.family === destination.family)
+      ?.recipes ?? [];
+  const unsaved = readUnsavedDraft(destination.family);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  const confirm = () => {
+    const { row, family } = destination;
+    const identity = {
+      exchange: row.exchange,
+      market_category: row.market_category,
+      instrument_type: row.instrument_type,
+      instrument: row.symbol,
+    };
+    if (target === "new") {
+      navigate(
+        "/workflows?" +
+          new URLSearchParams({ family, ...identity, data_type: dataType }),
+      );
+      return;
+    }
+    const recipe = target === "draft" ? unsaved : existing;
+    if (!recipe) return;
+    navigate(
+      "/workflows?" +
+        new URLSearchParams({
+          family,
+          recipe,
+          append: JSON.stringify({
+            exchange: identity.exchange,
+            market_category: identity.market_category,
+            instrument_type: identity.instrument_type,
+            identifier: identity.instrument,
+            data_type: dataType,
+          }),
+        }),
+    );
+  };
+  return (
+    <dialog
+      ref={dialog}
+      className="panel pad stack destination-dialog"
+      aria-label={`Add ${destination.row.symbol} to ${destination.family}`}
+      onClose={close}
+    >
+      <h2>
+        {destination.row.symbol} · {destination.row.exchange} ·{" "}
+        {destination.row.market_category}
+      </h2>
+      <label>
+        Data type
+        <select
+          value={dataType}
+          onChange={(e) => setDataType(e.target.value as typeof dataType)}
+        >
+          <option value="trades">Trades</option>
+          <option value="order_book_l2">Depth</option>
+        </select>
+      </label>
+      <fieldset>
+        <legend>Destination</legend>
+        <label>
+          <input
+            type="radio"
+            name="destination"
+            checked={target === "new"}
+            onChange={() => setTarget("new")}
+          />
+          Create new
+        </label>
+        {unsaved && (
+          <label>
+            <input
+              type="radio"
+              name="destination"
+              checked={target === "draft"}
+              onChange={() => setTarget("draft")}
+            />
+            Add to current draft ({unsaved})
+          </label>
+        )}
+        {recipes.length > 0 && (
+          <label>
+            <input
+              type="radio"
+              name="destination"
+              checked={target === "existing"}
+              onChange={() => setTarget("existing")}
+            />
+            Add to existing recipe
+          </label>
+        )}
+      </fieldset>
+      {target === "existing" && (
+        <label>
+          Recipe
+          <select
+            value={existing}
+            onChange={(e) => setExisting(e.target.value)}
+          >
+            <option value="">Select a recipe</option>
+            {recipes.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <p className="muted">
+        The request is added as an unsaved edit. Review it in the editor and
+        save explicitly.
+      </p>
+      <div className="row">
+        <button onClick={() => dialog.current?.close()}>Cancel</button>
+        <button
+          className="primary"
+          disabled={target === "existing" && !existing}
+          onClick={confirm}
+        >
+          Add request
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 function Browser({
   catalogue,
   navigate,
@@ -388,6 +543,7 @@ function Browser({
   const provider = useMarketStatus(!catalogue);
   const [offset, setOffset] = useState(0);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [destination, setDestination] = useState<Destination | null>(null);
   const [snapshot, pin] = useState("");
   const [mode, show] = useState<"browse" | "write" | "policies">("browse");
   function page(next: number) {
@@ -632,8 +788,15 @@ function Browser({
           {menu && (
             <InstrumentMenu
               menu={menu}
-              navigate={navigate}
+              onDestination={setDestination}
               close={() => setMenu(null)}
+            />
+          )}
+          {destination && (
+            <DestinationDialog
+              destination={destination}
+              navigate={navigate}
+              close={() => setDestination(null)}
             />
           )}
         </>
