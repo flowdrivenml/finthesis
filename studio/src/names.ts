@@ -11,6 +11,21 @@ export function displayName(name: string): string {
   return words ? words[0].toUpperCase() + words.slice(1) : name;
 }
 
+/** Project names have no spaces. This is the name a typed title creates. */
+export function storedName(typed: string): string {
+  const value = typed.trim();
+  return /\s/.test(value) ? value.toLowerCase().replace(/\s+/g, "_") : value;
+}
+
+/** What the input accepts: a stored name, or words that become one. */
+export const projectNamePattern = "\\s*[a-zA-Z0-9][a-zA-Z0-9_\\- ]{0,95}\\s*";
+
+/** "workspace:research/projects/starter@1.0.0" reads as "Starter (1.0.0)". */
+export function bundleTitle(reference: string): string {
+  const match = /([^/:]+)@([^@/]+)$/.exec(reference);
+  return match ? `${displayName(match[1])} (${match[2]})` : reference;
+}
+
 type Named = { id: string; name: string; kind?: string };
 
 /** The real name is added only when two projects would look the same. */

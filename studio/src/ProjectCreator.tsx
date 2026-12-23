@@ -7,6 +7,7 @@ import { EnvironmentSelect, useEnvironments } from "./Environments";
 import { NotebookFields, useDraft } from "./NotebookFields";
 import { editorTab, parameters, label, type Editor } from "./notebooks";
 import { interval } from "./time";
+import { bundleTitle, projectNamePattern, storedName } from "./names";
 import { FromBundle } from "./projects/FromBundle";
 import { useBundles, useStarters } from "./projects/Starters";
 
@@ -65,6 +66,7 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
   const params = new URLSearchParams(location.search);
   const client = useQueryClient();
   const [name, setName] = useState("");
+  const stored = storedName(name);
   const [description, describe] = useState("");
   const [environment, choose] = useState(
     params.get("environment") || "standard",
@@ -136,7 +138,7 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
       const project =
         created ??
         (await post<Project>("/projects", {
-          name,
+          name: stored,
           description,
           environment: id,
           starter: starter?.key ?? "",
@@ -224,7 +226,7 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
         ))}
         {bundles.data?.map((b) => (
           <option key={b.reference} value={b.reference}>
-            {b.reference}
+            {bundleTitle(b.reference)}
           </option>
         ))}
       </select>
@@ -261,7 +263,7 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
       }}
     >
       <div className="between">
-        <h2>{created ? "Project created · " + name : "New project"}</h2>
+        <h2>{created ? "Project created · " + stored : "New project"}</h2>
         <button
           type="button"
           disabled={create.isPending}
@@ -324,9 +326,18 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
-                  pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{0,95}"
+                  pattern={projectNamePattern}
+                  title="Letters, digits, spaces, underscores and hyphens"
                   placeholder="liquidity"
+                  aria-describedby={
+                    stored !== name ? "project-stored-name" : undefined
+                  }
                 />
+                {stored && stored !== name && (
+                  <small id="project-stored-name" className="muted">
+                    Will be created as <code>{stored}</code>
+                  </small>
+                )}
               </label>
               <label>
                 Description

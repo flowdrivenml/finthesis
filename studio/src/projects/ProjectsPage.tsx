@@ -266,7 +266,12 @@ export function ProjectsPage({ workspace }: { workspace: Workspace }) {
           </button>
         </div>
       </div>
-      {inventory.error && <p role="alert">{inventory.error.message}</p>}
+      {inventory.error && (
+        <div className="row" role="alert">
+          <p>{inventory.error.message}</p>
+          <button onClick={() => inventory.refetch()}>Try again</button>
+        </div>
+      )}
       {inventory.isPending && <p role="status">Loading projects…</p>}
       {selected && (
         <Preview

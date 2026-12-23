@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useImperativeHandle, useState, type Ref } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post, type Workspace } from "../api";
 import { CoverPicker } from "../covers/CoverPicker";
@@ -18,9 +18,11 @@ type Panel = "edit" | "duplicate";
 export function SelectedNotebook({
   item,
   workspace,
+  opener,
 }: {
   item: Entry;
   workspace: Workspace;
+  opener?: Ref<() => void>;
 }) {
   const { project, file, editor } = item;
   const lab = useLab(project.id, editor, file);
@@ -55,6 +57,10 @@ export function SelectedNotebook({
   const state = lab.state;
   const running = marimo && state === "ready";
   const busy = lab.busy || state === "starting" || state === "stopping";
+  useImperativeHandle(opener, () => () => {
+    if (running && server?.url) window.open(server.url, "_blank", "noreferrer");
+    else if (!busy) lab.launch.mutate(file);
+  });
   function stop() {
     const warning = marimo
       ? `Stop marimo for ${item.name}? Save work first. In-memory state will be lost.`

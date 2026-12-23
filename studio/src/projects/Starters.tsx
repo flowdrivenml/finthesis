@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { Mosaic } from "../covers/Mosaic";
-import { displayName } from "../names";
+import { bundleTitle } from "../names";
 import type { components } from "../schema";
 import type { Template } from "../notebooks";
 import "./Starters.css";
@@ -71,7 +71,7 @@ export function WholeProjects({
           {bundles.data.map((item) => (
             <li key={item.reference}>
               <span>
-                {displayName(item.reference)}{" "}
+                {bundleTitle(item.reference)}{" "}
                 <span className="muted">saved in this workspace</span>
               </span>
               <button

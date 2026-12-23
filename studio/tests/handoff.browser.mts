@@ -299,7 +299,7 @@ test(
     await button(page, "New project").click();
     await dialog
       .getByLabel("Start from")
-      .selectOption({ label: "workspace:research/projects/starter@1.0.0" });
+      .selectOption({ label: "Starter (1.0.0)" });
     await page.getByLabel("New project name").fill("CopiedProject");
     await button(page, "Preview project").click();
     await button(page, "Create reviewed project").click();

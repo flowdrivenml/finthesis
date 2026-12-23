@@ -4,6 +4,7 @@ import { post } from "../api";
 import { TemplateParameters } from "../NotebookFields";
 import { parameters, type Template } from "../notebooks";
 import type { components } from "../schema";
+import { projectNamePattern, storedName } from "../names";
 
 /** Create a project from a saved template, after reviewing its files. */
 export function FromBundle({
@@ -19,7 +20,7 @@ export function FromBundle({
   const save = useMutation({
     mutationFn: (confirm?: string) =>
       post<components["schemas"]["ProjectPreview"]>("/research/bundles", {
-        name,
+        name: storedName(name),
         parameters: parameters(item, params),
         reference: item.reference,
         confirm,
@@ -44,12 +45,19 @@ export function FromBundle({
           New project name
           <input
             required
+            pattern={projectNamePattern}
+            title="Letters, digits, spaces, underscores and hyphens"
             value={name}
             onChange={(e) => {
               save.reset();
               setName(e.target.value);
             }}
           />
+          {storedName(name) !== name && storedName(name) && (
+            <small className="muted">
+              Will be created as <code>{storedName(name)}</code>
+            </small>
+          )}
         </label>
         <TemplateParameters
           template={item}

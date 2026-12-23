@@ -162,9 +162,9 @@ try {
     await selected.getByRole("button", { name: "Edit", exact: true }).click();
 
     // Open, find it under running sessions, stop it.
-    await card("book depth").click();
+    // A double-click selects and opens, even from another selection.
     const opening = page.waitForEvent("popup");
-    await selected.getByRole("button", { name: "Open notebook" }).click();
+    await card("book depth").dblclick();
     const editor = await opening;
     await editor
       .locator(".cm-editor .cm-content")
@@ -272,7 +272,8 @@ try {
     await starter
       .getByText("Creates price_alignment.py, basis.py, funding.py.")
       .waitFor();
-    await starter.getByLabel("Project name").fill("carry_study");
+    await starter.getByLabel("Project name").fill("Carry study");
+    await starter.getByText("Will be created as carry_study").waitFor();
     await themes("new-from-template");
     await starter
       .getByRole("button", { name: "Create project", exact: true })

@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { drawCover, surface } from "../src/covers/draw.ts";
 import { matchTopic, topicFor, topicNames } from "../src/covers/topic.ts";
-import { displayName, editedOn, projectTitle } from "../src/names.ts";
+import {
+  bundleTitle,
+  displayName,
+  editedOn,
+  projectNamePattern,
+  projectTitle,
+  storedName,
+} from "../src/names.ts";
 import { notebookList } from "../src/notebooks.ts";
 
 test("topics match whole words in table order", () => {
@@ -83,4 +90,21 @@ test("dates and notebook order come from modification times", () => {
     list.map((item) => item.name),
     ["new.ipynb", "old.py"],
   );
+});
+
+test("a typed title shows the name that will be created", () => {
+  assert.equal(storedName("  Liquidity  research "), "liquidity_research");
+  assert.equal(storedName("CopiedProject"), "CopiedProject");
+  const accepted = new RegExp("^(?:" + projectNamePattern + ")$", "v");
+  assert.ok(accepted.test("Liquidity research"));
+  assert.ok(!accepted.test("../escape"));
+  assert.ok(!accepted.test("-leading"));
+});
+
+test("saved project templates read by name and version", () => {
+  assert.equal(
+    bundleTitle("workspace:research/projects/starter@1.0.0"),
+    "Starter (1.0.0)",
+  );
+  assert.equal(bundleTitle("unversioned"), "unversioned");
 });

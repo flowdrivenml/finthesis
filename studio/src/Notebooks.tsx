@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
 import { api, type Project, type Workspace } from "./api";
@@ -33,6 +33,7 @@ export default function Notebooks(workspace: Workspace) {
     route && params.get("file") ? route + ":" + params.get("file") : "",
   );
   const [creating, create] = useState(params.has("new"));
+  const opener = useRef<() => void>(null);
   const known = projects.some((p) => p.id === route);
   useEffect(() => {
     if (known) select(route);
@@ -89,7 +90,12 @@ export default function Notebooks(workspace: Workspace) {
       {route && inventory.data && !known && (
         <p role="alert">The selected project is unavailable.</p>
       )}
-      {inventory.error && <p role="alert">{inventory.error.message}</p>}
+      {inventory.error && (
+        <div className="row" role="alert">
+          <p>{inventory.error.message}</p>
+          <button onClick={() => inventory.refetch()}>Try again</button>
+        </div>
+      )}
       {sessions.error && <p role="alert">{sessions.error.message}</p>}
       {!!sessions.data?.length && (
         <div className="row nb-running" role="group" aria-label="Running now">
@@ -132,6 +138,7 @@ export default function Notebooks(workspace: Workspace) {
               key={identity(selected)}
               item={selected}
               workspace={workspace}
+              opener={opener}
             />
           )}
           <div className="row nb-filters">
@@ -202,6 +209,7 @@ export default function Notebooks(workspace: Workspace) {
                     className="nb-card"
                     aria-pressed={item === selected}
                     onClick={() => choose(identity(item))}
+                    onDoubleClick={() => opener.current?.()}
                   >
                     <NotebookCover
                       topic={topicFor(

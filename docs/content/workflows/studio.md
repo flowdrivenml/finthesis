@@ -83,13 +83,13 @@ Use **Include an initial notebook** to pick an editor and [template](../research
 
 Projects live directly under `research/`. Check the [upgrade procedure](../research/migration.md) if you already have local projects. The shared `templates/` folder holds notebook and project templates.
 
-**Notebooks** shows every notebook as a card, newest first. Search by name or project, or filter by project, editor and Python environment. Select a card to see its details and choose **Open notebook**. **Duplicate** copies it. **Edit** renames, moves or deletes it, assigns an interpreter, saves a template and picks its cover. A project-bound notebook must keep its project identity. To reuse its logic elsewhere, publish a template and review fresh data bindings. For a compatible move, choose the destination and a free name. Save and stop active editors before renaming, moving or deleting files. Deletion requires the exact filename.
+**Notebooks** shows every notebook as a card, newest first. Search by name or project, or filter by project, editor and Python environment. Select a card to see its details and choose **Open notebook**, or double-click the card. **Duplicate** copies it. **Edit** renames, moves or deletes it, assigns an interpreter, saves a template and picks its cover. A project-bound notebook must keep its project identity. To reuse its logic elsewhere, publish a template and review fresh data bindings. For a compatible move, choose the destination and a free name. Save and stop active editors before renaming, moving or deleting files. Deletion requires the exact filename.
 
 Covers are illustrations chosen from the notebook's name. They are not results. Choosing another cover leaves the notebook file unchanged.
 
 ### Projects, templates and the Scratchpad
 
-**Projects** previews one project and lists the others. Open a project for its research path (notebooks in filename order), recently edited files, environment and settings. **New project** starts blank or from a template. **Templates → Whole projects** lists Market microstructure, Basis and carry, Execution cost and any project templates saved in this workspace. Each built-in notebook waits for data and states what it needs.
+**Projects** previews one project and lists the others. Open a project for its research path (notebooks in filename order), recently edited files, environment and settings. **New project** starts blank or from a template. Project names have no spaces, so Studio shows the name it will create when you type one with spaces. **Templates → Whole projects** lists Market microstructure, Basis and carry, Execution cost and any project templates saved in this workspace. Each built-in notebook waits for data and states what it needs.
 
 Use the **Scratchpad** at the bottom of **Projects** for a quick notebook without choosing a project. Choose **Move to project** to keep it. A scratch notebook keeps its Python environment when it moves. Save a project template and run an offline replay under **Projects → Tools**.
 
