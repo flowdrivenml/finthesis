@@ -1,0 +1,475 @@
+import { useEffect, useRef, useState } from "react";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import {
+  Bookmark,
+  FilterX,
+  LayoutGrid,
+  List,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { post, request } from "../api";
+import {
+  PACKAGE_STATES,
+  SORTS,
+  STATUSES,
+  TYPES,
+  chips,
+  describeError,
+  emptyFilters,
+  facetLabel,
+  toggle,
+  type Facet,
+  type Filters,
+  type Schema,
+  type Sort,
+} from "./model";
+import { useDiscovery } from "./context";
+import { RepositoryCard, RepositoryTable } from "./Repositories";
+
+export type Scope = {
+  scope: "all" | "saved" | "collection" | "stars" | "ids";
+  reference?: string;
+  ids?: number[];
+};
+
+const FACETS: [Facet, string][] = [
+  ["categories", "Category"],
+  ["languages", "Language"],
+  ["types", "Resource type · inferred"],
+  ["ecosystems", "Ecosystem"],
+  ["packages", "Environment"],
+  ["status", "Repository status"],
+  ["licenses", "License"],
+];
+const KNOWN: Partial<Record<Facet, string[]>> = {
+  types: Object.keys(TYPES),
+  status: Object.keys(STATUSES),
+  packages: Object.keys(PACKAGE_STATES),
+};
+
+function FacetGroup({
+  facet,
+  title,
+  counts,
+  filters,
+  change,
+}: {
+  facet: Facet;
+  title: string;
+  counts: Record<string, number>;
+  filters: Required<Filters>;
+  change: (next: Required<Filters>) => void;
+}) {
+  const { categories } = useDiscovery();
+  const [all, showAll] = useState(false);
+  const [text, setText] = useState("");
+  const selected = filters[facet] as string[];
+  const known = KNOWN[facet];
+  const values = [...new Set([...Object.keys(counts), ...selected])]
+    .filter((v) =>
+      facetLabel(facet, v, categories)
+        .toLowerCase()
+        .includes(text.toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        Number(selected.includes(b)) - Number(selected.includes(a)) ||
+        (known
+          ? known.indexOf(a) - known.indexOf(b)
+          : (counts[b] ?? 0) - (counts[a] ?? 0) || a.localeCompare(b)),
+    );
+  const shown = all || text ? values : values.slice(0, 6);
+  return (
+    <details
+      className="dc-facet"
+      open={
+        selected.length > 0 ||
+        facet === "categories" ||
+        facet === "languages" ||
+        undefined
+      }
+    >
+      <summary>
+        {title}
+        {selected.length > 0 && <b>{selected.length}</b>}
+      </summary>
+      {facet === "categories" && (
+        <>
+          <input
+            aria-label="Filter category list"
+            placeholder="Find a category"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {selected.length > 1 && (
+            <div
+              className="dc-segment"
+              role="group"
+              aria-label="Category match"
+            >
+              {(["any", "all"] as const).map((mode) => (
+                <button
+                  type="button"
+                  key={mode}
+                  aria-pressed={filters.category_mode === mode}
+                  onClick={() => change({ ...filters, category_mode: mode })}
+                >
+                  Match {mode}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <div className={facet === "categories" ? "dc-facet-scroll" : undefined}>
+        {shown.map((value) => (
+          <label key={value}>
+            <input
+              type="checkbox"
+              checked={selected.includes(value)}
+              onChange={() =>
+                change({
+                  ...filters,
+                  [facet]: toggle(selected, value),
+                })
+              }
+            />
+            <span>{facetLabel(facet, value, categories)}</span>
+            <em>{counts[value] ?? 0}</em>
+          </label>
+        ))}
+        {!values.length && <p className="muted">No values</p>}
+      </div>
+      {!text && values.length > 6 && (
+        <button type="button" className="dc-more" onClick={() => showAll(!all)}>
+          {all ? "Show fewer" : `Show all ${values.length}`}
+        </button>
+      )}
+    </details>
+  );
+}
+
+function SaveSearch({ filters }: { filters: Required<Filters> }) {
+  const { changed, go } = useDiscovery();
+  const [name, setName] = useState<string>();
+  const save = useMutation({
+    mutationFn: () =>
+      post<{ id: string }>("/discover/collections", {
+        name,
+        kind: "smart",
+        filters,
+      }),
+    onSuccess: async ({ id }) => {
+      await changed();
+      go("/discover/collections/" + id);
+    },
+  });
+  if (name === undefined)
+    return (
+      <button type="button" onClick={() => setName("")}>
+        <Bookmark />
+        Save search
+      </button>
+    );
+  return (
+    <form
+      className="row"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <input
+        autoFocus
+        required
+        maxLength={80}
+        aria-label="Smart collection name"
+        placeholder="Collection name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setName(undefined)}
+      />
+      <button className="primary" disabled={save.isPending}>
+        Create smart collection
+      </button>
+      <button type="button" onClick={() => setName(undefined)}>
+        Cancel
+      </button>
+      {save.error && <span role="alert">{describeError(save.error)}</span>}
+    </form>
+  );
+}
+
+export function Browse({
+  filters,
+  page,
+  change,
+  scope,
+  empty,
+  placeholder = "Search libraries, repositories, topics and research methods…",
+  extra,
+}: {
+  filters: Required<Filters>;
+  page: number;
+  change: (next: Required<Filters>, page?: number) => void;
+  scope: Scope;
+  empty: React.ReactNode;
+  placeholder?: string;
+  extra?: React.ReactNode;
+}) {
+  const { environment, categories, overview } = useDiscovery();
+  const [text, setText] = useState(filters.q);
+  const [view, setView] = useState(() =>
+    localStorage.getItem("discover:view") === "table" ? "table" : "gallery",
+  );
+  const [panel, showPanel] = useState(false);
+  const latest = useRef({ filters, change });
+  latest.current = { filters, change };
+  // Follow navigation and chips; typing reaches the URL after a short pause.
+  useEffect(() => setText(filters.q), [filters.q]);
+  useEffect(() => {
+    if (text === latest.current.filters.q) return;
+    const timer = setTimeout(
+      () => latest.current.change({ ...latest.current.filters, q: text }),
+      120,
+    );
+    return () => clearTimeout(timer);
+  }, [text]);
+  const body: Schema["SearchRequest"] = {
+    filters,
+    environment,
+    page,
+    page_size: 24,
+    scope: scope.scope,
+    reference: scope.reference ?? "",
+    ids: scope.ids,
+  };
+  // The query key cancels superseded searches through the abort signal.
+  const search = useQuery({
+    queryKey: ["discover", "search", body],
+    queryFn: ({ signal }) =>
+      request<Schema["SearchResponse"]>("/discover/search", {
+        method: "POST",
+        signal,
+        headers: {
+          "Content-Type": "application/json",
+          "X-FinThesis": "studio",
+        },
+        body: JSON.stringify(body),
+      }),
+    placeholderData: keepPreviousData,
+  });
+  const data = search.data;
+  const active = chips(filters, categories);
+  const sort: Sort = data?.sort ?? "stars";
+  const pages = data ? Math.ceil(data.total / data.page_size) : 0;
+  const reset = () => change({ ...emptyFilters(), sort: filters.sort });
+  return (
+    <div className={"dc-browse" + (panel ? " dc-panel-open" : "")}>
+      <div className="dc-searchbar">
+        <Search aria-hidden />
+        <input
+          type="search"
+          aria-label="Search the catalogue"
+          placeholder={placeholder}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+      <div className="dc-toolbar">
+        <button
+          type="button"
+          className="dc-filter-toggle"
+          aria-expanded={panel}
+          onClick={() => showPanel(!panel)}
+        >
+          <SlidersHorizontal />
+          Filters
+        </button>
+        <span className="dc-count" role="status">
+          {data
+            ? `${data.total.toLocaleString("en")} ${data.total === 1 ? "repository" : "repositories"}`
+            : "Reading the catalogue…"}
+        </span>
+        <span className="dc-chiprow" aria-label="Active filters">
+          {active.map((chip) => (
+            <button
+              type="button"
+              key={chip.key}
+              className="dc-filter-chip"
+              aria-label={"Remove filter " + chip.label}
+              onClick={() => change(chip.remove)}
+            >
+              {chip.label}
+              <X />
+            </button>
+          ))}
+          {active.length > 0 && (
+            <button type="button" className="dc-more" onClick={reset}>
+              Clear all
+            </button>
+          )}
+        </span>
+        <span className="row dc-view">
+          {extra}
+          {scope.scope === "all" && active.length > 0 && (
+            <SaveSearch filters={filters} />
+          )}
+          <select
+            aria-label="Sort by"
+            value={filters.sort ?? sort}
+            onChange={(e) =>
+              change({ ...filters, sort: e.target.value as Sort })
+            }
+          >
+            {(Object.keys(SORTS) as Sort[])
+              .filter((value) => value !== "relevance" || filters.q)
+              .map((value) => (
+                <option key={value} value={value}>
+                  {SORTS[value]}
+                </option>
+              ))}
+          </select>
+          <span className="dc-segment" role="group" aria-label="Layout">
+            {(
+              [
+                ["gallery", LayoutGrid, "Gallery view"],
+                ["table", List, "Table view"],
+              ] as const
+            ).map(([value, Icon, label]) => (
+              <button
+                type="button"
+                key={value}
+                aria-label={label}
+                aria-pressed={view === value}
+                onClick={() => {
+                  setView(value);
+                  localStorage.setItem("discover:view", value);
+                }}
+              >
+                <Icon />
+              </button>
+            ))}
+          </span>
+        </span>
+      </div>
+      {(sort === "trending7" || sort === "trending30" || sort === "growth") && (
+        <p className="dc-note">
+          {sort === "growth"
+            ? "Fastest growing ranks 30-day star change relative to the earlier count, for repositories that had at least 50 stars."
+            : `Trending ranks the change in stars over ${sort === "trending7" ? 7 : 30} days.`}{" "}
+          History is recorded on this computer from each refresh
+          {overview ? ` (${overview.history_days} days so far)` : ""}.
+          Repositories without enough history show “—” and sort last.
+        </p>
+      )}
+      <aside className="dc-facets" aria-label="Filters">
+        {FACETS.map(([facet, title]) => (
+          <FacetGroup
+            key={facet}
+            facet={facet}
+            title={title}
+            counts={data?.facets[facet] ?? {}}
+            filters={filters}
+            change={change}
+          />
+        ))}
+        <div className="dc-facet dc-ranges">
+          <label>
+            Minimum stars
+            <select
+              value={filters.min_stars}
+              onChange={(e) =>
+                change({ ...filters, min_stars: Number(e.target.value) })
+              }
+            >
+              {[...new Set([0, 50, 100, 500, 1000, 5000, filters.min_stars])]
+                .sort((a, b) => a - b)
+                .map((value) => (
+                  <option key={value} value={value}>
+                    {value ? value.toLocaleString("en") + "+" : "Any"}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Updated within
+            <select
+              value={filters.updated_within}
+              onChange={(e) =>
+                change({ ...filters, updated_within: Number(e.target.value) })
+              }
+            >
+              {[...new Set([0, 30, 90, 180, 365, filters.updated_within])]
+                .sort((a, b) => a - b)
+                .map((value) => (
+                  <option key={value} value={value}>
+                    {value ? value + " days" : "Any time"}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </div>
+      </aside>
+      <div className="dc-results" aria-busy={search.isFetching}>
+        {search.error && <p role="alert">{describeError(search.error)}</p>}
+        {data?.problem && <p role="alert">{data.problem}</p>}
+        {data && !data.results.length && !data.problem && (
+          <div className="dc-empty">
+            {active.length > 0 ? (
+              <>
+                <FilterX />
+                <h2>No matching repositories</h2>
+                <p>
+                  Nothing in the local catalogue satisfies every filter. Remove
+                  one, or search GitHub directly.
+                </p>
+                <button type="button" onClick={reset}>
+                  Clear all filters
+                </button>
+              </>
+            ) : (
+              empty
+            )}
+          </div>
+        )}
+        {view === "table" && !!data?.results.length ? (
+          <RepositoryTable
+            items={data.results}
+            sort={sort}
+            order={(value) => change({ ...filters, sort: value })}
+          />
+        ) : (
+          <div className="dc-grid">
+            {data?.results.map((item) => (
+              <RepositoryCard key={item.id} item={item} sort={sort} />
+            ))}
+          </div>
+        )}
+        {pages > 1 && (
+          <nav className="dc-pages" aria-label="Result pages">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => change(filters, page - 1)}
+            >
+              Previous
+            </button>
+            <span>
+              Page {page} of {pages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= pages}
+              onClick={() => change(filters, page + 1)}
+            >
+              Next
+            </button>
+          </nav>
+        )}
+      </div>
+    </div>
+  );
+}

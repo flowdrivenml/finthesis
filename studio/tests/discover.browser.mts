@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import test from "node:test";
+import { chromium } from "playwright";
+
+test("Discover works end to end against a fake GitHub", async () => {
+  const python = resolve(process.env.PYTHON || "../forge/.venv/bin/python");
+  const home = await mkdtemp(join(tmpdir(), "finthesis-studio-"));
+  const offline = join(home, "offline");
+  const env = {
+    HOME: home,
+    FINTHESIS_TEST_EMPTY: "1",
+    FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS ?? "",
+    DISCOVER_OFFLINE: offline,
+    PATH: process.env.PATH,
+    PYTHONPATH: resolve(".."),
+    FINTHESIS_PROJECT_ROOT: join(home, "empty checkout"),
+    UV_OFFLINE: "1",
+    UV_CACHE_DIR: execFileSync("uv", ["cache", "dir"], {
+      encoding: "utf8",
+    }).trim(),
+  };
+  const child = spawn(python, ["-m", "studio.tests.discover_fixture"], {
+    env,
+    cwd: resolve(".."),
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const exit = once(child, "exit");
+  const browser = await chromium.launch();
+  try {
+    let address = "";
+    for await (const line of createInterface({ input: child.stdout })) {
+      const prefix = "Open once (valid for 2 minutes): ";
+      if (line.startsWith(prefix)) {
+        address = line.slice(prefix.length);
+        break;
+      }
+    }
+    assert.ok(address);
+    const page = await browser.newPage({
+      viewport: { width: 1366, height: 768 },
+    });
+    page.setDefaultTimeout(20000);
+    const failures: string[] = [];
+    page.on("pageerror", (error) => failures.push(error.message));
+    const external: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).hostname !== "127.0.0.1")
+        external.push(request.url());
+    });
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    const cards = page.locator(".dc-card:visible");
+    const titles = () =>
+      cards.evaluateAll((all) =>
+        all.map((card) => card.getAttribute("aria-label")!.split("/")[1]),
+      );
+    const expect = async (expected: string[]) => {
+      await page.waitForFunction(
+        (wanted) =>
+          [...document.querySelectorAll(".dc-card")]
+            .filter((card) => card.checkVisibility())
+            .map((card) => card.getAttribute("aria-label")!.split("/")[1])
+            .join() === wanted,
+        expected.join(),
+      );
+      assert.deepEqual(await titles(), expected);
+    };
+    const fits = async () =>
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+
+    // First use: nothing is fetched until asked.
+    await page.goto(address);
+    await page.getByRole("link", { name: "Discover", exact: true }).click();
+    await page
+      .getByRole("heading", { name: "Build your research catalogue" })
+      .waitFor();
+    await page.locator(".dc-empty").getByRole("button").click();
+    await expect(["lobster", "bookworm", "replay"]);
+    await fits();
+
+    // Search and faceted filtering.
+    await page.getByLabel("Search the catalogue").fill("replay");
+    await expect(["replay", "lobster"].slice(0, 1));
+    await page.getByLabel("Search the catalogue").fill("");
+    await expect(["lobster", "bookworm", "replay"]);
+    const facets = page.getByRole("complementary", { name: "Filters" });
+    const category = (name: string) =>
+      facets.getByRole("checkbox", { name: new RegExp("^" + name) });
+    await category("Market microstructure").check();
+    await expect(["lobster", "bookworm"]);
+    await category("Backtesting and simulation").check();
+    await expect(["lobster", "bookworm", "replay"]); // union counts each once
+    await button("Match all").click();
+    await expect(["bookworm"]);
+    await button("Clear all").click();
+    await facets.getByRole("checkbox", { name: /^Rust/ }).check();
+    await expect(["lobster"]);
+    await button("Remove filter Rust").click();
+    await page.getByLabel("Sort by").selectOption("forks");
+    await expect(["replay", "bookworm", "lobster"]);
+    await button("Table view").click();
+    await page.locator(".dc-table tbody tr").nth(2).waitFor();
+    await fits();
+    await button("Gallery view").click();
+
+    // Keyboard navigation, safe README and returning to the same results.
+    await facets.getByRole("checkbox", { name: /^Rust/ }).check();
+    await expect(["lobster"]);
+    const filtered = page.url();
+    await cards.first().locator(".dc-title").focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("tab", { name: "README" }).click();
+    await page.getByRole("heading", { name: "Lobster", exact: true }).waitFor();
+    assert.equal(
+      await page.evaluate(() => (window as { hacked?: number }).hacked),
+      undefined,
+    );
+    assert.equal(
+      await page.locator(".dc-readme :is(script, iframe, img)").count(),
+      0,
+    );
+    assert.equal(
+      await page.locator('.dc-readme a[href^="javascript"]').count(),
+      0,
+    );
+    assert.equal(await page.locator(".dc-readme .pl-k").textContent(), "fn");
+    await button("Back to results").click();
+    await expect(["lobster"]);
+    assert.equal(page.url(), filtered);
+
+    // A link restores filters after a full reload.
+    await page.reload();
+    await expect(["lobster"]);
+
+    // Bookmarks and collections.
+    await button("Save acme-research/lobster").click();
+    await button("Remove bookmark acme-research/lobster").waitFor();
+    await button("Save search").click();
+    await page.getByLabel("Smart collection name").fill("Rust books");
+    await button("Create smart collection").click();
+    await page.getByRole("heading", { name: "Rust books" }).waitFor();
+    await expect(["lobster"]);
+    await page.getByRole("link", { name: /^Saved/ }).click();
+    await expect(["lobster"]);
+    await page.getByRole("link", { name: "Collections", exact: true }).click();
+    await page.getByLabel("New collection name").fill("To investigate");
+    await button("New collection").click();
+    await page.getByRole("button", { name: /^To investigate/ }).waitFor();
+
+    // A custom discovery rule with a preview.
+    await page.getByRole("link", { name: "Categories", exact: true }).click();
+    await button("New category").click();
+    await page.getByLabel("Name", { exact: true }).fill("Replay tools");
+    await page.getByLabel("Topics · any of").fill("backtesting");
+    await button("Preview matches").click();
+    await page
+      .getByText("2 of 3 stored repositories", { exact: false })
+      .waitFor();
+    await button("Save category").click();
+    await page.getByRole("button", { name: /^Replay tools/ }).waitFor();
+
+    // Package lookup and the reviewed handoff.
+    await page.getByRole("link", { name: "Explore", exact: true }).click();
+    await page.getByLabel("Search the catalogue").fill("lobster");
+    await expect(["lobster"]);
+    await button("Find package").click();
+    await button("Add lobster to selection").click();
+    await button("Review for environment").click();
+    await page.getByText("Standard research is protected").waitFor();
+    await button("New environment").click();
+    await page.getByLabel("Environment name").waitFor();
+    await button("Close").click();
+    await button("Deselect lobster").click();
+    assert.equal(
+      await page.getByRole("region", { name: "Selected packages" }).count(),
+      0,
+    );
+    await page.getByLabel("Target environment").selectOption("standard");
+
+    // Public stars, then offline: the local catalogue keeps working.
+    await page.getByRole("link", { name: "GitHub", exact: true }).click();
+    await page.getByLabel("GitHub username").fill("researcher");
+    await button("Import stars").click();
+    await expect(["replay"]);
+    await writeFile(offline, "");
+    await page.getByLabel("Search GitHub").fill("anything");
+    await button("Search GitHub").click();
+    await page
+      .getByText("GitHub cannot be reached", { exact: false })
+      .waitFor();
+    await page.getByRole("link", { name: "Explore", exact: true }).click();
+    await expect(["lobster", "bookworm", "replay"]);
+
+    await page.setViewportSize({ width: 700, height: 800 });
+    await fits();
+    await button("Filters").click();
+    await category("Market microstructure").waitFor();
+
+    assert.deepEqual(failures, []);
+    assert.deepEqual(external, []);
+  } finally {
+    await browser.close();
+    child.kill("SIGINT");
+    await exit;
+    await rm(home, { recursive: true, force: true });
+  }
+});

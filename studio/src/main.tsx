@@ -17,6 +17,7 @@ import {
   BookMarked,
   BookOpen,
   CircleHelp,
+  Compass,
   Database,
   FlaskConical,
   FolderOpen,
@@ -48,6 +49,7 @@ const groups = {
     Notebooks: BookOpen,
     Projects: FolderOpen,
     Environments: Boxes,
+    Discover: Compass,
   },
   Data: {
     Datasets: Database,
@@ -83,6 +85,7 @@ const routes: Record<string, string> = {
   projects: "Projects",
   templates: "Templates",
   environments: "Environments",
+  discover: "Discover",
   notebooks: "Projects",
   runs: "Operations",
   workflows: "Operations",
@@ -104,6 +107,7 @@ const routeTitles: Record<string, string> = {
   notebooks: "Notebooks",
   templates: "Templates",
   environments: "Environments",
+  discover: "Discover",
   workflows: "Workflows",
   runs: "Run history",
   studies: "Studies",
@@ -122,7 +126,7 @@ const routeParents: Record<string, string> = {
   tracking: "mlflow",
 };
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{CanonicalSchemas,Datasets,Projects,Inventory,Operations,System,History,Templates,Environments,Tracking}.tsx",
+  "./{CanonicalSchemas,Datasets,Projects,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
@@ -437,7 +441,7 @@ function Studio({ context }: { context: Context }) {
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
           {View ? (
             <View
-              key={page === "datasets" ? page : path}
+              key={page === "datasets" || page === "discover" ? page : path}
               context={context}
               page={page}
               navigate={navigate}
