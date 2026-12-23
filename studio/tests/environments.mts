@@ -17,6 +17,7 @@ const env = {
   PYTHONPATH: resolve(".."),
   FINTHESIS_PROJECT_ROOT: join(home, "empty checkout"),
   UV_OFFLINE: "1",
+  FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS,
   UV_CACHE_DIR: execFileSync("uv", ["cache", "dir"], {
     encoding: "utf8",
   }).trim(),
@@ -94,15 +95,29 @@ try {
     );
     await button("Review changes").click();
     const plan = page.getByLabel("Dependency preview");
-    await plan.getByRole("cell", { name: "pytest", exact: true }).waitFor();
-    await plan.getByText(/ruff .* is managed and already installed/).waitFor();
+    await plan
+      .getByRole("table", { name: "Requirement changes" })
+      .getByRole("cell", { name: "pytest<99,>=8" })
+      .waitFor();
+    await plan.getByText(/ruff .* is already installed and managed/).waitFor();
     await shot("dependency-preview");
     // Editing a selection invalidates the reviewed plan.
     await page.getByLabel("Requirement for pytest").fill("pytest");
     assert.equal(await plan.count(), 0);
+    await page.getByLabel("Requirement for pytest").fill("pytest>=8,<99");
     await button("Review changes").click();
     await button("Apply reviewed changes").click();
     await button("Update").waitFor();
+    // Updating from the installed list keeps the saved range.
+    await button("Update").click();
+    assert.equal(
+      await page.getByLabel("Requirement for pytest").inputValue(),
+      "pytest<99,>=8",
+    );
+    await button("Review changes").click();
+    await plan.waitFor();
+    assert.equal(await plan.getByLabel("Requirement changes").count(), 0);
+    await button("Clear selection").click();
     await input.fill("scipy");
     await page.getByLabel("Management filter").selectOption("protected");
     assert.ok((await page.locator("tbody tr").count()) > 0);

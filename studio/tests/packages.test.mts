@@ -4,6 +4,7 @@ import {
   compareVersions,
   parseRequirements,
   requirementName,
+  savedRequirement,
 } from "../src/packages.ts";
 
 test("requirement ranges survive splitting", () => {
@@ -33,4 +34,19 @@ test("versions order by PEP 440", () => {
   ];
   assert.deepEqual([...ordered].reverse().sort(compareVersions), ordered);
   assert.equal(compareVersions("1.0", "1.0.0"), 0);
+});
+
+test("saved requirements match the exact distribution", () => {
+  const requested = [
+    "requests-toolbelt<2",
+    "requests<3,>=2.30",
+    "pandas==2.2.3",
+  ];
+  assert.deepEqual(savedRequirement(requested, "requests"), {
+    exact: false,
+    requirement: "requests<3,>=2.30",
+  });
+  assert.equal(savedRequirement(requested, "Pandas")?.exact, true);
+  assert.equal(savedRequirement(["polars~=1.20"], "polars")?.exact, false);
+  assert.equal(savedRequirement(requested, "request"), null);
 });

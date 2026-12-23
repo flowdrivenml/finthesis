@@ -459,6 +459,7 @@ function Detail({
               data.packages.map((p) => [normalizeName(p.name), p.version]),
             )
           }
+          requested={data.lock?.requested ?? []}
           pending={pending}
           setPending={setPending}
           inUse={active}

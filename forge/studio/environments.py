@@ -39,6 +39,9 @@ class PackagePlanRequest(RequestData):
     upgrade: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
         default_factory=list[str], max_length=128
     )
+    unconstrain: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        default_factory=list[str], max_length=128
+    )
     offline: bool = False
 
 
@@ -168,6 +171,7 @@ def router(context: ApplicationContext) -> APIRouter:
                 requirements=body.requirements,
                 remove=body.remove,
                 upgrade=body.upgrade,
+                unconstrain=body.unconstrain,
                 offline=body.offline,
                 progress=progress,
             )

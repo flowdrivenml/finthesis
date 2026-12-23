@@ -1,6 +1,7 @@
 """Start the real Studio server in the browser test's empty temporary home."""
 
 import asyncio
+import functools
 import os
 from contextlib import suppress
 from pathlib import Path
@@ -12,7 +13,7 @@ from forge.shared.database.connection import (
 )
 from forge.shared.database.migrations import migrate_database
 from forge.startup.context import build_context
-from forge.studio.server import serve
+from forge.studio import server
 from forge.tests.integration.inspection_fixture import starter
 
 
@@ -34,7 +35,15 @@ async def recording(root: Path, raw: Path) -> None:
                 )
 
 
+def use_assets(folder: Path) -> None:
+    """Serve a build from elsewhere, leaving the checkout's installed assets alone."""
+    server.ASSETS = folder
+    server.create_app = functools.partial(server.create_app, assets=folder)
+
+
 def run() -> None:
+    if build := os.environ.get("FINTHESIS_TEST_ASSETS"):
+        use_assets(Path(build))
     if not Path.home().name.startswith("finthesis-studio-"):
         raise RuntimeError("Run npm run test:browser in a temporary test home.")
     root = Path.home() / "empty checkout"
@@ -55,7 +64,7 @@ def run() -> None:
             asyncio.run(recording(root, context.paths.raw_dir))
         print("Recording: " + str(context.paths.raw_dir / "flux.csv"), flush=True)
     with suppress(KeyboardInterrupt):
-        asyncio.run(serve(context, port=None, browser=False))
+        asyncio.run(server.serve(context, port=None, browser=False))
 
 
 if __name__ == "__main__":

@@ -40,6 +40,14 @@ class PlannedChange(BaseModel):
     download_size: int | None = None
 
 
+class RequirementChange(BaseModel):
+    """A direct requirement before and after; ``None`` means not required directly."""
+
+    name: str
+    current: str | None = None
+    proposed: str | None = None
+
+
 class PackagePreview(BaseModel):
     plan_id: str
     environment_id: str
@@ -47,6 +55,7 @@ class PackagePreview(BaseModel):
     revision: str
     expires_at: int
     changes: list[PlannedChange] = Field(default_factory=list[PlannedChange])
+    requirements: list[RequirementChange] = Field(default_factory=list[RequirementChange])
     messages: list[str] = Field(default_factory=list[str])
     package_count: int
     download_size: int | None = None
@@ -150,6 +159,29 @@ def _remove_names(values: Sequence[str]) -> dict[str, str]:
     return names
 
 
+def _managed_constraint(source: Path, name: str) -> str:
+    return next(
+        (
+            value
+            for value in management.managed_requirements(source)
+            if management.normalize(Requirement(value).name) == name
+        ),
+        "the FinThesis application runtime",
+    )
+
+
+def _applied(current: Mapping[str, str], operations: list[dict[str, str]]) -> dict[str, str]:
+    """The package set uv's reported operations would leave behind."""
+    result = dict(current)
+    for change in sorted(operations, key=lambda item: item["action"] != "uninstalled"):
+        if change["action"] == "uninstalled":
+            result.pop(change["name"], None)
+        else:
+            result[change["name"]] = f"{change['name']}=={change['version']}"
+    result.pop("finthesis", None)
+    return result
+
+
 def _prune_plans() -> None:
     now = int(time.time())
     with _PLAN_LOCK:
@@ -218,6 +250,7 @@ def preview(
     requirements: Sequence[str] = (),
     remove: Sequence[str] = (),
     upgrade: Sequence[str] = (),
+    unconstrain: Sequence[str] = (),
     offline: bool = False,
     progress: Progress | None = None,
 ) -> PackagePreview:
@@ -232,6 +265,9 @@ def preview(
     requested_additions = management.parse_requirements(requirements)
     requested_removals = _remove_names(remove)
     requested_upgrades = _remove_names(upgrade)
+    dropped_constraints = _remove_names(unconstrain)
+    if not set(dropped_constraints).issubset(requested_additions):
+        raise FinThesisError("Select each package whose constraint you want to remove.")
     if set(requested_additions).intersection(requested_removals):
         raise FinThesisError("A package cannot be installed and removed in the same review.")
     if not set(requested_upgrades).issubset(requested_additions):
@@ -256,28 +292,30 @@ def preview(
         messages: list[str] = []
         additions: dict[str, str] = {}
 
-        for name, requirement_text in requested_additions.items():
+        for name, requirement_text in list(requested_additions.items()):
             requirement = Requirement(requirement_text)
+            kept = previous_direct.get(name)
+            # A bare name selects the package. It never drops a saved constraint.
+            if kept and not requirement.specifier and name not in dropped_constraints:
+                requirement_text = requested_additions[name] = kept
+                requirement = Requirement(kept)
             pin = current.get(name)
             installed_version = _pin_version(pin)
             if name in protected:
-                managed = next(
-                    (
-                        value
-                        for value in management.managed_requirements(source)
-                        if management.normalize(Requirement(value).name) == name
-                    ),
-                    "the FinThesis application runtime",
-                )
                 if (
                     installed_version
                     and requirement.specifier.contains(installed_version, prereleases=True)
                     and name not in requested_upgrades
                 ):
-                    messages.append(f"{name} {installed_version} is managed and already installed.")
+                    messages.append(
+                        f"{name} {installed_version} is already installed and managed by FinThesis."
+                    )
                     continue
+                have = f"{name} {installed_version}" if installed_version else name
                 raise FinThesisError(
-                    f"{name} is managed by FinThesis ({managed}) and cannot be changed as a research package."
+                    f"{have} is managed by FinThesis ({_managed_constraint(source, name)}) to keep "
+                    f"notebooks and the application compatible, so '{requirement_text}' cannot be "
+                    "applied. Keep the managed version, or choose a package FinThesis does not manage."
                 )
             desired_direct[name] = requirement_text
             additions[name] = requirement_text
@@ -298,16 +336,9 @@ def preview(
 
         for name in requested_removals:
             if name in protected:
-                managed = next(
-                    (
-                        value
-                        for value in management.managed_requirements(source)
-                        if management.normalize(Requirement(value).name) == name
-                    ),
-                    "the FinThesis application runtime",
-                )
                 raise FinThesisError(
-                    f"{name} is managed by FinThesis ({managed}) and cannot be removed."
+                    f"{name} is managed by FinThesis ({_managed_constraint(source, name)}) "
+                    "and cannot be removed."
                 )
             if name not in current:
                 raise FinThesisError(f"{name} is not installed in {previous.name}.")
@@ -405,35 +436,21 @@ def preview(
                         offline=offline,
                     )
                 )
-                uninstalled = {
-                    item["name"] for item in validated if item["action"] == "uninstalled"
-                }
-                restored = {
-                    item["name"]
-                    for item in validated
-                    if item["action"] in {"installed", "updated"}
-                    and item["name"] in requested_removals
-                }
+                result = _applied(current, validated)
+                restored = sorted(set(requested_removals).intersection(result))
                 if restored:
-                    name = sorted(restored)[0]
                     raise FinThesisError(
-                        f"Cannot remove {name}; it is still required by the reviewed dependency set."
+                        f"Cannot remove {restored[0]}; it is still required by the reviewed dependency set."
                     )
-                unexpected = [
-                    item
-                    for item in validated
-                    if item["action"] != "uninstalled" or item["name"] not in requested_removals
-                ]
-                if unexpected:
-                    item = unexpected[0]
+                # Checked as one final set: installs and updates reviewed above are expected.
+                differing = sorted(
+                    name
+                    for name in set(result) | set(final_packages)
+                    if result.get(name) != final_packages.get(name)
+                )
+                if differing:
                     raise FinThesisError(
-                        f"uv changed the reviewed plan for {item['name']}. Review package changes again."
-                    )
-                missing = set(requested_removals).difference(uninstalled)
-                if missing:
-                    name = sorted(missing)[0]
-                    raise FinThesisError(
-                        f"Cannot confirm removal of {name}; review the package dependency graph and try again."
+                        f"uv changed the reviewed plan for {differing[0]}. Review package changes again."
                     )
 
         if len(final_packages) > 1024:
@@ -447,7 +464,16 @@ def preview(
             desired_direct,
             protected,
         )
-        if not changes and not messages:
+        requirement_changes = [
+            RequirementChange(
+                name=name,
+                current=previous_direct.get(name),
+                proposed=desired_direct.get(name),
+            )
+            for name in sorted(set(previous_direct) | set(desired_direct))
+            if previous_direct.get(name) != desired_direct.get(name)
+        ]
+        if not changes and not messages and not requirement_changes:
             messages.append("No dependency changes are needed.")
         if len(messages) > 128:
             messages = messages[:128]
@@ -460,6 +486,7 @@ def preview(
             revision=previous.revision,
             expires_at=expires_at,
             changes=changes,
+            requirements=requirement_changes,
             messages=messages,
             package_count=len(proposed),
         )

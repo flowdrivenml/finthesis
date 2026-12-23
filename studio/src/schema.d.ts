@@ -4020,6 +4020,8 @@ export interface components {
             remove?: string[];
             /** Upgrade */
             upgrade?: string[];
+            /** Unconstrain */
+            unconstrain?: string[];
             /**
              * Offline
              * @default false
@@ -4040,6 +4042,8 @@ export interface components {
             expires_at: number;
             /** Changes */
             changes?: components["schemas"]["PlannedChange"][];
+            /** Requirements */
+            requirements?: components["schemas"]["RequirementChange"][];
             /** Messages */
             messages?: string[];
             /** Package Count */
@@ -4619,6 +4623,18 @@ export interface components {
             requests?: components["schemas"]["ArchiveRequest"][];
             /** Index */
             index?: number | null;
+        };
+        /**
+         * RequirementChange
+         * @description A direct requirement before and after; ``None`` means not required directly.
+         */
+        RequirementChange: {
+            /** Name */
+            name: string;
+            /** Current */
+            current?: string | null;
+            /** Proposed */
+            proposed?: string | null;
         };
         /** ResearchDiagnostics */
         ResearchDiagnostics: {

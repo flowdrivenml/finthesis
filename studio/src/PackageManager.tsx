@@ -17,8 +17,16 @@ export type Pending = {
   requirement: string;
   remove?: boolean;
   upgrade?: boolean;
+  /** The user chose to remove the saved version constraint. */
+  unconstrain?: boolean;
 };
 const root = "/environments";
+
+/** A saved requirement as words: absent, unrestricted or its constraint. */
+function describe(requirement: string | null | undefined): string {
+  if (!requirement) return "Not required directly";
+  return /[<>=~!]/.test(requirement) ? requirement : "Unrestricted";
+}
 
 /** Add or replace one selection; a package is never pending twice. */
 export function addPending(list: Pending[], item: Pending): Pending[] {
@@ -118,7 +126,6 @@ function PackageSearch({
         {
           name,
           requirement: version ? `${picked}==${version}` : picked,
-          upgrade: !version && installed.has(name),
         },
       ]);
     } else
@@ -293,6 +300,7 @@ export function PackageManager({
   environment,
   python,
   installed,
+  requested,
   pending,
   setPending,
   inUse,
@@ -301,6 +309,7 @@ export function PackageManager({
   environment: string;
   python: string;
   installed: Map<string, string>;
+  requested: string[];
   pending: Pending[];
   setPending: (next: (current: Pending[]) => Pending[]) => void;
   inUse: string[];
@@ -313,9 +322,18 @@ export function PackageManager({
     requirements: pending.filter((p) => !p.remove).map((p) => p.requirement),
     remove: pending.filter((p) => p.remove).map((p) => p.name),
     upgrade: pending.filter((p) => p.upgrade && !p.remove).map((p) => p.name),
+    unconstrain: pending
+      .filter((p) => p.unconstrain && !p.remove)
+      .map((p) => p.name),
     offline,
   };
   const signature = JSON.stringify(request);
+  // Saved requirements that carry a constraint, by exact distribution name.
+  const saved = new Map(
+    requested
+      .filter((item) => /[<>=~!]/.test(item))
+      .map((item) => [requirementName(item), item]),
+  );
   const preview = useMutation({
     mutationFn: async (submitted: string) => ({
       submitted,
@@ -382,7 +400,10 @@ export function PackageManager({
                       aria-label={"Requirement for " + p.name}
                       value={p.requirement}
                       onChange={(e) =>
-                        edit(p.name, { requirement: e.target.value })
+                        edit(p.name, {
+                          requirement: e.target.value,
+                          unconstrain: false,
+                        })
                       }
                     />
                     <span className="muted">
@@ -390,11 +411,18 @@ export function PackageManager({
                         ? `Change from ${installed.get(p.name)}`
                         : "Install"}
                     </span>
-                    {p.requirement.includes("==") && (
+                    {saved.has(p.name) && !p.unconstrain && (
                       <button
                         type="button"
+                        title={
+                          "Remove the saved constraint " + saved.get(p.name)
+                        }
                         onClick={() =>
-                          edit(p.name, { requirement: p.name, upgrade: true })
+                          edit(p.name, {
+                            requirement: p.name,
+                            upgrade: true,
+                            unconstrain: true,
+                          })
                         }
                       >
                         Follow latest
@@ -452,6 +480,26 @@ export function PackageManager({
                     <td className="mono">{c.proposed_version ?? "—"}</td>
                     <td>{c.kind}</td>
                     <td className="mono">{formatSize(c.download_size)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {!!plan.requirements?.length && (
+            <table aria-label="Requirement changes">
+              <thead>
+                <tr>
+                  <th>Package</th>
+                  <th>Current requirement</th>
+                  <th>Proposed requirement</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plan.requirements.map((r) => (
+                  <tr key={r.name}>
+                    <td>{r.name}</td>
+                    <td className="mono">{describe(r.current)}</td>
+                    <td className="mono">{describe(r.proposed)}</td>
                   </tr>
                 ))}
               </tbody>

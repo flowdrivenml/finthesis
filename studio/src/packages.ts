@@ -19,6 +19,21 @@ export function requirementName(requirement: string): string {
   return normalizeName(/^[A-Za-z0-9._-]+/.exec(requirement.trim())?.[0] ?? "");
 }
 
+export type Pinning = { exact: boolean; requirement: string };
+
+/** The saved requirement for exactly this distribution, never a prefix of it. */
+export function savedRequirement(
+  requested: readonly string[],
+  name: string,
+): Pinning | null {
+  const requirement = requested.find(
+    (item) => requirementName(item) === normalizeName(name),
+  );
+  return requirement
+    ? { exact: /(^|[^=!<>~])==[^=*]+$/.test(requirement), requirement }
+    : null;
+}
+
 /** Import names that differ from their distribution names. Suggestions only. */
 export const IMPORT_ALIASES: Record<string, string> = {
   sklearn: "scikit-learn",

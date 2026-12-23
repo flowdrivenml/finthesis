@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import type { components } from "./schema";
-import { compareVersions, formatSize, normalizeName } from "./packages";
+import {
+  compareVersions,
+  formatSize,
+  normalizeName,
+  savedRequirement,
+} from "./packages";
 import type { Pending } from "./PackageManager";
 
 type Schema = components["schemas"];
@@ -94,18 +99,8 @@ export function InstalledPackages({
       </button>
     </span>
   );
-  const pin = (p: Item) => {
-    const own = requested.find((r) =>
-      normalizeName(r).startsWith(normalizeName(p.name)),
-    );
-    const latest = next.get(normalizeName(p.name));
-    const exact = own?.includes("==");
-    select({
-      name: normalizeName(p.name),
-      requirement: exact ? `${p.name}==${latest ?? p.version}` : p.name,
-      upgrade: true,
-    });
-  };
+  const change = (p: Item, requirement: string, upgrade: boolean) =>
+    select({ name: normalizeName(p.name), requirement, upgrade });
   return (
     <>
       <div className="row env-summary">
@@ -245,7 +240,43 @@ export function InstalledPackages({
                   <td>
                     {editable && management(p) === "User" ? (
                       <div className="row">
-                        <button onClick={() => pin(p)}>Update</button>
+                        {savedRequirement(requested, p.name)?.exact ? (
+                          <button
+                            onClick={() =>
+                              change(
+                                p,
+                                savedRequirement(requested, p.name)!
+                                  .requirement,
+                                false,
+                              )
+                            }
+                          >
+                            Change pin
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              title="Newest version within the saved requirement"
+                              onClick={() =>
+                                change(
+                                  p,
+                                  savedRequirement(requested, p.name)
+                                    ?.requirement ?? p.name,
+                                  true,
+                                )
+                              }
+                            >
+                              Update
+                            </button>
+                            <button
+                              onClick={() =>
+                                change(p, `${p.name}==${p.version}`, false)
+                              }
+                            >
+                              Pin
+                            </button>
+                          </>
+                        )}
                         <button
                           className="danger"
                           onClick={() =>
