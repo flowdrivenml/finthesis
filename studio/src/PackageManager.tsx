@@ -6,6 +6,7 @@ import type { components } from "./schema";
 import {
   IMPORT_ALIASES,
   formatSize,
+  explainFailure,
   normalizeName,
   packageStatus,
   parseRequirements,
@@ -525,7 +526,11 @@ export function PackageManager({
           ))}
           {inUse.length > 0 && (
             <p className="op-warning">
-              Stop these sessions before applying: {inUse.join(", ")}.
+              Save open notebooks, then stop these sessions before applying:{" "}
+              {inUse.join("; ")}.{" "}
+              <a href="/notebooks" target="_blank" rel="noreferrer">
+                Open Notebooks
+              </a>
             </p>
           )}
           <button
@@ -542,14 +547,19 @@ export function PackageManager({
       )}
       {error && (
         <div role="alert">
-          <p>
+          <p>{explainFailure(error.message).summary}</p>
+          <p className="muted">
             The environment was not changed. Your selections are kept for
             correction and retry.
           </p>
-          <details open>
-            <summary>Diagnostic</summary>
-            <pre className="env-diagnostic">{error.message}</pre>
-          </details>
+          {explainFailure(error.message).detail && (
+            <details>
+              <summary>Technical details</summary>
+              <pre className="env-diagnostic">
+                {explainFailure(error.message).detail}
+              </pre>
+            </details>
+          )}
         </div>
       )}
     </section>

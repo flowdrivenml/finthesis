@@ -2,7 +2,7 @@
 
 import threading
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from typing import Annotated
 from uuid import UUID
 
@@ -87,6 +87,15 @@ def router(context: ApplicationContext) -> APIRouter:
             stage = None
             busy.release()
 
+    def session_label(label: str, project: str | None, notebook: object, state: str) -> str:
+        """Name a blocking session the way the user knows it."""
+        name = project or "unknown project"
+        if project:
+            with suppress(FinThesisError, ValueError, OSError):
+                name = projects.resolve(paths, project).name
+        target = f"{name}/{notebook}" if notebook else f"project {name}"
+        return f"{label} · {target} · {state}"
+
     @api.get("")
     def inventory() -> list[env.EnvironmentSummary]:
         items = env.inventory(paths)
@@ -95,7 +104,12 @@ def router(context: ApplicationContext) -> APIRouter:
             status = editor.inspect()
             if status.environment in by_id and status.state in {"starting", "ready", "stopping"}:
                 by_id[status.environment].active.append(
-                    f"{editor.label} · {getattr(editor, 'notebook', None) or status.project_id}"
+                    session_label(
+                        editor.label,
+                        status.project_id,
+                        getattr(editor, "notebook", None),
+                        status.state,
+                    )
                 )
         return items
 

@@ -6,6 +6,7 @@ import {
   requirementName,
   savedRequirement,
   packageStatus,
+  explainFailure,
 } from "../src/packages.ts";
 
 test("requirement ranges survive splitting", () => {
@@ -67,4 +68,22 @@ test("suggestions say what is already installed or managed", () => {
     "Already installed · 2.31.0",
   );
   assert.equal(packageStatus("requests-toolbelt", installed, managed), null);
+});
+
+test("resolver output is summarised and kept as details", () => {
+  for (const [output, summary] of [
+    ["uv failed. No solution found when resolving dependencies", /conflict/],
+    ["uv failed. zzz was not found in the package registry", /not found/],
+    ["uv failed. torch has no usable wheels", /ready-built/],
+    ["uv failed. error sending request for url", /could not be reached/],
+    ["uv failed. network connectivity is disabled", /offline cache/],
+    ["uv failed. No space left on device", /disk space/],
+    ["uv failed. something new", /unexpectedly/],
+  ] as const) {
+    const explained = explainFailure(output);
+    assert.match(explained.summary, summary);
+    assert.equal(explained.detail, output);
+  }
+  const own = "Package preview expired. Review the changes again.";
+  assert.deepEqual(explainFailure(own), { summary: own, detail: null });
 });

@@ -47,6 +47,55 @@ export function packageStatus(
   return version ? `Already installed · ${version}` : null;
 }
 
+const FAILURES: [RegExp, string][] = [
+  [
+    /no space left|disk quota/i,
+    "Not enough disk space. Free some space and review again.",
+  ],
+  [
+    /network connectivity is disabled|--offline|not (available|found) in the cache/i,
+    "Not in the offline cache. Turn off Offline, or choose a cached version.",
+  ],
+  [
+    /error sending request|failed to fetch|could not connect|dns error|timed out/i,
+    "The package index could not be reached. Check the network, or use Offline.",
+  ],
+  [
+    /was not found in the package registry|no versions of/i,
+    "A package or version was not found. Check the name and version.",
+  ],
+  [
+    /no (usable )?wheels|no matching (distribution|wheel)/i,
+    "No ready-built package fits this Python and platform. Choose another version.",
+  ],
+  [
+    /requires-python|requires python|python version/i,
+    "A version does not support this Python. Choose a compatible version.",
+  ],
+  [
+    /no solution found|unsatisfiable|conflict/i,
+    "These requirements conflict. Change a version and review again.",
+  ],
+];
+
+/**
+ * A short explanation of a failed package review. Messages FinThesis wrote are
+ * already plain; only resolver output needs classifying and folding away.
+ */
+export function explainFailure(message: string): {
+  summary: string;
+  detail: string | null;
+} {
+  if (!/\buv\b/i.test(message)) return { summary: message, detail: null };
+  const known = FAILURES.find(([pattern]) => pattern.test(message));
+  return {
+    summary:
+      known?.[1] ??
+      "The package operation failed unexpectedly. See the details.",
+    detail: message,
+  };
+}
+
 /** Import names that differ from their distribution names. Suggestions only. */
 export const IMPORT_ALIASES: Record<string, string> = {
   sklearn: "scikit-learn",
