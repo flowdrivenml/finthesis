@@ -544,6 +544,14 @@
       display: none;
     }
   }
+  @media (max-width: 1399px) {
+    & .dc-table :is(th, td) {
+      padding-inline: 5px;
+    }
+    & .dc-table-name {
+      width: 160px;
+    }
+  }
   & .dc-table-name > span:last-child {
     display: grid;
     min-width: 0;

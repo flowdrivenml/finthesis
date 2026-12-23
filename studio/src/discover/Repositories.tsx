@@ -272,7 +272,7 @@ export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
         <span>{item.license ?? "No license listed"}</span>
       </div>
       <div className="dc-card-foot">
-        <PackageBadge item={item} />
+        <PackageBadge item={item} short />
         <span className="row">
           <PackageAction item={item} />
           <a
