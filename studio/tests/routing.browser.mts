@@ -452,11 +452,12 @@ test("routing decouples valid pages from sidebar visibility and renders positive
   await page.getByRole("heading", { name: "MLflow", exact: true }).waitFor();
   await assertAvailable(page, "/tracking");
   assert.equal(await page.title(), "Tracking · FinThesis Studio");
+  // An unpinned tool still opens by URL, with nothing marked in the sidebar.
   assert.equal(
     await page
       .locator('nav[aria-label="Workspace"] a[aria-current="page"]')
-      .textContent(),
-    "MLflow",
+      .count(),
+    0,
   );
 
   // 10. Home, /overview, and legacy /catalogue compatibility

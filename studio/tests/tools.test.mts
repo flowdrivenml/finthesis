@@ -12,7 +12,9 @@ test("every tool is complete and unique", () => {
     assert.ok(existsSync(`src/${item.view}.tsx`), item.view);
   }
   for (const item of Object.values(subpages)) {
-    assert.ok(tools.some((t) => t.id === item.parent));
+    assert.ok(
+      item.parent === "tools" || tools.some((t) => t.id === item.parent),
+    );
     assert.ok(existsSync(`src/${item.view}.tsx`), item.view);
   }
 });

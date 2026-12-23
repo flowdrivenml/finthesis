@@ -1,0 +1,91 @@
+.sb-end {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+}
+nav .sb-action {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 11px;
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 0;
+  background: none;
+  font-weight: 475;
+}
+nav .sb-action:hover {
+  background: var(--raised);
+}
+.sb-note {
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sb-note p {
+  margin-bottom: 8px;
+}
+.sb-edit input {
+  min-width: 0;
+  flex: 1;
+}
+.sb-edit ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.sb-edit li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0 2px 4px;
+  border-radius: 6px;
+  cursor: grab;
+}
+.sb-edit li:hover {
+  background: var(--raised);
+}
+.sb-edit li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sb-edit button.icon {
+  min-width: 26px;
+  min-height: 30px;
+  padding: 2px;
+}
+.compact .sb-note {
+  display: none;
+}
+.compact nav .sb-action {
+  justify-content: center;
+}
+/* Editing needs labels, whatever width the sidebar normally has. */
+@media (min-width: 841px) {
+  .shell.editing {
+    --width: 250px;
+  }
+}
+@media (max-width: 1150px) and (min-width: 841px) {
+  .shell:not(.compact):not(.editing) .sb-note {
+    display: none;
+  }
+  .shell:not(.compact):not(.editing) nav .sb-action {
+    justify-content: center;
+  }
+  .shell.editing nav span,
+  .shell.editing nav .eyebrow {
+    display: block;
+  }
+  .shell.editing nav a {
+    justify-content: start;
+  }
+}
+@media (max-width: 840px) {
+  .drawer.editing > nav {
+    width: min(280px, 90vw);
+  }
+}

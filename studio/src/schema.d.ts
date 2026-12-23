@@ -2283,6 +2283,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_v1_layout_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/layout/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Arrange */
+        post: operations["arrange_api_v1_layout_sections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/layout/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pin */
+        post: operations["pin_api_v1_layout_pins_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/layout/noted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Noted */
+        post: operations["noted_api_v1_layout_noted_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/editor/sessions": {
         parameters: {
             query?: never;
@@ -4677,7 +4745,6 @@ export interface components {
              */
             truncated: boolean;
         };
-        Identifier: string;
         /** Import */
         Import: {
             /** Text */
@@ -4791,7 +4858,26 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @enum {string} */
+        Kind: "project" | "notebook" | "dataset" | "recipe" | "study";
         Label: string;
+        /** Layout */
+        Layout: {
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /** Sections */
+            sections?: components["schemas"]["Section-Output"][] | null;
+            /** Pins */
+            pins?: components["schemas"]["Pin"][];
+            /**
+             * Noted
+             * @default false
+             */
+            noted: boolean;
+        };
         LocalId: string;
         /**
          * Lock
@@ -5417,6 +5503,49 @@ export interface components {
              * @default false
              */
             checksums: boolean;
+        };
+        /** Pin */
+        Pin: {
+            kind: components["schemas"]["Kind"];
+            /** Key */
+            key: string;
+            /**
+             * Project
+             * @default
+             */
+            project: string;
+            /** Label */
+            label: string;
+            /**
+             * Registry
+             * @default
+             */
+            registry: string;
+        };
+        /** PinChange */
+        PinChange: {
+            pin: components["schemas"]["PinTarget"];
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "pin" | "unpin" | "up" | "down";
+        };
+        /**
+         * PinTarget
+         * @description A stable identity. The label is what was last seen, never used to find it.
+         */
+        PinTarget: {
+            kind: components["schemas"]["Kind"];
+            /** Key */
+            key: string;
+            /**
+             * Project
+             * @default
+             */
+            project: string;
+            /** Label */
+            label: string;
         };
         /** Plan */
         Plan: {
@@ -6226,8 +6355,21 @@ export interface components {
             /** Problem */
             problem?: string | null;
         };
-        /** @enum {string} */
-        Section: "application" | "normalize" | "merge" | "convert" | "pipeline";
+        /** Section */
+        "Section-Output": {
+            id: components["schemas"]["forge__studio__layout__Identifier"];
+            /** Name */
+            name: string;
+            /** Tools */
+            tools?: components["schemas"]["forge__studio__layout__Identifier"][];
+        };
+        /** SectionsChange */
+        SectionsChange: {
+            /** Revision */
+            revision: number;
+            /** Sections */
+            sections?: components["schemas"]["forge__studio__layout__Section"][] | null;
+        };
         /** Selection */
         Selection: {
             /** Key */
@@ -6369,7 +6511,7 @@ export interface components {
             field: string;
             /** Value */
             value: string | null;
-            section: components["schemas"]["Section"];
+            section: components["schemas"]["forge__studio__configuration__Section"];
             /** Version */
             version: string;
             /** Additional */
@@ -6626,7 +6768,7 @@ export interface components {
         };
         /** TemplateChoice */
         TemplateChoice: {
-            template?: components["schemas"]["Identifier"] | null;
+            template?: components["schemas"]["forge__studio__template_preferences__Identifier"] | null;
             /** Favorite */
             favorite?: boolean | null;
             /**
@@ -6643,9 +6785,9 @@ export interface components {
         /** TemplatePreferences */
         TemplatePreferences: {
             /** Favorites */
-            favorites?: components["schemas"]["Identifier"][];
+            favorites?: components["schemas"]["forge__studio__template_preferences__Identifier"][];
             /** Recent */
-            recent?: components["schemas"]["Identifier"][];
+            recent?: components["schemas"]["forge__studio__template_preferences__Identifier"][];
         };
         Text: string;
         /** @enum {string} */
@@ -6721,6 +6863,8 @@ export interface components {
             /** Backup Id */
             backup_id: string;
         };
+        /** @enum {string} */
+        forge__studio__configuration__Section: "application" | "normalize" | "merge" | "convert" | "pipeline";
         /** Refresh */
         forge__studio__data_checks__Refresh: {
             /** Key */
@@ -6773,6 +6917,15 @@ export interface components {
             start?: components["schemas"]["Label"] | null;
             end?: components["schemas"]["Label"] | null;
             digest: components["schemas"]["Digest"];
+        };
+        forge__studio__layout__Identifier: string;
+        /** Section */
+        forge__studio__layout__Section: {
+            id: components["schemas"]["forge__studio__layout__Identifier"];
+            /** Name */
+            name: string;
+            /** Tools */
+            tools?: components["schemas"]["forge__studio__layout__Identifier"][];
         };
         forge__studio__market_policies__Name: string;
         /** Confirmation */
@@ -6899,6 +7052,7 @@ export interface components {
             /** Archive */
             archive?: string | null;
         };
+        forge__studio__template_preferences__Identifier: string;
         forge__studio__workflow_library__Name: string;
         /** Restore */
         forge__studio__workflow_library__Restore: {
@@ -11382,6 +11536,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_v1_layout_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Layout"];
+                };
+            };
+        };
+    };
+    arrange_api_v1_layout_sections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionsChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Layout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_api_v1_layout_pins_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Layout"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    noted_api_v1_layout_noted_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Layout"];
                 };
             };
         };

@@ -14,7 +14,6 @@ import {
 } from "@tanstack/react-query";
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
 import {
-  CircleHelp,
   Database,
   FolderOpen,
   Moon,
@@ -25,27 +24,16 @@ import {
 } from "lucide-react";
 import mark from "../../docs/content/assets/branding/mark.svg";
 import { api, type Context, type Project, type Workspace } from "./api";
-import { openService } from "./services";
-import { groups, resolvePage, tools } from "./tools";
+import Sidebar from "./Sidebar";
+import { groups, resolvePage, tools, type Group } from "./tools";
+import { useLayout } from "./useLayout";
 import "./theme.css";
 import Overview from "./Overview";
 import ActivityPanel from "./ActivityPanel";
 import "./Research.css";
 
-const navigation = Object.entries(groups).map(([key, group]) => ({
-  group,
-  items: tools
-    .filter((item) => item.group === key)
-    .map(({ id, name, icon, path, kind }) => ({
-      id,
-      label: name,
-      Icon: icon,
-      path,
-      kind,
-    })),
-}));
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{CanonicalSchemas,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover}.tsx",
+  "./{CanonicalSchemas,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,AllTools}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
@@ -70,6 +58,8 @@ function Studio({ context }: { context: Context }) {
   const [light, setLight] = useState(() => localStorage.theme === "light");
   const [compact, collapse] = useState(() => localStorage.compact === "true");
   const [drawer, openDrawer] = useState(false);
+  const [editing, edit] = useState(false);
+  const layout = useLayout();
   const [shortcuts, setShortcuts] = useState(false);
   const rawPage = location.pathname.split("/")[1];
   const resolved = resolvePage(location.pathname);
@@ -167,7 +157,9 @@ function Studio({ context }: { context: Context }) {
   return (
     <div
       className={
-        "shell " + (compact ? "compact " : "") + (drawer ? "drawer" : "")
+        "shell " +
+        (editing ? "editing " : compact ? "compact " : "") +
+        (drawer ? "drawer" : "")
       }
     >
       <header>
@@ -245,42 +237,14 @@ function Studio({ context }: { context: Context }) {
           onClick={() => openDrawer(false)}
         />
       )}
-      <nav aria-label="Workspace">
-        {navigation.map(({ group, items }) => (
-          <section key={group}>
-            <div className="eyebrow">{group}</div>
-            {items.map(({ id, label, path: href, Icon, kind }) => (
-              <a
-                href={href}
-                key={href}
-                aria-label={label}
-                title={label}
-                aria-current={resolved?.active === id ? "page" : undefined}
-                onClick={(e) => {
-                  if (!e.metaKey && !e.ctrlKey) {
-                    e.preventDefault();
-                    if (kind === "service")
-                      openService(id, project, () => navigate(href));
-                    else navigate(href);
-                  }
-                }}
-              >
-                <Icon />
-                <span>{label}</span>
-              </a>
-            ))}
-          </section>
-        ))}
-        <a
-          className="manual"
-          href="https://flowdrivenml.github.io/finthesis/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <CircleHelp />
-          <span>Documentation</span>
-        </a>
-      </nav>
+      <Sidebar
+        layout={layout}
+        active={resolved?.active}
+        project={project}
+        navigate={navigate}
+        editing={editing}
+        edit={edit}
+      />
       <main>
         {projects.error && <p role="alert">{projects.error.message}</p>}
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
@@ -339,13 +303,15 @@ function Studio({ context }: { context: Context }) {
         </div>
       )}
       <CommandDialog open={palette} onOpenChange={setPalette}>
-        {navigation.map(({ group, items }) => (
-          <CommandGroup heading={group} key={group}>
-            {items.map(({ path, label, Icon }) => (
-              <CommandItem key={path} onSelect={() => navigate(path)}>
-                <Icon /> {label}
-              </CommandItem>
-            ))}
+        {(Object.keys(groups) as Group[]).map((group) => (
+          <CommandGroup heading={groups[group]} key={group}>
+            {tools
+              .filter((item) => item.group === group)
+              .map(({ id, path, name, icon: Icon }) => (
+                <CommandItem key={id} onSelect={() => navigate(path)}>
+                  <Icon /> {name}
+                </CommandItem>
+              ))}
           </CommandGroup>
         ))}
         <CommandGroup heading="Prepare historical data">

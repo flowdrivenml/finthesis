@@ -48,7 +48,9 @@ try {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(address);
-    await page.getByRole("link", { name: "Schemas", exact: true }).click();
+    // Schemas is not pinned by default, so it is reached through All tools.
+    await page.getByRole("link", { name: "All tools", exact: true }).click();
+    await page.getByRole("button", { name: "Schemas", exact: true }).click();
     const register = page.getByRole("button", { name: "Register recording" });
     await register.waitFor();
     await page.getByLabel("Recording path").fill(recording);

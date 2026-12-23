@@ -19,7 +19,17 @@ from forge.startup.context import ApplicationContext
 
 
 def private_directory(context: ApplicationContext) -> Path:
-    key = hashlib.sha256(f"{context.paths.root}:{context.testing}".encode()).hexdigest()[:24]
+    """Per-checkout state, kept apart for Production and Testing."""
+    return _private(f"{context.paths.root}:{context.testing}")
+
+
+def shared_directory(context: ApplicationContext) -> Path:
+    """Per-checkout state that is the same in Production and Testing."""
+    return _private(str(context.paths.root))
+
+
+def _private(scope: str) -> Path:
+    key = hashlib.sha256(scope.encode()).hexdigest()[:24]
     folder = Path.home() / ".local/state/finthesis/studio" / key
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = folder.lstat()

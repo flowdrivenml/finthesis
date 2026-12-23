@@ -1,6 +1,7 @@
 """Research project inventory and exclusive reviewed notebook creation."""
 
 import hashlib
+from contextlib import suppress
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -26,6 +27,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.shared.presentation.redaction import sensitive_field
 from forge.startup.context import ApplicationContext
+from forge.studio import layout
 from forge.studio.datasets import Clock, Selection, selected
 
 type Name = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$")]
@@ -368,7 +370,7 @@ def router(context: ApplicationContext) -> APIRouter:
         with WorkspaceOwnership(context.paths):
             project = projects.resolve(context.paths, str(project_id))
             target = projects.resolve(context.paths, str(body.target)) if body.target else None
-            return notebooks.change(
+            output = notebooks.change(
                 context.paths,
                 project,
                 body.file,
@@ -378,6 +380,12 @@ def router(context: ApplicationContext) -> APIRouter:
                 target=target,
                 confirm=body.confirm,
             )
+        if body.action != "duplicate":
+            # The notebook change has happened. A pin that cannot follow only shows as missing.
+            with suppress(FinThesisError):
+                destination = target.id if body.action == "move" and target else project.id
+                layout.follow(context, project.id, body.file, destination, output)
+        return output
 
     @api.post("/projects/{project_id}/templates")
     def save_template(project_id: UUID, body: ImportTemplate) -> dict[str, str]:

@@ -235,6 +235,7 @@ export const subpages: Record<
   studies: { view: "History", title: "Studies", parent: "projects" },
   results: { view: "History", title: "Results", parent: "projects" },
   tracking: { view: "Tracking", title: "Tracking", parent: "mlflow" },
+  tools: { view: "AllTools", title: "All tools", parent: "tools" },
 };
 
 export const tool = (id: string) => tools.find((item) => item.id === id);
