@@ -167,6 +167,9 @@ async def test_real_engine_frame_reaches_studio_endpoint(
                 str(batch),
                 "--result-file",
                 str(tmp_path / "result.json"),
+                # The checkout's own runtime file is local and absent from a fresh clone.
+                "--config",
+                str(tmp_path / "data-source/data/.config/engine/normalize.toml"),
             ]
             env = monitor.environment(argv, context.paths.root, binary.parent, execute=True)
             assert "FINTHESIS_MONITOR_DIR" in env
