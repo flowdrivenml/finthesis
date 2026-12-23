@@ -153,7 +153,7 @@ test("equivalent UTC spellings are one instant in every browser time zone", () =
       const saved = "2026-10-27T02:00:00+02:00";
       const end = "2026-10-28T00:00:00.000Z";
       // Untouched inputs keep the saved text; times are read as UTC.
-      assert.equal(toDatetimeLocal(saved), "2026-10-27T00:00", zone);
+      assert.equal(toDatetimeLocal(saved), "2026-10-27T00:00:00", zone);
       const kept = readInterval(
         toDatetimeLocal(saved),
         toDatetimeLocal(end),
