@@ -36,7 +36,9 @@ export function acquisitionOf(progress: unknown): AcquisitionProgress | null {
 /** Colour follows what the line reports; the text always says it too. */
 function tone(line: string): string {
   if (/^failed|error/i.test(line)) return "acq-failed";
-  if (/retry|retrying|^cancelled|^unsupported/i.test(line)) return "acq-retry";
+  if (/retry|retrying/i.test(line)) return "acq-retry";
+  if (/^cancelled|^unsupported/i.test(line)) return "acq-cancelled";
+  if (/discover|listing|probing/i.test(line)) return "acq-discover";
   if (/verif|hash|check/i.test(line)) return "acq-verify";
   if (/^reused|reus/i.test(line)) return "acq-reused";
   if (/download/i.test(line)) return "acq-download";
@@ -83,7 +85,7 @@ export function AcquisitionMonitor({
           <span className={files.failed ? "acq-failed" : "muted"}>
             Failed {files.failed}
           </span>
-          <span className={files.cancelled ? "acq-retry" : "muted"}>
+          <span className={files.cancelled ? "acq-cancelled" : "muted"}>
             Cancelled {files.cancelled}
           </span>
           <span>Remaining {files.remaining}</span>
@@ -100,12 +102,15 @@ export function AcquisitionMonitor({
           <span className="muted">Unsupported {requests.unsupported}</span>
         </div>
       )}
-      {[...data.active, ...data.discovering].map((item, i) => (
-        <div
-          key={i}
-          className={"acq-row " + tone(item.activity)}
-          title={item.identity}
-        >
+      {[
+        ...data.active.map((item) => ({ ...item, tone: tone(item.activity) })),
+        // A discovery row stays one unless it is retrying or has failed.
+        ...data.discovering.map((item) => ({
+          ...item,
+          tone: tone(item.activity) || "acq-discover",
+        })),
+      ].map((item, i) => (
+        <div key={i} className={"acq-row " + item.tone} title={item.identity}>
           <span>{item.activity}</span>
           <span>{item.identity}</span>
         </div>

@@ -594,13 +594,19 @@
   color: #8fce8f;
 }
 .acq-reused {
-  color: #8ca6c8;
+  color: #6fb3a8;
+}
+.acq-discover {
+  color: #b79ae6;
 }
 .acq-verify {
-  color: #c3a0e6;
+  color: #7ba7f0;
 }
 .acq-retry {
-  color: #e59a55;
+  color: #e8b04a;
+}
+.acq-cancelled {
+  color: #b59a66;
 }
 .acq-failed {
   color: #f08078;
