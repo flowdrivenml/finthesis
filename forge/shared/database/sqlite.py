@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import threading
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -86,12 +87,30 @@ def parameters(values: Parameters) -> dict[str, Any] | tuple[Any, ...]:
     return tuple(map(bind, values))
 
 
+# SQLite before 3.51.2 takes two internal mutexes in opposite orders when one thread
+# opens a database while another closes a WAL connection, and both then wait for
+# ever. Holding one process lock around just those two calls prevents it.
+_handles = threading.RLock()
+
+
+class _Connection(sqlite3.Connection):
+    def close(self) -> None:
+        with _handles:
+            super().close()
+
+
+def connect(database: str | Path, **options: Any) -> sqlite3.Connection:
+    """sqlite3.connect for code that may open and close databases on several threads."""
+    with _handles:
+        return sqlite3.connect(database, factory=_Connection, **options)
+
+
 def open_database(path: Path, *, mode: str = "rw") -> sqlite3.Connection:
     if sqlite3.sqlite_version_info < (3, 45, 0):
         raise sqlite3.NotSupportedError(
             "The registry requires SQLite 3.45 or newer for ordered JSON aggregates."
         )
-    db = sqlite3.connect(
+    db = connect(
         path.absolute().as_uri() + "?mode=" + mode,
         uri=True,
         timeout=10,

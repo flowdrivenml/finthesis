@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from forge.shared.database.sqlite import connect
 from forge.shared.errors import FinThesisError
 
 from .models import Repository
@@ -104,7 +105,7 @@ class Store:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         descriptor = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
         os.close(descriptor)
-        db = sqlite3.connect(path, timeout=15)
+        db = connect(path, timeout=15)
         try:
             found = db.execute("PRAGMA user_version").fetchone()[0]
             if found > version:
@@ -126,7 +127,7 @@ class Store:
 
     @contextmanager
     def _open(self, path: Path) -> Generator[sqlite3.Connection]:
-        db = sqlite3.connect(path, timeout=15)
+        db = connect(path, timeout=15)
         try:
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("PRAGMA synchronous=NORMAL")

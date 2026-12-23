@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict
 
 from forge.lab import Research, projects
 from forge.lab.optimization import baselines
+from forge.shared.database.sqlite import connect
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
@@ -198,7 +199,7 @@ def _read_study_summary(db_path: Path) -> tuple[int, str | None]:
         return 0, None
     try:
         uri = f"file:{db_path}?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True, timeout=2.0)) as conn:
+        with closing(connect(uri, uri=True, timeout=2.0)) as conn:
             row = conn.execute(
                 "SELECT COUNT(*), MAX(COALESCE(datetime_complete, datetime_start)) FROM trials"
             ).fetchone()
@@ -263,8 +264,8 @@ def list_managed_studies(
 def _backup_sqlite(source: Path, destination: Path) -> None:
     """Create a consistent read-only snapshot using SQLite's online backup API."""
     src_uri = f"file:{source}?mode=ro"
-    with closing(sqlite3.connect(src_uri, uri=True, timeout=5.0)) as src_conn:
-        with closing(sqlite3.connect(str(destination), timeout=5.0)) as dst_conn:
+    with closing(connect(src_uri, uri=True, timeout=5.0)) as src_conn:
+        with closing(connect(str(destination), timeout=5.0)) as dst_conn:
             src_conn.backup(dst_conn)
 
 
