@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StatusError
 
 from forge.application.controller import Controller
+from forge.lab.discovery import Discovery
 from forge.shared.database.connection import database_environment, pinned_registry
 from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
@@ -24,6 +25,7 @@ from forge.startup.context import ApplicationContext
 from forge.studio import (
     canonical_routes,
     datasets,
+    discovery,
     environments,
     history,
     imports,
@@ -81,6 +83,8 @@ def create_app(
     )
 
     tracker = tracking.TrackingSupervisor(context)
+    # Constructing the catalogue opens nothing and never contacts the network.
+    catalogue = Discovery(context.paths)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -88,6 +92,7 @@ def create_app(
         try:
             yield
         finally:
+            catalogue.synchronizer.stop()
             try:
                 await operations.shutdown(context)
             finally:
@@ -234,6 +239,7 @@ def create_app(
     app.include_router(operations.router(context, controller), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
+    app.include_router(discovery.router(catalogue), prefix=API)
     app.include_router(environments.router(context), prefix=API)
     app.include_router(templates.router(context), prefix=API)
     app.include_router(template_preferences.router(context), prefix=API)

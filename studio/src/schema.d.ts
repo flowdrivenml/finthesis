@@ -1413,6 +1413,449 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_discover_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search */
+        post: operations["search_api_v1_discover_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/repositories/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Repository */
+        get: operations["repository_api_v1_discover_repositories__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/repositories/{identity}/readme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Readme */
+        post: operations["readme_api_v1_discover_repositories__identity__readme_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/repositories/{identity}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Releases */
+        post: operations["releases_api_v1_discover_repositories__identity__releases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/repositories/{identity}/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Packages */
+        post: operations["check_packages_api_v1_discover_repositories__identity__packages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/repositories/{identity}/bookmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bookmark */
+        post: operations["bookmark_api_v1_discover_repositories__identity__bookmark_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_discover_sync_get"];
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_api_v1_discover_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/sync/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_discover_sync_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/github/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Github Search */
+        post: operations["github_search_api_v1_discover_github_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/github/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Github Repository */
+        post: operations["github_repository_api_v1_discover_github_repository_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/stars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Stars */
+        post: operations["import_stars_api_v1_discover_stars_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/stars/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove Stars */
+        post: operations["remove_stars_api_v1_discover_stars_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Collection */
+        post: operations["create_collection_api_v1_discover_collections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/collections/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change Collection */
+        post: operations["change_collection_api_v1_discover_collections__identity__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/collections/{identity}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Collection */
+        post: operations["duplicate_collection_api_v1_discover_collections__identity__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/collections/{identity}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Collection */
+        post: operations["delete_collection_api_v1_discover_collections__identity__delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/collections/{identity}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Member */
+        post: operations["member_api_v1_discover_collections__identity__members_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Rule */
+        post: operations["save_rule_api_v1_discover_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Rule */
+        post: operations["preview_rule_api_v1_discover_rules_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/rules/{identity}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable Rule */
+        post: operations["enable_rule_api_v1_discover_rules__identity__enabled_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/rules/{identity}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Rule */
+        post: operations["delete_rule_api_v1_discover_rules__identity__delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/rules/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Rules */
+        post: operations["restore_rules_api_v1_discover_rules_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/rules/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Rules */
+        get: operations["export_rules_api_v1_discover_rules_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/rules/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Rules */
+        post: operations["import_rules_api_v1_discover_rules_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/cache/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear Cache */
+        post: operations["clear_cache_api_v1_discover_cache_clear_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments": {
         parameters: {
             query?: never;
@@ -2782,6 +3225,11 @@ export interface components {
     schemas: {
         /** @enum {string} */
         Action: "rename" | "duplicate" | "delete" | "move";
+        /** Added */
+        Added: {
+            /** Id */
+            id: number;
+        };
         /** AdminApproval */
         AdminApproval: {
             /** Id */
@@ -2986,6 +3434,11 @@ export interface components {
             /** Notebook */
             notebook?: string | null;
         };
+        /** Bookmark */
+        Bookmark: {
+            /** Saved */
+            saved: boolean;
+        };
         Bound: string;
         /** Build */
         Build: {
@@ -3012,11 +3465,269 @@ export interface components {
             /** Ids */
             ids: components["schemas"]["LocalId"][];
         };
+        /** Card */
+        Card: {
+            /** Id */
+            id: number;
+            /** Full Name */
+            full_name: string;
+            /** Owner */
+            owner: string;
+            /** Name */
+            name: string;
+            /** Owner Id */
+            owner_id: number;
+            /** Avatar */
+            avatar: boolean;
+            /** Description */
+            description: string | null;
+            /** Language */
+            language: string | null;
+            /** Topics */
+            topics: string[];
+            /** Stars */
+            stars: number;
+            /** Forks */
+            forks: number;
+            /** License */
+            license: string | null;
+            /** Archived */
+            archived: boolean;
+            /** Fork */
+            fork: boolean;
+            /** Unavailable */
+            unavailable: boolean;
+            /** Created At */
+            created_at: string | null;
+            /** Pushed At */
+            pushed_at: string | null;
+            /** Release At */
+            release_at: string | null;
+            /** First Seen */
+            first_seen: string;
+            /** Url */
+            url: string;
+            /** Kind */
+            kind: string;
+            /** Ecosystems */
+            ecosystems: string[];
+            /** Categories */
+            categories: string[];
+            /** Saved */
+            saved: boolean;
+            package: components["schemas"]["PackageSummary"];
+            /** Growth7 */
+            growth7: number | null;
+            /** Growth30 */
+            growth30: number | null;
+            /** Growth Percent */
+            growth_percent: number | null;
+        };
         /** CatalogueRequest */
         CatalogueRequest: {
             entity: components["schemas"]["Entity"];
             /** Declaration */
             declaration: string;
+        };
+        /** Category */
+        Category: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Group
+             * @default Custom
+             */
+            group: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Icon
+             * @default compass
+             * @enum {string}
+             */
+            icon: "activity" | "archive" | "banknote" | "bar-chart" | "book-open" | "brain" | "calculator" | "chart-line" | "columns" | "compass" | "cpu" | "database" | "flask" | "gauge" | "git-branch" | "graduation-cap" | "layers" | "library" | "network" | "notebook" | "radar" | "scale" | "search" | "shield" | "sigma" | "sliders" | "table" | "target" | "timer" | "trending-up" | "waves" | "zap";
+            /**
+             * Color
+             * @default slate
+             * @enum {string}
+             */
+            color: "gold" | "emerald" | "cyan" | "violet" | "coral" | "blue" | "orange" | "slate";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Revision
+             * @default 1
+             */
+            revision: number;
+            /** Topics Any */
+            topics_any?: string[];
+            /** Topics All */
+            topics_all?: string[];
+            /** Context Topics */
+            context_topics?: string[];
+            /** Keywords Any */
+            keywords_any?: string[];
+            /** Excluded Topics */
+            excluded_topics?: string[];
+            /** Excluded Keywords */
+            excluded_keywords?: string[];
+            /** Languages */
+            languages?: string[];
+            /** Licenses */
+            licenses?: string[];
+            /**
+             * Min Stars
+             * @default 0
+             */
+            min_stars: number;
+            /** Created After */
+            created_after?: string | null;
+            /** Pushed Within Days */
+            pushed_within_days?: number | null;
+            /**
+             * Include Forks
+             * @default false
+             */
+            include_forks: boolean;
+            /**
+             * Include Archived
+             * @default false
+             */
+            include_archived: boolean;
+            /**
+             * Default Sort
+             * @default stars
+             * @enum {string}
+             */
+            default_sort: "stars" | "forks" | "updated" | "created" | "name";
+            /**
+             * Search Pages
+             * @description Pages of 100 per GitHub query
+             * @default 1
+             */
+            search_pages: number;
+        };
+        /** CategorySummary */
+        CategorySummary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Group
+             * @default Custom
+             */
+            group: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Icon
+             * @default compass
+             * @enum {string}
+             */
+            icon: "activity" | "archive" | "banknote" | "bar-chart" | "book-open" | "brain" | "calculator" | "chart-line" | "columns" | "compass" | "cpu" | "database" | "flask" | "gauge" | "git-branch" | "graduation-cap" | "layers" | "library" | "network" | "notebook" | "radar" | "scale" | "search" | "shield" | "sigma" | "sliders" | "table" | "target" | "timer" | "trending-up" | "waves" | "zap";
+            /**
+             * Color
+             * @default slate
+             * @enum {string}
+             */
+            color: "gold" | "emerald" | "cyan" | "violet" | "coral" | "blue" | "orange" | "slate";
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Revision
+             * @default 1
+             */
+            revision: number;
+            /** Topics Any */
+            topics_any?: string[];
+            /** Topics All */
+            topics_all?: string[];
+            /** Context Topics */
+            context_topics?: string[];
+            /** Keywords Any */
+            keywords_any?: string[];
+            /** Excluded Topics */
+            excluded_topics?: string[];
+            /** Excluded Keywords */
+            excluded_keywords?: string[];
+            /** Languages */
+            languages?: string[];
+            /** Licenses */
+            licenses?: string[];
+            /**
+             * Min Stars
+             * @default 0
+             */
+            min_stars: number;
+            /** Created After */
+            created_after?: string | null;
+            /** Pushed Within Days */
+            pushed_within_days?: number | null;
+            /**
+             * Include Forks
+             * @default false
+             */
+            include_forks: boolean;
+            /**
+             * Include Archived
+             * @default false
+             */
+            include_archived: boolean;
+            /**
+             * Default Sort
+             * @default stars
+             * @enum {string}
+             */
+            default_sort: "stars" | "forks" | "updated" | "created" | "name";
+            /**
+             * Search Pages
+             * @description Pages of 100 per GitHub query
+             * @default 1
+             */
+            search_pages: number;
+            /**
+             * Origin
+             * @default builtin
+             * @enum {string}
+             */
+            origin: "builtin" | "custom" | "override";
+            /**
+             * Builtin Updated
+             * @default false
+             */
+            builtin_updated: boolean;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Queries
+             * @default 0
+             */
+            queries: number;
+            /**
+             * Limited
+             * @default 0
+             */
+            limited: number;
+            /** Refreshed At */
+            refreshed_at?: number | null;
         };
         /** @enum {string} */
         CellKind: "markdown" | "code" | "raw" | "unknown";
@@ -3038,6 +3749,44 @@ export interface components {
         };
         /** @enum {string} */
         Clock: "event_timestamp_ns" | "system_timestamp_ns";
+        /** CollectionChange */
+        CollectionChange: {
+            /** Name */
+            name?: string | null;
+            filters?: components["schemas"]["Filters"] | null;
+            /** Pinned */
+            pinned?: boolean | null;
+        };
+        /** CollectionCreation */
+        CollectionCreation: {
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "static" | "smart";
+            filters?: components["schemas"]["Filters"] | null;
+        };
+        /** CollectionSummary */
+        CollectionSummary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "static" | "smart";
+            /** Pinned */
+            pinned: boolean;
+            /** Count */
+            count: number;
+            filters?: components["schemas"]["Filters"] | null;
+            /** Problem */
+            problem?: string | null;
+        };
         /** Column */
         Column: {
             /** Name */
@@ -3144,6 +3893,11 @@ export interface components {
             version: string;
             /** Target */
             target: string;
+        };
+        /** Created */
+        Created: {
+            /** Id */
+            id: string;
         };
         /** DatabaseInfo */
         DatabaseInfo: {
@@ -3303,6 +4057,11 @@ export interface components {
              */
             operation: "normalize" | "merge" | "convert" | "all";
         };
+        /** Duplication */
+        Duplication: {
+            /** Name */
+            name: string;
+        };
         /** Edit */
         Edit: {
             /** Version */
@@ -3312,6 +4071,11 @@ export interface components {
         };
         /** @enum {string} */
         Editor: "marimo" | "jupyter";
+        /** Enablement */
+        Enablement: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** End */
         End: {
             /**
@@ -3426,6 +4190,11 @@ export interface components {
              */
             mode: "reference" | "snapshot";
         };
+        /** Exported */
+        Exported: {
+            /** Text */
+            text: string;
+        };
         /** @enum {string} */
         Family: "pipeline" | "acquisition" | "normalize" | "merge" | "convert" | "import" | "registration";
         FileId: string;
@@ -3435,6 +4204,49 @@ export interface components {
             files: string[];
             /** More */
             more: boolean;
+        };
+        /**
+         * Filters
+         * @description A catalogue query. Values inside one field are OR; separate fields are AND.
+         */
+        Filters: {
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Categories */
+            categories?: string[];
+            /**
+             * Category Mode
+             * @default any
+             * @enum {string}
+             */
+            category_mode: "any" | "all";
+            /** Languages */
+            languages?: string[];
+            /** Types */
+            types?: ("library" | "framework" | "application" | "dataset" | "notebook" | "educational" | "research" | "curated-list" | "unknown")[];
+            /** Ecosystems */
+            ecosystems?: string[];
+            /** Licenses */
+            licenses?: string[];
+            /** Status */
+            status?: ("recent" | "new" | "active" | "archived" | "original" | "fork")[];
+            /** Packages */
+            packages?: ("installed" | "update" | "managed" | "available" | "incompatible" | "unknown" | "repository" | "unchecked")[];
+            /**
+             * Min Stars
+             * @default 0
+             */
+            min_stars: number;
+            /**
+             * Updated Within
+             * @default 0
+             */
+            updated_within: number;
+            /** Sort */
+            sort?: ("relevance" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth") | null;
         };
         /** Form */
         Form: {
@@ -3716,6 +4528,30 @@ export interface components {
              */
             confirm: string;
         };
+        /** GitHubResults */
+        GitHubResults: {
+            /** Ids */
+            ids: number[];
+            /** Total */
+            total: number;
+            /** Limited */
+            limited: boolean;
+        };
+        /** GitHubSearch */
+        GitHubSearch: {
+            /** Query */
+            query: string;
+            /**
+             * Language
+             * @default
+             */
+            language: string;
+            /**
+             * Min Stars
+             * @default 0
+             */
+            min_stars: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -3785,6 +4621,16 @@ export interface components {
             truncated: boolean;
         };
         Identifier: string;
+        /** Import */
+        Import: {
+            /** Text */
+            text: string;
+            /**
+             * Replace
+             * @default false
+             */
+            replace: boolean;
+        };
         /** ImportTemplate */
         ImportTemplate: {
             name: components["schemas"]["forge__studio__research__Name"];
@@ -3902,6 +4748,11 @@ export interface components {
             /** Requested */
             requested: string[];
         };
+        /** Lookup */
+        Lookup: {
+            /** Full Name */
+            full_name: string;
+        };
         /** ManagedStudyInfo */
         ManagedStudyInfo: {
             /** Study Id */
@@ -3934,6 +4785,13 @@ export interface components {
             market: ("spot" | "linear" | "inverse") | ("spot" | "linear" | "inverse")[];
             /** Instrument */
             instrument?: string | null;
+        };
+        /** Membership */
+        Membership: {
+            /** Repository */
+            repository: number;
+            /** Member */
+            member: boolean;
         };
         /** MergeRequest */
         MergeRequest: {
@@ -4126,6 +4984,35 @@ export interface components {
             /** Study Id */
             study_id?: string | null;
         };
+        /** Overlap */
+        Overlap: {
+            /** Category */
+            category: string;
+            /** Name */
+            name: string;
+            /** Shared */
+            shared: number;
+            /** Share */
+            share: number;
+        };
+        /** Overview */
+        Overview: {
+            /** Repositories */
+            repositories: number;
+            /** Saved */
+            saved: number;
+            /** Categories */
+            categories: components["schemas"]["CategorySummary"][];
+            /** Collections */
+            collections: components["schemas"]["CollectionSummary"][];
+            /** Stars */
+            stars: components["schemas"]["StarAccount"][];
+            sync: components["schemas"]["SyncStatus"];
+            /** History Days */
+            history_days: number;
+            /** Rules Problem */
+            rules_problem?: string | null;
+        };
         /** Package */
         Package: {
             /** Name */
@@ -4190,6 +5077,29 @@ export interface components {
             name: string;
             /** Packages */
             packages: string[];
+        };
+        /** PackageDetail */
+        PackageDetail: {
+            /** Distribution */
+            distribution: string;
+            /** Status */
+            status: string;
+            /** Evidence */
+            evidence: string;
+            /** Summary */
+            summary: string | null;
+            /** Latest */
+            latest: string | null;
+            /** State */
+            state: ("installed" | "update" | "managed" | "available" | "incompatible" | "unknown" | "repository" | "unchecked") | null;
+            /** Installed */
+            installed: string | null;
+            /** Compatible */
+            compatible: string | null;
+            /** Checked */
+            checked: boolean;
+            /** Pypi Url */
+            pypi_url: string;
         };
         /** PackageInfo */
         PackageInfo: {
@@ -4292,6 +5202,25 @@ export interface components {
              * @default false
              */
             curated: boolean;
+        };
+        /** PackageSummary */
+        PackageSummary: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "installed" | "update" | "managed" | "available" | "incompatible" | "unknown" | "repository" | "unchecked";
+            /** Distribution */
+            distribution?: string | null;
+            /** Installed */
+            installed?: string | null;
+            /** Compatible */
+            compatible?: string | null;
+            /**
+             * Others
+             * @default 0
+             */
+            others: number;
         };
         /** PackageVersion */
         PackageVersion: {
@@ -4531,6 +5460,17 @@ export interface components {
             /** Outputs */
             outputs?: components["schemas"]["PreviewOutput"][];
         };
+        /** PreviewMatch */
+        PreviewMatch: {
+            /** Id */
+            id: number;
+            /** Full Name */
+            full_name: string;
+            /** Stars */
+            stars: number;
+            /** Matched */
+            matched: string[];
+        };
         /** PreviewOutput */
         PreviewOutput: {
             /**
@@ -4741,6 +5681,27 @@ export interface components {
             /** Error */
             error?: string | null;
         };
+        /** Readme */
+        Readme: {
+            /** Html */
+            html: string;
+            /** Fetched At */
+            fetched_at: number;
+            /**
+             * Stale
+             * @default false
+             */
+            stale: boolean;
+            /** Message */
+            message?: string | null;
+        };
+        /** Reason */
+        Reason: {
+            /** Category */
+            category: string;
+            /** Matched */
+            matched: string[];
+        };
         /** Rebind */
         Rebind: {
             family: components["schemas"]["Family"];
@@ -4848,12 +5809,20 @@ export interface components {
             enabled: boolean;
             key?: components["schemas"]["RowKey"] | null;
         };
-        /** Refresh */
-        Refresh: {
-            /** Key */
-            key: string;
-            file?: components["schemas"]["FileId"] | null;
-            digest: components["schemas"]["Digest"];
+        /** Release */
+        Release: {
+            /** Tag */
+            tag: string;
+            /** Name */
+            name: string;
+            /** Published At */
+            published_at: string | null;
+            /** Prerelease */
+            prerelease: boolean;
+            /** Url */
+            url: string | null;
+            /** Notes */
+            notes: string | null;
         };
         /** Repair */
         Repair: {
@@ -4869,6 +5838,33 @@ export interface components {
             offset: number;
             /** Run */
             run?: string | null;
+        };
+        /** RepositoryDetail */
+        RepositoryDetail: {
+            card: components["schemas"]["Card"];
+            /** Topics */
+            topics: string[];
+            /** Homepage */
+            homepage: string | null;
+            /** Reasons */
+            reasons: components["schemas"]["Reason"][];
+            /** Found By */
+            found_by: string[];
+            /** Packages */
+            packages: components["schemas"]["PackageDetail"][];
+            /** Packages Checked */
+            packages_checked: boolean;
+            /** Collections */
+            collections: string[];
+            /** Starred By */
+            starred_by: string[];
+            /** Aliases */
+            aliases: string[];
+            /** History */
+            history: [
+                string,
+                number
+            ][];
         };
         /** Requests */
         Requests: {
@@ -5035,6 +6031,21 @@ export interface components {
             instruments?: components["schemas"]["InstrumentSummary"][];
         };
         RowKey: string;
+        /** RulePreview */
+        RulePreview: {
+            /** Total */
+            total: number;
+            /** Catalogue */
+            catalogue: number;
+            /** Unique */
+            unique: number;
+            /** Sample */
+            sample: components["schemas"]["PreviewMatch"][];
+            /** Overlaps */
+            overlaps: components["schemas"]["Overlap"][];
+            /** Warnings */
+            warnings: string[];
+        };
         /** Sample */
         Sample: {
             /**
@@ -5070,6 +6081,62 @@ export interface components {
         };
         /** @enum {string} */
         Scope: "workspace" | "project";
+        /** SearchRequest */
+        SearchRequest: {
+            filters?: components["schemas"]["Filters"];
+            /**
+             * Scope
+             * @default all
+             * @enum {string}
+             */
+            scope: "all" | "saved" | "collection" | "stars" | "ids";
+            /**
+             * Reference
+             * @default
+             */
+            reference: string;
+            /** Ids */
+            ids?: number[];
+            /**
+             * Environment
+             * @default standard
+             */
+            environment: string;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Page Size
+             * @default 24
+             */
+            page_size: number;
+        };
+        /** SearchResponse */
+        SearchResponse: {
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Sort
+             * @enum {string}
+             */
+            sort: "relevance" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth";
+            /** Results */
+            results: components["schemas"]["Card"][];
+            /** Facets */
+            facets: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Problem */
+            problem?: string | null;
+        };
         /** @enum {string} */
         Section: "application" | "normalize" | "merge" | "convert" | "pipeline";
         /** Selection */
@@ -5256,6 +6323,22 @@ export interface components {
         };
         /** @enum {string} */
         Stage: "Raw" | "Normalized" | "Merged" | "Converted";
+        /** StarAccount */
+        StarAccount: {
+            /** Username */
+            username: string;
+            /** Imported At */
+            imported_at: string;
+            /** Count */
+            count: number;
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** Stars */
+        Stars: {
+            /** Username */
+            username: string;
+        };
         /** Status */
         Status: {
             /**
@@ -5381,6 +6464,49 @@ export interface components {
              */
             status: "review" | "refreshed";
         };
+        /** SyncStatus */
+        SyncStatus: {
+            /**
+             * State
+             * @default idle
+             * @enum {string}
+             */
+            state: "idle" | "running" | "complete" | "partial" | "cancelled" | "rate_limited" | "offline" | "failed";
+            /** Mode */
+            mode?: ("full" | "stale" | "categories" | "metadata") | null;
+            /** Stage */
+            stage?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Discovered
+             * @default 0
+             */
+            discovered: number;
+            /** Message */
+            message?: string | null;
+            /** Started At */
+            started_at?: number | null;
+            /** Finished At */
+            finished_at?: number | null;
+            /** Retry At */
+            retry_at?: number | null;
+            /** Last Success */
+            last_success?: number | null;
+        };
         /** Target */
         Target: {
             /** Key */
@@ -5492,6 +6618,24 @@ export interface components {
         forge__studio__administration__Restore: {
             /** Backup Id */
             backup_id: string;
+        };
+        /** Refresh */
+        forge__studio__data_checks__Refresh: {
+            /** Key */
+            key: string;
+            file?: components["schemas"]["FileId"] | null;
+            digest: components["schemas"]["Digest"];
+        };
+        /** Refresh */
+        forge__studio__discovery__Refresh: {
+            /**
+             * Mode
+             * @default full
+             * @enum {string}
+             */
+            mode: "full" | "stale" | "categories" | "metadata";
+            /** Categories */
+            categories?: string[];
         };
         /** Confirmation */
         forge__studio__imports__Confirmation: {
@@ -7950,7 +9094,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Refresh"];
+                "application/json": components["schemas"]["forge__studio__data_checks__Refresh"];
             };
         };
         responses: {
@@ -8496,6 +9640,830 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_discover_get: {
+        parameters: {
+            query?: {
+                environment?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_discover_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repository_api_v1_discover_repositories__identity__get: {
+        parameters: {
+            query?: {
+                environment?: string;
+            };
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    readme_api_v1_discover_repositories__identity__readme_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readme"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    releases_api_v1_discover_repositories__identity__releases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Release"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_packages_api_v1_discover_repositories__identity__packages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bookmark_api_v1_discover_repositories__identity__bookmark_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bookmark"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_discover_sync_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatus"];
+                };
+            };
+        };
+    };
+    refresh_api_v1_discover_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__discovery__Refresh"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_discover_sync_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatus"];
+                };
+            };
+        };
+    };
+    github_search_api_v1_discover_github_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubSearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_repository_api_v1_discover_github_repository_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lookup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Added"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_stars_api_v1_discover_stars_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Stars"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarAccount"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_stars_api_v1_discover_stars_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Stars"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_collection_api_v1_discover_collections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionCreation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_collection_api_v1_discover_collections__identity__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    duplicate_collection_api_v1_discover_collections__identity__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Duplication"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Created"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_collection_api_v1_discover_collections__identity__delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    member_api_v1_discover_collections__identity__members_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Membership"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_rule_api_v1_discover_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Category"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_rule_api_v1_discover_rules_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Category"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_rule_api_v1_discover_rules__identity__enabled_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Enablement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rule_api_v1_discover_rules__identity__delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_rules_api_v1_discover_rules_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    export_rules_api_v1_discover_rules_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exported"];
+                };
+            };
+        };
+    };
+    import_rules_api_v1_discover_rules_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Import"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_cache_api_v1_discover_cache_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };
