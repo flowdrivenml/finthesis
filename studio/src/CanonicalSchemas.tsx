@@ -893,6 +893,19 @@ function ProfileSection({
   );
 }
 
+/** The full identity a recording was registered for, never its ticker alone. */
+function recordingInstrument(recording: Recording) {
+  return recording.symbol
+    ? instrumentLabel({
+        id: String(recording.instrument_id),
+        symbol: recording.symbol,
+        exchange: recording.exchange,
+        market_category: recording.market_category ?? "",
+        instrument_type: recording.instrument_type ?? "",
+      })
+    : `Unknown instrument ${recording.instrument_id}`;
+}
+
 function RecordingSection({ onRegistered }: { onRegistered: () => void }) {
   const query = useQueryClient();
   const inventory = useQuery({
@@ -967,17 +980,7 @@ function RecordingSection({ onRegistered }: { onRegistered: () => void }) {
             <tr key={recording.id}>
               <td>{recording.id}</td>
               <td>{recording.exchange}</td>
-              <td>
-                {recording.symbol
-                  ? instrumentLabel({
-                      id: String(recording.instrument_id),
-                      symbol: recording.symbol,
-                      exchange: recording.exchange,
-                      market_category: recording.market_category ?? "",
-                      instrument_type: recording.instrument_type ?? "",
-                    })
-                  : `Unknown instrument ${recording.instrument_id}`}
-              </td>
+              <td>{recordingInstrument(recording)}</td>
               <td className="mono">{recording.relative_path}</td>
               <td>
                 {recording.format}
@@ -1403,6 +1406,13 @@ export default function CanonicalSchemas({
           Refresh
         </button>
       </div>
+      <ol className="row muted" aria-label="Canonical data steps">
+        <li>Define a schema</li>
+        <li>Map a provider format</li>
+        <li>Register a recording</li>
+        <li>Prepare and normalize</li>
+        <li>Inspect the publication</li>
+      </ol>
       <ErrorNotice error={inventory.error} />
       <section className="panel stack pad">
         <div className="between">
@@ -1439,7 +1449,9 @@ export default function CanonicalSchemas({
         </div>
         <div className="op-editor panel">
           <section className="op-source stack pad">
-            {creating || !selected ? (
+            {!creating && selected && entryDetail?.reference !== selected ? (
+              <p role="status">Loading {selected}…</p>
+            ) : creating || !selected ? (
               <SchemaEditor
                 key="new"
                 entry={null}
@@ -1460,12 +1472,27 @@ export default function CanonicalSchemas({
           </section>
         </div>
       </section>
+      <ProfileSection
+        schemas={schemas}
+        onRegistered={() => bump((value) => value + 1)}
+      />
+      <RecordingSection onRegistered={() => bump((value) => value + 1)} />
       <section className="panel stack pad">
         <h2>Normalize a recording</h2>
         <p className="muted">
           Prepare a pinned job to inspect the mapping and CSV header, then
           execute it through the Engine to publish and register typed Parquet.
         </p>
+        {profiles.data?.profiles.length === 0 && (
+          <p className="muted">
+            No custom profile yet. Map a provider format to a schema above.
+          </p>
+        )}
+        {recordings.data?.recordings.length === 0 && (
+          <p className="muted">
+            No recording yet. Register one above to choose its instrument.
+          </p>
+        )}
         <div className="row">
           <select
             aria-label="Normalization profile"
@@ -1487,7 +1514,8 @@ export default function CanonicalSchemas({
             <option value="">Select a recording</option>
             {(recordings.data?.recordings ?? []).map((recording) => (
               <option key={recording.id} value={recording.id}>
-                #{recording.id} {recording.relative_path} ({recording.format})
+                #{recording.id} {recordingInstrument(recording)} ·{" "}
+                {recording.relative_path} ({recording.format})
               </option>
             ))}
           </select>
@@ -1555,11 +1583,6 @@ export default function CanonicalSchemas({
           </p>
         )}
       </section>
-      <ProfileSection
-        schemas={schemas}
-        onRegistered={() => bump((value) => value + 1)}
-      />
-      <RecordingSection onRegistered={() => bump((value) => value + 1)} />
       <PublicationSection
         refreshKey={refreshKey}
         registry={context.registry}

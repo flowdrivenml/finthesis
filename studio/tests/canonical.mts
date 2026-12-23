@@ -21,6 +21,7 @@ const child = spawn(
       FINTHESIS_PROJECT_ROOT: join(home, "empty checkout"),
       FINTHESIS_ENGINE_BINARY: resolve("../.bin/finthesis-normalize"),
       FINTHESIS_TEST_RECORDING: "1",
+      FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS,
     },
     stdio: ["ignore", "pipe", "inherit"],
   },
