@@ -30,6 +30,20 @@ function describe(requirement: string | null | undefined): string {
   return /[<>=~!]/.test(requirement) ? requirement : "Unrestricted";
 }
 
+/** What this selection would do, without promising a change that will not happen. */
+function pendingStatus(
+  pending: Pending,
+  installed: ReadonlyMap<string, string>,
+  managed: ReadonlySet<string>,
+) {
+  if (!installed.has(pending.name)) return "Install";
+  const unchanged =
+    !pending.upgrade && normalizeName(pending.requirement) === pending.name;
+  return unchanged
+    ? packageStatus(pending.name, installed, managed)
+    : `Change from ${installed.get(pending.name)}`;
+}
+
 /** Add or replace one selection; a package is never pending twice. */
 export function addPending(list: Pending[], item: Pending): Pending[] {
   return [...list.filter((other) => other.name !== item.name), item];
@@ -423,9 +437,7 @@ export function PackageManager({
                       }
                     />
                     <span className="muted">
-                      {installed.has(p.name)
-                        ? `Change from ${installed.get(p.name)}`
-                        : "Install"}
+                      {pendingStatus(p, installed, managed)}
                     </span>
                     {saved.has(p.name) && !p.unconstrain && (
                       <button

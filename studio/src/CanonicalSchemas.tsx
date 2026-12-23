@@ -392,25 +392,34 @@ function SchemaEditor({
       <div className="stack">
         <h3>Create a canonical schema</h3>
         <div className="row">
-          <input
-            aria-label="Schema identifier"
-            placeholder="funding_rate"
-            value={id}
-            onChange={(event) => setId(event.target.value)}
-          />
-          <input
-            aria-label="Schema version"
-            type="number"
-            min={1}
-            value={version}
-            onChange={(event) => setVersion(event.target.value)}
-          />
-          <input
-            aria-label="Schema description"
-            placeholder="What the observation represents"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
+          <label>
+            Identifier
+            <input
+              aria-label="Schema identifier"
+              placeholder="funding_rate"
+              value={id}
+              onChange={(event) => setId(event.target.value)}
+            />
+          </label>
+          <label>
+            Version
+            <input
+              aria-label="Schema version"
+              type="number"
+              min={1}
+              value={version}
+              onChange={(event) => setVersion(event.target.value)}
+            />
+          </label>
+          <label>
+            Description
+            <input
+              aria-label="Schema description"
+              placeholder="What the observation represents"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </label>
         </div>
         <button onClick={() => showStructured(!structured)}>
           {structured ? "Edit TOML directly" : "Edit fields visually"}
@@ -1407,11 +1416,11 @@ export default function CanonicalSchemas({
         </button>
       </div>
       <ol className="row muted" aria-label="Canonical data steps">
-        <li>Define a schema</li>
-        <li>Map a provider format</li>
-        <li>Register a recording</li>
-        <li>Prepare and normalize</li>
-        <li>Inspect the publication</li>
+        <li>1. Define a schema</li>
+        <li>2. Map a provider format</li>
+        <li>3. Register a recording</li>
+        <li>4. Prepare and normalize</li>
+        <li>5. Inspect the publication</li>
       </ol>
       <ErrorNotice error={inventory.error} />
       <section className="panel stack pad">
@@ -1447,7 +1456,7 @@ export default function CanonicalSchemas({
             ))}
           </select>
         </div>
-        <div className="op-editor panel">
+        <div className="op-editor op-editor--single panel">
           <section className="op-source stack pad">
             {!creating && selected && entryDetail?.reference !== selected ? (
               <p role="status">Loading {selected}…</p>

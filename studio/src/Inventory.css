@@ -298,8 +298,12 @@
   gap: 4px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 2px;
+  /* Narrow screens scroll the tabs instead of breaking their names. */
+  overflow-x: auto;
 }
 .market-tabs button {
+  flex: none;
+  white-space: nowrap;
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 6px 6px 0 0;
