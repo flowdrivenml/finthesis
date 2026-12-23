@@ -31,7 +31,7 @@ _sessions: dict[str, Session] = {}
 _lock = threading.Lock()
 
 
-def _terminal(preference: str) -> list[str]:
+def terminal_command(preference: str) -> list[str]:
     """Only allow terminal adapters with a structured argv execution interface."""
     if sys.platform != "darwin" and not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
         return []
@@ -69,7 +69,7 @@ def _clean(text: str) -> str:
     return "".join(c for c in text[:240] if c.isprintable())
 
 
-def _environment() -> dict[str, str]:
+def child_environment() -> dict[str, str]:
     env = os.environ.copy()
     env.pop(_KEY, None)
     return env
@@ -191,7 +191,7 @@ class Session:
                 return False
             prefix: list[str] = []
         else:
-            prefix = _terminal(self.terminal)
+            prefix = terminal_command(self.terminal)
             if not prefix:
                 self.warning = (
                     "No supported desktop terminal is available. The operation can continue."
@@ -204,7 +204,7 @@ class Session:
             help_text = subprocess.run(
                 [str(binary), "--help"],
                 cwd=self.paths.root,
-                env=_environment(),
+                env=child_environment(),
                 timeout=2,
                 start_new_session=True,
                 stdin=subprocess.DEVNULL,
@@ -228,7 +228,7 @@ class Session:
             self._observer = subprocess.Popen(
                 [*prefix, str(binary), "--observe", str(directory)],
                 cwd=self.paths.root,
-                env=_environment(),
+                env=child_environment(),
                 start_new_session=not self.inline,
                 stdin=io,
                 stdout=io,
@@ -387,7 +387,7 @@ async def observe(
 
 def environment(argv: list[str], root: Path, directory: Path, *, execute: bool) -> dict[str, str]:
     """Bind the channel only to a pinned computation, never to checks or research tools."""
-    env = _environment()
+    env = child_environment()
     session = _current.get()
     if (
         not execute

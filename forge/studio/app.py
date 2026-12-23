@@ -38,6 +38,7 @@ from forge.studio import (
     system,
     template_preferences,
     templates,
+    toolbox,
     tracking,
 )
 from forge.studio.session import Session
@@ -245,6 +246,7 @@ def create_app(
     app.include_router(templates.router(context), prefix=API)
     app.include_router(template_preferences.router(context), prefix=API)
     app.include_router(layout.router(context, info.registry), prefix=API)
+    app.include_router(toolbox.router(context), prefix=API)
     app.include_router(lab.router(context), prefix=API)
     app.include_router(marimo_server.router(context), prefix=API)
     app.include_router(system.router(context), prefix=API)

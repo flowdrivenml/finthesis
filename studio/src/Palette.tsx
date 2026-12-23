@@ -5,6 +5,7 @@ import {
   Pencil,
   Pin,
   Plus,
+  SquareTerminal,
   Workflow,
 } from "lucide-react";
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
@@ -12,8 +13,9 @@ import type { Project } from "./api";
 import { notebookTitle, projectTitle } from "./names";
 import { notebookList } from "./notebooks";
 import { pinPath, recent } from "./pins";
-import { groups, tools, type Group } from "./tools";
+import { groups, tool, tools, type Group } from "./tools";
 import { useLayout } from "./useLayout";
+import { useToolbox } from "./useToolbox";
 
 const preparation = {
   pipeline: "Review the Bybit quick start",
@@ -30,6 +32,7 @@ export default function Palette({
   open,
   setOpen,
   scope,
+  project,
   projects,
   navigate,
   openProject,
@@ -38,12 +41,15 @@ export default function Palette({
   open: boolean;
   setOpen: (open: boolean) => void;
   scope: string;
+  project: string;
   projects: Project[];
   navigate: (path: string) => void;
   openProject: (id: string) => void;
   editSidebar: () => void;
 }) {
   const layout = useLayout();
+  const toolbox = useToolbox(open);
+  const chosen = projects.find((p) => p.id === project);
   const visited = open ? recent(scope) : [];
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
@@ -79,17 +85,28 @@ export default function Palette({
           ))}
         </CommandGroup>
       )}
-      {(Object.keys(groups) as Group[]).map((group) => (
-        <CommandGroup heading={groups[group]} key={group}>
-          {tools
-            .filter((item) => item.group === group)
-            .map(({ id, path, name, icon: Icon }) => (
-              <CommandItem key={id} onSelect={() => navigate(path)}>
-                <Icon /> {name}
-              </CommandItem>
-            ))}
-        </CommandGroup>
-      ))}
+      {(Object.keys(groups) as Group[])
+        .filter((group) => group !== "apps")
+        .map((group) => (
+          <CommandGroup heading={groups[group]} key={group}>
+            {tools
+              .filter((item) => item.group === group && item.kind !== "app")
+              .map(({ id, path, name, icon: Icon }) => (
+                <CommandItem key={id} onSelect={() => navigate(path)}>
+                  <Icon /> {name}
+                </CommandItem>
+              ))}
+          </CommandGroup>
+        ))}
+      <CommandGroup heading="Apps">
+        {tools
+          .filter((item) => item.kind === "app")
+          .map(({ id, path, name, icon: Icon }) => (
+            <CommandItem key={id} onSelect={() => navigate(path)}>
+              <Icon /> {name}
+            </CommandItem>
+          ))}
+      </CommandGroup>
       <CommandGroup heading="Actions">
         <CommandItem onSelect={() => navigate("/notebooks?new")}>
           <Plus /> New notebook
@@ -100,6 +117,22 @@ export default function Palette({
         <CommandItem onSelect={() => navigate("/tools")}>
           <FolderOpen /> Show all tools
         </CommandItem>
+        {toolbox.data?.apps
+          .filter((item) => item.openable)
+          .map((item) => (
+            <CommandItem
+              key={item.id}
+              onSelect={() =>
+                navigate(
+                  "/toolbox?app=" +
+                    item.id +
+                    (chosen ? "&project=" + chosen.id : ""),
+                )
+              }
+            >
+              <SquareTerminal /> Open project in {tool(item.id)?.name}
+            </CommandItem>
+          ))}
       </CommandGroup>
       {projects.some((p) => p.notebooks.length) && (
         <CommandGroup heading="Notebooks">

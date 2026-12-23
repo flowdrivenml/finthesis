@@ -2351,6 +2351,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/toolbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Toolbox */
+        get: operations["toolbox_api_v1_toolbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/toolbox/{tool}/plan/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plan */
+        get: operations["plan_api_v1_toolbox__tool__plan__project_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/toolbox/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Project */
+        post: operations["open_project_api_v1_toolbox_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/editor/sessions": {
         parameters: {
             query?: never;
@@ -3388,6 +3439,10 @@ export interface components {
              */
             plan: string;
         };
+        /** @enum {string} */
+        AppKind: "editor" | "terminal" | "service" | "program";
+        /** @enum {string} */
+        AppStatus: "built_in" | "installed" | "found" | "not_found";
         /** AppendRequest */
         AppendRequest: {
             /** Exchange */
@@ -4745,6 +4800,7 @@ export interface components {
              */
             truncated: boolean;
         };
+        Identifier: string;
         /** Import */
         Import: {
             /** Text */
@@ -4858,8 +4914,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** @enum {string} */
-        Kind: "project" | "notebook" | "dataset" | "recipe" | "study";
         Label: string;
         /** Layout */
         Layout: {
@@ -4869,7 +4923,7 @@ export interface components {
              */
             revision: number;
             /** Sections */
-            sections?: components["schemas"]["Section-Output"][] | null;
+            sections?: components["schemas"]["SidebarSection"][] | null;
             /** Pins */
             pins?: components["schemas"]["Pin"][];
             /**
@@ -5506,7 +5560,7 @@ export interface components {
         };
         /** Pin */
         Pin: {
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["PinKind"];
             /** Key */
             key: string;
             /**
@@ -5531,12 +5585,14 @@ export interface components {
              */
             action: "pin" | "unpin" | "up" | "down";
         };
+        /** @enum {string} */
+        PinKind: "project" | "notebook" | "dataset" | "recipe" | "study";
         /**
          * PinTarget
          * @description A stable identity. The label is what was last seen, never used to find it.
          */
         PinTarget: {
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["PinKind"];
             /** Key */
             key: string;
             /**
@@ -6355,20 +6411,14 @@ export interface components {
             /** Problem */
             problem?: string | null;
         };
-        /** Section */
-        "Section-Output": {
-            id: components["schemas"]["forge__studio__layout__Identifier"];
-            /** Name */
-            name: string;
-            /** Tools */
-            tools?: components["schemas"]["forge__studio__layout__Identifier"][];
-        };
+        /** @enum {string} */
+        Section: "application" | "normalize" | "merge" | "convert" | "pipeline";
         /** SectionsChange */
         SectionsChange: {
             /** Revision */
             revision: number;
             /** Sections */
-            sections?: components["schemas"]["forge__studio__layout__Section"][] | null;
+            sections?: components["schemas"]["SidebarSection"][] | null;
         };
         /** Selection */
         Selection: {
@@ -6511,7 +6561,7 @@ export interface components {
             field: string;
             /** Value */
             value: string | null;
-            section: components["schemas"]["forge__studio__configuration__Section"];
+            section: components["schemas"]["Section"];
             /** Version */
             version: string;
             /** Additional */
@@ -6540,6 +6590,14 @@ export interface components {
             field: string;
             /** Value */
             value: string | null;
+        };
+        /** SidebarSection */
+        SidebarSection: {
+            id: components["schemas"]["ToolId"];
+            /** Name */
+            name: string;
+            /** Tools */
+            tools?: components["schemas"]["ToolId"][];
         };
         /** Sources */
         Sources: {
@@ -6768,7 +6826,7 @@ export interface components {
         };
         /** TemplateChoice */
         TemplateChoice: {
-            template?: components["schemas"]["forge__studio__template_preferences__Identifier"] | null;
+            template?: components["schemas"]["Identifier"] | null;
             /** Favorite */
             favorite?: boolean | null;
             /**
@@ -6785,11 +6843,64 @@ export interface components {
         /** TemplatePreferences */
         TemplatePreferences: {
             /** Favorites */
-            favorites?: components["schemas"]["forge__studio__template_preferences__Identifier"][];
+            favorites?: components["schemas"]["Identifier"][];
             /** Recent */
-            recent?: components["schemas"]["forge__studio__template_preferences__Identifier"][];
+            recent?: components["schemas"]["Identifier"][];
         };
         Text: string;
+        ToolId: string;
+        /** Toolbox */
+        Toolbox: {
+            /** Desktop */
+            desktop: boolean;
+            /** Reason */
+            reason: string;
+            /** Apps */
+            apps: components["schemas"]["ToolboxApp"][];
+        };
+        /** ToolboxApp */
+        ToolboxApp: {
+            /** Id */
+            id: string;
+            kind: components["schemas"]["AppKind"];
+            status: components["schemas"]["AppStatus"];
+            /** Version */
+            version: string | null;
+            /** Site */
+            site: string;
+            /** Openable */
+            openable: boolean;
+        };
+        /** ToolboxOpening */
+        ToolboxOpening: {
+            /** Tool */
+            tool: string;
+            /**
+             * Project
+             * Format: uuid
+             */
+            project: string;
+        };
+        /** ToolboxPlan */
+        ToolboxPlan: {
+            /** Tool */
+            tool: string;
+            /** Program */
+            program: string;
+            /** Folder */
+            folder: string;
+            /** Settings */
+            settings: components["schemas"]["ToolboxSetting"][];
+            /** Notes */
+            notes: string[];
+        };
+        /** ToolboxSetting */
+        ToolboxSetting: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
         /** @enum {string} */
         Topic: "gaps" | "funding" | "basis" | "impact" | "spread" | "depth" | "tape";
         /** TrackingStatus */
@@ -6863,8 +6974,6 @@ export interface components {
             /** Backup Id */
             backup_id: string;
         };
-        /** @enum {string} */
-        forge__studio__configuration__Section: "application" | "normalize" | "merge" | "convert" | "pipeline";
         /** Refresh */
         forge__studio__data_checks__Refresh: {
             /** Key */
@@ -6917,15 +7026,6 @@ export interface components {
             start?: components["schemas"]["Label"] | null;
             end?: components["schemas"]["Label"] | null;
             digest: components["schemas"]["Digest"];
-        };
-        forge__studio__layout__Identifier: string;
-        /** Section */
-        forge__studio__layout__Section: {
-            id: components["schemas"]["forge__studio__layout__Identifier"];
-            /** Name */
-            name: string;
-            /** Tools */
-            tools?: components["schemas"]["forge__studio__layout__Identifier"][];
         };
         forge__studio__market_policies__Name: string;
         /** Confirmation */
@@ -7052,7 +7152,6 @@ export interface components {
             /** Archive */
             archive?: string | null;
         };
-        forge__studio__template_preferences__Identifier: string;
         forge__studio__workflow_library__Name: string;
         /** Restore */
         forge__studio__workflow_library__Restore: {
@@ -11642,6 +11741,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Layout"];
+                };
+            };
+        };
+    };
+    toolbox_api_v1_toolbox_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Toolbox"];
+                };
+            };
+        };
+    };
+    plan_api_v1_toolbox__tool__plan__project_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolboxPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_project_api_v1_toolbox_open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolboxOpening"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolboxPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

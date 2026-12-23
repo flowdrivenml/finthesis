@@ -203,7 +203,7 @@ async def test_notebook_monitor_keeps_execution_and_callbacks_separate(
 async def test_missing_desktop_is_a_warning_outside_retained_evidence(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(monitor, "_terminal", Mock(return_value=[]))
+    monkeypatch.setattr(monitor, "terminal_command", Mock(return_value=[]))
     response = {"status": "complete", "registration": "pending"}
     monkeypatch.setattr(workflows, "workflow", AsyncMock(return_value=response))
     ft = Workflows.open(project_root=workspace, testing=True)

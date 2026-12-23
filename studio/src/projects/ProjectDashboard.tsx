@@ -138,6 +138,9 @@ export function ProjectDashboard({
                 label: projectTitle(project, projects),
               }}
             />
+            <button onClick={() => navigate("/toolbox?project=" + project.id)}>
+              Open project in
+            </button>
             <button onClick={() => navigate("/datasets")}>
               Choose data for research
             </button>

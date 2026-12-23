@@ -8,7 +8,9 @@ test("every tool is complete and unique", () => {
     assert.equal(new Set(tools.map((t) => t[key])).size, tools.length, key);
   for (const item of tools) {
     assert.ok(item.description && groups[item.group], item.id);
-    assert.equal(resolvePage(item.path)?.page, item.id);
+    // Apps share the Toolbox page.
+    if (item.kind !== "app")
+      assert.equal(resolvePage(item.path)?.page, item.id);
     assert.ok(existsSync(`src/${item.view}.tsx`), item.view);
   }
   for (const item of Object.values(subpages)) {

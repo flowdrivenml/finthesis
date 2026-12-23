@@ -43,7 +43,7 @@ test("every ready layout names only real tools", () => {
   for (const preset of presets)
     for (const id of pinnedTools(preset.sections()))
       assert.ok(
-        id === "toolbox" || tools.some((t) => t.id === id),
+        tools.some((t) => t.id === id),
         preset.id + " " + id,
       );
 });

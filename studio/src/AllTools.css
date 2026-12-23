@@ -54,3 +54,25 @@
   border-radius: 6px;
   font: 14px var(--mono);
 }
+.tool-plan {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+.tool-plan > div {
+  display: contents;
+}
+.tool-plan dt {
+  color: var(--muted);
+}
+.tool-plan dd {
+  margin: 0;
+  font: 13px var(--mono);
+  overflow-wrap: anywhere;
+}
+.toolbox label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

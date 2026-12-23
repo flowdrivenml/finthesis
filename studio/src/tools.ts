@@ -16,6 +16,10 @@ import {
   Settings2,
   SlidersHorizontal,
   Stethoscope,
+  SquareTerminal,
+  CodeXml,
+  Wrench,
+  AppWindow,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -24,6 +28,7 @@ export const groups = {
   research: "Research",
   data: "Data",
   experiments: "Experiments",
+  apps: "Apps",
   system: "System",
 };
 export type Group = keyof typeof groups;
@@ -36,7 +41,8 @@ export type Tool = {
   icon: LucideIcon;
   group: Group;
   /** A service page also starts its own local server on request. */
-  kind: "page" | "service";
+  /** An app is reached through the Toolbox. */
+  kind: "page" | "service" | "app";
   path: string;
   /** Older URLs that still open this tool. */
   aliases?: string[];
@@ -44,6 +50,25 @@ export type Tool = {
   title?: string;
   defaultPinned: boolean;
 };
+
+function app(
+  id: string,
+  name: string,
+  description: string,
+  icon: LucideIcon,
+): Tool {
+  return {
+    id,
+    name,
+    description,
+    icon,
+    group: "apps",
+    kind: "app",
+    path: "/toolbox?app=" + id,
+    view: "Toolbox",
+    defaultPinned: false,
+  };
+}
 
 export const tools: Tool[] = [
   {
@@ -181,6 +206,35 @@ export const tools: Tool[] = [
     view: "Tracking",
     defaultPinned: false,
   },
+  {
+    id: "toolbox",
+    name: "Toolbox",
+    description: "Editors, terminals and other apps",
+    icon: Wrench,
+    group: "research",
+    kind: "page",
+    path: "/toolbox",
+    view: "Toolbox",
+    defaultPinned: false,
+  },
+  app("marimo", "marimo", "Interactive notebooks", BookOpen),
+  app("jupyterlab", "JupyterLab", "Classic notebooks", BookOpen),
+  app("vscode", "VS Code", "General code editor", CodeXml),
+  app("cursor", "Cursor", "Editor with AI help", CodeXml),
+  app("neovim", "Neovim", "Editor in the terminal", CodeXml),
+  app(
+    "terminal",
+    "Default terminal",
+    "Your shell in a project",
+    SquareTerminal,
+  ),
+  app("ghostty", "Ghostty", "Fast terminal", SquareTerminal),
+  app("konsole", "Konsole", "KDE terminal", SquareTerminal),
+  app("tmux", "tmux", "Keep terminals running", AppWindow),
+  app("lazygit", "Lazygit", "See and manage changes", AppWindow),
+  app("duckdb", "DuckDB", "Query data with SQL", AppWindow),
+  app("quarto", "Quarto", "Write research reports", AppWindow),
+  app("typst", "Typst", "Write scientific papers", AppWindow),
   {
     id: "storage",
     name: "Storage",

@@ -69,6 +69,8 @@ export default function Sidebar(props: Props) {
   return (
     <nav aria-label="Workspace">
       {!editing &&
+        // Never show the default sidebar in place of one still loading.
+        !layout.loading &&
         sections.map((section) => {
           const items = known(section.tools);
           return items.length ? (

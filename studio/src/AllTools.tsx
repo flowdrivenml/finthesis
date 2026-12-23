@@ -6,6 +6,7 @@ import { pinnedTools, pinTool, presets, unpinTool } from "./layout";
 import { openService } from "./services";
 import { groups, tools, type Group, type Tool } from "./tools";
 import { useLayout } from "./useLayout";
+import { statusLabel, useToolbox } from "./useToolbox";
 import "./AllTools.css";
 
 export const Tile = ({ name }: { name: string }) => (
@@ -16,6 +17,12 @@ export const Tile = ({ name }: { name: string }) => (
 
 export default function AllTools({ navigate, project, projects }: Workspace) {
   const layout = useLayout();
+  const toolbox = useToolbox();
+  const status = (item: Tool) => {
+    const found = toolbox.data?.apps.find((a) => a.id === item.id);
+    if (found) return statusLabel[found.status];
+    return item.kind === "page" ? "Built in" : "Checking";
+  };
   const [query, search] = useState("");
   const [asked, ask] = useState("");
   const pinned = pinnedTools(layout.sections);
@@ -121,6 +128,7 @@ export default function AllTools({ navigate, project, projects }: Workspace) {
                     </button>
                     <p className="muted">{item.description}</p>
                   </div>
+                  <small className="muted">{status(item)}</small>
                   <button
                     aria-pressed={pinned.has(item.id)}
                     aria-label={

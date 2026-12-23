@@ -49,13 +49,16 @@ export function useLayout() {
   const pins = query.data?.pins ?? [];
   return {
     loaded: !!query.data,
+    loading: query.isPending,
     customised: !!query.data?.sections,
     noted: query.data?.noted ?? true,
     sections: sections as Section[],
     pins,
     error: query.error ?? arrange.error ?? pinning.error,
     arrange: (next: Section[] | null) => arrange.mutate(next),
-    pin: (pin: PinTarget, action: PinAction) => pinning.mutate({ pin, action }),
+    // A stored pin carries more than the server accepts back.
+    pin: ({ kind, key, project, label }: PinTarget, action: PinAction) =>
+      pinning.mutate({ pin: { kind, key, project, label }, action }),
     pinned: (pin: PinTarget) => pins.some((p) => samePin(p, pin)),
     dismissNote: () => note.mutate(),
   };

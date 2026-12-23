@@ -23,24 +23,24 @@ _LIMIT = 256 * 1024
 _PINS = 100
 _writing = threading.Lock()
 
-type Identifier = Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[a-zA-Z0-9_-]+$")]
-type Kind = Literal["project", "notebook", "dataset", "recipe", "study"]
+type ToolId = Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[a-zA-Z0-9_-]+$")]
+type PinKind = Literal["project", "notebook", "dataset", "recipe", "study"]
 # Datasets, recipes and studies are only meaningful in the registry that pinned them.
 _REGISTERED = frozenset(("dataset", "recipe", "study"))
 
 
-class Section(BaseModel):
+class SidebarSection(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    id: Identifier
+    id: ToolId
     name: str = Field(min_length=1, max_length=40)
-    tools: list[Identifier] = Field(default_factory=list[str], max_length=60)
+    tools: list[ToolId] = Field(default_factory=list[str], max_length=60)
 
 
 class PinTarget(BaseModel):
     """A stable identity. The label is what was last seen, never used to find it."""
 
     model_config = ConfigDict(extra="forbid")
-    kind: Kind
+    kind: PinKind
     key: str = Field(min_length=1, max_length=300)
     project: str = Field(default="", max_length=40)
     label: str = Field(min_length=1, max_length=200)
@@ -54,7 +54,7 @@ class Layout(BaseModel):
     model_config = ConfigDict(extra="forbid")
     revision: int = Field(default=0, ge=0)
     # None keeps the built-in sidebar, so later default tools still appear.
-    sections: list[Section] | None = Field(default=None, max_length=12)
+    sections: list[SidebarSection] | None = Field(default=None, max_length=12)
     pins: list[Pin] = Field(default_factory=list[Pin], max_length=_PINS)
     noted: bool = False
 
@@ -62,7 +62,7 @@ class Layout(BaseModel):
 class SectionsChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
     revision: int = Field(ge=0)
-    sections: list[Section] | None = Field(default=None, max_length=12)
+    sections: list[SidebarSection] | None = Field(default=None, max_length=12)
 
 
 class PinChange(BaseModel):
