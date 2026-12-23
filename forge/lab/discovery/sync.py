@@ -1,0 +1,446 @@
+"""Plan and run bounded, resumable catalogue synchronization.
+
+Identical GitHub queries from several categories are requested once. Each query
+is committed as it completes and remembers when it succeeded, so an interrupted
+or rate-limited run continues where it stopped, and a failure never removes
+previously retrieved entries.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from typing import Literal
+
+from pydantic import BaseModel
+
+from forge.shared.errors import FinThesisError
+from forge.shared.ownership import OwnershipConflictError, acquire_file_lock
+
+from .definitions import Category
+from .github import GitHub, GitHubError, NotFound, Offline, RateLimited
+from .models import Repository
+from .store import Store
+
+FRESH_SECONDS = 24 * 3600
+FORCED_SECONDS = 10 * 60
+METADATA_SECONDS = 3 * 24 * 3600
+REQUEST_BUDGET = 220
+METADATA_BUDGET = 30
+RELEASE_BUDGET = 8
+AVATAR_BUDGET = 300
+LONGEST_WAIT = 75
+
+Mode = Literal["full", "stale", "categories", "metadata"]
+State = Literal[
+    "idle", "running", "complete", "partial", "cancelled", "rate_limited", "offline", "failed"
+]
+
+
+class SyncStatus(BaseModel):
+    state: State = "idle"
+    mode: Mode | None = None
+    stage: str | None = None
+    total: int = 0
+    done: int = 0
+    failed: int = 0
+    discovered: int = 0
+    message: str | None = None
+    started_at: float | None = None
+    finished_at: float | None = None
+    retry_at: float | None = None
+    last_success: float | None = None
+
+
+@dataclass
+class Query:
+    text: str
+    pages: int = 1
+
+
+def queries(category: Category) -> list[tuple[str, int, int, bool]]:
+    """``(search expression, minimum stars, pages, include forks)`` for one category."""
+    expressions: list[str] = []
+    topics = category.topics_any or category.topics_all[:1]
+    if category.context_topics:
+        anchor = topics[0] if topics else None
+        expressions += [
+            f"topic:{anchor} topic:{context}" if anchor else f"topic:{context}"
+            for context in category.context_topics[:6]
+        ]
+    else:
+        expressions += [f"topic:{topic}" for topic in topics]
+    expressions += [f'"{word}" in:name,description' for word in category.keywords_any]
+    return [
+        (value, category.min_stars, category.search_pages, category.include_forks)
+        for value in expressions
+    ]
+
+
+def plan(categories: Sequence[Category]) -> list[Query]:
+    """Distinct queries, topics first and interleaved so every category fills early."""
+    enabled = [item for item in categories if item.enabled]
+    per_category = [queries(item) for item in enabled]
+    merged: dict[str, tuple[int, int, bool]] = {}
+    for items in per_category:
+        for text, stars, pages, forks in items:
+            old = merged.get(text, (stars, pages, forks))
+            merged[text] = (min(old[0], stars), max(old[1], pages), old[2] or forks)
+    order: dict[str, None] = {}
+    for phrase in (False, True):
+        lists = [[q for q in items if q[0].startswith('"') == phrase] for items in per_category]
+        for index in range(max((len(items) for items in lists), default=0)):
+            for items in lists:
+                if index < len(items):
+                    order.setdefault(items[index][0])
+    result: list[Query] = []
+    for text in order:
+        stars, pages, forks = merged[text]
+        suffix = (f" stars:>={stars}" if stars else "") + (" fork:true" if forks else "")
+        result.append(Query(text + suffix, pages))
+    return result
+
+
+class Synchronizer:
+    """One background job per process, and per cache folder through a file lock."""
+
+    def __init__(
+        self,
+        store: Store,
+        github: GitHub,
+        *,
+        classify: Callable[[Sequence[Repository]], None],
+        categories: Callable[[], Sequence[Category]],
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.store = store
+        self.github = github
+        self.classify = classify
+        self.categories = categories
+        self.clock = clock
+        self.cancel = threading.Event()
+        self.thread: threading.Thread | None = None
+        self._lock = threading.Lock()
+        self._status: SyncStatus | None = None
+
+    def status(self) -> SyncStatus:
+        saved = SyncStatus.model_validate(self.store.meta("sync") or {})
+        if self.thread and self.thread.is_alive() and self._status:
+            return self._status.model_copy()
+        if saved.state == "running" and not self._held_elsewhere():
+            saved.state = "partial"
+            saved.message = "The last synchronization was interrupted. Refresh to continue."
+        return saved
+
+    def _held_elsewhere(self) -> bool:
+        try:
+            acquire_file_lock(self.store.cache_folder / "sync.lock").close()
+        except OwnershipConflictError:
+            return True
+        return False
+
+    def start(self, mode: Mode, selected: Sequence[str] = (), *, wait: bool = False) -> SyncStatus:
+        with self._lock:
+            if self.thread and self.thread.is_alive():
+                return self.status()
+            previous = self.status()
+            if mode == "stale" and (
+                previous.last_success is None
+                or self.clock() - previous.last_success < FRESH_SECONDS
+                or (previous.retry_at or 0) > self.clock()
+            ):
+                return previous
+            self.store.cache_folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            try:
+                lock = acquire_file_lock(self.store.cache_folder / "sync.lock")
+            except OwnershipConflictError:
+                return self.store_status()
+            self.cancel.clear()
+            self._status = SyncStatus(
+                state="running",
+                mode=mode,
+                stage="Planning",
+                started_at=self.clock(),
+                last_success=previous.last_success,
+            )
+            self._save()
+
+            def work() -> None:
+                try:
+                    self._run(mode, set(selected))
+                finally:
+                    lock.close()
+
+            self.thread = threading.Thread(target=work, name="finthesis-discover", daemon=True)
+            self.thread.start()
+        if wait:
+            self.thread.join()
+        return self.status()
+
+    def store_status(self) -> SyncStatus:
+        return SyncStatus.model_validate(self.store.meta("sync") or {})
+
+    def stop(self) -> None:
+        self.cancel.set()
+
+    def _save(self) -> None:
+        assert self._status
+        self.store.set_meta("sync", self._status.model_dump())
+
+    def _finish(self, state: State, message: str | None = None) -> None:
+        status = self._status
+        assert status
+        status.state, status.message, status.stage = state, message, None
+        status.finished_at = self.clock()
+        if state in ("complete", "partial") and status.done:
+            status.last_success = status.finished_at
+        self._save()
+
+    def _run(self, mode: Mode, selected: set[str]) -> None:
+        status = self._status
+        assert status
+        try:
+            if mode != "metadata" and not self._search(mode, selected):
+                return
+            self._metadata(mode)
+            self._avatars()
+            if self.cancel.is_set():
+                self._finish("cancelled", "Refresh cancelled. Retrieved entries are kept.")
+            elif status.failed:
+                self._finish("partial", f"{status.failed} requests failed and will be retried.")
+            else:
+                self._finish("complete", status.message)
+        except RateLimited as exc:
+            status.retry_at = exc.retry_at
+            self._finish(
+                "rate_limited",
+                "GitHub's request limit is reached. Retrieved entries are kept; "
+                "refresh again to continue.",
+            )
+        except Offline as exc:
+            self._finish("offline", str(exc))
+        except (FinThesisError, OSError, ValueError) as exc:
+            self._finish("failed", str(exc)[:300])
+        except Exception:
+            self._finish("failed", "Synchronization stopped unexpectedly.")
+            raise
+
+    def _search(self, mode: Mode, selected: set[str]) -> bool:
+        status = self._status
+        assert status
+        categories = [c for c in self.categories() if not selected or c.id in selected]
+        wanted = plan(categories)
+        with self.store.cache() as db:
+            seen = {
+                row[0]: (row[1], row[2], row[3])
+                for row in db.execute("SELECT query, fetched_at, etag, pages FROM query_state")
+            }
+        age = FORCED_SECONDS if mode == "categories" else FRESH_SECONDS
+        pending = [
+            q
+            for q in wanted
+            if q.text not in seen
+            or self.clock() - seen[q.text][0] >= age
+            or seen[q.text][2] < q.pages
+        ]
+        # Never-run queries first, then the oldest, so a budget cut resumes fairly.
+        pending.sort(key=lambda q: seen.get(q.text, (0.0, None, 0))[0])
+        remaining = len(pending)
+        pending = pending[:REQUEST_BUDGET]
+        status.total = len(pending)
+        status.stage = "Searching GitHub"
+        self._save()
+        consecutive = 0
+        for query in pending:
+            if self.cancel.is_set():
+                self._finish("cancelled", "Refresh cancelled. Retrieved entries are kept.")
+                return False
+            try:
+                previous = seen.get(query.text)
+                etag = previous[1] if previous and previous[2] == query.pages else None
+                self._query(query, etag)
+                status.done += 1
+                consecutive = 0
+            except (RateLimited, Offline):
+                raise
+            except GitHubError:
+                status.failed += 1
+                consecutive += 1
+                if consecutive >= 5:
+                    self._finish("failed", "GitHub rejected several requests in a row.")
+                    return False
+            self._save()
+        if remaining > len(pending):
+            status.message = f"{remaining - len(pending)} searches remain for the next refresh."
+        return True
+
+    def _patiently[T](self, call: Callable[[], T]) -> T:
+        """Wait out short rate-limit windows; give up on long ones."""
+        attempts = 0
+        while True:
+            try:
+                return call()
+            except RateLimited as exc:
+                wait = exc.retry_at - self.clock() + 1
+                attempts += 1
+                if wait > LONGEST_WAIT or attempts > 3:
+                    raise
+                assert self._status
+                stage = self._status.stage
+                self._status.stage = "Waiting for GitHub's request window"
+                self._status.retry_at = exc.retry_at
+                self._save()
+                if self.cancel.wait(max(0.0, wait)):
+                    raise
+                self.github.limits.pop(exc.resource, None)
+                self._status.stage, self._status.retry_at = stage, None
+
+    def _query(self, query: Query, etag: str | None) -> None:
+        collected: list[Repository] = []
+        total, incomplete, first_etag = 0, False, etag
+        for page in range(1, query.pages + 1):
+            result = self._patiently(
+                lambda page=page: self.github.search(
+                    query.text, page=page, etag=etag if query.pages == 1 else None
+                )
+            )
+            if result.not_modified:
+                self._unchanged(query)
+                return
+            if page == 1:
+                total, incomplete, first_etag = result.total, result.incomplete, result.etag
+            collected += result.repositories
+            if not result.has_next:
+                break
+        at = self.clock()
+        with self.store.cache() as db:
+            before = db.execute("SELECT count(*) FROM repository").fetchone()[0]
+            self.store.upsert(db, collected, at=at)
+            db.execute("DELETE FROM provenance WHERE query=?", (query.text,))
+            db.executemany(
+                "INSERT OR IGNORE INTO provenance VALUES (?, ?)",
+                [(query.text, item.id) for item in collected],
+            )
+            db.execute(
+                "INSERT OR REPLACE INTO query_state VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (query.text, at, total, len(collected), int(incomplete), first_etag, query.pages),
+            )
+            added = db.execute("SELECT count(*) FROM repository").fetchone()[0] - before
+            self.store.bump(db)
+        assert self._status
+        self._status.discovered += added
+        self.classify(collected)
+        self.store.record_history(collected)
+
+    def _unchanged(self, query: Query) -> None:
+        with self.store.cache() as db:
+            db.execute(
+                "UPDATE query_state SET fetched_at=? WHERE query=?", (self.clock(), query.text)
+            )
+            rows = db.execute(
+                "SELECT r.data FROM provenance p JOIN repository r ON r.id=p.repository_id "
+                "WHERE p.query=?",
+                (query.text,),
+            ).fetchall()
+        self.store.record_history([Repository.model_validate_json(row[0]) for row in rows])
+
+    def _metadata(self, mode: Mode) -> None:
+        """Refresh by stable identifier what searches did not return, within a budget."""
+        status = self._status
+        assert status
+        status.stage = "Refreshing repository details"
+        self._save()
+        with self.store.library() as db:
+            kept = {row[0] for row in db.execute("SELECT repository_id FROM kept")}
+            saved = [row[0] for row in db.execute("SELECT repository_id FROM bookmark")]
+        with self.store.cache() as db:
+            rows = db.execute(
+                "SELECT id FROM repository WHERE fetched_at < ? AND unavailable=0 "
+                "ORDER BY fetched_at",
+                (self.clock() - METADATA_SECONDS,),
+            ).fetchall()
+        stale = [row[0] for row in rows]
+        if mode == "metadata":
+            chosen = sorted(stale, key=lambda i: i not in kept)[: METADATA_BUDGET + 10]
+            status.total += len(chosen)
+        else:
+            chosen = [i for i in stale if i in kept][:METADATA_BUDGET]
+        for identity in chosen:
+            if self.cancel.is_set():
+                return
+            try:
+                item = self.github.repository(identity)
+            except NotFound:
+                with self.store.cache() as db:
+                    db.execute("UPDATE repository SET unavailable=1 WHERE id=?", (identity,))
+                continue
+            except (RateLimited, Offline):
+                if mode == "metadata":
+                    raise
+                return
+            with self.store.cache() as db:
+                self.store.upsert(db, [item], at=self.clock())
+                self.store.bump(db)
+            self.classify([item])
+            self.store.record_history([item])
+            status.done += 1
+        for identity in saved[:RELEASE_BUDGET]:
+            try:
+                self.releases(identity)
+            except GitHubError:
+                return
+
+    def releases(self, identity: int) -> None:
+        with self.store.cache() as db:
+            row = db.execute(
+                "SELECT fetched_at FROM document WHERE repository_id=? AND kind='releases'",
+                (identity,),
+            ).fetchone()
+        if row and self.clock() - row[0] < FRESH_SECONDS:
+            return
+        releases = self.github.releases(identity)
+        published = max((r["published_at"] for r in releases if r["published_at"]), default=None)
+        with self.store.cache() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO document VALUES (?, 'releases', ?, ?)",
+                (identity, self.clock(), json.dumps(releases)),
+            )
+            db.execute("UPDATE repository SET release_at=? WHERE id=?", (published, identity))
+            self.store.bump(db)
+
+    def _avatars(self) -> None:
+        """Fetch owner images in bulk, so showing a card never calls GitHub."""
+        status = self._status
+        assert status
+        if self.cancel.is_set():
+            return
+        with self.store.cache() as db:
+            owners = [
+                row[0]
+                for row in db.execute(
+                    "SELECT json_extract(data, '$.owner_id') AS owner FROM repository "
+                    "WHERE owner NOT IN (SELECT owner_id FROM avatar) AND owner > 0 "
+                    "GROUP BY owner ORDER BY max(json_extract(data, '$.stars')) DESC LIMIT ?",
+                    (AVATAR_BUDGET,),
+                )
+            ]
+        if not owners:
+            return
+        status.stage = "Saving owner images"
+        self._save()
+
+        def fetch(owner: int) -> tuple[int, tuple[str, bytes] | None]:
+            return owner, None if self.cancel.is_set() else self.github.avatar(owner)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            images = list(pool.map(fetch, owners))
+        with self.store.cache() as db:
+            db.executemany(
+                "INSERT OR REPLACE INTO avatar VALUES (?, ?, ?)",
+                [(owner, image[0], image[1]) for owner, image in images if image],
+            )
+            self.store.bump(db)

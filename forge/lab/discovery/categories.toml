@@ -1,0 +1,470 @@
+# Built-in discovery categories. Matching semantics are documented in definitions.py.
+# Raise a category's revision when its rules change; user overrides are kept.
+
+schema_version = 1
+
+[[categories]]
+id = "quantitative-finance"
+name = "Quantitative finance"
+group = "Quantitative finance"
+description = "General libraries and research for quantitative work in financial markets."
+icon = "banknote"
+color = "gold"
+topics_any = ["quantitative-finance", "quant", "quantitative-analysis"]
+keywords_any = ["quantitative finance"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 20
+
+[[categories]]
+id = "financial-econometrics"
+name = "Financial econometrics"
+group = "Quantitative finance"
+description = "Econometric models for asset returns, factors and macro-financial series."
+icon = "sigma"
+color = "gold"
+topics_any = ["econometrics", "financial-econometrics", "garch", "factor-models"]
+keywords_any = ["financial econometrics"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "market-microstructure"
+name = "Market microstructure"
+group = "Quantitative finance"
+description = "Order books, order flow, market impact and trading dynamics."
+icon = "activity"
+color = "gold"
+topics_any = ["market-microstructure", "order-book", "limit-order-book", "orderbook"]
+keywords_any = ["order flow", "queue position", "market impact", "bid ask spread", "order book reconstruction", "limit order book"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "high-frequency-trading"
+name = "High-frequency trading"
+group = "Quantitative finance"
+description = "Tick-level research, matching engines and latency-aware strategies."
+icon = "zap"
+color = "gold"
+topics_any = ["high-frequency-trading", "hft", "matching-engine"]
+keywords_any = ["high frequency trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "algorithmic-trading"
+name = "Algorithmic trading"
+group = "Quantitative finance"
+description = "Strategy research and systematic trading platforms."
+icon = "trending-up"
+color = "gold"
+topics_any = ["algorithmic-trading", "quantitative-trading", "algotrading"]
+keywords_any = ["systematic trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "statistical-arbitrage"
+name = "Statistical arbitrage"
+group = "Quantitative finance"
+description = "Cointegration, pairs trading and relative-value research."
+icon = "scale"
+color = "gold"
+topics_any = ["statistical-arbitrage", "pairs-trading", "cointegration"]
+keywords_any = ["statistical arbitrage", "pairs trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "portfolio-optimization"
+name = "Portfolio research"
+group = "Quantitative finance"
+description = "Allocation, portfolio construction and performance analysis."
+icon = "target"
+color = "emerald"
+topics_any = ["portfolio-optimization", "asset-allocation", "portfolio-management", "portfolio-analysis"]
+keywords_any = ["portfolio optimization", "efficient frontier"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 20
+
+[[categories]]
+id = "risk-management"
+name = "Risk management"
+group = "Quantitative finance"
+description = "Market, credit and portfolio risk measurement."
+icon = "shield"
+color = "coral"
+topics_any = ["risk-management", "value-at-risk", "risk-analysis", "credit-risk"]
+keywords_any = ["value at risk", "expected shortfall"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "volatility-modelling"
+name = "Volatility modelling"
+group = "Quantitative finance"
+description = "Realized, implied and stochastic volatility."
+icon = "waves"
+color = "coral"
+topics_any = ["volatility", "volatility-modeling", "implied-volatility", "garch", "stochastic-volatility"]
+keywords_any = ["volatility surface", "stochastic volatility", "realized volatility"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "derivatives"
+name = "Options and derivatives"
+group = "Quantitative finance"
+description = "Pricing, hedging and financial engineering."
+icon = "calculator"
+color = "gold"
+topics_any = ["options-pricing", "option-pricing", "derivatives", "black-scholes", "financial-engineering", "quantlib"]
+keywords_any = ["option pricing", "derivative pricing"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "backtesting"
+name = "Backtesting and simulation"
+group = "Quantitative finance"
+description = "Event-driven and vectorized strategy simulation."
+icon = "git-branch"
+color = "gold"
+topics_any = ["backtesting", "backtesting-engine", "backtester", "market-simulator"]
+keywords_any = ["backtesting", "backtester"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "market-data"
+name = "Financial data acquisition"
+group = "Quantitative finance"
+description = "Clients and pipelines for market and fundamental data."
+icon = "database"
+color = "gold"
+topics_any = ["market-data", "financial-data", "stock-data", "market-data-api"]
+keywords_any = ["market data", "financial data"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "statistics"
+name = "Statistical analysis"
+group = "Data science"
+description = "Estimation, inference and statistical modelling."
+icon = "sigma"
+color = "violet"
+topics_any = ["statistics", "statistical-analysis", "statistical-models"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "time-series"
+name = "Time series and forecasting"
+group = "Data science"
+description = "Time-series analysis and forecasting methods."
+icon = "chart-line"
+color = "violet"
+topics_any = ["time-series", "time-series-analysis", "forecasting", "time-series-forecasting"]
+keywords_any = ["time series forecasting"]
+excluded_topics = ["awesome", "awesome-list", "monitoring", "metrics"]
+min_stars = 200
+
+[[categories]]
+id = "signal-processing"
+name = "Signal processing"
+group = "Data science"
+description = "Filtering, spectral and wavelet methods."
+icon = "radar"
+color = "blue"
+topics_any = ["signal-processing", "dsp", "wavelet", "kalman-filter"]
+keywords_any = ["signal processing", "kalman filter"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 100
+
+[[categories]]
+id = "feature-engineering"
+name = "Feature engineering"
+group = "Data science"
+description = "Building and selecting predictive features."
+icon = "sliders"
+color = "violet"
+topics_any = ["feature-engineering", "feature-selection", "feature-extraction"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "machine-learning"
+name = "Machine learning"
+group = "Data science"
+description = "General-purpose learning libraries and frameworks."
+icon = "brain"
+color = "violet"
+topics_any = ["machine-learning", "gradient-boosting", "automl"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 1000
+
+[[categories]]
+id = "deep-learning"
+name = "Deep learning"
+group = "Data science"
+description = "Neural-network frameworks and architectures."
+icon = "layers"
+color = "violet"
+topics_any = ["deep-learning", "neural-networks", "transformers"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 1000
+
+[[categories]]
+id = "reinforcement-learning"
+name = "Reinforcement learning"
+group = "Data science"
+description = "Sequential decision making and agents trained by reward."
+icon = "compass"
+color = "violet"
+topics_any = ["reinforcement-learning", "deep-reinforcement-learning"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "bayesian"
+name = "Bayesian methods"
+group = "Data science"
+description = "Probabilistic programming and Bayesian inference."
+icon = "scale"
+color = "violet"
+topics_any = ["bayesian-inference", "probabilistic-programming", "bayesian-statistics", "mcmc", "bayesian"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 100
+
+[[categories]]
+id = "causal-inference"
+name = "Causal inference"
+group = "Data science"
+description = "Causal discovery and treatment-effect estimation."
+icon = "network"
+color = "violet"
+topics_any = ["causal-inference", "causality", "causal-discovery"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "optimization"
+name = "Optimization"
+group = "Data science"
+description = "Convex, black-box and hyperparameter optimization."
+icon = "target"
+color = "blue"
+topics_any = ["optimization", "convex-optimization", "hyperparameter-optimization", "mathematical-optimization", "bayesian-optimization"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "explainable-ai"
+name = "Explainable AI"
+group = "Data science"
+description = "Model interpretation and attribution."
+icon = "search"
+color = "violet"
+topics_any = ["explainable-ai", "interpretability", "explainable-ml", "xai"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "anomaly-detection"
+name = "Anomaly detection"
+group = "Data science"
+description = "Outliers, change points and unusual behaviour."
+icon = "radar"
+color = "coral"
+topics_any = ["anomaly-detection", "outlier-detection", "change-point-detection"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 100
+
+[[categories]]
+id = "numerical-computing"
+name = "Numerical and scientific computing"
+group = "Computational research"
+description = "Arrays, linear algebra and scientific methods."
+icon = "calculator"
+color = "blue"
+topics_any = ["numerical-computing", "scientific-computing", "linear-algebra", "numerical-methods"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "high-performance-computing"
+name = "High performance and parallel"
+group = "Computational research"
+description = "Compilers, vectorization and multi-core execution."
+icon = "gauge"
+color = "blue"
+topics_any = ["high-performance-computing", "hpc", "parallel-computing", "simd", "jit-compiler"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "gpu-acceleration"
+name = "GPU acceleration"
+group = "Computational research"
+description = "CUDA and other accelerator libraries."
+icon = "cpu"
+color = "blue"
+topics_any = ["cuda", "gpu-acceleration", "gpu-computing", "gpgpu"]
+keywords_any = ["gpu accelerated"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "low-latency"
+name = "Low-latency systems"
+group = "Computational research"
+description = "Lock-free structures, kernel bypass and fast messaging."
+icon = "timer"
+color = "orange"
+topics_any = ["low-latency", "lock-free", "kernel-bypass", "ultra-low-latency"]
+excluded_topics = ["awesome", "awesome-list", "video", "video-streaming", "live-streaming", "webrtc", "rtmp", "rtsp", "hls", "gaming"]
+min_stars = 100
+
+[[categories]]
+id = "distributed-computing"
+name = "Distributed computing"
+group = "Computational research"
+description = "Scaling research workloads across machines."
+icon = "network"
+color = "blue"
+topics_any = ["distributed-computing", "distributed-training", "dask"]
+keywords_any = ["distributed computing"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 500
+
+[[categories]]
+id = "dataframes"
+name = "DataFrames"
+group = "Data engineering"
+description = "In-memory and out-of-core tabular computation."
+icon = "table"
+color = "cyan"
+topics_any = ["dataframe", "dataframes", "dataframe-library"]
+keywords_any = ["dataframe"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 100
+
+[[categories]]
+id = "query-engines"
+name = "Query engines and columnar storage"
+group = "Data engineering"
+description = "Analytical engines and columnar formats."
+icon = "columns"
+color = "cyan"
+topics_any = ["query-engine", "olap", "columnar", "parquet", "apache-arrow", "columnar-storage"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "time-series-databases"
+name = "Time-series databases"
+group = "Data engineering"
+description = "Databases built for timestamped data."
+icon = "database"
+color = "cyan"
+topics_any = ["time-series-database", "timeseries-database", "tsdb"]
+keywords_any = ["time series database"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "data-validation"
+name = "Data validation"
+group = "Data engineering"
+description = "Schemas, contracts and data-quality checks."
+icon = "shield"
+color = "cyan"
+topics_any = ["data-validation", "data-quality", "schema-validation"]
+keywords_any = ["data validation"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "visualization"
+name = "Visualization"
+group = "Data engineering"
+description = "Charts and interactive exploration."
+icon = "bar-chart"
+color = "cyan"
+topics_any = ["data-visualization", "plotting", "visualization"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 500
+
+[[categories]]
+id = "experiment-tracking"
+name = "Experiments and reproducibility"
+group = "Data engineering"
+description = "Experiment tracking, data versioning and reproducible pipelines."
+icon = "flask"
+color = "cyan"
+topics_any = ["experiment-tracking", "mlops", "reproducibility", "reproducible-research", "data-version-control"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "academic-implementations"
+name = "Academic implementations"
+group = "Research resources"
+description = "Code accompanying research, within finance and time series."
+icon = "graduation-cap"
+color = "slate"
+topics_any = ["research-paper", "paper-implementations", "paper"]
+keywords_any = ["implementation of the paper", "code for the paper"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+context_topics = ["finance", "quantitative-finance", "trading", "algorithmic-trading", "econometrics", "time-series", "statistics", "data-science", "machine-learning"]
+
+[[categories]]
+id = "research-notebooks"
+name = "Research notebooks"
+group = "Research resources"
+description = "Notebook collections for quantitative and data research."
+icon = "notebook"
+color = "slate"
+topics_any = ["jupyter-notebooks", "notebooks"]
+excluded_topics = ["awesome", "awesome-list"]
+languages = ["Jupyter Notebook"]
+min_stars = 50
+context_topics = ["finance", "quantitative-finance", "trading", "algorithmic-trading", "econometrics", "time-series", "statistics", "data-science"]
+
+[[categories]]
+id = "educational"
+name = "Educational resources"
+group = "Research resources"
+description = "Courses, books and tutorials for quantitative methods."
+icon = "book-open"
+color = "slate"
+topics_any = ["tutorial", "tutorials", "course", "book", "education"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+context_topics = ["finance", "quantitative-finance", "trading", "algorithmic-trading", "econometrics", "time-series", "statistics", "data-science"]
+
+[[categories]]
+id = "financial-datasets"
+name = "Financial datasets"
+group = "Research resources"
+description = "Published market and financial data collections."
+icon = "archive"
+color = "slate"
+topics_any = ["financial-datasets", "stock-market-data", "financial-dataset"]
+keywords_any = ["financial dataset", "limit order book dataset"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "curated-lists"
+name = "Curated research lists"
+group = "Research resources"
+description = "Community-maintained reading and tool lists."
+icon = "library"
+color = "slate"
+topics_any = ["awesome-list", "awesome-quant", "awesome"]
+context_topics = ["quantitative-finance", "algorithmic-trading", "finance", "time-series", "data-science", "machine-learning", "trading", "statistics"]
+keywords_any = ["awesome quant"]
+min_stars = 100

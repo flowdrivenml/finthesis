@@ -32,6 +32,7 @@ from .catalogue import CURATED_CATEGORIES, CURATED_NAMES, category, normalize_na
 INDEX_URL = "https://pypi.org/simple/"
 INDEX_ACCEPT = "application/vnd.pypi.simple.v1+json"
 PYPI_JSON = "https://pypi.org/pypi"
+PYPI_INTEGRITY = "https://pypi.org/integrity"
 INDEX_TTL = 24 * 60 * 60
 METADATA_TTL = 12 * 60 * 60
 MAX_INDEX_BYTES = 96 * 1024 * 1024
@@ -643,6 +644,44 @@ class PackageCatalog:
             include_prereleases=include_prereleases,
             error=error,
         )
+
+    def record(self, value: str) -> dict[str, Any]:
+        """The cached raw project document for ``value``, or an empty mapping."""
+        cached = _read_json(self._metadata_path(package_name(value)), MAX_METADATA_BYTES)
+        return mapping(cached.get("data")) if cached else {}
+
+    def publisher(self, value: str) -> str | None:
+        """The GitHub ``owner/name`` that trusted-published the current release, if attested."""
+        name = package_name(value)
+        data = self.record(name)
+        version = mapping(data.get("info")).get("version")
+        filename = next(
+            (
+                item
+                for item in (mapping(f).get("filename") for f in sequence(data.get("urls")))
+                if isinstance(item, str) and NAME.fullmatch(item.replace("+", "."))
+            ),
+            None,
+        )
+        if not filename or not isinstance(version, str) or not re.fullmatch(r"[\w.!+-]+", version):
+            return None
+        url = f"{PYPI_INTEGRITY}/{name}/{version}/{filename}/provenance"
+        try:
+            with self._client_factory() as client:
+                response = client.get(
+                    url, headers={"Accept": "application/vnd.pypi.integrity.v1+json"}
+                )
+            if response.status_code != 200 or len(response.content) > MAX_METADATA_BYTES:
+                return None
+            document = mapping(response.json())
+        except (httpx.HTTPError, ValueError):
+            return None
+        for bundle in sequence(document.get("attestation_bundles")):
+            source = mapping(mapping(bundle).get("publisher"))
+            repository = source.get("repository")
+            if source.get("kind") == "GitHub" and isinstance(repository, str):
+                return repository
+        return None
 
     def _project_info(
         self,

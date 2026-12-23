@@ -1,0 +1,881 @@
+"""The local research catalogue: queries, personal library and explicit refreshes."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+import time
+from collections import Counter
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from functools import lru_cache
+from importlib.metadata import distributions
+from pathlib import Path
+from typing import Literal
+
+from packaging.utils import canonicalize_name
+from packaging.version import InvalidVersion, Version
+from pydantic import BaseModel, ConfigDict, Field
+
+from forge.lab.environments import management, package_index, selection
+from forge.shared.errors import FinThesisError
+from forge.shared.paths import ProjectPaths
+
+from . import associations, classify, query
+from .definitions import Category, CategoryView, Definitions, Rule, Subject
+from .github import GitHub, NotFound
+from .models import Filters, PackageState, Repository, Sort
+from .store import Store
+from .sync import Mode, Synchronizer, SyncStatus, plan
+
+PAGE_SIZE = 24
+STAR_PAGES = 10
+MAX_COLLECTIONS = 200
+BROAD_SHARE = 0.4
+HEAVY_OVERLAP = 0.8
+
+
+class SearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    filters: Filters = Field(default_factory=Filters)
+    scope: Literal["all", "saved", "collection", "stars", "ids"] = "all"
+    reference: str = Field(default="", max_length=64)
+    ids: list[int] = Field(default_factory=list[int], max_length=200)
+    environment: str = Field(default=selection.STANDARD, max_length=36)
+    page: int = Field(default=1, ge=1, le=10_000)
+    page_size: int = Field(default=PAGE_SIZE, ge=1, le=96)
+
+
+class PackageSummary(BaseModel):
+    state: PackageState
+    distribution: str | None = None
+    installed: str | None = None
+    compatible: str | None = None
+    others: int = 0
+
+
+class Card(BaseModel):
+    id: int
+    full_name: str
+    owner: str
+    name: str
+    owner_id: int
+    avatar: bool
+    description: str | None
+    language: str | None
+    topics: list[str]
+    stars: int
+    forks: int
+    license: str | None
+    archived: bool
+    fork: bool
+    unavailable: bool
+    created_at: str | None
+    pushed_at: str | None
+    release_at: str | None
+    first_seen: str
+    url: str
+    kind: str
+    ecosystems: list[str]
+    categories: list[str]
+    saved: bool
+    package: PackageSummary
+    growth7: int | None
+    growth30: int | None
+    growth_percent: float | None
+
+
+class SearchResponse(BaseModel):
+    total: int
+    page: int
+    page_size: int
+    sort: Sort
+    results: list[Card]
+    facets: dict[str, dict[str, int]]
+    problem: str | None = None
+
+
+class PackageDetail(BaseModel):
+    distribution: str
+    status: str
+    evidence: str
+    summary: str | None
+    latest: str | None
+    state: PackageState | None
+    installed: str | None
+    compatible: str | None
+    checked: bool
+    pypi_url: str
+
+
+class Reason(BaseModel):
+    category: str
+    matched: list[str]
+
+
+class RepositoryDetail(BaseModel):
+    card: Card
+    topics: list[str]
+    homepage: str | None
+    reasons: list[Reason]
+    found_by: list[str]
+    packages: list[PackageDetail]
+    packages_checked: bool
+    collections: list[str]
+    starred_by: list[str]
+    aliases: list[str]
+    history: list[tuple[str, int]]
+
+
+class Release(BaseModel):
+    tag: str
+    name: str
+    published_at: str | None
+    prerelease: bool
+    url: str | None
+    notes: str | None
+
+
+class Readme(BaseModel):
+    html: str
+    fetched_at: float
+    stale: bool = False
+    message: str | None = None
+
+
+class CategorySummary(CategoryView):
+    count: int = 0
+    queries: int = 0
+    limited: int = 0
+    refreshed_at: float | None = None
+
+
+class CollectionSummary(BaseModel):
+    id: str
+    name: str
+    kind: Literal["static", "smart"]
+    pinned: bool
+    count: int
+    filters: Filters | None = None
+    problem: str | None = None
+
+
+class StarAccount(BaseModel):
+    username: str
+    imported_at: str
+    count: int
+    truncated: bool
+
+
+class Overview(BaseModel):
+    repositories: int
+    saved: int
+    categories: list[CategorySummary]
+    collections: list[CollectionSummary]
+    stars: list[StarAccount]
+    sync: SyncStatus
+    history_days: int
+    rules_problem: str | None = None
+
+
+class Overlap(BaseModel):
+    category: str
+    name: str
+    shared: int
+    share: float
+
+
+class PreviewMatch(BaseModel):
+    id: int
+    full_name: str
+    stars: int
+    matched: list[str]
+
+
+class RulePreview(BaseModel):
+    total: int
+    catalogue: int
+    unique: int
+    sample: list[PreviewMatch]
+    overlaps: list[Overlap]
+    warnings: list[str]
+
+
+class GitHubResults(BaseModel):
+    ids: list[int]
+    total: int
+    limited: bool
+
+
+def _folder(variable: str, fallback: str) -> Path:
+    configured = os.environ.get(variable)
+    base = Path(configured).expanduser() if configured else Path.home() / fallback
+    return base / "finthesis" / "discover"
+
+
+def data_folder() -> Path:
+    return _folder("XDG_DATA_HOME", ".local/share")
+
+
+def cache_folder() -> Path:
+    return _folder("XDG_CACHE_HOME", ".cache")
+
+
+def newer(candidate: str, installed: str) -> bool:
+    try:
+        return Version(candidate) > Version(installed)
+    except InvalidVersion:
+        return False
+
+
+@lru_cache(maxsize=1)
+def _standard_packages() -> dict[str, str]:
+    result: dict[str, str] = {}
+    for item in distributions():
+        name = item.metadata.get("Name")
+        if name:
+            result[str(canonicalize_name(name))] = item.version
+    return result
+
+
+def referenced(entry: query.Entry) -> bool:
+    return bool(entry.categories or entry.saved or entry.collections)
+
+
+class Discovery:
+    def __init__(
+        self,
+        paths: ProjectPaths,
+        *,
+        data: Path | None = None,
+        cache: Path | None = None,
+        github: GitHub | None = None,
+        packages: package_index.PackageCatalog | None = None,
+    ) -> None:
+        self.paths = paths
+        self.store = Store(data or data_folder(), cache or cache_folder())
+        self.definitions = Definitions(self.store.data)
+        self.github = github or GitHub()
+        self.packages = packages or package_index.catalog
+        self.synchronizer = Synchronizer(
+            self.store,
+            self.github,
+            classify=self.classify,
+            categories=lambda: self.definitions.load()[0],
+        )
+        self._lock = threading.RLock()
+        self._loaded: tuple[tuple[str, str], dict[int, query.Entry]] | None = None
+        self._restored = False
+
+    # Classification
+
+    def _rules(self) -> list[Rule]:
+        return [Rule(item) for item in self.definitions.load()[0] if item.enabled]
+
+    def _definitions_key(self) -> str:
+        # Activity windows move with time, so matches are recomputed daily.
+        return self.definitions.fingerprint() + datetime.now(UTC).date().isoformat()
+
+    def classify(self, repositories: Sequence[Repository]) -> None:
+        rules = self._rules()
+        with self.store.cache() as db:
+            for item in repositories:
+                subject = Subject(item)
+                db.execute("DELETE FROM category_match WHERE repository_id=?", (item.id,))
+                db.executemany(
+                    "INSERT INTO category_match VALUES (?, ?, ?)",
+                    [
+                        (rule.category.id, item.id, json.dumps(reasons))
+                        for rule in rules
+                        if (reasons := rule.evaluate(subject)) is not None
+                    ],
+                )
+            self.store.bump(db)
+
+    def _ensure_classified(self) -> None:
+        """Recompute every association after rules change. Repositories are kept."""
+        if not self._restored:
+            self.store.restore_kept()
+            self._restored = True
+        key = self._definitions_key()
+        if self.store.meta("definitions") == key:
+            return
+        with self.store.cache() as db:
+            rows = db.execute("SELECT data FROM repository").fetchall()
+            db.execute("DELETE FROM category_match")
+        self.classify([Repository.model_validate_json(row[0]) for row in rows])
+        self.store.set_meta("definitions", key)
+
+    # Snapshot
+
+    def entries(self) -> dict[int, query.Entry]:
+        with self._lock:
+            self._ensure_classified()
+            revision = self.store.revision()
+            if self._loaded and self._loaded[0] == revision:
+                return self._loaded[1]
+            result: dict[int, query.Entry] = {}
+            with self.store.cache() as db:
+                for data, first_seen, release_at, unavailable in db.execute(
+                    "SELECT data, first_seen, release_at, unavailable FROM repository"
+                ):
+                    item = Repository.model_validate_json(data)
+                    result[item.id] = query.Entry(
+                        item,
+                        Subject(item),
+                        first_seen,
+                        classify.resource_type(item),
+                        classify.ecosystems(item),
+                        release_at=release_at,
+                        unavailable=bool(unavailable),
+                        packages=associations.mapped(item),
+                    )
+                for category, identity, reasons in db.execute("SELECT * FROM category_match"):
+                    if entry := result.get(identity):
+                        entry.categories[category] = json.loads(reasons)
+                checked = {r[0] for r in db.execute("SELECT repository_id FROM package_check")}
+                found: dict[int, list[associations.Association]] = {}
+                for identity, info in db.execute("SELECT repository_id, info FROM association"):
+                    found.setdefault(identity, []).append(
+                        associations.Association.model_validate_json(info)
+                    )
+            for identity in checked:
+                if entry := result.get(identity):
+                    entry.package_checked = True
+                    stored = found.get(identity, [])
+                    names = {item.distribution for item in stored}
+                    entry.packages = stored + [
+                        item for item in entry.packages if item.distribution not in names
+                    ]
+            with self.store.library() as db:
+                for (identity,) in db.execute("SELECT repository_id FROM bookmark"):
+                    if entry := result.get(identity):
+                        entry.saved = True
+                for collection, identity in db.execute(
+                    "SELECT collection_id, repository_id FROM member"
+                ):
+                    if entry := result.get(identity):
+                        entry.collections.add(collection)
+            growth = self.store.growth()
+            for identity, entry in result.items():
+                entry.growth7 = growth[7].get(identity)
+                entry.growth30 = growth[30].get(identity)
+            self._loaded = (revision, result)
+            return result
+
+    def entry(self, identity: int) -> query.Entry:
+        entry = self.entries().get(identity)
+        if not entry:
+            raise FinThesisError("This repository is not in the local catalogue.")
+        return entry
+
+    # Environments
+
+    def environment(self, identity: str) -> query.Environment:
+        source = management.source_checkout(self.paths)
+        managed = management.managed_names(source)
+        if identity == selection.STANDARD:
+            return query.Environment(
+                identity,
+                "Standard research",
+                f"{sys.version_info.major}.{sys.version_info.minor}",
+                _standard_packages(),
+                managed,
+                protected=True,
+            )
+        record = selection.load(self.paths, identity)
+        installed = {
+            str(canonicalize_name(name)): version
+            for name, _, version in (pin.partition("==") for pin in record.lock.packages)
+        }
+        return query.Environment(identity, record.name, record.lock.python, installed, managed)
+
+    # Queries
+
+    def _summary(self, entry: query.Entry, environment: query.Environment) -> PackageSummary:
+        state = query.package_state(entry, environment, newer)
+        confirmed = [item for item in entry.packages if item.status == "confirmed"]
+        if not confirmed:
+            return PackageSummary(state=state)
+        own = canonicalize_name(entry.repository.name)
+        chosen = next(
+            (
+                item
+                for item in confirmed
+                if query.distribution_state(item, environment, newer) == state
+                and item.distribution == own
+            ),
+            next(
+                item
+                for item in confirmed
+                if query.distribution_state(item, environment, newer) == state
+            ),
+        )
+        return PackageSummary(
+            state=state,
+            distribution=chosen.distribution,
+            installed=environment.installed.get(chosen.distribution),
+            compatible=chosen.compatible.get(environment.python),
+            others=len(confirmed) - 1,
+        )
+
+    def _avatars(self) -> set[int]:
+        with self.store.cache() as db:
+            return {row[0] for row in db.execute("SELECT owner_id FROM avatar")}
+
+    def _card(self, entry: query.Entry, environment: query.Environment, avatars: set[int]) -> Card:
+        item = entry.repository
+        percent = entry.relative_growth()
+        return Card(
+            id=item.id,
+            full_name=item.full_name,
+            owner=item.owner,
+            name=item.name,
+            owner_id=item.owner_id,
+            avatar=item.owner_id in avatars,
+            description=item.description,
+            language=item.language,
+            topics=item.topics,
+            stars=item.stars,
+            forks=item.forks,
+            license=item.license,
+            archived=item.archived,
+            fork=item.fork,
+            unavailable=entry.unavailable,
+            created_at=item.created_at,
+            pushed_at=item.pushed_at,
+            release_at=entry.release_at,
+            first_seen=entry.first_seen,
+            url=item.url,
+            kind=entry.kind,
+            ecosystems=entry.ecosystems,
+            categories=sorted(entry.categories),
+            saved=entry.saved,
+            package=self._summary(entry, environment),
+            growth7=entry.growth7[0] if entry.growth7 else None,
+            growth30=entry.growth30[0] if entry.growth30 else None,
+            growth_percent=None if percent is None else round(percent * 100, 1),
+        )
+
+    def _enabled(self) -> set[str]:
+        return {item.id for item in self.definitions.load()[0] if item.enabled}
+
+    def _missing(self, filters: Filters) -> str | None:
+        missing = sorted(set(filters.categories) - self._enabled())
+        if not missing:
+            return None
+        return (
+            "This collection refers to categories that are disabled or deleted: "
+            + ", ".join(missing)
+            + ". Edit its filters or restore the categories."
+        )
+
+    def _collection_entries(
+        self,
+        kind: str,
+        filters: str | None,
+        identity: str,
+        entries: dict[int, query.Entry],
+        environment: query.Environment,
+    ) -> tuple[list[query.Entry], str | None]:
+        if kind == "static":
+            return [e for e in entries.values() if identity in e.collections], None
+        saved = Filters.model_validate_json(filters or "{}")
+        if problem := self._missing(saved):
+            return [], problem  # Never silently broaden a saved search.
+        population = entries.values()
+        if not {"archived", "fork"} & set(saved.status):
+            population = [e for e in population if referenced(e)]
+        outcome = query.run(population, saved, environment=environment, newer=newer, facets=False)
+        return outcome.entries, None
+
+    def search(self, request: SearchRequest) -> SearchResponse:
+        entries = self.entries()
+        environment = self.environment(request.environment)
+        population: list[query.Entry] = list(entries.values())
+        problem: str | None = None
+        match request.scope:
+            case "saved":
+                population = [e for e in population if e.saved]
+            case "ids":
+                population = [entries[i] for i in request.ids if i in entries]
+            case "stars":
+                with self.store.library() as db:
+                    ids = [
+                        row[0]
+                        for row in db.execute(
+                            "SELECT repository_id FROM star WHERE username=?", (request.reference,)
+                        )
+                    ]
+                population = [entries[i] for i in ids if i in entries]
+            case "collection":
+                with self.store.library() as db:
+                    row = db.execute(
+                        "SELECT kind, filters FROM collection WHERE id=?", (request.reference,)
+                    ).fetchone()
+                if not row:
+                    raise FinThesisError("This collection no longer exists.")
+                population, problem = self._collection_entries(
+                    row[0], row[1], request.reference, entries, environment
+                )
+            case "all":
+                # Entries no enabled rule or library item refers to stay stored but
+                # hidden, unless the reader asks for what rules usually leave out.
+                if not {"archived", "fork"} & set(request.filters.status):
+                    population = [e for e in population if referenced(e)]
+        filters = request.filters
+        outcome = query.run(population, filters, environment=environment, newer=newer)
+        start = (request.page - 1) * request.page_size
+        avatars = self._avatars()
+        return SearchResponse(
+            total=len(outcome.entries),
+            page=request.page,
+            page_size=request.page_size,
+            sort=outcome.sort,
+            results=[
+                self._card(entry, environment, avatars)
+                for entry in outcome.entries[start : start + request.page_size]
+            ],
+            facets=outcome.facets,
+            problem=problem,
+        )
+
+    def overview(self, environment: str = selection.STANDARD) -> Overview:
+        entries = self.entries()
+        views, problem = self.definitions.load()
+        counts: Counter[str] = Counter()
+        for entry in entries.values():
+            counts.update(entry.categories.keys())
+        with self.store.cache() as db:
+            states = {
+                row[0]: (row[1], row[2], row[3])
+                for row in db.execute("SELECT query, fetched_at, total, returned FROM query_state")
+            }
+        categories: list[CategorySummary] = []
+        for view in views:
+            wanted = plan([view.model_copy(update={"enabled": True})])
+            # A query shared with another category may run with a lower star floor.
+            done = [
+                state
+                for item in wanted
+                for text, state in states.items()
+                if text.split(" stars:")[0].removesuffix(" fork:true")
+                == item.text.split(" stars:")[0].removesuffix(" fork:true")
+            ]
+            categories.append(
+                CategorySummary(
+                    **view.model_dump(),
+                    count=counts[view.id],
+                    queries=len(wanted),
+                    limited=sum(1 for _, total, returned in done if total > returned),
+                    refreshed_at=max((at for at, _, _ in done), default=None),
+                )
+            )
+        environment_record = self.environment(environment)
+        with self.store.library() as db:
+            rows = db.execute(
+                "SELECT id, name, kind, filters, pinned FROM collection "
+                "ORDER BY pinned DESC, name COLLATE NOCASE"
+            ).fetchall()
+            saved = db.execute("SELECT count(*) FROM bookmark").fetchone()[0]
+            accounts = db.execute(
+                "SELECT u.username, u.imported_at, count(s.repository_id), u.truncated "
+                "FROM star_user u LEFT JOIN star s ON s.username=u.username GROUP BY u.username"
+            ).fetchall()
+            first_day = db.execute("SELECT min(day) FROM snapshot").fetchone()[0]
+        collections: list[CollectionSummary] = []
+        for identity, name, kind, filters, pinned in rows:
+            members, broken = self._collection_entries(
+                kind, filters, identity, entries, environment_record
+            )
+            collections.append(
+                CollectionSummary(
+                    id=identity,
+                    name=name,
+                    kind=kind,
+                    pinned=bool(pinned),
+                    count=len(members),
+                    filters=Filters.model_validate_json(filters) if filters else None,
+                    problem=broken,
+                )
+            )
+        history = 0
+        if first_day:
+            history = (datetime.now(UTC).date() - datetime.fromisoformat(first_day).date()).days
+        return Overview(
+            repositories=sum(map(referenced, entries.values())),
+            saved=saved,
+            categories=categories,
+            collections=collections,
+            stars=[
+                StarAccount(username=u, imported_at=at, count=n, truncated=bool(t))
+                for u, at, n, t in accounts
+            ],
+            sync=self.synchronizer.status(),
+            history_days=history,
+            rules_problem=problem,
+        )
+
+    def detail(self, identity: int, environment: str) -> RepositoryDetail:
+        entry = self.entry(identity)
+        target = self.environment(environment)
+        with self.store.cache() as db:
+            found_by = [
+                row[0]
+                for row in db.execute(
+                    "SELECT query FROM provenance WHERE repository_id=? ORDER BY query", (identity,)
+                )
+            ]
+            aliases = [
+                row[0]
+                for row in db.execute(
+                    "SELECT full_name FROM alias WHERE repository_id=?", (identity,)
+                )
+            ]
+        with self.store.library() as db:
+            starred = [
+                row[0]
+                for row in db.execute(
+                    "SELECT username FROM star WHERE repository_id=?", (identity,)
+                )
+            ]
+        packages = [
+            PackageDetail(
+                distribution=item.distribution,
+                status=item.status,
+                evidence=item.evidence,
+                summary=item.summary,
+                latest=item.latest,
+                state=query.distribution_state(item, target, newer)
+                if item.status == "confirmed"
+                else None,
+                installed=target.installed.get(item.distribution),
+                compatible=item.compatible.get(target.python),
+                checked=item.checked,
+                pypi_url=f"https://pypi.org/project/{item.distribution}/",
+            )
+            for item in entry.packages
+        ]
+        return RepositoryDetail(
+            card=self._card(entry, target, self._avatars()),
+            topics=entry.repository.topics,
+            homepage=entry.repository.homepage,
+            reasons=[
+                Reason(category=key, matched=value)
+                for key, value in sorted(entry.categories.items())
+            ],
+            found_by=found_by,
+            packages=sorted(packages, key=lambda p: (p.status != "confirmed", p.distribution)),
+            packages_checked=entry.package_checked,
+            collections=sorted(entry.collections),
+            starred_by=starred,
+            aliases=aliases,
+            history=self.store.history(identity),
+        )
+
+    # On-demand documents
+
+    def _document(self, identity: int, kind: str) -> tuple[float, str] | None:
+        with self.store.cache() as db:
+            return db.execute(
+                "SELECT fetched_at, body FROM document WHERE repository_id=? AND kind=?",
+                (identity, kind),
+            ).fetchone()
+
+    def readme(self, identity: int) -> Readme:
+        self.entry(identity)
+        cached = self._document(identity, "readme")
+        if cached and time.time() - cached[0] < 7 * 86400:
+            return Readme(html=cached[1], fetched_at=cached[0])
+        try:
+            body = self.github.readme(identity)
+        except NotFound:
+            body = ""
+        except FinThesisError as exc:
+            if cached:
+                return Readme(html=cached[1], fetched_at=cached[0], stale=True, message=str(exc))
+            raise
+        at = time.time()
+        with self.store.cache() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO document VALUES (?, 'readme', ?, ?)", (identity, at, body)
+            )
+            self.store.prune(db)
+        return Readme(html=body, fetched_at=at)
+
+    def releases(self, identity: int) -> list[Release]:
+        self.entry(identity)
+        try:
+            self.synchronizer.releases(identity)
+        except FinThesisError:
+            if not self._document(identity, "releases"):
+                raise
+        cached = self._document(identity, "releases")
+        return [Release.model_validate(item) for item in json.loads(cached[1])] if cached else []
+
+    def check_packages(self, identity: int) -> None:
+        """Look up this one repository's distributions on PyPI."""
+        entry = self.entry(identity)
+        with self.store.cache() as db:
+            aliases = [
+                row[0]
+                for row in db.execute(
+                    "SELECT full_name FROM alias WHERE repository_id=?", (identity,)
+                )
+            ]
+        try:
+            readme = self.readme(identity).html
+        except FinThesisError:
+            readme = ""
+        found = associations.verify(
+            entry.repository,
+            aliases=aliases,
+            readme_html=readme,
+            catalog=self.packages,
+        )
+        if not found:
+            # Distinguish "no distribution" from "PyPI did not answer".
+            probe = self.packages.metadata("pip")
+            if probe.state not in ("fresh", "cached"):
+                raise FinThesisError("PyPI cannot be reached. Package links were not checked.")
+        at = time.time()
+        with self.store.cache() as db:
+            db.execute("DELETE FROM association WHERE repository_id=?", (identity,))
+            db.executemany(
+                "INSERT INTO association VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    (
+                        identity,
+                        item.distribution,
+                        item.status,
+                        item.evidence,
+                        item.model_dump_json(),
+                        at,
+                    )
+                    for item in found
+                ],
+            )
+            db.execute("INSERT OR REPLACE INTO package_check VALUES (?, ?)", (identity, at))
+            self.store.bump(db)
+
+    # Explicit remote actions
+
+    def refresh(self, mode: Mode, categories: Sequence[str] = ()) -> SyncStatus:
+        if mode == "categories" and not categories:
+            raise FinThesisError("Select at least one category to refresh.")
+        return self.synchronizer.start(mode, categories)
+
+    def search_github(self, text: str, *, language: str, min_stars: int) -> GitHubResults:
+        """One explicit page of GitHub search, added to the local catalogue."""
+        expression = " ".join(text.split())
+        if language:
+            expression += f' language:"{language.replace(chr(34), "")}"'
+        if min_stars:
+            expression += f" stars:>={min_stars}"
+        if not expression.strip() or len(expression) > 256:
+            raise FinThesisError("Enter a GitHub search of up to 256 characters.")
+        result = self.github.search(expression.strip(), sort="")
+        self._store(result.repositories)
+        return GitHubResults(
+            ids=[item.id for item in result.repositories],
+            total=result.total,
+            limited=result.total > len(result.repositories) or result.incomplete,
+        )
+
+    def _store(self, repositories: Sequence[Repository]) -> None:
+        self._ensure_classified()
+        with self.store.cache() as db:
+            self.store.upsert(db, repositories, at=time.time())
+            self.store.bump(db)
+            self.store.prune(db)
+        self.classify(repositories)
+        self.store.record_history(repositories)
+
+    def import_stars(self, username: str) -> StarAccount:
+        collected: list[Repository] = []
+        more = False
+        for page in range(1, STAR_PAGES + 1):
+            found, more = self.github.starred(username, page)
+            collected += found
+            if not more:
+                break
+        self._store(collected)
+        self.store.save_stars(username, collected, more)
+        return StarAccount(
+            username=username,
+            imported_at=datetime.now(UTC).isoformat(timespec="seconds"),
+            count=len(collected),
+            truncated=more,
+        )
+
+    def add_repository(self, full_name: str) -> int:
+        item = self.github.repository_named(full_name)
+        self._store([item])
+        return item.id
+
+    def avatar(self, owner: int) -> tuple[str, bytes] | None:
+        with self.store.cache() as db:
+            return db.execute("SELECT kind, body FROM avatar WHERE owner_id=?", (owner,)).fetchone()
+
+    # Collections
+
+    def create_collection(self, name: str, kind: str, filters: Filters | None) -> str:
+        with self.store.library() as db:
+            if db.execute("SELECT count(*) FROM collection").fetchone()[0] >= MAX_COLLECTIONS:
+                raise FinThesisError(f"Keep at most {MAX_COLLECTIONS} collections.")
+        if kind == "smart" and filters is None:
+            raise FinThesisError("A smart collection needs filters.")
+        if filters and (problem := self._missing(filters)):
+            raise FinThesisError(problem)
+        saved = filters.model_dump_json() if kind == "smart" and filters else None
+        return self.store.create_collection(name, kind, saved)
+
+    # Discovery rules
+
+    def preview(self, category: Category) -> RulePreview:
+        entries = self.entries()
+        rule = Rule(category)
+        matches = [
+            (entry, reasons)
+            for entry in entries.values()
+            if (reasons := rule.evaluate(entry.subject)) is not None
+        ]
+        matches.sort(key=lambda item: (-item[0].repository.stars, item[0].id))
+        names = {item.id: item.name for item in self.definitions.load()[0] if item.enabled}
+        shared: Counter[str] = Counter()
+        overlapping = 0
+        for entry, _ in matches:
+            others = [key for key in entry.categories if key != category.id and key in names]
+            shared.update(others)
+            overlapping += bool(others)
+        overlaps = [
+            Overlap(category=key, name=names[key], shared=n, share=round(n / len(matches), 3))
+            for key, n in shared.most_common(8)
+        ]
+        warnings: list[str] = []
+        if not matches:
+            warnings.append("Nothing in the local catalogue matches yet. Refresh to search GitHub.")
+        if len(entries) >= 50 and len(matches) / len(entries) > BROAD_SHARE:
+            warnings.append("Very broad: these rules match much of the catalogue.")
+        for item in overlaps[:3]:
+            if len(matches) >= 10 and item.share >= HEAVY_OVERLAP:
+                warnings.append(f"Heavy overlap: {item.share:.0%} is already in {item.name}.")
+        return RulePreview(
+            total=len(matches),
+            catalogue=len(entries),
+            unique=len(matches) - overlapping,
+            sample=[
+                PreviewMatch(
+                    id=entry.id,
+                    full_name=entry.repository.full_name,
+                    stars=entry.repository.stars,
+                    matched=reasons,
+                )
+                for entry, reasons in matches[:25]
+            ],
+            overlaps=overlaps,
+            warnings=warnings,
+        )
