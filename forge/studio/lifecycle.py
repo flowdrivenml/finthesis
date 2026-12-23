@@ -352,6 +352,22 @@ def _wait_gone(pid: int, timeout: float) -> bool:
     return info is None or info[0] == "Z"
 
 
+def _wait_closed(info: StudioInfo, folder: Path, timeout: float) -> bool:
+    """Process gone, ownership released and port closed, within one deadline.
+
+    A process reads as a zombie while its other threads are still closing
+    files, so its lock can outlive it briefly.
+    """
+    deadline = time.monotonic() + timeout
+    if not _wait_gone(info.pid, timeout):
+        return False
+    while lock_held(folder / "owner") or (info.port and not port_free(info.port)):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
 def _signal_group(pid: int, sig: int) -> bool:
     """Signal a verified session leader's process group."""
     try:
@@ -462,11 +478,7 @@ def stop_studio(
         os.kill(info.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError, OSError):
         pass
-    if (
-        _wait_gone(info.pid, timeout)
-        and not lock_held(folder / "owner")
-        and (not info.port or port_free(info.port))
-    ):
+    if _wait_closed(info, folder, timeout):
         remove_record(folder, info.pid)
         report["stopped"] = True
         return report
@@ -475,7 +487,7 @@ def stop_studio(
             os.kill(info.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError, OSError):
             pass
-        if _wait_gone(info.pid, 5.0) and not lock_held(folder / "owner"):
+        if _wait_closed(info, folder, 5.0):
             remove_record(folder, info.pid)
             report["stopped"] = True
             return report

@@ -141,7 +141,7 @@ def test_stopping_one_environment_leaves_the_other_serving(
     again = production.post("/api/v1/environment", params={"target": "testing"}, timeout=60)
     assert again.is_success
     report = lifecycle.stop(checkout, False, all_environments=True, timeout=30)
-    assert report["stopped"] is True
+    assert report["stopped"] is True, report["studios"][-1]["remaining"]
     # uvicorn re-raises the signal it handled.
     assert process.wait(timeout=30) == -signal.SIGTERM
 
