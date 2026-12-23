@@ -2,7 +2,9 @@
 
 import asyncio
 import socket
+import threading
 from contextlib import suppress
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -178,7 +180,14 @@ async def test_reconnect_during_startup(tmp_path: Path) -> None:
     from forge.studio import server
     from forge.studio.session import Session
 
-    session = Session(49230)
+    class Serving(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+
+    listener = ThreadingHTTPServer(("127.0.0.1", 0), Serving)
+    threading.Thread(target=listener.serve_forever, daemon=True).start()
+    session = Session(listener.server_port)
     context = cast(ApplicationContext, SimpleNamespace(testing=True))
     owner = b"x" * 32
     pending = asyncio.create_task(server.reconnect(tmp_path, owner, None, context))
@@ -192,9 +201,13 @@ async def test_reconnect_during_startup(tmp_path: Path) -> None:
             body = b"access=" + urlsplit(url).fragment.encode()
             assert session.exchange(body)
             assert not session.exchange(body)
-        with pytest.raises(FinThesisError, match="different settings.*ft studio restart --testing"):
+        with pytest.raises(
+            FinThesisError, match="Configuration mismatch.*ft studio restart --testing"
+        ):
             await server.reconnect(tmp_path, b"y" * 32, None, context)
     assert not (tmp_path / "control").exists()
+    listener.shutdown()
+    listener.server_close()
 
 
 async def test_stalled_listener_releases_task() -> None:

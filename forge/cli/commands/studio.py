@@ -3,6 +3,8 @@
 import argparse
 import asyncio
 import json
+from collections.abc import Callable
+from typing import Any
 
 from forge.cli.environment import add_database_options
 from forge.shared.errors import FinThesisError
@@ -63,14 +65,16 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.set_defaults(service_handler=run)
 
 
-def _print_report(report: dict, *, as_json: bool, render) -> None:
+def _print_report(
+    report: dict[str, Any], *, as_json: bool, render: Callable[[dict[str, Any]], None]
+) -> None:
     if as_json:
         print(json.dumps(report))
     else:
         render(report)
 
 
-def _render_status(report: dict) -> None:
+def _render_status(report: dict[str, Any]) -> None:
     print(f"State        {report['state']}")
     print(f"Environment  {report['environment']}")
     print(f"Project root {report['project_root']}")
@@ -89,7 +93,7 @@ def _render_status(report: dict) -> None:
         print(f"Lock held    {lock}")
 
 
-def _render_stop(report: dict) -> None:
+def _render_stop(report: dict[str, Any]) -> None:
     for studio in report["studios"]:
         outcome = "stopped" if studio["stopped"] else "still running"
         print(
@@ -105,7 +109,7 @@ def _render_stop(report: dict) -> None:
 
 def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     if arguments.studio_action == "doctor":
-        from forge.studio.doctor import checks, smoke
+        from forge.studio.doctor import checks, running, smoke
 
         report = checks(context)
         ok = not {"missing", "repair", "unavailable"}.intersection(report.values())
@@ -114,6 +118,7 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
                 raise FinThesisError("Install the managed kernel with ./install.sh first.")
             smoke()
             report["smoke"] = "passed"
+        report.update(running(context))
         if not ok:
             report["repair"] = (
                 "Run ./install.sh without --minimal and check ft database status in the selected environment."
@@ -152,8 +157,21 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             raise FinThesisError("Choose a port between 1 and 65535.")
         report = lifecycle.stop(context.paths.root, context.testing, timeout=30.0)
         if not report["stopped"]:
+            reasons = [
+                str(left.get("reason", ""))
+                for studio in report["studios"]
+                for left in studio.get("remaining", [])
+                if left.get("reason")
+            ]
+            flag = " --testing" if context.testing else " --production"
             raise FinThesisError(
-                "Studio did not stop. Run ft studio stop --force to force-terminate verified processes."
+                "Studio did not stop. "
+                + (
+                    reasons[0]
+                    if reasons
+                    else f"Run ft studio stop --force{flag} from {context.paths.root} "
+                    "to force-terminate the verified process."
+                )
             )
         try:
             from forge.studio.server import serve

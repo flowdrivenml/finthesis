@@ -94,11 +94,11 @@ def test_status_running_and_stop(
     try:
         folder = record_for(tmp_path, proc)
         with acquire_file_lock(folder / "owner"):
-            monkeypatch.setattr(lifecycle, "answering", lambda port: False)
+            monkeypatch.setattr(lifecycle, "ready", lambda port: False)
             unreachable = lifecycle.status(tmp_path, False)
             assert unreachable["state"] == "unreachable"
             assert "ft studio restart" in unreachable["advice"]
-            monkeypatch.setattr(lifecycle, "answering", lambda port: True)
+            monkeypatch.setattr(lifecycle, "ready", lambda port: True)
             report = lifecycle.status(tmp_path, False)
             assert report["state"] == "running"
             assert report["pid"] == proc.pid
@@ -279,3 +279,38 @@ def test_cli_status_and_stop_json(home: Path, capsys: pytest.CaptureFixture[str]
     assert '"state": "stopped"' in capsys.readouterr().out
     assert studio_cli.run(parser.parse_args(["stop"]), context) == 0
     assert "Studio (production): stopped" in capsys.readouterr().out
+
+
+def test_shutdown_is_not_reported_as_a_hang(home: Path, tmp_path: Path) -> None:
+    proc = fake_studio(tmp_path)
+    try:
+        folder = record_for(tmp_path, proc)
+        lifecycle.mark_stopping(folder, proc.pid)
+        with acquire_file_lock(folder / "owner"):
+            report = lifecycle.status(tmp_path, False)
+        assert report["state"] == "stopping"
+        assert "finish closing" in report["advice"]
+    finally:
+        proc.kill()
+        proc.wait()
+
+
+def test_failed_testing_restart_never_suggests_stopping_production(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import argparse
+
+    from forge.cli.commands import studio as studio_cli
+    from forge.shared.errors import FinThesisError
+    from forge.startup.context import build_context
+
+    parser = argparse.ArgumentParser()
+    studio_cli.configure(parser)
+    root = Path(__file__).resolve().parents[4]
+    context = build_context(project_root=root, testing=True)
+    monkeypatch.setattr(
+        lifecycle, "stop", lambda *_, **__: {"stopped": False, "studios": [{"remaining": []}]}
+    )
+    with pytest.raises(FinThesisError) as error:
+        studio_cli.run(parser.parse_args(["restart", "--testing"]), context)
+    assert f"ft studio stop --force --testing from {root}" in str(error.value)

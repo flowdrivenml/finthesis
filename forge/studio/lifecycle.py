@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 import signal
@@ -19,7 +20,7 @@ import stat
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 RECORD_NAME = "studio.json"
 DEFAULT_TIMEOUT = 30.0
@@ -47,6 +48,8 @@ def write_record(
     environment: str,
     project_root: Path,
     data_root: Path,
+    registry: str | None = None,
+    primary: bool | None = None,
 ) -> None:
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = process_state(pid)
@@ -58,14 +61,22 @@ def write_record(
         "project_root": str(project_root),
         "data_root": str(data_root),
         "started_at": time.time(),
+        "registry": registry,
+        # False: hosted by the other environment's process, stoppable on its own.
+        "primary": primary,
+        "stopping": False,
     }
+    _save(folder, payload)
+
+
+def _save(folder: Path, payload: dict[str, Any]) -> None:
     tmp = folder / (RECORD_NAME + ".tmp")
     tmp.write_text(json.dumps(payload))
     tmp.chmod(0o600)
     tmp.replace(record_path(folder))
 
 
-def read_record(folder: Path) -> dict | None:
+def read_record(folder: Path) -> dict[str, Any] | None:
     try:
         fd = os.open(record_path(folder), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
@@ -82,7 +93,17 @@ def read_record(folder: Path) -> dict | None:
         payload = json.loads(raw.decode())
     except (ValueError, UnicodeDecodeError):
         return None
-    return payload if isinstance(payload, dict) and isinstance(payload.get("pid"), int) else None
+    if not isinstance(payload, dict):
+        return None
+    record = cast("dict[str, Any]", payload)
+    return record if isinstance(record.get("pid"), int) else None
+
+
+def mark_stopping(folder: Path, pid: int) -> None:
+    """Let status and reopening tell shutdown apart from a hang."""
+    record = read_record(folder)
+    if record and record.get("pid") == pid:
+        _save(folder, {**record, "stopping": True})
 
 
 def remove_record(folder: Path, pid: int) -> None:
@@ -162,8 +183,9 @@ class StudioInfo:
     project_root: str
     data_root: str
     started_at: float
-    state: str  # running | suspended | unresponsive
+    state: str  # running | stopping | suspended | unresponsive
     lock_held: bool
+    primary: bool | None = None
 
 
 def _is_studio_cmdline(args: list[str]) -> bool:
@@ -200,7 +222,7 @@ def verify_studio(folder: Path, root: Path, testing: bool) -> StudioInfo | None:
     if state == "T":
         state_name = "suspended"
     elif held:
-        state_name = "running"
+        state_name = "stopping" if record.get("stopping") else "running"
     else:
         state_name = "unresponsive"
     return StudioInfo(
@@ -212,6 +234,7 @@ def verify_studio(folder: Path, root: Path, testing: bool) -> StudioInfo | None:
         started_at=float(record.get("started_at") or 0),
         state=state_name,
         lock_held=held,
+        primary=record.get("primary"),
     )
 
 
@@ -340,15 +363,32 @@ def _signal_group(pid: int, sig: int) -> bool:
         return False
 
 
+def _wait_released(folder: Path, timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    while lock_held(folder / "owner"):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(0.1)
+    return True
+
+
 def stop_studio(
-    root: Path, testing: bool, *, timeout: float = DEFAULT_TIMEOUT, force: bool = False
-) -> dict:
+    root: Path,
+    testing: bool,
+    *,
+    timeout: float = DEFAULT_TIMEOUT,
+    force: bool = False,
+    include_shared: bool = False,
+) -> dict[str, Any]:
     """Gracefully stop the verified Studio instance for this checkout.
 
     Idempotent: returns ``stopped`` when nothing verified is running.
     Suspended processes are resumed before SIGTERM so the pending signal
     is delivered. ``--force`` escalates to SIGKILL only after the graceful
     period expires and identity has been re-verified.
+
+    One process can serve both environments. An environment it hosts second
+    is stopped alone; stopping the whole process needs ``include_shared``.
     """
     folder = state_folder(root, testing)
     info = verify_studio(folder, root, testing)
@@ -374,7 +414,7 @@ def stop_studio(
             "project_root": str(root),
             "remaining": [],
         }
-    report: dict = {
+    report: dict[str, Any] = {
         "stopped": False,
         "pid": info.pid,
         "state_before": info.state,
@@ -382,11 +422,42 @@ def stop_studio(
         "project_root": info.project_root,
         "remaining": [],
     }
+    other = verify_studio(state_folder(root, not testing), root, not testing)
+    other_name = "production" if testing else "testing"
+    shared = other is not None and other.pid == info.pid
+    if shared and info.primary is not False and not include_shared:
+        flag = "" if testing else " --testing"
+        first = (
+            f"Stop {other_name} first with ft studio stop{flag}, or stop"
+            if other is not None and other.primary is False
+            else "Stop"
+        )
+        report["remaining"] = [
+            {
+                "pid": info.pid,
+                "reason": f"This process also serves {other_name}. {first} both with ft studio stop --all.",
+            }
+        ]
+        return report
     if info.state == "suspended":
         try:
             os.kill(info.pid, signal.SIGCONT)
         except (ProcessLookupError, PermissionError, OSError):
             pass
+    if info.primary is False:
+        # The process stays: it releases this environment only. Never escalated.
+        try:
+            os.kill(info.pid, signal.SIGUSR1)
+        except (ProcessLookupError, PermissionError, OSError):
+            pass
+        if _wait_released(folder, timeout):
+            remove_record(folder, info.pid)
+            report["stopped"] = True
+        else:
+            report["remaining"] = [
+                {"pid": info.pid, "reason": "Still closing. To stop both: ft studio stop --all."}
+            ]
+        return report
     try:
         os.kill(info.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError, OSError):
@@ -421,14 +492,14 @@ def stop_studio(
 
 def stop_notebooks(
     root: Path, testing: bool, *, timeout: float = DEFAULT_TIMEOUT, force: bool = False
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """Gracefully stop verified managed notebook servers.
 
     Each candidate is re-verified immediately before signalling, and only
     session leaders (``start_new_session`` children) are signalled, by
     process group, so kernels owned by the server are included.
     """
-    results: list[dict] = []
+    results: list[dict[str, Any]] = []
     for info in discover_notebooks(root, testing):
         if _notebook_from_env(info.pid, root, testing) is None:
             continue
@@ -470,6 +541,18 @@ def blocking_locks(root: Path) -> list[str]:
     return held
 
 
+def ready(port: int) -> bool:
+    """Bounded check that Studio serves HTTP, not merely that a socket is open."""
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+    try:
+        connection.request("GET", "/")
+        return connection.getresponse().status < 500
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
 def answering(port: int) -> bool:
     """Bounded check that something accepts connections on the loopback port."""
     try:
@@ -486,6 +569,7 @@ def advice(state: str, testing: bool) -> str | None:
     restart = f"ft studio restart{flag}"
     return {
         "starting": f"Wait a few seconds, then run {status_command}.",
+        "stopping": f"Wait for it to finish closing, then run {status_command}.",
         "suspended": f"Resume it with fg in its terminal, or run {restart}.",
         "unreachable": f"Run {restart}.",
         "unresponsive": f"Run {restart}. If it does not stop: ft studio stop --force{flag}.",
@@ -506,7 +590,7 @@ def status(root: Path, testing: bool, *, notebooks: bool = True) -> dict[str, An
         state = "unverified" if live else "stopped"
         if not live and lock_held(folder / "owner"):
             state = "starting"
-    elif info.state == "running" and info.port and not answering(info.port):
+    elif info.state == "running" and info.port and not ready(info.port):
         state = "unreachable"
     else:
         state = info.state
@@ -525,7 +609,9 @@ def status(root: Path, testing: bool, *, notebooks: bool = True) -> dict[str, An
                     "orphaned": orphaned,
                 }
             )
+    other = verify_studio(state_folder(root, not testing), root, not testing) if info else None
     return {
+        "shared_process": bool(info and other and other.pid == info.pid),
         "state": state,
         "stale_record": bool(record) and not live,
         "advice": advice(state, testing),
@@ -551,13 +637,20 @@ def stop(
     all_environments: bool = False,
     timeout: float = DEFAULT_TIMEOUT,
     force: bool = False,
-) -> dict:
+) -> dict[str, Any]:
     """Stop Studio (and optionally managed notebooks) for this checkout."""
     environments = (False, True) if all_environments else (testing,)
-    studios: list[dict] = []
-    notebook_results: list[dict] = []
-    for env in environments:
-        studios.append(stop_studio(root, env, timeout=timeout, force=force))
+    studios: list[dict[str, Any]] = []
+    notebook_results: list[dict[str, Any]] = []
+
+    def hosted_first(env: bool) -> bool:
+        info = verify_studio(state_folder(root, env), root, env)
+        return info is None or info.primary is not False
+
+    for env in sorted(environments, key=hosted_first):
+        studios.append(
+            stop_studio(root, env, timeout=timeout, force=force, include_shared=all_environments)
+        )
         if notebooks or all_environments:
             notebook_results.extend(stop_notebooks(root, env, timeout=timeout, force=force))
     return {

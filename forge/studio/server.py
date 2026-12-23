@@ -3,15 +3,17 @@
 import asyncio
 import hashlib
 import os
+import signal
 import socket
 import stat
 import sys
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from contextvars import Context
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import FrameType
 from urllib.parse import urlsplit
 
 import uvicorn
@@ -40,14 +42,17 @@ def identity(context: ApplicationContext) -> bytes:
 
 
 @asynccontextmanager
-async def control(folder: Path, session: Session, owner: bytes) -> AsyncGenerator[None]:
+async def control(
+    folder: Path, session: Session, owner: bytes, closing: Callable[[], bool] = lambda: False
+) -> AsyncGenerator[None]:
     """Only the account holding the workspace lock can request another launch."""
 
     async def accept(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             async with asyncio.timeout(3):
                 if await reader.readexactly(len(owner)) == owner:
-                    writer.write(session.issue().encode() + b"\n")
+                    reply = "stopping" if closing() else session.issue()
+                    writer.write(reply.encode() + b"\n")
                     await writer.drain()
         except (TimeoutError, OSError, asyncio.IncompleteReadError):
             pass
@@ -96,14 +101,19 @@ def control_socket(folder: Path) -> Path:
     return path
 
 
-def unavailable(context: ApplicationContext, *, answered: bool) -> str:
+def unavailable(folder: Path, context: ApplicationContext, *, answered: bool) -> str:
     """Explain why the running instance could not be reopened."""
     flag = " --testing" if context.testing else ""
     if answered:
-        return (
-            "The running Studio was started with different settings, data roots, registry "
-            f"or installation, so it cannot be reopened from here. Save notebooks, then run ft studio restart{flag}."
+        record = lifecycle.read_record(folder) or {}
+        started = record.get("registry")
+        cause = (
+            "Registry mismatch: the running Studio uses a different registry."
+            if started and started != registry(context)
+            else "Configuration mismatch: the running Studio was started with different "
+            "settings, data roots or installation."
         )
+        return f"{cause} Save notebooks, then run ft studio restart{flag}."
     report = lifecycle.status(context.paths.root, context.testing, notebooks=False)
     state = report["state"]
     found = "is not answering" if state == "running" else f"is {state}"
@@ -114,6 +124,7 @@ async def reconnect(
     folder: Path, owner: bytes, port: int | None, context: ApplicationContext
 ) -> str:
     answered = False
+    url = ""
     try:
         async with asyncio.timeout(4):
             while True:
@@ -132,6 +143,10 @@ async def reconnect(
                 answered = not url
             finally:
                 writer.close()
+            if url == "stopping":
+                raise FinThesisError(
+                    "Studio is shutting down. Wait a few seconds, then run the command again."
+                )
             target = urlsplit(url)
             if (
                 target.hostname != "127.0.0.1"
@@ -141,8 +156,13 @@ async def reconnect(
             ):
                 raise ValueError
     except (OSError, ValueError, TimeoutError):
-        message = await asyncio.to_thread(unavailable, context, answered=answered)
+        message = await asyncio.to_thread(unavailable, folder, context, answered=answered)
         raise FinThesisError(message) from None
+    assert target.port
+    # A ticket proves ownership, not that the listener still serves requests.
+    if not await asyncio.to_thread(lifecycle.ready, target.port):
+        message = await asyncio.to_thread(unavailable, folder, context, answered=False)
+        raise FinThesisError(message)
     if port and target.port != port:
         raise FinThesisError("Studio is already running on another port. Omit --port to reopen it.")
     return url
@@ -156,12 +176,25 @@ class Secondary(uvicorn.Server):
         yield
 
 
+class Primary(uvicorn.Server):
+    """Records that shutdown began before connections finish draining."""
+
+    def __init__(self, config: uvicorn.Config, stopping: Callable[[], None]) -> None:
+        super().__init__(config)
+        self.stopping = stopping
+
+    def handle_exit(self, sig: int, frame: FrameType | None) -> None:
+        self.stopping()
+        super().handle_exit(sig, frame)
+
+
 async def serve(
     context: ApplicationContext,
     *,
     port: int | None,
     browser: bool,
     ready: asyncio.Future[str] | None = None,
+    stoppable: bool = False,
 ) -> None:
     if not (ASSETS / "index.html").is_file():
         raise FinThesisError("Missing Studio bundle. Run ./install.sh without --minimal.")
@@ -183,6 +216,18 @@ async def serve(
         except OSError as exc:
             raise FinThesisError("Port unavailable. Choose another --port or omit it.") from exc
         session = Session(listener.getsockname()[1])
+        secondary: asyncio.Task[None] | None = None
+        switching = asyncio.Lock()
+        signalled = False
+        if ready is None:
+            # SIGUSR1 releases the second environment without ending this one.
+            def release() -> None:
+                if secondary is not None and not secondary.done():
+                    secondary.cancel()
+
+            with suppress(NotImplementedError, RuntimeError, ValueError):
+                asyncio.get_running_loop().add_signal_handler(signal.SIGUSR1, release)
+                signalled = True
         with suppress(OSError):
             lifecycle.write_record(
                 folder,
@@ -191,9 +236,13 @@ async def serve(
                 environment="testing" if context.testing else "production",
                 project_root=context.paths.root,
                 data_root=context.paths.data_root,
+                registry=registry(context),
+                primary=True if ready is None else False if stoppable else None,
             )
-        secondary: asyncio.Task[None] | None = None
-        switching = asyncio.Lock()
+
+        def stopping() -> None:
+            with suppress(OSError):
+                lifecycle.mark_stopping(folder, os.getpid())
 
         async def switch() -> str:
             nonlocal secondary
@@ -203,7 +252,8 @@ async def serve(
                     return await reconnect(private_directory(other), identity(other), None, other)
                 started = asyncio.get_running_loop().create_future()
                 secondary = asyncio.create_task(
-                    serve(other, port=None, browser=False, ready=started), context=Context()
+                    serve(other, port=None, browser=False, ready=started, stoppable=signalled),
+                    context=Context(),
                 )
                 await asyncio.wait([started, secondary], return_when=asyncio.FIRST_COMPLETED)
                 if secondary.done():
@@ -211,21 +261,20 @@ async def serve(
                 return started.result()
 
         app = create_app(context, session, browser=browser, switch=switch)
-        server = (Secondary if ready is not None else uvicorn.Server)(
-            uvicorn.Config(
-                app,
-                access_log=False,
-                log_level="warning",
-                proxy_headers=False,
-                ws="none",
-                server_header=False,
-                timeout_graceful_shutdown=30,
-            )
+        config = uvicorn.Config(
+            app,
+            access_log=False,
+            log_level="warning",
+            proxy_headers=False,
+            ws="none",
+            server_header=False,
+            timeout_graceful_shutdown=30,
         )
+        server = Secondary(config) if ready is not None else Primary(config, stopping)
         task = asyncio.create_task(server.serve(sockets=[listener]))
         try:
             await wait_for_start(server, task)
-            async with control(folder, session, owner):
+            async with control(folder, session, owner, lambda: server.should_exit):
                 if ready is not None:
                     ready.set_result(session.issue())
                 else:
@@ -243,6 +292,7 @@ async def serve(
                     )
                 await asyncio.shield(task)
         finally:
+            stopping()
             server.should_exit = True
             if secondary is not None and not secondary.done():
                 secondary.cancel()

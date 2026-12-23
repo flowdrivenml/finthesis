@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
+from forge.studio import lifecycle
 from forge.studio.lab_profile import diagnostics
 
 PACKAGES = (
@@ -76,6 +77,35 @@ def checks(context: ApplicationContext) -> dict[str, str]:
 # Dedicated exit code the Jupyter probe uses when nbclient reports a cell
 # timeout, so it can be distinguished from a generic execution failure.
 _JUPYTER_CELL_TIMEOUT_EXIT = 42
+
+
+def running(context: ApplicationContext) -> dict[str, str]:
+    """Read-only account of this checkout's Studio process. Nothing is repaired."""
+    report = lifecycle.status(context.paths.root, context.testing)
+    port = report["port"]
+    owner = lifecycle.state_folder(context.paths.root, context.testing) / "owner"
+    held = lifecycle.lock_held(owner)
+    ownership = (
+        "unverified process"
+        if report["state"] == "unverified"
+        else "stale record (ignored at next launch)"
+        if report["stale_record"]
+        else "shared with the other environment"
+        if report["shared_process"]
+        else "held"
+        if held
+        else "free"
+    )
+    result = {
+        "studio": str(report["state"]),
+        "http": "ready" if port and lifecycle.ready(port) else "not serving",
+        "ownership": ownership,
+        "notebook servers": str(len(report["notebooks"])),
+        "orphaned notebooks": str(len(report["orphaned"])),
+    }
+    if report["advice"]:
+        result["next step"] = str(report["advice"])
+    return result
 
 
 def _run_probe(
