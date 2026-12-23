@@ -17,7 +17,7 @@ from contextlib import closing, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 from uuid import UUID
 
 import httpx
@@ -233,10 +233,10 @@ def list_managed_studies(
                         UUID(sid)
                         db_path = _study_db_path(research, sid)
                         trials, last_activity = _read_study_summary(db_path)
-                        raw_dirs = raw.get("objectives") or []
+                        objectives = cast(list[object], raw.get("objectives") or [])
                         directions = [
-                            str(obj.get("direction", "maximize"))
-                            for obj in raw_dirs
+                            str(cast(dict[str, object], obj).get("direction", "maximize"))
+                            for obj in objectives
                             if isinstance(obj, dict)
                         ]
                         name = str(raw.get("label") or raw.get("name") or f"Study {sid[:8]}")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -120,17 +120,6 @@ def _show(paths: ProjectPaths, reference: str) -> dict[str, object]:
     return {"schema": installed.as_dict(include_definition=True), "read_only": False}
 
 
-def _validate(paths: ProjectPaths, text: str) -> dict[str, object]:
-    validation = service.validate_schema_text(paths, text)
-    return {
-        "valid": validation.valid,
-        "schema": validation.schema_summary.model_dump()
-        if validation.schema_summary is not None
-        else None,
-        "issues": [issue.model_dump() for issue in validation.issues],
-    }
-
-
 def router(context: ApplicationContext, controller: Controller | None = None) -> APIRouter:
     routes = APIRouter()
     paths = context.paths
@@ -181,7 +170,7 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
             raise HTTPException(409, launched.error or f"Canonical operation {launched.state}.")
         result = launched.result
         assert isinstance(result, dict)
-        return launched, result
+        return launched, cast(dict[str, object], result)
 
     @routes.get("/schemas")
     async def inventory() -> dict[str, object]:

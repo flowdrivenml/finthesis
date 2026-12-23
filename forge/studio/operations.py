@@ -351,6 +351,44 @@ async def resolve(context: ApplicationContext, request: Request) -> tuple[str, r
     return f"{prefix} {action}", selected
 
 
+def valid_frame(value: object) -> bool:
+    """Check one native frame's version, dimensions, palette bounds and symbols."""
+    if not isinstance(value, dict):
+        return False
+    data = cast(dict[str, object], value)
+    width, height = data.get("width"), data.get("height")
+    palette, indices = data.get("palette"), data.get("indices")
+    if (
+        data.get("version") != 1
+        or not isinstance(width, int)
+        or not isinstance(height, int)
+        or not 1 <= width <= 240
+        or not 1 <= height <= 80
+        or not isinstance(palette, list)
+        or not isinstance(indices, list)
+    ):
+        return False
+    cells = cast(list[object], palette)
+    positions = cast(list[object], indices)
+    if len(positions) != width * height or any(
+        not isinstance(i, int) or not 0 <= i < len(cells) for i in positions
+    ):
+        return False
+    for cell in cells:
+        if not isinstance(cell, dict):
+            return False
+        symbol = cast(dict[str, object], cell).get("symbol")
+        if symbol is None:
+            continue
+        if not isinstance(symbol, str) or len(symbol) > 64:
+            return False
+        if any(
+            ord(c) < 32 or "\u202a" <= c <= "\u202e" or "\u2066" <= c <= "\u2069" for c in symbol
+        ):
+            return False
+    return True
+
+
 def router(context: ApplicationContext, controller: Controller | None = None) -> APIRouter:
     routes = APIRouter()
     routes.include_router(operation_runs.router(context))
@@ -379,7 +417,7 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
     ) -> object:
         op = owner.current
         settings = viewers.get(op.id) if op else None
-        if not op or not isinstance(settings, monitor_preferences.MonitorPreferences):
+        if not op or not isinstance(settings, Confirmation):
             return await execute(key, values, ctx, progress)
         label = f"{op.environment} · {key} · {op.reference} · {op.id[:8]}"
         async with monitor.observe(
@@ -613,7 +651,7 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
             frame = json.loads((session.directory / "frame.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             raise HTTPException(409, "No native Engine frame is available yet.") from None
-        engine = frame.get("engine") if isinstance(frame, dict) else None
+        engine = cast(dict[str, object], frame).get("engine") if isinstance(frame, dict) else None
         if not isinstance(engine, int) or engine <= 0:
             raise HTTPException(409, "Native Engine identity is unavailable.")
         if not session.navigate(action, engine):
@@ -652,33 +690,7 @@ def router(context: ApplicationContext, controller: Controller | None = None) ->
             data = json.loads(raw)
         except ValueError:
             raise HTTPException(422, "Native Engine frame is malformed.") from None
-        if (
-            not isinstance(data, dict)
-            or data.get("version") != 1
-            or not isinstance(data.get("width"), int)
-            or not isinstance(data.get("height"), int)
-            or not 1 <= data["width"] <= 240
-            or not 1 <= data["height"] <= 80
-            or not isinstance(data.get("palette"), list)
-            or not isinstance(data.get("indices"), list)
-            or len(data["indices"]) != data["width"] * data["height"]
-            or any(
-                not isinstance(i, int) or not 0 <= i < len(data["palette"]) for i in data["indices"]
-            )
-            or any(
-                not isinstance(cell, dict)
-                or not (cell.get("symbol") is None or isinstance(cell.get("symbol"), str))
-                or (isinstance(cell.get("symbol"), str) and len(cell["symbol"]) > 64)
-                or (
-                    isinstance(cell.get("symbol"), str)
-                    and any(
-                        ord(c) < 32 or "\u202a" <= c <= "\u202e" or "\u2066" <= c <= "\u2069"
-                        for c in cell["symbol"]
-                    )
-                )
-                for cell in data["palette"]
-            )
-        ):
+        if not valid_frame(data):
             raise HTTPException(422, "Native Engine frame failed validation.")
         status: dict[str, Any] = {}
         try:

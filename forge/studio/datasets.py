@@ -3,7 +3,7 @@
 import hashlib
 import json
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -84,7 +84,7 @@ class Row(BaseModel):
     state: str
     synthetic: bool = False
     instrument_count: int | None = None
-    instruments: list[InstrumentSummary] = Field(default_factory=list)
+    instruments: list[InstrumentSummary] = Field(default_factory=list[InstrumentSummary])
 
 
 class Page(BaseModel):
@@ -184,8 +184,6 @@ def _group_instruments(raw_members: list[dict[str, Any]]) -> list[InstrumentSumm
     """Group data types strictly when canonical financial instrument identity matches."""
     grouped: dict[tuple[str | None, ...], tuple[dict[str, str | None], set[str]]] = {}
     for item in raw_members:
-        if not isinstance(item, dict):
-            continue
         exchange = _text(item.get("exchange"))
         instrument_id = _text(item.get("instrument_id"))
         symbol = _text(item.get("symbol"))
@@ -217,7 +215,15 @@ def _group_instruments(raw_members: list[dict[str, Any]]) -> list[InstrumentSumm
 
 def _row(stage: Stage, row: RawRow, registry: str) -> Row:
     raw_value = row.get("members")
-    raw_members = raw_value if isinstance(raw_value, list) else []
+    raw_members = (
+        [
+            cast(dict[str, Any], item)
+            for item in cast(list[object], raw_value)
+            if isinstance(item, dict)
+        ]
+        if isinstance(raw_value, list)
+        else []
+    )
     instruments = _group_instruments(raw_members)
     count_val = row.get("instruments")
     instrument_count = (

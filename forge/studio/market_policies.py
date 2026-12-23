@@ -243,7 +243,7 @@ def _to_toml_value(value: Any) -> Any:
     if isinstance(value, list):
         arr = tomlkit.array()
         for item in cast(list[Any], value):
-            arr.append(_to_toml_value(item))
+            arr.append(_to_toml_value(item))  # pyright: ignore[reportUnknownMemberType]
         return arr
     if isinstance(value, dict):
         tbl = tomlkit.table()
