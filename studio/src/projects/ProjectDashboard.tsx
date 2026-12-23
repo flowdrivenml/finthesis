@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PinButton } from "../PinButton";
 import { BookOpen, Plus } from "lucide-react";
 import type { Project, Workspace } from "../api";
 import { NotebookCover } from "../covers/NotebookCover";
@@ -129,6 +130,14 @@ export function ProjectDashboard({
             <p className="muted">{project.description}</p>
           </div>
           <div className="row">
+            <PinButton
+              target={{
+                kind: "project",
+                key: project.id,
+                project: "",
+                label: projectTitle(project, projects),
+              }}
+            />
             <button onClick={() => navigate("/datasets")}>
               Choose data for research
             </button>

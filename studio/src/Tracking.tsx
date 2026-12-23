@@ -4,6 +4,7 @@ import { ExternalLink, RefreshCw, Search } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import { ErrorNotice } from "./OperationControls";
 import { editorTab } from "./notebooks";
+import { PinButton } from "./PinButton";
 import { formatRelativeTime } from "./format";
 
 type ServiceStatus = {
@@ -211,6 +212,14 @@ function OptunaLauncher({ project, navigate }: Workspace) {
                         className="row"
                         style={{ justifyContent: "flex-end" }}
                       >
+                        <PinButton
+                          target={{
+                            kind: "study",
+                            key: study.study_id,
+                            project: study.project_id,
+                            label: study.name,
+                          }}
+                        />
                         <button
                           className="primary"
                           disabled={!study.has_storage || open.isPending}

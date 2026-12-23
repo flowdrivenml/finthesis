@@ -89,3 +89,33 @@ nav .sb-action:hover {
     width: min(280px, 90vw);
   }
 }
+.sb-pins {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sb-pins li {
+  display: flex;
+  align-items: center;
+}
+.sb-pins li > a,
+.sb-gone {
+  flex: 1;
+  min-width: 0;
+}
+.sb-pins li > a > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sb-gone {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 36px;
+  padding: 5px 12px;
+  color: var(--muted);
+}
+.compact .sb-gone {
+  padding: 5px;
+}

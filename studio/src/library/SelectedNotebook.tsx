@@ -1,4 +1,5 @@
 import { useImperativeHandle, useState, type Ref } from "react";
+import { PinButton } from "../PinButton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post, type Workspace } from "../api";
 import { CoverPicker } from "../covers/CoverPicker";
@@ -83,7 +84,17 @@ export function SelectedNotebook({
         >
           {status}
         </p>
-        <h2>{notebookTitle(item.name)}</h2>
+        <div className="between">
+          <h2>{notebookTitle(item.name)}</h2>
+          <PinButton
+            target={{
+              kind: "notebook",
+              key: file,
+              project: project.id,
+              label: notebookTitle(item.name),
+            }}
+          />
+        </div>
         <dl className="nb-facts">
           <dt>File</dt>
           <dd className="mono">{item.name}</dd>

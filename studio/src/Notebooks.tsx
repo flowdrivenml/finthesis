@@ -30,7 +30,10 @@ export default function Notebooks(workspace: Workspace) {
   const [editor, setEditor] = useState("");
   const [environment, setEnvironment] = useState("");
   const [chosen, choose] = useState(
-    route && params.get("file") ? route + ":" + params.get("file") : "",
+    // A pin or Ctrl K selects with "show"; "file" also opens the file actions.
+    route && (params.get("show") ?? params.get("file"))
+      ? route + ":" + (params.get("show") ?? params.get("file"))
+      : "",
   );
   const [creating, create] = useState(params.has("new"));
   const opener = useRef<() => void>(null);

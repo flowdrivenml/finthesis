@@ -12,6 +12,8 @@ import { addSection, moveTool, stepTool, unpinTool } from "./layout";
 import { openService } from "./services";
 import { tool, type Tool } from "./tools";
 import type { useLayout } from "./useLayout";
+import type { Project } from "./api";
+import PinnedNav from "./PinnedNav";
 import "./Sidebar.css";
 
 type Props = {
@@ -21,6 +23,8 @@ type Props = {
   navigate: (path: string) => void;
   editing: boolean;
   edit: (on: boolean) => void;
+  projects: Project[] | undefined;
+  openProject: (id: string) => void;
 };
 
 function plain(event: React.MouseEvent) {
@@ -74,6 +78,7 @@ export default function Sidebar(props: Props) {
             </section>
           ) : null;
         })}
+      {!editing && <PinnedNav {...props} editing={false} />}
       {editing && (
         <>
           {sections.map((section) => (
@@ -151,6 +156,7 @@ export default function Sidebar(props: Props) {
               </ul>
             </section>
           ))}
+          <PinnedNav {...props} editing />
           <button
             disabled={sections.length >= 12}
             onClick={() => arrange(addSection(sections))}

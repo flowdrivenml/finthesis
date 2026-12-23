@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { Workspace } from "./api";
+import { PinButton } from "./PinButton";
+import { projectTitle } from "./names";
 import { pinnedTools, pinTool, presets, unpinTool } from "./layout";
 import { openService } from "./services";
 import { groups, tools, type Group, type Tool } from "./tools";
@@ -12,7 +14,7 @@ export const Tile = ({ name }: { name: string }) => (
   </span>
 );
 
-export default function AllTools({ navigate, project }: Workspace) {
+export default function AllTools({ navigate, project, projects }: Workspace) {
   const layout = useLayout();
   const [query, search] = useState("");
   const [asked, ask] = useState("");
@@ -77,6 +79,33 @@ export default function AllTools({ navigate, project }: Workspace) {
           </div>
         )}
       </section>
+      {!wanted && !!projects.length && (
+        <section aria-labelledby="work">
+          <h2 id="work">Your projects</h2>
+          <ul className="tool-list">
+            {projects.map((item) => (
+              <li key={item.id}>
+                <div>
+                  <button
+                    className="tool-name"
+                    onClick={() => navigate("/projects/" + item.id)}
+                  >
+                    {projectTitle(item, projects)}
+                  </button>
+                </div>
+                <PinButton
+                  target={{
+                    kind: "project",
+                    key: item.id,
+                    project: "",
+                    label: projectTitle(item, projects),
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {(Object.keys(groups) as Group[]).map((group) => {
         const items = matches.filter((item) => item.group === group);
         return items.length ? (

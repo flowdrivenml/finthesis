@@ -1,3 +1,4 @@
+import { PinButton } from "./PinButton";
 import { useState, lazy, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -145,6 +146,14 @@ function Explorer({
           <p className="muted">{headerSubtitle || title(row)}</p>
         </div>
         <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <PinButton
+            target={{
+              kind: "dataset",
+              key: location.pathname.split("/").slice(2, 4).join("/"),
+              project: "",
+              label: (selected?.symbol ?? title(row)) + " " + row.stage,
+            }}
+          />
           <TimeRangeControl applied={applied} apply={apply} />
           {selected && preview.data && !why ? (
             <Handoff

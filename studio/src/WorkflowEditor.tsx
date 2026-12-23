@@ -1,4 +1,5 @@
 import Profiles from "./Profiles";
+import { PinButton } from "./PinButton";
 import { Bindings } from "./WorkflowBindings";
 import { Composer, type Form, type RecipeRequest } from "./WorkflowComposer";
 import { Picker } from "./WorkflowPicker";
@@ -1639,6 +1640,18 @@ function Editor({
           pending={setComposing}
           conversionFocus={conversionFocus}
         />
+      )}
+      {recipe && (
+        <div className="row">
+          <PinButton
+            target={{
+              kind: "recipe",
+              key: family + "/" + recipe,
+              project: "",
+              label: recipe,
+            }}
+          />
+        </div>
       )}
       {recipe && !dirty && !stale && form.data && (
         <Bindings

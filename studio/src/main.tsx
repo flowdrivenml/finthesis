@@ -12,7 +12,9 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
+import Palette from "./Palette";
+import { remember } from "./pins";
+import { notebookTitle, projectTitle } from "./names";
 import {
   Database,
   FolderOpen,
@@ -20,12 +22,11 @@ import {
   PanelLeft,
   Search,
   Sun,
-  Workflow,
 } from "lucide-react";
 import mark from "../../docs/content/assets/branding/mark.svg";
 import { api, type Context, type Project, type Workspace } from "./api";
 import Sidebar from "./Sidebar";
-import { groups, resolvePage, tools, type Group } from "./tools";
+import { resolvePage } from "./tools";
 import { useLayout } from "./useLayout";
 import "./theme.css";
 import Overview from "./Overview";
@@ -82,6 +83,26 @@ function Studio({ context }: { context: Context }) {
     openDrawer(false);
     setPalette(false);
   }
+  // Projects and notebooks the user visits are offered first in Ctrl K.
+  useEffect(() => {
+    const [, section, id] = location.pathname.split("/");
+    const found = projects.data?.find((p) => p.id === id);
+    if (!found) return;
+    const params = new URLSearchParams(location.search);
+    const file = params.get("show") ?? params.get("file");
+    if (section === "notebooks" && file)
+      remember(scope, {
+        kind: "Notebook",
+        label: notebookTitle(file),
+        path: path,
+      });
+    else if (section === "projects")
+      remember(scope, {
+        kind: "Project",
+        label: projectTitle(found),
+        path: "/projects/" + found.id,
+      });
+  }, [path, projects.data, scope]);
   useEffect(() => {
     document.title = (resolved?.title ?? "Workspace") + " · FinThesis Studio";
   }, [resolved?.title]);
@@ -146,6 +167,11 @@ function Studio({ context }: { context: Context }) {
       )
         sessionStorage.removeItem(key);
     }
+  }
+  function openProject(id: string) {
+    if (id === project) return;
+    clearSelection();
+    select(id);
   }
   function switchProject(next: string) {
     if (page === "datasets") clearSelection();
@@ -244,6 +270,8 @@ function Studio({ context }: { context: Context }) {
         navigate={navigate}
         editing={editing}
         edit={edit}
+        projects={projects.data}
+        openProject={openProject}
       />
       <main>
         {projects.error && <p role="alert">{projects.error.message}</p>}
@@ -302,63 +330,19 @@ function Studio({ context }: { context: Context }) {
           </div>
         </div>
       )}
-      <CommandDialog open={palette} onOpenChange={setPalette}>
-        {(Object.keys(groups) as Group[]).map((group) => (
-          <CommandGroup heading={groups[group]} key={group}>
-            {tools
-              .filter((item) => item.group === group)
-              .map(({ id, path, name, icon: Icon }) => (
-                <CommandItem key={id} onSelect={() => navigate(path)}>
-                  <Icon /> {name}
-                </CommandItem>
-              ))}
-          </CommandGroup>
-        ))}
-        <CommandGroup heading="Prepare historical data">
-          {Object.entries({
-            pipeline: "Review the Bybit quick start",
-            acquisition: "Plan an archive download",
-            import: "Import a local recording",
-            registration: "Register a recording",
-            normalize: "Normalize archives and manage profiles",
-            merge: "Merge event streams",
-            convert: "Configure optional conversion",
-          }).map(([family, action]) => (
-            <CommandItem
-              key={family}
-              keywords={[family]}
-              onSelect={() =>
-                navigate(
-                  "/workflows?family=" +
-                    family +
-                    (family === "pipeline" ? "&recipe=bybit_quickstart" : ""),
-                )
-              }
-            >
-              <Workflow />
-              {action}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-        {projects.data?.length ? (
-          <CommandGroup heading="Open project">
-            {projects.data.map((p) => (
-              <CommandItem
-                key={p.id}
-                value={"project " + p.name}
-                onSelect={() => {
-                  if (project !== p.id) clearSelection();
-                  select(p.id);
-                  navigate("/projects/" + p.id);
-                }}
-              >
-                <FolderOpen />
-                {p.name}
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        ) : null}
-      </CommandDialog>
+      <Palette
+        open={palette}
+        setOpen={setPalette}
+        scope={scope}
+        projects={projects.data ?? []}
+        navigate={navigate}
+        openProject={openProject}
+        editSidebar={() => {
+          setPalette(false);
+          edit(true);
+          openDrawer(true);
+        }}
+      />
     </div>
   );
 }
