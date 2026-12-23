@@ -1,5 +1,6 @@
 """PyPI discovery against a mocked index: no network and no package execution."""
 
+import os
 from pathlib import Path
 
 import httpx
@@ -80,3 +81,37 @@ def test_versions_follow_pep440_and_skip_yanked_prerelease_and_incompatible(
     assert [item.version for item in info.versions if item.selectable] == ["1.10", "1.9"]
     with pytest.raises(FinThesisError):
         catalog(tmp_path, httpx.MockTransport(handler)).metadata("../etc")
+
+
+def test_well_known_prefix_matches_come_before_alphabetical_ones(tmp_path: Path) -> None:
+    catalog = PackageCatalog(tmp_path)
+    catalog._set_names({f"numa{i}": f"numa{i}" for i in range(5000)}, {})
+    results = catalog.search("num", offline=True, limit=5).results
+    assert [r.normalized_name for r in results[:3]] == ["numba", "numpy", "numa0"]
+    assert len(results) == 5
+
+
+@pytest.mark.skipif(
+    not os.environ.get("FINTHESIS_TEST_PYPI"), reason="Set FINTHESIS_TEST_PYPI=1 to query PyPI."
+)
+def test_real_index_search_metadata_and_offline_cache(tmp_path: Path) -> None:
+    """Read-only, and nothing is installed."""
+    catalog = PackageCatalog(tmp_path)
+    assert catalog.refresh_now()
+    for name in ("pandas", "numpy", "polars", "scikit-learn", "pyarrow", "matplotlib"):
+        exact = catalog.search(name).results[0]
+        assert (exact.normalized_name, exact.exact) == (name, True)
+        assert name in [r.normalized_name for r in catalog.search(name[:-1]).results]
+    project = catalog.metadata("numpy", python="3.13")
+    assert project.versions and any(v.compatible for v in project.versions)
+
+    def unreachable() -> httpx.Client:
+        def fail(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("offline", request=request)
+
+        return httpx.Client(transport=httpx.MockTransport(fail))
+
+    offline = PackageCatalog(tmp_path, client_factory=unreachable)
+    assert offline.search("pandas", offline=True).results[0].exact
+    assert offline.metadata("numpy", python="3.13", offline=True).versions
+    assert not offline.refresh_now() and offline.search("polars", offline=True).results

@@ -9,8 +9,10 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
+from itertools import islice
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -37,6 +39,7 @@ MAX_METADATA_BYTES = 8 * 1024 * 1024
 MAX_METADATA_ENTRIES = 256
 MAX_METADATA_CACHE_BYTES = 64 * 1024 * 1024
 MAX_RESULTS = 12
+MAX_FUZZY_CANDIDATES = 2048
 NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9])?$")
 _EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="finthesis-pypi")
 
@@ -212,6 +215,24 @@ def _python_compatible(specifier: object, python: str) -> bool:
         return False
 
 
+@dataclass(frozen=True)
+class _Index:
+    """One immutable view of the name index. Searches never copy or mutate it."""
+
+    display: Mapping[str, str]
+    names: tuple[str, ...]
+    buckets: Mapping[tuple[str, int], tuple[str, ...]]
+
+
+def _starting(names: tuple[str, ...], prefix: str) -> Iterator[str]:
+    """Names sharing a prefix, found by bisection without slicing the index."""
+    for position in range(bisect.bisect_left(names, prefix), len(names)):
+        name = names[position]
+        if not name.startswith(prefix):
+            return
+        yield name
+
+
 class PackageCatalog:
     """Local normalized name index and independently cached PyPI project metadata."""
 
@@ -229,9 +250,7 @@ class PackageCatalog:
         self._clock = clock
         self._lock = threading.RLock()
         self._refresh_lock = threading.Lock()
-        self._names: dict[str, str] | None = None
-        self._sorted_names: tuple[str, ...] = ()
-        self._buckets: dict[tuple[str, int], tuple[str, ...]] = {}
+        self._index: _Index | None = None
         self._index_meta: dict[str, object] = {}
         self._future: Future[bool] | None = None
         self._last_error: str | None = None
@@ -244,7 +263,13 @@ class PackageCatalog:
             headers={"User-Agent": "FinThesis-Studio/0.1 (Python package discovery)"},
         )
 
-    def _set_names(self, names: Mapping[str, str], metadata: Mapping[str, object]) -> None:
+    def _set_names(
+        self,
+        names: Mapping[str, str],
+        metadata: Mapping[str, object],
+        *,
+        only_if_empty: bool = False,
+    ) -> None:
         combined = dict(names)
         for _, curated_names in CURATED_CATEGORIES:
             for display in curated_names:
@@ -252,15 +277,21 @@ class PackageCatalog:
         buckets: dict[tuple[str, int], list[str]] = {}
         for name in combined:
             buckets.setdefault((name[0], len(name)), []).append(name)
+        index = _Index(
+            combined,
+            tuple(sorted(combined)),
+            {key: tuple(sorted(items)) for key, items in buckets.items()},
+        )
         with self._lock:
-            self._names = combined
-            self._sorted_names = tuple(sorted(combined))
-            self._buckets = {key: tuple(sorted(items)) for key, items in buckets.items()}
+            # A slow first load must not replace a newer refresh.
+            if only_if_empty and self._index is not None:
+                return
+            self._index = index
             self._index_meta = dict(metadata)
 
     def _load_index(self) -> None:
         with self._lock:
-            if self._names is not None:
+            if self._index is not None:
                 return
         cached = _read_json(self.index_file, MAX_INDEX_BYTES)
         names_value = sequence(cached.get("names")) if cached else []
@@ -269,7 +300,7 @@ class PackageCatalog:
             if isinstance(value, str) and NAME.fullmatch(value):
                 normalized.setdefault(normalize_name(value), value)
         metadata = cached or {}
-        self._set_names(normalized, metadata)
+        self._set_names(normalized, metadata, only_if_empty=True)
 
     def _status(self, *, offline: bool = False) -> PackageCacheStatus:
         self._load_index()
@@ -279,7 +310,7 @@ class PackageCatalog:
         fetched_at = fetched if isinstance(fetched, int) else None
         stale = fetched_at is None or now - fetched_at >= INDEX_TTL
         with self._lock:
-            count = max(0, len(self._names or {}) - len(CURATED_NAMES))
+            count = max(0, len(self._index.names if self._index else ()) - len(CURATED_NAMES))
             pending = self._future is not None and not self._future.done()
             error = self._last_error
         if offline:
@@ -403,46 +434,45 @@ class PackageCatalog:
                     self._last_error = str(exc)[:300]
                 return False
 
-    def _match(self, query: str, limit: int) -> list[tuple[str, bool, bool]]:
-        self._load_index()
-        with self._lock:
-            names = self._sorted_names
-            display = dict(self._names or {})
-            buckets = dict(self._buckets)
-        start = bisect.bisect_left(names, query)
-        prefix: list[str] = []
-        for candidate in names[start:]:
-            if not candidate.startswith(query):
+    def _match(self, index: _Index, query: str, limit: int) -> list[tuple[str, bool, bool]]:
+        """Rank exact, curated prefix, prefix, then approximate names."""
+        chosen: dict[str, tuple[bool, bool]] = {}
+        if query in index.display:
+            chosen[query] = (True, False)
+        for name in sorted(CURATED_NAMES):
+            if name.startswith(query) and name in index.display:
+                chosen.setdefault(name, (False, False))
+        for name in _starting(index.names, query):
+            if len(chosen) >= limit:
                 break
-            prefix.append(candidate)
-        exact = query if query in display else None
-        ordered: list[tuple[str, bool, bool]] = []
-        if exact:
-            ordered.append((exact, True, False))
-        ordered.extend((name, False, False) for name in prefix if name != exact)
-        selected = {name for name, _, _ in ordered}
-        if len(ordered) < limit and len(query) >= 4:
-            candidates: set[str] = set()
-            for length in range(max(1, len(query) - 1), len(query) + 2):
-                group = buckets.get((query[0], length), ())
-                close_prefix = [name for name in group if name.startswith(query[:2])]
-                candidates.update(close_prefix[:2048])
-                if len(candidates) < 2048:
-                    candidates.update(group[: 2048 - len(candidates)])
-            scored = sorted(
-                (
-                    (difflib.SequenceMatcher(None, query, name, autojunk=False).ratio(), name)
-                    for name in candidates
-                    if name not in selected
-                ),
-                key=lambda item: (-item[0], item[1]),
-            )
+            chosen.setdefault(name, (False, False))
+        if len(chosen) < limit and len(query) >= 4:
+            matcher = difflib.SequenceMatcher(None, "", query, autojunk=False)
             threshold = 0.78 if len(query) >= 6 else 0.72
-            for score, name in scored:
-                if score < threshold or len(ordered) >= limit:
+            scored: list[tuple[float, str]] = []
+            for name in self._near(index, query):
+                if name in chosen:
+                    continue
+                matcher.set_seq1(name)
+                # The cheap upper bounds reject most candidates.
+                if matcher.real_quick_ratio() < threshold or matcher.quick_ratio() < threshold:
+                    continue
+                if (score := matcher.ratio()) >= threshold:
+                    scored.append((score, name))
+            for _, name in sorted(scored, key=lambda item: (-item[0], item[1])):
+                if len(chosen) >= limit:
                     break
-                ordered.append((name, False, True))
-        return ordered[:limit]
+                chosen[name] = (False, True)
+        return [(name, exact, fuzzy) for name, (exact, fuzzy) in chosen.items()][:limit]
+
+    @staticmethod
+    def _near(index: _Index, query: str) -> Iterator[str]:
+        """A bounded set of similarly spelled names of similar length."""
+        for length in range(max(1, len(query) - 1), len(query) + 2):
+            group = index.buckets.get((query[0], length), ())
+            close = list(islice(_starting(group, query[:2]), MAX_FUZZY_CANDIDATES))
+            yield from close
+            yield from islice(group, MAX_FUZZY_CANDIDATES - len(close))
 
     def search(
         self, query: str, *, offline: bool = False, limit: int = 10
@@ -460,19 +490,21 @@ class PackageCatalog:
         else:
             status = self._status(offline=True)
         limit = max(1, min(limit, MAX_RESULTS))
+        with self._lock:
+            index = self._index
         results = (
             [
                 PackageSuggestion(
-                    name=(self._names or {}).get(name, name),
+                    name=index.display.get(name, name),
                     normalized_name=name,
                     category=category(name),
                     exact=is_exact,
                     fuzzy=is_fuzzy,
                     curated=name in CURATED_NAMES,
                 )
-                for name, is_exact, is_fuzzy in self._match(normalized, limit)
+                for name, is_exact, is_fuzzy in self._match(index, normalized, limit)
             ]
-            if normalized
+            if normalized and index
             else []
         )
         state = status.state
