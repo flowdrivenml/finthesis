@@ -130,6 +130,88 @@ async def test_gallery_lifecycle(tmp_path: Path, editor: editors.Editor) -> None
         assert await catalogue() == builtin and notebook.read_bytes() == first
 
 
+@pytest.mark.asyncio
+async def test_preview_compatibility_details_and_preferences(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("fastapi")
+    pytest.importorskip("marimo")
+    from fastapi import FastAPI
+
+    from forge.studio import template_preferences
+    from forge.studio.templates import router
+
+    monkeypatch.setenv("HOME", str(workspace / "home"))
+    ctx = build_context(project_root=workspace, testing=True)
+    app = FastAPI()
+    app.include_router(router(ctx))
+    app.include_router(template_preferences.router(ctx))
+    library = workspace / "research/templates/notebooks"
+    library.mkdir(parents=True)
+    marker = workspace / "executed"
+    source = (
+        "import marimo\napp = marimo.App()\n\n@app.cell\ndef _():\n"
+        "    import not_installed_anywhere\n    import sklearn\n"
+        f"    open({str(marker)!r}, 'w')\n    return\n"
+    )
+    (library / "loose.py").write_text(source)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+
+        async def catalogue():
+            found = (await client.get("/templates")).raise_for_status().json()
+            return {(t["editor"], t["name"]): t for t in found}
+
+        items = await catalogue()
+        titles = [(t["editor"], t["title"]) for t in items.values()]
+        assert len(titles) == len(set(titles))
+        item = items["marimo", "loose"]
+        fields = {key: item[key] for key in ("name", "editor", "reference", "fingerprint")} | {
+            "scope": "workspace"
+        }
+        shown = (await client.post("/templates/notebook", json=fields)).raise_for_status().json()
+        assert shown["source"] == source and len(shown["cells"]) == 1
+
+        checked = (
+            (await client.post("/templates/compatibility", json=fields)).raise_for_status().json()
+        )
+        rows = {d["name"]: d for d in checked["dependencies"]}
+        assert rows["scikit-learn"]["module"] == "sklearn"
+        assert rows["not_installed_anywhere"]["status"] == "unknown"
+        assert not rows["not_installed_anywhere"]["installed"]
+
+        described = {
+            **fields,
+            "edit": True,
+            "metadata": True,
+            "description": "Repeatable checks",
+            "category": "integrity",
+        }
+        (await client.post("/templates/change", json=described)).raise_for_status()
+        saved = (await catalogue())["marimo", "loose"]
+        assert (saved["description"], saved["category"]) == ("Repeatable checks", "integrity")
+        assert saved["fingerprint"] != item["fingerprint"]
+        with pytest.raises(FinThesisError):  # The first fingerprint is now stale.
+            await client.post("/templates/change", json=described)
+        # Editing details packages a loose file and keeps the original in history.
+        (packaged,) = library.glob("loose-*/files/source.py")
+        (archived,) = (library.parent / ".template-history").iterdir()
+        assert packaged.read_text() == archived.read_text() == source
+        assert not marker.exists()
+
+        path = "/template-preferences"
+        key = "marimo:" + saved["reference"]
+        await client.post(path, json={"template": key, "favorite": True})
+        for number in range(14):
+            await client.post(path, json={"template": f"{key}-{number}", "used": True})
+        kept = (await client.get(path)).json()
+        assert kept["favorites"] == [key] and len(kept["recent"]) == 12
+        assert kept["recent"][0] == f"{key}-13"
+        cleared = (await client.post(path, json={"clear_recent": True})).json()
+        assert cleared == {"favorites": [key], "recent": []}
+
+
 def test_native_import_does_not_execute(
     workspace: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

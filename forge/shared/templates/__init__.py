@@ -78,6 +78,7 @@ class Identity(Schema):
         default="", max_length=96, exclude_if=lambda value: not value
     )
     description: str = Field(default="", max_length=256)
+    topic: str = Field(default="", pattern=r"^[a-z-]{0,32}$", exclude_if=lambda value: not value)
 
 
 type Requirement = Annotated[

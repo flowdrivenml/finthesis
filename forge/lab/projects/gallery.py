@@ -35,6 +35,7 @@ class GalleryOptions(BaseModel):
     reference: str = Field(default="", max_length=256)
     fingerprint: str = Field(default="", max_length=64)
     edit: bool = False
+    category: str = Field(default="", pattern=r"^[a-z-]{0,32}$")
 
 
 class GallerySubmission(GalleryOptions):
@@ -310,6 +311,24 @@ def _persist(
             raise
 
 
+def describe(paths: ProjectPaths, options: GalleryOptions) -> None:
+    """Replace a personal template's metadata. Its notebook source is unchanged."""
+    project = _project(paths, options)
+    item = lookup(paths, project, options)
+    root = _target(project, paths, options.scope)
+    _entry(root, item)
+    if options.preferred_environment:
+        environments.interpreter(paths, options.preferred_environment)
+    descriptor = item.descriptor.model_copy(deep=True)
+    info = descriptor.template
+    info.description = options.description
+    info.tags = options.tags
+    info.topic = options.category
+    info.preferred_environment = options.preferred_environment
+    portable.check_text(descriptor.model_dump_json())
+    _persist(root, item, descriptor, item.source.decode(), options.editor)
+
+
 def change(paths: ProjectPaths, options: GalleryOptions, *, rename: str | None = None) -> None:
     project = _project(paths, options)
     item = lookup(paths, project, options)
@@ -365,6 +384,7 @@ def publish(paths: ProjectPaths, options: GallerySubmission) -> GalleryReview:
     info.name = options.name
     info.description = options.description
     info.tags = options.tags
+    info.topic = options.category
     info.preferred_environment = options.preferred_environment
     if not options.edit:
         info.version = "1.0.0"
