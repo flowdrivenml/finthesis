@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   presetRange,
   activePreset,
+  readInterval,
   describeDuration,
   parsePeriodInput,
   estimateArchives,
@@ -142,4 +143,35 @@ test("archive estimates follow provider file layouts", () => {
     estimateArchives(both("bybit"), "2026-12-01T00:00:00Z", end),
     40,
   );
+});
+
+test("equivalent UTC spellings are one instant in every browser time zone", () => {
+  const before = process.env.TZ;
+  try {
+    for (const zone of ["UTC", "Pacific/Kiritimati", "America/St_Johns"]) {
+      process.env.TZ = zone;
+      const saved = "2026-10-27T02:00:00+02:00";
+      const end = "2026-10-28T00:00:00.000Z";
+      // Untouched inputs keep the saved text; times are read as UTC.
+      assert.equal(toDatetimeLocal(saved), "2026-10-27T00:00", zone);
+      const kept = readInterval(
+        toDatetimeLocal(saved),
+        toDatetimeLocal(end),
+        saved,
+        end,
+      );
+      assert.deepEqual(kept, { start: saved, end, error: null }, zone);
+      // The same instant in two spellings is an empty interval, not a range.
+      const same = readInterval(
+        toDatetimeLocal(saved),
+        "2026-10-27T00:00",
+        saved,
+        end,
+      );
+      assert.match(same.error ?? "", /after start/, zone);
+    }
+  } finally {
+    if (before === undefined) delete process.env.TZ;
+    else process.env.TZ = before;
+  }
 });
