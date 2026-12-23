@@ -15,6 +15,7 @@ import {
   type Item,
   type Preferences,
 } from "./templates/model";
+import { WholeProjects } from "./projects/Starters";
 import "./Templates.css";
 
 // Notebook rendering is only downloaded when someone opens a preview.
@@ -187,6 +188,8 @@ function Gallery({ project, projects, navigate, select }: Workspace) {
                 prefer.error?.message}
             </p>
           )}
+          <WholeProjects navigate={navigate} />
+          <h2>Single notebooks</h2>
           {!!drafts.data?.length && (
             <div className="row">
               <span className="eyebrow">Unpublished drafts</span>

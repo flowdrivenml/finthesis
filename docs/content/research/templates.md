@@ -31,7 +31,7 @@ Use **Edit** to prepare a new draft of a personal or project template. **Rename*
 
 ## Save an existing analysis
 
-Open **Notebooks**, select the file and choose **Save as Template**. For a notebook from another location, choose **Import notebook** in **Templates**. Both routes review the source without executing cells. Native marimo files require an app with notebook cells. Jupyter imports clear execution counts, outputs and transient metadata.
+Open **Notebooks**, select the file, choose **Edit**, then **Save as Template**. For a notebook from another location, choose **Import notebook** in **Templates**. Both routes review the source without executing cells. Native marimo files require an app with notebook cells. Jupyter imports clear execution counts, outputs and transient metadata.
 
 If the original contains a generated dataset binding, explicitly select **Replace the generated dataset binding**. Check the preview and choose new inputs through **Use in Research** when creating the next notebook. Keep custom logic separate from the generated setup cell. Review paths, identifiers and bindings in your own analysis code manually.
 

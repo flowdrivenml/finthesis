@@ -11,7 +11,9 @@ import { chromium, type Page } from "playwright";
 // unavailable" across every valid route, plus explicit unavailable state
 // for unknown routes.
 
-const DIST = resolve("../forge/studio/assets");
+const DIST = resolve(
+  process.env.FINTHESIS_TEST_ASSETS || "../forge/studio/assets",
+);
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111";
 
 const MIME: Record<string, string> = {
@@ -35,6 +37,8 @@ const PROJECTS = [
     notebooks: ["notebooks/sample.py"],
     files: ["notebooks/sample.py"],
     modified: { "sample.py": 1793059200 },
+    kind: "research",
+    covers: {},
     overrides: {},
     templates: [],
   },
@@ -90,18 +94,6 @@ const GALLERY_ITEMS = [
     parameters: {},
   },
 ];
-
-const PREVIEW_SOURCE = [
-  "import marimo",
-  '__generated_with = "0.26.1"',
-  'app = marimo.App(width="medium")',
-  "@app.cell",
-  "def _():",
-  '    summary = "hello-template-preview"',
-  "    return (summary,)",
-  'if __name__ == "__main__":',
-  "    app.run()",
-].join("\n");
 
 function startSpaServer(): Promise<{ server: Server; url: string }> {
   const indexHtml = join(DIST, "index.html");
@@ -181,7 +173,33 @@ async function mockApi(page: Page) {
         },
       ]);
     }
-    if (path === "/templates" && method === "GET") return json(GALLERY_ITEMS);
+    if (path === "/templates" && method === "GET")
+      return json(
+        GALLERY_ITEMS.map((item, order) => ({
+          ...item,
+          title:
+            {
+              blank: "Blank notebook",
+              exploration: "Explore dataset",
+              optimize: "Optimize and track",
+            }[item.name] ?? "Dataset inspection",
+          category: "getting-started",
+          cells: 1,
+          order,
+          packages: item.dependencies,
+          modified: null,
+        })),
+      );
+    if (path === "/templates/compatibility")
+      return json({
+        environment: "standard",
+        name: "Standard",
+        python: "3.13",
+        packages: 0,
+        dependencies: [],
+      });
+    if (path === "/template-preferences")
+      return json({ favorites: [], recent: [] });
     if (path === `/projects/${PROJECT_ID}/templates` && method === "GET") {
       return json(
         GALLERY_ITEMS.map((item) => ({
@@ -196,10 +214,16 @@ async function mockApi(page: Page) {
         })),
       );
     }
+    if (path === `/projects/${PROJECT_ID}/notebook`)
+      return json({
+        version: "0".repeat(64),
+        project_bound: false,
+        inputs: [],
+      });
+    if (path === "/editor/sessions") return json([]);
+    if (path === "/research/starters") return json([]);
+    if (path === "/research/bundles") return json([]);
     if (path === "/templates/drafts") return json([]);
-    if (path === "/templates/preview" && method === "POST") {
-      return json(PREVIEW_SOURCE);
-    }
     if (path === "/tracking/studies") return json([]);
     if (path === "/tracking/diagnostics") {
       return json({
@@ -343,9 +367,10 @@ test("routing decouples valid pages from sidebar visibility and renders positive
   const navLabels = await page
     .locator('nav[aria-label="Workspace"] a')
     .allTextContents();
-  assert.ok(
-    !navLabels.includes("Templates"),
-    "Templates must not be in sidebar",
+  assert.deepEqual(
+    navLabels.slice(0, 5),
+    ["Home", "Notebooks", "Templates", "Projects", "Environments"],
+    "Research pages keep their order",
   );
   assert.ok(!navLabels.includes("Studies"), "Studies must not be in sidebar");
   assert.ok(!navLabels.includes("Results"), "Results must not be in sidebar");
@@ -359,7 +384,7 @@ test("routing decouples valid pages from sidebar visibility and renders positive
     await page
       .locator('nav[aria-label="Workspace"] a[aria-current="page"]')
       .textContent(),
-    "Notebooks",
+    "Templates",
   );
 
   // 3. Notebooks → Templates opens actual Templates gallery
@@ -367,7 +392,9 @@ test("routing decouples valid pages from sidebar visibility and renders positive
     .locator('nav[aria-label="Workspace"] a', { hasText: "Notebooks" })
     .click();
   await page.getByRole("heading", { name: "Notebooks", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  await page
+    .locator('nav[aria-label="Workspace"] a', { hasText: "Templates" })
+    .click();
   await page.getByRole("heading", { name: "Templates", exact: true }).waitFor();
   await assertAvailable(page, "Notebooks → Templates");
 
@@ -379,31 +406,21 @@ test("routing decouples valid pages from sidebar visibility and renders positive
   await page.getByRole("heading", { name: "Templates", exact: true }).waitFor();
   await assertAvailable(page, "Reload /templates");
 
-  // 5. Primary templates & Additional examples appear; selecting shows details + Preview
-  await page.getByText("Blank notebook", { exact: true }).waitFor();
-  await page.getByText("Explore dataset", { exact: true }).waitFor();
-  await page.getByText("Optimize and track", { exact: true }).waitFor();
-  assert.equal(
-    await page.locator(".gallery-info").count(),
-    0,
-    "Details panel must not auto-open",
-  );
-  await page.locator("summary", { hasText: "Additional examples" }).click();
-  await page.getByText("Dataset inspection", { exact: true }).waitFor();
+  // 5. Built-in templates appear; their previews are covered by templates.browser
+  for (const title of [
+    "Blank notebook",
+    "Explore dataset",
+    "Optimize and track",
+  ])
+    await page.getByRole("button", { name: title, exact: true }).waitFor();
+  assert.equal(await page.getByRole("dialog").count(), 0);
 
-  await page.locator(".gallery-card", { hasText: "Explore dataset" }).click();
-  await page.locator(".gallery-info").waitFor();
-  await page.getByRole("button", { name: "Preview", exact: true }).click();
-  await page.locator(".gallery-info pre").waitFor();
-  const previewText = await page.locator(".gallery-info pre").innerText();
-  assert.ok(previewText.includes("hello-template-preview"));
-  assert.ok(!previewText.includes("__generated_with"));
-
-  // 6. Use template opens notebook creation
-  await page.getByRole("button", { name: "Use template", exact: true }).click();
-  await page.waitForURL(
-    /\?new=notebook&editor=marimo&template=builtin%3Aexploration/,
-  );
+  // 6. Use template asks for the notebook's details
+  await page
+    .locator(".tpl-card", { hasText: "Explore dataset" })
+    .getByRole("button", { name: "Use template", exact: true })
+    .click();
+  await page.getByRole("dialog").getByLabel("Notebook name").waitFor();
   await assertAvailable(page, "Use template");
 
   // 7. Save as template opens the editor

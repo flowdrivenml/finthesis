@@ -26,6 +26,7 @@ import {
   History,
   House,
   Boxes,
+  LayoutTemplate,
   Moon,
   PanelLeft,
   Search,
@@ -47,6 +48,7 @@ const groups = {
   Research: {
     Home: House,
     Notebooks: BookOpen,
+    Templates: LayoutTemplate,
     Projects: FolderOpen,
     Environments: Boxes,
     Discover: Compass,
@@ -86,7 +88,7 @@ const routes: Record<string, string> = {
   templates: "Templates",
   environments: "Environments",
   discover: "Discover",
-  notebooks: "Projects",
+  notebooks: "Notebooks",
   runs: "Operations",
   workflows: "Operations",
   studies: "History",
@@ -120,13 +122,12 @@ const routeTitles: Record<string, string> = {
   diagnostics: "Diagnostics",
 };
 const routeParents: Record<string, string> = {
-  templates: "notebooks",
   studies: "projects",
   results: "projects",
   tracking: "mlflow",
 };
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{CanonicalSchemas,Datasets,Projects,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover}.tsx",
+  "./{CanonicalSchemas,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
@@ -313,7 +314,7 @@ function Studio({ context }: { context: Context }) {
             <option value="">No project</option>
             {projects.data?.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.name}
+                {p.kind === "scratchpad" ? "Scratchpad" : p.name}
               </option>
             ))}
           </select>

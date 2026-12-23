@@ -11,7 +11,9 @@ import { chromium } from "playwright";
 // single-day & multi-day timestamps, nanosecond hover/details, and exact
 // stream selection for identical symbols across markets.
 
-const DIST = resolve("../forge/studio/assets");
+const DIST = resolve(
+  process.env.FINTHESIS_TEST_ASSETS || "../forge/studio/assets",
+);
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -219,6 +221,9 @@ test("table-first dataset explorer preserves canonical market identity end to en
         data_root: "/tmp/m/data",
       });
     }
+    if (path === "/editor/sessions") return json([]);
+    if (path === "/research/starters") return json([]);
+    if (path === "/research/bundles") return json([]);
     if (path === "/projects") return json([]);
     if (path === "/environments") return json([]);
     if (path === "/templates") return json([]);

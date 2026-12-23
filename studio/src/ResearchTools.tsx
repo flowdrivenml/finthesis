@@ -1,11 +1,8 @@
 import { useState } from "react";
-import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
-import { api, post, request, type Project } from "./api";
-import type { components } from "./schema";
-import { TemplateParameters } from "./NotebookFields";
-import { parameters, type Template } from "./notebooks";
+import { useQueryClient, useMutation } from "@tanstack/react-query";
+import { post, request, type Project } from "./api";
 
-function ImportTemplate({ project }: { project: Project }) {
+export function ImportTemplate({ project }: { project: Project }) {
   const client = useQueryClient();
   const [scope, setScope] = useState("project");
   const [name, setName] = useState("");
@@ -96,107 +93,6 @@ function ImportTemplate({ project }: { project: Project }) {
   );
 }
 
-function Generate({
-  item,
-  choose,
-}: {
-  item: Template;
-  choose: (id: string) => void;
-}) {
-  const [name, setName] = useState("");
-  const [params, change] = useState<Record<string, string>>({});
-  const client = useQueryClient();
-  const save = useMutation({
-    mutationFn: (confirm?: string) =>
-      post<components["schemas"]["ProjectPreview"]>("/research/bundles", {
-        name,
-        parameters: parameters(item, params),
-        reference: item.reference,
-        confirm,
-      }),
-    onSuccess: async (data) => {
-      if (data.project_id) {
-        await client.invalidateQueries({ queryKey: ["projects"] });
-        choose(data.project_id);
-      }
-    },
-  });
-  return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save.mutate(save.data?.digest);
-      }}
-    >
-      <fieldset disabled={save.isPending} className="stack">
-        <label>
-          New project name
-          <input
-            required
-            value={name}
-            onChange={(e) => {
-              save.reset();
-              setName(e.target.value);
-            }}
-          />
-        </label>
-        <TemplateParameters
-          template={item}
-          params={params}
-          change={(v) => {
-            save.reset();
-            change(v);
-          }}
-        />
-        {save.data && (
-          <div className="stack">
-            <code>{save.data.fingerprint}</code>
-            <ul>
-              {save.data.files.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {save.error && <p role="alert">{save.error.message}</p>}
-        <button>
-          {save.data ? "Create reviewed project" : "Preview project"}
-        </button>
-      </fieldset>
-    </form>
-  );
-}
-
-function Bundles({ choose }: { choose: (id: string) => void }) {
-  const [reference, select] = useState("");
-  const items = useQuery({
-    queryKey: ["templates", "bundles"],
-    queryFn: ({ signal }) => api<Template[]>("/research/bundles", signal),
-  });
-  const selected = items.data?.find((i) => i.reference === reference);
-  return (
-    <section className="panel pad stack">
-      <h3>Start from a project template</h3>
-      {items.error && <p role="alert">{items.error.message}</p>}
-      <label>
-        Project template
-        <select value={reference} onChange={(e) => select(e.target.value)}>
-          <option value="">
-            {items.data?.length
-              ? "Choose a template"
-              : "No saved project templates"}
-          </option>
-          {items.data?.map((i) => (
-            <option key={i.reference}>{i.reference}</option>
-          ))}
-        </select>
-      </label>
-      {selected && <Generate key={reference} item={selected} choose={choose} />}
-    </section>
-  );
-}
-
 function Replay({ navigate }: { navigate: (path: string) => void }) {
   const [target, setTarget] = useState("spectra");
   const [file, setFile] = useState<File>();
@@ -249,11 +145,9 @@ function Replay({ navigate }: { navigate: (path: string) => void }) {
 
 export function ResearchTools({
   project,
-  choose,
   navigate,
 }: {
   project?: Project;
-  choose: (id: string) => void;
   navigate: (path: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -262,11 +156,10 @@ export function ResearchTools({
       className="panel pad"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary>Templates and local replay</summary>
+      <summary>Tools</summary>
       {open && (
-        <div className="grid gap-3 pt-3 lg:grid-cols-3 items-start">
+        <div className="grid gap-3 pt-3 lg:grid-cols-2 items-start">
           {project && <ImportTemplate key={project.id} project={project} />}
-          <Bundles choose={choose} />
           <Replay navigate={navigate} />
         </div>
       )}

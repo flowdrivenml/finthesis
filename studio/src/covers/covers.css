@@ -1,0 +1,88 @@
+/* Plot backgrounds stay dark in both themes, like a chart. */
+.cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 600 / 384;
+  overflow: hidden;
+  background: #0b0d10;
+}
+.cover svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cover-label {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #0b0d10cc;
+  color: #bdb6a8;
+  font: 12px var(--mono);
+}
+.cover.large[data-topic="depth"] {
+  touch-action: pan-y;
+}
+.cover-picker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.cover-picker legend {
+  margin-bottom: 8px;
+}
+.cover-picker > button {
+  margin-bottom: 8px;
+}
+.cover-picker > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+}
+.cover-picker button.cover-option {
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.cover-option span:last-child {
+  padding: 4px 2px;
+}
+
+.mosaic {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 1px;
+  aspect-ratio: 9 / 4;
+  margin-bottom: 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0b0d10;
+}
+.mosaic .cover {
+  height: 100%;
+  aspect-ratio: auto;
+}
+.mosaic .cover:first-child {
+  grid-row: 1 / -1;
+}
+.mosaic.count-1 .cover:first-child {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+}
+.mosaic.count-2 .cover:last-child {
+  grid-row: 1 / -1;
+}
+.mosaic.empty {
+  grid-template: 1fr / 1fr;
+  place-items: center;
+  color: var(--muted);
+}

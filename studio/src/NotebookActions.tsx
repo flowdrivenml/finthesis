@@ -20,6 +20,12 @@ type Props = {
   project: Project;
   file: string;
   status?: Schema["Status"];
+  /** The page to return to after a change. */
+  home?: "/notebooks/" | "/projects/";
+  /** An action to show as soon as the panel opens. */
+  start?: Action;
+  /** Render the actions directly, without the disclosure button. */
+  panel?: boolean;
 };
 const actions = {
   duplicate: ["Duplicate", Copy],
@@ -150,6 +156,11 @@ function PythonSelection({ project, file, status }: Props) {
 }
 
 export function NotebookActions(props: Props) {
+  if (props.panel) return <Actions {...props} />;
+  return <Disclosure {...props} />;
+}
+
+function Disclosure(props: Props) {
   const [expanded, setExpanded] = useState(
     () => new URLSearchParams(location.search).get("file") === props.file,
   );
@@ -182,6 +193,7 @@ function Actions(props: Props) {
   const [name, rename] = useState("");
   const [target, move] = useState("");
   const [confirmation, confirm] = useState("");
+  const [started, begin] = useState(false);
   const destinations = workspace.projects.filter((p) => p.id !== project.id);
   const change = useMutation({
     mutationFn: (body: Schema["NotebookChange"]) =>
@@ -193,13 +205,19 @@ function Actions(props: Props) {
       const id = body.target || project.id;
       workspace.select(id);
       workspace.navigate(
-        "/notebooks/" +
+        (props.home ?? "/notebooks/") +
           id +
           (next ? "?file=" + encodeURIComponent("notebooks/" + next) : ""),
       );
       edit(undefined);
     },
   });
+  const preset = props.start;
+  if (preset && !draft && inspection.data && !started) {
+    begin(true);
+    edit({ action: preset, version: inspection.data.version });
+    rename(preset === "duplicate" ? stem.slice(0, 91) + "-copy" : stem);
+  }
   function choose(action: Action) {
     if (!inspection.data) return;
     change.reset();
@@ -292,7 +310,7 @@ function Actions(props: Props) {
                     <option value="">Select a project</option>
                     {destinations.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name}
+                        {p.kind === "scratchpad" ? "Scratchpad" : p.name}
                       </option>
                     ))}
                   </select>

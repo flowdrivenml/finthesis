@@ -7,10 +7,18 @@ import { EnvironmentSelect, useEnvironments } from "./Environments";
 import { NotebookFields, useDraft } from "./NotebookFields";
 import { editorTab, parameters, label, type Editor } from "./notebooks";
 import { interval } from "./time";
+import { FromBundle } from "./projects/FromBundle";
+import { useBundles, useStarters } from "./projects/Starters";
 
 type Schema = components["schemas"];
 type Plan = { review: Schema["Review"]; proposal: Schema["Proposal"] };
-export function ProjectSettings({ project }: { project: Project }) {
+export function ProjectSettings({
+  project,
+  open,
+}: {
+  project: Project;
+  open?: boolean;
+}) {
   const client = useQueryClient();
   const envs = useEnvironments();
   const [chosen, set] = useState(project.environment);
@@ -28,7 +36,7 @@ export function ProjectSettings({ project }: { project: Project }) {
       ),
   });
   return (
-    <details className="my-2">
+    <details className="my-2" open={open}>
       <summary>
         Python ·{" "}
         {envs.data?.find((e) => e.id === project.environment)?.name ??
@@ -69,6 +77,13 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
     params.get("editor") === "jupyter" ? "jupyter" : "marimo",
   );
   const draft = useDraft("new", editor, true, params.get("template") ?? "");
+  const starters = useStarters();
+  const bundles = useBundles();
+  const [source, setSource] = useState(
+    params.get("starter") ?? params.get("bundle") ?? "",
+  );
+  const starter = starters.data?.find((s) => s.key === source);
+  const bundle = bundles.data?.find((b) => b.reference === source);
   const [stage, setStage] = useState("");
   const [key, setKey] = useState("");
   const [stream, setStream] = useState("");
@@ -124,11 +139,12 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
           name,
           description,
           environment: id,
+          starter: starter?.key ?? "",
         }));
       retain(project);
       localStorage.setItem("editor:" + project.id, editor);
       void client.invalidateQueries({ queryKey: ["projects"] });
-      if (!initial) {
+      if (!initial || starter) {
         finish(project);
         return;
       }
@@ -191,12 +207,57 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
       void client.invalidateQueries({ queryKey: ["environments"] });
     },
   });
+  const startFrom = (
+    <label>
+      Start from
+      <select
+        aria-label="Start from"
+        value={source}
+        disabled={!!created || create.isPending}
+        onChange={(e) => setSource(e.target.value)}
+      >
+        <option value="">A blank project</option>
+        {starters.data?.map((s) => (
+          <option key={s.key} value={s.key}>
+            {s.title}
+          </option>
+        ))}
+        {bundles.data?.map((b) => (
+          <option key={b.reference} value={b.reference}>
+            {b.reference}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  if (bundle)
+    return (
+      <div className="panel pad stack project-create">
+        <div className="between">
+          <h2>New project</h2>
+          <button type="button" onClick={() => navigate("/projects")}>
+            Cancel
+          </button>
+        </div>
+        {startFrom}
+        <FromBundle
+          key={source}
+          item={bundle}
+          choose={(id) => {
+            select(id);
+            navigate("/projects/" + id);
+          }}
+        />
+      </div>
+    );
   return (
     <form
       className="panel pad stack project-create"
       onSubmit={(e) => {
         e.preventDefault();
-        create.mutate(initial && (!stage || plan) ? editorTab() : null);
+        create.mutate(
+          initial && !starter && (!stage || plan) ? editorTab() : null,
+        );
       }}
     >
       <div className="between">
@@ -249,6 +310,12 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
         </div>
       ) : (
         <>
+          {startFrom}
+          {starter && (
+            <p className="muted">
+              {starter.description} Creates {starter.notebooks.join(", ")}.
+            </p>
+          )}
           <fieldset className="stack" disabled={!!created || create.isPending}>
             <div className="project-fields">
               <label>
@@ -313,29 +380,33 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
                 available if a later step fails.
               </p>
             )}
-            <label>
-              Preferred editor
-              <select
-                value={editor}
-                onChange={(e) => {
-                  draft.reset();
-                  setEditor(e.target.value as Editor);
-                }}
-              >
-                <option value="marimo">marimo</option>
-                <option value="jupyter">JupyterLab</option>
-              </select>
-            </label>
-            <label className="row">
-              <input
-                type="checkbox"
-                checked={initial}
-                onChange={(e) => include(e.target.checked)}
-              />
-              Include an initial notebook
-            </label>
+            {!starter && (
+              <>
+                <label>
+                  Preferred editor
+                  <select
+                    value={editor}
+                    onChange={(e) => {
+                      draft.reset();
+                      setEditor(e.target.value as Editor);
+                    }}
+                  >
+                    <option value="marimo">marimo</option>
+                    <option value="jupyter">JupyterLab</option>
+                  </select>
+                </label>
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={initial}
+                    onChange={(e) => include(e.target.checked)}
+                  />
+                  Include an initial notebook
+                </label>
+              </>
+            )}
           </fieldset>
-          {initial && (
+          {initial && !starter && (
             <fieldset disabled={create.isPending} className="stack">
               <div className="project-fields">
                 <NotebookFields
@@ -466,11 +537,11 @@ export function ProjectCreator({ workspace }: { workspace: Workspace }) {
             className="primary"
             disabled={
               create.isPending ||
-              (initial && (!draft.template || (!!stage && !stream)))
+              (!starter && initial && (!draft.template || (!!stage && !stream)))
             }
           >
             <FolderPlus />
-            {!initial
+            {!initial || starter
               ? "Create project"
               : stage && !plan
                 ? created

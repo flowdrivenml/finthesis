@@ -5,7 +5,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
 import { BookOpen, Check, FlaskConical, X } from "lucide-react";
 import { post, type Workspace } from "./api";
-import { useLab, LabStatus, NewProject, editorTab } from "./Projects";
+import { useLab, LabStatus } from "./lab";
+import { NewProject } from "./Projects";
+import { editorTab } from "./notebooks";
 import type { Row, Selection, Stream } from "./model";
 import { utc } from "./time";
 import {

@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestore } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import { ErrorNotice, title, type Request } from "./OperationControls";
-import { NewProject, LabStatus, useLab } from "./Projects";
+import { LabStatus, useLab } from "./lab";
+import { NewProject } from "./Projects";
 import { PythonPreview } from "./PythonPreview";
 import { label, type Editor } from "./notebooks";
 

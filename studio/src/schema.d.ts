@@ -1343,6 +1343,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cover */
+        post: operations["cover_api_v1_projects__project_id__cover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scratchpad/notebooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scratch Notebook */
+        post: operations["scratch_notebook_api_v1_scratchpad_notebooks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/notebook": {
         parameters: {
             query?: never;
@@ -1355,6 +1389,23 @@ export interface paths {
         put?: never;
         /** Edit */
         post: operations["edit_api_v1_projects__project_id__notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/research/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Project Starters */
+        get: operations["project_starters_api_v1_research_starters_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3894,6 +3945,12 @@ export interface components {
             /** Target */
             target: string;
         };
+        /** CoverChoice */
+        CoverChoice: {
+            /** Notebook */
+            notebook: string;
+            topic?: components["schemas"]["Topic"] | null;
+        };
         /** Created */
         Created: {
             /** Id */
@@ -5548,6 +5605,15 @@ export interface components {
             modified: {
                 [key: string]: number;
             };
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "research" | "scratchpad";
+            /** Covers */
+            covers: {
+                [key: string]: components["schemas"]["Topic"];
+            };
         };
         /** ProjectCreation */
         ProjectCreation: {
@@ -5562,6 +5628,11 @@ export interface components {
              * @default standard
              */
             environment: string;
+            /**
+             * Starter
+             * @default
+             */
+            starter: string;
         };
         /** ProjectDraft */
         ProjectDraft: {
@@ -6081,6 +6152,24 @@ export interface components {
         };
         /** @enum {string} */
         Scope: "workspace" | "project";
+        /** ScratchCreated */
+        ScratchCreated: {
+            /** Project */
+            project: string;
+            /** Notebook */
+            notebook: string;
+        };
+        /** ScratchNotebook */
+        ScratchNotebook: {
+            name: components["schemas"]["forge__studio__research__Name"];
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+            /**
+             * Python Environment
+             * @default
+             */
+            python_environment: string;
+        };
         /** SearchRequest */
         SearchRequest: {
             filters?: components["schemas"]["Filters"];
@@ -6339,6 +6428,17 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** Starter */
+        Starter: {
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Notebooks */
+            notebooks: string[];
+        };
         /** Status */
         Status: {
             /**
@@ -6548,6 +6648,8 @@ export interface components {
             recent?: components["schemas"]["Identifier"][];
         };
         Text: string;
+        /** @enum {string} */
+        Topic: "gaps" | "funding" | "basis" | "impact" | "spread" | "depth" | "tape";
         /** TrackingStatus */
         TrackingStatus: {
             /**
@@ -9457,6 +9559,74 @@ export interface operations {
             };
         };
     };
+    cover_api_v1_projects__project_id__cover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scratch_notebook_api_v1_scratchpad_notebooks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScratchNotebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScratchCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     inspect_api_v1_projects__project_id__notebook_get: {
         parameters: {
             query: {
@@ -9521,6 +9691,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_starters_api_v1_research_starters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Starter"][];
                 };
             };
         };

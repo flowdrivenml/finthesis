@@ -24,6 +24,7 @@ test(
           // Deliberately omit the desktop session, terminal executables and providers.
           PATH: home,
           PYTHONPATH: resolve(".."),
+          FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS,
           FINTHESIS_PROJECT_ROOT: root,
           FINTHESIS_TEST_EMPTY: "1",
         },

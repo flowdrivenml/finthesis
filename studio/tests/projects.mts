@@ -14,6 +14,7 @@ const env = {
   FINTHESIS_TEST_EMPTY: process.env.FINTHESIS_TEST_EMPTY,
   PATH: process.env.PATH,
   PYTHONPATH: resolve(".."),
+  FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS,
   FINTHESIS_PROJECT_ROOT: join(home, "empty checkout"),
   UV_OFFLINE: "1",
   UV_CACHE_DIR: execFileSync("uv", ["cache", "dir"], {
@@ -103,10 +104,10 @@ try {
       .first()
       .waitFor({ timeout: 45000 });
     await editor.close();
-    await page.getByRole("link", { name: "Return to marimo" }).waitFor();
+    await page.getByRole("link", { name: "Return to notebook" }).waitFor();
     page.once("dialog", (d) => d.accept());
-    await button("Stop marimo").click();
-    await button("Stop marimo").waitFor({ state: "detached" });
+    await button("Stop").click();
+    await button("Stop").waitFor({ state: "detached" });
     await page.getByRole("link", { name: "Home", exact: true }).click();
     await page.getByText("Continue researching").waitFor();
     await snap("home");
@@ -125,12 +126,12 @@ try {
       .waitFor();
     await snap("light");
     await button("View all").click();
-    await page.getByLabel("Editor filter").selectOption("jupyter");
-    await page.getByText("No matching notebooks.").waitFor();
-    await page.getByLabel("Editor filter").selectOption("marimo");
-    await page.getByLabel("Environment filter").selectOption("standard");
-    await page.getByLabel("Project filter").selectOption({ index: 1 });
-    await page.getByText("exploration.py", { exact: true }).waitFor();
+    await page.getByLabel("Filter by editor").selectOption("jupyter");
+    await page.getByText("No notebooks match these filters.").waitFor();
+    await page.getByLabel("Filter by editor").selectOption("marimo");
+    await page.getByLabel("Filter by environment").selectOption("standard");
+    await page.getByLabel("Filter by project").selectOption({ index: 1 });
+    await page.getByText("exploration.py", { exact: true }).first().waitFor();
     assert.deepEqual(failures, []);
     console.log(
       "Created and opened project. Verified notebook, editor, responsive home and library filters.",

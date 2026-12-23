@@ -83,7 +83,15 @@ Use **Include an initial notebook** to pick an editor and [template](../research
 
 Projects live directly under `research/`. Check the [upgrade procedure](../research/migration.md) if you already have local projects. The shared `templates/` folder holds notebook and project templates.
 
-In **Notebooks**, search across projects or filter by editor and Python environment. Open the notebook controls to duplicate, rename, assign an interpreter or save a template. A project-bound notebook must keep its project identity. To reuse its logic elsewhere, publish a template and review fresh data bindings. For a compatible move, choose the destination and a free name. Save and stop active editors before renaming, moving or deleting files. Deletion requires the exact filename.
+**Notebooks** shows every notebook as a card, newest first. Search by name or project, or filter by project, editor and Python environment. Select a card to see its details and choose **Open notebook**. **Duplicate** copies it. **Edit** renames, moves or deletes it, assigns an interpreter, saves a template and picks its cover. A project-bound notebook must keep its project identity. To reuse its logic elsewhere, publish a template and review fresh data bindings. For a compatible move, choose the destination and a free name. Save and stop active editors before renaming, moving or deleting files. Deletion requires the exact filename.
+
+Covers are illustrations chosen from the notebook's name. They are not results. Choosing another cover leaves the notebook file unchanged.
+
+### Projects, templates and the Scratchpad
+
+**Projects** previews one project and lists the others. Open a project for its research path (notebooks in filename order), recently edited files, environment and settings. **New project** starts blank or from a template. **Templates → Whole projects** lists Market microstructure, Basis and carry, Execution cost and any project templates saved in this workspace. Each built-in notebook waits for data and states what it needs.
+
+Use the **Scratchpad** at the bottom of **Projects** for a quick notebook without choosing a project. Choose **Move to project** to keep it. A scratch notebook keeps its Python environment when it moves. Save a project template and run an offline replay under **Projects → Tools**.
 
 ## Reproduce a workflow
 
@@ -143,11 +151,11 @@ Open **Storage** to inspect raw archives and their recorded sizes. Check the sel
 
 ## Save, stop and resume
 
-Use **Notebooks → All projects** to search by notebook name, project or editor. Choose a match to inspect its project. Opening the editor is a separate action.
+Use **Notebooks** to search by notebook name or project. Selecting a card shows its details. Opening the editor is a separate action.
 
-Save your work in the editor. Closing a tab leaves the server running. In **Notebooks**, select the same project and open the existing notebook. Studio tracks individual marimo notebooks and a JupyterLab server for the project. If the browser blocks the editor tab, follow the return link for that session. The editor retains its own authentication and runs on a separate local port.
+Save your work in the editor. Closing a tab leaves the server running. In **Notebooks**, select the same notebook. Running sessions are listed under **Running now**. Studio tracks individual marimo notebooks and a JupyterLab server for the project. If the browser blocks the editor tab, choose **Return to notebook** (marimo) or **Return to JupyterLab**. The editor retains its own authentication and runs on a separate local port.
 
-To end a session, save all notebooks and confirm **Stop marimo** for the active notebook or **Stop Lab** for the selected project. Kernel variables disappear. Files remain on disk. Wait for any processing to finish before pressing Ctrl+C in the Studio terminal. This stops Studio and its managed sessions. A separately launched `ft research open liquidity` has its own terminal and lifetime.
+To end a session, save all notebooks and confirm **Stop** for a marimo notebook or **Stop JupyterLab** for the project. Kernel variables disappear. Files remain on disk. Wait for any processing to finish before pressing Ctrl+C in the Studio terminal. This stops Studio and its managed sessions. A separately launched `ft research open liquidity` has its own terminal and lifetime.
 
 ## Manage the Studio lifecycle
 
@@ -190,7 +198,7 @@ This runs a disposable marimo calculation and a separate Jupyter kernel check fo
 | Missing browser bundle, kernel or tooling | Stop managed sessions. Rerun `./install.sh` in the intended checkout, or `./install.sh --dev` for the development profile. A minimal installation omits these tools. |
 | Registry unavailable | Check [database status and identity](../getting-started/installation.md#inspect-a-database) before applying migrations. Avoid creating a second registry to work around an old filename. |
 | Browser stays closed or sign-in fails | Run `ft studio --no-browser` with the same environment and open the fresh link locally within two minutes. Omit `--port` if the port is busy. |
-| Notebook saved but the editor failed | Keep the saved notebook. Check the diagnostics, then use **Open existing notebook** or open it from **Notebooks**. |
+| Notebook saved but the editor failed | Keep the saved notebook. Check the diagnostics, then open it from **Notebooks**. |
 | Setup cell rejects a selection | Check the registry UUID, data root, membership and files. [Review the selection again](../research/reviewed-selection.md) and choose a fresh name if the intended inputs changed. |
 
 See [Studio architecture](../development/studio.md) for the application boundaries and the [CLI index](../reference/cli/index.md) for automation.

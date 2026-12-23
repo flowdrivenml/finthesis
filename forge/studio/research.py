@@ -8,7 +8,16 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.historical.archives.storage.files import disk
-from forge.lab import editors, environments, handoff, notebooks, projects
+from forge.lab import (
+    covers,
+    editors,
+    environments,
+    handoff,
+    notebooks,
+    projects,
+    scratchpad,
+    starters,
+)
 from forge.lab.editors import Editor
 from forge.lab.environments.selection import associations
 from forge.lab.projects import bundles, templates
@@ -30,6 +39,7 @@ class NewProject(BaseModel):
 class ProjectCreation(NewProject):
     description: str = Field(default="", max_length=500)
     environment: str = Field(default="standard", max_length=36)
+    starter: str = Field(default="", max_length=64)
 
 
 class ImportTemplate(NewProject):
@@ -54,6 +64,13 @@ class ProjectPreview(BaseModel):
     project_id: str | None
 
 
+class Starter(BaseModel):
+    key: str
+    title: str
+    description: str
+    notebooks: list[str]
+
+
 class Project(BaseModel):
     id: str
     name: str
@@ -62,6 +79,24 @@ class Project(BaseModel):
     environment: str
     overrides: dict[str, str]
     modified: dict[str, int]
+    kind: Literal["research", "scratchpad"]
+    covers: dict[str, covers.Topic]
+
+
+class CoverChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    notebook: str = Field(min_length=1, max_length=256)
+    topic: covers.Topic | None = None
+
+
+class ScratchNotebook(NewProject):
+    editor: Editor = "marimo"
+    python_environment: str = Field(default="", max_length=36)
+
+
+class ScratchCreated(BaseModel):
+    project: str
+    notebook: str
 
 
 class NotebookChange(BaseModel):
@@ -133,6 +168,8 @@ def _project(item: projects.Project) -> Project:
         id=item.id,
         name=item.name,
         notebooks=["notebooks/" + name for name in files],
+        kind="scratchpad" if meta.get("kind") == scratchpad.KIND else "research",
+        covers={k: v for k, v in covers.load(item).items() if k in files},
     )
 
 
@@ -247,6 +284,8 @@ def router(context: ApplicationContext) -> APIRouter:
 
     @api.post("/projects")
     def create(body: ProjectCreation) -> Project:
+        if body.starter and body.starter not in starters.STARTERS:
+            raise HTTPException(422, "Choose an available project template.")
         try:
             with WorkspaceOwnership(context.paths):
                 with environments.lease(context.paths, body.environment):
@@ -255,6 +294,8 @@ def router(context: ApplicationContext) -> APIRouter:
                     )
                     if body.environment != environments.STANDARD:
                         environments.assign(context.paths, project, body.environment)
+                    if body.starter:
+                        starters.fill(context.paths, project, body.starter)
                     return _project(project)
         except (FinThesisError, OSError) as exc:
             raise HTTPException(
@@ -292,6 +333,29 @@ def router(context: ApplicationContext) -> APIRouter:
             raise HTTPException(
                 409,
                 "Check the project, notebook name and template. Existing notebooks cannot be overwritten.",
+            ) from exc
+
+    @api.post("/projects/{project_id}/cover")
+    def cover(project_id: UUID, body: CoverChoice) -> None:
+        with WorkspaceOwnership(context.paths):
+            project = projects.resolve(context.paths, str(project_id))
+            covers.assign(project, body.notebook, body.topic)
+
+    @api.post("/scratchpad/notebooks")
+    def scratch_notebook(body: ScratchNotebook) -> ScratchCreated:
+        try:
+            with WorkspaceOwnership(context.paths):
+                project, path = scratchpad.create(
+                    context.paths, body.name, body.editor, body.python_environment
+                )
+                return ScratchCreated(
+                    project=project.id,
+                    notebook=path.relative_to(project.directory).as_posix(),
+                )
+        except (FinThesisError, OSError) as exc:
+            raise HTTPException(
+                409,
+                "Check the notebook name. Existing notebooks cannot be overwritten.",
             ) from exc
 
     @api.get("/projects/{project_id}/notebook")
@@ -337,6 +401,18 @@ def router(context: ApplicationContext) -> APIRouter:
                 409,
                 "Choose standalone files without project-bound data cells and a new template name.",
             ) from exc
+
+    @api.get("/research/starters")
+    def project_starters() -> list[Starter]:
+        return [
+            Starter(
+                key=key,
+                title=item.title,
+                description=item.description,
+                notebooks=[name + ".py" for name, _ in item.notebooks],
+            )
+            for key, item in starters.STARTERS.items()
+        ]
 
     @api.get("/research/bundles")
     def project_templates() -> list[Template]:

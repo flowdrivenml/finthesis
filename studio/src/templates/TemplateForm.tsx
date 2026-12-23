@@ -4,7 +4,8 @@ import { X } from "lucide-react";
 import { post, type Project, type Workspace } from "../api";
 import { EnvironmentSelect } from "../Environments";
 import { editorFor } from "../notebooks";
-import { editorTab, useLab } from "../Projects";
+import { useLab } from "../lab";
+import { editorTab } from "../notebooks";
 import { CodeBlock } from "./highlight";
 import { categories, type Draft, type Item, type Review } from "./model";
 

@@ -2,7 +2,7 @@
 
 [FinThesis Studio](../workflows/studio.md) serves the built React application and local API from the installed Python environment. The browser requests operations from Forge. Rust processes the historical data. Existing project descriptors, SQLite identities, retained execution evidence and Parquet contracts remain authoritative.
 
-Studio opens on **Home**. The **Research** group also contains **Notebooks**, **Projects**, **Templates** and **Environments**. Keep the active operation indicator available across pages. Historical reports live under **System → Run history** at `/runs`. A Python environment selects an interpreter. The Studio instance selects the testing or production registry independently.
+Studio opens on **Home**. The **Research** group also contains **Notebooks**, **Templates**, **Projects**, **Environments** and **Discover**. Keep the active operation indicator available across pages. Historical reports live under **System → Run history** at `/runs`. A Python environment selects an interpreter. The Studio instance selects the testing or production registry independently.
 
 ## Follow a request
 
@@ -47,7 +47,7 @@ A Studio operation uses the same service as its CLI or [Python](../python/index.
 | Run history | Owned operations, indexed history, unindexed evidence, indexing and reconciliation | Cancel owned work. Escalate only the active operation. Retain unrelated processes and reports. |
 | Projects | Initial notebook, project environment, dataset handoff and workflow reproduction | Check UUIDs after [migration](../research/migration.md). Try a duplicate destination, an expired preview and reopening both formats without running a job. |
 | Evidence | Snapshots, studies, trials and registered result comparison | Check project scope and distinguish missing evidence from empty results. |
-| Replay | Projects → Templates and local replay | Submit a versioned local workload. Compare the receipt with the CLI. |
+| Replay | Projects → Tools | Submit a versioned local workload. Compare the receipt with the CLI. |
 | Native monitor | Default preference, per-run override, hold and reopen | Detach during a job, reopen and check that only one computation ran. Compare a missing-terminal warning with the actual retained outcome. |
 | Settings and Engine | Configuration drafts, runtime inspection, inventory, managed builds and diagnostics | Reject stale edits and verify checksums after a build. |
 | Registry | Identity, migrations, backup and guarded restore | Restore only into a new disposable database. Check UUID and migration history. |

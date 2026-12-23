@@ -55,6 +55,7 @@ test(
           BROWSER: "echo %s",
           PATH: process.env.PATH,
           PYTHONPATH: resolve(".."),
+          FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS,
           FINTHESIS_PROJECT_ROOT: root,
         },
         stdio: ["ignore", "pipe", "inherit"],
@@ -244,53 +245,50 @@ test(
     await page.keyboard.press("Control+k");
     await page.getByRole("dialog").getByRole("combobox").fill("Notebooks");
     await page.keyboard.press("Enter");
-    await page.getByText("Recent notebooks").waitFor();
+    const running = page.getByRole("group", { name: "Running now" });
+    const selected = page.getByRole("region", { name: "Selected notebook" });
+    await running.getByRole("button", { name: /^inspect py/ }).click();
     const [reopened] = await Promise.all([
       context.waitForEvent("page"),
-      page.getByRole("link", { name: "Return to marimo" }).click(),
+      selected.getByRole("link", { name: "Return to notebook" }).click(),
     ]);
     await reopened.getByText("import marimo as mo").first().waitFor();
     assert.equal(await reopened.title(), "inspect_py.py");
     await reopened.close();
-    for (const editor of ["marimo", "Lab"]) {
-      page.once("dialog", (d) => d.accept());
-      const stop = button(page, "Stop " + editor);
-      await stop.click();
-      await stop.waitFor({ state: "detached" });
-    }
+    page.once("dialog", (d) => d.accept());
+    await selected.getByRole("button", { name: "Stop", exact: true }).click();
+    await selected
+      .getByRole("button", { name: "Stop", exact: true })
+      .waitFor({ state: "detached" });
+    await running.getByRole("button", { name: /JupyterLab/ }).click();
+    await page.getByRole("button", { name: /^inspect ipynb/ }).click();
+    page.once("dialog", (d) => d.accept());
+    await selected.getByRole("button", { name: "Stop JupyterLab" }).click();
+    await running.waitFor({ state: "detached" });
     await page.goBack();
     await page.getByRole("region", { name: "Preview rows" }).waitFor();
     await page.getByLabel("Research project").selectOption("");
-    await page
-      .locator(".inventory button")
-      .filter({ hasText: "Publication 1" })
-      .click();
+    await page.locator(".ds-table tbody tr").first().click();
+    await page.locator("#stream").waitFor();
     assert.equal(await page.locator("#stream").inputValue(), "");
+    await page.getByRole("button", { name: /time range/i }).click();
     assert.equal(await page.getByLabel("Start · inclusive").inputValue(), "");
+    await button(page, "Close").click();
     await page.getByRole("link", { name: "Notebooks", exact: true }).click();
-    await page.getByLabel("Search all projects").fill("marimo");
-    const directory = page.getByRole("button", {
-      name: /inspect_py.py.*Liquidity.*marimo/i,
-    });
-    await directory.waitFor();
+    await page.getByLabel("Filter by editor").selectOption("marimo");
     assert.equal(
-      await page.getByRole("button", { name: /inspect_ipynb.ipynb/i }).count(),
+      await page.getByRole("button", { name: /^inspect ipynb/ }).count(),
       0,
     );
-    await directory.click();
-    assert.equal(
-      await page.getByLabel("Search notebooks").inputValue(),
-      "inspect_py.py",
-    );
-    await page
-      .getByRole("button", { name: "Open in marimo", exact: true })
-      .waitFor();
-    await page.goto(new URL("/projects", page.url()).href);
-    await button(page, "New Jupyter notebook").click();
-    await page.getByLabel("Notebook name", { exact: true }).fill("plain");
+    await page.getByRole("button", { name: /^inspect py/ }).click();
+    await selected.getByRole("button", { name: "Open notebook" }).waitFor();
+    await page.getByRole("button", { name: "New notebook" }).click();
+    await dialog.getByLabel("Name", { exact: true }).fill("plain");
+    await dialog.getByLabel("Editor", { exact: true }).selectOption("jupyter");
     await button(page, "Create notebook").click();
-    await page.getByText("Created notebooks/plain.ipynb").waitFor();
-    await page.getByText("Templates and local replay").click();
+    await selected.getByRole("heading", { name: "plain" }).waitFor();
+    await page.goto(new URL("/projects", page.url()).href);
+    await page.getByText("Tools", { exact: true }).click();
     await page.getByLabel("Template scope").selectOption("bundle");
     await page
       .getByLabel("Project files, one per line")
@@ -298,9 +296,10 @@ test(
     await page.getByLabel("Template name", { exact: true }).fill("starter");
     await button(page, "Save template").click();
     await page.getByText("Saved starter").waitFor();
-    await page
-      .getByRole("combobox", { name: "Project template" })
-      .selectOption({ index: 1 });
+    await button(page, "New project").click();
+    await dialog
+      .getByLabel("Start from")
+      .selectOption({ label: "workspace:research/projects/starter@1.0.0" });
     await page.getByLabel("New project name").fill("CopiedProject");
     await button(page, "Preview project").click();
     await button(page, "Create reviewed project").click();

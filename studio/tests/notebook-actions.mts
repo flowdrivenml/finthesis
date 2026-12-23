@@ -15,6 +15,7 @@ const env = {
   HOME: home,
   PATH: process.env.PATH,
   PYTHONPATH: resolve(".."),
+  FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS,
   FINTHESIS_PROJECT_ROOT: join(home, "empty checkout"),
   UV_OFFLINE: "1",
   UV_CACHE_DIR: execFileSync("uv", ["cache", "dir"], {
@@ -129,10 +130,7 @@ try {
       return tab;
     };
     const previous = await open(() =>
-      page
-        .getByRole("button", { name: "Open in marimo", exact: true })
-        .first()
-        .click(),
+      page.getByRole("button", { name: "Open notebook", exact: true }).click(),
     );
     const status = panel.getByRole("status");
     await status.getByText("Standard research").waitFor();
@@ -170,12 +168,10 @@ try {
     }
     await current.close();
     page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
     await page
-      .getByRole("button", { name: "Stop marimo", exact: true })
-      .click();
-    await page
-      .getByText("No active marimo sessions.", { exact: true })
-      .waitFor();
+      .getByRole("group", { name: "Running now" })
+      .waitFor({ state: "detached" });
     assert.ok(await button("Delete").isEnabled());
     assert.deepEqual(errors, []);
     console.log(

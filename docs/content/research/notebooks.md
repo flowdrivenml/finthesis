@@ -37,7 +37,7 @@ Use `--json` for non-interactive commands, including [study history and register
 ## Manage notebooks
 
 - **Duplicate** keeps an independent copy in the same project. **Rename** and **Move** require an unused destination. Keep the original format or [convert a separate copy](marimo.md#convert-a-copy).
-- A notebook that pins its original project can’t move directly. Use **Save as Template**, review the code and select the inputs again in the destination project.
+- A notebook that pins its original project can’t move directly. Choose **Edit → Save as Template**, review the code and select the inputs again in the destination project.
 - Save your changes and stop the editor before moving or deleting a notebook. Deletion requires the exact filename. If the file changed during review, inspect the latest version before trying again.
 
 To set a [Python environment](environments.md), use **Environments** in Studio. In the CLI, `--environment` on `ft research init` sets a project default and on `ft research notebook` assigns an individual notebook. On `ft research open` it applies only to that launch. Save your edits and stop the current Lab session before switching interpreters. For one launch with the standard interpreter, run

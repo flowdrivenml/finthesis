@@ -209,20 +209,22 @@ def _publish(fd: int, name: str, content: str) -> None:
         os.unlink(temp, dir_fd=fd)
 
 
-def descriptor(project: Project, *, description: str = "") -> str:
+def descriptor(project: Project, *, description: str = "", kind: str = "") -> str:
     text = f'schema_version = 1\n\n[project]\nid = "{project.id}"\nname = "{project.name}"\n'
     if description:
         value = json.dumps(description, ensure_ascii=False).replace("\x7f", "\\u007f")
         text += f"description = {value}\n"
+    if kind:
+        text += f"kind = {json.dumps(kind)}\n"
     return text
 
 
-def initialize(paths: ProjectPaths, name: str, *, description: str = "") -> Project:
+def initialize(paths: ProjectPaths, name: str, *, description: str = "", kind: str = "") -> Project:
     validate_project_name(name)
     if any(p.name == name for p in discover(paths).projects):
         raise FinThesisError("Project name already exists.")
     project = Project(str(uuid4()), name, root(paths) / name)
-    text = descriptor(project, description=description)
+    text = descriptor(project, description=description, kind=kind)
     with ExitStack() as stack:
         parent = _directory(stack, root(paths), create=True)
         os.mkdir(name, dir_fd=parent)

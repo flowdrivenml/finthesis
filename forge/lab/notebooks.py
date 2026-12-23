@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from forge.lab import editors, environments, handoff, projects
+from forge.lab import covers, editors, environments, handoff, projects
 from forge.lab.projects import templates
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -139,4 +139,5 @@ def change(
                 raise FinThesisError("The source changed. Both copies have been retained.")
             os.unlink(file, dir_fd=src)
             environments.forget(project, file)
+        covers.carry(project, file, destination, output, keep=action == "duplicate")
     return output

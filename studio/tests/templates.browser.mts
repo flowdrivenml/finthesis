@@ -14,6 +14,7 @@ const env = {
   FINTHESIS_TEST_EMPTY: "1",
   PATH: process.env.PATH,
   PYTHONPATH: resolve(".."),
+  FINTHESIS_TEST_ASSETS: process.env.FINTHESIS_TEST_ASSETS,
   FINTHESIS_PROJECT_ROOT: join(home, "empty checkout"),
   UV_OFFLINE: "1",
   UV_CACHE_DIR: execFileSync("uv", ["cache", "dir"], {
