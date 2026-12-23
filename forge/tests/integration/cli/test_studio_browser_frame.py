@@ -173,11 +173,11 @@ async def test_real_engine_frame_reaches_studio_endpoint(
             proc = await asyncio.create_subprocess_exec(
                 *argv, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE
             )
-            await asyncio.wait_for(proc.communicate(), timeout=120)
+            output, errors = await asyncio.wait_for(proc.communicate(), timeout=120)
             # Re-running a completed batch may fail on output collision; the
             # native frame is produced before any persistence step.
             frame_path = session.directory / "frame.json"  # type: ignore[union-attr]
-            assert frame_path.is_file()
+            assert frame_path.is_file(), (proc.returncode, output[-2000:], errors[-2000:])
             raw = json.loads(frame_path.read_text())
             assert raw["version"] == 1 and raw["width"] > 0 and raw["height"] > 0
             assert len(raw["indices"]) == raw["width"] * raw["height"]
