@@ -400,7 +400,8 @@ pub fn execute_session_tasks_with_progress(
                     "queued for resource admission",
                 );
             }
-            scheduled.push((job_index, unit));
+            let required = super::streams::estimate(&unit, config)?;
+            scheduled.push((job_index, unit, required));
         }
     }
     let total_tasks = jobs.iter().map(|job| job.tasks.len()).sum();
@@ -424,8 +425,7 @@ pub fn execute_session_tasks_with_progress(
         )?))
     })?;
     let mut maximum = finalization_memory;
-    for (_, unit) in &scheduled {
-        let required = super::streams::estimate(unit, config)?;
+    for (_, _, required) in &scheduled {
         maximum = maximum.max(required.memory_bytes);
         crate::shared::historical::limits::check(
             "open files",
@@ -449,13 +449,14 @@ pub fn execute_session_tasks_with_progress(
         scratch_bytes: 0,
         open_files: headroom,
     })?;
+    super::streams::plan_preparations(&mut scheduled, config, retained, headroom);
     let report_storage_failed = std::sync::atomic::AtomicBool::new(false);
     let executions = execute_parallel_budgeted_observed(
         scheduled,
         config.resources.workers,
         &budget,
-        |(_, unit)| super::streams::estimate(unit, config),
-        |(job_index, unit)| {
+        |(_, _, required)| Ok(*required),
+        |(job_index, unit, _)| {
             let stopped = report_storage_failed.load(std::sync::atomic::Ordering::Acquire);
             let execution = if stopped {
                 Err(FinThesisError::NotAttempted {
@@ -548,7 +549,7 @@ pub fn execute_session_tasks_with_progress(
             }
             Ok((job_index, results))
         },
-        |(_, unit), waiting, elapsed, queued| {
+        |(_, unit, _), waiting, elapsed, queued| {
             reporter.resource_snapshot("scheduler",serde_json::json!({"queue_occupancy":queued,"workers_limit":config.resources.workers}));
             let id = ProgressTaskId::new(unit.job.job_id.0, 0);
             reporter.stream_phase(

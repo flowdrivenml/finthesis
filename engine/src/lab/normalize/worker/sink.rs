@@ -19,6 +19,12 @@ pub trait DepthSink {
         Ok(())
     }
 
+    /// Only sequenced snapshots can prove equivalence across source boundaries.
+    /// The original decoded record is borrowed so its SHA-256 representation is unchanged.
+    fn observe_sequenced_snapshot(&mut self, _record: &serde_json::Value) -> Result<()> {
+        Ok(())
+    }
+
     /// Accept one complete source-event outcome.
     fn write_outcome(&mut self, outcome: DepthProcessingOutcome) -> Result<()>;
 

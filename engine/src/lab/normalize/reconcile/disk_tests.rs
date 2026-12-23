@@ -525,6 +525,13 @@ fn identical_sequenced_boundary_snapshots_suppress_zero_change_checkpoint_and_re
         Some(job.tasks[1].task_id.0)
     );
     assert_eq!(decision.boundary_duplicate_sequence, Some(11));
+    use sha2::{Digest, Sha256};
+    assert_eq!(
+        decision.boundary_duplicate_source_sha256,
+        Some(hex_digest(Sha256::digest(
+            serde_json::to_vec(&snapshot).unwrap()
+        )))
+    );
     assert_eq!(
         decision
             .boundary_duplicate_source_sha256
@@ -652,4 +659,38 @@ fn equal_depth_sequence_ids_do_not_deduplicate_delta_against_snapshot() {
     let result = execute_processing_job(&job, &config).unwrap();
     assert_eq!(result.status, ProcessingStatus::Failed);
     assert!(!job.output.dataset_path.exists());
+}
+
+#[test]
+fn prepared_depth_hashes_sequenced_snapshots_but_not_deltas() {
+    use preparation::{Event, Preparations};
+    use resources::compute::{ComputeBudget, with_budget};
+    use sha2::{Digest, Sha256};
+    let root = tempfile::tempdir().unwrap();
+    let (job, config) = setup(true, root.path());
+    let snapshot = json!({"type":"snapshot","ts":1000,"cts":1000,"data":{"s":"BTCUSDT","u":10,"seq":10,"b":[["99","1"]],"a":[["101","1"]]}});
+    let delta = json!({"type":"delta","ts":2000,"cts":2000,"data":{"s":"BTCUSDT","u":11,"seq":11,"b":[["99","2"]],"a":[]}});
+    std::fs::write(&job.tasks[0].input_path, format!("{snapshot}\n{delta}\n")).unwrap();
+    let mut proofs = Vec::new();
+    with_budget(&ComputeBudget::new(2), || {
+        let prepared = Preparations::new(1)
+            .take(
+                0,
+                &[(0, &job.tasks[0])],
+                &config,
+                &progress::ProgressReporter::disabled(),
+                job.job_id.0,
+            )
+            .unwrap();
+        prepared
+            .consume(&mut metrics::TaskMetrics::default(), |event| {
+                if let Event::Depth(_, fingerprint) = event {
+                    proofs.push(fingerprint);
+                }
+                Ok(())
+            })
+            .unwrap();
+    });
+    let expected: [u8; 32] = Sha256::digest(serde_json::to_vec(&snapshot).unwrap()).into();
+    assert_eq!(proofs, [Some(expected), None]);
 }

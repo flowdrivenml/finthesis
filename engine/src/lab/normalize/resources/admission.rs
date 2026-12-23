@@ -1,4 +1,5 @@
-//! Nonexecuting inspection of the *current* production admission formula.
+//! Nonexecuting inspection of mandatory production admission. Optional source
+//! preparation uses only session surplus and never raises the admission minimum.
 //! Includes compact inventories, active workspaces and bounded spill-failure retention.
 use super::{estimate, estimate_breakdown};
 use crate::{

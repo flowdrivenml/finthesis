@@ -127,7 +127,7 @@ pub(super) fn fingerprint(record: &serde_json::Value) -> Result<[u8; 32]> {
     Ok(writer.0.finalize().into())
 }
 impl DepthSink for Depth {
-    fn observe_source_record(&mut self, record: &serde_json::Value) -> Result<()> {
+    fn observe_sequenced_snapshot(&mut self, record: &serde_json::Value) -> Result<()> {
         self.pending_fingerprint = Some(fingerprint(record)?);
         Ok(())
     }
@@ -483,7 +483,7 @@ pub(crate) fn execute(
         return Ok(executions);
     }
 
-    let capacity = super::streams::preparation_capacity(unit, config);
+    let capacity = unit.preparations;
     reporter.resource_snapshot(&format!("job={}:stream={}:preparation",unit.job.job_id.0,unit.key),serde_json::json!({"admitted_source_preparations":capacity,"reason":if capacity>0 {"independent sources; bounded queues and source footprints admitted; spare compute permits only"}else{"serial fallback: shared physical/family source, worker count, memory or handle admission"}}));
     let mut preparation = super::preparation::Preparations::new(capacity);
     for (index, task) in &unit.tasks {
@@ -949,6 +949,7 @@ pub(crate) fn execute(
             job: unit.job,
             tasks,
             key: key.clone(),
+            preparations: 0,
         };
         let indices = concrete
             .tasks

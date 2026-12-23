@@ -66,6 +66,8 @@ pub(crate) struct StreamUnit<'a> {
     pub job: &'a ProcessingJob,
     pub tasks: Vec<(usize, &'a WorkTask)>,
     pub key: String,
+    /// Frozen with the resource estimate before scheduling.
+    pub preparations: usize,
 }
 fn invalid(message: impl Into<String>) -> FinThesisError {
     FinThesisError::InvalidConfiguration(message.into())
@@ -125,7 +127,12 @@ pub(crate) fn plan(job: &ProcessingJob) -> Result<Vec<StreamUnit<'_>>> {
     let mut units = Vec::with_capacity(groups.len());
     for (key, mut tasks) in groups {
         tasks.sort_by_key(|(index, task)| (priority(*index, task), *index));
-        units.push(StreamUnit { job, tasks, key });
+        units.push(StreamUnit {
+            job,
+            tasks,
+            key,
+            preparations: 0,
+        });
     }
     Ok(units)
 }
@@ -138,39 +145,71 @@ pub(crate) fn needs_reconciliation(unit: &StreamUnit<'_>, config: &ProcessingCon
         || config.reconciliation.depth.overlap_policy != DepthOverlap::Strict
         || config.timestamp_regression.depth.policy != DepthTimestamp::Strict
 }
-/// Decoder pipelines are admitted separately; no book/report crosses threads.
-pub(crate) fn preparation_capacity(unit: &StreamUnit<'_>, config: &ProcessingConfig) -> usize {
-    if unit.tasks.iter().any(|(_, t)| is_family(t))
-        || unit
-            .tasks
-            .iter()
-            .map(|(_, t)| &t.input_path)
-            .collect::<std::collections::BTreeSet<_>>()
-            .len()
-            != unit.tasks.len()
-    {
-        0
-    } else {
-        let desired = config
+/// Optional decoder pipelines can only spend the surplus after concurrent
+/// stream reservations. The scheduler still acquires the full selected footprint.
+pub(super) fn plan_preparations(
+    scheduled: &mut [(usize, StreamUnit<'_>, ResourceRequirements)],
+    config: &ProcessingConfig,
+    retained: u64,
+    headroom: u64,
+) {
+    let slots = scheduled.len().min(config.resources.workers) as u64;
+    if slots == 0 || config.resources.workers <= 1 {
+        return;
+    }
+    // Bound the mandatory sum for any `slots` streams without sorting the queue.
+    // When all streams fit the worker pool this is the exact sum.
+    let spare = |limit: u64, field: fn(&ResourceRequirements) -> u64| {
+        let mut largest = 0;
+        let mut total = 0u64;
+        for (_, _, required) in scheduled.iter() {
+            let value = field(required);
+            largest = largest.max(value);
+            total = total.saturating_add(value);
+        }
+        limit.saturating_sub(total.min(largest.saturating_mul(slots))) / slots
+    };
+    let memory = spare(
+        config
             .resources
-            .workers
-            .saturating_sub(1)
-            .min(2)
-            .min(unit.tasks.len());
-        (1..=desired)
-            .rev()
-            .find(|capacity| {
-                estimate_with_preparations(unit, config, *capacity as u64).is_ok_and(|r| {
-                    r.memory_bytes <= config.resources.memory_budget_bytes
-                        && r.open_files
-                            <= config
-                                .resources
-                                .normalization_limits
-                                .open_files
-                                .saturating_sub(8)
-                })
-            })
-            .unwrap_or(0)
+            .memory_budget_bytes
+            .saturating_sub(retained),
+        |r| r.memory_bytes,
+    );
+    let files = spare(
+        config
+            .resources
+            .normalization_limits
+            .open_files
+            .saturating_sub(headroom),
+        |r| r.open_files,
+    );
+    for (_, unit, required) in scheduled {
+        if !needs_reconciliation(unit, config)
+            || unit.tasks.iter().any(|(_, t)| is_family(t))
+            || unit
+                .tasks
+                .iter()
+                .map(|(_, t)| &t.input_path)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                != unit.tasks.len()
+        {
+            continue;
+        }
+        let desired = (config.resources.workers - 1).min(2).min(unit.tasks.len());
+        for capacity in (1..=desired).rev() {
+            let Ok(candidate) = estimate_with_preparations(unit, config, capacity as u64) else {
+                continue;
+            };
+            if candidate.memory_bytes <= required.memory_bytes.saturating_add(memory)
+                && candidate.open_files <= required.open_files.saturating_add(files)
+            {
+                unit.preparations = capacity;
+                *required = candidate;
+                break;
+            }
+        }
     }
 }
 
@@ -178,7 +217,7 @@ pub(crate) fn estimate(
     unit: &StreamUnit<'_>,
     config: &ProcessingConfig,
 ) -> Result<ResourceRequirements> {
-    estimate_with_preparations(unit, config, preparation_capacity(unit, config) as u64)
+    estimate_with_preparations(unit, config, unit.preparations as u64)
 }
 fn estimate_with_preparations(
     unit: &StreamUnit<'_>,

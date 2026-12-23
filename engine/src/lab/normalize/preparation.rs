@@ -57,7 +57,7 @@ impl TradeSink for Sink {
     }
 }
 impl DepthSink for Sink {
-    fn observe_source_record(&mut self, record: &serde_json::Value) -> Result<()> {
+    fn observe_sequenced_snapshot(&mut self, record: &serde_json::Value) -> Result<()> {
         self.fingerprint = Some(super::reconciled::fingerprint(record)?);
         Ok(())
     }

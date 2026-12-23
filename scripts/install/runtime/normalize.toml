@@ -1,10 +1,18 @@
 schema_version = 1
 
+scratch_format = "typed_events"
+scratch_codec = "zlib"
+merge_fan_in = 8
+
 [resources]
 workers = 2
 memory_budget_bytes = 8589934592
 scratch_path = "data/.work/normalize"
 scratch_budget_bytes = 17179869184
+
+[resources.normalization_limits]
+reconciliation_bytes = 67108864
+open_files = 64
 
 [resources.parquet]
 row_group_target_bytes = 67108864

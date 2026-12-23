@@ -178,6 +178,7 @@ fn one_mixed_decode_and_bounded_queues_replace_per_symbol_archive_reads() {
         job: &job,
         tasks: job.tasks.iter().enumerate().collect(),
         key: "synthetic".into(),
+        preparations: 0,
     };
     let limited = route(&group, &Quota::new(1), &support::runtime_in(temp.path()));
     assert!(matches!(

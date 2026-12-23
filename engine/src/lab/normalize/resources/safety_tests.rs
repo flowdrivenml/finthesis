@@ -257,11 +257,13 @@ fn sequential_sources_share_writer_memory_in_stream_estimate() {
         job: &job,
         tasks: vec![(0, &job.tasks[0])],
         key: "synthetic".into(),
+        preparations: 0,
     };
     let second = crate::historical::normalize::streams::StreamUnit {
         job: &job,
         tasks: vec![(0, &job.tasks[0]), (1, &job.tasks[0])],
         key: "synthetic".into(),
+        preparations: 0,
     };
     let a = crate::historical::normalize::streams::estimate(&first, &config).unwrap();
     let b = crate::historical::normalize::streams::estimate(&second, &config).unwrap();
@@ -279,34 +281,56 @@ fn sequential_sources_share_writer_memory_in_stream_estimate() {
     next.task_id.0 = 2;
     next.input_path = other.path().into();
     parallel_job.tasks.push(next);
-    let unit = crate::historical::normalize::streams::StreamUnit {
+    use crate::historical::normalize::streams::{StreamUnit, estimate, plan_preparations};
+    let unit = || StreamUnit {
         job: &parallel_job,
         tasks: parallel_job.tasks.iter().enumerate().collect(),
         key: "parallel-admission".into(),
+        preparations: 0,
     };
     let mut parallel_config = config.clone();
     parallel_config.resources.workers = 1;
-    let serial = crate::historical::normalize::streams::estimate(&unit, &parallel_config).unwrap();
+    let serial = estimate(&unit(), &parallel_config).unwrap();
+    let plan = |config: &crate::historical::normalize::ProcessingConfig, count, retained| {
+        let mut scheduled = (0..count).map(|i| (i, unit(), serial)).collect::<Vec<_>>();
+        plan_preparations(&mut scheduled, config, retained, 8);
+        for (_, unit, required) in &scheduled {
+            assert_eq!(*required, estimate(unit, config).unwrap());
+        }
+        scheduled
+    };
+    assert_eq!(plan(&parallel_config, 1, 0)[0].1.preparations, 0);
     parallel_config.resources.workers = 3;
     parallel_config.resources.memory_budget_bytes = serial.memory_bytes + 1;
-    assert_eq!(
-        crate::historical::normalize::streams::preparation_capacity(&unit, &parallel_config),
-        0
-    );
-    assert_eq!(
-        crate::historical::normalize::streams::estimate(&unit, &parallel_config).unwrap(),
-        serial
-    );
+    let tight = plan(&parallel_config, 1, 0);
+    assert_eq!(tight[0].1.preparations, 0);
+    assert_eq!(tight[0].2, serial);
     parallel_config.resources.memory_budget_bytes = serial.memory_bytes + (4 << 30);
     parallel_config.resources.normalization_limits.open_files = 64;
-    assert_eq!(
-        crate::historical::normalize::streams::preparation_capacity(&unit, &parallel_config),
-        2
-    );
-    let parallel =
-        crate::historical::normalize::streams::estimate(&unit, &parallel_config).unwrap();
+    let roomy = plan(&parallel_config, 1, 0);
+    assert_eq!(roomy[0].1.preparations, 2);
+    let parallel = roomy[0].2;
     assert!(parallel.memory_bytes > serial.memory_bytes);
     assert_eq!(parallel.open_files, serial.open_files + 4);
+
+    // Two streams fit exactly with one decoder each, not two. Neither may
+    // reserve the other's mandatory footprint, session memory or file handles.
+    let extra = (parallel.memory_bytes - serial.memory_bytes) / 2;
+    let retained = 4096;
+    parallel_config.resources.memory_budget_bytes = retained + 2 * (serial.memory_bytes + extra);
+    for (_, unit, required) in plan(&parallel_config, 2, retained) {
+        assert_eq!(unit.preparations, 1);
+        assert_eq!(required.memory_bytes, serial.memory_bytes + extra);
+    }
+    for (_, unit, required) in plan(&parallel_config, 2, retained + 1) {
+        assert_eq!(unit.preparations, 0);
+        assert_eq!(required, serial);
+    }
+    parallel_config.resources.normalization_limits.open_files = 8 + 2 * serial.open_files;
+    for (_, unit, required) in plan(&parallel_config, 2, retained) {
+        assert_eq!(unit.preparations, 0);
+        assert_eq!(required, serial);
+    }
 }
 
 #[test]

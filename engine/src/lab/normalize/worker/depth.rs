@@ -369,6 +369,13 @@ fn process_depth_task_with_metrics_impl<S: DepthSink>(
                         // -----------------------------------------------------
                         // Accept complete canonical outcome
                         // -----------------------------------------------------
+                        // Either endpoint may be a snapshot, including a zero-change
+                        // checkpoint. Deltas must still reach write_outcome to clear
+                        // the previous last-proof candidate.
+                        if outcome.operation.is_snapshot() && outcome.source.sequence_end.is_some()
+                        {
+                            sink.observe_sequenced_snapshot(&record)?;
+                        }
 
                         accept_outcome(
                             outcome,
