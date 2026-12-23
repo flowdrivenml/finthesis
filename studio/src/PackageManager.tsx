@@ -7,6 +7,7 @@ import {
   IMPORT_ALIASES,
   formatSize,
   normalizeName,
+  packageStatus,
   parseRequirements,
   requirementName,
 } from "./packages";
@@ -42,13 +43,17 @@ function useDebounced(value: string, delay = 200) {
   return settled;
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 function PackageSearch({
   installed,
+  managed,
   python,
   offline,
   add,
 }: {
   installed: Map<string, string>;
+  managed: ReadonlySet<string>;
   python: string;
   offline: boolean;
   add: (items: Pending[]) => void;
@@ -138,6 +143,8 @@ function PackageSearch({
     clear();
   };
   const current = picked ? installed.get(normalizeName(picked)) : undefined;
+  const isManaged = !!picked && managed.has(normalizeName(picked));
+  const status = (name: string) => packageStatus(name, installed, managed);
   const selectable = info.data?.versions?.filter((v) => v.selectable) ?? [];
   return (
     <form
@@ -200,10 +207,8 @@ function PackageSearch({
                 >
                   <strong>{option.name}</strong>
                   <span className="muted">{option.note}</span>
-                  {installed.has(normalizeName(option.name)) && (
-                    <span className="env-ready">
-                      Installed · {installed.get(normalizeName(option.name))}
-                    </span>
+                  {status(option.name) && (
+                    <span className="env-ready">{status(option.name)}</span>
                   )}
                 </li>
               ))}
@@ -254,6 +259,13 @@ function PackageSearch({
       )}
       {picked && (
         <div className="env-package-info">
+          {isManaged && (
+            <span role="note">
+              {status(picked)}. FinThesis keeps this version so notebooks and
+              the application stay compatible. Adding it changes nothing, and
+              another version is refused at review.
+            </span>
+          )}
           {info.isPending && <span role="status">Reading {picked}…</span>}
           {info.data && !info.data.available && (
             <span role="alert">
@@ -300,6 +312,7 @@ export function PackageManager({
   environment,
   python,
   installed,
+  managed = NONE,
   requested,
   pending,
   setPending,
@@ -309,6 +322,7 @@ export function PackageManager({
   environment: string;
   python: string;
   installed: Map<string, string>;
+  managed?: ReadonlySet<string>;
   requested: string[];
   pending: Pending[];
   setPending: (next: (current: Pending[]) => Pending[]) => void;
@@ -371,6 +385,7 @@ export function PackageManager({
     <section className="env-install stack" aria-label="Package changes">
       <PackageSearch
         installed={installed}
+        managed={managed}
         python={python}
         offline={offline}
         add={(items) => {

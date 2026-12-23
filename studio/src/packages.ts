@@ -34,6 +34,19 @@ export function savedRequirement(
     : null;
 }
 
+/** What is already true of a package, or null when it is new. */
+export function packageStatus(
+  name: string,
+  installed: ReadonlyMap<string, string>,
+  managed: ReadonlySet<string>,
+): string | null {
+  const key = normalizeName(name);
+  const version = installed.get(key);
+  if (managed.has(key))
+    return `Managed by FinThesis${version ? ` · ${version}` : ""}`;
+  return version ? `Already installed · ${version}` : null;
+}
+
 /** Import names that differ from their distribution names. Suggestions only. */
 export const IMPORT_ALIASES: Record<string, string> = {
   sklearn: "scikit-learn",

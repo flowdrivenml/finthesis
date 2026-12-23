@@ -5,6 +5,7 @@ import {
   parseRequirements,
   requirementName,
   savedRequirement,
+  packageStatus,
 } from "../src/packages.ts";
 
 test("requirement ranges survive splitting", () => {
@@ -49,4 +50,21 @@ test("saved requirements match the exact distribution", () => {
   assert.equal(savedRequirement(requested, "Pandas")?.exact, true);
   assert.equal(savedRequirement(["polars~=1.20"], "polars")?.exact, false);
   assert.equal(savedRequirement(requested, "request"), null);
+});
+
+test("suggestions say what is already installed or managed", () => {
+  const installed = new Map([
+    ["ruff", "0.17.3"],
+    ["requests", "2.31.0"],
+  ]);
+  const managed = new Set(["ruff"]);
+  assert.equal(
+    packageStatus("Ruff", installed, managed),
+    "Managed by FinThesis · 0.17.3",
+  );
+  assert.equal(
+    packageStatus("requests", installed, managed),
+    "Already installed · 2.31.0",
+  );
+  assert.equal(packageStatus("requests-toolbelt", installed, managed), null);
 });

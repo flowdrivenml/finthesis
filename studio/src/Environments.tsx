@@ -459,6 +459,13 @@ function Detail({
               data.packages.map((p) => [normalizeName(p.name), p.version]),
             )
           }
+          managed={
+            new Set(
+              data.packages
+                .filter((p) => p.protected)
+                .map((p) => normalizeName(p.name)),
+            )
+          }
           requested={data.lock?.requested ?? []}
           pending={pending}
           setPending={setPending}
