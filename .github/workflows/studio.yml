@@ -1,11 +1,23 @@
 name: Studio
 
 on:
-  push:
-    branches: [main]
-    paths: ['forge/**', 'engine/**', 'Cargo.*', 'docs/content/examples/notebooks/workflows/**', 'studio/**', 'scripts/studio/**', 'scripts/install/**', 'install.sh', '.github/workflows/studio.yml']
+  workflow_dispatch:
+
+  schedule:
+    - cron: '30 4 * * *'
+
   pull_request:
-    paths: ['forge/**', 'engine/**', 'Cargo.*', 'docs/content/examples/notebooks/workflows/**', 'studio/**', 'scripts/studio/**', 'scripts/install/**', 'install.sh', '.github/workflows/studio.yml']
+    branches: [main]
+    paths:
+      - 'forge/**'
+      - 'engine/**'
+      - 'Cargo.*'
+      - 'docs/content/examples/notebooks/workflows/**'
+      - 'studio/**'
+      - 'scripts/studio/**'
+      - 'scripts/install/**'
+      - 'install.sh'
+      - '.github/workflows/studio.yml'
 
 permissions:
   contents: read
@@ -14,13 +26,16 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.0'
@@ -28,18 +43,21 @@ jobs:
           cache-dependency-path: |
             studio/package-lock.json
             studio/lab-theme/package-lock.json
+
       - name: Install locked Studio dependencies
         run: |
           python -m pip install uv==0.13.7
           uv sync --project forge --locked --group dev --group studio --python 3.13
           npm ci --prefix studio
           npm ci --prefix studio/lab-theme
+
       - name: Check client contract, build Studio and install the kernel and theme
         run: |
           forge/.venv/bin/python scripts/studio/contracts.py --check
           npm run verify --prefix studio
           npm run build --prefix studio/lab-theme
           forge/.venv/bin/python -I -m forge.studio.lab_install
+
       - name: Check headless builds and exercise native Engine monitors
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
@@ -51,6 +69,7 @@ jobs:
             --test historical_normalize --test historical_merge --test historical_convert -- \
             normalization_monitor dashboard_pty cli_preserves_publication_evidence
           cargo build --locked -p finthesis-engine --features historical,monitor-tui --bins
+
       - name: Check publication registration and interruption recovery
         env:
           FINTHESIS_FORGE_INTEGRATION: '1'
@@ -62,6 +81,7 @@ jobs:
             forge/tests/integration/historical/test_conversion_publication_source.py \
             forge/tests/unit/historical/{merge,conversion,normalization} \
             forge/tests/unit/historical/engine/test_fingerprints.py
+
       - name: Verify the local API and notebook services
         run: |
           forge/.venv/bin/ruff check forge/studio forge/workflows forge/application
@@ -73,6 +93,7 @@ jobs:
             forge/tests/integration/cli/test_processing_monitors.py \
             forge/tests/unit/historical/engine/test_monitor.py \
             forge/tests/integration/cli/test_notebook_editors.py
+
       - name: Reopen reviewed data in both editors
         working-directory: studio
         run: |
