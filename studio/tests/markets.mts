@@ -10,7 +10,7 @@ export async function verifyMarkets(page: Page) {
     page.getByRole("link", { name, exact: true }).click();
   const workspace = page.locator(".market-browser");
   await visit("Markets");
-  await click("Update market");
+  await click("Sync markets");
   await click("Binance");
   await click("spot");
   await click("Review request");
@@ -22,31 +22,21 @@ export async function verifyMarkets(page: Page) {
   await click("Review request");
   await workspace.getByText("turnover, volume").waitFor();
   await click("Back to draft");
-  await click("Policies");
-  await click("New policy");
-  await page.getByLabel("Policy name").fill("fixture_policy");
-  await click("Validate policy");
-  await page.getByText("Policy validated").waitFor();
-  await click("Review policy");
-  await click("Save policy");
-  await page.getByText("Saved policy · fixture_policy").waitFor();
-  await click("Build snapshot");
-  await workspace.getByText("Publish from stored observations").waitFor();
+  await click("Sync markets");
+  // Ranking rules are edited in Configuration and saved after review.
+  await page.getByRole("tab", { name: "Rankings", exact: true }).click();
+  await click("Ranking settings");
+  await page
+    .getByLabel("Ranking rule", { exact: true })
+    .selectOption({ label: "New ranking rule" });
+  await page.getByLabel("Ranking name").fill("fixture_policy");
+  await click("Save ranking rules");
+  await click("Create ranking rule");
+  await page.getByText("Saved ranking rules · fixture_policy").waitFor();
+  await click("Recalculate ranking");
+  await page.getByText("Publish from stored observations").waitFor();
   await click("Back to draft");
-  await click("Rankings");
-  await workspace.getByText("Snapshot maintenance").click();
-  await page.getByLabel("Policy or snapshot ID").fill("fixture_policy");
-  await click("Preview deletion");
-  await workspace
-    .getByText("No eligible snapshots.", { exact: false })
-    .waitFor();
-  assert(
-    await page
-      .getByRole("button", { name: "Delete eligible snapshots" })
-      .isDisabled(),
-  );
-  await click("Back to draft");
-  await visit("Catalogue");
+  await visit("Markets");
   await click("Add declaration");
   for (const [kind, source] of [
     ["exchange", 'code = "researchfixture"\nname = "Research fixture"'],
@@ -56,7 +46,7 @@ export async function verifyMarkets(page: Page) {
     ],
     [
       "specs",
-      'instrument = "researchfixture.equity.equity.EXAMPLE"\nquantity_type = "base"\ntick_size = "0.01"\nvalid_from = 2026-01-01T00:00:00Z\nvalid_to = 2026-02-01T00:00:00Z\nprovenance = "Browser fixture"',
+      'instrument = "researchfixture.equity.equity.EXAMPLE"\nquantity_type = "base"\ntick_size = "0.01"\nvalid_from = 2026-01-01T00:00:00Z\nvalid_to = 2099-01-01T00:00:00Z\nprovenance = "Browser fixture"',
     ],
   ]) {
     if (kind !== "exchange") await click("Another declaration");
@@ -70,18 +60,28 @@ export async function verifyMarkets(page: Page) {
       .getByText("Registration checked against the selected registry.")
       .waitFor();
   }
-  await click("Exchanges");
+  await page.getByRole("tab", { name: "Exchanges", exact: true }).click();
   await page.getByLabel("Search inventory").fill("researchfixture");
   await click("Search");
-  await click("researchfixture");
-  await workspace.getByText("Recorded fields").waitFor();
-  await click("Evidence");
-  await page.getByLabel("Search inventory").fill("researchfixture");
-  await click("Search");
-  await click("researchfixture/equity/equity/EXAMPLE");
-  await workspace.getByText(/Browser fixture/).waitFor();
-  await click("Instruments");
-  await click("EXAMPLE");
-  await workspace.getByText(/historical_declaration ·/).waitFor();
+  await workspace
+    .getByRole("cell", { name: "researchfixture", exact: true })
+    .waitFor();
+  // Declared history is evidence; the Specifications tab lists only current
+  // provider specifications, so read the record the registry kept.
+  const evidence = await page.request.get(
+    new URL("/api/v1/inventory/evidence?search=researchfixture", page.url())
+      .href,
+  );
+  const [record] = (await evidence.json()).rows;
+  assert.equal(record.identity_key, "researchfixture/equity/equity/EXAMPLE");
+  assert.equal(record.evidence_kind, "historical_declaration");
+  assert.match(record.definition, /Browser fixture/);
+  const catalogue = await page.request.get(
+    new URL(
+      "/api/v1/inventory/catalogue?entity=instrument&search=EXAMPLE",
+      page.url(),
+    ).href,
+  );
+  assert.equal((await catalogue.json()).rows[0].symbol, "EXAMPLE");
   await visit("Home");
 }

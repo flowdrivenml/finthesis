@@ -19,19 +19,15 @@ const button = (page: Page, name: string) =>
 async function select(page: Page) {
   assert.equal(await button(page, "Try synthetic data").count(), 0);
   await page.getByRole("link", { name: "Datasets", exact: true }).click();
-  await page
-    .locator(".inventory button")
-    .filter({ hasText: "Publication 1" })
-    .click();
+  const row = page.locator(".ds-table tbody tr").first();
+  await row.click();
   await page.locator("#stream").waitFor();
-  await button(page, "Filters").click();
-  await page.getByLabel("Event kind").selectOption("trades");
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.locator('select[name="kind"]').selectOption("trades");
   await button(page, "Apply filters").click();
-  await page
-    .locator(".inventory button")
-    .filter({ hasText: "Publication 1" })
-    .click();
+  await row.click();
   await page.locator("#stream").selectOption({ index: 1 });
+  await page.getByRole("button", { name: /time range/i }).click();
   await page.getByLabel("Start · inclusive").fill(start);
   await page.getByLabel("End · exclusive").fill(end);
   await button(page, "Apply to selection").click();
@@ -219,12 +215,17 @@ test(
       await page.reload();
       await page.getByRole("region", { name: "Preview rows" }).waitFor();
       assert.equal(page.url(), source);
-      assert.equal(await page.getByLabel("Event kind").inputValue(), "trades");
+      assert.equal(
+        await page.locator('select[name="kind"]').inputValue(),
+        "trades",
+      );
+      await page.getByRole("button", { name: /time range/i }).click();
       assert.equal(
         await page.getByLabel("Start · inclusive").inputValue(),
         start,
       );
       assert.equal(await page.getByLabel("End · exclusive").inputValue(), end);
+      await button(page, "Close").click();
       assert.equal(
         await page
           .getByRole("region", { name: "Preview rows" })
