@@ -33,14 +33,15 @@ def load(project: projects.Project) -> dict[str, Topic]:
 
 def _save(project: projects.Project, notebook: str, topic: Topic | None) -> None:
     with acquire_file_lock(project.directory / ".covers.lock"):
-        chosen = load(project)
-        if chosen.get(notebook) == topic:
-            return
+        saved = load(project)
+        present = set(editors.notebooks(project))
+        chosen: dict[str, Topic] = {n: t for n, t in saved.items() if n in present}
         if topic:
             chosen[notebook] = topic
         else:
-            del chosen[notebook]
-        write(project.directory / FILE, Covers(notebooks=chosen))
+            chosen.pop(notebook, None)
+        if chosen != saved:
+            write(project.directory / FILE, Covers(notebooks=chosen))
 
 
 def assign(project: projects.Project, notebook: str, topic: Topic | None) -> None:

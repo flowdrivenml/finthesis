@@ -50,6 +50,12 @@ def test_covers_follow_a_notebook(workspace: Path) -> None:
     assert covers.load(a) == {}
     with pytest.raises(FinThesisError):
         covers.assign(a, "missing.ipynb", "gaps")
+    # A file removed outside Studio loses its choice at the next save.
+    editors.notebook(paths, a.id, "stale", "jupyter")
+    covers.assign(a, "stale.ipynb", "basis")
+    (a.directory / "notebooks/stale.ipynb").unlink()
+    covers.assign(a, "book.ipynb", "gaps")
+    assert covers.load(a) == {"book.ipynb": "gaps"}
     (a.directory / covers.FILE).write_text("not json")
     assert covers.load(a) == {}
 
