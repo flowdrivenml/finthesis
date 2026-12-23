@@ -9,6 +9,7 @@ import {
   explainFailure,
   normalizeName,
   packageStatus,
+  recentNames,
   parseRequirements,
   requirementName,
 } from "./packages";
@@ -59,6 +60,7 @@ function useDebounced(value: string, delay = 200) {
 }
 
 const NONE: ReadonlySet<string> = new Set();
+const RECENT_KEY = "finthesis:recent-packages";
 
 function PackageSearch({
   installed,
@@ -80,6 +82,14 @@ function PackageSearch({
   const [choice, setChoice] = useState("compatible");
   const [prereleases, setPrereleases] = useState(false);
   const list = useId();
+  const [recent, setRecent] = useState(() =>
+    recentNames(localStorage.getItem(RECENT_KEY)),
+  );
+  const remember = (names: string[]) => {
+    const next = recentNames(localStorage.getItem(RECENT_KEY), names);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    setRecent(next);
+  };
   const bare = /^[A-Za-z0-9._-]+$/.test(text.trim()) ? text.trim() : "";
   const query = useDebounced(bare);
   // Keyed by query, so a slow earlier response cannot replace current results.
@@ -148,13 +158,15 @@ function PackageSearch({
           requirement: version ? `${picked}==${version}` : picked,
         },
       ]);
-    } else
-      add(
-        parseRequirements(text).map((requirement) => ({
-          name: requirementName(requirement),
-          requirement,
-        })),
-      );
+      remember([name]);
+    } else {
+      const items = parseRequirements(text).map((requirement) => ({
+        name: requirementName(requirement),
+        requirement,
+      }));
+      add(items);
+      remember(items.map((item) => item.name));
+    }
     clear();
   };
   const current = picked ? installed.get(normalizeName(picked)) : undefined;
@@ -263,6 +275,25 @@ function PackageSearch({
           Add
         </button>
       </div>
+      {!text && recent.length > 0 && (
+        <div className="row" aria-label="Recent packages">
+          <span className="muted">Recent</span>
+          {recent.map((name) => (
+            <button type="button" key={name} onClick={() => select(name)}>
+              {name}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              localStorage.removeItem(RECENT_KEY);
+              setRecent([]);
+            }}
+          >
+            Clear recent
+          </button>
+        </div>
+      )}
       {search.data?.state !== "ready" && open && !offline && (
         <button
           type="button"

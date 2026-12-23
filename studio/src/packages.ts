@@ -96,6 +96,28 @@ export function explainFailure(message: string): {
   };
 }
 
+export const RECENT_LIMIT = 8;
+
+/** Most recent first, without repeats. Holds distribution names and nothing else. */
+export function recentNames(
+  stored: string | null,
+  add: string[] = [],
+): string[] {
+  let previous: unknown;
+  try {
+    previous = JSON.parse(stored ?? "[]");
+  } catch {
+    previous = [];
+  }
+  const all = [...add, ...(Array.isArray(previous) ? previous : [])]
+    .filter(
+      (name) =>
+        typeof name === "string" && /^[A-Za-z0-9._-]{1,128}$/.test(name),
+    )
+    .map(normalizeName);
+  return [...new Set(all)].slice(0, RECENT_LIMIT);
+}
+
 /** Import names that differ from their distribution names. Suggestions only. */
 export const IMPORT_ALIASES: Record<string, string> = {
   sklearn: "scikit-learn",

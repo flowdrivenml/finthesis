@@ -7,6 +7,7 @@ import {
   savedRequirement,
   packageStatus,
   explainFailure,
+  recentNames,
 } from "../src/packages.ts";
 
 test("requirement ranges survive splitting", () => {
@@ -86,4 +87,13 @@ test("resolver output is summarised and kept as details", () => {
   }
   const own = "Package preview expired. Review the changes again.";
   assert.deepEqual(explainFailure(own), { summary: own, detail: null });
+});
+
+test("recent selections are bounded names only", () => {
+  assert.deepEqual(recentNames(null, ["NumPy", "numpy"]), ["numpy"]);
+  assert.deepEqual(recentNames('["b","a"]', ["a"]), ["a", "b"]);
+  assert.deepEqual(recentNames("not json", ["x"]), ["x"]);
+  assert.deepEqual(recentNames('[1,"https://user:secret@host",{}]'), []);
+  const many = Array.from({ length: 20 }, (_, i) => "p" + i);
+  assert.equal(recentNames(null, many).length, 8);
 });
