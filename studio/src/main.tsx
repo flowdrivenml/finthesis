@@ -14,118 +14,36 @@ import {
 } from "@tanstack/react-query";
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
 import {
-  BookMarked,
-  BookOpen,
   CircleHelp,
-  Compass,
   Database,
-  FlaskConical,
   FolderOpen,
-  Globe2,
-  HardDrive,
-  History,
-  House,
-  Boxes,
-  LayoutTemplate,
   Moon,
   PanelLeft,
   Search,
-  Settings2,
-  SlidersHorizontal,
-  Stethoscope,
   Sun,
   Workflow,
 } from "lucide-react";
 import mark from "../../docs/content/assets/branding/mark.svg";
-import { api, post, type Context, type Project, type Workspace } from "./api";
-import { editorTab } from "./notebooks";
+import { api, type Context, type Project, type Workspace } from "./api";
+import { openService } from "./services";
+import { groups, resolvePage, tools } from "./tools";
 import "./theme.css";
 import Overview from "./Overview";
 import ActivityPanel from "./ActivityPanel";
 import "./Research.css";
 
-const groups = {
-  Research: {
-    Home: House,
-    Notebooks: BookOpen,
-    Templates: LayoutTemplate,
-    Projects: FolderOpen,
-    Environments: Boxes,
-    Discover: Compass,
-  },
-  Data: {
-    Datasets: Database,
-    Markets: Globe2,
-    Schemas: BookMarked,
-    Workflows: Workflow,
-  },
-  Experiments: {
-    MLflow: FlaskConical,
-    Optuna: SlidersHorizontal,
-  },
-  System: {
-    Storage: HardDrive,
-    Configuration: Settings2,
-    Diagnostics: Stethoscope,
-    "Run history": History,
-  },
-};
-const navigation = Object.entries(groups).map(([group, items]) => ({
+const navigation = Object.entries(groups).map(([key, group]) => ({
   group,
-  items: Object.entries(items).map(([label, Icon]) => ({
-    label,
-    Icon,
-    path: label === "Run history" ? "/runs" : "/" + label.toLowerCase(),
-  })),
+  items: tools
+    .filter((item) => item.group === key)
+    .map(({ id, name, icon, path, kind }) => ({
+      id,
+      label: name,
+      Icon: icon,
+      path,
+      kind,
+    })),
 }));
-const links = navigation.flatMap((g) => g.items);
-const routes: Record<string, string> = {
-  datasets: "Datasets",
-  markets: "Inventory",
-  catalogue: "Inventory",
-  schemas: "CanonicalSchemas",
-  projects: "Projects",
-  templates: "Templates",
-  environments: "Environments",
-  discover: "Discover",
-  notebooks: "Notebooks",
-  runs: "Operations",
-  workflows: "Operations",
-  studies: "History",
-  results: "History",
-  tracking: "Tracking",
-  mlflow: "Tracking",
-  optuna: "Tracking",
-  storage: "System",
-  configuration: "System",
-  diagnostics: "System",
-};
-const routeTitles: Record<string, string> = {
-  home: "Home",
-  datasets: "Datasets",
-  markets: "Markets",
-  schemas: "Canonical schemas",
-  projects: "Projects",
-  notebooks: "Notebooks",
-  templates: "Templates",
-  environments: "Environments",
-  discover: "Discover",
-  workflows: "Workflows",
-  runs: "Run history",
-  studies: "Studies",
-  results: "Results",
-  tracking: "Tracking",
-  mlflow: "MLflow",
-  optuna: "Optuna",
-  storage: "Storage",
-  configuration: "Configuration",
-  diagnostics: "Diagnostics",
-};
-const routeParents: Record<string, string> = {
-  studies: "projects",
-  results: "projects",
-  tracking: "mlflow",
-};
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
   "./{CanonicalSchemas,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover}.tsx",
 );
@@ -153,19 +71,14 @@ function Studio({ context }: { context: Context }) {
   const [compact, collapse] = useState(() => localStorage.compact === "true");
   const [drawer, openDrawer] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
-  const route = location.pathname.split("/")[1];
-  const rawPage = !route || route === "overview" ? "home" : route;
-  // Preserve compatibility with legacy /catalogue URLs and deep links.
-  const page = rawPage === "catalogue" ? "markets" : rawPage;
-  const active = links.find(
-    (item) => item.path === "/" + (routeParents[page] ?? page),
-  );
-  const component = routes[page];
+  const rawPage = location.pathname.split("/")[1];
+  const resolved = resolvePage(location.pathname);
+  const page = resolved?.page ?? rawPage;
   const View =
     page === "home"
       ? Overview
-      : component
-        ? views["./" + component + ".tsx"]
+      : resolved
+        ? views["./" + resolved.view + ".tsx"]
         : undefined;
   useEffect(() => {
     if (rawPage === "catalogue") {
@@ -180,10 +93,8 @@ function Studio({ context }: { context: Context }) {
     setPalette(false);
   }
   useEffect(() => {
-    document.title =
-      (routeTitles[page] ?? active?.label ?? "Workspace") +
-      " · FinThesis Studio";
-  }, [active, page]);
+    document.title = (resolved?.title ?? "Workspace") + " · FinThesis Studio";
+  }, [resolved?.title]);
   useEffect(() => {
     document.documentElement.dataset.theme = light ? "light" : "dark";
     localStorage.theme = document.documentElement.dataset.theme;
@@ -338,86 +249,19 @@ function Studio({ context }: { context: Context }) {
         {navigation.map(({ group, items }) => (
           <section key={group}>
             <div className="eyebrow">{group}</div>
-            {items.map(({ label, path: href, Icon }) => (
+            {items.map(({ id, label, path: href, Icon, kind }) => (
               <a
                 href={href}
                 key={href}
                 aria-label={label}
                 title={label}
-                aria-current={active?.label === label ? "page" : undefined}
+                aria-current={resolved?.active === id ? "page" : undefined}
                 onClick={(e) => {
                   if (!e.metaKey && !e.ctrlKey) {
                     e.preventDefault();
-                    if (href === "/mlflow") {
-                      const tab = editorTab();
-                      void post<{ state: string; url: string | null }>(
-                        "/tracking/mlflow/open",
-                        {},
-                      )
-                        .then((res) => {
-                          if (
-                            res.state === "ready" &&
-                            res.url &&
-                            tab &&
-                            !tab.closed
-                          ) {
-                            tab.location.replace(res.url);
-                          } else {
-                            tab?.close();
-                            navigate(href);
-                          }
-                        })
-                        .catch(() => {
-                          tab?.close();
-                          navigate(href);
-                        });
-                      return;
-                    }
-                    if (href === "/optuna") {
-                      const tab = editorTab();
-                      const query = project
-                        ? "?project_id=" + encodeURIComponent(project)
-                        : "";
-                      void api<
-                        Array<{
-                          study_id: string;
-                          project_id: string;
-                          has_storage: boolean;
-                        }>
-                      >("/tracking/studies" + query)
-                        .then((studies) => {
-                          const ready = studies.filter((s) => s.has_storage);
-                          if (ready.length === 1) {
-                            return post<{ state: string; url: string | null }>(
-                              "/tracking/optuna/open",
-                              {
-                                project_id: ready[0].project_id,
-                                study_id: ready[0].study_id,
-                              },
-                            ).then((res) => {
-                              if (
-                                res.state === "ready" &&
-                                res.url &&
-                                tab &&
-                                !tab.closed
-                              ) {
-                                tab.location.replace(res.url);
-                              } else {
-                                tab?.close();
-                                navigate(href);
-                              }
-                            });
-                          }
-                          tab?.close();
-                          navigate(href);
-                        })
-                        .catch(() => {
-                          tab?.close();
-                          navigate(href);
-                        });
-                      return;
-                    }
-                    navigate(href);
+                    if (kind === "service")
+                      openService(id, project, () => navigate(href));
+                    else navigate(href);
                   }
                 }}
               >
