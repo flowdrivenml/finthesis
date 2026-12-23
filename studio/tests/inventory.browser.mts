@@ -223,38 +223,29 @@ async function setup(t: TestContext, path: string) {
         }
         appended ??= 0;
       }
-      const fields: { key: string; value: string }[] = [];
-      const blocks = text.split(/\n(?=\[\[requests\]\])/);
-      let index = 0;
-      for (const block of blocks) {
-        if (!block.includes("[[requests]]")) continue;
-        index += 1;
-        for (const m of block.matchAll(/^([a-z_]+) = "([^"]*)"$/gm)) {
-          fields.push({
-            key:
-              m[1] === "identifier"
-                ? `requests.${index}.scope.identifier`
-                : `requests.${index}.${m[1]}`,
-            value: m[2],
-          });
-        }
-      }
-      if (!fields.length) {
-        fields.push(
-          { key: "requests.1.exchange", value: "bybit" },
-          { key: "requests.1.scope.identifier", value: "BTCUSDT" },
-          { key: "requests.1.market_category", value: "linear" },
-          { key: "requests.1.instrument_type", value: "perpetual" },
-          { key: "requests.1.data_type", value: "trades" },
-          { key: "requests.1.start", value: "2026-09-01T00:00:00Z" },
-          { key: "requests.1.end", value: "2026-09-02T00:00:00Z" },
-        );
-      }
+      // The server's structured view of every request in the draft.
+      const requests = text
+        .split(/\n(?=\[\[requests\]\])/)
+        .filter((block) => block.includes("[[requests]]"))
+        .map((block, index) => {
+          const value = (key: string) =>
+            block.match(new RegExp(`^${key} = "([^"]*)"$`, "m"))?.[1] ?? "";
+          return {
+            index: index + 1,
+            exchange: value("exchange"),
+            market_category: value("market_category"),
+            instrument_type: value("instrument_type"),
+            data_type: value("data_type"),
+            scope_kind: "instrument",
+            identifier: value("identifier"),
+          };
+        });
       await route.fulfill({
         json: {
           text,
-          fields,
-          requests: [],
+          fields: [],
+          requests,
+          omittedFields: 0,
           archives: [],
           files: [],
           conversion: false,
@@ -280,8 +271,22 @@ async function setup(t: TestContext, path: string) {
   return { page, requests };
 }
 
+// One row per instrument: symbol, exchange, market category and type.
+const instruments = (page: Page) =>
+  page
+    .locator(".instruments-table tbody tr")
+    .evaluateAll((rows) =>
+      rows.map((row) =>
+        [...(row as HTMLTableRowElement).cells]
+          .slice(1, 5)
+          .map((cell) => cell.innerText.trim()),
+      ),
+    );
+const BINANCE_SPOT = ["BTCUSDT", "Binance", "Spot", "Spot"];
+const BYBIT_LINEAR = ["BTCUSDT", "Bybit", "Linear", "Perpetual"];
+
 const firstSymbol = (page: Page) =>
-  page.locator("table tbody tr").first().locator("td").nth(1).locator("button");
+  page.locator("table tbody tr").first().locator("td button.sym-btn");
 
 // The destination dialog defaults to "Create new"; confirm it.
 async function confirmDestination(page: Page) {
@@ -291,12 +296,12 @@ async function confirmDestination(page: Page) {
 
 test("catalogue has no Evidence tab and remaining tabs work", async (t) => {
   const { page } = await setup(t, "/catalogue");
-  assert.equal(await page.getByRole("button", { name: "Evidence" }).count(), 0);
+  assert.equal(await page.getByRole("tab", { name: "Evidence" }).count(), 0);
   for (const tab of ["Instruments", "Exchanges", "Specifications"]) {
-    await page.getByRole("button", { name: tab, exact: true }).click();
+    await page.getByRole("tab", { name: tab, exact: true }).click();
     await page.locator("table tbody tr").first().waitFor();
   }
-  await page.getByRole("button", { name: "Instruments", exact: true }).click();
+  await page.getByRole("tab", { name: "Instruments", exact: true }).click();
   await page.locator("table tbody tr").first().waitFor();
 });
 
@@ -366,9 +371,7 @@ test("menu stays within the viewport near the bottom edge", async (t) => {
   await page
     .locator("table tbody tr")
     .last()
-    .locator("td")
-    .nth(1)
-    .locator("button")
+    .locator("td button.sym-btn")
     .click();
   const menu = page.getByRole("menu");
   await menu.waitFor();
@@ -389,22 +392,7 @@ test("acquisition action prepopulates the full instrument identity", async (t) =
     .click();
   await confirmDestination(page);
   await page.getByText("Instruments · 1").waitFor();
-  assert.equal(
-    await page.getByLabel("Request 1 exchange").inputValue(),
-    "binance",
-  );
-  assert.equal(
-    await page.getByLabel("Request 1 scope.identifier").inputValue(),
-    "BTCUSDT",
-  );
-  assert.equal(
-    await page.getByLabel("Request 1 market_category").inputValue(),
-    "linear",
-  );
-  assert.equal(
-    await page.getByLabel("Request 1 instrument_type").inputValue(),
-    "perpetual",
-  );
+  assert.deepEqual(await instruments(page), [BINANCE_SPOT]);
   assert.ok(await page.getByLabel("Trades for BTCUSDT").isChecked());
 });
 
@@ -415,14 +403,7 @@ test("pipeline action prepopulates the same identity without executing", async (
   await confirmDestination(page);
   await page.getByText("Instruments · 1").waitFor();
   assert.match(page.url(), /family=pipeline/);
-  assert.equal(
-    await page.getByLabel("Request 1 exchange").inputValue(),
-    "binance",
-  );
-  assert.equal(
-    await page.getByLabel("Request 1 scope.identifier").inputValue(),
-    "BTCUSDT",
-  );
+  assert.deepEqual(await instruments(page), [BINANCE_SPOT]);
   assert.ok(
     !requests.some((r) => r.includes("/run") || r.includes("/execute")),
     "no operation should be executed",
@@ -448,10 +429,7 @@ test("acquisition then pipeline for the same instrument keep separate drafts", a
   await confirmDestination(page);
   await page.getByText("Instruments · 1").waitFor();
   assert.match(page.url(), /family=pipeline/);
-  assert.equal(
-    await page.getByLabel("Request 1 exchange").inputValue(),
-    "binance",
-  );
+  assert.deepEqual(await instruments(page), [BINANCE_SPOT]);
 });
 
 test("pipeline then acquisition for the same instrument keep separate drafts", async (t) => {
@@ -477,24 +455,20 @@ test("pipeline then acquisition for the same instrument keep separate drafts", a
 
 test("identical symbols on different exchanges stay distinct", async (t) => {
   const { page } = await setup(t, "/catalogue");
-  const rows = page.locator("table tbody tr");
-  await rows.nth(1).locator("td").nth(1).locator("button").click();
+  const other = page
+    .locator("table tbody tr")
+    .nth(5)
+    .locator("td button.sym-btn");
+  await other.click();
   const menu = page.getByRole("menu");
   await menu.waitFor();
-  assert.match(await menu.innerText(), /binance · spot/);
+  assert.match(await menu.innerText(), /Bybit · Linear/);
   await page
     .getByRole("menuitem", { name: "Add to acquisition recipe" })
     .click();
   await confirmDestination(page);
   await page.getByText("Instruments · 1").waitFor();
-  assert.equal(
-    await page.getByLabel("Request 1 market_category").inputValue(),
-    "spot",
-  );
-  assert.equal(
-    await page.getByLabel("Request 1 instrument_type").inputValue(),
-    "spot",
-  );
+  assert.deepEqual(await instruments(page), [BYBIT_LINEAR]);
 });
 
 test("appending to an existing saved recipe keeps both requests", async (t) => {
@@ -509,14 +483,7 @@ test("appending to an existing saved recipe keeps both requests", async (t) => {
     .selectOption("saved_recipe");
   await page.getByRole("button", { name: "Add request" }).click();
   await page.getByText("Instruments · 2").waitFor();
-  assert.equal(
-    await page.getByLabel("Request 1 exchange").inputValue(),
-    "bybit",
-  );
-  assert.equal(
-    await page.getByLabel("Request 2 exchange").inputValue(),
-    "binance",
-  );
+  assert.deepEqual(await instruments(page), [BYBIT_LINEAR, BINANCE_SPOT]);
   assert.ok(!requests.some((r) => /\/save(\?|$)/.test(r)), "no automatic save");
 });
 
@@ -526,17 +493,13 @@ test("appending to an unsaved draft preserves existing edits", async (t) => {
     "/workflows?family=acquisition&recipe=saved_recipe",
   );
   await page.getByText("Instruments · 1").waitFor();
-  const exchangeField = page.getByLabel("Request 1 exchange");
-  await exchangeField.fill("okx");
-  await exchangeField.blur();
-  await page.waitForFunction(
-    () =>
-      (
-        document.querySelector(
-          'input[aria-label="Request 1 exchange"]',
-        ) as HTMLInputElement | null
-      )?.value === "okx",
-  );
+  await page
+    .locator(".instrument-symbol")
+    .getByText("BTCUSDT", { exact: true })
+    .click();
+  await page.getByLabel("Edit instrument BTCUSDT").fill("SOLUSDT");
+  await page.keyboard.press("Enter");
+  await page.getByLabel("Trades for SOLUSDT").waitFor();
   await page.evaluate(() => {
     history.pushState(null, "", "/catalogue");
     dispatchEvent(new PopStateEvent("popstate"));
@@ -550,14 +513,10 @@ test("appending to an unsaved draft preserves existing edits", async (t) => {
   await page.getByLabel("Add to current draft").check();
   await page.getByRole("button", { name: "Add request" }).click();
   await page.getByText("Instruments · 2").waitFor();
-  assert.equal(
-    await page.getByLabel("Request 1 exchange").inputValue(),
-    "okx",
+  assert.deepEqual(
+    await instruments(page),
+    [["SOLUSDT", "Bybit", "Linear", "Perpetual"], BINANCE_SPOT],
     "unsaved edit preserved",
-  );
-  assert.equal(
-    await page.getByLabel("Request 2 exchange").inputValue(),
-    "binance",
   );
 });
 
@@ -632,7 +591,7 @@ test("trades and depth for the same instrument are both kept", async (t) => {
 
 test("non-instrument rows have no action button", async (t) => {
   const { page } = await setup(t, "/catalogue");
-  await page.getByRole("button", { name: "Exchanges", exact: true }).click();
+  await page.getByRole("tab", { name: "Exchanges", exact: true }).click();
   await page.locator("table tbody tr").first().waitFor();
   assert.equal(await page.locator("table tbody tr td button").count(), 0);
 });
@@ -702,7 +661,15 @@ test("Both adds only the missing request", async (t) => {
   await page.getByLabel("Add to current draft").check();
   await page.getByRole("button", { name: "Add 2 requests" }).click();
   await page.getByText("Instruments · 2").waitFor();
-  assert.ok(await page.getByLabel("Depth for BTCUSDT").last().isChecked());
+  // The row count does not change, so wait for the added data type itself.
+  await page.waitForFunction(
+    () =>
+      [
+        ...document.querySelectorAll<HTMLInputElement>(
+          'input[aria-label="Depth for BTCUSDT"]',
+        ),
+      ].at(-1)?.checked,
+  );
 });
 
 test("Both with both requests present adds nothing", async (t) => {

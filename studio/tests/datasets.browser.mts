@@ -90,6 +90,15 @@ async function setup(t: TestContext) {
           more: offset + 20 < all.length,
         },
       });
+    } else if (reqUrl.pathname === "/api/v1/datasets/summary") {
+      await route.fulfill({
+        json: {
+          registered: "5",
+          with_history: "5",
+          exchanges: "2",
+          storage: {},
+        },
+      });
     } else if (reqUrl.pathname.startsWith("/api/v1/datasets/")) {
       const row = rows().find(
         (r) => r.key === decodeURIComponent(reqUrl.pathname.split("/").pop()!),
@@ -100,8 +109,10 @@ async function setup(t: TestContext) {
     }
   });
   await page.goto(url + "/datasets/Merged");
+  // Unthemed rows are short; bound the table so twenty of them overflow.
+  await page.addStyleTag({ content: ".ds-table-wrap { max-height: 120px }" });
   await page.getByRole("heading", { name: "Datasets" }).waitFor();
-  await page.locator(".inventory button").first().waitFor();
+  await page.locator(".ds-table tbody tr").first().waitFor();
   return { page, requests };
 }
 
@@ -153,12 +164,12 @@ test("clearing draft-only edits when applied filters are empty resets the inputs
   await searchInput(page).fill("ZZZ");
   await field(page, "exchange").fill("XNAS");
   await field(page, "start").fill("2026-11-01 00:00:00Z");
-  await page.getByLabel("Event kind").selectOption("trades");
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await page.getByLabel("Data type").selectOption("trades");
+  await page.getByRole("button", { name: "Clear filters" }).click();
   assert.equal(await searchInput(page).inputValue(), "");
   assert.equal(await field(page, "exchange").inputValue(), "");
   assert.equal(await field(page, "start").inputValue(), "");
-  assert.equal(await page.getByLabel("Event kind").inputValue(), "");
+  assert.equal(await page.getByLabel("Data type").inputValue(), "");
   await new Promise((r) => setTimeout(r, 300));
   assert.equal(
     requests.length,
@@ -228,42 +239,42 @@ test("clearing previously applied filters empties inputs and refetches unfiltere
   await openFilters(page);
   await searchInput(page).fill("AAPL");
   await field(page, "exchange").fill("XNAS");
-  await page.getByLabel("Event kind").selectOption("depth");
+  await page.getByLabel("Data type").selectOption("depth");
   await apply(page);
   await waitForRequests(requests, 2);
   assert.equal(lastRequest(requests).get("search"), "AAPL");
   assert.equal(lastRequest(requests).get("exchange"), "XNAS");
   assert.equal(lastRequest(requests).get("kind"), "depth");
   assert.match(await filtersButton(page).innerText(), /Filters 3/);
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
   await waitForRequests(requests, 3);
   assert.equal(lastRequest(requests).get("search"), null);
   assert.equal(lastRequest(requests).get("exchange"), null);
   assert.equal(lastRequest(requests).get("kind"), null);
   assert.equal(await searchInput(page).inputValue(), "");
   assert.equal(await field(page, "exchange").inputValue(), "");
-  assert.equal(await page.getByLabel("Event kind").inputValue(), "");
+  assert.equal(await page.getByLabel("Data type").inputValue(), "");
   assert.equal(await filtersButton(page).innerText(), "Filters");
 });
 
 test("pagination moves between pages and applying filters returns to page one", async (t) => {
   const { page, requests } = await setup(t);
-  const pageLabel = page.locator(".explorer aside .between span");
-  assert.equal(await pageLabel.innerText(), "Page 1");
+  const pageLabel = page.locator(".stack > .between .row > span");
+  assert.equal(await pageLabel.innerText(), "Page 1 · 20 per page");
   assert.equal(await page.getByLabel("Previous page").isDisabled(), true);
-  const firstRow = await page.locator(".inventory button").first().innerText();
+  const firstRow = await page.locator(".ds-table tbody tr").first().innerText();
   await page.getByLabel("Next page").click();
   await waitForRequests(requests, 2);
   assert.equal(lastRequest(requests).get("offset"), "20");
-  assert.equal(await pageLabel.innerText(), "Page 2");
+  assert.equal(await pageLabel.innerText(), "Page 2 · 20 per page");
   assert.notEqual(
-    await page.locator(".inventory button").first().innerText(),
+    await page.locator(".ds-table tbody tr").first().innerText(),
     firstRow,
   );
   await page.getByLabel("Previous page").click();
   await waitForRequests(requests, 3);
   assert.equal(lastRequest(requests).get("offset"), "0");
-  assert.equal(await pageLabel.innerText(), "Page 1");
+  assert.equal(await pageLabel.innerText(), "Page 1 · 20 per page");
   await page.getByLabel("Next page").click();
   await waitForRequests(requests, 4);
   await openFilters(page);
@@ -271,23 +282,25 @@ test("pagination moves between pages and applying filters returns to page one", 
   await apply(page);
   await waitForRequests(requests, 5);
   assert.equal(lastRequest(requests).get("offset"), "0");
-  assert.equal(await pageLabel.innerText(), "Page 1");
+  assert.equal(await pageLabel.innerText(), "Page 1 · 20 per page");
 });
 
 async function scrollInventory(page: Page, y: number) {
-  await page.locator(".inventory button").first().waitFor();
+  await page.locator(".ds-table tbody tr").first().waitFor();
   await page.evaluate((target) => {
-    const el = document.querySelector(".inventory")!;
+    const el = document.querySelector(".ds-table-wrap")!;
     el.scrollTop = target;
   }, y);
   await page.waitForFunction(
-    (target) => document.querySelector(".inventory")?.scrollTop === target,
+    (target) => document.querySelector(".ds-table-wrap")?.scrollTop === target,
     y,
   );
 }
 
 async function inventoryScrollTop(page: Page) {
-  return page.evaluate(() => document.querySelector(".inventory")?.scrollTop);
+  return page.evaluate(
+    () => document.querySelector(".ds-table-wrap")?.scrollTop,
+  );
 }
 
 test("pagination starts at the top of the new page", async (t) => {
@@ -306,12 +319,12 @@ test("applying and clearing filters reset inventory scroll", async (t) => {
   const { page, requests } = await setup(t);
   await scrollInventory(page, 200);
   await openFilters(page);
-  await searchInput(page).fill("AAPL");
+  await searchInput(page).fill("A");
   await apply(page);
   await waitForRequests(requests, 2);
   assert.equal(await inventoryScrollTop(page), 0);
   await scrollInventory(page, 200);
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
   await waitForRequests(requests, 3);
   assert.equal(await inventoryScrollTop(page), 0);
 });
@@ -328,8 +341,8 @@ test("invalid submission and selection preserve inventory scroll", async (t) => 
   await apply(page);
   await page.getByRole("alert").waitFor();
   assert.equal(await inventoryScrollTop(page), 200);
-  // Click a row already in view so the click itself does not scroll.
-  await page.locator(".inventory button").nth(3).click();
+  // Dispatched directly: a pointer click would first scroll the row into view.
+  await page.locator(".ds-table tbody tr").nth(3).dispatchEvent("click");
   await page.getByRole("heading", { name: "AMZN" }).waitFor();
   assert.equal(await inventoryScrollTop(page), 200);
 });
@@ -350,18 +363,18 @@ test("returning to an unchanged inventory restores its saved scroll", async (t) 
   await page.getByRole("heading", { name: "Datasets" }).waitFor();
   await page.getByRole("button", { name: "Merged", exact: true }).click();
   await page.waitForFunction(
-    () => document.querySelector(".inventory")?.scrollTop === 200,
+    () => document.querySelector(".ds-table-wrap")?.scrollTop === 200,
   );
 });
 
-test("selecting a row marks it pressed and opens its detail", async (t) => {
+test("selecting a row marks it selected and opens its detail", async (t) => {
   const { page } = await setup(t);
-  const row = page.locator(".inventory button").first();
+  const row = page.locator(".ds-table tbody tr").first();
   await row.click();
   await page.getByRole("heading", { name: "AAPL" }).waitFor();
-  assert.equal(await row.getAttribute("aria-pressed"), "true");
+  assert.equal(await row.getAttribute("class"), "selected");
   assert.equal(
-    await page.locator(".inventory button").nth(1).getAttribute("aria-pressed"),
-    "false",
+    await page.locator(".ds-table tbody tr").nth(1).getAttribute("class"),
+    null,
   );
 });

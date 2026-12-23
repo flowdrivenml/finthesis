@@ -60,7 +60,9 @@ export async function startHarness(
   const dist = await mkdtemp(join(tmpdir(), prefix + "-"));
   try {
     await new Promise<void>((resolve, reject) => {
-      const child = spawn("npx", ["vite", "build", "--config", config], {
+      // Harnesses build side by side into their own folders.
+      const args = ["vite", "build", "--config", config, "--bypass-lock"];
+      const child = spawn("npx", args, {
         env: { ...process.env, HARNESS_OUT: dist },
         stdio: "inherit",
       });

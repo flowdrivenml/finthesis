@@ -1501,7 +1501,12 @@ function Editor({
       return run;
     },
     onMutate: () => setEditFailure(null),
-    onError: (error) => setEditFailure(error),
+    onError: (error, body) => {
+      // A refused addition left the draft as it was, so nothing is half applied.
+      if (typeof body !== "function" && body.append)
+        setAppendError(error.message);
+      else setEditFailure(error);
+    },
     onSuccess: (next) => {
       if (!next) return;
       query.setQueryData(["recipe-form", key, next.text], next);
