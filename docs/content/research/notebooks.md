@@ -2,6 +2,8 @@
 
 Use JupyterLab to work with `.ipynb` files. In [Studio](../workflows/studio.md), select **Notebooks** and filter by project, editor or [environment](environments.md). Choose an existing file or create a notebook from a [template](templates.md). For reactive Python notebooks see [marimo](marimo.md).
 
+In Studio, **Pin** keeps a notebook or project in the sidebar, and a project's **Open project in** starts an editor or terminal with its Python. See [find your tools](../workflows/studio.md#find-your-tools).
+
 ## Explore an existing publication
 
 Choose the download for your data. Save it under your project's `notebooks/` directory and open it from Studio. You can also [launch a checkout-wide JupyterLab](getting-started.md#open-a-checkout-notebook). Each notebook asks for the publication or file to read.

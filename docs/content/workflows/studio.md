@@ -69,6 +69,30 @@ When you use a custom Jupyter template in Studio, choose a Python notebook. Stud
 
 Read [working with reviewed data](../research/reviewed-selection.md), or compare experiments with [studies](../research/studies.md).
 
+## Find your tools
+
+The sidebar holds the everyday pages. **All tools** at the bottom lists everything else, including **Schemas**, **MLflow**, **Optuna**, **Storage**, **Diagnostics**, **Run history** and **Toolbox**. Where this guide names one of those pages, open it from **All tools** or with Ctrl+K, or pin it.
+
+![All tools with ready sidebar layouts and a Pin button beside every tool](../assets/screens/studio-all-tools.webp)
+
+**Edit sidebar** lets you drag tools between sections or move them with the arrow buttons, add, rename and remove sections, and unpin. **Reset** returns to the default and **Done** finishes. **All tools** also offers the **Minimal**, **Quant research**, **Machine learning** and **Development** layouts, and asks before replacing a layout you arranged yourself. Unpinning only hides a tool. Nothing is uninstalled, stopped or deleted, and its address keeps working.
+
+**Pin** on a project, notebook, dataset, saved recipe or study keeps it in the sidebar under **Pinned**. Datasets, recipes and studies appear only in the registry where you pinned them. If an item no longer exists, Studio marks it **not found** so you can unpin it. The sidebar and pins are stored privately on this computer and are the same in Production and Testing.
+
+Press Ctrl+K to search. Pinned and recent work comes first, then pages, apps, actions such as **New notebook** and **Edit sidebar**, and your notebooks and projects. It only takes you to a page. Anything that writes data or runs a job is still reviewed there.
+
+### Open a project in an editor or terminal
+
+**Toolbox** shows which apps Studio found on this computer: VS Code, Cursor, Neovim, the default terminal, Ghostty, Konsole and a few research tools. It does not install anything. **Check again** looks once more.
+
+1. On a project, choose **Open project in**, or pick the project on **Toolbox**.
+2. Choose an app and read what will be set: the folder, the project's Python, `PATH` and the MLflow address.
+3. Choose **Open in** followed by the app name.
+
+An app that is already running may reuse its window and ignore the new variables, and a shell startup file can change `PATH` again. Studio writes no editor settings. Closing Studio leaves the app open. Studio does not hold the environment while the app runs, so avoid rebuilding its packages at the same time.
+
+If Studio runs without a desktop, for example over SSH, the buttons are unavailable and **Toolbox** says why.
+
 ## Start a research project
 
 On **Home**, reopen a recent notebook or choose **New project**. Pick a name such as `liquidity`, describe your question and select a [Python environment](../research/environments.md). Choose **Create isolated environment** to install an independent set of research packages with uv.
