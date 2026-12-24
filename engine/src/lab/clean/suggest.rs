@@ -690,11 +690,22 @@ fn book_sides(sample: &Sample, name: &str, answers: &mut Answers) {
 }
 
 /// Fill in answers from the sample and explain each choice.
-pub fn suggest(sample: &mut Sample, data: Option<DataKind>) -> (Answers, Vec<Suggestion>) {
+pub fn suggest(
+    sample: &mut Sample,
+    data: Option<DataKind>,
+    hint: Option<&Answers>,
+) -> (Answers, Vec<Suggestion>) {
     let mut answers = Answers::default();
     let mut out = Vec::new();
     let is_json = sample.format == Some(Format::Json);
-    if is_json {
+    let placed = hint.filter(|h| h.records_path.is_some() || h.message_value.is_some());
+    if is_json && let Some(chosen) = placed {
+        // The user already said where the records are; only name the columns.
+        answers.records_path = chosen.records_path.clone();
+        answers.message_field = chosen.message_field.clone();
+        answers.message_value = chosen.message_value.clone();
+        tabulate(sample, &answers);
+    } else if is_json {
         let guess = data.unwrap_or_else(|| {
             if sample.messages.iter().any(|m| book_keys(m).is_some()) {
                 DataKind::Depth

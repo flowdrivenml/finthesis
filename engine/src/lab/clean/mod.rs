@@ -251,8 +251,15 @@ pub fn inspect(request: &Request) -> Result<Inspection> {
     let parent = request.scratch.clone().unwrap_or_else(std::env::temp_dir);
     let scratch = scratch(&parent)?;
     let mut opened = open(path, limits, scratch.path(), request.answers.as_ref())?;
-    let (suggested, mut suggestions) = suggest::suggest(&mut opened.sample, request.data);
-    let answers = request.answers.clone().unwrap_or(suggested);
+    // Answers without columns only fix the structure, so columns are suggested.
+    let chosen = request
+        .answers
+        .as_ref()
+        .filter(|a| a.columns != Columns::default());
+    let hint = request.answers.as_ref().filter(|_| chosen.is_none());
+    let data = hint.map(|h| h.data).or(request.data);
+    let (suggested, mut suggestions) = suggest::suggest(&mut opened.sample, data, hint);
+    let answers = chosen.cloned().unwrap_or(suggested);
     let sample = &mut opened.sample;
     let mut record_paths = Vec::new();
     let mut message_kinds = None;

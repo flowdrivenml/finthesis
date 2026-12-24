@@ -61,11 +61,11 @@ def signature(inspection: dict[str, Any]) -> str:
     return hashlib.sha256(json.dumps(value).encode()).hexdigest()[:24]
 
 
-def _plain(value: Any) -> Any:
+def plain(value: Any) -> Any:
     if isinstance(value, dict):
-        return {k: _plain(v) for k, v in value.items() if v is not None}
+        return {k: plain(v) for k, v in value.items() if v is not None}
     if isinstance(value, list):
-        return [_plain(v) for v in value]
+        return [plain(v) for v in value]
     return value
 
 
@@ -84,7 +84,7 @@ def remember(paths: ProjectPaths, request: AddRequest) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     document = request.model_dump(mode="json", exclude={"file", "markets", "signature"})
     document["answers"].pop("symbols", None)
-    path.write_text(dumps(_plain(document)))
+    path.write_text(dumps(plain(document)))
 
 
 def inspect(
@@ -247,7 +247,7 @@ async def apply(
         write_job(
             directory / "request.json", request.model_dump(mode="json"), replace_existing=True
         )
-        (directory / "answers.toml").write_text(dumps(_plain(answers)))
+        (directory / "answers.toml").write_text(dumps(plain(answers)))
         outputs = {s["symbol"]: s for s in report["symbols"]}
         missing = [m.file_symbol for m in request.markets if m.file_symbol not in outputs]
         if missing:
@@ -330,7 +330,7 @@ async def apply(
                                 "profile": profile_id,
                                 "content": kind,
                                 "files": [f"{identifier}/cleaned/{output['file']}"],
-                                "added_data": _plain(
+                                "added_data": plain(
                                     {
                                         "import_id": identifier,
                                         "original_name": source.name,

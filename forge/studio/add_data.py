@@ -18,6 +18,7 @@ from forge.datasets import workspace_inventory
 from forge.historical.added import cleaner, service
 from forge.historical.added.models import AddRequest, symbol_for
 from forge.historical.archives.storage.files import disk
+from forge.shared.config.toml import dumps
 from forge.shared.database.connection import database_connection, database_dsn, selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
@@ -198,11 +199,13 @@ def router(context: ApplicationContext) -> APIRouter:
     async def inspect(body: Inspect) -> dict[str, Any]:
         path = resolve(context, body.file)
         try:
-            return await disk(
+            result = await disk(
                 service.inspect, context.paths, str(path), answers=body.answers, data=body.data
             )
         except FinThesisError as error:
             return _explain(error)
+        result["answers_toml"] = dumps(service.plain(result["answers"]))
+        return result
 
     @api.get("/add/known")
     async def known() -> Known:
@@ -241,6 +244,14 @@ def router(context: ApplicationContext) -> APIRouter:
     @api.post("/add/symbols")
     async def symbols(body: list[str]) -> list[str]:
         return [symbol_for(value) for value in body[:200]]
+
+    @api.post("/add/toml")
+    async def toml(body: dict[str, Any]) -> str:
+        """Everything that would be saved, as readable TOML for Advanced."""
+        try:
+            return dumps(service.plain(body))
+        except (TypeError, ValueError) as error:
+            raise HTTPException(422, "These values cannot be written as TOML.") from error
 
     @api.post("/add/run")
     async def run(body: Run) -> Job:
