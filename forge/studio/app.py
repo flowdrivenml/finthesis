@@ -23,6 +23,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import (
+    add_data,
     datasets,
     discovery,
     environments,
@@ -159,7 +160,10 @@ def create_app(
                         return problem(403, "Return to Studio and submit the review again.")
                     size = headers.get("content-length", "")
                     limit = (
-                        8 * 1024**2
+                        # Streamed to disk, never held in memory.
+                        add_data.UPLOAD_LIMIT
+                        if path == API + "/add/upload"
+                        else 8 * 1024**2
                         if path
                         in {
                             API + "/research/replay",
@@ -168,7 +172,7 @@ def create_app(
                         }
                         else 1024**2
                     )
-                    if not size.isdecimal() or len(size) > 7 or int(size) > limit:
+                    if not size.isdecimal() or len(size) > 15 or int(size) > limit:
                         return problem(
                             413, f"Request exceeds the {limit // 1024**2} MiB Studio limit."
                         )
@@ -251,6 +255,7 @@ def create_app(
     app.include_router(system.router(context), prefix=API)
     app.include_router(history.router(context), prefix=API)
     app.include_router(imports.router(context), prefix=API)
+    app.include_router(add_data.router(context), prefix=API)
     app.include_router(profile_routes.router(context), prefix=API)
     app.include_router(tracking.router(context, tracker), prefix=API)
     app.mount("/assets", StaticFiles(directory=assets / "assets", check_dir=False), name="assets")
