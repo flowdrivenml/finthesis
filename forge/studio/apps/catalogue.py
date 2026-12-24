@@ -53,6 +53,13 @@ class Install(Strict):
     distro: dict[Family, str] = Field(default_factory=dict[Family, str])
 
 
+class PackageIcon(Strict):
+    """A logo that a Python package of Studio's own installation ships."""
+
+    distribution: str
+    path: str
+
+
 class Tool(Strict):
     id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")
     name: str = Field(min_length=1, max_length=40)
@@ -68,6 +75,9 @@ class Tool(Strict):
     package: str = ""
     install: Install = Install()
     icon: str = ""
+    # Extra names to look for in the desktop's icon theme.
+    icon_names: tuple[str, ...] = ()
+    package_icon: PackageIcon | None = None
     # False: found and opened when installed, never offered to someone without it.
     recommended: bool = True
     verified: date

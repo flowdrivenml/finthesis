@@ -8,7 +8,7 @@ import shutil
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib.metadata import distributions
 from pathlib import Path
 
@@ -112,6 +112,18 @@ def scan() -> Scan:
         if key not in claimed and entry.for_work
     }
     return Scan(tools=tools, others=others, made=time.monotonic())
+
+
+def in_environment(found: Found, python: Path) -> Found:
+    """The tool as a project sees it, when its environment holds the program."""
+    # Studio's own Python is not a place to run tools from.
+    if found.program or python == Path(sys.executable):
+        return found
+    for name in found.tool.commands:
+        program = python.parent / name
+        if program.is_file() and os.access(program, os.X_OK):
+            return replace(found, program=str(program))
+    return found
 
 
 class Cache:

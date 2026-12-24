@@ -283,7 +283,11 @@
       "install": {
         "project": "marimo"
       },
-      "verified": "2026-12-24"
+      "verified": "2026-12-24",
+      "package_icon": {
+        "distribution": "marimo",
+        "path": "marimo/_static/apple-touch-icon.png"
+      }
     },
     {
       "id": "jupyterlab",
@@ -299,7 +303,11 @@
       "install": {
         "project": "jupyterlab"
       },
-      "verified": "2026-12-24"
+      "verified": "2026-12-24",
+      "package_icon": {
+        "distribution": "jupyter_server",
+        "path": "jupyter_server/static/favicons/favicon.ico"
+      }
     },
     {
       "id": "mlflow",
@@ -332,7 +340,11 @@
       "install": {
         "project": "optuna"
       },
-      "verified": "2026-12-24"
+      "verified": "2026-12-24",
+      "package_icon": {
+        "distribution": "optuna-dashboard",
+        "path": "optuna_dashboard/img/favicon.ico"
+      }
     },
     {
       "id": "tensorboard",
@@ -366,7 +378,10 @@
         "duckdb"
       ],
       "install": {
-        "project": "duckdb"
+        "project": "duckdb",
+        "uv_tool": {
+          "package": "duckdb-cli"
+        }
       },
       "icon": "duckdb",
       "verified": "2026-12-24"
@@ -419,7 +434,8 @@
           "debian": "visidata",
           "fedora": "visidata",
           "arch": "visidata"
-        }
+        },
+        "project": "visidata"
       },
       "verified": "2026-12-24"
     },
@@ -509,7 +525,8 @@
       "install": {
         "uv_tool": {
           "package": "py-spy"
-        }
+        },
+        "project": "py-spy"
       },
       "verified": "2026-12-24"
     },
@@ -669,7 +686,10 @@
       "website": "",
       "license": "Comes with your desktop",
       "open": "default_terminal",
-      "verified": "2026-12-24"
+      "verified": "2026-12-24",
+      "icon_names": [
+        "utilities-terminal"
+      ]
     },
     {
       "id": "tmux",

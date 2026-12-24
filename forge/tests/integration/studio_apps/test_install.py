@@ -222,7 +222,7 @@ async def test_project_package_in_standard_research(
 
     monkeypatch.setattr(environments, "create", create)
     monkeypatch.setattr(environments, "assign", lambda _p, _r, made: calls.append(made))
-    with pytest.raises(FinThesisError, match="Open a project"):
+    with pytest.raises(FinThesisError, match="open a project"):
         await client.post("/apps/review", json={"tool": "tensorboard"})
     shown = await review(client, "tensorboard", project=project.id)
     assert shown["method"] == "new_environment" and not calls
@@ -230,8 +230,8 @@ async def test_project_package_in_standard_research(
         "ft env create Liquidity --package tensorboard",
         "ft env assign Liquidity Liquidity",
     ]
-    monkeypatch.setattr(apps, "_installed", lambda *_: True)
     body = {"tool": "tensorboard", "project": project.id}
+    monkeypatch.setattr(install, "environment_has", lambda *_: True)
     (await client.post("/apps/install", json=body)).raise_for_status()
     assert (await finish(apps, client))["state"] == "done"
     assert calls == [("create", "Liquidity", ["tensorboard"]), "made"]
@@ -247,16 +247,17 @@ async def test_project_package_uses_the_reviewed_plan(
     applied: list[tuple[str, str, bool]] = []
     change = SimpleNamespace(name="tensorboard", proposed_version="2.22.0", action="install")
     preview = SimpleNamespace(plan_id="plan-1", messages=[], changes=[change])
+    has: list[bool] = [False]
+    monkeypatch.setattr(install, "environment_has", lambda *_: has[0])
     monkeypatch.setattr(environments, "selected", lambda *_: "env-id")
     monkeypatch.setattr(selection, "load", lambda *_: SimpleNamespace(name="research"))
     monkeypatch.setattr(planning, "preview", lambda *_, **__: preview)
 
     def apply(_: object, environment: str, plan: str, **__: object) -> None:
         applied.append((environment, plan, management.cancellation.get() is not None))
+        has[0] = True
 
     monkeypatch.setattr(planning, "apply_preview", apply)
-    monkeypatch.setattr(install, "project_has", lambda *_: False)
-    monkeypatch.setattr(apps, "_installed", lambda *_: True)
     shown = await review(client, "tensorboard", project=project.id)
     assert shown["command"] == "ft env install research tensorboard"
     assert shown["changes"] == ["tensorboard 2.22.0 (install)"]
@@ -265,6 +266,25 @@ async def test_project_package_uses_the_reviewed_plan(
     (await client.post("/apps/install", json=body)).raise_for_status()
     assert (await finish(apps, client))["state"] == "done"
     assert applied == [("env-id", "plan-1", True)]
+
+    # A tool can go into a chosen environment, with or without a project.
+    has[0] = False
+    chosen = "01234567-89ab-cdef-0123-456789abcdef"
+    shown = await review(client, "py-spy", environment=chosen)
+    assert shown["command"] == "ft env install research py-spy"
+    assert shown["where"] == "Environment “research”."
+    computer = await review(client, "py-spy")
+    assert computer["command"] == "uv tool install py-spy"
+    body = {"tool": "py-spy", "environment": chosen}
+    (await client.post("/apps/install", json=body)).raise_for_status()
+    assert (await finish(apps, client))["state"] == "done"
+    assert applied[-1] == (chosen, "plan-1", True)
+    with pytest.raises(FinThesisError, match="already in"):
+        await review(client, "py-spy", environment=chosen)
+    with pytest.raises(FinThesisError, match="cannot be added"):
+        await review(client, "zed", environment=chosen)
+    bad = await client.post("/apps/review", json={"tool": "py-spy", "environment": "a; rm"})
+    assert bad.status_code == 422
 
 
 def test_a_running_uv_can_be_cancelled(machine: Machine, tmp_path: Path) -> None:

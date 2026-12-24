@@ -1,6 +1,9 @@
 """Finding installed apps and serving their icons."""
 
 import shutil
+import struct
+import sys
+import zlib
 from pathlib import Path
 
 import httpx
@@ -142,6 +145,35 @@ async def test_icon_order_and_requests(
     assert (await client.get("/apps/icon/zotero")).content == PNG
     assert (await client.get("/apps/icon/zotero")).content == PNG
     assert asked == [icons.FLATHUB_ICONS + "org.zotero.Zotero.png"]
+
+
+def test_favicons_become_png(tmp_path: Path) -> None:
+    pixel = bytes((1, 2, 3, 255))  # blue, green, red, alpha
+    bitmap = struct.pack("<IiiHHI", 40, 1, 2, 1, 32, 0) + b"\0" * 20 + pixel
+    ico = struct.pack("<HHH", 0, 1, 1) + struct.pack(
+        "<BBBBHHII", 1, 1, 0, 0, 1, 32, len(bitmap), 22
+    )
+    png = icons.from_ico(ico + bitmap)
+    assert png and png.startswith(icons.PNG)
+    start = png.index(b"IDAT") + 4
+    assert zlib.decompressobj().decompress(png[start:]) == bytes((0, 3, 2, 1, 255))
+    for broken in (b"", b"\0\0\1\0", ico, ico + bitmap[:8], b"not an icon at all"):
+        assert icons.from_ico(broken) is None
+    # The notebook tools installed beside Studio bring their own logos.
+    for name in ("marimo", "jupyterlab", "optuna"):
+        source = catalogue.tool(name).package_icon  # pyright: ignore[reportOptionalMemberAccess]
+        assert source and icons.shipped(source), name
+
+
+def test_a_program_in_the_project_environment(machine: Machine, tmp_path: Path) -> None:
+    found = discovery.scan().tools["visidata"]
+    program = tmp_path / "env/bin/vd"
+    program.parent.mkdir(parents=True)
+    program.write_text("#!/bin/sh\n")
+    program.chmod(0o755)
+    python = tmp_path / "env/bin/python"
+    assert discovery.in_environment(found, python).program == str(program)
+    assert not discovery.in_environment(found, Path(sys.executable)).program
 
 
 @pytest.mark.anyio
