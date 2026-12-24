@@ -425,6 +425,15 @@ async def _quantity(
     return str(known["rules"]["quantity_type"])
 
 
+def _engine_reasons(result: dict[str, Any]) -> list[str]:
+    """What the Engine itself said about the jobs that failed."""
+    try:
+        report = json.loads(Path(str(result["engine_result_path"])).read_text())
+        return sorted({str(j["failure"]["message"]) for j in report["jobs"] if j.get("failure")})
+    except (KeyError, TypeError, OSError, ValueError):
+        return []
+
+
 async def _normalize(
     paths: ProjectPaths, archive_ids: list[int], executable: Path | None
 ) -> dict[str, Any]:
@@ -454,5 +463,8 @@ async def _normalize(
         standalone=True,
     )
     if result.get("status") != "complete":
-        raise FinThesisError(str(result.get("error") or f"Normalization {result.get('status')}."))
+        raise FinThesisError(
+            "; ".join(_engine_reasons(result))
+            or str(result.get("error") or f"Normalization {result.get('status')}.")
+        )
     return result
