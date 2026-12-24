@@ -1,5 +1,5 @@
 /** The Apps page's data and the one list of recommended tools. */
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, post } from "./api";
 import { openService } from "./services";
 import type { components } from "./schema";
@@ -27,6 +27,8 @@ export const useApps = (project: string, enabled = true) =>
     queryFn: ({ signal }) =>
       api<AppList>(withProject("/apps", project), signal),
     enabled,
+    // Changing project keeps the list on screen while it is read again.
+    placeholderData: keepPreviousData,
   });
 
 export const iconPath = (id: string) =>

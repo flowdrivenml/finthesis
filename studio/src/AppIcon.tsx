@@ -2,18 +2,29 @@ import { useState } from "react";
 import { iconPath } from "./apps";
 import { goalIcon } from "./tools";
 
-/** The app's picture from the backend, else a symbol for its goal. */
+/** The app's picture from the backend. A symbol for its goal stands in until
+ * one has loaded, and stays when there is none. */
 export function AppIcon({ id, goal }: { id: string; goal?: string | null }) {
-  const [missing, setMissing] = useState(false);
+  const [state, setState] = useState<"loading" | "loaded" | "missing">(
+    "loading",
+  );
   const Symbol = goalIcon(goal);
-  return missing ? (
-    <span className={"app-icon app-symbol goal-" + goal} aria-hidden="true">
-      <Symbol />
-    </span>
-  ) : (
-    <span className="app-icon" aria-hidden="true">
-      {/* An <img> never runs anything inside an SVG. */}
-      <img src={iconPath(id)} alt="" onError={() => setMissing(true)} />
+  return (
+    <span
+      className={state === "loaded" ? "app-icon" : "app-icon app-symbol"}
+      aria-hidden="true"
+    >
+      {state !== "loaded" && <Symbol />}
+      {state !== "missing" && (
+        // An <img> never runs anything inside an SVG.
+        <img
+          src={iconPath(id)}
+          alt=""
+          hidden={state !== "loaded"}
+          onLoad={() => setState("loaded")}
+          onError={() => setState("missing")}
+        />
+      )}
     </span>
   );
 }
