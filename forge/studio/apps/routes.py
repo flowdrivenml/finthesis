@@ -344,9 +344,13 @@ class Apps:
 
         @routes.get("/flathub")
         def search(q: Annotated[str, Query(max_length=80)]) -> list[flathub.FlathubApp]:
-            installed = desktop_ids()
+            entries = discovery.desktop_files.scan()
+            # A distribution's package has another desktop ID but the same name.
+            names = {entry.name.casefold() for entry in entries.values()}
             return [
-                item.model_copy(update={"installed": item.id in installed})
+                item.model_copy(
+                    update={"installed": item.id in entries or item.name.casefold() in names}
+                )
                 for item in self.flathub.search(q)
             ]
 
