@@ -309,3 +309,30 @@ fn an_existing_output_is_never_replaced() {
     std::fs::create_dir(&output).unwrap();
     assert!(clean(&request(&path, Some(answers), Some(output))).is_err());
 }
+
+#[test]
+fn a_capital_s_holding_buy_and_sell_is_the_side_not_the_symbol() {
+    let work = Work::new();
+    let path = work.file(
+        "socket.jsonl",
+        b"{\"data\":[{\"T\":1704067200000,\"p\":\"42480.46\",\"v\":\"0.046\",\"S\":\"Sell\"}]}\n\
+          {\"data\":[{\"T\":1704067201000,\"p\":\"42480.40\",\"v\":\"0.120\",\"S\":\"Buy\"}]}\n",
+    );
+    let answers = work.answers(&path);
+    assert_eq!(answers.columns.symbol, None);
+    assert!(answers.columns.side.is_some_and(|c| c.ends_with('S')));
+}
+
+#[test]
+fn a_recording_of_trades_and_books_keeps_the_two_apart() {
+    let work = Work::new();
+    let path = work.file(
+        "mixed.jsonl",
+        b"{\"topic\":\"orderbook\",\"ts\":1704067200000,\"data\":{\"b\":[[\"1.0\",\"2\"]],\"a\":[[\"1.1\",\"3\"]]}}\n\
+          {\"topic\":\"publicTrade\",\"data\":[{\"T\":1704067201000,\"p\":\"1.05\",\"v\":\"1\",\"S\":\"Buy\"}]}\n",
+    );
+    let answers = work.answers(&path);
+    assert_eq!(answers.data, DataKind::Trades);
+    assert_eq!(answers.message_value.as_deref(), Some("publicTrade"));
+    assert_eq!(answers.columns.bids, None);
+}

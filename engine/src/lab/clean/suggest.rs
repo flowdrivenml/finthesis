@@ -164,6 +164,18 @@ fn find<'a>(names: &'a [String], synonyms: &[&str], used: &BTreeSet<&str>) -> Op
         })
 }
 
+/// A column that only says buy or sell is a side, never a symbol: Bybit names
+/// it `S`, which would otherwise read as `s`.
+fn says_side(values: &[&str]) -> bool {
+    !values.is_empty()
+        && values.iter().all(|v| {
+            matches!(
+                v.to_ascii_lowercase().as_str(),
+                "buy" | "sell" | "b" | "s" | "bid" | "ask"
+            )
+        })
+}
+
 fn is_int(s: &str) -> bool {
     let s = s.strip_prefix('-').unwrap_or(s);
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
@@ -707,7 +719,13 @@ pub fn suggest(
         tabulate(sample, &answers);
     } else if is_json {
         let guess = data.unwrap_or_else(|| {
-            if sample.messages.iter().any(|m| book_keys(m).is_some()) {
+            // A recording with trades and books is read as trades unless asked.
+            let trades = message_kinds(&sample.messages).is_some_and(|k| {
+                k.counts
+                    .keys()
+                    .any(|name| name.to_ascii_lowercase().contains("trade"))
+            });
+            if !trades && sample.messages.iter().any(|m| book_keys(m).is_some()) {
                 DataKind::Depth
             } else {
                 DataKind::Trades
@@ -784,9 +802,19 @@ pub fn suggest(
         .members
         .iter()
         .any(|m| lobster_member(Some(m), "orderbook"));
+    // Only the chosen kind of message says what this data is.
+    let chosen: Vec<&Value> = sample
+        .messages
+        .iter()
+        .filter(|m| match (&answers.message_field, &answers.message_value) {
+            (Some(field), Some(value)) => {
+                path(m, field).and_then(Value::as_str) == Some(value.as_str())
+            }
+            _ => true,
+        })
+        .collect();
     let book_message = is_json
-        && !sample.messages.is_empty()
-        && sample.messages.iter().take(50).any(|m| {
+        && chosen.iter().take(50).any(|m| {
             book_keys(path(m, answers.records_path.as_deref().unwrap_or_default()).unwrap_or(m))
                 .is_some()
         });
@@ -866,11 +894,20 @@ pub fn suggest(
         found
     };
     answers.columns.receive_time = pick(RECEIVE, &mut used);
+    let sides: Vec<String> = names
+        .iter()
+        .filter(|n| !used.contains(*n) && says_side(&column(sample, n)))
+        .cloned()
+        .collect();
+    used.extend(sides.iter().cloned());
     let symbol = pick(SYMBOL, &mut used).filter(|s| {
         column(sample, s)
             .first()
             .is_some_and(|v| v.bytes().any(|b| b.is_ascii_alphabetic()))
     });
+    for side in &sides {
+        used.remove(side);
+    }
     if let Some(symbol) = symbol {
         add(
             &mut out,
@@ -903,7 +940,8 @@ pub fn suggest(
         DataKind::Trades => {
             answers.columns.price = pick(PRICE, &mut used);
             answers.columns.size = pick(SIZE, &mut used);
-            answers.columns.side = pick(SIDE, &mut used);
+            answers.columns.side = pick(SIDE, &mut used).or_else(|| sides.first().cloned());
+            used.extend(answers.columns.side.clone());
             answers.columns.trade_id = pick(TRADE_ID, &mut used);
             // Without names, go by the shape of the values.
             if answers.columns.price.is_none() {
@@ -981,7 +1019,7 @@ pub fn suggest(
                     "Every row has the best levels of the book.",
                     false,
                 );
-            } else if let Some((bids, asks)) = sample.messages.iter().find_map(|m| {
+            } else if let Some((bids, asks)) = chosen.iter().find_map(|m| {
                 book_keys(path(m, answers.records_path.as_deref().unwrap_or_default()).unwrap_or(m))
             }) {
                 answers.columns.bids = Some(bids.into());

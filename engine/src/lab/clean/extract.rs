@@ -486,6 +486,11 @@ impl<'a> Extractor<'a> {
         };
         let (mut bids, mut asks) = (Vec::new(), Vec::new());
         if let (Some(bid_column), Some(ask_column)) = (&c.bids, &c.asks) {
+            // An empty side is a fact; a row with neither side is not a book.
+            if record.get(header, bid_column).is_none() && record.get(header, ask_column).is_none()
+            {
+                return Err(bad("There is no book here", String::new()));
+            }
             bids = self.array_levels(
                 record,
                 header,
