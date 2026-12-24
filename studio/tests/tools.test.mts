@@ -27,6 +27,6 @@ test("existing and older URLs still resolve", () => {
   assert.equal(resolvePage("/catalogue/x")?.page, "markets");
   assert.equal(resolvePage("/studies")?.active, "projects");
   assert.equal(resolvePage("/tracking")?.active, "mlflow");
-  assert.equal(resolvePage("/schemas")?.title, "Canonical schemas");
+  assert.equal(resolvePage("/schemas")?.page, "datasets");
   assert.equal(resolvePage("/nothing"), undefined);
 });

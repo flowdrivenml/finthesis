@@ -5,7 +5,7 @@ from forge.shared.documentation import NORMALIZATION_RUNTIME
 
 GROUPS = (
     ("GETTING STARTED", ("studio", "init", "doctor")),
-    ("DATA ENGINEERING", ("acquisition", "schema", "normalize", "merge", "convert", "pipeline")),
+    ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
     ("DATA & MARKETS", ("datasets", "storage", "markets", "catalog")),
     ("RESEARCH", ("research", "template", "env")),
     ("OPERATIONS & SYSTEM", ("runs", "engine", "database", "config")),
@@ -32,23 +32,6 @@ COMMAND_GROUPS = {
         ("PROFILES", ("profiles",)),
         ("ENGINE RUNTIME", ("config",)),
     ),
-    "schema": (
-        (
-            "DEFINITIONS",
-            (
-                "list",
-                "show",
-                "new",
-                "validate",
-                "register",
-                "versions",
-                "inspect",
-                "export",
-                "duplicate",
-            ),
-        ),
-        ("CUSTOM SOURCES", ("profile", "recording", "normalize", "datasets")),
-    ),
 }
 
 SUMMARIES = {
@@ -57,19 +40,6 @@ SUMMARIES = {
     "doctor": "Check workspace, storage and database readiness.",
     "acquisition": "Discover and download historical market-data archives.",
     "normalize": "Prepare and normalize historical trades and order-book data.",
-    "schema": "Define canonical event schemas and normalize user-provided recordings.",
-    "schema list": "List built-in and installed canonical schemas.",
-    "schema show": "Inspect one canonical schema definition.",
-    "schema new": "Write a starting canonical schema TOML template.",
-    "schema validate": "Validate a canonical schema TOML file with the Rust Engine.",
-    "schema register": "Validate and install a canonical schema version.",
-    "schema versions": "List installed versions of one canonical schema.",
-    "schema inspect": "Inspect physical columns, fingerprint and location of a schema.",
-    "schema export": "Export an installed canonical schema as TOML.",
-    "schema duplicate": "Derive a new schema version from an installed definition.",
-    "schema profile": "Author and install custom normalization profiles.",
-    "schema recording": "Register user-provided recordings for custom normalization.",
-    "schema datasets": "Browse registered custom canonical publications.",
     "merge": "Combine normalized streams into ordered datasets.",
     "convert": "Convert historical datasets into a target quote currency.",
     "pipeline": "Run acquisition, normalization, merge and optional conversion from one recipe.",
@@ -347,7 +317,6 @@ NOTES = {
 RELATED = {
     "engine": ("build", "runtime"),
     "normalize": ("prepare", "validate", "profiles"),
-    "schema": ("list", "validate", "profile", "datasets"),
     "normalize prepare": ("normalize validate", "normalize execute"),
     "merge": ("validate", "prepare"),
     "convert": ("list", "show", "validate", "prepare", "config"),

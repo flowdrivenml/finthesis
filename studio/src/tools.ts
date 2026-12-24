@@ -1,7 +1,6 @@
 /** Every Studio tool, once. The sidebar, the command palette and later views
  * all read this list, so a new page is registered here and nowhere else. */
 import {
-  BookMarked,
   BookOpen,
   Boxes,
   Compass,
@@ -146,6 +145,7 @@ export const tools: Tool[] = [
     group: "data",
     kind: "page",
     path: "/datasets",
+    aliases: ["/schemas"],
     view: "Datasets",
     defaultPinned: true,
   },
@@ -160,18 +160,6 @@ export const tools: Tool[] = [
     aliases: ["/catalogue"],
     view: "Inventory",
     defaultPinned: true,
-  },
-  {
-    id: "schemas",
-    name: "Schemas",
-    description: "Data formats",
-    icon: BookMarked,
-    group: "data",
-    kind: "page",
-    path: "/schemas",
-    view: "CanonicalSchemas",
-    title: "Canonical schemas",
-    defaultPinned: false,
   },
   {
     id: "workflows",

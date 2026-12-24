@@ -31,7 +31,6 @@
         "workflows/normalization",
         "workflows/normalization/author-profile",
         "workflows/normalization/profile-troubleshooting",
-        "workflows/custom-canonical",
         "workflows/merge",
         "workflows/conversion"
       ],
@@ -91,7 +90,6 @@
     "concepts/depth",
     "concepts/ordering",
     "concepts/normalization",
-    "concepts/canonical-schemas",
     "concepts/merge",
     "concepts/conversion",
     "concepts/evidence",

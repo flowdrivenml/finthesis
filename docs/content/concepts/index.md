@@ -15,7 +15,6 @@ Follow the same instruments through different operations in the [Workflow Explor
 | How do trade and book observations become rows? | [Trades and depth](depth.md) |
 | Which event order can a reader rely on? | [Ordering](ordering.md) |
 | How do source records become canonical streams? | [Normalization](normalization.md) |
-| How do I define a new canonical event from configuration? | [Canonical event schemas](canonical-schemas.md) |
 | How do compatible streams share a timeline? | [Merge](merge.md) |
 | How are historical prices valued in another quote currency? | [Conversion](conversion.md) |
 | What did validation verify, and what evidence survives? | [Evidence](evidence.md) |

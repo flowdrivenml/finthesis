@@ -10,7 +10,7 @@ flags, defaults and mutually exclusive options from the installed parser.
 | Root help group | Command families and references |
 | --- | --- |
 | Getting Started | [Studio](forge.md#browser-workspace) · [Initialization and diagnostics](maintenance.md) |
-| Data Engineering | [Acquisition](acquisition.md) · [Import, profiles and registration](registration.md) · [Canonical schemas](schema.md) · [Normalization](normalize.md) · [Merge](merge.md) · [Conversion](convert.md) · [Pipeline](pipeline.md) |
+| Data Engineering | [Acquisition](acquisition.md) · [Import, profiles and registration](registration.md) · [Normalization](normalize.md) · [Merge](merge.md) · [Conversion](convert.md) · [Pipeline](pipeline.md) |
 | Data & Markets | [Datasets](datasets.md) · [Storage](storage.md) · [Markets and rankings](markets.md) · [Catalogue](catalog.md) |
 | Research | [marimo](../../research/marimo.md) · [JupyterLab](../../research/notebooks.md) · [Templates](../../research/templates.md) · [Environments](../../research/environments.md#use-the-cli) · [Studies and results](../../research/studies.md) |
 | Operations & System | [Runs](runs.md) · [Engine](engine.md) · [Database and configuration](maintenance.md) · [Run and dataset maintenance](../../maintenance/publications.md) |

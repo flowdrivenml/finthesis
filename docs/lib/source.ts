@@ -48,8 +48,6 @@ const labels: Record<string, string> = {
   "reference/configuration/merge-runtime": "Merge runtime",
   "reference/cli/forge": "Workspace commands",
   "reference/cli/schema": "Canonical schema commands",
-  "concepts/canonical-schemas": "Canonical event schemas",
-  "workflows/custom-canonical": "Normalize a custom canonical schema",
   "reference/cli/registration": "Registration commands",
   "reference/cli/maintenance": "Maintenance commands",
   "reference/data-formats/prepared-forge": "Run evidence",

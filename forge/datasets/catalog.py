@@ -430,29 +430,6 @@ class MarketData:
         with self._registry_scope(testing):
             return await browse(self.paths, DatasetRequest("find", view="publications", **filters))
 
-    async def canonical_datasets(
-        self,
-        *,
-        schema_id: str | None = None,
-        schema_version: int | None = None,
-        instrument_id: int | None = None,
-        profile_id: str | None = None,
-        include_files: bool = True,
-        testing: bool | None = None,
-    ) -> list[dict[str, Any]]:
-        """Browse registered custom canonical publications without reading Parquet."""
-        from forge.canonical.publications import find_publications
-
-        with self._registry_scope(testing):
-            return await find_publications(
-                self.paths,
-                schema_id=schema_id,
-                schema_version=schema_version,
-                instrument_id=instrument_id,
-                profile_id=profile_id,
-                include_files=include_files,
-            )
-
     async def open_registered(
         self,
         *,

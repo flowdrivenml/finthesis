@@ -44,7 +44,6 @@ from forge.cli.commands.pipeline import configure as configure_pipeline
 from forge.cli.commands.recipe_deletion import configure_delete
 from forge.cli.commands.registration import configure as configure_registration
 from forge.cli.commands.research import configure as configure_research
-from forge.cli.commands.schema import configure as configure_schema
 from forge.cli.commands.studio import configure as configure_studio
 from forge.cli.commands.template import configure as configure_template
 from forge.cli.environment import add_database_options
@@ -164,12 +163,6 @@ def build_parser() -> HelpParser:
 
     configure_catalog(
         commands.add_parser("catalog", help="Register and inspect manual catalogue metadata.")
-    )
-
-    configure_schema(
-        commands.add_parser(
-            "schema", help="Manage canonical event schemas and custom observations."
-        )
     )
 
     configure_markets(

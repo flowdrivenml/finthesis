@@ -34,7 +34,7 @@ import ActivityPanel from "./ActivityPanel";
 import "./Research.css";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{CanonicalSchemas,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,AllTools,Toolbox}.tsx",
+  "./{Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,AllTools,Toolbox}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),

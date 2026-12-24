@@ -1,7 +1,6 @@
 pub mod benchmark;
 pub mod boundary;
 pub mod config;
-pub mod custom;
 pub use super::convert;
 pub(crate) mod executor;
 pub mod failure;
