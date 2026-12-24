@@ -40,7 +40,8 @@ await writeFile(
 await writeFile(
   join(share, "icons/hicolor/scalable/apps/fake-code.svg"),
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">' +
-    '<rect width="8" height="8" fill="#2f7fd0"/>' +
+    '<rect width="8" height="8" rx="1.5" fill="#2f7fd0"/>' +
+    '<path d="M3 2 1 4l2 2M5 2l2 2-2 2" fill="none" stroke="#fff"/>' +
     "<script>window.parent.hacked=1</script></svg>",
 );
 
