@@ -455,7 +455,10 @@ async def _normalize(
         reasons = [
             d.get("reason") for r in prepared.get("requests", []) for d in r.get("diagnostics", [])
         ]
-        raise FinThesisError("; ".join(str(r) for r in reasons) or "Normalization could not start.")
+        refused = str(prepared.get("validation_error") or "").strip()
+        raise FinThesisError(
+            "; ".join(str(r) for r in reasons) or refused or "Normalization could not start."
+        )
     result = await execute_async(
         paths,
         Path(str(prepared["batch_path"])),
