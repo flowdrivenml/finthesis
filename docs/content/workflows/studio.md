@@ -89,7 +89,11 @@ Press Ctrl+K to search. Pinned and recent work comes first, then pages, apps, ac
 - **Browse by goal** shows recommended tools with one button each: **Open**, **Install**, **Add to project** or **Website**. Each is marked **Open source**, **Free to use** or **Needs an account**.
 - **Suggested for** your project shows at most three tools that fit what it contains, with the reason, for example that it uses PyTorch or has Rust code. The rules run on your computer. **Hide** removes a suggestion for good.
 
-The menu on an app pins it to the sidebar, shows what Studio sets when opening it, and links to its website.
+The menu on an app pins it to the sidebar, adds it to an environment, shows what Studio sets when opening it, and links to its website.
+
+### Add a tool to an environment
+
+Tools that are Python packages, such as DuckDB, MLflow, py-spy or VisiData, can go into any managed environment. Choose **Add to an environment…** on the tool, pick the environment and check the command. With a project open, a command-line tool in its environment can then be opened there.
 
 ### Open an app
 

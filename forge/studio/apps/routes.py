@@ -40,6 +40,10 @@ class AppItem(BaseModel):
     version: str | None
     opens: catalogue.Opens
     action: Action
+    # The package that can be added to an environment, or empty.
+    package: str = ""
+    # Whether it can also be installed outside any environment.
+    computer: bool = False
 
 
 class AppList(BaseModel):
@@ -72,6 +76,8 @@ class Target(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tool: AppId
     project: ProjectId = None
+    # Empty for the usual way, "project", or a managed environment's ID.
+    environment: str = Field(default="", pattern=r"^$|^project$|^[0-9a-f-]{36}$")
 
 
 class Hidden(BaseModel):
@@ -93,7 +99,7 @@ class Apps:
         self._icons: icons.Icons | None = None
         self._writing = threading.Lock()
         # The reviewed plan for each app and project, run only as shown.
-        self._reviewed: dict[tuple[str, ProjectId], tuple[str, install.Plan]] = {}
+        self._reviewed: dict[tuple[str, ProjectId, str], tuple[str, install.Plan]] = {}
 
     def shutdown(self) -> None:
         self.jobs.shutdown()
@@ -107,15 +113,18 @@ class Apps:
     def project(self, identity: ProjectId) -> projects.Project | None:
         return projects.resolve(self.context.paths, str(identity)) if identity else None
 
-    def _packages(self, project: projects.Project | None) -> dict[str, str]:
+    def _python(self, project: projects.Project | None) -> Path | None:
         if not project:
-            return {}
+            return None
         try:
             chosen = environments.selected(project)
-            python = environments.interpreter(self.context.paths, chosen)
+            return environments.interpreter(self.context.paths, chosen)
         except (FinThesisError, OSError):
-            return {}
-        return discovery.environment_packages(python)
+            return None
+
+    def _packages(self, project: projects.Project | None) -> dict[str, str]:
+        python = self._python(project)
+        return discovery.environment_packages(python) if python else {}
 
     def item(self, found: discovery.Found, packages: dict[str, str], distro: str) -> AppItem:
         tool = found.tool
@@ -141,14 +150,20 @@ class Apps:
             version=found.version or (packages.get(tool.package) if inside else None),
             opens=tool.open,
             action=action,
+            package=tool.install.project,
+            computer=tool.kind != "python"
+            and install.method(tool, distro) in ("uv_tool", "flatpak", "distro"),
         )
 
     def listing(self, project: projects.Project | None, *, refresh: bool = False) -> AppList:
         scan = self.cache.get(refresh=refresh)
         packages = self._packages(project)
         distro = install.family()
+        python = self._python(project)
         items = [
-            self.item(found, packages, distro)
+            self.item(
+                discovery.in_environment(found, python) if python else found, packages, distro
+            )
             for found in scan.tools.values()
             if found.tool.recommended or found.installed
         ]
@@ -241,8 +256,11 @@ class Apps:
             if not tool:
                 raise FinThesisError("Unknown app.")
             name = tool.name
-            plan = install.plan(self.context.paths, tool, project, install.family())
-        self._reviewed[(body.tool, body.project)] = (name, plan)
+            plan = install.plan(
+                self.context.paths, tool, project, install.family(), body.environment
+            )
+        key = (body.tool, body.project, body.environment)
+        self._reviewed[key] = (name, plan)
         return AppReview(
             tool=body.tool,
             name=name,
@@ -255,19 +273,17 @@ class Apps:
             runs=plan.task is not None,
         )
 
-    def _installed(self, tool: str, project: ProjectId) -> bool:
+    def _installed(self, tool: str) -> bool:
         """Look again after an install, before Studio offers to open it."""
         scan = self.cache.get(refresh=True)
         if tool.startswith("flathub:"):
             return tool.removeprefix("flathub:") in desktop_ids()
         found = scan.tools[tool]
-        if found.tool.kind == "python":
-            holder = self.project(project)
-            return bool(holder) and found.tool.package in self._packages(holder)
         return bool(found.program or found.entry)
 
     def start(self, body: Target) -> jobs.InstallJob:
-        reviewed = self._reviewed.get((body.tool, body.project))
+        key = (body.tool, body.project, body.environment)
+        reviewed = self._reviewed.get(key)
         if not reviewed or not reviewed[1].task:
             raise FinThesisError("Review the command before installing.")
         name, plan = reviewed
@@ -278,9 +294,9 @@ class Apps:
             name,
             plan.command,
             task,
-            lambda: self._installed(body.tool, body.project),
+            plan.check or (lambda: self._installed(body.tool)),
         )
-        del self._reviewed[(body.tool, body.project)]
+        del self._reviewed[key]
         return job
 
     def router(self) -> APIRouter:

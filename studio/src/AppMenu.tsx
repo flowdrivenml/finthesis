@@ -12,10 +12,12 @@ export function AppMenu({
   app,
   project,
   layout,
+  add,
 }: {
   app: AppItem;
   project: string;
   layout: ReturnType<typeof useLayout>;
+  add: () => void;
 }) {
   const box = useRef<HTMLDetailsElement>(null);
   const [wanted, setWanted] = useState(false);
@@ -33,7 +35,7 @@ export function AppMenu({
   // Only listed tools can be pinned: saved sidebars refer to them by ID.
   const pinnable = !!tool(app.id);
   const pinned = pinnedTools(layout.sections).has(app.id);
-  if (!pinnable && !starts && !app.website) return null;
+  if (!pinnable && !starts && !app.website && !app.package) return null;
   const close = () => {
     if (box.current) box.current.open = false;
     setWanted(false);
@@ -68,6 +70,16 @@ export function AppMenu({
             }}
           >
             {pinned ? "Unpin from sidebar" : "Pin to sidebar"}
+          </button>
+        )}
+        {app.package && (
+          <button
+            onClick={() => {
+              close();
+              add();
+            }}
+          >
+            Add to an environment…
           </button>
         )}
         {starts && (

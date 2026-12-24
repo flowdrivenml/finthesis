@@ -123,11 +123,17 @@ def prepare(
 ) -> Launch:
     if reason := desktop_reason():
         raise FinThesisError(reason)
+    project = projects.resolve(context.paths, str(project_id)) if project_id else None
     found = scan.tools.get(identity)
     other = scan.others.get(identity)
+    if found and project:
+        try:
+            python = environments.interpreter(context.paths, environments.selected(project))
+            found = discovery.in_environment(found, python)
+        except (FinThesisError, OSError):
+            pass
     if not other and not (found and openable(found) and found.tool.open not in PAGES):
         raise FinThesisError("That app cannot be opened. Choose Check again.")
-    project = projects.resolve(context.paths, str(project_id)) if project_id else None
     folder = project.directory if project else Path.home()
     variables: dict[str, str] = {}
     settings: list[AppSetting] = []

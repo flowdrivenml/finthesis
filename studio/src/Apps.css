@@ -1,47 +1,146 @@
-.apps h2 {
-  margin-bottom: 10px;
+.apps {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
 }
-.apps .app-icon {
+.apps h2 {
+  margin: 0 0 14px;
+  font-size: 19px;
+}
+.apps h3 {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.apps-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.apps-head input[type="search"] {
+  width: min(320px, 60vw);
+}
+
+/* Tiles: a real logo on a light background, else a coloured symbol. */
+.apps .app-icon,
+.app-dialog .app-icon {
   display: inline-grid;
   flex: none;
   place-items: center;
   width: 46px;
   height: 46px;
-  border-radius: 10px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+}
+.apps .app-picture {
   /* Brand marks are drawn for a light background, in both themes. */
-  background: #f1ede4;
+  background: #f4f1ea;
 }
 .apps .app-icon img {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
 }
-.apps .app-symbol {
-  background: var(--accent);
-  border: 1px solid var(--line);
-  color: var(--gold);
+.apps .app-icon svg {
+  width: 23px;
+  height: 23px;
+  color: #17130c;
 }
-.app-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: 16px;
+.app-blue {
+  background: #6ea2ff;
+}
+.app-teal {
+  background: #63d9c4;
+}
+.app-green {
+  background: #7fd184;
+}
+.app-yellow {
+  background: #ffd36b;
+}
+.app-orange {
+  background: #ffa463;
+}
+.app-coral {
+  background: #ff9379;
+}
+.app-violet {
+  background: #c9a2ff;
+}
+.app-grey {
+  background: #c3bcae;
+}
+
+.app-cards,
+.app-rows,
+.app-grid {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+.app-cards,
+.app-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+  gap: 12px;
+}
+.app-cards li,
+.app-rows li {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
 }
 .app-cards li {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: 12px;
+  padding: 16px;
 }
+.app-cards li > p {
+  flex: 1;
+  margin: 0;
+}
+.app-rows li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "icon text menu" "icon foot foot";
+  align-items: start;
+  gap: 2px 12px;
+  padding: 14px 14px 12px;
+}
+.app-rows li > .app-icon {
+  grid-area: icon;
+}
+.app-rows .app-text {
+  grid-area: text;
+  min-width: 0;
+}
+.app-rows .app-text p,
+.app-cards p.muted {
+  margin: 0;
+}
+.app-rows .app-menu {
+  grid-area: menu;
+}
+.app-rows .app-foot {
+  grid-area: foot;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .app-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 8px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
 }
 .app-grid li {
   position: relative;
@@ -49,23 +148,46 @@
 .app-grid .app-launch {
   display: flex;
   flex-direction: column;
+  justify-content: flex-start;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  height: 100%;
-  padding: 14px 6px 10px;
-  border-color: transparent;
+  height: 112px;
+  padding: 14px 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 12px;
   background: none;
-  font-weight: 640;
+  font-weight: 620;
+  line-height: 1.25;
 }
-.app-grid .app-launch:hover {
+.app-grid .app-launch .app-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.app-grid .app-launch:hover,
+.app-grid li:focus-within .app-launch {
   border-color: var(--line);
+  background: var(--panel);
 }
 .app-grid .app-menu {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  top: 4px;
+  right: 4px;
+  opacity: 0;
 }
+.app-grid li:hover .app-menu,
+.app-grid li:focus-within .app-menu,
+.app-grid .app-menu[open] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .app-grid .app-menu {
+    opacity: 1;
+  }
+}
+
 .app-menu {
   position: relative;
 }
@@ -79,6 +201,9 @@
   list-style: none;
   color: var(--muted);
 }
+.app-menu summary:hover {
+  background: var(--raised);
+}
 .app-menu summary::-webkit-details-marker {
   display: none;
 }
@@ -88,15 +213,28 @@
   z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   width: max-content;
-  min-width: 190px;
+  min-width: 210px;
   max-width: min(420px, 80vw);
-  padding: 10px;
+  padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
   text-align: left;
+}
+.app-menu-list button,
+.app-menu-list a {
+  justify-content: flex-start;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.app-menu-list button:hover,
+.app-menu-list a:hover {
+  background: var(--accent);
 }
 .app-plan dl {
   display: grid;
@@ -115,39 +253,21 @@
   font: 12px var(--mono);
   overflow-wrap: anywhere;
 }
+
 .app-goals {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-bottom: 14px;
 }
 .app-goals button {
   border-radius: 999px;
+  background: none;
 }
 .app-goals button[aria-pressed="true"] {
   border-color: var(--gold);
   background: var(--accent);
-}
-.app-rows {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
-  gap: 0 30px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.app-rows li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
-}
-.app-rows li > div {
-  flex: 1;
-  min-width: 0;
-}
-.apps small {
-  display: block;
+  color: var(--gold);
 }
 .apps small.open {
   color: var(--green);
@@ -155,9 +275,18 @@
 .apps small.account {
   color: var(--orange);
 }
-.apps small.free {
+.apps small.free,
+.apps small.muted {
   color: var(--muted);
 }
+.apps .app-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+}
+
 .app-shade {
   position: fixed;
   inset: 0;
@@ -173,6 +302,15 @@
   max-height: calc(100vh - 32px);
   overflow: auto;
   transform: translate(-50%, -50%);
+}
+.app-dialog label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.app-dialog select {
+  flex: 1;
+  min-width: 0;
 }
 .app-command,
 .app-log {
@@ -193,6 +331,8 @@
   overflow: auto;
   font: 13px var(--mono);
 }
+
+/* Edit sidebar: ready layouts, pages and projects. */
 .sb-presets {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));

@@ -43,6 +43,8 @@ class Plan:
     blocked: str = ""
     # None when Studio does not run anything itself.
     task: jobs.Task | None = None
+    # Whether an environment install worked. None for installs on the computer.
+    check: Callable[[], bool] | None = None
 
 
 def family(release: Path = OS_RELEASE) -> str:
@@ -196,79 +198,102 @@ def _ft(*words: str) -> str:
     return shlex.join(["ft", *words])
 
 
-def project_package(paths: ProjectPaths, tool: catalogue.Tool, project: projects.Project) -> Plan:
-    """The project's own environment, changed the way FinThesis already does it."""
+def environment_has(paths: ProjectPaths, environment: str, package: str) -> bool:
+    try:
+        python = environments.interpreter(paths, environment)
+    except (FinThesisError, OSError):
+        return False
+    return canonicalize_name(package) in discovery.environment_packages(python)
+
+
+def into_environment(
+    paths: ProjectPaths, tool: catalogue.Tool, environment: str, project: projects.Project | None
+) -> Plan:
+    """One managed environment, changed the way FinThesis already does it."""
     package = tool.install.project
-    chosen = environments.selected(project)
-    if chosen == environments.STANDARD:
-        name = environment_name(paths, project)
-
-        def create(write: Callable[[str], None]) -> None:
-            made = environments.create(paths, name, packages=[package], progress=write)
-            write("Choosing the new environment for the project")
-            environments.assign(paths, project, made.id)
-
-        return Plan(
-            "new_environment",
-            "\n".join(
-                (
-                    _ft("env", "create", name, "--package", package),
-                    _ft("env", "assign", name, project.name),
-                )
-            ),
-            f"A new environment “{name}”, used by {project.name}.",
-            notes=(
-                "Standard research is protected, so the project gets its own environment. "
-                "Its notebooks then use it, without the other Standard research libraries.",
-            ),
-            task=_cancellable(create),
-        )
-    record = selection.load(paths, chosen)
-    preview = planning.preview(paths, chosen, requirements=[package])
-    others = [
+    record = selection.load(paths, environment)
+    if environment_has(paths, environment, package):
+        raise FinThesisError(f"{tool.name} is already in “{record.name}”.")
+    preview = planning.preview(paths, environment, requirements=[package])
+    users = [
         item.name
         for item in projects.discover(paths).projects
-        if item.id != project.id and environments.selected(item) == chosen
+        if environments.selected(item) == environment and (not project or item.id != project.id)
     ]
 
     def apply(write: Callable[[str], None]) -> None:
-        planning.apply_preview(paths, chosen, preview.plan_id, progress=write)
+        planning.apply_preview(paths, environment, preview.plan_id, progress=write)
 
+    used = bool(project) and environments.selected(project) == environment
     notes = list(preview.messages)
-    if others:
-        notes.append(f"This environment is also used by {', '.join(others)}.")
+    if users:
+        also = "also " if used else ""
+        notes.append(f"This environment is {also}used by {', '.join(users)}.")
     notes.append("Stop notebooks that use this environment before adding.")
+    where = f"Environment “{record.name}”"
     return Plan(
         "project",
         _ft("env", "install", record.name, package),
-        f"Environment “{record.name}”, used by {project.name}.",
+        f"{where}, used by {project.name}." if used and project else where + ".",
         notes=tuple(notes),
         changes=tuple(
             f"{c.name} {c.proposed_version or ''} ({c.action})".replace("  ", " ")
             for c in preview.changes
         ),
         task=_cancellable(apply),
+        check=lambda: environment_has(paths, environment, package),
     )
 
 
-def project_has(paths: ProjectPaths, project: projects.Project, package: str) -> bool:
-    try:
-        chosen = environments.selected(project)
-        python = environments.interpreter(paths, chosen)
-    except (FinThesisError, OSError):
-        return False
-    return canonicalize_name(package) in discovery.environment_packages(python)
+def project_package(paths: ProjectPaths, tool: catalogue.Tool, project: projects.Project) -> Plan:
+    """The project's own environment, or a new one when it uses Standard research."""
+    package = tool.install.project
+    chosen = environments.selected(project)
+    if chosen != environments.STANDARD:
+        return into_environment(paths, tool, chosen, project)
+    if environment_has(paths, chosen, package):
+        raise FinThesisError(f"{tool.name} is already in this project.")
+    name = environment_name(paths, project)
+
+    def create(write: Callable[[str], None]) -> None:
+        made = environments.create(paths, name, packages=[package], progress=write)
+        write("Choosing the new environment for the project")
+        environments.assign(paths, project, made.id)
+
+    return Plan(
+        "new_environment",
+        "\n".join(
+            (
+                _ft("env", "create", name, "--package", package),
+                _ft("env", "assign", name, project.name),
+            )
+        ),
+        f"A new environment “{name}”, used by {project.name}.",
+        notes=(
+            "Standard research is protected, so the project gets its own environment. "
+            "Its notebooks then use it, without the other Standard research libraries.",
+        ),
+        task=_cancellable(create),
+        check=lambda: environment_has(paths, environments.selected(project), package),
+    )
 
 
 def plan(
-    paths: ProjectPaths, tool: catalogue.Tool, project: projects.Project | None, distro: str
+    paths: ProjectPaths,
+    tool: catalogue.Tool,
+    project: projects.Project | None,
+    distro: str,
+    environment: str = "",
 ) -> Plan:
+    """`environment` is empty for the usual way, "project", or an environment's ID."""
     how = method(tool, distro)
-    if how == "project":
+    if environment or how == "project":
+        if not tool.install.project:
+            raise FinThesisError(f"{tool.name} cannot be added to an environment.")
+        if environment and environment != "project":
+            return into_environment(paths, tool, environment, project)
         if not project:
-            raise FinThesisError("Open a project first, then add the package to it.")
-        if project_has(paths, project, tool.install.project):
-            raise FinThesisError(f"{tool.name} is already in this project.")
+            raise FinThesisError("Choose an environment, or open a project first.")
         return project_package(paths, tool, project)
     if how == "uv_tool":
         return uv_tool(tool)

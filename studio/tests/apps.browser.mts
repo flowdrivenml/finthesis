@@ -165,6 +165,21 @@ try {
       .click();
     await suggested.getByText("TensorBoard").waitFor({ state: "detached" });
 
+    // Any eligible tool can go into an environment, chosen in the dialog.
+    await page.getByRole("button", { name: "Speed", exact: true }).click();
+    const goals = region("Browse by goal");
+    await goals.getByLabel("More about py-spy").click();
+    await goals.getByRole("button", { name: "Add to an environment…" }).click();
+    const adding = page.getByRole("dialog");
+    await adding
+      .getByText("ft env create liquidity --package py-spy")
+      .waitFor();
+    await themes("apps-add-to-environment");
+    await adding.getByLabel("Add to").selectOption("");
+    await adding.getByText("uv tool install py-spy").waitFor();
+    await page.keyboard.press("Escape");
+    await adding.waitFor({ state: "detached" });
+
     await page.getByRole("button", { name: "FPGA", exact: true }).click();
     await region("Browse by goal").getByText("Verilator").waitFor();
 

@@ -8,7 +8,7 @@ import shutil
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib.metadata import distributions
 from pathlib import Path
 
@@ -17,6 +17,7 @@ from packaging.utils import canonicalize_name
 from forge.studio.apps import catalogue, desktop_files
 
 AGE = 300
+LAUNCHERS = frozenset(("snap", "flatpak"))
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,13 @@ def environment_packages(python: Path) -> dict[str, str]:
 
 def _same(command: str, program: str, path: str) -> bool:
     found = shutil.which(command, path=path)
-    return bool(found) and os.path.realpath(found) == os.path.realpath(program)
+    if not found:
+        return False
+    real = os.path.realpath(found)
+    # Every snap command links to `snap` itself, which says nothing about the app.
+    if os.path.basename(real) in LAUNCHERS:
+        return os.path.abspath(found) == os.path.abspath(program)
+    return real == os.path.realpath(program)
 
 
 def scan() -> Scan:
@@ -112,6 +119,18 @@ def scan() -> Scan:
         if key not in claimed and entry.for_work
     }
     return Scan(tools=tools, others=others, made=time.monotonic())
+
+
+def in_environment(found: Found, python: Path) -> Found:
+    """The tool as a project sees it, when its environment holds the program."""
+    # Studio's own Python is not a place to run tools from.
+    if found.program or python == Path(sys.executable):
+        return found
+    for name in found.tool.commands:
+        program = python.parent / name
+        if program.is_file() and os.access(program, os.X_OK):
+            return replace(found, program=str(program))
+    return found
 
 
 class Cache:

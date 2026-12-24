@@ -7,7 +7,10 @@ are served, small ones, and only from folders where programs keep their icons.
 
 import configparser
 import os
+import struct
 import time
+import zlib
+from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
 import httpx
@@ -47,6 +50,63 @@ def read(path: Path) -> Icon | None:
         return (data, kind) if data.startswith(PNG) else None
     start = data[:1024].lstrip(b"\xef\xbb\xbf").lstrip()
     return (data, kind) if start.startswith(b"<") and b"<svg" in data[:4096] else None
+
+
+def _png(width: int, height: int, rows: bytes) -> bytes:
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)
+    return PNG + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def from_ico(data: bytes) -> bytes | None:
+    """The largest picture of an ICO file as a PNG. Web favicons come this way."""
+    try:
+        reserved, kind, count = struct.unpack_from("<HHH", data)
+        if reserved or kind != 1:
+            return None
+        found: list[tuple[int, int, int]] = []
+        for number in range(min(count, 32)):
+            width, *_, size, offset = struct.unpack_from("<BBBBHHII", data, 6 + 16 * number)
+            found.append((width or 256, offset, size))
+        for _, offset, size in sorted(found, reverse=True):
+            image = data[offset : offset + size]
+            if image.startswith(PNG):
+                return image
+            head, width, double, _, bits, packed = struct.unpack_from("<IiiHHI", image)
+            height = double // 2
+            if bits != 32 or packed or not (0 < width <= 256 and 0 < height <= 256):
+                continue
+            pixels = image[head : head + width * height * 4]
+            if len(pixels) != width * height * 4:
+                continue
+            rows = bytearray()
+            # A bitmap is stored bottom row first, as blue, green, red, alpha.
+            for row in range(height - 1, -1, -1):
+                line = bytearray(pixels[row * width * 4 : (row + 1) * width * 4])
+                line[0::4], line[2::4] = line[2::4], line[0::4]
+                rows += b"\0" + line
+            return _png(width, height, bytes(rows))
+    except struct.error:
+        return None
+    return None
+
+
+def shipped(source: catalogue.PackageIcon) -> Icon | None:
+    """A logo from a package installed beside Studio, named by the list."""
+    try:
+        path = Path(str(distribution(source.distribution).locate_file(source.path)))
+        if path.stat().st_size > LIMIT:
+            return None
+        data = path.read_bytes()
+    except (PackageNotFoundError, OSError):
+        return None
+    if data.startswith(PNG):
+        return data, "image/png"
+    converted = from_ico(data)
+    return (converted, "image/png") if converted else None
 
 
 def _themes() -> list[str]:
@@ -155,7 +215,7 @@ class Icons:
         if not found:
             return None
         names = [found.entry.icon] if found.entry else []
-        names += [*found.tool.desktop_ids, *found.tool.commands]
+        names += [*found.tool.desktop_ids, *found.tool.commands, *found.tool.icon_names]
         return next((icon for name in names if (icon := index.find(name))), None)
 
     def flathub(self, app: str, url: str = "") -> Icon | None:
@@ -193,6 +253,8 @@ class Icons:
         tool = catalogue.tool(identity)
         if not tool:
             return None
+        if tool.package_icon and (icon := shipped(tool.package_icon)):
+            return icon
         if tool.install.flathub and (icon := self.flathub(tool.install.flathub)):
             return icon
         if tool.icon:

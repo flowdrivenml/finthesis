@@ -3534,6 +3534,16 @@ export interface components {
             version: string | null;
             opens: components["schemas"]["Opens"];
             action: components["schemas"]["Action-Output"];
+            /**
+             * Package
+             * @default
+             */
+            package: string;
+            /**
+             * Computer
+             * @default false
+             */
+            computer: boolean;
         };
         /** AppList */
         AppList: {
@@ -7126,6 +7136,11 @@ export interface components {
         forge__studio__apps__routes__Target: {
             tool: components["schemas"]["AppId"];
             project?: components["schemas"]["ProjectId"];
+            /**
+             * Environment
+             * @default
+             */
+            environment: string;
         };
         /** Refresh */
         forge__studio__data_checks__Refresh: {
