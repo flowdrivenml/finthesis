@@ -140,6 +140,7 @@ handoff.md
 # Maintained workload and persistent normalization test outputs.
 !engine/tests/historical/fixtures/normalize.json
 !engine/tests/historical/fixtures/merge.json
+!engine/tests/historical/fixtures/builtin-baseline.json
 !engine/src/research/execution/examples/paper.json
 /data/tests/historical/normalize/
 

@@ -1,0 +1,849 @@
+{
+  "binance.future.inverse.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "66eacb6e4390305f529c5d6d9659ba0ade31a4ce9713280edc7b178774f85cda",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"binance\", ]|PrimitiveArray<Int64> [   5, ]|StringArray [   \"BTCUSD_261225\", ]|StringArray [   \"unit.binance.future.inverse.BTCUSD_261225\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   15000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   3000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "binance.future.linear.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "3a7e29a5be5ca537a4bd1476d6d8010c60db7888600403104a0987f5639d7976",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"binance\", ]|PrimitiveArray<Int64> [   4, ]|StringArray [   \"BTCUSDT_261225\", ]|StringArray [   \"unit.binance.future.linear.BTCUSDT_261225\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "binance.perpetual.inverse.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "2c36c8b97b0c03c3093f79df082b5aa540c4c2c7e03cb4477daeadd5beb4b6f4",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"binance\", ]|PrimitiveArray<Int64> [   3, ]|StringArray [   \"BTCUSD_PERP\", ]|StringArray [   \"unit.binance.perpetual.inverse.BTCUSD_PERP\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   15000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   3000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "binance.perpetual.linear.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "870c0501e45eb5f23fb6734ed07ac6ea5830c775d469a38151e8efb88f3fb7a4",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"binance\", ]|PrimitiveArray<Int64> [   2, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.binance.perpetual.linear.BTCUSDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "binance.spot.spot.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "c9acfb749cc45a3e64bbdad59d562321fb015f1ca20be6756667fbe17415fe38",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"binance\", ]|PrimitiveArray<Int64> [   1, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.binance.spot.spot.BTCUSDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "bitget.perpetual.linear.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "bf7fe891c5aff5a259f804066c7c1e4e32762abab2f7ccfc6869aa2770a16cca",
+    "rows": [
+      "PrimitiveArray<Int64> [   1000000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bitget\", ]|PrimitiveArray<Int64> [   7, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bitget.perpetual.linear.BTCUSDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1000000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bitget\", ]|PrimitiveArray<Int64> [   7, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bitget.perpetual.linear.BTCUSDT\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   12000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   2000000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bitget\", ]|PrimitiveArray<Int64> [   7, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bitget.perpetual.linear.BTCUSDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "bitget.perpetual.linear.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "aad6ad76f234c762ce288fe70e431ce8acfa9a9ea5c53891707ebec716001cd5",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bitget\", ]|PrimitiveArray<Int64> [   7, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bitget.perpetual.linear.BTCUSDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "bitget.spot.spot.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "9c402021e5f5ab1230a61ddc58ddecb9ed432e04c77ebb542fc8d09f559a7200",
+    "rows": [
+      "PrimitiveArray<Int64> [   1000000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bitget\", ]|PrimitiveArray<Int64> [   6, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bitget.spot.spot.BTCUSDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1000000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bitget\", ]|PrimitiveArray<Int64> [   6, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bitget.spot.spot.BTCUSDT\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   12000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   2000000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bitget\", ]|PrimitiveArray<Int64> [   6, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bitget.spot.spot.BTCUSDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "bitget.spot.spot.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "58f823ebaff4ccbc0f5db046e1d0ae1b675edd878c1dccb5320d70290733f221",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bitget\", ]|PrimitiveArray<Int64> [   6, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bitget.spot.spot.BTCUSDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "bybit.future.linear.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "108298a2c6ad5fab8033c57bc4db5030287c03d888e97ad4212f74314a67a08a",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1250000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   11, ]|StringArray [   \"BTCUSDT-25DEC26\", ]|StringArray [   \"unit.bybit.future.linear.BTCUSDT-25DEC26\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1250000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   11, ]|StringArray [   \"BTCUSDT-25DEC26\", ]|StringArray [   \"unit.bybit.future.linear.BTCUSDT-25DEC26\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   12000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   1500000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   11, ]|StringArray [   \"BTCUSDT-25DEC26\", ]|StringArray [   \"unit.bybit.future.linear.BTCUSDT-25DEC26\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "bybit.future.linear.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "2bb493509896337d036daa02224ee52a2706a66b5cec5b62fbe437c57b42b312",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   11, ]|StringArray [   \"BTCUSDT-25DEC26\", ]|StringArray [   \"unit.bybit.future.linear.BTCUSDT-25DEC26\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "bybit.perpetual.inverse.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "bdd123fd97484b36016802411f7bdd9665fa4092a8e252ce069359d55cc5003a",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1250000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   10, ]|StringArray [   \"BTCUSD\", ]|StringArray [   \"unit.bybit.perpetual.inverse.BTCUSD\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   100000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1250000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   10, ]|StringArray [   \"BTCUSD\", ]|StringArray [   \"unit.bybit.perpetual.inverse.BTCUSD\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   75000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   1500000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   10, ]|StringArray [   \"BTCUSD\", ]|StringArray [   \"unit.bybit.perpetual.inverse.BTCUSD\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "bybit.perpetual.inverse.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "34b195856b4be244a499c6ed85bc320b6f4dd4870a79b16555c97c2dad17465c",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   10, ]|StringArray [   \"BTCUSD\", ]|StringArray [   \"unit.bybit.perpetual.inverse.BTCUSD\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   150000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "bybit.perpetual.linear.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "36660227b41434cc7356f60244ec8860495443aa11bc35829540145ed8d03eb2",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1250000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   9, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bybit.perpetual.linear.BTCUSDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1250000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   9, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bybit.perpetual.linear.BTCUSDT\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   12000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   1500000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   9, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bybit.perpetual.linear.BTCUSDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "bybit.perpetual.linear.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "c8c40eb00663af390ceae9f29d2d064c10206455863b3927b84ef4d349491c68",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   9, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bybit.perpetual.linear.BTCUSDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "bybit.spot.spot.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "43b36cbb8ad2e9e808d2117c97ae4dfbbbbf7e8ed7b62848c23d2fe328ef9972",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1250000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   8, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bybit.spot.spot.BTCUSDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1250000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   8, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bybit.spot.spot.BTCUSDT\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   12000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   1500000000, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   8, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bybit.spot.spot.BTCUSDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "bybit.spot.spot.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "910a95ac148df8e83c99210a35622a721b0986849276a5ba13e36ba81b139ab5",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"bybit\", ]|PrimitiveArray<Int64> [   8, ]|StringArray [   \"BTCUSDT\", ]|StringArray [   \"unit.bybit.spot.spot.BTCUSDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "gateio.perpetual.inverse.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "5c2164fb21e7d9722ba3ae661883a1f1e9dfe24cb0459e4daf4dd866b2501ce3",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   14, ]|StringArray [   \"BTC_USD\", ]|StringArray [   \"unit.gateio.perpetual.inverse.BTC_USD\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   100000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   14, ]|StringArray [   \"BTC_USD\", ]|StringArray [   \"unit.gateio.perpetual.inverse.BTC_USD\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   75000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "gateio.perpetual.inverse.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "103d3f524da09cc4941c92f6fbbdc3e4ed255860b10dc3154559a9652635f74b",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   14, ]|StringArray [   \"BTC_USD\", ]|StringArray [   \"unit.gateio.perpetual.inverse.BTC_USD\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   150000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "gateio.perpetual.linear.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "aa7f71897708a5aedb7d47e9053e24d3655a5149e8ce263dbb3e172eaa4ae973",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   13, ]|StringArray [   \"BTC_USDT\", ]|StringArray [   \"unit.gateio.perpetual.linear.BTC_USDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   400000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   13, ]|StringArray [   \"BTC_USDT\", ]|StringArray [   \"unit.gateio.perpetual.linear.BTC_USDT\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   3000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   1200000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "gateio.perpetual.linear.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "e0677267afc7db2cf6c3e7b5c5985743df9794987662539899acbea8cba92c01",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   13, ]|StringArray [   \"BTC_USDT\", ]|StringArray [   \"unit.gateio.perpetual.linear.BTC_USDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   3000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   600000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "gateio.spot.spot.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "62cd4257ea21fae809e3241bc4004470dfb6f47e8819a3fcd72e3bb1e717a1ed",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   12, ]|StringArray [   \"BTC_USDT\", ]|StringArray [   \"unit.gateio.spot.spot.BTC_USDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   12, ]|StringArray [   \"BTC_USDT\", ]|StringArray [   \"unit.gateio.spot.spot.BTC_USDT\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   12000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   12, ]|StringArray [   \"BTC_USDT\", ]|StringArray [   \"unit.gateio.spot.spot.BTC_USDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   null, ]"
+    ]
+  },
+  "gateio.spot.spot.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "22db80aa636341cedefba812ac4082b8282008f474580515234b6b1a420064d0",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"gateio\", ]|PrimitiveArray<Int64> [   12, ]|StringArray [   \"BTC_USDT\", ]|StringArray [   \"unit.gateio.spot.spot.BTC_USDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "okx.future.inverse.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "003d627c10b3dd68c1487ec47925fd9f115cb6c4a73ff3955f9646688f73f1e4",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   19, ]|StringArray [   \"BTC-USD-261225\", ]|StringArray [   \"unit.okx.future.inverse.BTC-USD-261225\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   10000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<UInt64> [   1, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   19, ]|StringArray [   \"BTC-USD-261225\", ]|StringArray [   \"unit.okx.future.inverse.BTC-USD-261225\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   7500000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   3000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<UInt64> [   2, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   19, ]|StringArray [   \"BTC-USD-261225\", ]|StringArray [   \"unit.okx.future.inverse.BTC-USD-261225\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<UInt64> [   0, ]"
+    ]
+  },
+  "okx.future.inverse.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "d0e2096db9e72ee27e28f40ca5603957ac1adc386fd7623081261f2174a3f552",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   19, ]|StringArray [   \"BTC-USD-261225\", ]|StringArray [   \"unit.okx.future.inverse.BTC-USD-261225\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   15000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   3000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "okx.future.linear.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "2b01d2b207c5de7e38f079f6daf0cf50ae052385dac6f85a77d32e629425f541",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   18, ]|StringArray [   \"BTC-USD_UM-261225\", ]|StringArray [   \"unit.okx.future.linear.BTC-USD_UM-261225\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   200000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   40000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<UInt64> [   1, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   18, ]|StringArray [   \"BTC-USD_UM-261225\", ]|StringArray [   \"unit.okx.future.linear.BTC-USD_UM-261225\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   300000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   120000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<UInt64> [   2, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   18, ]|StringArray [   \"BTC-USD_UM-261225\", ]|StringArray [   \"unit.okx.future.linear.BTC-USD_UM-261225\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<UInt64> [   0, ]"
+    ]
+  },
+  "okx.future.linear.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "893e69c4f7f841da152c2d920b7f6e3fff9e71cdd619b8017650f20299b06185",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   18, ]|StringArray [   \"BTC-USD_UM-261225\", ]|StringArray [   \"unit.okx.future.linear.BTC-USD_UM-261225\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   300000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   60000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "okx.perpetual.inverse.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "a52ce946787caa6f2a7443606491d1f603d7a666d61077bc06ad2541a99ae7a1",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   17, ]|StringArray [   \"BTC-USD-SWAP\", ]|StringArray [   \"unit.okx.perpetual.inverse.BTC-USD-SWAP\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   10000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<UInt64> [   1, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   17, ]|StringArray [   \"BTC-USD-SWAP\", ]|StringArray [   \"unit.okx.perpetual.inverse.BTC-USD-SWAP\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   7500000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   3000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<UInt64> [   2, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   17, ]|StringArray [   \"BTC-USD-SWAP\", ]|StringArray [   \"unit.okx.perpetual.inverse.BTC-USD-SWAP\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<UInt64> [   0, ]"
+    ]
+  },
+  "okx.perpetual.inverse.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "0255f1dce5d8e868991da674ac66da9e0c52f8e35b317cf33fdf826c53e4b8c1",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   17, ]|StringArray [   \"BTC-USD-SWAP\", ]|StringArray [   \"unit.okx.perpetual.inverse.BTC-USD-SWAP\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   15000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   3000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "okx.perpetual.linear.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "26e46e3759bbb533b63d61261039f01ddd34ccdd32c5fdb0594ed39411850bbe",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   16, ]|StringArray [   \"BTC-USDT-SWAP\", ]|StringArray [   \"unit.okx.perpetual.linear.BTC-USDT-SWAP\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   200000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   40000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<UInt64> [   1, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   16, ]|StringArray [   \"BTC-USDT-SWAP\", ]|StringArray [   \"unit.okx.perpetual.linear.BTC-USDT-SWAP\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   300000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   120000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<UInt64> [   2, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   16, ]|StringArray [   \"BTC-USDT-SWAP\", ]|StringArray [   \"unit.okx.perpetual.linear.BTC-USDT-SWAP\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<UInt64> [   0, ]"
+    ]
+  },
+  "okx.perpetual.linear.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "e706cc0fe6057b9ce6504fe06fa9d4284d5d93539f607852afe6f1b0efb6bb49",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   16, ]|StringArray [   \"BTC-USDT-SWAP\", ]|StringArray [   \"unit.okx.perpetual.linear.BTC-USDT-SWAP\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   300000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   60000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "okx.spot.spot.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "b84878cd1a8b3f59734a5e63e3bab23cf6c0ca82ddeec154be6e6324e1f7d9bf",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   15, ]|StringArray [   \"BTC-USDT\", ]|StringArray [   \"unit.okx.spot.spot.BTC-USDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   1, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   15, ]|StringArray [   \"BTC-USDT\", ]|StringArray [   \"unit.okx.spot.spot.BTC-USDT\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   12000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   2, ]",
+      "PrimitiveArray<Int64> [   1500000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   15, ]|StringArray [   \"BTC-USDT\", ]|StringArray [   \"unit.okx.spot.spot.BTC-USDT\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   0, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   0, ]"
+    ]
+  },
+  "okx.spot.spot.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "b49b18be9b4c59594a3a12d02fe7688c81a1b6c3419182a0cb093bff34afc567",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   null, ]|StringArray [   \"okx\", ]|PrimitiveArray<Int64> [   15, ]|StringArray [   \"BTC-USDT\", ]|StringArray [   \"unit.okx.spot.spot.BTC-USDT\", ]|StringArray [   \"7\", ]|PrimitiveArray<UInt64> [   null, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   true, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  },
+  "xnas.equity.equity.depth": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "order_count:UInt64:true"
+    ],
+    "fingerprint": "734202e207b3efc1e1175c5566b7614e6c8b6f49ae2b05704ccc1aa9f43d925a",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1260000000, ]|StringArray [   \"xnas\", ]|PrimitiveArray<Int64> [   20, ]|StringArray [   \"AAPL\", ]|StringArray [   \"unit.xnas.equity.equity.AAPL\", ]|StringArray [   \"bid\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   20000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   1, ]",
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1260000000, ]|StringArray [   \"xnas\", ]|PrimitiveArray<Int64> [   20, ]|StringArray [   \"AAPL\", ]|StringArray [   \"unit.xnas.equity.equity.AAPL\", ]|StringArray [   \"ask\", ]|PrimitiveArray<Decimal256(76, 28)> [   4000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   12000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<UInt64> [   1, ]"
+    ]
+  },
+  "xnas.equity.equity.trades": {
+    "columns": [
+      "event_timestamp_ns:Int64:false",
+      "system_timestamp_ns:Int64:true",
+      "exchange:Utf8:false",
+      "instrument_id:Int64:false",
+      "symbol:Utf8:false",
+      "stream_id:Utf8:false",
+      "trade_id:Utf8:true",
+      "sequence:UInt64:true",
+      "side:Utf8:false",
+      "price:Decimal256(76, 28):false",
+      "quantity_base:Decimal256(76, 28):true",
+      "quantity_quote:Decimal256(76, 28):true",
+      "quantity_contracts:Decimal256(76, 28):true",
+      "is_rpi:Boolean:true",
+      "trade_iv:Decimal256(76, 28):true",
+      "mark_iv:Decimal256(76, 28):true",
+      "index_price:Decimal256(76, 28):true",
+      "mark_price:Decimal256(76, 28):true"
+    ],
+    "fingerprint": "847f0c25096de989b27d12badf2f679abbd68b4a999b96279f6e81828db5617a",
+    "rows": [
+      "PrimitiveArray<Int64> [   1250000000, ]|PrimitiveArray<Int64> [   1260000000, ]|StringArray [   \"xnas\", ]|PrimitiveArray<Int64> [   20, ]|StringArray [   \"AAPL\", ]|StringArray [   \"unit.xnas.equity.equity.AAPL\", ]|StringArray [   null, ]|PrimitiveArray<UInt64> [   7, ]|StringArray [   \"buy\", ]|PrimitiveArray<Decimal256(76, 28)> [   2000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   30000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   6000000000000000000000000000000, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|BooleanArray [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]|PrimitiveArray<Decimal256(76, 28)> [   null, ]"
+    ]
+  }
+}
