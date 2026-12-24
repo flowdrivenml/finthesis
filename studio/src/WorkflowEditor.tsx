@@ -2277,6 +2277,14 @@ export function Workflows(props: Workspace) {
       <ErrorNotice error={inventory.error || file.error || market.error} />
       {family === "normalize" && <Profiles context={context} />}
       {(family === "import" || family === "registration") && (
+        <p>
+          Bringing your own trades or depth file?{" "}
+          <button type="button" onClick={() => navigate("/add-data")}>
+            Use Add data
+          </button>
+        </p>
+      )}
+      {(family === "import" || family === "registration") && (
         <Imports key={family} {...props} />
       )}
       {workflow && (

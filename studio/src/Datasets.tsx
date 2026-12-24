@@ -2,6 +2,7 @@ import { PinButton } from "./PinButton";
 import { useState, lazy, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  FilePlus2,
   ChevronLeft,
   ChevronRight,
   Filter,
@@ -503,6 +504,10 @@ function Inventory({ workspace }: { workspace: Workspace }) {
             aria-label="Refresh datasets"
           >
             <RefreshCw />
+          </button>
+          <button onClick={() => navigate("/add-data")}>
+            <FilePlus2 />
+            Add data
           </button>
           <button aria-pressed={expanded} onClick={() => expand(!expanded)}>
             <Filter />
