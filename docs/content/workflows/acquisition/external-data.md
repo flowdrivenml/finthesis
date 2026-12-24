@@ -1,5 +1,7 @@
 # Bring external data
 
+For a file of trades or L2 depth, use [Add data](add-data.md) in Studio. This page describes the recipe and command-line route.
+
 Register recordings you already have, such as your own captures or purchased files, so FinThesis can normalize them. The original bytes are preserved and their source is recorded.
 
 See the [BYOD guide](../../examples/bring-your-own-data/index.md) for the complete workflow and a real recording example.

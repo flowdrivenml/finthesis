@@ -1,5 +1,7 @@
 # Create a normalization profile
 
+You do not need a profile to bring your own file: [Add data](../acquisition/add-data.md) makes one for you.
+
 In [Studio](../studio.md), open **Workflows → Normalize → Browse profiles**. On Linux or macOS, create a draft or clone an installed profile with a new ID. Edit the fields or TOML, then choose **Save validated draft**. A draft alone cannot supply an installed profile for registration.
 
 Under **Review installation**, check the fingerprint, draft digest and selected registry. Forge checks the exchange in this registry. Installation shares the profile across the workspace, including other registries. Verify that your source actually matches this interpretation before using it.

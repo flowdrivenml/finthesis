@@ -15,6 +15,7 @@
       "Get data": [
         "workflows/acquisition",
         "workflows/acquisition/historical-data",
+        "workflows/acquisition/add-data",
         "workflows/acquisition/external-data",
         "workflows/acquisition/forge",
         "workflows/acquisition/managing-acquisitions",

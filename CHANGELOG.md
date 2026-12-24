@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Add data** in Studio takes a trade or L2 depth file you already have into Datasets without any configuration. It reads CSV, TSV, JSON, JSON lines, Parquet, Arrow, XLSX, Databento DBN and LOBSTER, inside GZ, ZST, BZ2, XZ, LZ4, ZIP and TAR layers.
+- Option markets can be normalized.
+- Removed custom canonical schemas. Trades and L2 depth are the supported data types.
+
 ## 0.1.0 — 2026-11-25
 
 - First source release of the operational historical workflow. Discover and acquire supported archives, register external recordings, normalize and merge events, and optionally convert quote values.

@@ -1,5 +1,7 @@
 # Bring your own historical data
 
+For a file of trades or L2 depth, use [Add data](../../workflows/acquisition/add-data.md) in Studio: it needs no configuration. The steps below are the manual route.
+
 Use managed registration for purchased files, recordings, or exports you already have. Exchange acquisition locates and downloads archives from configured venues. Registration copies the files you select into managed raw storage and records their provenance and interpretation in the same SQLite registry.
 
 1. Inspect representative source records, including unusual trade sides, missing values, and depth messages at the beginning and end. Confirm timestamp encoding, quantity denomination, instrument identifiers, ordering guarantees, and whether a depth message represents a state or a change. Use provider documentation to establish sequence semantics.
@@ -9,6 +11,6 @@ Use managed registration for purchased files, recordings, or exports you already
 5. Write a normalization recipe selecting the registered source key, venue, instrument, data type, and interval. Run `ft --json normalize prepare PATH --testing`. Forge uses SQLite to select managed copies and resolve instrument and specification authority, then validates the prepared batch with Rust. Use `ft normalize run BATCH.json --testing` to execute it. The result maps the primary files to SQLite file dataset IDs and reports the shared publication.
 6. Inspect each dataset's `manifest.json` and the Parquet paths listed there. Compare physical records read and processed, logical events, canonical rows, exclusions, and integrity counters. For depth, use `events.parquet` to associate each observation with its canonical row range, including zero-row observations. Check the boundary coverage before interpreting reconstructed state.
 
-Use an export to supported CSV or JSONL when your original format has no reader. Preserve the originals and record the conversion and format in provenance. Native DBN is outside the current normalization workflow. The managed registration and publication commands currently require the configured testing SQLite database.
+Use an export to supported CSV or JSONL when your original format has no reader. Preserve the originals and record the conversion and format in provenance. Native DBN is outside the manual normalization workflow; [Add data](../../workflows/acquisition/add-data.md) reads it. The managed registration and publication commands currently require the configured testing SQLite database.
 
 The [Databento AAPL walkthrough](databento/index.md) includes complete declarations, profiles, and a recipe for both trades and bounded order-book observations.

@@ -1,6 +1,6 @@
 # Historical data acquisition
 
-Acquisition discovers provider archives, records their identities, and downloads verified local copies. It does not normalize market events. Register external recordings and purchased files through the [BYOD workflow](../../examples/bring-your-own-data/index.md) to preserve their declared origin and bytes.
+Acquisition discovers provider archives, records their identities, and downloads verified local copies. It does not normalize market events. Add your own trade and depth files with [Add data](add-data.md); the [BYOD workflow](../../examples/bring-your-own-data/index.md) is the manual route.
 
 Use [Markets](../markets/index.md) to inspect current instrument metadata and statistics. Check the historical provider and date separately before selecting archives.
 
