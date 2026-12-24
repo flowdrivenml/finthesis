@@ -9,6 +9,8 @@ pub const PROFILE: &str = "marketforge_profile";
 pub const TRADE_IDENTITY: &str = "marketforge_trade_identity";
 pub const FEEDS: &str = "marketforge_feeds";
 pub const TRADE_INSTRUMENT: &str = "marketforge_trade_instrument";
+/// Set for imported layouts: the clean step already kept one instrument only.
+pub const TRADE_ONE_INSTRUMENT: &str = "finthesis_one_instrument";
 pub const TRADE_JSONL: &str = "marketforge_trade_jsonl";
 pub const SUBMISSION_SHA256: &str = "marketforge_submission_sha256";
 pub const INSTRUMENT_NAMESPACE: &str = "/marketforge_source/instrument_namespace";

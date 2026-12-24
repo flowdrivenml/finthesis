@@ -348,6 +348,9 @@ fn compile_wire(wire: Unified, path: &Path, data_type: &str) -> Result<(Profile,
             rules: effective,
         });
     }
+    if super::import_layout(&wire.id).is_some() {
+        raw[wire::TRADE_ONE_INSTRUMENT] = true.into();
+    }
     let profile = Profile {
         schema_version: 1,
         id: wire.id.clone(),

@@ -15,6 +15,8 @@ impl crate::shared::formats::trades::InstrumentMatcher {
         let column = task.raw_schema[wire::TRADE_INSTRUMENT].as_str();
         let policy = if column.is_some() {
             IdentityPolicy::Strict
+        } else if task.raw_schema[wire::TRADE_ONE_INSTRUMENT] == true {
+            IdentityPolicy::TrustSource
         } else {
             identity_policy(task)
         };
