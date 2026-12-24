@@ -72,6 +72,11 @@ def environment_packages(python: Path) -> dict[str, str]:
     return packages([str(item) for item in sorted(library.glob("python*/site-packages"))])
 
 
+def _same(command: str, program: str, path: str) -> bool:
+    found = shutil.which(command, path=path)
+    return bool(found) and os.path.realpath(found) == os.path.realpath(program)
+
+
 def scan() -> Scan:
     entries = desktop_files.scan()
     path = search_path()
@@ -80,17 +85,26 @@ def scan() -> Scan:
     claimed: set[str] = set()
     for item in catalogue.load().tools:
         matches = [entries[key] for key in item.desktop_ids if key in entries]
-        claimed.update(entry.id for entry in matches)
         program = next(
             (found for name in item.commands if (found := shutil.which(name, path=path))), ""
         )
+        # A distribution may name the desktop file its own way. It is the same
+        # app when it starts the same program.
+        if program:
+            matches += [
+                entry
+                for entry in entries.values()
+                if entry not in matches and _same(entry.command[0], program, path)
+            ]
+        claimed.update(entry.id for entry in matches)
         release = own.get(canonicalize_name(item.package)) if item.package else None
         tools[item.id] = Found(
             tool=item,
             program=os.path.abspath(program) if program else "",
             entry=matches[0] if matches else None,
             version=release,
-            built_in=release is not None,
+            # Only tools Studio itself can open count, not its libraries.
+            built_in=release is not None and item.open in ("service", "notebook"),
         )
     others = {
         "app." + key: entry

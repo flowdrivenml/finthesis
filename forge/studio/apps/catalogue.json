@@ -50,7 +50,8 @@
       "open": "editor",
       "desktop_ids": [
         "code",
-        "com.visualstudio.code"
+        "com.visualstudio.code",
+        "com.microsoft.VSCode"
       ],
       "commands": [
         "code"

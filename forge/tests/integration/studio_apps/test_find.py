@@ -64,6 +64,9 @@ def test_flatpak_duplicates_and_unwanted_apps(machine: Machine) -> None:
     )
     machine.desktop(machine.flatpak, "org.zotero.Zotero", Categories="Office;")
     machine.desktop(machine.system, "other-ide", Name="Other IDE")
+    # A distribution's own file name for the same program.
+    machine.desktop(machine.system, "com.microsoft.Other", Exec=f"{machine.bin}/code %F")
+    # A library in Studio's Python is not an installed app.
     machine.desktop(machine.system, "a-game", Categories="Game;Science;")
     machine.desktop(machine.system, "panel", Categories="Settings;Development;")
     machine.desktop(machine.system, "private-diary", Categories="Office;")
@@ -71,6 +74,7 @@ def test_flatpak_duplicates_and_unwanted_apps(machine: Machine) -> None:
     assert result.tools["vscode"].entry and result.tools["vscode"].program
     assert result.tools["zotero"].installed
     assert set(result.others) == {"app.other-ide"}
+    assert not result.tools["duckdb"].installed
     flatpak = desktop_files.scan()["com.visualstudio.code"].command
     assert "%U" not in flatpak and "@@u" not in flatpak and "--file-forwarding" not in flatpak
 
