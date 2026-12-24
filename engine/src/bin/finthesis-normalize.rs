@@ -1,4 +1,5 @@
 use finthesis_engine::historical::{
+    clean,
     config::wire,
     normalize::manifest::{RawInputs, fingerprints, registration},
 };
@@ -49,9 +50,17 @@ use finthesis_engine::tui::processing::{
             "protocol",
             "runtime_settings",
             "runtime_schema",
+            "inspect_source",
+            "clean_source",
         ])
 ))]
 struct Args {
+    /// Read a user's own file and suggest what it holds, without changing it.
+    #[arg(long)]
+    inspect_source: Option<PathBuf>,
+    /// Convert a user's own file into the standard file Normalize reads.
+    #[arg(long)]
+    clean_source: Option<PathBuf>,
     /// Resolve profiles and bounded archive family identities without normalizing.
     #[arg(long)]
     resolve_batch: Option<PathBuf>,
@@ -345,6 +354,31 @@ fn execute(
 
 // -----------------------------------------------------------------------------
 
+/// Read one request file and print one JSON answer, so refusals stay structured.
+fn clean_step(
+    path: &Path,
+    run: impl Fn(&clean::Request) -> clean::Result<serde_json::Result<serde_json::Value>>,
+) -> std::process::ExitCode {
+    let result = fs::read(path)
+        .map_err(|error| clean::CleanError::new("request", error.to_string()))
+        .and_then(|bytes| {
+            serde_json::from_slice::<clean::Request>(&bytes)
+                .map_err(|error| clean::CleanError::new("request", error.to_string()))
+        })
+        .and_then(|request| run(&request))
+        .and_then(|value| value.map_err(|error| clean::CleanError::new("io", error.to_string())));
+    match result {
+        Ok(value) => {
+            println!("{value}");
+            std::process::ExitCode::SUCCESS
+        }
+        Err(error) => {
+            println!("{}", serde_json::json!({ "error": error }));
+            std::process::ExitCode::from(2)
+        }
+    }
+}
+
 fn main() -> std::process::ExitCode {
     #[cfg(feature = "monitor-tui")]
     {
@@ -364,6 +398,16 @@ fn main() -> std::process::ExitCode {
         }
     }
     let args = Args::parse();
+    if let Some(path) = &args.inspect_source {
+        return clean_step(path, |request| {
+            clean::inspect(request).map(serde_json::to_value)
+        });
+    }
+    if let Some(path) = &args.clean_source {
+        return clean_step(path, |request| {
+            clean::clean(request).map(serde_json::to_value)
+        });
+    }
     if (args.raw_pins.is_some()
         && args.batch.is_none()
         && args.validate_batch.is_none()

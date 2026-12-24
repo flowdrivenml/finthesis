@@ -1,4 +1,6 @@
 #[cfg(feature = "historical")]
+pub mod clean;
+#[cfg(feature = "historical")]
 pub mod convert;
 pub mod job;
 #[cfg(feature = "historical")]
