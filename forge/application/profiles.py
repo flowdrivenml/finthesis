@@ -45,9 +45,9 @@ def draft_path(paths: ProjectPaths, profile_id: str) -> Path:
 
 
 def clone_profile(paths: ProjectPaths, original: Path, profile_id: str) -> Path:
-    exchange, instrument_type, market_category, kind = profiles.identity(profile_id).split(".")
+    exchange, instrument_type, market_category, kind = profiles.identity(profile_id).split(".")[:4]
     entry = profiles.inspect(original)
-    if profile_id == entry["id"] or kind != str(entry["id"]).rsplit(".", 1)[1]:
+    if profile_id == entry["id"] or kind != profiles.kind_of(str(entry["id"])):
         raise FinThesisError("Use a new profile ID with the same trades or depth kind.")
     if profiles.installed(paths, profile_id).exists():
         raise FinThesisError("A profile with that ID is already installed.")
@@ -93,7 +93,7 @@ def profile_form(
     from functools import partial
 
     schema = load_schema()
-    kind = profile_id.rsplit(".", 1)[1]
+    kind = profile_id.split(".")[3]
     fields: list[Field] = []
     preset: Values = {"profile": profile_id}
     fields.append(Field("profile", "Profile ID", group="Identity"))

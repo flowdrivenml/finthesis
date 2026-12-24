@@ -51,6 +51,7 @@ from forge.historical.normalization.provenance import specifications
 from forge.historical.normalization.ranking import RankingSelection, positions_for
 from forge.historical.normalization.resolution import require
 from forge.historical.normalization.service import default_output_paths, output_paths, write_job
+from forge.historical.profiles.service import kind_of
 from forge.markets.models import obj
 from forge.markets.ranking.service import find_latest_snapshot
 from forge.shared import compatibility
@@ -618,8 +619,9 @@ async def resolve_exact_archive(
     resolved = await resolve_archive(
         c, paths, row, kind, profile_root=profile_root, executable=executable
     )
-    profile = (
-        ".".join(str(row[key]) for key in ("exchange", "instrument_type", "market_category"))
+    profile = str(
+        resolved.task.get("profile_id")
+        or ".".join(str(row[key]) for key in ("exchange", "instrument_type", "market_category"))
         + "."
         + kind
     )
@@ -984,7 +986,7 @@ def stage_batch(
     profiles = profile_inventory(paths, historical)
     for item in profiles:
         original = Path(item["location"])
-        target = profile_root / "profiles" / item["id"].rsplit(".", 1)[1] / original.name
+        target = profile_root / "profiles" / kind_of(item["id"]) / original.name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(original, target)
         require(checksum(target) == item["sha256"], f"Profile changed while pinning: {original}")

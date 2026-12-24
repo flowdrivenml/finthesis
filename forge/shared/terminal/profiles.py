@@ -93,7 +93,7 @@ def render_inventory(
         f"{key.replace('_', '-')}={value}" for key, value in filters.items() if value is not None
     )
     tokens = [entry["id"].split(".") for entry in profiles]
-    types = Counter(parts[-1] for parts in tokens)
+    types = Counter(parts[3] for parts in tokens)
     exchanges = len({parts[0] for parts in tokens})
     label = (
         f"{len(profiles)} of {installed} installed profiles"
@@ -181,7 +181,7 @@ def render_profile(console: Console, profile: dict[str, Any]) -> None:
         for key, value in definition.items()
         if key not in {"source", "fields", "normalization", "feeds"}
     }
-    header["data"] = profile["id"].rsplit(".", 1)[1]
+    header["data"] = profile["id"].split(".")[3]
     entries(console, pairs(header))
     for title, key in (
         ("Source format", "source"),

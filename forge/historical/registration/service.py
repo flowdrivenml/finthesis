@@ -105,6 +105,8 @@ async def prerequisites(
             "product": recipe.source.product,
             "provenance": recipe.source.provenance,
         }
+        if group.added_data is not None:
+            binding["added_data"] = group.added_data
         if group.native_identity is not None:
             binding["native_identity"] = group.native_identity.model_dump(mode="json")
         bound.append(config.model_copy(update={"binding": binding, "specifications": specs}))

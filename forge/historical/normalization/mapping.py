@@ -10,6 +10,7 @@ from forge.historical.archives.storage.files import contained
 from forge.historical.metadata.resolution import family, profile_fingerprints, specification
 from forge.historical.normalization.resolution import positive_decimal, require
 from forge.historical.normalization.selection import RegisteredInput
+from forge.historical.profiles.service import PATTERN, identity_of
 from forge.markets.models import array, obj
 from forge.shared import compatibility
 from forge.shared.database.connection import database_flag
@@ -107,16 +108,23 @@ async def resolve_archive(
             + "."
             + content
         )
+        # An archive registered with its own file layout keeps that layout.
+        layout = str(row.get("format_profile") or "")
         require(
-            row.get("format_profile") == profile_id and binding.get("profile_id") == profile_id,
+            bool(PATTERN.fullmatch(layout))
+            and identity_of(layout) == profile_id
+            and binding.get("profile_id") == layout,
             "Registered profile is incompatible with the normalization identity.",
         )
+        own_layout = {} if layout == profile_id else {"profile_id": layout}
+        profile_id = layout
         fingerprints = await profile_fingerprints(paths, profile_root, executable)
         require(
             fingerprints.get(profile_id) == binding["profile_fingerprint"],
             "Registered profile fingerprint differs from the installed interpretation.",
         )
         task = {
+            **own_layout,
             "task_id": 1,
             "input_path": str(path),
             "exchange": row["exchange"],

@@ -2,14 +2,14 @@
 
 import tomllib
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import Field, model_validator
 
 from forge.catalog.models import reference
 from forge.historical.archives.config import AcquisitionInterval
 from forge.historical.imports.models import ImportConfig
-from forge.historical.profiles.service import identity
+from forge.historical.profiles.service import identity, identity_of
 from forge.shared.config.library import resolve_config_file
 from forge.shared.config.loader import configuration_errors
 from forge.shared.config.models import SettingsModel
@@ -54,6 +54,8 @@ class Input(SettingsModel, frozen=True):
     files: list[str] = Field(default_factory=list)
     patterns: list[str] = Field(default_factory=list)
     max_files: int = Field(default=1000, ge=1, le=10000)
+    # How Add data produced these files: the original, the answers and checksums.
+    added_data: dict[str, Any] | None = None
 
 
 class Recipe(SettingsModel, frozen=True):
@@ -67,7 +69,7 @@ class Recipe(SettingsModel, frozen=True):
         for index, group in enumerate(self.inputs):
             instrument = reference(group.instrument)
             expected = f"{instrument.exchange}.{instrument.instrument_type}.{instrument.market_category}.{group.content}"
-            if identity(group.profile) != expected:
+            if identity_of(identity(group.profile)) != expected:
                 raise ValueError(f"inputs.{index}.profile: expected {expected}")
             if not group.files and not group.patterns:
                 raise ValueError(f"inputs.{index}: select explicit files or bounded patterns")

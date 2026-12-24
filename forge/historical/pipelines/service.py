@@ -38,6 +38,7 @@ from forge.historical.normalization.prerequisites import catalogue_for_acquisiti
 from forge.historical.normalization.service import default_output_paths, write_job
 from forge.historical.pipelines.config import PipelineRecipe, load_recipe
 from forge.historical.pipelines.progress import Activity, PipelineSnapshot, StageSnapshot
+from forge.historical.profiles.service import kind_of
 from forge.orchestration.artifacts import RunArtifacts, retain_bytes
 from forge.orchestration.registry import begin, complete_call, show_index, status_of
 from forge.shared.config.models import AppSettings
@@ -274,7 +275,7 @@ class PipelineRun:
         profile_root.mkdir(exist_ok=True)
         for item in normalize.profile_inventory(self.paths, None):
             source = Path(item["location"])
-            target = profile_root / item["id"].rsplit(".", 1)[1] / source.name
+            target = profile_root / kind_of(item["id"]) / source.name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
             if checksum(target) != item["sha256"]:

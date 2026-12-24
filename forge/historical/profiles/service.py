@@ -23,9 +23,21 @@ from forge.shared.ownership import acquire_file_lock
 from forge.shared.paths import ProjectPaths, require_migrated
 from forge.shared.sorting import NAMES, ordered
 
+# A user's own file layout sits beside the built-in one with an `.import-<hex>` suffix.
 PATTERN = re.compile(
     r"[a-z][a-z0-9_]*\.(spot|perpetual|future|option|equity)\.(spot|linear|inverse|option|equity)\.(trades|depth)"
+    r"(\.import-[0-9a-f]{12})?"
 )
+
+
+def kind_of(profile_id: str) -> str:
+    """`trades` or `depth`."""
+    return profile_id.split(".")[3]
+
+
+def identity_of(profile_id: str) -> str:
+    """The market identity, without any import layout suffix."""
+    return ".".join(profile_id.split(".")[:4])
 
 
 def catalogue(paths: ProjectPaths) -> Path:
@@ -56,7 +68,7 @@ def require_safe_path(paths: ProjectPaths, path: Path) -> Path:
 
 def installed(paths: ProjectPaths, profile_id: str) -> Path:
     identity(profile_id)
-    relative = Path(profile_id.rsplit(".", 1)[1]) / f"{profile_id}.toml"
+    relative = Path(kind_of(profile_id)) / f"{profile_id}.toml"
     return require_migrated(
         require_safe_path(paths, catalogue(paths) / relative),
         paths.config_dir / "historical/profiles" / relative,
@@ -115,10 +127,14 @@ def discover_at(
                 continue
             entry = inspect(path)
             tokens = entry["id"].split(".")
-            if tokens[-1] != kind:
+            if tokens[3] != kind:
                 raise FinThesisError(f"Profile kind contradicts its directory: {path}")
             fields: dict[str, str] = dict(
-                zip(("exchange", "instrument_type", "market_category", "type"), tokens, strict=True)
+                zip(
+                    ("exchange", "instrument_type", "market_category", "type"),
+                    tokens[:4],
+                    strict=True,
+                )
             )
             if all(value is None or fields[key] == value for key, value in filters.items()):
                 result.append(entry)
@@ -144,7 +160,7 @@ def create_draft(paths: ProjectPaths, profile_id: str) -> Path:
 
 
 def new_draft(paths: ProjectPaths, profile_id: str) -> Path:
-    exchange, instrument, market, kind = identity(profile_id).split(".")
+    exchange, instrument, market, kind = identity(profile_id).split(".")[:4]
     if installed(paths, profile_id).exists():
         raise FinThesisError("Profile is already installed. Use ft normalize profiles edit.")
     template = files("forge.historical.profiles").joinpath(f"template-{kind}.toml")
@@ -204,10 +220,10 @@ def validate(paths: ProjectPaths, path: Path) -> dict[str, Any]:
         root = Path(temporary)
         for item in discover(paths):
             source = Path(item["location"])
-            destination = root / "profiles" / item["id"].rsplit(".", 1)[1] / source.name
+            destination = root / "profiles" / kind_of(item["id"]) / source.name
             destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, destination)
-        destination = root / "profiles" / entry["id"].rsplit(".", 1)[1] / path.name
+        destination = root / "profiles" / kind_of(entry["id"]) / path.name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, destination)
         if checksum(destination) != entry["sha256"]:

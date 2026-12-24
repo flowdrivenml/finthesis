@@ -40,7 +40,7 @@ from forge.historical.normalization.evidence import (
 )
 from forge.historical.normalization.provenance import record_job_inputs
 from forge.historical.normalization.service import write_job
-from forge.historical.profiles.service import discover, discover_at
+from forge.historical.profiles.service import discover, discover_at, kind_of
 from forge.shared import compatibility
 from forge.shared.database.connection import (
     database_flag,
@@ -158,7 +158,7 @@ async def execute_async(
     profile_evidence: list[dict[str, Any]] = []
     for item in profile_inventory(paths, historical_root):
         original = Path(item["location"])
-        target = historical / "profiles" / item["id"].rsplit(".", 1)[1] / original.name
+        target = historical / "profiles" / kind_of(item["id"]) / original.name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(original, target)
         fingerprint = checksum(target)

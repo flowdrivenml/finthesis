@@ -130,7 +130,7 @@ def inventory(args: argparse.Namespace, context: ApplicationContext) -> int:
             for entry in installed_profiles
             if all(
                 filters[key] in (None, token)
-                for key, token in zip(keys, entry["id"].split("."), strict=True)
+                for key, token in zip(keys, entry["id"].split(".")[:4], strict=True)
             )
         ]
         render_inventory(
@@ -193,7 +193,7 @@ def run(args: argparse.Namespace, context: ApplicationContext) -> int:
         return 0
     if action == "new":
         draft = new_draft(context.paths, args.profile_id)
-        documentation = guide_url(args.profile_id.rsplit(".", 1)[1])
+        documentation = guide_url(args.profile_id.split(".")[3])
         command = f"ft normalize profiles validate --file {shlex.quote(str(draft))}"
         if args.as_json:
             print(
