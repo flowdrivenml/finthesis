@@ -143,6 +143,11 @@ try {
     const icon = here.locator('img[src$="/apps/icon/vscode"]');
     await icon.waitFor();
     assert.equal(await page.evaluate(() => "hacked" in window), false);
+    // Opened directly, an SVG icon is still sandboxed and may run nothing.
+    const served = await page.request.get(
+      new URL("/api/v1/apps/icon/vscode", page.url()).href,
+    );
+    assert.match(served.headers()["content-security-policy"], /sandbox/);
     assert.equal(await page.locator(".apps .app-icon svg script").count(), 0);
     await themes("apps-no-project");
 
