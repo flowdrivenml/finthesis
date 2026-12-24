@@ -222,6 +222,19 @@ fn open(path: &Path, limits: Limits, scratch: &Path, given: Option<&Answers>) ->
     Ok(opened)
 }
 
+fn empty_books(data: DataKind, measured: &Measured) -> bool {
+    data == DataKind::Depth
+        && measured.symbols.iter().any(|s| s.rows > 0)
+        && measured.symbols.iter().all(|s| s.events == 0)
+}
+
+fn no_levels() -> CleanError {
+    CleanError::new(
+        "empty_book",
+        "Every order book in this file is empty, so there is nothing to add.",
+    )
+}
+
 fn parquet_range(path: &Path, column: &str) -> Option<(i64, i64)> {
     use parquet::file::{reader::FileReader, statistics::Statistics};
     let reader = parquet::file::reader::SerializedFileReader::new(File::open(path).ok()?).ok()?;
@@ -330,6 +343,12 @@ pub fn inspect(request: &Request) -> Result<Inspection> {
         Err(error) if error.code == "l3" => return Err(error),
         Err(error) => (None, Some(error)),
     };
+    let problem = problem.or_else(|| {
+        measured
+            .as_ref()
+            .filter(|m| m.complete && empty_books(answers.data, m))
+            .map(|_| no_levels())
+    });
     let scope = if measured.as_ref().is_some_and(|m| m.complete) {
         "whole_file"
     } else {
@@ -435,6 +454,9 @@ pub fn clean(request: &Request) -> Result<Report> {
     )?;
     if measured.symbols.iter().all(|s| s.rows == 0) {
         return Err(CleanError::new("empty", "No rows were found to import."));
+    }
+    if empty_books(answers.data, &measured) {
+        return Err(no_levels());
     }
     let after = std::fs::metadata(&request.input).map_err(CleanError::io)?;
     if before.len() != after.len() || before.modified().ok() != after.modified().ok() {

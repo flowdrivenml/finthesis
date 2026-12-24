@@ -574,7 +574,9 @@ impl Depth {
             book.bids = bids.into_iter().rev().collect();
             book.asks = asks.into_iter().collect();
         }
-        if !book.snapshot && book.bids.is_empty() && book.asks.is_empty() {
+        // An empty change says nothing, and neither does an empty book before
+        // the first level: Normalize cannot start a book from it.
+        if book.bids.is_empty() && book.asks.is_empty() && (!book.snapshot || !state.started) {
             return Ok(());
         }
         state.started = true;
