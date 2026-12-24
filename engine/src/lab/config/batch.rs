@@ -94,6 +94,10 @@ pub struct PreparedTask {
     pub scope: Option<FamilyScope>,
     pub source_options: Option<SourceOptions>,
     pub instrument_selection: Option<InstrumentSelection>,
+    /// An import layout for this task, `<identity>.import-<hex>`. Absent for
+    /// every built-in source, which is selected by the identity alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_id: Option<String>,
 }
 /// Exact native-symbol selection inside the declared source population.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -526,6 +530,18 @@ impl PreparedBatch {
                     token(&t.market_category)?,
                     data_type
                 );
+                let id = match &t.profile_id {
+                    None => id,
+                    Some(layout) if super::catalog::import_layout(layout) == Some(&id) => {
+                        layout.clone()
+                    }
+                    Some(layout) => {
+                        return Err(invalid(format!(
+                            "task {} layout {layout} does not belong to {id}",
+                            t.task_id.0
+                        )));
+                    }
+                };
                 let profile = catalog.get(&id).map_err(|e| {
                     invalid(format!("task {} expected profile {id}: {e}", t.task_id.0))
                 })?;

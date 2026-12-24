@@ -215,7 +215,9 @@ impl FormatCatalog {
                     name(&p.market_category)?,
                     data_type
                 );
-                if p.id != expected {
+                // A user's own file layout lives beside the built-in one as
+                // `<identity>.import-<12 hex>`; the identity itself never changes.
+                if p.id != expected && import_layout(&p.id) != Some(expected.as_str()) {
                     return Err(invalid(format!("profile identity must be {expected}")));
                 }
                 let compatible = matches!(
@@ -473,6 +475,16 @@ fn document_data_type(path: &Path, root: &Path) -> Result<&'static str> {
     }
 }
 
+/// The built-in identity an import layout sits beside, if `id` names one.
+pub(crate) fn import_layout(id: &str) -> Option<&str> {
+    let (identity, hash) = id.rsplit_once(".import-")?;
+    (hash.len() == 12
+        && hash
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))
+    .then_some(identity)
+}
+
 fn identity_token(value: &str) -> bool {
     !value.is_empty()
         && value.as_bytes()[0].is_ascii_lowercase()
@@ -494,7 +506,7 @@ fn collect(root: &Path, paths: &mut Vec<PathBuf>) -> Result<()> {
         let Some(id) = path.file_stem().and_then(|stem| stem.to_str()) else {
             continue;
         };
-        let parts: Vec<_> = id.split('.').collect();
+        let parts: Vec<_> = import_layout(id).unwrap_or(id).split('.').collect();
         if path.extension().is_none_or(|extension| extension != "toml")
             || !matches!(
                 parts.as_slice(),
@@ -614,7 +626,11 @@ fn validate_semantics(p: &Profile, raw: &PhysicalFormat) -> Result<()> {
         .format_code
         .strip_prefix(&format!("{prefix}-"))
         .ok_or_else(|| invalid("format_code exchange prefix mismatch"))?;
-    let expected_kind = if p.id.ends_with(".trades") { 'T' } else { 'B' };
+    let expected_kind = if p.id.split('.').nth(3) == Some("trades") {
+        'T'
+    } else {
+        'B'
+    };
     if !suffix.starts_with(expected_kind)
         || suffix.len() < 2
         || !suffix[1..].bytes().all(|b| b.is_ascii_digit())
