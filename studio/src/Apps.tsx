@@ -98,6 +98,14 @@ export default function Apps({ navigate, project, projects }: Workspace) {
       );
     return <span className="muted">Installed</span>;
   };
+  const menu = (app: AppItem) => (
+    <AppMenu
+      app={app}
+      project={opened}
+      layout={layout}
+      add={() => setWanted({ ...app, choose: true })}
+    />
+  );
   const label = (app: AppItem) =>
     app.label ? (
       <small className={app.label === "open_source" ? "open" : app.label}>
@@ -109,21 +117,42 @@ export default function Apps({ navigate, project, projects }: Workspace) {
       {items.map((app) => (
         <li key={app.id}>
           <AppIcon id={app.id} goal={app.goal} />
-          <div>
+          <div className="app-text">
             <strong>{app.name}</strong>
             <p className="muted">{app.sentence || "Installed app"}</p>
-            {label(app)}
           </div>
-          {main(app)}
-          <AppMenu app={app} project={opened} layout={layout} />
+          {menu(app)}
+          <div className="app-foot">
+            {label(app) ?? <span />}
+            {main(app)}
+          </div>
         </li>
       ))}
     </ul>
   );
-
+  const tiles = (items: AppItem[], name: string) => (
+    <ul className="app-grid" aria-label={name}>
+      {items.map((app) => (
+        <li key={app.id}>
+          <button
+            className="app-launch"
+            aria-label={"Open " + app.name}
+            title={app.sentence || app.name}
+            onClick={() => open.mutate(app)}
+          >
+            <AppIcon id={app.id} goal={app.goal} />
+            <span className="app-name">{app.name}</span>
+          </button>
+          {menu(app)}
+        </li>
+      ))}
+    </ul>
+  );
+  const listed = installed.filter((app) => app.goal);
+  const others = installed.filter((app) => !app.goal);
   return (
-    <div className="stack apps">
-      <div className="between">
+    <div className="apps">
+      <div className="apps-head">
         <h1>Apps</h1>
         <div className="row">
           <input
@@ -181,7 +210,7 @@ export default function Apps({ navigate, project, projects }: Workspace) {
                   const app = byId.get(item.id);
                   if (!app) return null;
                   return (
-                    <li key={item.id} className="panel pad">
+                    <li key={item.id}>
                       <div className="row">
                         <AppIcon id={app.id} goal={app.goal} />
                         <div>
@@ -211,29 +240,20 @@ export default function Apps({ navigate, project, projects }: Workspace) {
           )}
           <section aria-labelledby="here">
             <h2 id="here">On your computer</h2>
-            <ul className="app-grid">
-              {installed.map((app) => (
-                <li key={app.id}>
-                  <button
-                    className="app-launch"
-                    aria-label={"Open " + app.name}
-                    title={app.sentence || app.name}
-                    onClick={() => open.mutate(app)}
-                  >
-                    <AppIcon id={app.id} goal={app.goal} />
-                    <span>{app.name}</span>
-                  </button>
-                  <AppMenu app={app} project={opened} layout={layout} />
-                </li>
-              ))}
-            </ul>
+            {tiles(listed, "Recommended tools")}
+            {!!others.length && (
+              <>
+                <h3>Other developer apps</h3>
+                {tiles(others, "Other developer apps")}
+              </>
+            )}
             {list.data && !installed.length && (
               <p className="muted">
                 Studio found no app it can open here. Choose one below.
               </p>
             )}
           </section>
-          <section className="stack" aria-labelledby="goals">
+          <section aria-labelledby="goals">
             <h2 id="goals">Browse by goal</h2>
             <div className="app-goals" role="group" aria-label="Goal">
               {list.data?.goals.map((item) => (
@@ -259,6 +279,7 @@ export default function Apps({ navigate, project, projects }: Workspace) {
           key={wanted.id}
           wanted={wanted}
           project={opened}
+          projectName={holder ? projectTitle(holder, projects) : ""}
           close={() => setWanted(undefined)}
         />
       )}

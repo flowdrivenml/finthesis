@@ -17,6 +17,7 @@ from packaging.utils import canonicalize_name
 from forge.studio.apps import catalogue, desktop_files
 
 AGE = 300
+LAUNCHERS = frozenset(("snap", "flatpak"))
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,13 @@ def environment_packages(python: Path) -> dict[str, str]:
 
 def _same(command: str, program: str, path: str) -> bool:
     found = shutil.which(command, path=path)
-    return bool(found) and os.path.realpath(found) == os.path.realpath(program)
+    if not found:
+        return False
+    real = os.path.realpath(found)
+    # Every snap command links to `snap` itself, which says nothing about the app.
+    if os.path.basename(real) in LAUNCHERS:
+        return os.path.abspath(found) == os.path.abspath(program)
+    return real == os.path.realpath(program)
 
 
 def scan() -> Scan:

@@ -82,6 +82,16 @@ def test_flatpak_duplicates_and_unwanted_apps(machine: Machine) -> None:
     assert "%U" not in flatpak and "@@u" not in flatpak and "--file-forwarding" not in flatpak
 
 
+def test_snap_apps_stay_apart(machine: Machine) -> None:
+    snap = machine.program("snap")
+    for name in ("nvtop", "other-ide"):
+        (machine.bin / name).symlink_to(snap)
+    machine.desktop(machine.system, "other-ide", Exec=f"{machine.bin}/other-ide")
+    result = discovery.scan()
+    assert result.tools["nvtop"].installed
+    assert set(result.others) == {"app.other-ide"}
+
+
 def test_finding_never_starts_anything(machine: Machine, tmp_path: Path) -> None:
     record = tmp_path / "started"
     machine.program("code", f"open({str(record)!r}, 'w').close()\n")
