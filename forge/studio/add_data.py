@@ -62,6 +62,17 @@ class Inspect(BaseModel):
     answers: dict[str, Any] | None = None
 
 
+def exact_times(result: dict[str, Any]) -> None:
+    """Nanoseconds are too large for a browser number, so send them as text."""
+    for symbol in (result.get("measured") or {}).get("symbols", []):
+        for item in (symbol, *symbol.get("gaps", [])):
+            for key in ("first_ns", "last_ns", "from_ns", "to_ns"):
+                if item.get(key) is not None:
+                    item[key] = str(item[key])
+    if result.get("statistics_range"):
+        result["statistics_range"] = [str(v) for v in result["statistics_range"]]
+
+
 class MarketQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     exchange: str = Field(max_length=32)
@@ -204,6 +215,7 @@ def router(context: ApplicationContext) -> APIRouter:
             )
         except FinThesisError as error:
             return _explain(error)
+        exact_times(result)
         result["answers_toml"] = dumps(service.plain(result["answers"]))
         return result
 
