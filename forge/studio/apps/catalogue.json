@@ -1,0 +1,778 @@
+{
+  "goals": [
+    {
+      "id": "code",
+      "name": "Write code"
+    },
+    {
+      "id": "ai",
+      "name": "AI help"
+    },
+    {
+      "id": "notebooks",
+      "name": "Notebooks"
+    },
+    {
+      "id": "ml",
+      "name": "Machine learning"
+    },
+    {
+      "id": "data",
+      "name": "Data"
+    },
+    {
+      "id": "speed",
+      "name": "Speed"
+    },
+    {
+      "id": "fpga",
+      "name": "FPGA"
+    },
+    {
+      "id": "terminal",
+      "name": "Terminal and Git"
+    },
+    {
+      "id": "writing",
+      "name": "Writing"
+    }
+  ],
+  "tools": [
+    {
+      "id": "vscode",
+      "name": "VS Code",
+      "sentence": "General code editor",
+      "goal": "code",
+      "kind": "desktop",
+      "label": "free",
+      "website": "https://code.visualstudio.com",
+      "license": "Proprietary (source is MIT)",
+      "open": "editor",
+      "desktop_ids": [
+        "code",
+        "com.visualstudio.code",
+        "com.microsoft.VSCode"
+      ],
+      "commands": [
+        "code"
+      ],
+      "install": {
+        "flathub": "com.visualstudio.code"
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "sentence": "Editor with AI help",
+      "goal": "code",
+      "kind": "desktop",
+      "label": "account",
+      "website": "https://cursor.com",
+      "license": "Proprietary",
+      "open": "editor",
+      "desktop_ids": [
+        "cursor"
+      ],
+      "commands": [
+        "cursor"
+      ],
+      "icon": "cursor",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "sentence": "Fast editor",
+      "goal": "code",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "https://zed.dev",
+      "license": "GPL-3.0, AGPL-3.0 and Apache-2.0",
+      "open": "editor",
+      "desktop_ids": [
+        "dev.zed.Zed",
+        "zed"
+      ],
+      "commands": [
+        "zed",
+        "zeditor"
+      ],
+      "install": {
+        "flathub": "dev.zed.Zed",
+        "distro": {
+          "arch": "zed"
+        }
+      },
+      "icon": "zedindustries",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "neovim",
+      "name": "Neovim",
+      "sentence": "Editor in the terminal",
+      "goal": "code",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://neovim.io",
+      "license": "Apache-2.0 and Vim",
+      "open": "editor",
+      "desktop_ids": [
+        "nvim",
+        "io.neovim.nvim"
+      ],
+      "commands": [
+        "nvim"
+      ],
+      "install": {
+        "distro": {
+          "debian": "neovim",
+          "fedora": "neovim",
+          "arch": "neovim"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "pycharm",
+      "name": "PyCharm",
+      "sentence": "Python editor",
+      "goal": "code",
+      "kind": "desktop",
+      "label": "free",
+      "website": "https://www.jetbrains.com/pycharm/",
+      "license": "Proprietary",
+      "open": "editor",
+      "desktop_ids": [
+        "com.jetbrains.PyCharm-Professional",
+        "com.jetbrains.PyCharm-Community",
+        "jetbrains-pycharm",
+        "jetbrains-pycharm-ce",
+        "pycharm-professional_pycharm-professional",
+        "pycharm-community_pycharm-community"
+      ],
+      "commands": [
+        "pycharm"
+      ],
+      "install": {
+        "flathub": "com.jetbrains.PyCharm-Professional"
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "sentence": "AI agent in the terminal",
+      "goal": "ai",
+      "kind": "terminal",
+      "label": "account",
+      "website": "https://code.claude.com/docs/en/overview",
+      "license": "Proprietary",
+      "open": "console",
+      "commands": [
+        "claude"
+      ],
+      "icon": "claude",
+      "recommended": false,
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "sentence": "AI agent in the terminal",
+      "goal": "ai",
+      "kind": "terminal",
+      "label": "account",
+      "website": "https://github.com/openai/codex",
+      "license": "Apache-2.0",
+      "open": "console",
+      "commands": [
+        "codex"
+      ],
+      "recommended": false,
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "sentence": "AI agent in the terminal",
+      "goal": "ai",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://opencode.ai",
+      "license": "MIT",
+      "open": "console",
+      "commands": [
+        "opencode"
+      ],
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "aider",
+      "name": "Aider",
+      "sentence": "AI pair programming; needs a model",
+      "goal": "ai",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://aider.chat",
+      "license": "Apache-2.0",
+      "open": "console",
+      "commands": [
+        "aider"
+      ],
+      "install": {
+        "uv_tool": {
+          "package": "aider-chat@latest",
+          "python": "3.12",
+          "extra": [
+            "pip"
+          ]
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "sentence": "Run models on this computer",
+      "goal": "ai",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://ollama.com",
+      "license": "MIT",
+      "open": "shell",
+      "commands": [
+        "ollama"
+      ],
+      "icon": "ollama",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "lm-studio",
+      "name": "LM Studio",
+      "sentence": "Run models with a window",
+      "goal": "ai",
+      "kind": "desktop",
+      "label": "free",
+      "website": "https://lmstudio.ai",
+      "license": "Proprietary",
+      "open": "desktop",
+      "desktop_ids": [
+        "ai.lmstudio.lm-studio",
+        "lm-studio"
+      ],
+      "commands": [
+        "lm-studio"
+      ],
+      "install": {
+        "flathub": "ai.lmstudio.lm-studio"
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "marimo",
+      "name": "marimo",
+      "sentence": "Interactive notebooks",
+      "goal": "notebooks",
+      "kind": "python",
+      "label": "open_source",
+      "website": "https://marimo.io",
+      "license": "Apache-2.0",
+      "open": "notebook",
+      "package": "marimo",
+      "install": {
+        "project": "marimo"
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "jupyterlab",
+      "name": "JupyterLab",
+      "sentence": "Classic notebooks",
+      "goal": "notebooks",
+      "kind": "python",
+      "label": "open_source",
+      "website": "https://jupyter.org",
+      "license": "BSD-3-Clause",
+      "open": "notebook",
+      "package": "jupyterlab",
+      "install": {
+        "project": "jupyterlab"
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "mlflow",
+      "name": "MLflow",
+      "sentence": "Track experiments",
+      "goal": "ml",
+      "kind": "python",
+      "label": "open_source",
+      "website": "https://mlflow.org",
+      "license": "Apache-2.0",
+      "open": "service",
+      "package": "mlflow",
+      "install": {
+        "project": "mlflow"
+      },
+      "icon": "mlflow",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "optuna",
+      "name": "Optuna",
+      "sentence": "Search for better parameters",
+      "goal": "ml",
+      "kind": "python",
+      "label": "open_source",
+      "website": "https://optuna.org",
+      "license": "MIT",
+      "open": "service",
+      "package": "optuna",
+      "install": {
+        "project": "optuna"
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "tensorboard",
+      "name": "TensorBoard",
+      "sentence": "See how training goes",
+      "goal": "ml",
+      "kind": "python",
+      "label": "open_source",
+      "website": "https://www.tensorflow.org/tensorboard",
+      "license": "Apache-2.0",
+      "open": "none",
+      "package": "tensorboard",
+      "install": {
+        "project": "tensorboard"
+      },
+      "icon": "tensorflow",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "duckdb",
+      "name": "DuckDB",
+      "sentence": "Query Parquet files with SQL",
+      "goal": "data",
+      "kind": "python",
+      "label": "open_source",
+      "website": "https://duckdb.org",
+      "license": "MIT",
+      "open": "console",
+      "package": "duckdb",
+      "commands": [
+        "duckdb"
+      ],
+      "install": {
+        "project": "duckdb"
+      },
+      "icon": "duckdb",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "dbeaver",
+      "name": "DBeaver",
+      "sentence": "Browse databases",
+      "goal": "data",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "https://dbeaver.io",
+      "license": "Apache-2.0",
+      "open": "desktop",
+      "desktop_ids": [
+        "io.dbeaver.DBeaverCommunity",
+        "dbeaver",
+        "dbeaver-ce",
+        "dbeaver-ce_dbeaver-ce"
+      ],
+      "commands": [
+        "dbeaver",
+        "dbeaver-ce"
+      ],
+      "install": {
+        "flathub": "io.dbeaver.DBeaverCommunity"
+      },
+      "icon": "dbeaver",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "visidata",
+      "name": "VisiData",
+      "sentence": "Explore tables in the terminal",
+      "goal": "data",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://www.visidata.org",
+      "license": "GPL-3.0",
+      "open": "shell",
+      "commands": [
+        "vd",
+        "visidata"
+      ],
+      "install": {
+        "uv_tool": {
+          "package": "visidata"
+        },
+        "distro": {
+          "debian": "visidata",
+          "fedora": "visidata",
+          "arch": "visidata"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "perf",
+      "name": "perf",
+      "sentence": "Find where a program spends time",
+      "goal": "speed",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://perfwiki.github.io/main/",
+      "license": "GPL-2.0",
+      "open": "shell",
+      "commands": [
+        "perf"
+      ],
+      "install": {
+        "distro": {
+          "debian": "linux-perf",
+          "fedora": "perf",
+          "arch": "perf"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "hotspot",
+      "name": "Hotspot",
+      "sentence": "See perf results as graphs",
+      "goal": "speed",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "https://github.com/KDAB/hotspot",
+      "license": "GPL-2.0-or-later",
+      "open": "desktop",
+      "desktop_ids": [
+        "com.kdab.hotspot"
+      ],
+      "commands": [
+        "hotspot"
+      ],
+      "install": {
+        "distro": {
+          "fedora": "hotspot"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "heaptrack",
+      "name": "Heaptrack",
+      "sentence": "Find memory use and leaks",
+      "goal": "speed",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "https://invent.kde.org/sdk/heaptrack",
+      "license": "LGPL-2.1-or-later",
+      "open": "desktop",
+      "desktop_ids": [
+        "org.kde.heaptrack"
+      ],
+      "commands": [
+        "heaptrack_gui"
+      ],
+      "install": {
+        "distro": {
+          "debian": "heaptrack-gui",
+          "fedora": "heaptrack",
+          "arch": "heaptrack"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "py-spy",
+      "name": "py-spy",
+      "sentence": "Find slow Python code",
+      "goal": "speed",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://github.com/benfred/py-spy",
+      "license": "MIT",
+      "open": "shell",
+      "commands": [
+        "py-spy"
+      ],
+      "install": {
+        "uv_tool": {
+          "package": "py-spy"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "nvtop",
+      "name": "nvtop",
+      "sentence": "Watch graphics card use",
+      "goal": "speed",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://github.com/Syllo/nvtop",
+      "license": "GPL-3.0-or-later",
+      "open": "console",
+      "desktop_ids": [
+        "nvtop"
+      ],
+      "commands": [
+        "nvtop"
+      ],
+      "install": {
+        "distro": {
+          "debian": "nvtop",
+          "fedora": "nvtop",
+          "arch": "nvtop"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "verilator",
+      "name": "Verilator",
+      "sentence": "Simulate Verilog",
+      "goal": "fpga",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://verilator.org",
+      "license": "LGPL-3.0 or Artistic-2.0",
+      "open": "shell",
+      "commands": [
+        "verilator"
+      ],
+      "install": {
+        "distro": {
+          "debian": "verilator",
+          "fedora": "verilator",
+          "arch": "verilator"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "gtkwave",
+      "name": "GTKWave",
+      "sentence": "View signal waves",
+      "goal": "fpga",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "https://gtkwave.sourceforge.net",
+      "license": "GPL-2.0-or-later",
+      "open": "desktop",
+      "desktop_ids": [
+        "io.github.gtkwave.GTKWave",
+        "gtkwave"
+      ],
+      "commands": [
+        "gtkwave"
+      ],
+      "install": {
+        "flathub": "io.github.gtkwave.GTKWave",
+        "distro": {
+          "debian": "gtkwave",
+          "fedora": "gtkwave",
+          "arch": "gtkwave"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "yosys",
+      "name": "Yosys",
+      "sentence": "Turn Verilog into gates",
+      "goal": "fpga",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://yosyshq.net/yosys/",
+      "license": "ISC",
+      "open": "console",
+      "commands": [
+        "yosys"
+      ],
+      "install": {
+        "distro": {
+          "debian": "yosys",
+          "fedora": "yosys",
+          "arch": "yosys"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "ghostty",
+      "name": "Ghostty",
+      "sentence": "Fast terminal",
+      "goal": "terminal",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "https://ghostty.org",
+      "license": "MIT",
+      "open": "terminal",
+      "desktop_ids": [
+        "com.mitchellh.ghostty"
+      ],
+      "commands": [
+        "ghostty"
+      ],
+      "install": {
+        "distro": {
+          "debian": "ghostty",
+          "arch": "ghostty"
+        }
+      },
+      "icon": "ghostty",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "konsole",
+      "name": "Konsole",
+      "sentence": "KDE terminal",
+      "goal": "terminal",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "https://konsole.kde.org",
+      "license": "GPL-2.0-or-later",
+      "open": "terminal",
+      "desktop_ids": [
+        "org.kde.konsole"
+      ],
+      "commands": [
+        "konsole"
+      ],
+      "install": {
+        "distro": {
+          "debian": "konsole",
+          "fedora": "konsole",
+          "arch": "konsole"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "terminal",
+      "name": "Default terminal",
+      "sentence": "Your shell in a project",
+      "goal": "terminal",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "",
+      "license": "Comes with your desktop",
+      "open": "default_terminal",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "tmux",
+      "name": "tmux",
+      "sentence": "Keep terminals running",
+      "goal": "terminal",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://github.com/tmux/tmux",
+      "license": "ISC",
+      "open": "console",
+      "commands": [
+        "tmux"
+      ],
+      "install": {
+        "distro": {
+          "debian": "tmux",
+          "fedora": "tmux",
+          "arch": "tmux"
+        }
+      },
+      "icon": "tmux",
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "lazygit",
+      "name": "Lazygit",
+      "sentence": "See and manage changes",
+      "goal": "terminal",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://github.com/jesseduffield/lazygit",
+      "license": "MIT",
+      "open": "console",
+      "commands": [
+        "lazygit"
+      ],
+      "install": {
+        "distro": {
+          "debian": "lazygit",
+          "fedora": "lazygit",
+          "arch": "lazygit"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "quarto",
+      "name": "Quarto",
+      "sentence": "Write research reports",
+      "goal": "writing",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://quarto.org",
+      "license": "MIT",
+      "open": "shell",
+      "commands": [
+        "quarto"
+      ],
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "typst",
+      "name": "Typst",
+      "sentence": "Write scientific papers",
+      "goal": "writing",
+      "kind": "terminal",
+      "label": "open_source",
+      "website": "https://typst.app",
+      "license": "Apache-2.0",
+      "open": "shell",
+      "commands": [
+        "typst"
+      ],
+      "install": {
+        "distro": {
+          "arch": "typst"
+        }
+      },
+      "verified": "2026-12-24"
+    },
+    {
+      "id": "zotero",
+      "name": "Zotero",
+      "sentence": "Keep papers and citations",
+      "goal": "writing",
+      "kind": "desktop",
+      "label": "open_source",
+      "website": "https://www.zotero.org",
+      "license": "AGPL-3.0",
+      "open": "desktop",
+      "desktop_ids": [
+        "org.zotero.Zotero",
+        "zotero"
+      ],
+      "commands": [
+        "zotero"
+      ],
+      "install": {
+        "flathub": "org.zotero.Zotero"
+      },
+      "icon": "zotero",
+      "verified": "2026-12-24"
+    }
+  ]
+}

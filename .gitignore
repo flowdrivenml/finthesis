@@ -61,6 +61,7 @@ downloads/
 *.parquet
 *.json
 !/forge/historical/profiles/schema.json
+!/forge/studio/apps/catalogue.json
 
 # Obsidian
 .obsidian/

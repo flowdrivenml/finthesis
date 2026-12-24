@@ -71,27 +71,48 @@ Read [working with reviewed data](../research/reviewed-selection.md), or compare
 
 ## Find your tools
 
-The sidebar holds the everyday pages. **All tools** at the bottom lists everything else, including **Schemas**, **MLflow**, **Optuna**, **Storage**, **Diagnostics**, **Run history** and **Toolbox**. Where this guide names one of those pages, open it from **All tools** or with Ctrl+K, or pin it.
+The sidebar holds the everyday pages. Other pages, such as **MLflow**, **Optuna**, **Storage**, **Diagnostics** and **Run history**, open with Ctrl+K, or you can pin them. Where this guide names one of those pages, open it that way.
 
-![All tools with ready sidebar layouts and a Pin button beside every tool](../assets/screens/studio-all-tools.webp)
-
-**Edit sidebar** lets you drag tools between sections or move them with the arrow buttons, add, rename and remove sections, and unpin. **Reset** returns to the default and **Done** finishes. **All tools** also offers the **Minimal**, **Quant research**, **Machine learning** and **Development** layouts, and asks before replacing a layout you arranged yourself. Unpinning only hides a tool. Nothing is uninstalled, stopped or deleted, and its address keeps working.
+**Edit sidebar** lets you drag tools between sections or move them with the arrow buttons, add, rename and remove sections, and unpin. **Layouts and pages** pins any Studio page or project, and offers the **Minimal**, **Quant research**, **Machine learning** and **Development** layouts. It asks before replacing a layout you arranged yourself. **Reset** returns to the default and **Done** finishes. Unpinning only hides a tool. Nothing is uninstalled, stopped or deleted, and its address keeps working.
 
 **Pin** on a project, notebook, dataset, saved recipe or study keeps it in the sidebar under **Pinned**. Datasets, recipes and studies appear only in the registry where you pinned them. If an item no longer exists, Studio marks it **not found** so you can unpin it. The sidebar and pins are stored privately on this computer and are the same in Production and Testing.
 
 Press Ctrl+K to search. Pinned and recent work comes first, then pages, apps, actions such as **New notebook** and **Edit sidebar**, and your notebooks and projects. It only takes you to a page. Anything that writes data or runs a job is still reviewed there.
 
-### Open a project in an editor or terminal
+## Apps
 
-**Toolbox** shows which apps Studio found on this computer: VS Code, Cursor, Neovim, the default terminal, Ghostty, Konsole and a few research tools. It does not install anything. **Check again** looks once more.
+**Apps** at the bottom of the sidebar shows tools for writing trading systems. It works on Linux.
 
-1. On a project, choose **Open project in**, or pick the project on **Toolbox**.
-2. Choose an app and read what will be set: the folder, the project's Python, `PATH` and the MLflow address.
-3. Choose **Open in** followed by the app name.
+![The Apps page with suggestions for a project, apps on this computer and tools by goal](../assets/screens/studio-apps.webp)
 
-An app that is already running may reuse its window and ignore the new variables, and a shell startup file can change `PATH` again. Studio writes no editor settings. Closing Studio leaves the app open. Studio does not hold the environment while the app runs, so avoid rebuilding its packages at the same time.
+- **On your computer** lists the recommended tools Studio found, and other developer and science apps. It reads desktop files, the commands on your `PATH` and Python packages, without starting anything. **Check again** looks once more.
+- **Browse by goal** shows recommended tools with one button each: **Open**, **Install**, **Add to project** or **Website**. Each is marked **Open source**, **Free to use** or **Needs an account**.
+- **Suggested for** your project shows at most three tools that fit what it contains, with the reason, for example that it uses PyTorch or has Rust code. The rules run on your computer. **Hide** removes a suggestion for good.
 
-If Studio runs without a desktop, for example over SSH, the buttons are unavailable and **Toolbox** says why.
+The menu on an app pins it to the sidebar, shows what Studio sets when opening it, and links to its website.
+
+### Open an app
+
+One click opens an app. With a project chosen, editors and terminals open in its folder with the project's Python on `PATH` and the MLflow address set. Without one, the app opens on its own. **What Studio sets** shows the program, folder and variables.
+
+An app that is already running may reuse its window and ignore the variables, a Flatpak app may not see your programs, and a shell startup file can change `PATH` again. Studio writes no editor settings. Closing Studio leaves the app open. Studio does not hold the environment while the app runs, so avoid rebuilding its packages at the same time. If Studio runs without a desktop, for example over SSH, apps cannot be opened and the page says why.
+
+### Install a tool
+
+**Install** and **Add to project** first show the exact command and where it installs. Nothing runs until you confirm. Studio never uses `sudo`.
+
+| Kind | What happens |
+| --- | --- |
+| Desktop app | `flatpak install --user` from Flathub. Flatpak and the Flathub remote must already be set up. |
+| Terminal tool in Python | `uv tool install`. |
+| Project package | The project's environment changes the same way as on **Environments**. **Standard research** is protected, so Studio offers to create an environment for the project. |
+| Distribution package | Studio shows the command for Ubuntu, Debian, Fedora or Arch. Copy it, run it, then choose **Check again**. |
+
+One install runs at a time. You can cancel it and read its log. Studio checks that the tool is there before offering **Open**.
+
+### Search Flathub
+
+**Search Flathub** finds more developer and science apps with a stated license, and marks those that are not open source. Your search text is sent to flathub.org only when you search. Results are kept for a day. Studio may also download an app's icon from Flathub.
 
 ## Start a research project
 

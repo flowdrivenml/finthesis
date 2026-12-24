@@ -1,7 +1,9 @@
 /** Every Studio tool, once. The sidebar, the command palette and later views
  * all read this list, so a new page is registered here and nowhere else. */
 import {
+  AppWindow,
   BookOpen,
+  Bot,
   Boxes,
   Compass,
   Database,
@@ -18,11 +20,14 @@ import {
   Upload,
   SquareTerminal,
   CodeXml,
-  Wrench,
-  AppWindow,
+  Cpu,
+  Gauge,
+  LayoutGrid,
+  PenLine,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
+import catalogue from "../../forge/studio/apps/catalogue.json" with { type: "json" };
 
 export const groups = {
   research: "Research",
@@ -41,7 +46,7 @@ export type Tool = {
   icon: LucideIcon;
   group: Group;
   /** A service page also starts its own local server on request. */
-  /** An app is reached through the Toolbox. */
+  /** An app is reached through the Apps page. */
   kind: "page" | "service" | "app";
   path: string;
   /** Older URLs that still open this tool. */
@@ -51,24 +56,37 @@ export type Tool = {
   defaultPinned: boolean;
 };
 
-function app(
-  id: string,
-  name: string,
-  description: string,
-  icon: LucideIcon,
-): Tool {
-  return {
-    id,
-    name,
-    description,
-    icon,
+// Tools with their own Studio page are listed above the apps.
+const pages = new Set(["mlflow", "optuna"]);
+
+const goalIcons: Record<string, LucideIcon> = {
+  code: CodeXml,
+  ai: Bot,
+  notebooks: BookOpen,
+  ml: FlaskConical,
+  data: Database,
+  speed: Gauge,
+  fpga: Cpu,
+  terminal: SquareTerminal,
+  writing: PenLine,
+};
+
+export const goalIcon = (goal: string | null | undefined): LucideIcon =>
+  (goal && goalIcons[goal]) || AppWindow;
+
+const apps: Tool[] = catalogue.tools
+  .filter((item) => !pages.has(item.id))
+  .map((item) => ({
+    id: item.id,
+    name: item.name,
+    description: item.sentence,
+    icon: goalIcon(item.goal),
     group: "apps",
     kind: "app",
-    path: "/toolbox?app=" + id,
-    view: "Toolbox",
+    path: "/apps?app=" + item.id,
+    view: "Apps",
     defaultPinned: false,
-  };
-}
+  }));
 
 export const tools: Tool[] = [
   {
@@ -207,34 +225,19 @@ export const tools: Tool[] = [
     defaultPinned: false,
   },
   {
+    // The id stays, so sidebars saved with the old Toolbox keep working.
     id: "toolbox",
-    name: "Toolbox",
-    description: "Editors, terminals and other apps",
-    icon: Wrench,
+    name: "Apps",
+    description: "Editors, terminals and other tools",
+    icon: LayoutGrid,
     group: "research",
     kind: "page",
-    path: "/toolbox",
-    view: "Toolbox",
+    path: "/apps",
+    aliases: ["/toolbox", "/tools"],
+    view: "Apps",
     defaultPinned: false,
   },
-  app("marimo", "marimo", "Interactive notebooks", BookOpen),
-  app("jupyterlab", "JupyterLab", "Classic notebooks", BookOpen),
-  app("vscode", "VS Code", "General code editor", CodeXml),
-  app("cursor", "Cursor", "Editor with AI help", CodeXml),
-  app("neovim", "Neovim", "Editor in the terminal", CodeXml),
-  app(
-    "terminal",
-    "Default terminal",
-    "Your shell in a project",
-    SquareTerminal,
-  ),
-  app("ghostty", "Ghostty", "Fast terminal", SquareTerminal),
-  app("konsole", "Konsole", "KDE terminal", SquareTerminal),
-  app("tmux", "tmux", "Keep terminals running", AppWindow),
-  app("lazygit", "Lazygit", "See and manage changes", AppWindow),
-  app("duckdb", "DuckDB", "Query data with SQL", AppWindow),
-  app("quarto", "Quarto", "Write research reports", AppWindow),
-  app("typst", "Typst", "Write scientific papers", AppWindow),
+  ...apps,
   {
     id: "storage",
     name: "Storage",
@@ -289,7 +292,6 @@ export const subpages: Record<
   studies: { view: "History", title: "Studies", parent: "projects" },
   results: { view: "History", title: "Results", parent: "projects" },
   tracking: { view: "Tracking", title: "Tracking", parent: "mlflow" },
-  tools: { view: "AllTools", title: "All tools", parent: "tools" },
 };
 
 export const tool = (id: string) => tools.find((item) => item.id === id);

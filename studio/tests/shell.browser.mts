@@ -1,5 +1,5 @@
-/** The sidebar, All tools, pins, Ctrl K and Toolbox against a real server.
- * The only editor on PATH is a fake one that records how it was started. */
+/** The sidebar, Apps, pins and Ctrl K against a real server.
+ * VS Code on PATH is a fake one that records how it was started. */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -35,6 +35,9 @@ const env = {
   PYTHONPATH: resolve(".."),
   FINTHESIS_PROJECT_ROOT: join(home, "empty checkout"),
   UV_OFFLINE: "1",
+  // No icon or Flathub request leaves the test.
+  HTTPS_PROXY: "http://127.0.0.1:9",
+  NO_PROXY: "127.0.0.1,localhost",
 };
 const child = spawn(python, ["tests/fixture.py"], {
   env,
@@ -173,28 +176,32 @@ try {
     await page.goto(new URL("/discover", page.url()).href);
     await page.getByRole("heading", { name: "Discover" }).first().waitFor();
 
-    // All tools: pin, search, and ask before replacing a changed layout.
-    await link("All tools").click();
-    await page.getByRole("heading", { name: "All tools" }).waitFor();
+    // Edit sidebar holds pages and layouts, and asks before replacing one.
+    const extras = page.getByRole("dialog", { name: "Layouts and pages" });
+    await button("Edit sidebar").click();
+    await button("Layouts and pages").click();
     done = saved();
     await button("Pin MLflow").click();
     await done;
-    await link("MLflow").waitFor();
-    await themes("all-tools");
-    await page.getByRole("button", { name: /^Minimal/ }).click();
+    await themes("sidebar-layouts");
+    await extras.getByRole("button", { name: /^Minimal/ }).click();
     await button("Keep mine").click();
-    await link("MLflow").waitFor();
-    await page.getByRole("button", { name: /^Minimal/ }).click();
+    await extras.getByRole("button", { name: /^Minimal/ }).click();
     done = saved();
     await button("Replace layout").click();
     await done;
-    await link("MLflow").waitFor({ state: "detached" });
-    await button("Edit sidebar").click();
+    await button("Close").click();
+    assert.equal(await nav.getByText("MLflow").count(), 0);
     done = saved();
     await button("Reset").click();
     await done;
     await button("Done").click();
     await link("Discover").waitFor();
+    // Both old addresses lead to Apps.
+    for (const old of ["/tools", "/toolbox"]) {
+      await page.goto(new URL(old, page.url()).href);
+      await page.getByRole("heading", { name: "Apps", level: 1 }).waitFor();
+    }
 
     // Pin a project and a notebook. A deleted file is reported, not dropped.
     await link("Projects").click();
@@ -232,19 +239,21 @@ try {
     await themes("search-or-run");
     await palette.getByRole("combobox").fill("open project in vs code");
     await page.keyboard.press("Enter");
-    await page.getByRole("heading", { name: "Toolbox" }).waitFor();
+    await page.getByRole("heading", { name: "Apps", level: 1 }).waitFor();
 
-    // Toolbox: see exactly what is set, then open with the fake editor.
-    const panel = page.getByRole("region", { name: "Open project in" });
-    await panel
-      .getByLabel("Project", { exact: true })
-      .selectOption({ label: "Liquidity research" });
-    await panel.getByText(project, { exact: true }).waitFor();
-    await panel.getByText("MLFLOW_TRACKING_URI").waitFor();
+    // Apps: see exactly what is set, then open with the fake editor.
+    await page
+      .getByRole("combobox", { name: "Research project" })
+      .selectOption({ label: "liquidity_research" });
+    const chosen = page.getByRole("region", { name: "Chosen app" });
+    await chosen.getByLabel("More about VS Code").click();
+    await chosen.getByRole("button", { name: "What Studio sets" }).click();
+    await chosen.getByText("MLFLOW_TRACKING_URI").waitFor();
     await assert.rejects(readFile(opened));
-    await themes("toolbox");
-    await button("Open in VS Code").click();
-    await panel.getByText("Asked VS Code to open the project.").waitFor();
+    await themes("apps-settings");
+    await page.keyboard.press("Escape");
+    await chosen.getByRole("button", { name: "Open VS Code" }).click();
+    await page.getByText("Asked VS Code to open.").waitFor();
     let record: string[] = [];
     for (let i = 0; i < 100 && record.length < 3; i++) {
       await new Promise((r) => setTimeout(r, 50));
@@ -254,6 +263,13 @@ try {
     }
     assert.equal(record[0], project);
     assert.equal(record[1], "--new-window " + project);
+
+    // An app is pinned from its menu and opens its place on the Apps page.
+    await chosen.getByLabel("More about VS Code").click();
+    done = saved();
+    await chosen.getByRole("button", { name: "Pin to sidebar" }).click();
+    await done;
+    await link("VS Code").waitFor();
 
     await rm(join(project, "notebooks", "book_depth.py"));
     await page.reload();
@@ -265,7 +281,7 @@ try {
 
     // Narrow desktop, compact mode and the phone menu keep working.
     await page.setViewportSize({ width: 1024, height: 800 });
-    await link("All tools").waitFor();
+    await link("Apps").waitFor();
     await snap("sidebar-1024");
     await button("Edit sidebar").click();
     await button("Move Home down").waitFor();
@@ -277,11 +293,11 @@ try {
     await button("Edit sidebar").click();
     await snap("sidebar-editing-390");
     await button("Done").click();
-    await link("All tools").click();
-    await page.getByRole("heading", { name: "All tools" }).waitFor();
-    await snap("all-tools-390");
+    await link("Apps").click();
+    await page.getByRole("heading", { name: "Apps", level: 1 }).waitFor();
+    await snap("apps-390");
     assert.deepEqual(failures, []);
-    console.log("Verified the sidebar, All tools, pins, Ctrl K and Toolbox.");
+    console.log("Verified the sidebar, Apps, pins and Ctrl K.");
   } finally {
     await browser.close();
   }

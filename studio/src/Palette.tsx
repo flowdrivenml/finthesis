@@ -13,9 +13,9 @@ import type { Project } from "./api";
 import { notebookTitle, projectTitle } from "./names";
 import { notebookList } from "./notebooks";
 import { pinPath, recent } from "./pins";
-import { groups, tool, tools, type Group } from "./tools";
+import { groups, tools, type Group } from "./tools";
 import { useLayout } from "./useLayout";
-import { useToolbox } from "./useToolbox";
+import { useApps } from "./apps";
 
 const preparation = {
   pipeline: "Review the Bybit quick start",
@@ -48,7 +48,7 @@ export default function Palette({
   editSidebar: () => void;
 }) {
   const layout = useLayout();
-  const toolbox = useToolbox(open);
+  const apps = useApps("", open);
   const chosen = projects.find((p) => p.id === project);
   const visited = open ? recent(scope) : [];
   return (
@@ -114,23 +114,24 @@ export default function Palette({
         <CommandItem onSelect={editSidebar}>
           <Pencil /> Edit sidebar
         </CommandItem>
-        <CommandItem onSelect={() => navigate("/tools")}>
-          <FolderOpen /> Show all tools
-        </CommandItem>
-        {toolbox.data?.apps
-          .filter((item) => item.openable)
+        {apps.data?.apps
+          .filter(
+            (item) =>
+              item.action === "open" &&
+              (item.opens === "editor" || item.opens === "terminal"),
+          )
           .map((item) => (
             <CommandItem
               key={item.id}
               onSelect={() =>
                 navigate(
-                  "/toolbox?app=" +
+                  "/apps?app=" +
                     item.id +
                     (chosen ? "&project=" + chosen.id : ""),
                 )
               }
             >
-              <SquareTerminal /> Open project in {tool(item.id)?.name}
+              <SquareTerminal /> Open project in {item.name}
             </CommandItem>
           ))}
       </CommandGroup>

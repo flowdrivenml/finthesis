@@ -1,0 +1,225 @@
+.apps h2 {
+  margin-bottom: 10px;
+}
+.apps .app-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  /* Brand marks are drawn for a light background, in both themes. */
+  background: #f1ede4;
+}
+.apps .app-icon img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.apps .app-symbol {
+  background: var(--accent);
+  border: 1px solid var(--line);
+  color: var(--gold);
+}
+.app-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.app-cards li {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.app-grid li {
+  position: relative;
+}
+.app-grid .app-launch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 6px 10px;
+  border-color: transparent;
+  background: none;
+  font-weight: 640;
+}
+.app-grid .app-launch:hover {
+  border-color: var(--line);
+}
+.app-grid .app-menu {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.app-menu {
+  position: relative;
+}
+.app-menu summary {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--muted);
+}
+.app-menu summary::-webkit-details-marker {
+  display: none;
+}
+.app-menu-list {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: max-content;
+  min-width: 190px;
+  max-width: min(420px, 80vw);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  text-align: left;
+}
+.app-plan dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 8px 0;
+}
+.app-plan dl > div {
+  display: contents;
+}
+.app-plan dt {
+  color: var(--muted);
+}
+.app-plan dd {
+  margin: 0;
+  font: 12px var(--mono);
+  overflow-wrap: anywhere;
+}
+.app-goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app-goals button {
+  border-radius: 999px;
+}
+.app-goals button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--accent);
+}
+.app-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 0 30px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.app-rows li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.app-rows li > div {
+  flex: 1;
+  min-width: 0;
+}
+.apps small {
+  display: block;
+}
+.apps small.open {
+  color: var(--green);
+}
+.apps small.account {
+  color: var(--orange);
+}
+.apps small.free {
+  color: var(--muted);
+}
+.app-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgb(0 0 0 / 55%);
+}
+.app-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 41;
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+}
+.app-command,
+.app-log {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--field);
+  font: 13px var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.app-log {
+  max-height: 220px;
+  overflow: auto;
+}
+.app-changes {
+  max-height: 180px;
+  overflow: auto;
+  font: 13px var(--mono);
+}
+.sb-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+.sb-presets button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
+  padding: 12px 14px;
+  text-align: left;
+}
+.sb-presets button[aria-pressed="true"],
+.sb-choices button[aria-pressed="true"] {
+  border-color: var(--gold);
+}
+.sb-choices {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.sb-choices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}

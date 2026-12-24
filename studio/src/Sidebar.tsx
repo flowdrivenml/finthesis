@@ -14,6 +14,7 @@ import { tool, type Tool } from "./tools";
 import type { useLayout } from "./useLayout";
 import type { Project } from "./api";
 import PinnedNav from "./PinnedNav";
+import SidebarExtras from "./SidebarExtras";
 import "./Sidebar.css";
 
 type Props = {
@@ -159,6 +160,7 @@ export default function Sidebar(props: Props) {
             </section>
           ))}
           <PinnedNav {...props} editing />
+          <SidebarExtras layout={layout} projects={props.projects} />
           <button
             disabled={sections.length >= 12}
             onClick={() => arrange(addSection(sections))}
@@ -175,21 +177,21 @@ export default function Sidebar(props: Props) {
         {layout.loaded && !layout.noted && (
           <div className="sb-note" role="note">
             <p>
-              MLflow, Optuna, Storage, Diagnostics and Run history are now in
-              All tools and Ctrl K.
+              MLflow, Optuna, Storage, Diagnostics and Run history are in Edit
+              sidebar and Ctrl K.
             </p>
             <button onClick={layout.dismissNote}>Got it</button>
           </div>
         )}
         <a
-          href="/tools"
-          aria-label="All tools"
-          title="All tools"
-          aria-current={active === "tools" ? "page" : undefined}
-          onClick={(e) => plain(e) && navigate("/tools")}
+          href="/apps"
+          aria-label="Apps"
+          title="Apps"
+          aria-current={active === "toolbox" ? "page" : undefined}
+          onClick={(e) => plain(e) && navigate("/apps")}
         >
           <LayoutGrid />
-          <span>All tools</span>
+          <span>Apps</span>
         </a>
         {!editing && (
           <button

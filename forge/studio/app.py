@@ -38,9 +38,9 @@ from forge.studio import (
     system,
     template_preferences,
     templates,
-    toolbox,
     tracking,
 )
+from forge.studio.apps.routes import ICON_POLICY, Apps
 from forge.studio.session import Session
 
 ASSETS = Path(__file__).parent / "assets"
@@ -87,6 +87,7 @@ def create_app(
     tracker = tracking.TrackingSupervisor(context)
     # Constructing the catalogue opens nothing and never contacts the network.
     catalogue = Discovery(context.paths)
+    apps = Apps(context)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -95,6 +96,7 @@ def create_app(
             yield
         finally:
             catalogue.synchronizer.stop()
+            await asyncio.to_thread(apps.shutdown)
             try:
                 await operations.shutdown(context)
             finally:
@@ -211,7 +213,9 @@ def create_app(
                 "Referrer-Policy": "no-referrer",
                 "X-Content-Type-Options": "nosniff",
                 "Cache-Control": "no-store",
-                "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+                "Content-Security-Policy": ICON_POLICY
+                if path.startswith(API + "/apps/icon/")
+                else "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
             }
         )
         return response
@@ -249,7 +253,7 @@ def create_app(
     app.include_router(templates.router(context), prefix=API)
     app.include_router(template_preferences.router(context), prefix=API)
     app.include_router(layout.router(context, info.registry), prefix=API)
-    app.include_router(toolbox.router(context), prefix=API)
+    app.include_router(apps.router(), prefix=API)
     app.include_router(lab.router(context), prefix=API)
     app.include_router(marimo_server.router(context), prefix=API)
     app.include_router(system.router(context), prefix=API)
