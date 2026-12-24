@@ -1,5 +1,7 @@
 """The Add data page. The browser sends the file once; everything else stays local."""
 
+# The folder allow-list and dataset row keys are Studio's own.
+# pyright: reportPrivateUsage=false
 import asyncio
 import json
 import os
@@ -8,7 +10,7 @@ import secrets
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
@@ -64,8 +66,9 @@ class Inspect(BaseModel):
 
 def exact_times(result: dict[str, Any]) -> None:
     """Nanoseconds are too large for a browser number, so send them as text."""
-    for symbol in (result.get("measured") or {}).get("symbols", []):
-        for item in (symbol, *symbol.get("gaps", [])):
+    measured = cast("dict[str, Any]", result.get("measured") or {})
+    for symbol in cast("list[dict[str, Any]]", measured.get("symbols", [])):
+        for item in (symbol, *cast("list[dict[str, Any]]", symbol.get("gaps", []))):
             for key in ("first_ns", "last_ns", "from_ns", "to_ns"):
                 if item.get(key) is not None:
                     item[key] = str(item[key])

@@ -3,6 +3,10 @@
 The files are generated here, so no provider data is needed. Each one is read
 with exactly the answers that inspection suggests.
 """
+# pyarrow has no type stubs.
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+# pyright: reportUnknownParameterType=false
 
 import bz2
 import gzip

@@ -1,4 +1,8 @@
 """L2 depth and crypto markets through the real Engine into Datasets."""
+# pyarrow has no type stubs.
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+# pyright: reportUnknownParameterType=false
 # ruff: noqa: ASYNC240
 
 from datetime import UTC, datetime

@@ -1,4 +1,8 @@
 """Every provided sample goes the whole way, or is refused for being L3."""
+# pyarrow has no type stubs.
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+# pyright: reportUnknownParameterType=false
 # ruff: noqa: ASYNC240
 
 import shutil
@@ -99,15 +103,12 @@ async def test_sample(workspace: ProjectPaths, name: str) -> None:
     assert len(await datasets(workspace)) >= 1
     depth = inspection["answers"]["data"] == "depth"
     truth = EXPECTED.get(name, {})
-    tables = [
-        pq.read_table(part) for part in workspace.datasets_dir.rglob("part-*.parquet")
-    ]
+    tables = [pq.read_table(part) for part in workspace.datasets_dir.rglob("part-*.parquet")]
     assert sum(t.num_rows for t in tables) > 0
     if depth:
         return
     totals = {
-        t["symbol"][0].as_py(): (t.num_rows, sum(t["quantity_base"].to_pylist()))
-        for t in tables
+        t["symbol"][0].as_py(): (t.num_rows, sum(t["quantity_base"].to_pylist())) for t in tables
     }
     if "symbols" in truth:
         assert totals == {

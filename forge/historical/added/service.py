@@ -16,7 +16,7 @@ import tomllib
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from forge.catalog.models import Exchange, Specification
 from forge.catalog.models import Instrument as CatalogInstrument
@@ -63,9 +63,10 @@ def signature(inspection: dict[str, Any]) -> str:
 
 def plain(value: Any) -> Any:
     if isinstance(value, dict):
-        return {k: plain(v) for k, v in value.items() if v is not None}
+        items = cast("dict[str, Any]", value).items()
+        return {k: plain(v) for k, v in items if v is not None}
     if isinstance(value, list):
-        return [plain(v) for v in value]
+        return [plain(v) for v in cast("list[Any]", value)]
     return value
 
 
@@ -366,7 +367,7 @@ async def apply(
         )
         raise StepFailed(step, identifier, error) from error
 
-    result = {
+    result: dict[str, object] = {
         "status": "complete",
         "import_id": identifier,
         "archive_ids": archive_ids,
@@ -452,9 +453,8 @@ async def _normalize(
     if prepared.get("engine_execution_skipped"):
         return prepared
     if prepared.get("status") != "prepared":
-        reasons = [
-            d.get("reason") for r in prepared.get("requests", []) for d in r.get("diagnostics", [])
-        ]
+        requests = cast("list[dict[str, Any]]", prepared.get("requests", []))
+        reasons = [d.get("reason") for r in requests for d in r.get("diagnostics", [])]
         refused = str(prepared.get("validation_error") or "").strip()
         raise FinThesisError(
             "; ".join(str(r) for r in reasons) or refused or "Normalization could not start."

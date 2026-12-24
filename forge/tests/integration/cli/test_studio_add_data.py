@@ -125,18 +125,22 @@ async def test_upload_inspect_fail_then_add(client: httpx.AsyncClient) -> None:
         (key,) = job["datasets"]
         (await client.get(f"/datasets/{key}")).raise_for_status()
         known = (
-            await client.post(
-                "/add/market",
-                json={
-                    "exchange": "xetra",
-                    "instrument_type": "equity",
-                    "market_category": "equity",
-                    "symbol": "SAP",
-                    "first_ns": seen["measured"]["symbols"][0]["first_ns"],
-                    "last_ns": seen["measured"]["symbols"][0]["last_ns"],
-                },
+            (
+                await client.post(
+                    "/add/market",
+                    json={
+                        "exchange": "xetra",
+                        "instrument_type": "equity",
+                        "market_category": "equity",
+                        "symbol": "SAP",
+                        "first_ns": seen["measured"]["symbols"][0]["first_ns"],
+                        "last_ns": seen["measured"]["symbols"][0]["last_ns"],
+                    },
+                )
             )
-        ).raise_for_status().json()
+            .raise_for_status()
+            .json()
+        )
         assert known["rules"]["tick_size"] == "0.01"
 
 

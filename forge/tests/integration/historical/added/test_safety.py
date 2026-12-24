@@ -1,4 +1,8 @@
 """Several days, contract sizes and an import that stops half way."""
+# pyarrow has no type stubs.
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+# pyright: reportUnknownParameterType=false
 # ruff: noqa: ASYNC240
 
 from datetime import UTC, datetime
@@ -74,9 +78,7 @@ class Stopped(BaseException):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("step", service.STEPS)
-async def test_stopping_leaves_nothing_and_retry_works(
-    workspace: ProjectPaths, step: str
-) -> None:
+async def test_stopping_leaves_nothing_and_retry_works(workspace: ProjectPaths, step: str) -> None:
     write(workspace, "stop.csv", days=1)
     chosen = request(workspace, "stop.csv")
 

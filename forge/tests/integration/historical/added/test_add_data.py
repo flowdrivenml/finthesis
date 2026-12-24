@@ -1,4 +1,8 @@
 """A user's own file through the real Engine into the testing registry."""
+# pyarrow has no type stubs.
+# pyright: reportMissingTypeStubs=false, reportUnknownMemberType=false
+# pyright: reportUnknownVariableType=false, reportUnknownArgumentType=false
+# pyright: reportUnknownParameterType=false
 # ruff: noqa: ASYNC240
 
 import json
