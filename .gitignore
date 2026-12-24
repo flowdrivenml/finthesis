@@ -198,3 +198,7 @@ handoff.md
 /.bin/finthesis-convert
 /.bin/finthesis-spectra
 /.bin/finthesis-paper
+
+# Invented and licensed sample files for the Add data tests.
+!forge/tests/fixtures/added/
+!forge/tests/fixtures/added/**

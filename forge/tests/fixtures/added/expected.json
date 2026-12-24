@@ -1,0 +1,188 @@
+{
+  "real": {
+    "note": "Real records, only 4 in each file. Source: github.com/databento/databento-python tests, Apache 2.0.",
+    "files": {
+      "nvda_nasdaq_stock/trades": {
+        "rows": 4,
+        "symbol": "NVDA",
+        "first": "2020-12-28 09:05:12.576701886+00:00"
+      },
+      "nvda_nasdaq_stock/l2": {
+        "rows": 4,
+        "symbol": "NVDA",
+        "first": "2020-12-28 09:01:28.297109209+00:00"
+      },
+      "nvda_nasdaq_stock/l3": {
+        "rows": 4,
+        "symbol": "NVDA",
+        "first": "2020-12-28 09:01:28.297109209+00:00"
+      },
+      "es_cme_future/trades": {
+        "rows": 4,
+        "symbol": "ESH1",
+        "first": "2020-12-28 00:00:00.246821748+00:00"
+      },
+      "es_cme_future/l2": {
+        "rows": 4,
+        "symbol": "ESH1",
+        "first": "2020-12-28 00:00:00.006150193+00:00"
+      },
+      "es_cme_future/l3": {
+        "rows": 4,
+        "symbol": "ESH1",
+        "first": "2020-12-28 00:00:00+00:00"
+      },
+      "brent_ice_future/trades": {
+        "rows": 4,
+        "symbol": "BRN FMJ0024!",
+        "first": "2024-01-18 01:00:00.043768035+00:00"
+      },
+      "brent_ice_future/l2": {
+        "rows": 4,
+        "symbol": "BRN FMJ0024!",
+        "first": "2024-01-18 01:00:00.043768035+00:00"
+      },
+      "brent_ice_future/l3": {
+        "rows": 4,
+        "symbol": "BRN FMJ0024!",
+        "first": "2024-01-18 01:00:00.043768035+00:00"
+      },
+      "ttf_gas_ice_future/trades": {
+        "rows": 4,
+        "symbol": "TFM FMH0024!",
+        "first": "2024-01-18 07:00:30.010449939+00:00"
+      },
+      "ttf_gas_ice_future/l2": {
+        "rows": 4,
+        "symbol": "TFM FMH0024!",
+        "first": "2024-01-18 07:00:00.060097065+00:00"
+      },
+      "ttf_gas_ice_future/l3": {
+        "rows": 4,
+        "symbol": "TFM FMH0024!",
+        "first": "2024-01-18 07:00:00.060097065+00:00"
+      },
+      "aapl_us_option/trades": {
+        "rows": 4,
+        "symbol": "AAPL  250221C00250000",
+        "first": "2025-02-20 14:30:00.817866523+00:00"
+      },
+      "qqq_us_etf/trades": {
+        "rows": 4,
+        "symbol": "QQQ",
+        "first": "2023-03-28 11:08:14.559755930+00:00"
+      }
+    }
+  },
+  "mock": {
+    "note": "Invented data in common provider layouts. Not real trades.",
+    "files": {
+      "stock_us_date_and_time_columns.txt": {
+        "rows": 2000,
+        "first_utc_ns": 1709649021849020000,
+        "last_utc_ns": 1709672387876391000,
+        "total_size": 121451,
+        "buys": null,
+        "note": "No header. Date and time in two columns, New York time. No side: must become unknown."
+      },
+      "stock_api_pages_nanoseconds.json": {
+        "rows": 2000,
+        "first_utc_ns": 1709649001374865000,
+        "last_utc_ns": 1709672389534673000,
+        "total_size": 124829,
+        "buys": null,
+        "note": "Trades inside \"results\". No side. Lists inside rows."
+      },
+      "future_scaled_prices.parquet": {
+        "rows": 2000,
+        "first_utc_ns": 1709649000944517000,
+        "last_utc_ns": 1709672357910691000,
+        "total_size": 6695,
+        "buys": 991,
+        "note": "Price is multiplied by 1,000,000,000. Aggressor 1 = buyer, 2 = seller."
+      },
+      "stock_europe_decimal_comma.csv": {
+        "rows": 2000,
+        "first_utc_ns": 1709649015439313000,
+        "last_utc_ns": 1709672396144437000,
+        "total_size": 123546,
+        "buys": 962,
+        "note": "Semicolons, 62,40 means 62.40, Berlin time, K = buy, V = sell."
+      },
+      "stocks_many_symbols.csv.zst": {
+        "rows": 6000,
+        "symbols": {
+          "AAPL": {
+            "rows": 2000,
+            "total_size": 121451
+          },
+          "MSFT": {
+            "rows": 2000,
+            "total_size": 124829
+          },
+          "SPY": {
+            "rows": 2000,
+            "total_size": 125829
+          }
+        },
+        "note": "Three stocks in one file. Must become three markets."
+      },
+      "stock_lobster_style_l3_and_l2.zip": {
+        "rows": 6000,
+        "final_book": {
+          "best_bid": [
+            "170.00",
+            6110
+          ],
+          "best_ask": [
+            "170.01",
+            6230
+          ]
+        },
+        "note": "Two files, no header. Seconds after midnight New York, price x 10,000. Side is the waiting order, not who started the trade. Same session as the other depth files."
+      },
+      "depth_l3_orders.csv.gz": {
+        "rows": 6000,
+        "final_book": {
+          "best_bid": [
+            "170.00",
+            6110
+          ],
+          "best_ask": [
+            "170.01",
+            6230
+          ]
+        },
+        "note": "Every order (L3). Same session as the other depth files."
+      },
+      "depth_l2_changes.csv": {
+        "rows": 6000,
+        "final_book": {
+          "best_bid": [
+            "170.00",
+            6110
+          ],
+          "best_ask": [
+            "170.01",
+            6230
+          ]
+        },
+        "note": "New size at one price. 0 removes the price. Starts from an empty book. Same session as the other depth files."
+      },
+      "depth_l2_snapshots.jsonl": {
+        "rows": 6000,
+        "final_book": {
+          "best_bid": [
+            "170.00",
+            6110
+          ],
+          "best_ask": [
+            "170.01",
+            6230
+          ]
+        },
+        "note": "Full top 5 levels every time. Same session as the other depth files."
+      }
+    }
+  }
+}
