@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Apps** replaces **All tools** and **Toolbox** in Studio. It finds installed tools with their icons, recommends tools by goal and for the open project, installs a reviewed command without `sudo`, and searches Flathub. Sidebar layouts and page pins are under **Edit sidebar**.
 - **Add data** in Studio takes a trade or L2 depth file you already have into Datasets without any configuration. It reads CSV, TSV, JSON, JSON lines, Parquet, Arrow, XLSX, Databento DBN and LOBSTER, inside GZ, ZST, BZ2, XZ, LZ4, ZIP and TAR layers.
 - Option markets can be normalized.
 - Removed custom canonical schemas. Trades and L2 depth are the supported data types.
