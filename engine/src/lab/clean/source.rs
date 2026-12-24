@@ -173,8 +173,9 @@ impl<R: Read> Read for Lz4Frames<R> {
         let count = self.inner.read(out)?;
         if count == 0 && !out.is_empty() {
             if !(matches!(self.state, Lz4State::Magic) && self.buffer.is_empty()) {
+                // Not UnexpectedEof: the decoder treats that as a clean end.
                 return Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
+                    io::ErrorKind::InvalidData,
                     "incomplete LZ4 frame",
                 ));
             }

@@ -137,8 +137,14 @@ fn cut_off_files_are_errors_and_leave_nothing() {
     let mut zipped = gz(TRADES.repeat(100).as_bytes());
     zipped.truncate(zipped.len() - 12);
     let tar = tar_of(&[("a.csv", TRADES.as_bytes())]);
+    let mut lz4 = lz4_flex::frame::FrameEncoder::new(Vec::new());
+    lz4.write_all(TRADES.repeat(100).as_bytes()).unwrap();
+    let mut lz4 = lz4.finish().unwrap();
+    // Only the end mark is missing: every block is whole.
+    lz4.truncate(lz4.len() - 4);
     for (name, bytes) in [
         ("cut.gz", zipped),
+        ("cut.lz4", lz4),
         ("cut.csv", TRADES.as_bytes()[..TRADES.len() - 9].to_vec()),
         ("cut.tar", tar[..700].to_vec()),
     ] {

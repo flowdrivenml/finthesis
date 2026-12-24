@@ -704,16 +704,17 @@ pub fn suggest(sample: &mut Sample, data: Option<DataKind>) -> (Answers, Vec<Sug
         });
         let paths = record_paths(&sample.messages, guess);
         if let Some((best, _)) = paths.first().filter(|p| p.1 > 0)
-            && !best.is_empty() {
-                answers.records_path = Some(best.clone());
-                add(
-                    &mut out,
-                    "records_path",
-                    best.clone(),
-                    "The records are inside this list.",
-                    true,
-                );
-            }
+            && !best.is_empty()
+        {
+            answers.records_path = Some(best.clone());
+            add(
+                &mut out,
+                "records_path",
+                best.clone(),
+                "The records are inside this list.",
+                true,
+            );
+        }
         // Keep only the messages that carry the chosen records.
         if let Some(kinds) = message_kinds(&sample.messages).filter(|k| k.counts.len() > 1) {
             let records = answers.records_path.clone().unwrap_or_default();
@@ -1029,15 +1030,16 @@ pub fn suggest(sample: &mut Sample, data: Option<DataKind>) -> (Answers, Vec<Sug
         ("trade ID", "trade_id", &answers.columns.trade_id),
     ] {
         if let Some(value) = value
-            && !out.iter().any(|s| s.field == field) {
-                add(
-                    &mut out,
-                    field,
-                    value.clone(),
-                    format!("The column name says it is the {label}."),
-                    false,
-                );
-            }
+            && !out.iter().any(|s| s.field == field)
+        {
+            add(
+                &mut out,
+                field,
+                value.clone(),
+                format!("The column name says it is the {label}."),
+                false,
+            );
+        }
     }
     // Decimal commas and multiplied prices.
     let price_column = answers

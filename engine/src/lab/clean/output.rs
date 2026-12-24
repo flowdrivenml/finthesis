@@ -544,11 +544,15 @@ impl Depth {
         self.symbols[slot].rows += 1;
         self.sortedness.add(slot, book.time);
         if let Some(pending) = &mut self.states[slot].pending
-            && self.group && !book.snapshot && !pending.snapshot && pending.time == book.time {
-                pending.bids.extend(book.bids);
-                pending.asks.extend(book.asks);
-                return Ok(());
-            }
+            && self.group
+            && !book.snapshot
+            && !pending.snapshot
+            && pending.time == book.time
+        {
+            pending.bids.extend(book.bids);
+            pending.asks.extend(book.asks);
+            return Ok(());
+        }
         if let Some(previous) = self.states[slot].pending.replace(book) {
             self.write(slot, previous)?;
         }

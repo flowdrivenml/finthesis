@@ -128,18 +128,19 @@ impl Sink for Sampler<'_> {
     }
     fn record(&mut self, _: &Header, record: Record) -> Result<Flow> {
         if let records::Body::Row(cells) = record.body
-            && self.sample.rows.len() < 500 {
-                self.sample.rows.push(
-                    cells
-                        .iter()
-                        .map(|c| match c {
-                            Value::Null => String::new(),
-                            Value::String(s) => s.clone(),
-                            other => other.to_string(),
-                        })
-                        .collect(),
-                );
-            }
+            && self.sample.rows.len() < 500
+        {
+            self.sample.rows.push(
+                cells
+                    .iter()
+                    .map(|c| match c {
+                        Value::Null => String::new(),
+                        Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    })
+                    .collect(),
+            );
+        }
         let enough = if self.records_path.is_some() {
             false
         } else {
@@ -187,9 +188,10 @@ fn open(path: &Path, limits: Limits, scratch: &Path, given: Option<&Answers>) ->
     }
     source::walk(path, limits, scratch, &mut |leaf: Leaf<'_>| {
         if let Some(member) = &leaf.member
-            && opened.sample.members.len() < 100 {
-                opened.sample.members.push(member.clone());
-            }
+            && opened.sample.members.len() < 100
+        {
+            opened.sample.members.push(member.clone());
+        }
         if opened.sample.format.is_some() {
             return Ok(Flow::Continue);
         }

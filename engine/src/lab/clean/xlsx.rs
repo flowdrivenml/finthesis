@@ -81,10 +81,12 @@ fn column_of(reference: &str) -> usize {
 /// digits; print the shortest text for the same stored value instead.
 fn stored_number(text: String) -> String {
     let digits = text.bytes().filter(u8::is_ascii_digit).count();
-    if (text.contains(['.', 'E', 'e'])) && digits > 15
-        && let Ok(value) = text.parse::<f64>() {
-            return value.to_string();
-        }
+    if (text.contains(['.', 'E', 'e']))
+        && digits > 15
+        && let Ok(value) = text.parse::<f64>()
+    {
+        return value.to_string();
+    }
     text
 }
 

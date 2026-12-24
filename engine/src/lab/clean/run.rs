@@ -93,9 +93,9 @@ impl Sink for Feed<'_> {
                 && item
                     .as_object()
                     .is_some_and(|o| suggest::l3_columns(&o.keys().cloned().collect::<Vec<_>>()))
-                {
-                    return Err(CleanError::l3());
-                }
+            {
+                return Err(CleanError::l3());
+            }
         }
         self.records += 1;
         let line = record.line;
