@@ -231,6 +231,68 @@ fn text<'a>(batch: &'a arrow_array::RecordBatch, name: &str, row: usize) -> Opti
         .unwrap();
     (!a.is_null(row)).then(|| a.value(row))
 }
+/// Every output row and the compiled fingerprint of each built-in definition,
+/// compared with a recorded golden file. Regenerate with FINTHESIS_BLESS_BASELINE=1
+/// only when a change to built-in output is intended.
+fn builtin_baseline(
+    id: &str,
+    job: &finthesis_engine::historical::job::ProcessingJob,
+    files: &[finthesis_engine::historical::normalize::manifest::DatasetFile],
+) -> TestResult<()> {
+    let mut rows = vec![];
+    let mut columns = vec![];
+    for file in files {
+        let reader = parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder::try_new(
+            fs::File::open(job.output.dataset_path.join(&file.path)).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+        for batch in reader {
+            let batch = batch.map_err(|e| e.to_string())?;
+            columns = batch
+                .schema()
+                .fields()
+                .iter()
+                .map(|f| format!("{}:{}:{}", f.name(), f.data_type(), f.is_nullable()))
+                .collect();
+            for row in 0..batch.num_rows() {
+                rows.push(
+                    batch
+                        .columns()
+                        .iter()
+                        .map(|column| format!("{:?}", column.slice(row, 1)))
+                        .collect::<Vec<_>>()
+                        .join("|")
+                        .replace('\n', " "),
+                );
+            }
+        }
+    }
+    let current = json!({
+        "fingerprint": job.tasks[0].raw_schema["marketforge_profile"]["sha256"],
+        "columns": columns,
+        "rows": rows,
+    });
+    let golden = root().join("engine/tests/historical/fixtures/builtin-baseline.json");
+    let mut recorded: std::collections::BTreeMap<String, serde_json::Value> = fs::read(&golden)
+        .ok()
+        .map(|bytes| serde_json::from_slice(&bytes).map_err(|e| e.to_string()))
+        .transpose()?
+        .unwrap_or_default();
+    if std::env::var_os("FINTHESIS_BLESS_BASELINE").is_some() {
+        recorded.insert(id.into(), current);
+        let mut bytes = serde_json::to_vec_pretty(&recorded).map_err(|e| e.to_string())?;
+        bytes.push(b'\n');
+        return fs::write(&golden, bytes).map_err(|e| e.to_string());
+    }
+    if recorded.get(id) != Some(&current) {
+        return Err(format!(
+            "{id}: built-in output differs from the recorded baseline:\n{current}"
+        ));
+    }
+    Ok(())
+}
 pub fn synthetic(id: &str, units: Units) -> TestResult<()> {
     let _serial = PROFILE_EXECUTION.lock().map_err(|e| e.to_string())?;
     let parts: Vec<_> = id.split('.').collect();
@@ -287,6 +349,7 @@ pub fn synthetic(id: &str, units: Units) -> TestResult<()> {
         if reloaded.tasks.len() != job.tasks.len() {
             return Err(format!("{id}: provenance reload changed task count"));
         }
+        builtin_baseline(id, job, &m.files)?;
         let expected_rows = if trade {
             1
         } else if *exchange == "xnas" || (*exchange == "gateio" && *kind != "spot") {
