@@ -1,0 +1,267 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { api, post, type Workspace } from "./api";
+import { AppIcon } from "./AppIcon";
+import { AppMenu } from "./AppMenu";
+import {
+  labels,
+  openApp,
+  useApps,
+  withProject,
+  type AppItem,
+  type AppList,
+  type Suggestion,
+} from "./apps";
+import { FlathubSearch } from "./FlathubSearch";
+import { InstallDialog, type Wanted } from "./InstallDialog";
+import { InstallProgress } from "./InstallProgress";
+import { projectTitle } from "./names";
+import { useLayout } from "./useLayout";
+import "./Apps.css";
+
+export default function Apps({ navigate, project, projects }: Workspace) {
+  const params = new URLSearchParams(location.search);
+  // A link from a project opens apps there, whatever the header shows.
+  const target = params.get("project") || project;
+  const holder = projects.find((p) => p.id === target);
+  const opened = holder?.id ?? "";
+  const client = useQueryClient();
+  const layout = useLayout();
+  const list = useApps(opened);
+  const suggestions = useQuery({
+    queryKey: ["apps", "suggestions", opened],
+    queryFn: ({ signal }) =>
+      api<Suggestion[]>("/apps/suggestions/" + opened, signal),
+    enabled: !!opened,
+  });
+  const [query, search] = useState("");
+  const [goal, setGoal] = useState("code");
+  const [wanted, setWanted] = useState<Wanted>();
+  const open = useMutation({
+    mutationFn: (app: AppItem) => openApp(app, opened, navigate),
+  });
+  const hide = useMutation({
+    mutationFn: (tool: string) => post("/apps/suggestions/hide", { tool }),
+    onSuccess: () => suggestions.refetch(),
+  });
+  const refresh = useMutation({
+    mutationFn: () => post<AppList>(withProject("/apps/refresh", opened)),
+    onSuccess: (data) => {
+      client.setQueryData(["apps", opened], data);
+      void suggestions.refetch();
+    },
+  });
+  const apps = list.data?.apps ?? [];
+  const byId = new Map(apps.map((app) => [app.id, app]));
+  const installed = apps.filter((app) => app.action === "open");
+  const words = query.trim().toLowerCase();
+  const matches = apps.filter((app) =>
+    (app.name + " " + app.sentence).toLowerCase().includes(words),
+  );
+  const chosen = byId.get(params.get("app") ?? "");
+
+  const main = (app: AppItem, action = app.action) => {
+    if (action === "open")
+      return (
+        <button
+          aria-label={"Open " + app.name}
+          disabled={open.isPending}
+          onClick={() => open.mutate(app)}
+        >
+          Open
+        </button>
+      );
+    if (action === "install" || action === "add") {
+      const text = action === "add" ? "Add to project" : "Install";
+      return (
+        <button
+          className="primary"
+          aria-label={text + ": " + app.name}
+          onClick={() => setWanted(app)}
+        >
+          {text}
+        </button>
+      );
+    }
+    if (action === "website")
+      return (
+        <a
+          className="app-link"
+          href={app.website}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={"Website: " + app.name}
+        >
+          Website
+        </a>
+      );
+    return <span className="muted">Installed</span>;
+  };
+  const label = (app: AppItem) =>
+    app.label ? (
+      <small className={app.label === "open_source" ? "open" : app.label}>
+        {labels[app.label]}
+      </small>
+    ) : null;
+  const rows = (items: AppItem[], name: string) => (
+    <ul className="app-rows" aria-label={name}>
+      {items.map((app) => (
+        <li key={app.id}>
+          <AppIcon id={app.id} goal={app.goal} />
+          <div>
+            <strong>{app.name}</strong>
+            <p className="muted">{app.sentence || "Installed app"}</p>
+            {label(app)}
+          </div>
+          {main(app)}
+          <AppMenu app={app} project={opened} layout={layout} />
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div className="stack apps">
+      <div className="between">
+        <h1>Apps</h1>
+        <div className="row">
+          <input
+            type="search"
+            aria-label="Search apps"
+            placeholder="Search apps"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <button disabled={refresh.isPending} onClick={() => refresh.mutate()}>
+            <RefreshCw />
+            Check again
+          </button>
+        </div>
+      </div>
+      {params.get("project") && holder && (
+        <p className="muted">Apps open in {projectTitle(holder, projects)}.</p>
+      )}
+      {[list.error, open.error, refresh.error, hide.error, layout.error]
+        .filter((error) => !!error)
+        .map((error) => (
+          <p role="alert" key={error!.message}>
+            {error!.message}
+          </p>
+        ))}
+      {list.isPending && <p role="status">Looking for apps…</p>}
+      {list.data?.reason && <p role="status">{list.data.reason}</p>}
+      {open.data && <p role="status">{open.data}</p>}
+      <InstallProgress />
+
+      {words ? (
+        <section aria-labelledby="results">
+          <h2 id="results">Results</h2>
+          {rows(matches, "Results")}
+          {!matches.length && (
+            <p className="muted">
+              No app matches “{query}”. Try Search Flathub below.
+            </p>
+          )}
+        </section>
+      ) : (
+        <>
+          {chosen && (
+            <section aria-label="Chosen app">
+              {rows([chosen], "Chosen")}
+            </section>
+          )}
+          {holder && !!suggestions.data?.length && (
+            <section aria-labelledby="suggested">
+              <h2 id="suggested">
+                Suggested for {projectTitle(holder, projects)}
+              </h2>
+              <ul className="app-cards">
+                {suggestions.data.map((item) => {
+                  const app = byId.get(item.id);
+                  if (!app) return null;
+                  return (
+                    <li key={item.id} className="panel pad">
+                      <div className="row">
+                        <AppIcon id={app.id} goal={app.goal} />
+                        <div>
+                          <strong>{app.name}</strong>
+                          <p className="muted">{app.sentence}</p>
+                        </div>
+                      </div>
+                      <p>{item.reason}</p>
+                      <div className="between">
+                        {label(app)}
+                        <div className="row">
+                          <button
+                            className="quiet"
+                            aria-label={"Do not suggest " + app.name}
+                            onClick={() => hide.mutate(app.id)}
+                          >
+                            Hide
+                          </button>
+                          {main(app, item.action)}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+          <section aria-labelledby="here">
+            <h2 id="here">On your computer</h2>
+            <ul className="app-grid">
+              {installed.map((app) => (
+                <li key={app.id}>
+                  <button
+                    className="app-launch"
+                    aria-label={"Open " + app.name}
+                    title={app.sentence || app.name}
+                    onClick={() => open.mutate(app)}
+                  >
+                    <AppIcon id={app.id} goal={app.goal} />
+                    <span>{app.name}</span>
+                  </button>
+                  <AppMenu app={app} project={opened} layout={layout} />
+                </li>
+              ))}
+            </ul>
+            {list.data && !installed.length && (
+              <p className="muted">
+                Studio found no app it can open here. Choose one below.
+              </p>
+            )}
+          </section>
+          <section className="stack" aria-labelledby="goals">
+            <h2 id="goals">Browse by goal</h2>
+            <div className="app-goals" role="group" aria-label="Goal">
+              {list.data?.goals.map((item) => (
+                <button
+                  key={item.id}
+                  aria-pressed={goal === item.id}
+                  onClick={() => setGoal(item.id)}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
+            {rows(
+              apps.filter((app) => app.goal === goal && app.recommended),
+              "Tools for this goal",
+            )}
+          </section>
+        </>
+      )}
+      <FlathubSearch install={setWanted} />
+      {wanted && (
+        <InstallDialog
+          key={wanted.id}
+          wanted={wanted}
+          project={opened}
+          close={() => setWanted(undefined)}
+        />
+      )}
+    </div>
+  );
+}

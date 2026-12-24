@@ -2351,15 +2351,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/toolbox": {
+    "/api/v1/apps": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Toolbox */
-        get: operations["toolbox_api_v1_toolbox_get"];
+        /** Listing */
+        get: operations["listing_api_v1_apps_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2368,24 +2368,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/toolbox/{tool}/plan/{project_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Plan */
-        get: operations["plan_api_v1_toolbox__tool__plan__project_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/toolbox/open": {
+    "/api/v1/apps/refresh": {
         parameters: {
             query?: never;
             header?: never;
@@ -2394,8 +2377,178 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open Project */
-        post: operations["open_project_api_v1_toolbox_open_post"];
+        /** Refresh */
+        post: operations["refresh_api_v1_apps_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/icon/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Icon */
+        get: operations["icon_api_v1_apps_icon__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{tool}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings */
+        get: operations["settings_api_v1_apps__tool__settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open App */
+        post: operations["open_app_api_v1_apps_open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/suggestions/{project}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggestions */
+        get: operations["suggestions_api_v1_apps_suggestions__project__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/suggestions/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hide */
+        post: operations["hide_api_v1_apps_suggestions_hide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review */
+        post: operations["review_api_v1_apps_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_apps_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job */
+        get: operations["job_api_v1_apps_job_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/job/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_apps_job_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/flathub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_v1_apps_flathub_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3311,7 +3464,9 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        Action: "rename" | "duplicate" | "delete" | "move";
+        "Action-Input": "rename" | "duplicate" | "delete" | "move";
+        /** @enum {string} */
+        "Action-Output": "open" | "install" | "add" | "website" | "none";
         /** Added */
         Added: {
             /** Id */
@@ -3356,10 +3511,81 @@ export interface components {
              */
             plan: string;
         };
-        /** @enum {string} */
-        AppKind: "editor" | "terminal" | "service" | "program";
-        /** @enum {string} */
-        AppStatus: "built_in" | "installed" | "found" | "not_found";
+        AppId: string;
+        /** AppItem */
+        AppItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sentence */
+            sentence: string;
+            goal: components["schemas"]["Goal"] | null;
+            label: components["schemas"]["Label-Output"] | null;
+            /** License */
+            license: string;
+            /** Website */
+            website: string;
+            /** Recommended */
+            recommended: boolean;
+            /** Installed */
+            installed: boolean;
+            /** Version */
+            version: string | null;
+            opens: components["schemas"]["Opens"];
+            action: components["schemas"]["Action-Output"];
+        };
+        /** AppList */
+        AppList: {
+            /** Desktop */
+            desktop: boolean;
+            /** Reason */
+            reason: string;
+            /** Goals */
+            goals: components["schemas"]["GoalName"][];
+            /** Apps */
+            apps: components["schemas"]["AppItem"][];
+        };
+        /** AppOpenPlan */
+        AppOpenPlan: {
+            /** Tool */
+            tool: string;
+            /** Program */
+            program: string;
+            /** Folder */
+            folder: string;
+            /** Settings */
+            settings: components["schemas"]["AppSetting"][];
+            /** Notes */
+            notes: string[];
+        };
+        /** AppReview */
+        AppReview: {
+            /** Tool */
+            tool: string;
+            /** Name */
+            name: string;
+            method: components["schemas"]["Method"];
+            /** Command */
+            command: string;
+            /** Where */
+            where: string;
+            /** Notes */
+            notes: string[];
+            /** Changes */
+            changes: string[];
+            /** Blocked */
+            blocked: string;
+            /** Runs */
+            runs: boolean;
+        };
+        /** AppSetting */
+        AppSetting: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
         /** AppendRequest */
         AppendRequest: {
             /** Exchange */
@@ -4025,7 +4251,7 @@ export interface components {
             folder: string;
             /** Files */
             files: components["schemas"]["Digest"][];
-            instrument: components["schemas"]["Label"];
+            instrument: components["schemas"]["Label-Input"];
             /**
              * Content
              * @enum {string}
@@ -4037,11 +4263,11 @@ export interface components {
              */
             kind: "recording" | "purchased" | "other";
             specifications?: components["schemas"]["HistoricalSpecs"] | null;
-            provider?: components["schemas"]["Label"] | null;
-            product?: components["schemas"]["Label"] | null;
-            provenance?: components["schemas"]["Label"] | null;
-            start?: components["schemas"]["Label"] | null;
-            end?: components["schemas"]["Label"] | null;
+            provider?: components["schemas"]["Label-Input"] | null;
+            product?: components["schemas"]["Label-Input"] | null;
+            provenance?: components["schemas"]["Label-Input"] | null;
+            start?: components["schemas"]["Label-Input"] | null;
+            end?: components["schemas"]["Label-Input"] | null;
         };
         /** DeleteRequest */
         DeleteRequest: {
@@ -4353,6 +4579,28 @@ export interface components {
             updated_within: number;
             /** Sort */
             sort?: ("relevance" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth") | null;
+        };
+        /** FlathubApp */
+        FlathubApp: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Sentence */
+            sentence: string;
+            /** License */
+            license: string;
+            /** Developer */
+            developer: string;
+            /** Open Source */
+            open_source: boolean;
+            /** Verified */
+            verified: boolean;
+            /**
+             * Installed
+             * @default false
+             */
+            installed: boolean;
         };
         /** FolderFile */
         FolderFile: {
@@ -4674,10 +4922,22 @@ export interface components {
              */
             min_stars: number;
         };
+        /** @enum {string} */
+        Goal: "code" | "ai" | "notebooks" | "ml" | "data" | "speed" | "fpga" | "terminal" | "writing";
+        /** GoalName */
+        GoalName: {
+            id: components["schemas"]["Goal"];
+            /** Name */
+            name: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Hide */
+        Hide: {
+            tool: components["schemas"]["AppId"];
         };
         /** HistoricalSpecs */
         HistoricalSpecs: {
@@ -4820,6 +5080,22 @@ export interface components {
             /** Project Bound */
             project_bound: boolean;
         };
+        /** InstallJob */
+        InstallJob: {
+            /** Id */
+            id: string;
+            /** Tool */
+            tool: string;
+            /** Name */
+            name: string;
+            /** Command */
+            command: string;
+            state: components["schemas"]["State"];
+            /** Message */
+            message: string;
+            /** Log */
+            log: string[];
+        };
         /** InstrumentSummary */
         InstrumentSummary: {
             /** Instrument Id */
@@ -4893,7 +5169,9 @@ export interface components {
             /** Instruments */
             instruments: string[];
         };
-        Label: string;
+        "Label-Input": string;
+        /** @enum {string} */
+        "Label-Output": "open_source" | "free" | "account";
         /** Layout */
         Layout: {
             /**
@@ -4984,6 +5262,8 @@ export interface components {
             /** Member */
             member: boolean;
         };
+        /** @enum {string} */
+        Method: "flatpak" | "uv_tool" | "distro" | "project" | "new_environment" | "website";
         /** MigrationItem */
         MigrationItem: {
             /** Legacy Id */
@@ -5053,7 +5333,7 @@ export interface components {
             file: string;
             /** Version */
             version: string;
-            action: components["schemas"]["Action"];
+            action: components["schemas"]["Action-Input"];
             name?: components["schemas"]["forge__studio__research__Name"] | null;
             /** Target */
             target?: string | null;
@@ -5089,6 +5369,8 @@ export interface components {
             /** Notebook */
             notebook?: string | null;
         };
+        /** @enum {string} */
+        Opens: "editor" | "terminal" | "default_terminal" | "console" | "shell" | "desktop" | "service" | "notebook" | "none";
         /** @enum {string} */
         Operation: "verify" | "reconcile" | "prune" | "delete" | "backup";
         /** Options */
@@ -5785,6 +6067,7 @@ export interface components {
             /** Confirm */
             confirm?: string | null;
         };
+        ProjectId: string | null;
         /** ProjectPreview */
         ProjectPreview: {
             /** Digest */
@@ -6543,6 +6826,8 @@ export interface components {
             /** Notebooks */
             notebooks: string[];
         };
+        /** @enum {string} */
+        State: "running" | "done" | "failed" | "cancelled";
         /** Status */
         Status: {
             /**
@@ -6636,6 +6921,14 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** SuggestionItem */
+        SuggestionItem: {
+            /** Id */
+            id: string;
+            /** Reason */
+            reason: string;
+            action: components["schemas"]["Action-Output"];
+        };
         /** Summary */
         Summary: {
             /** Registered */
@@ -6711,12 +7004,6 @@ export interface components {
             /** Last Success */
             last_success?: number | null;
         };
-        /** Target */
-        Target: {
-            /** Key */
-            key: string;
-            file?: components["schemas"]["FileId"] | null;
-        };
         /** Template */
         Template: {
             /** Reference */
@@ -6753,58 +7040,6 @@ export interface components {
         };
         Text: string;
         ToolId: string;
-        /** Toolbox */
-        Toolbox: {
-            /** Desktop */
-            desktop: boolean;
-            /** Reason */
-            reason: string;
-            /** Apps */
-            apps: components["schemas"]["ToolboxApp"][];
-        };
-        /** ToolboxApp */
-        ToolboxApp: {
-            /** Id */
-            id: string;
-            kind: components["schemas"]["AppKind"];
-            status: components["schemas"]["AppStatus"];
-            /** Version */
-            version: string | null;
-            /** Site */
-            site: string;
-            /** Openable */
-            openable: boolean;
-        };
-        /** ToolboxOpening */
-        ToolboxOpening: {
-            /** Tool */
-            tool: string;
-            /**
-             * Project
-             * Format: uuid
-             */
-            project: string;
-        };
-        /** ToolboxPlan */
-        ToolboxPlan: {
-            /** Tool */
-            tool: string;
-            /** Program */
-            program: string;
-            /** Folder */
-            folder: string;
-            /** Settings */
-            settings: components["schemas"]["ToolboxSetting"][];
-            /** Notes */
-            notes: string[];
-        };
-        /** ToolboxSetting */
-        ToolboxSetting: {
-            /** Name */
-            name: string;
-            /** Value */
-            value: string;
-        };
         /** @enum {string} */
         Topic: "gaps" | "funding" | "basis" | "impact" | "spread" | "depth" | "tape";
         /** TrackingStatus */
@@ -6887,12 +7122,23 @@ export interface components {
             /** Backup Id */
             backup_id: string;
         };
+        /** Target */
+        forge__studio__apps__routes__Target: {
+            tool: components["schemas"]["AppId"];
+            project?: components["schemas"]["ProjectId"];
+        };
         /** Refresh */
         forge__studio__data_checks__Refresh: {
             /** Key */
             key: string;
             file?: components["schemas"]["FileId"] | null;
             digest: components["schemas"]["Digest"];
+        };
+        /** Target */
+        forge__studio__data_checks__Target: {
+            /** Key */
+            key: string;
+            file?: components["schemas"]["FileId"] | null;
         };
         /** Refresh */
         forge__studio__discovery__Refresh: {
@@ -6921,7 +7167,7 @@ export interface components {
             folder: string;
             /** Files */
             files: components["schemas"]["Digest"][];
-            instrument: components["schemas"]["Label"];
+            instrument: components["schemas"]["Label-Input"];
             /**
              * Content
              * @enum {string}
@@ -6933,11 +7179,11 @@ export interface components {
              */
             kind: "recording" | "purchased" | "other";
             specifications?: components["schemas"]["HistoricalSpecs"] | null;
-            provider?: components["schemas"]["Label"] | null;
-            product?: components["schemas"]["Label"] | null;
-            provenance?: components["schemas"]["Label"] | null;
-            start?: components["schemas"]["Label"] | null;
-            end?: components["schemas"]["Label"] | null;
+            provider?: components["schemas"]["Label-Input"] | null;
+            product?: components["schemas"]["Label-Input"] | null;
+            provenance?: components["schemas"]["Label-Input"] | null;
+            start?: components["schemas"]["Label-Input"] | null;
+            end?: components["schemas"]["Label-Input"] | null;
             digest: components["schemas"]["Digest"];
         };
         forge__studio__market_policies__Name: string;
@@ -9296,7 +9542,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Target"];
+                "application/json": components["schemas"]["forge__studio__data_checks__Target"];
             };
         };
         responses: {
@@ -9329,7 +9575,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Target"];
+                "application/json": components["schemas"]["forge__studio__data_checks__Target"];
             };
         };
         responses: {
@@ -11658,9 +11904,11 @@ export interface operations {
             };
         };
     };
-    toolbox_api_v1_toolbox_get: {
+    listing_api_v1_apps_get: {
         parameters: {
-            query?: never;
+            query?: {
+                project?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -11673,30 +11921,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Toolbox"];
-                };
-            };
-        };
-    };
-    plan_api_v1_toolbox__tool__plan__project_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                tool: string;
-                project_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ToolboxPlan"];
+                    "application/json": components["schemas"]["AppList"];
                 };
             };
             /** @description Validation Error */
@@ -11710,7 +11935,100 @@ export interface operations {
             };
         };
     };
-    open_project_api_v1_toolbox_open_post: {
+    refresh_api_v1_apps_refresh_post: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    icon_api_v1_apps_icon__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    settings_api_v1_apps__tool__settings_get: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppOpenPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_app_api_v1_apps_open_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -11719,7 +12037,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ToolboxOpening"];
+                "application/json": components["schemas"]["forge__studio__apps__routes__Target"];
             };
         };
         responses: {
@@ -11729,7 +12047,208 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ToolboxPlan"];
+                    "application/json": components["schemas"]["AppOpenPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggestions_api_v1_apps_suggestions__project__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hide_api_v1_apps_suggestions_hide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Hide"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_api_v1_apps_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__apps__routes__Target"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_apps_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__apps__routes__Target"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_api_v1_apps_job_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallJob"] | null;
+                };
+            };
+        };
+    };
+    cancel_api_v1_apps_job_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    search_api_v1_apps_flathub_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlathubApp"][];
                 };
             };
             /** @description Validation Error */
