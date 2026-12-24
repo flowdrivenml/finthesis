@@ -735,7 +735,11 @@ export default function AddData({ navigate }: Workspace) {
                   key={key}
                   className="primary"
                   onClick={() =>
-                    navigate("/datasets/Normalized/" + encodeURIComponent(key))
+                    navigate(
+                      "/datasets/Normalized/" +
+                        encodeURIComponent(key) +
+                        "?notebook=1",
+                    )
                   }
                 >
                   Open {drafts[chosen[i]?.symbol]?.symbol} in a notebook

@@ -74,8 +74,8 @@ export default function CheckStep(props: Props) {
                   <th data-role="time">Time (UTC)</th>
                   <th data-role="symbol">Market</th>
                   <th data-role="side">{depth ? "Event" : "Side"}</th>
-                  <th data-role="price">{depth ? "Best bid" : "Price"}</th>
-                  <th data-role="size">{depth ? "Best ask" : "Size"}</th>
+                  <th data-role="price">{depth ? "Bid change" : "Price"}</th>
+                  <th data-role="size">{depth ? "Ask change" : "Size"}</th>
                 </tr>
               </thead>
               <tbody>
