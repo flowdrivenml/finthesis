@@ -806,7 +806,7 @@ A new recipe field is complete only when its effect on the prepared work and ret
 
 Identify the producer, publication validator, registry mapping, lineage consumers, and Python readers.
 
-For a manifest or canonical-schema change, inspect the corresponding Engine contract as well as Forge’s evidence readers.
+For a manifest change, inspect the corresponding Engine contract as well as Forge’s evidence readers.
 
 A field can be valid in a newly written file while remaining unsupported by a discovery or inspection path. Verify the intended consumers directly.
 

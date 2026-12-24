@@ -114,7 +114,6 @@
         "reference/cli/engine",
         "reference/cli/registration",
         "reference/cli/normalize",
-        "reference/cli/schema",
         "reference/cli/merge",
         "reference/cli/convert",
         "reference/cli/pipeline",
