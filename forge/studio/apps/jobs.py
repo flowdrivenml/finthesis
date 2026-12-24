@@ -21,7 +21,7 @@ GRACE = 5
 type State = Literal["running", "done", "failed", "cancelled"]
 
 
-class Job(BaseModel):
+class InstallJob(BaseModel):
     id: str
     tool: str
     name: str
@@ -110,12 +110,12 @@ def command_task(command: list[str], environment: dict[str, str]) -> Task:
 class Jobs:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._job: Job | None = None
+        self._job: InstallJob | None = None
         self._log: deque[str] = deque(maxlen=LINES)
         self._cancel = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def current(self) -> Job | None:
+    def current(self) -> InstallJob | None:
         with self._lock:
             return self._job and self._job.model_copy(update={"log": list(self._log)})
 
@@ -126,7 +126,7 @@ class Jobs:
         command: str,
         task: Task,
         check: Callable[[], bool],
-    ) -> Job:
+    ) -> InstallJob:
         with self._lock:
             if self._job and self._job.state == "running":
                 raise FinThesisError(
@@ -134,7 +134,7 @@ class Jobs:
                 )
             self._cancel = threading.Event()
             self._log = deque(maxlen=LINES)
-            self._job = Job(
+            self._job = InstallJob(
                 id=str(uuid4()),
                 tool=tool,
                 name=name,

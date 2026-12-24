@@ -55,7 +55,7 @@ class SuggestionItem(BaseModel):
     action: Action
 
 
-class Review(BaseModel):
+class AppReview(BaseModel):
     tool: str
     name: str
     method: install.Method
@@ -231,7 +231,7 @@ class Apps:
                 break
         return found
 
-    def review(self, body: Target) -> Review:
+    def review(self, body: Target) -> AppReview:
         project = self.project(body.project)
         if body.tool.startswith("flathub:"):
             app = self.flathub.app(body.tool.removeprefix("flathub:"))
@@ -243,7 +243,7 @@ class Apps:
             name = tool.name
             plan = install.plan(self.context.paths, tool, project, install.family())
         self._reviewed[(body.tool, body.project)] = (name, plan)
-        return Review(
+        return AppReview(
             tool=body.tool,
             name=name,
             method=plan.method,
@@ -266,7 +266,7 @@ class Apps:
             return bool(holder) and found.tool.package in self._packages(holder)
         return bool(found.program or found.entry)
 
-    def start(self, body: Target) -> jobs.Job:
+    def start(self, body: Target) -> jobs.InstallJob:
         reviewed = self._reviewed.get((body.tool, body.project))
         if not reviewed or not reviewed[1].task:
             raise FinThesisError("Review the command before installing.")
@@ -307,11 +307,11 @@ class Apps:
             return Response(found[0], media_type=found[1])
 
         @routes.get("/{tool}/settings")
-        def settings(tool: AppId, project: ProjectId = None) -> launch.OpenPlan:
+        def settings(tool: AppId, project: ProjectId = None) -> launch.AppOpenPlan:
             return launch.prepare(self.context, self.cache.get(), tool, project).plan
 
         @routes.post("/open")
-        def open_app(body: Target) -> launch.OpenPlan:
+        def open_app(body: Target) -> launch.AppOpenPlan:
             ready = launch.prepare(self.context, self.cache.get(), body.tool, body.project)
             launch.start(ready)
             return ready.plan
@@ -327,15 +327,15 @@ class Apps:
             self.hide(body.tool)
 
         @routes.post("/review")
-        def review(body: Target) -> Review:
+        def review(body: Target) -> AppReview:
             return self.review(body)
 
         @routes.post("/install")
-        def start(body: Target) -> jobs.Job:
+        def start(body: Target) -> jobs.InstallJob:
             return self.start(body)
 
         @routes.get("/job")
-        def job() -> jobs.Job | None:
+        def job() -> jobs.InstallJob | None:
             return self.jobs.current()
 
         @routes.post("/job/cancel")

@@ -28,16 +28,16 @@ NEW_WINDOW = frozenset(("vscode", "cursor"))
 PAGES = frozenset(("service", "notebook"))
 
 
-class Setting(BaseModel):
+class AppSetting(BaseModel):
     name: str
     value: str
 
 
-class OpenPlan(BaseModel):
+class AppOpenPlan(BaseModel):
     tool: str
     program: str
     folder: str
-    settings: list[Setting]
+    settings: list[AppSetting]
     notes: list[str]
 
 
@@ -47,7 +47,7 @@ class Launch:
     folder: Path
     variables: dict[str, str]
     path_entry: str
-    plan: OpenPlan
+    plan: AppOpenPlan
 
 
 def desktop_reason() -> str:
@@ -130,7 +130,7 @@ def prepare(
     project = projects.resolve(context.paths, str(project_id)) if project_id else None
     folder = project.directory if project else Path.home()
     variables: dict[str, str] = {}
-    settings: list[Setting] = []
+    settings: list[AppSetting] = []
     notes: list[str] = []
     path_entry = ""
     if other:
@@ -156,9 +156,9 @@ def prepare(
             variables["VIRTUAL_ENV"] = str(python.parent.parent)
         path_entry = str(python.parent)
         settings = [
-            Setting(name="Python", value=str(python)),
-            Setting(name="PATH", value=f"{python.parent} added at the front"),
-            *(Setting(name=name, value=value) for name, value in variables.items()),
+            AppSetting(name="Python", value=str(python)),
+            AppSetting(name="PATH", value=f"{python.parent} added at the front"),
+            *(AppSetting(name=name, value=value) for name, value in variables.items()),
         ]
         notes += [
             "These apply to the app Studio starts. An app that is already running "
@@ -175,7 +175,7 @@ def prepare(
         folder=folder,
         variables=variables,
         path_entry=path_entry,
-        plan=OpenPlan(
+        plan=AppOpenPlan(
             tool=identity,
             program=command[0],
             folder=str(folder),
