@@ -125,6 +125,7 @@ try {
     await page.goto(address);
     await link("Notebooks").waitFor();
     assert.deepEqual(await links(page, "Data"), [
+      "Add data",
       "Datasets",
       "Markets",
       "Workflows",
