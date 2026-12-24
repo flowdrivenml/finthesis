@@ -3,10 +3,14 @@
 import os
 import re
 import shutil
+import signal
 import subprocess
+import threading
 import time
 import tomllib
 from collections.abc import Callable, Sequence
+from contextlib import suppress
+from contextvars import ContextVar
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, Literal, cast
@@ -97,6 +101,41 @@ def parse_requirements(items: Sequence[str], *, pins: bool = False) -> dict[str,
     return result
 
 
+# Set by a caller that can cancel. uv is then stopped when the event is set.
+cancellation: ContextVar[threading.Event | None] = ContextVar("uv_cancellation", default=None)
+
+
+def _run_cancellable(
+    args: list[str], env: dict[str, str], cancel: threading.Event
+) -> subprocess.CompletedProcess[str]:
+    if cancel.is_set():
+        raise FinThesisError("The package change was cancelled.")
+    with subprocess.Popen(
+        args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    ) as child:
+        deadline = time.monotonic() + 600
+        while True:
+            try:
+                out, err = child.communicate(timeout=0.2)
+                return subprocess.CompletedProcess(args, child.returncode, out, err)
+            except subprocess.TimeoutExpired:
+                if cancel.is_set() or time.monotonic() > deadline:
+                    with suppress(ProcessLookupError):
+                        os.killpg(child.pid, signal.SIGKILL)
+                    child.communicate()
+                    raise FinThesisError(
+                        "The package change was cancelled."
+                        if cancel.is_set()
+                        else "Cannot complete uv operation. Verify uv, disk space and network access."
+                    ) from None
+
+
 def run_uv(*command: str, offline: bool = False, target: Path | None = None) -> str:
     executable = shutil.which("uv") or str(Path.home() / ".local/bin/uv")
     args = [executable, "--no-config", "--no-progress"]
@@ -111,15 +150,19 @@ def run_uv(*command: str, offline: bool = False, target: Path | None = None) -> 
     env["UV_LINK_MODE"] = "copy"
     if target:
         env["UV_PROJECT_ENVIRONMENT"] = str(target)
+    cancel = cancellation.get()
     try:
-        result = subprocess.run(
-            [*args, *command],
-            capture_output=True,
-            text=True,
-            env=env,
-            timeout=600,
-            stdin=subprocess.DEVNULL,
-        )
+        if cancel:
+            result = _run_cancellable([*args, *command], env, cancel)
+        else:
+            result = subprocess.run(
+                [*args, *command],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=600,
+                stdin=subprocess.DEVNULL,
+            )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise FinThesisError(
             "Cannot complete uv operation. Verify uv, disk space and network access."
