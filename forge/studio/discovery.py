@@ -66,6 +66,10 @@ class Enablement(RequestData):
     enabled: bool
 
 
+class Following(RequestData):
+    following: bool
+
+
 class Import(RequestData):
     text: str = Field(max_length=definitions.MAX_DOCUMENT)
     replace: bool = False
@@ -204,6 +208,10 @@ def router(discovery: service.Discovery) -> APIRouter:
     @api.post("/rules/import")
     def import_rules(body: Import) -> list[str]:
         return discovery.definitions.import_rules(body.text, replace=body.replace)
+
+    @api.post("/specializations/{identity}/following")
+    def follow(identity: CategoryId, body: Following) -> None:
+        discovery.follow(identity, body.following)
 
     @api.post("/cache/clear")
     def clear_cache() -> None:

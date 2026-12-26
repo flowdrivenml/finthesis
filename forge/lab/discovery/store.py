@@ -70,6 +70,8 @@ CREATE TABLE IF NOT EXISTS member (
   collection_id TEXT NOT NULL REFERENCES collection(id) ON DELETE CASCADE,
   repository_id INTEGER NOT NULL, added_at TEXT NOT NULL,
   PRIMARY KEY (collection_id, repository_id));
+CREATE TABLE IF NOT EXISTS following (
+  specialization_id TEXT PRIMARY KEY, followed_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kept (repository_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS snapshot (
   repository_id INTEGER NOT NULL, day TEXT NOT NULL, stars INTEGER NOT NULL,
@@ -319,6 +321,23 @@ class Store:
                 db.execute("INSERT OR IGNORE INTO bookmark VALUES (?, ?)", (identity, now_text()))
             else:
                 db.execute("DELETE FROM bookmark WHERE repository_id=?", (identity,))
+            self.bump(db)
+
+    def following(self) -> list[str]:
+        with self.library() as db:
+            return [
+                row[0]
+                for row in db.execute(
+                    "SELECT specialization_id FROM following ORDER BY followed_at, rowid"
+                )
+            ]
+
+    def set_following(self, identity: str, following: bool) -> None:
+        with self.library() as db:
+            if following:
+                db.execute("INSERT OR IGNORE INTO following VALUES (?, ?)", (identity, now_text()))
+            else:
+                db.execute("DELETE FROM following WHERE specialization_id=?", (identity,))
             self.bump(db)
 
     def create_collection(self, name: str, kind: str, filters: str | None) -> str:

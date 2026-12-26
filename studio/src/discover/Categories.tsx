@@ -63,6 +63,7 @@ export function blank(): Rule {
     icon: "compass",
     color: "slate",
     enabled: true,
+    on_demand: false,
     revision: 1,
     topics_any: [],
     topics_all: [],

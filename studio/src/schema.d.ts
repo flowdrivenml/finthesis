@@ -1890,6 +1890,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover/specializations/{identity}/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Follow */
+        post: operations["follow_api_v1_discover_specializations__identity__following_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover/cache/clear": {
         parameters: {
             query?: never;
@@ -3849,6 +3866,7 @@ export interface components {
             growth30: number | null;
             /** Growth Percent */
             growth_percent: number | null;
+            fit?: components["schemas"]["Fit"] | null;
         };
         /** CatalogueRequest */
         CatalogueRequest: {
@@ -3889,6 +3907,11 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            /**
+             * On Demand
+             * @default false
+             */
+            on_demand: boolean;
             /**
              * Revision
              * @default 1
@@ -3975,6 +3998,11 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            /**
+             * On Demand
+             * @default false
+             */
+            on_demand: boolean;
             /**
              * Revision
              * @default 1
@@ -4557,6 +4585,8 @@ export interface components {
              * @default
              */
             q: string;
+            /** Specializations */
+            specializations?: string[];
             /** Categories */
             categories?: string[];
             /**
@@ -4588,7 +4618,33 @@ export interface components {
              */
             updated_within: number;
             /** Sort */
-            sort?: ("relevance" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth") | null;
+            sort?: ("relevance" | "fit" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth") | null;
+        };
+        /**
+         * Fit
+         * @description Why one repository belongs to one specialization, and how it ranks there.
+         */
+        Fit: {
+            /** Specialization */
+            specialization: string;
+            /** Section */
+            section: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "core" | "supporting" | "foundation";
+            /** Category */
+            category: string;
+            /**
+             * Signal
+             * @enum {string}
+             */
+            signal: "topic" | "name" | "description";
+            /** Matched */
+            matched: string;
+            /** Language */
+            language: boolean;
         };
         /** FlathubApp */
         FlathubApp: {
@@ -4627,6 +4683,11 @@ export interface components {
             };
             /** Files */
             files: components["schemas"]["FolderFile"][];
+        };
+        /** Following */
+        Following: {
+            /** Following */
+            following: boolean;
         };
         /** Form */
         Form: {
@@ -5455,6 +5516,10 @@ export interface components {
             history_days: number;
             /** Rules Problem */
             rules_problem?: string | null;
+            /** Specializations */
+            specializations?: components["schemas"]["SpecializationSummary"][];
+            /** Specializations Problem */
+            specializations_problem?: string | null;
         };
         /** Package */
         Package: {
@@ -6596,7 +6661,7 @@ export interface components {
              * Sort
              * @enum {string}
              */
-            sort: "relevance" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth";
+            sort: "relevance" | "fit" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth";
             /** Results */
             results: components["schemas"]["Card"][];
             /** Facets */
@@ -6609,7 +6674,19 @@ export interface components {
             problem?: string | null;
         };
         /** @enum {string} */
-        Section: "application" | "normalize" | "merge" | "convert" | "pipeline";
+        "Section-Input": "application" | "normalize" | "merge" | "convert" | "pipeline";
+        /** Section */
+        "Section-Output": {
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "core" | "supporting" | "foundation";
+            /** Categories */
+            categories: string[];
+        };
         /** SectionsChange */
         SectionsChange: {
             /** Revision */
@@ -6758,7 +6835,7 @@ export interface components {
             field: string;
             /** Value */
             value: string | null;
-            section: components["schemas"]["Section"];
+            section: components["schemas"]["Section-Input"];
             /** Version */
             version: string;
             /** Additional */
@@ -6806,6 +6883,54 @@ export interface components {
             recordings: components["schemas"]["Recording"][];
             /** Instruments */
             instruments: string[];
+        };
+        /** SpecializationSummary */
+        SpecializationSummary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Group */
+            group: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Icon
+             * @default compass
+             * @enum {string}
+             */
+            icon: "activity" | "archive" | "banknote" | "bar-chart" | "book-open" | "brain" | "calculator" | "chart-line" | "columns" | "compass" | "cpu" | "database" | "flask" | "gauge" | "git-branch" | "graduation-cap" | "layers" | "library" | "network" | "notebook" | "radar" | "scale" | "search" | "shield" | "sigma" | "sliders" | "table" | "target" | "timer" | "trending-up" | "waves" | "zap";
+            /**
+             * Color
+             * @default slate
+             * @enum {string}
+             */
+            color: "gold" | "emerald" | "cyan" | "violet" | "coral" | "blue" | "orange" | "slate";
+            /** Languages */
+            languages?: string[];
+            /** Related */
+            related?: string[];
+            /** Sections */
+            sections: components["schemas"]["Section-Output"][];
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Following
+             * @default false
+             */
+            following: boolean;
+            /**
+             * Extra Requests
+             * @default 0
+             */
+            extra_requests: number;
+            /** Refreshed At */
+            refreshed_at?: number | null;
         };
         /** @enum {string} */
         Stage: "Raw" | "Normalized" | "Merged" | "Converted";
@@ -7013,6 +7138,11 @@ export interface components {
             retry_at?: number | null;
             /** Last Success */
             last_success?: number | null;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
         };
         /** Template */
         Template: {
@@ -11052,6 +11182,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_api_v1_discover_specializations__identity__following_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Following"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

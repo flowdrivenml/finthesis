@@ -15,10 +15,13 @@ from datetime import UTC, datetime, timedelta
 from .associations import Association
 from .definitions import Subject, normalize_text
 from .models import Filters, PackageState, Repository, ResourceType, Sort
+from .specializations import Fit, Specialization, best
 
 RECENT_DAYS = 90
 NEW_DAYS = 365
+ACTIVE_DAYS = 365
 GROWTH_BASELINE = 50
+OWNER_LIMIT = 2
 _PRIORITY: tuple[PackageState, ...] = (
     "managed",
     "update",
@@ -146,9 +149,14 @@ def relevance(entry: Entry, phrase: str, words: Sequence[str]) -> int | None:
 
 
 def _predicates(
-    filters: Filters, states: Mapping[int, PackageState], now: datetime
+    filters: Filters,
+    states: Mapping[int, PackageState],
+    now: datetime,
+    fits: Mapping[int, Fit],
 ) -> dict[str, Callable[[Entry], bool]]:
     result: dict[str, Callable[[Entry], bool]] = {}
+    if filters.specializations:
+        result["specializations"] = lambda e: e.id in fits
     if filters.categories:
         wanted = set(filters.categories)
         if filters.category_mode == "all":
@@ -192,7 +200,9 @@ def statuses(entry: Entry, now: datetime) -> set[str]:
     return result
 
 
-def _order(sort: Sort, scores: dict[int, int]) -> Callable[[Entry], tuple[object, ...]]:
+def _order(
+    sort: Sort, scores: dict[int, int], fits: Mapping[int, Fit], now: datetime
+) -> Callable[[Entry], tuple[object, ...]]:
     """Ascending keys. Unknown values sort last; stars then identity break ties."""
 
     def descending(value: float | None) -> tuple[int, float]:
@@ -222,10 +232,29 @@ def _order(sort: Sort, scores: dict[int, int]) -> Callable[[Entry], tuple[object
                 return (*descending(entry.growth30[0] if entry.growth30 else None), *tie)
             case "growth":
                 return (*descending(entry.relative_growth()), *tie)
+            case "fit":
+                fit = fits.get(repository.id)
+                pushed = moment(repository.pushed_at) or 0
+                active = now.timestamp() - pushed <= ACTIVE_DAYS * 86400
+                return (*(fit.order() if fit else (9, 9, True)), not active, *tie)
             case "relevance":
                 return (-scores.get(repository.id, 0), *tie)
 
     return key
+
+
+def _spread(entries: list[Entry], fits: Mapping[int, Fit]) -> list[Entry]:
+    """Within one role, move an owner's third and later repositories to the end."""
+    seen: Counter[tuple[str, str]] = Counter()
+    kept: dict[str, list[Entry]] = {}
+    later: dict[str, list[Entry]] = {}
+    for entry in entries:
+        role = fits[entry.id].role if entry.id in fits else ""
+        owner = (role, entry.repository.owner.casefold())
+        seen[owner] += 1
+        target = kept if seen[owner] <= OWNER_LIMIT else later
+        target.setdefault(role, []).append(entry)
+    return [entry for role in kept for entry in kept[role] + later.get(role, [])]
 
 
 @dataclass
@@ -234,6 +263,7 @@ class Outcome:
     sort: Sort
     facets: dict[str, dict[str, int]]
     states: dict[int, PackageState]
+    fits: dict[int, Fit] = field(default_factory=dict[int, Fit])
 
 
 def run(
@@ -244,6 +274,7 @@ def run(
     newer: Callable[[str, str], bool] = lambda a, b: a != b,
     now: datetime | None = None,
     facets: bool = True,
+    specializations: Mapping[str, Specialization] | None = None,
 ) -> Outcome:
     now = now or datetime.now(UTC)
     words = normalize_text(filters.q).split()
@@ -260,14 +291,25 @@ def run(
     states: dict[int, PackageState] = {
         entry.id: package_state(entry, environment, newer) for entry in population
     }
-    predicates = _predicates(filters, states, now)
+    chosen = [item for key in filters.specializations if (item := (specializations or {}).get(key))]
+    fits: dict[int, Fit] = {}
+    if chosen:
+        for entry in population:
+            if found := best(chosen, entry.subject, entry.categories):
+                fits[entry.id] = found
+    predicates = _predicates(filters, states, now, fits)
     failures = {
         entry.id: [name for name, test in predicates.items() if not test(entry)]
         for entry in population
     }
     matched = [entry for entry in population if not failures[entry.id]]
-    sort: Sort = filters.sort or ("relevance" if phrase else "stars")
-    matched.sort(key=_order(sort, scores))
+    default: Sort = "relevance" if phrase else "fit" if chosen else "stars"
+    sort: Sort = filters.sort or default
+    if sort == "fit" and not chosen:
+        sort = "stars"
+    matched.sort(key=_order(sort, scores, fits, now))
+    if sort == "fit":
+        matched = _spread(matched, fits)
     counts: dict[str, dict[str, int]] = {}
     if facets:
         values: dict[str, Callable[[Entry], Iterable[str]]] = {
@@ -286,4 +328,4 @@ def run(
                 if not failed or failed == [name]:
                     tally.update(read(entry))
             counts[name] = dict(tally.most_common())
-    return Outcome(matched, sort, counts, states)
+    return Outcome(matched, sort, counts, states, fits)

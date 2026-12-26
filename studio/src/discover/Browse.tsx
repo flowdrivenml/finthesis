@@ -325,7 +325,11 @@ export function Browse({
             }
           >
             {(Object.keys(SORTS) as Sort[])
-              .filter((value) => value !== "relevance" || filters.q)
+              .filter(
+                (value) =>
+                  (value !== "relevance" || filters.q) &&
+                  (value !== "fit" || filters.specializations.length),
+              )
               .map((value) => (
                 <option key={value} value={value}>
                   {SORTS[value]}

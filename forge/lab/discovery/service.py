@@ -23,10 +23,11 @@ from forge.lab.environments import management, package_index, selection
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
-from . import associations, classify, query
+from . import associations, classify, query, specializations
 from .definitions import Category, CategoryView, Definitions, Rule, Subject
 from .github import GitHub, NotFound
 from .models import Filters, PackageState, Repository, Sort
+from .specializations import Fit, Specialization
 from .store import Store
 from .sync import Mode, Synchronizer, SyncStatus, plan
 
@@ -86,6 +87,7 @@ class Card(BaseModel):
     growth7: int | None
     growth30: int | None
     growth_percent: float | None
+    fit: Fit | None = None
 
 
 class SearchResponse(BaseModel):
@@ -170,6 +172,13 @@ class StarAccount(BaseModel):
     truncated: bool
 
 
+class SpecializationSummary(Specialization):
+    count: int = 0
+    following: bool = False
+    extra_requests: int = 0
+    refreshed_at: float | None = None
+
+
 class Overview(BaseModel):
     repositories: int
     saved: int
@@ -179,6 +188,10 @@ class Overview(BaseModel):
     sync: SyncStatus
     history_days: int
     rules_problem: str | None = None
+    specializations: list[SpecializationSummary] = Field(
+        default_factory=list[SpecializationSummary]
+    )
+    specializations_problem: str | None = None
 
 
 class Overlap(BaseModel):
@@ -265,10 +278,57 @@ class Discovery:
             self.github,
             classify=self.classify,
             categories=lambda: self.definitions.load()[0],
+            active=self._active,
         )
         self._lock = threading.RLock()
         self._loaded: tuple[tuple[str, str], dict[int, query.Entry]] | None = None
         self._restored = False
+
+    # Specializations
+
+    def specializations(self) -> dict[str, Specialization]:
+        return {item.id: item for item in specializations.load(self.store.data)[0]}
+
+    def _active(self, category: Category) -> bool:
+        return not category.on_demand or category.id in specializations.active_categories(
+            self.specializations().values(), self.store.following()
+        )
+
+    def follow(self, identity: str, following: bool) -> None:
+        """Remember a choice. Searching GitHub stays a separate, explicit request."""
+        if following and identity not in self.specializations():
+            raise FinThesisError("This specialization no longer exists.")
+        self.store.set_following(identity, following)
+
+    def _specialization_summaries(
+        self, entries: dict[int, query.Entry], categories: Sequence[CategorySummary]
+    ) -> tuple[list[SpecializationSummary], str | None]:
+        items, problem = specializations.load(self.store.data)
+        following = set(self.store.following())
+        followed = specializations.active_categories(items, following)
+        known: dict[str, CategorySummary] = {c.id: c for c in categories}
+        base = [c for c in categories if not c.on_demand or c.id in followed]
+        present = {c.id for c in base}
+        before = sum(q.pages for q in plan(base))
+        result: list[SpecializationSummary] = []
+        for item in items:
+            wanted = set(item.categories())
+            extra = [known[c] for c in item.categories() if c in known and c not in present]
+            times = [known[c].refreshed_at for c in wanted if c in known and known[c].enabled]
+            searched = [at for at in times if at is not None]
+            result.append(
+                SpecializationSummary(
+                    **item.model_dump(),
+                    count=sum(1 for e in entries.values() if wanted & e.categories.keys()),
+                    following=item.id in following,
+                    extra_requests=sum(q.pages for q in plan([*base, *extra])) - before
+                    if extra
+                    else 0,
+                    # Until every category was searched once, results are incomplete.
+                    refreshed_at=min(searched) if len(searched) == len(times) and times else None,
+                )
+            )
+        return result, problem
 
     # Classification
 
@@ -426,7 +486,13 @@ class Discovery:
         with self.store.cache() as db:
             return {row[0] for row in db.execute("SELECT owner_id FROM avatar")}
 
-    def _card(self, entry: query.Entry, environment: query.Environment, avatars: set[int]) -> Card:
+    def _card(
+        self,
+        entry: query.Entry,
+        environment: query.Environment,
+        avatars: set[int],
+        fit: Fit | None = None,
+    ) -> Card:
         item = entry.repository
         percent = entry.relative_growth()
         return Card(
@@ -458,6 +524,7 @@ class Discovery:
             growth7=entry.growth7[0] if entry.growth7 else None,
             growth30=entry.growth30[0] if entry.growth30 else None,
             growth_percent=None if percent is None else round(percent * 100, 1),
+            fit=fit,
         )
 
     def _enabled(self) -> set[str]:
@@ -466,6 +533,9 @@ class Discovery:
     def _missing(self, filters: Filters) -> str | None:
         missing = sorted(set(filters.categories) - self._enabled())
         if not missing:
+            gone = sorted(set(filters.specializations) - self.specializations().keys())
+            if gone:
+                return f"This search refers to a missing specialization: {', '.join(gone)}."
             return None
         return (
             "This collection refers to categories that are disabled or deleted: "
@@ -489,7 +559,14 @@ class Discovery:
         population = entries.values()
         if not {"archived", "fork"} & set(saved.status):
             population = [e for e in population if referenced(e)]
-        outcome = query.run(population, saved, environment=environment, newer=newer, facets=False)
+        outcome = query.run(
+            population,
+            saved,
+            environment=environment,
+            newer=newer,
+            facets=False,
+            specializations=self.specializations(),
+        )
         return outcome.entries, None
 
     def search(self, request: SearchRequest) -> SearchResponse:
@@ -527,7 +604,16 @@ class Discovery:
                 if not {"archived", "fork"} & set(request.filters.status):
                     population = [e for e in population if referenced(e)]
         filters = request.filters
-        outcome = query.run(population, filters, environment=environment, newer=newer)
+        if gone := sorted(set(filters.specializations) - self.specializations().keys()):
+            population = []
+            problem = f"This search refers to a missing specialization: {', '.join(gone)}."
+        outcome = query.run(
+            population,
+            filters,
+            environment=environment,
+            newer=newer,
+            specializations=self.specializations(),
+        )
         start = (request.page - 1) * request.page_size
         avatars = self._avatars()
         return SearchResponse(
@@ -536,7 +622,7 @@ class Discovery:
             page_size=request.page_size,
             sort=outcome.sort,
             results=[
-                self._card(entry, environment, avatars)
+                self._card(entry, environment, avatars, outcome.fits.get(entry.id))
                 for entry in outcome.entries[start : start + request.page_size]
             ],
             facets=outcome.facets,
@@ -574,6 +660,7 @@ class Discovery:
                     refreshed_at=max((at for at, _, _ in done), default=None),
                 )
             )
+        summaries, unreadable = self._specialization_summaries(entries, categories)
         environment_record = self.environment(environment)
         with self.store.library() as db:
             rows = db.execute(
@@ -617,6 +704,8 @@ class Discovery:
             sync=self.synchronizer.status(),
             history_days=history,
             rules_problem=problem,
+            specializations=summaries,
+            specializations_problem=unreadable,
         )
 
     def detail(self, identity: int, environment: str) -> RepositoryDetail:
