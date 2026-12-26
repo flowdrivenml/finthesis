@@ -22,6 +22,7 @@ import {
   type Sort,
 } from "./model";
 import { useDiscovery } from "./context";
+import { HiddenLabel, RemoveButton } from "./Decisions";
 
 export function Avatar({ item, size = 36 }: { item: Card; size?: number }) {
   const [failed, fail] = useState(false);
@@ -216,12 +217,16 @@ export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
           <small>{item.owner}</small>
           <strong>{item.name}</strong>
         </a>
-        <Save item={item} />
+        <span className="dc-head-actions">
+          <Save item={item} />
+          <RemoveButton item={item} />
+        </span>
       </div>
       <p className="dc-description">
         {item.description ?? <em className="muted">No description.</em>}
       </p>
       <div className="dc-chips">
+        <HiddenLabel item={item} />
         {item.archived && (
           <span className="dc-chip dc-warn">
             <Archive />
@@ -347,6 +352,7 @@ export function RepositoryTable({
                     <small>{item.owner}</small>
                   </span>
                 </a>
+                <HiddenLabel item={item} />
               </td>
               <td>
                 <Language name={item.language} />
@@ -377,6 +383,7 @@ export function RepositoryTable({
               <td>
                 <span className="dc-actions">
                   <Save item={item} />
+                  <RemoveButton item={item} />
                   <PackageAction item={item} short />
                 </span>
               </td>

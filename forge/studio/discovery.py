@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.lab.discovery import definitions, service
 from forge.lab.discovery.definitions import Category
-from forge.lab.discovery.models import Filters
+from forge.lab.discovery.models import Decision, Filters, Reason
 from forge.lab.discovery.sync import Mode, SyncStatus
 
 Name = Annotated[str, Field(min_length=1, max_length=80, pattern=r"\S")]
@@ -68,6 +68,11 @@ class Enablement(RequestData):
 
 class Following(RequestData):
     following: bool
+
+
+class Judgement(RequestData):
+    decision: Decision | None
+    reason: Reason | None = None
 
 
 class Import(RequestData):
@@ -212,6 +217,14 @@ def router(discovery: service.Discovery) -> APIRouter:
     @api.post("/specializations/{identity}/following")
     def follow(identity: CategoryId, body: Following) -> None:
         discovery.follow(identity, body.following)
+
+    @api.get("/hidden")
+    def hidden() -> list[service.Hidden]:
+        return discovery.hidden()
+
+    @api.post("/repositories/{identity}/decision")
+    def decide(identity: int, body: Judgement) -> None:
+        discovery.decide(identity, body.decision, body.reason)
 
     @api.post("/cache/clear")
     def clear_cache() -> None:

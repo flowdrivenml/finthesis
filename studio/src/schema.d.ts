@@ -1907,6 +1907,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hidden */
+        get: operations["hidden_api_v1_discover_hidden_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/repositories/{identity}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_v1_discover_repositories__identity__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover/cache/clear": {
         parameters: {
             query?: never;
@@ -3867,6 +3901,8 @@ export interface components {
             /** Growth Percent */
             growth_percent: number | null;
             fit?: components["schemas"]["Fit"] | null;
+            /** Decision */
+            decision?: ("hidden" | "trading") | null;
         };
         /** CatalogueRequest */
         CatalogueRequest: {
@@ -5006,6 +5042,21 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Hidden */
+        Hidden: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Reason */
+            reason: ("not-trading" | "not-useful") | null;
+            /** Decided At */
+            decided_at: string;
+            /** Cached */
+            cached: boolean;
+        };
         /** Hide */
         Hide: {
             tool: components["schemas"]["AppId"];
@@ -5231,6 +5282,13 @@ export interface components {
             /** Datasets */
             datasets?: string[];
         };
+        /** Judgement */
+        Judgement: {
+            /** Decision */
+            decision: ("hidden" | "trading") | null;
+            /** Reason */
+            reason?: ("not-trading" | "not-useful") | null;
+        };
         /** Known */
         Known: {
             /** Exchanges */
@@ -5325,6 +5383,13 @@ export interface components {
             market: ("spot" | "linear" | "inverse") | ("spot" | "linear" | "inverse")[];
             /** Instrument */
             instrument?: string | null;
+        };
+        /** Match */
+        Match: {
+            /** Category */
+            category: string;
+            /** Matched */
+            matched: string[];
         };
         /** Membership */
         Membership: {
@@ -5505,6 +5570,11 @@ export interface components {
             repositories: number;
             /** Saved */
             saved: number;
+            /**
+             * Hidden
+             * @default 0
+             */
+            hidden: number;
             /** Categories */
             categories: components["schemas"]["CategorySummary"][];
             /** Collections */
@@ -6263,13 +6333,6 @@ export interface components {
             /** Message */
             message?: string | null;
         };
-        /** Reason */
-        Reason: {
-            /** Category */
-            category: string;
-            /** Matched */
-            matched: string[];
-        };
         /** Rebind */
         Rebind: {
             family: components["schemas"]["Family"];
@@ -6369,7 +6432,7 @@ export interface components {
             /** Homepage */
             homepage: string | null;
             /** Reasons */
-            reasons: components["schemas"]["Reason"][];
+            reasons: components["schemas"]["Match"][];
             /** Found By */
             found_by: string[];
             /** Packages */
@@ -11207,6 +11270,61 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Following"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hidden_api_v1_discover_hidden_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hidden"][];
+                };
+            };
+        };
+    };
+    decide_api_v1_discover_repositories__identity__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Judgement"];
             };
         };
         responses: {

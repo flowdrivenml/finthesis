@@ -32,6 +32,8 @@ ResourceType = Literal[
     "curated-list",
     "unknown",
 ]
+Decision = Literal["hidden", "trading"]
+Reason = Literal["not-trading", "not-useful"]
 PackageState = Literal[
     "installed",
     "update",

@@ -206,6 +206,85 @@ test("Discover works end to end against a fake GitHub", async () => {
     await button("Filters").click();
     await category("Market microstructure").waitFor();
 
+    // Removing from suggestions: one action, with Undo in reach of the keyboard.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.getByRole("link", { name: "Explore", exact: true }).click();
+    await page.getByLabel("Sort by").selectOption("stars");
+    await expect(["lobster", "bookworm", "replay"]);
+    const remove = () =>
+      button("Remove from suggestions: acme-research/lobster");
+    const notice = page.getByRole("region", { name: "Removed repository" });
+    await remove().focus();
+    await page.keyboard.press("Enter");
+    await expect(["bookworm", "replay"]);
+    await notice.waitFor();
+    await page.waitForFunction(
+      () => document.activeElement?.textContent === "Undo",
+    );
+    await page.keyboard.press("Enter");
+    await expect(["lobster", "bookworm", "replay"]);
+    await notice.waitFor({ state: "detached" });
+
+    await button("Table view").click();
+    await remove().click();
+    await page.locator(".dc-table tbody tr").nth(2).waitFor({
+      state: "detached",
+    });
+    await button("Not about trading").click();
+    await notice
+      .locator('[aria-pressed="true"]', { hasText: "Not about trading" })
+      .waitFor();
+    await button("Gallery view").click();
+    await button("Dismiss").click();
+
+    // A saved repository stays saved, and says why it left Explore.
+    await page.getByRole("link", { name: /^Saved/ }).click();
+    await expect(["lobster"]);
+    await cards.first().getByText("Hidden from suggestions").waitFor();
+
+    const hiddenList = async (count: number) => {
+      await page.getByLabel("Discovery settings").click();
+      await page
+        .getByRole("link", { name: `Hidden repositories (${count})` })
+        .click();
+      await page
+        .getByRole("heading", { name: "Hidden repositories" })
+        .waitFor();
+    };
+    await hiddenList(1);
+    const rows = page.locator(".dc-hidden li");
+    await rows.getByText("Not about trading").waitFor();
+    await page.getByLabel("Search hidden repositories").fill("nothing");
+    await page.getByText("No hidden repository matches.").waitFor();
+    await page.getByLabel("Search hidden repositories").fill("lobster");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await fits();
+    await button("Restore acme-research/lobster").focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Nothing hidden" }).waitFor();
+    await page.getByRole("link", { name: "Explore", exact: true }).click();
+    await expect(["lobster", "bookworm", "replay"]);
+
+    // The repository page, and the list after downloaded metadata is cleared.
+    await cards.first().locator(".dc-title").click();
+    await button("Mark as trading").click();
+    await button("Marked as trading").click();
+    await button("Remove from suggestions").click();
+    await notice.waitFor();
+    await button("Restore to suggestions").waitFor();
+    await fits();
+    await button("Back to results").click();
+    await expect(["bookworm", "replay"]);
+    await page.getByLabel("Discovery settings").click();
+    await button("Clear downloaded metadata").click();
+    await page.getByLabel("Discovery settings").click();
+    await hiddenList(1);
+    await rows.getByText("acme-research/lobster").waitFor();
+    await page.reload();
+    await rows.getByText("acme-research/lobster").waitFor();
+    await button("Restore acme-research/lobster").click();
+    await page.getByRole("heading", { name: "Nothing hidden" }).waitFor();
+
     assert.deepEqual(failures, []);
     assert.deepEqual(external, []);
   } finally {

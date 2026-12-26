@@ -20,6 +20,7 @@ import {
   type Schema,
 } from "./model";
 import { useDiscovery } from "./context";
+import { HiddenLabel, RemoveButton, TradingButton } from "./Decisions";
 import { Avatar, Language, Save } from "./Repositories";
 import { Readme } from "./Readme";
 
@@ -425,6 +426,7 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
             )}
           </div>
           <div className="dc-chips">
+            <HiddenLabel item={card} />
             {card.categories.map((key) => (
               <span className="dc-chip dc-category" key={key}>
                 {categories.get(key) ?? key}
@@ -461,6 +463,8 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
               <PackagePlus />
               Add to environment
             </button>
+            <TradingButton item={card} />
+            <RemoveButton item={card} text />
           </div>
         </div>
       </header>

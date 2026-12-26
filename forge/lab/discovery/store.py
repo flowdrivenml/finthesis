@@ -21,7 +21,7 @@ from uuid import uuid4
 from forge.shared.database.sqlite import connect
 from forge.shared.errors import FinThesisError
 
-from .models import Repository
+from .models import Decision, Reason, Repository
 
 CACHE_VERSION = 1
 LIBRARY_VERSION = 1
@@ -72,6 +72,10 @@ CREATE TABLE IF NOT EXISTS member (
   PRIMARY KEY (collection_id, repository_id));
 CREATE TABLE IF NOT EXISTS following (
   specialization_id TEXT PRIMARY KEY, followed_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS decision (
+  repository_id INTEGER PRIMARY KEY,
+  decision TEXT NOT NULL CHECK (decision IN ('hidden','trading')), reason TEXT,
+  name TEXT NOT NULL, description TEXT, decided_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kept (repository_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS snapshot (
   repository_id INTEGER NOT NULL, day TEXT NOT NULL, stars INTEGER NOT NULL,
@@ -339,6 +343,43 @@ class Store:
             else:
                 db.execute("DELETE FROM following WHERE specialization_id=?", (identity,))
             self.bump(db)
+
+    def decisions(self) -> dict[int, Decision]:
+        with self.library() as db:
+            return dict(db.execute("SELECT repository_id, decision FROM decision"))
+
+    def decide(
+        self,
+        identity: int,
+        decision: Decision,
+        *,
+        reason: Reason | None,
+        name: str,
+        description: str | None,
+    ) -> None:
+        """The reader's own judgement. It keeps its date until the decision changes."""
+        with self.library() as db:
+            db.execute(
+                "INSERT INTO decision VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(repository_id) DO UPDATE SET decision=excluded.decision, "
+                "reason=excluded.reason, name=excluded.name, "
+                "description=excluded.description, decided_at="
+                "CASE WHEN decision=excluded.decision THEN decided_at ELSE excluded.decided_at END",
+                (identity, decision, reason, name, description, now_text()),
+            )
+            self.bump(db)
+
+    def undecide(self, identity: int) -> None:
+        with self.library() as db:
+            db.execute("DELETE FROM decision WHERE repository_id=?", (identity,))
+            self.bump(db)
+
+    def hidden(self) -> list[tuple[int, str, str | None, Reason | None, str]]:
+        with self.library() as db:
+            return db.execute(
+                "SELECT repository_id, name, description, reason, decided_at FROM decision "
+                "WHERE decision='hidden' ORDER BY decided_at DESC, rowid DESC"
+            ).fetchall()
 
     def create_collection(self, name: str, kind: str, filters: str | None) -> str:
         identity = str(uuid4())

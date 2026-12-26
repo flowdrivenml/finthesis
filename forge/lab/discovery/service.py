@@ -26,7 +26,7 @@ from forge.shared.paths import ProjectPaths
 from . import associations, classify, query, specializations
 from .definitions import Category, CategoryView, Definitions, Rule, Subject
 from .github import GitHub, NotFound
-from .models import Filters, PackageState, Repository, Sort
+from .models import Decision, Filters, PackageState, Reason, Repository, Sort
 from .specializations import Fit, Specialization
 from .store import Store
 from .sync import Mode, Synchronizer, SyncStatus, plan
@@ -88,6 +88,7 @@ class Card(BaseModel):
     growth30: int | None
     growth_percent: float | None
     fit: Fit | None = None
+    decision: Decision | None = None
 
 
 class SearchResponse(BaseModel):
@@ -113,7 +114,7 @@ class PackageDetail(BaseModel):
     pypi_url: str
 
 
-class Reason(BaseModel):
+class Match(BaseModel):
     category: str
     matched: list[str]
 
@@ -122,7 +123,7 @@ class RepositoryDetail(BaseModel):
     card: Card
     topics: list[str]
     homepage: str | None
-    reasons: list[Reason]
+    reasons: list[Match]
     found_by: list[str]
     packages: list[PackageDetail]
     packages_checked: bool
@@ -179,9 +180,19 @@ class SpecializationSummary(Specialization):
     refreshed_at: float | None = None
 
 
+class Hidden(BaseModel):
+    id: int
+    name: str
+    description: str | None
+    reason: Reason | None
+    decided_at: str
+    cached: bool
+
+
 class Overview(BaseModel):
     repositories: int
     saved: int
+    hidden: int = 0
     categories: list[CategorySummary]
     collections: list[CollectionSummary]
     stars: list[StarAccount]
@@ -255,7 +266,12 @@ def _standard_packages() -> dict[str, str]:
 
 
 def referenced(entry: query.Entry) -> bool:
-    return bool(entry.categories or entry.saved or entry.collections)
+    return bool(entry.categories or entry.saved or entry.collections or entry.decision == "trading")
+
+
+def suggested(entry: query.Entry) -> bool:
+    """Whether discovery may offer this repository. The reader's removal always wins."""
+    return entry.decision != "hidden"
 
 
 class Discovery:
@@ -419,6 +435,9 @@ class Discovery:
                 ):
                     if entry := result.get(identity):
                         entry.collections.add(collection)
+            for identity, decision in self.store.decisions().items():
+                if entry := result.get(identity):
+                    entry.decision = decision
             growth = self.store.growth()
             for identity, entry in result.items():
                 entry.growth7 = growth[7].get(identity)
@@ -525,6 +544,7 @@ class Discovery:
             growth30=entry.growth30[0] if entry.growth30 else None,
             growth_percent=None if percent is None else round(percent * 100, 1),
             fit=fit,
+            decision=entry.decision,
         )
 
     def _enabled(self) -> set[str]:
@@ -556,7 +576,7 @@ class Discovery:
         saved = Filters.model_validate_json(filters or "{}")
         if problem := self._missing(saved):
             return [], problem  # Never silently broaden a saved search.
-        population = entries.values()
+        population = [e for e in entries.values() if suggested(e)]
         if not {"archived", "fork"} & set(saved.status):
             population = [e for e in population if referenced(e)]
         outcome = query.run(
@@ -599,6 +619,7 @@ class Discovery:
                     row[0], row[1], request.reference, entries, environment
                 )
             case "all":
+                population = [e for e in population if suggested(e)]
                 # Entries no enabled rule or library item refers to stay stored but
                 # hidden, unless the reader asks for what rules usually leave out.
                 if not {"archived", "fork"} & set(request.filters.status):
@@ -631,9 +652,10 @@ class Discovery:
 
     def overview(self, environment: str = selection.STANDARD) -> Overview:
         entries = self.entries()
+        offered = {key: entry for key, entry in entries.items() if suggested(entry)}
         views, problem = self.definitions.load()
         counts: Counter[str] = Counter()
-        for entry in entries.values():
+        for entry in offered.values():
             counts.update(entry.categories.keys())
         with self.store.cache() as db:
             states = {
@@ -660,7 +682,7 @@ class Discovery:
                     refreshed_at=max((at for at, _, _ in done), default=None),
                 )
             )
-        summaries, unreadable = self._specialization_summaries(entries, categories)
+        summaries, unreadable = self._specialization_summaries(offered, categories)
         environment_record = self.environment(environment)
         with self.store.library() as db:
             rows = db.execute(
@@ -693,8 +715,9 @@ class Discovery:
         if first_day:
             history = (datetime.now(UTC).date() - datetime.fromisoformat(first_day).date()).days
         return Overview(
-            repositories=sum(map(referenced, entries.values())),
+            repositories=sum(map(referenced, offered.values())),
             saved=saved,
+            hidden=len(self.store.hidden()),
             categories=categories,
             collections=collections,
             stars=[
@@ -753,7 +776,7 @@ class Discovery:
             topics=entry.repository.topics,
             homepage=entry.repository.homepage,
             reasons=[
-                Reason(category=key, matched=value)
+                Match(category=key, matched=value)
                 for key, value in sorted(entry.categories.items())
             ],
             found_by=found_by,
@@ -922,10 +945,42 @@ class Discovery:
         saved = filters.model_dump_json() if kind == "smart" and filters else None
         return self.store.create_collection(name, kind, saved)
 
+    # The reader's decisions
+
+    def decide(self, identity: int, decision: Decision | None, reason: Reason | None) -> None:
+        if decision is None:
+            self.store.undecide(identity)
+            return
+        item = self.entry(identity).repository
+        if decision == "trading":
+            self.store.keep(identity)
+        self.store.decide(
+            identity,
+            decision,
+            reason=reason if decision == "hidden" else None,
+            name=item.full_name,
+            description=item.description,
+        )
+
+    def hidden(self) -> list[Hidden]:
+        """Read from the library, so the list survives a cleared cache and works offline."""
+        entries = self.entries()
+        return [
+            Hidden(
+                id=identity,
+                name=entries[identity].repository.full_name if identity in entries else name,
+                description=description,
+                reason=reason,
+                decided_at=at,
+                cached=identity in entries,
+            )
+            for identity, name, description, reason, at in self.store.hidden()
+        ]
+
     # Discovery rules
 
     def preview(self, category: Category) -> RulePreview:
-        entries = self.entries()
+        entries = {key: entry for key, entry in self.entries().items() if suggested(entry)}
         rule = Rule(category)
         matches = [
             (entry, reasons)

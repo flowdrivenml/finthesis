@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 
 from .associations import Association
 from .definitions import Subject, normalize_text
-from .models import Filters, PackageState, Repository, ResourceType, Sort
+from .models import Decision, Filters, PackageState, Repository, ResourceType, Sort
 from .specializations import Fit, Specialization, best
 
 RECENT_DAYS = 90
@@ -45,6 +45,7 @@ class Entry:
     packages: list[Association] = field(default_factory=list[Association])
     package_checked: bool = False
     saved: bool = False
+    decision: Decision | None = None
     collections: set[str] = field(default_factory=set[str])
     growth7: tuple[int, int] | None = None
     growth30: tuple[int, int] | None = None
