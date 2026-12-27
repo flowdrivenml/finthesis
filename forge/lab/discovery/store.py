@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS decision (
   repository_id INTEGER PRIMARY KEY,
   decision TEXT NOT NULL CHECK (decision IN ('hidden','trading')), reason TEXT,
   name TEXT NOT NULL, description TEXT, decided_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reported (repository_id INTEGER PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS trusted (
   repository_id INTEGER PRIMARY KEY, name TEXT NOT NULL, trusted_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kept (repository_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
@@ -385,6 +386,16 @@ class Store:
         with self.library() as db:
             db.execute("DELETE FROM decision WHERE repository_id=?", (identity,))
             self.bump(db)
+
+    def hide_reported(self, identity: int, name: str, description: str) -> None:
+        """Once only: a repository the reader restored is left alone."""
+        with self.library() as db:
+            if db.execute("INSERT OR IGNORE INTO reported VALUES (?)", (identity,)).rowcount:
+                db.execute(
+                    "INSERT OR IGNORE INTO decision VALUES (?, 'hidden', NULL, ?, ?, ?)",
+                    (identity, name, description, now_text()),
+                )
+                self.bump(db)
 
     def trusted(self) -> set[int]:
         with self.library() as db:

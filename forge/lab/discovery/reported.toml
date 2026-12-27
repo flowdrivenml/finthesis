@@ -1,0 +1,8 @@
+# Repositories that a published OSV or OpenSSF report names, by exact GitHub address,
+# as malicious. Never add one by a similar name, and read the report first.
+#
+# [[report]]
+# repository = "owner/name"
+# source = "https://osv.dev/vulnerability/MAL-…"
+#
+# Empty until a report has been read and checked.

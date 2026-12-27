@@ -24,7 +24,7 @@ from forge.lab.environments import management, package_index, selection
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
-from . import associations, classify, osv, query, relevance, safety, specializations
+from . import associations, classify, osv, query, relevance, reported, safety, specializations
 from .definitions import Category, CategoryView, Definitions, Rule, Subject, builtin
 from .github import GitHub, NotFound
 from .models import Decision, Filters, PackageState, Reason, Repository, Sort
@@ -562,6 +562,14 @@ class Discovery:
                 ):
                     if entry := result.get(identity):
                         entry.collections.add(collection)
+            if named := reported.reports():
+                for identity, entry in result.items():
+                    if source := named.get(entry.repository.full_name.casefold()):
+                        self.store.hide_reported(
+                            identity,
+                            entry.repository.full_name,
+                            reported.note(source, entry.repository.description),
+                        )
             for identity, decision in self.store.decisions().items():
                 if entry := result.get(identity):
                     entry.decision = decision
