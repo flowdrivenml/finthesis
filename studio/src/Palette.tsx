@@ -100,10 +100,10 @@ export default function Palette({
         ))}
       <CommandGroup heading="Apps">
         {tools
-          .filter((item) => item.kind === "app")
-          .map(({ id, path, name, icon: Icon }) => (
+          .filter((item) => item.group === "apps")
+          .map(({ id, path, name, title, icon: Icon }) => (
             <CommandItem key={id} onSelect={() => navigate(path)}>
-              <Icon /> {name}
+              <Icon /> {title ?? name}
             </CommandItem>
           ))}
       </CommandGroup>

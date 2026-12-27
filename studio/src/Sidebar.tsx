@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { addSection, moveTool, stepTool, unpinTool } from "./layout";
+import { openContainer } from "./containers";
 import { openService } from "./services";
 import { tool, type Tool } from "./tools";
 import type { useLayout } from "./useLayout";
@@ -51,6 +52,10 @@ export default function Sidebar(props: Props) {
       onClick={(e) => {
         if (!plain(e)) return;
         if (kind === "service") openService(id, project, () => navigate(path));
+        else if (kind === "container")
+          openContainer(id, (reason) =>
+            navigate(path + (reason === "notice" ? "&notice=1" : "")),
+          );
         else navigate(path);
       }}
     >

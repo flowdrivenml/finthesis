@@ -363,3 +363,20 @@
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
+
+.app-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.app-container p {
+  margin: 0;
+}
+.app-container a svg {
+  display: inline;
+  vertical-align: -1px;
+  width: 13px;
+  height: 13px;
+}

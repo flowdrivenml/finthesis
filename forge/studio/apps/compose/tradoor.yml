@@ -1,0 +1,49 @@
+# FinThesis Studio's own Compose file for Tradoor Terminal (a separate AGPL-3.0
+# program). Studio supplies the APP_* values from a private file; see containers.py.
+x-app: &app
+  image: ${APP_IMAGE}
+  pull_policy: never
+  restart: "no"
+  depends_on:
+    postgres:
+      condition: service_healthy
+  environment:
+    DATABASE_URL: postgres://app:${APP_DB_PASSWORD}@postgres:5432/app
+    MALLOC_ARENA_MAX: "2"
+    TRADOOR_LOCAL_MODE: "true"
+    TRADOOR_LOCAL_PASSWORD: ${APP_LOGIN_PASSWORD}
+    TRADOOR_CATALOG_URL: http://server:8080/api/catalog
+    # Footprint history downloads are large, so they stay off.
+    TRADOOR_FOOTPRINT_HISTORY: ""
+  volumes:
+    - data:/data
+
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: "no"
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: app
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  server:
+    <<: *app
+    command: ["tradoor-server"]
+    ports:
+      - "127.0.0.1:${APP_PORT}:8080"
+
+  recorder:
+    <<: *app
+    command: ["tradoor-recorder"]
+
+volumes:
+  pgdata:
+  data:

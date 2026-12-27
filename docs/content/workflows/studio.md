@@ -118,6 +118,25 @@ One install runs at a time. You can cancel it and read its log. Studio checks th
 
 **Search Flathub** finds more developer and science apps with a stated license, and marks those that are not open source. Your search text is sent to flathub.org only when you search. Results are kept for a day. Studio may also download an app's icon from Flathub.
 
+### Tradoor Terminal
+
+[Tradoor](https://github.com/tradoor-terminal/tradoor) is a separate AGPL-3.0 program for crypto charts and order flow. Choose **Trading** under Browse by goal. Studio builds it on your computer and runs it with Docker. It opens in its own tab and is never embedded in Studio.
+
+> [!WARNING]
+> Tradoor can place real orders if you connect an exchange. FinThesis does not check or control those orders. It adds its own partner code to Bitget and Gate orders. Follow Tradoor's advice on keys: use a dedicated key on a sub-account with withdrawals turned off.
+
+**Needs:** Docker with Compose v2 on an x86_64 computer, permission to use Docker, and enough free space for a from-source build (Studio asks for 12 GB). The first build can take a long time. Studio never uses `sudo`, installs Docker or changes your groups. **Use the website instead** opens <https://tradoorterminal.com> and needs none of this.
+
+**What runs:** PostgreSQL, the Tradoor server and its recorder, in the Compose project `finthesis-tradoor`. Only the web server is published, on `127.0.0.1`. Studio opens it as `http://localhost:<port>`, so your browser does not send it Studio's sign-in cookie. The port is chosen once and kept, because the browser ties layouts and trading keys to the address. Footprint history downloads are off.
+
+**Privacy:** Studio never reads exchange keys. Your browser keeps them. Tradoor connects to exchanges for market data. When you view the card, Studio asks GitHub's public API for Tradoor's newest release, at most every six hours. The login password is made for you; use **Copy login password** once in each browser. It and the database password are kept in `~/.local/share/finthesis/apps/tradoor` (under `$XDG_DATA_HOME` if set), readable only by you.
+
+**Running:** It keeps running when Studio closes and does not start after a reboot. Turn on **Stop when Studio closes** in its menu to change the first.
+
+**Updating:** **Update to vX** builds that release's exact commit, backs up the database to the `backups` folder above, then switches. If the new version does not start, Studio restores the old version and the backup. A release marked *Not reviewed by FinThesis* is Tradoor's code that nobody here has checked, including the page that signs orders. The backup covers the database, not the recorded candle files.
+
+**Disk use and removal:** Programs are Docker images, data is in two Docker volumes, and build layers stay in Docker's build cache. **Remove** deletes the containers and images and keeps your data. Tick **Also delete its data** to delete volumes, passwords and backups too. Studio leaves the build cache alone; `docker builder prune` clears it for every project on the computer. Remove exchange keys in Tradoor or your browser before removing the app, and disable them at the exchange.
+
 ## Start a research project
 
 On **Home**, reopen a recent notebook or choose **New project**. Pick a name such as `liquidity`, describe your question and select a [Python environment](../research/environments.md). Choose **Create isolated environment** to install an independent set of research packages with uv.

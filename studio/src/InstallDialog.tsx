@@ -135,6 +135,11 @@ export function InstallDialog({
             <p role="alert">{review.error.message}</p>
           )}
           {shown?.blocked && <p role="alert">{shown.blocked}</p>}
+          {shown?.help && (
+            <a href={shown.help} target="_blank" rel="noreferrer">
+              How to fix this
+            </a>
+          )}
           {shown?.command && (
             <>
               <pre className="app-command">{shown.command}</pre>

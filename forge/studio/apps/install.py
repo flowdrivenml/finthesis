@@ -30,7 +30,9 @@ INSTALL = {
     "arch": "sudo pacman -S",
 }
 
-type Method = Literal["flatpak", "uv_tool", "distro", "project", "new_environment", "website"]
+type Method = Literal[
+    "flatpak", "uv_tool", "distro", "project", "new_environment", "container", "website"
+]
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,8 @@ class Plan:
     notes: tuple[str, ...] = ()
     changes: tuple[str, ...] = ()
     blocked: str = ""
+    # Where to read how to lift what blocks it.
+    help: str = ""
     # None when Studio does not run anything itself.
     task: jobs.Task | None = None
     # Whether an environment install worked. None for installs on the computer.
@@ -68,6 +72,8 @@ def family(release: Path = OS_RELEASE) -> str:
 
 def method(tool: catalogue.Tool, distro: str) -> Method:
     """How someone without this tool would get it."""
+    if tool.install.container:
+        return "container"
     if tool.install.project and tool.kind == "python":
         return "project"
     if tool.install.uv_tool:

@@ -17,10 +17,11 @@ export function InstallProgress() {
     onSettled: () => job.refetch(),
   });
   const data = job.data;
-  const done = data?.state === "done";
+  // A failed or cancelled step changes what a container app offers, too.
+  const finished = !!data && data.state !== "running";
   useEffect(() => {
-    if (done) void client.invalidateQueries({ queryKey: ["apps"] });
-  }, [done, data?.id, client]);
+    if (finished) void client.invalidateQueries({ queryKey: ["apps"] });
+  }, [finished, data?.id, client]);
   if (!data) return null;
   return (
     <section className="panel pad stack" aria-label="Install progress">
@@ -30,7 +31,7 @@ export function InstallProgress() {
         </p>
         {data.state === "running" && (
           <button disabled={cancel.isPending} onClick={() => cancel.mutate()}>
-            Cancel install
+            {data.message === "Installing…" ? "Cancel install" : "Cancel"}
           </button>
         )}
       </div>
