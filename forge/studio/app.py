@@ -26,6 +26,7 @@ from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import (
     add_data,
+    data_sources,
     datasets,
     discovery,
     environments,
@@ -268,6 +269,7 @@ def create_app(
     controller = Controller(context)
     app.include_router(operations.router(context, controller), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
+    app.include_router(data_sources.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
     app.include_router(news_routes.router(news, context), prefix=API)

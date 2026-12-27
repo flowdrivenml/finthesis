@@ -63,6 +63,10 @@ async def test_exact_stream(client: httpx.AsyncClient, tmp_path: Path) -> None:
         assert "3456.1234567890123456789012345678" in record["trade"]
         assert (await client.get("/datasets?exchange=binance&kind=depth")).json()["rows"] == []
         assert len((await client.get("/datasets?symbol=ETHUSDT&kind=trade")).json()["rows"]) == 1
+        # What a data source page asks for: search narrows the pages first.
+        for exchange, expected in (("binance", 1), ("okx", 1), ("kraken", 0)):
+            found = await client.get(f"/datasets?exchange={exchange}&search={exchange}")
+            assert len(found.json()["rows"]) == expected, exchange
         assert (
             await client.post("/previews/rows", json=request | {"stream": "0" * 64})
         ).status_code == 409

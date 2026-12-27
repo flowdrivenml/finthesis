@@ -1290,6 +1290,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-sources/openbb/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Openbb */
+        post: operations["openbb_api_v1_data_sources_openbb_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -6707,6 +6724,25 @@ export interface components {
             /** Notebook */
             notebook?: string | null;
         };
+        /** OpenBBNotebook */
+        OpenBBNotebook: {
+            /**
+             * Project
+             * Format: uuid
+             */
+            project: string;
+            /** Name */
+            name: string;
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+            /** Environment */
+            environment: string;
+        };
+        /** OpenBBStarted */
+        OpenBBStarted: {
+            /** Notebook */
+            notebook: string;
+        };
         /** OpenResult */
         OpenResult: {
             /**
@@ -11592,6 +11628,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Preview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    openbb_api_v1_data_sources_openbb_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenBBNotebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenBBStarted"];
                 };
             };
             /** @description Validation Error */

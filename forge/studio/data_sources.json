@@ -1,0 +1,469 @@
+{
+ "types": {
+  "trades": {
+   "name": "Trades",
+   "about": "Every single trade"
+  },
+  "order_book": {
+   "name": "Order book (L2)",
+   "about": "Size at each price, with every change"
+  },
+  "option_trades": {
+   "name": "Option trades",
+   "about": "Every option trade"
+  },
+  "bars": {
+   "name": "Bars",
+   "about": "Open, high, low, close and volume"
+  },
+  "funding": {
+   "name": "Funding",
+   "about": "Funding rates for perpetuals"
+  },
+  "open_interest": {
+   "name": "Open interest",
+   "about": "Open positions over time"
+  },
+  "mark_index": {
+   "name": "Mark and index prices",
+   "about": "Reference prices"
+  },
+  "liquidations": {
+   "name": "Liquidations",
+   "about": "Forced trades"
+  },
+  "option_chains": {
+   "name": "Option chains",
+   "about": "Implied volatility, Greeks and open interest"
+  },
+  "mark_prices": {
+   "name": "Mark prices",
+   "about": "One price per hour"
+  },
+  "snapshots": {
+   "name": "Order book snapshots (L2)",
+   "about": "Size at each price, at set moments"
+  },
+  "quotes": {
+   "name": "Quotes",
+   "about": "Best bid and ask, tick by tick"
+  },
+  "order_book_l3": {
+   "name": "Order book (L3)",
+   "about": "Every single order"
+  }
+ },
+ "sources": [
+  {
+   "id": "binance",
+   "name": "Binance",
+   "about": "Spot and futures from its free public archive.",
+   "website": "https://data.binance.vision",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "",
+   "data": [
+    {
+     "type": "trades",
+     "status": "works"
+    },
+    {
+     "type": "bars",
+     "status": "later"
+    },
+    {
+     "type": "funding",
+     "status": "later"
+    },
+    {
+     "type": "open_interest",
+     "status": "later"
+    },
+    {
+     "type": "mark_index",
+     "status": "later"
+    },
+    {
+     "type": "liquidations",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "id": "bybit",
+   "name": "Bybit",
+   "about": "Trades, order books and options from its free archive.",
+   "website": "https://www.bybit.com",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "",
+   "data": [
+    {
+     "type": "trades",
+     "status": "works"
+    },
+    {
+     "type": "order_book",
+     "status": "works"
+    },
+    {
+     "type": "option_trades",
+     "status": "works"
+    }
+   ]
+  },
+  {
+   "id": "okx",
+   "name": "OKX",
+   "about": "Trades, order books and options from its free archive.",
+   "website": "https://www.okx.com",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "",
+   "data": [
+    {
+     "type": "trades",
+     "status": "works"
+    },
+    {
+     "type": "order_book",
+     "status": "works"
+    },
+    {
+     "type": "option_trades",
+     "status": "works"
+    }
+   ]
+  },
+  {
+   "id": "bitget",
+   "name": "Bitget",
+   "about": "Trades and order books from its free archive.",
+   "website": "https://www.bitget.com",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "",
+   "data": [
+    {
+     "type": "trades",
+     "status": "works"
+    },
+    {
+     "type": "order_book",
+     "status": "works"
+    }
+   ]
+  },
+  {
+   "id": "gateio",
+   "name": "Gate.io",
+   "about": "Trades and order books from its free archive.",
+   "website": "https://www.gate.com",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "",
+   "data": [
+    {
+     "type": "trades",
+     "status": "works"
+    },
+    {
+     "type": "order_book",
+     "status": "works"
+    }
+   ]
+  },
+  {
+   "id": "deribit",
+   "name": "Deribit",
+   "about": "The main exchange for crypto options.",
+   "website": "https://www.deribit.com",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "Later",
+   "data": [
+    {
+     "type": "option_trades",
+     "status": "later"
+    },
+    {
+     "type": "option_chains",
+     "status": "later"
+    },
+    {
+     "type": "trades",
+     "status": "later"
+    },
+    {
+     "type": "funding",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "id": "kraken",
+   "name": "Kraken",
+   "about": "Trade history back to the first day of each pair.",
+   "website": "https://www.kraken.com",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "Later",
+   "data": [
+    {
+     "type": "trades",
+     "status": "later"
+    },
+    {
+     "type": "bars",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "id": "lighter",
+   "name": "Lighter",
+   "about": "Free daily files from a public AWS bucket.",
+   "website": "https://lighter.xyz",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "Later",
+   "data": [
+    {
+     "type": "trades",
+     "status": "later"
+    },
+    {
+     "type": "open_interest",
+     "status": "later"
+    },
+    {
+     "type": "mark_prices",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "id": "hyperliquid",
+   "name": "Hyperliquid",
+   "about": "Order book snapshots and trades. The user pays AWS for the download.",
+   "website": "https://hyperliquid.xyz",
+   "terms": "Check its terms before sharing the data.",
+   "access": "paid",
+   "tag": "Later",
+   "data": [
+    {
+     "type": "trades",
+     "status": "later"
+    },
+    {
+     "type": "snapshots",
+     "status": "later"
+    },
+    {
+     "type": "funding",
+     "status": "later"
+    },
+    {
+     "type": "open_interest",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "id": "dukascopy",
+   "name": "Dukascopy",
+   "about": "Forex and other markets, tick by tick.",
+   "website": "https://www.dukascopy.com",
+   "terms": "Check its terms before sharing the data.",
+   "access": "free",
+   "tag": "Later",
+   "data": [
+    {
+     "type": "quotes",
+     "status": "later"
+    },
+    {
+     "type": "bars",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "id": "cryptohftdata",
+   "name": "CryptoHFTData",
+   "about": "Free recordings from nine exchanges.",
+   "website": "https://www.cryptohftdata.com",
+   "terms": "You can use it for your own research, but you cannot share or resell it.",
+   "access": "free",
+   "tag": "Later",
+   "data": [
+    {
+     "type": "trades",
+     "status": "later"
+    },
+    {
+     "type": "order_book",
+     "status": "later"
+    },
+    {
+     "type": "funding",
+     "status": "later"
+    },
+    {
+     "type": "open_interest",
+     "status": "later"
+    },
+    {
+     "type": "liquidations",
+     "status": "later"
+    }
+   ]
+  },
+  {
+   "id": "databento",
+   "name": "Databento",
+   "about": "Professional stock and futures data. Needs a paid account.",
+   "website": "https://databento.com",
+   "terms": "Your agreement with Databento decides how you can use it.",
+   "access": "paid",
+   "tag": "Paid",
+   "data": [
+    {
+     "type": "trades",
+     "status": "later"
+    },
+    {
+     "type": "order_book",
+     "status": "later"
+    },
+    {
+     "type": "order_book_l3",
+     "status": "later"
+    },
+    {
+     "type": "bars",
+     "status": "later"
+    }
+   ]
+  }
+ ],
+ "openbb": [
+  {
+   "name": "Markets",
+   "sources": [
+    {
+     "name": "Deribit",
+     "about": "Crypto options, futures and volatility",
+     "website": "https://www.deribit.com",
+     "key": "Free"
+    },
+    {
+     "name": "Cboe",
+     "about": "Stocks, options and the VIX",
+     "website": "https://www.cboe.com",
+     "key": "Free"
+    },
+    {
+     "name": "CFTC",
+     "about": "Futures positioning and swaps",
+     "website": "https://www.cftc.gov",
+     "key": "Token optional"
+    },
+    {
+     "name": "Nasdaq",
+     "about": "Stocks, ETFs and Nordic trades",
+     "website": "https://www.nasdaq.com",
+     "key": "Free"
+    },
+    {
+     "name": "TMX",
+     "about": "Canadian stocks, derivatives and bonds",
+     "website": "https://www.tmx.com",
+     "key": "Free"
+    },
+    {
+     "name": "FINRA",
+     "about": "Off-exchange trading and short interest",
+     "website": "https://www.finra.org/finra-data",
+     "key": "Free"
+    },
+    {
+     "name": "SEC",
+     "about": "Company filings, ownership and financials",
+     "website": "https://www.sec.gov/data",
+     "key": "Free"
+    }
+   ]
+  },
+  {
+   "name": "Economy",
+   "sources": [
+    {
+     "name": "FRED",
+     "about": "Economic time series from the St. Louis Fed",
+     "website": "https://fred.stlouisfed.org",
+     "key": "Free key needed"
+    },
+    {
+     "name": "Federal Reserve",
+     "about": "Monetary policy, liquidity and banking",
+     "website": "https://www.federalreserve.gov/data.htm",
+     "key": "Free"
+    },
+    {
+     "name": "ECB",
+     "about": "European monetary data and exchange rates",
+     "website": "https://data.ecb.europa.eu",
+     "key": "Free"
+    },
+    {
+     "name": "BLS",
+     "about": "US jobs and inflation",
+     "website": "https://www.bls.gov",
+     "key": "Free key needed"
+    },
+    {
+     "name": "IMF",
+     "about": "International economics and shipping activity",
+     "website": "https://www.imf.org/en/Data",
+     "key": "Free"
+    },
+    {
+     "name": "OECD",
+     "about": "Economic indicators and forecasts",
+     "website": "https://data-explorer.oecd.org",
+     "key": "Free"
+    },
+    {
+     "name": "US Government",
+     "about": "Treasury, Congress and agriculture",
+     "website": "https://www.usa.gov",
+     "key": "Free"
+    }
+   ]
+  },
+  {
+   "name": "Energy and research",
+   "sources": [
+    {
+     "name": "EIA",
+     "about": "Energy and commodity statistics",
+     "website": "https://www.eia.gov",
+     "key": "Free key needed"
+    },
+    {
+     "name": "JODI",
+     "about": "Oil and natural gas",
+     "website": "https://www.jodidata.org",
+     "key": "Free"
+    },
+    {
+     "name": "Fama-French",
+     "about": "Academic factors and portfolios",
+     "website": "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html",
+     "key": "Free"
+    }
+   ]
+  }
+ ]
+}
