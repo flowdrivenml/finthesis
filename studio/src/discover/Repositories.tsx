@@ -22,6 +22,7 @@ import {
   type Sort,
 } from "./model";
 import { useDiscovery } from "./context";
+import { OpenHere } from "./OpenHere";
 import {
   HiddenLabel,
   RemoveButton,
@@ -345,6 +346,7 @@ export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
         <PackageBadge item={item} short />
         <span className="row">
           <PackageAction item={item} />
+          <OpenHere url={item.url} name={item.full_name} />
           <a
             className="button icon"
             href={item.url}

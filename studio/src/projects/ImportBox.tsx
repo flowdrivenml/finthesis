@@ -8,6 +8,7 @@ import {
   isFolderPath,
   isPath,
   send,
+  takeNext,
   type Job,
   type Request,
 } from "./importing.ts";
@@ -91,6 +92,16 @@ export function ImportBox({ navigate }: { navigate: (path: string) => void }) {
       });
     }
   }
+
+  // "Open in FinThesis" elsewhere in Studio starts here.
+  const started = useRef(false);
+  useEffect(() => {
+    const link = !started.current && takeNext();
+    if (!link) return;
+    started.current = true;
+    type(link);
+    void start({ link });
+  });
 
   const busy = state.at === "working";
   return (

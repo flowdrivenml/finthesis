@@ -11,6 +11,7 @@ import { readable } from "./importing.ts";
 import { job } from "./job.ts";
 import { MakeItRun } from "./MakeItRun";
 import { OpenNotebook } from "./OpenNotebook";
+import { UpdateImported } from "./UpdateImported";
 import "../Templates.css";
 import "./Import.css";
 
@@ -38,10 +39,10 @@ export const fileSize = (bytes: number | null | undefined) =>
 
 export function Imported({
   project,
-  deleted,
+  navigate,
 }: {
   project: Project;
-  deleted: () => void;
+  navigate: (path: string) => void;
 }) {
   const client = useQueryClient();
   const base = "/projects/" + project.id + "/import";
@@ -105,6 +106,18 @@ export function Imported({
         environment={record.environment ?? ""}
         trusted={!!record.trusted}
       />
+      {data.packages_changed && (
+        <p className="tpl-notice" role="note">
+          The packages the project asks for changed. Review them again.
+        </p>
+      )}
+      {record.kind === "github" && (
+        <UpdateImported
+          project={project.id}
+          source={record.source}
+          navigate={navigate}
+        />
+      )}
       {record.kind === "github" && (
         <div className="row">
           <button
@@ -233,7 +246,7 @@ export function Imported({
         project={project}
         folder={record.folder ?? ""}
         environment={record.environment ?? ""}
-        deleted={deleted}
+        deleted={() => navigate("/projects")}
       />
     </div>
   );

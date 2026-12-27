@@ -1909,6 +1909,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/import/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Updates */
+        post: operations["updates_api_v1_projects__project_id__import_updates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update */
+        post: operations["update_api_v1_projects__project_id__import_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover": {
         parameters: {
             query?: never;
@@ -6615,6 +6649,13 @@ export interface components {
              */
             replace: boolean;
         };
+        /** ImportChange */
+        ImportChange: {
+            /** Status */
+            status: string;
+            /** Path */
+            path: string;
+        };
         /** ImportChoices */
         ImportChoices: {
             /**
@@ -6731,6 +6772,11 @@ export interface components {
             license: string;
             /** Warnings */
             warnings: string[];
+            /**
+             * Packages Changed
+             * @default false
+             */
+            packages_changed: boolean;
         };
         /** ImportRecord */
         ImportRecord: {
@@ -6782,6 +6828,21 @@ export interface components {
              * @default false
              */
             trusted: boolean;
+            /**
+             * Packages
+             * @default
+             */
+            packages: string;
+            /**
+             * Wanted
+             * @default
+             */
+            wanted: string;
+            /**
+             * Access
+             * @default
+             */
+            access: string;
         };
         /** ImportReview */
         ImportReview: {
@@ -6848,6 +6909,22 @@ export interface components {
             scope: "workspace" | "project" | "bundle";
             /** Files */
             files: string[];
+        };
+        /** ImportUpdate */
+        ImportUpdate: {
+            /** Commit */
+            commit: string;
+        };
+        /** ImportUpdates */
+        ImportUpdates: {
+            /** Available */
+            available: boolean;
+            /** Commit */
+            commit: string;
+            /** Files */
+            files: components["schemas"]["ImportChange"][];
+            /** Local */
+            local: string[];
         };
         /** Imported */
         Imported: {
@@ -13890,6 +13967,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updates_api_v1_projects__project_id__import_updates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportUpdates"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_api_v1_projects__project_id__import_update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
                 };
             };
             /** @description Validation Error */

@@ -22,6 +22,7 @@ import {
 import { useDiscovery } from "./context";
 import { HiddenLabel, RemoveButton, TradingButton, verdict } from "./Decisions";
 import { Avatar, Language, Save } from "./Repositories";
+import { OpenHere } from "./OpenHere";
 import { Readme } from "./Readme";
 import { BotWarning } from "./Safety";
 
@@ -474,6 +475,7 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
               <ExternalLink />
               Open on GitHub
             </a>
+            <OpenHere url={card.url} />
             {detail.homepage && (
               <a
                 className="button"

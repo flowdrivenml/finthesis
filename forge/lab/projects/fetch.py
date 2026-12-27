@@ -70,6 +70,47 @@ class Checkout:
     focus: str
     large: tuple[Large, ...]
     notes: tuple[str, ...]
+    wanted: str = ""  # what was fetched, to look for updates
+    access: str = ""  # "", "helper" or "ssh" when this computer's Git access was needed
+
+
+@dataclass(frozen=True)
+class Change:
+    status: str  # "added", "changed" or "removed"
+    path: str
+
+
+@dataclass(frozen=True)
+class Updates:
+    commit: str
+    files: tuple[Change, ...] = ()
+    local: tuple[str, ...] = ()  # the reader's own changes
+
+
+def helpers() -> list[str]:
+    """The names of this computer's Git credential helpers. Git runs them itself;
+    FinThesis never sees a password."""
+    env = {
+        k: v for k, v in os.environ.items() if not k.startswith("GIT_") or k == "GIT_CONFIG_GLOBAL"
+    }
+    try:
+        done = subprocess.run(
+            [
+                "git",
+                "config",
+                "--global",
+                "--get-regexp",
+                r"^credential\..*helper$|^credential\.helper$",
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=10,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return [line.replace(" ", "=", 1) for line in done.stdout.splitlines() if " " in line]
 
 
 def parse_link(value: str) -> Link:
@@ -118,10 +159,13 @@ def _size(folder: Path) -> int:
 class Git:
     """One working tree. `protocol` is "file" only in tests."""
 
-    def __init__(self, tree: Path, cancel: threading.Event, protocol: str = "https") -> None:
+    def __init__(
+        self, tree: Path, cancel: threading.Event, protocol: str = "https", access: str = ""
+    ) -> None:
         self.tree = tree
         self.cancel = cancel
         self.protocol = protocol
+        self.access = access
 
     def run(self, *args: str, limit: bool = False) -> bytes:
         check(self.cancel)
@@ -137,7 +181,10 @@ class Git:
             "GIT_ASKPASS": "false",
             "GIT_CEILING_DIRECTORIES": str(self.tree.parent),
             "LC_ALL": "C",
+            "GCM_INTERACTIVE": "never",
+            "GIT_SSH_COMMAND": "ssh -oBatchMode=yes",
         }
+        env.pop("SSH_ASKPASS", None)
         options = (
             "core.hooksPath=/dev/null",
             "core.fsmonitor=false",
@@ -145,6 +192,8 @@ class Git:
             f"protocol.{self.protocol}.allow=always",
             "credential.helper=",
             "http.followRedirects=initial",
+            *(helpers() if self.access == "helper" else ()),
+            *(("protocol.ssh.allow=always",) if self.access == "ssh" else ()),
         )
         command = ["git", *(a for o in options for a in ("-c", o)), *args]
         try:
@@ -190,10 +239,17 @@ class Git:
         return self.run(*args).decode("utf-8", "replace").strip()
 
 
+PRIVATE = (
+    "Repository not found, or this computer has no access to it. For a private repository, "
+    "sign Git in first (for example with `gh auth login`, or add an SSH key to GitHub), "
+    "then try again. FinThesis never asks for the password or key."
+)
+
+
 def _explain(reason: str) -> str:
     low = reason.lower()
     if "not found" in low or "authentication" in low or "terminal prompts disabled" in low:
-        return "Repository not found, or it is private. Only public repositories for now."
+        return PRIVATE
     if "could not resolve" in low or "unable to access" in low:
         return "Cannot reach GitHub. Check the network and try again."
     if "couldn't find remote ref" in low:
@@ -246,36 +302,8 @@ def _pattern(path: str) -> str:
     return "!/" + re.sub(r"([*?\[\]\\!#])", r"\\\1", path)
 
 
-def clone(
-    link: Link,
-    tree: Path,
-    progress: Progress,
-    cancel: threading.Event,
-    *,
-    remote: str = "",
-    limit: int = LARGE_FILE,
-) -> Checkout:
-    """Fetch only the newest version of one branch, tag or commit."""
-    url = remote or link.url + ".git"
-    tree.mkdir()
-    git = Git(tree, cancel, "file" if url.startswith("file:") else "https")
-    progress("Finding the repository")
-    git.run("init", "--quiet")
-    git.run("remote", "add", "origin", url)
-    wanted, ref, focus = _target(git, url, link)
-    progress("Downloading the newest version")
-    local = wanted.replace("refs/heads/", "refs/remotes/origin/")
-    git.run(
-        "fetch",
-        "--quiet",
-        "--depth=1",
-        "--no-tags",
-        f"--filter=blob:limit={limit}",
-        "origin",
-        wanted if _SHA.fullmatch(wanted) else f"+{wanted}:{local}",
-        limit=True,
-    )
-    commit = git.text("rev-parse", "--verify", "FETCH_HEAD^{commit}")
+def _inspect(git: Git, commit: str) -> tuple[list[Large], list[str]]:
+    """Look at a fetched commit before any of its files are written."""
     missing = {
         line[1:]
         for line in git.text("rev-list", "--objects", "--missing=print", commit).splitlines()
@@ -305,6 +333,59 @@ def clone(
         notes.append(
             "A symbolic link points outside the project. Links are kept as small text files."
         )
+    return large, notes
+
+
+def clone(
+    link: Link,
+    tree: Path,
+    progress: Progress,
+    cancel: threading.Event,
+    *,
+    remote: str = "",
+    limit: int = LARGE_FILE,
+) -> Checkout:
+    """Fetch only the newest version of one branch, tag or commit."""
+    url = remote or link.url + ".git"
+    tree.mkdir()
+    git = Git(tree, cancel, "file" if url.startswith("file:") else "https")
+    progress("Finding the repository")
+    git.run("init", "--quiet")
+    git.run("remote", "add", "origin", url)
+    try:
+        wanted, ref, focus = _target(git, url, link)
+    except FinThesisError as exc:
+        if remote or str(exc) != PRIVATE:
+            raise
+        progress("Trying this computer's Git access")
+        for access, address in (
+            ("helper", url),
+            ("ssh", f"git@github.com:{link.owner}/{link.repo}.git"),
+        ):
+            git = Git(tree, cancel, "https", access)
+            git.run("remote", "set-url", "origin", address)
+            try:
+                wanted, ref, focus = _target(git, address, link)
+                url = address
+                break
+            except FinThesisError:
+                check(cancel)
+        else:
+            raise
+    progress("Downloading the newest version")
+    local = wanted.replace("refs/heads/", "refs/remotes/origin/")
+    git.run(
+        "fetch",
+        "--quiet",
+        "--depth=1",
+        "--no-tags",
+        f"--filter=blob:limit={limit}",
+        "origin",
+        wanted if _SHA.fullmatch(wanted) else f"+{wanted}:{local}",
+        limit=True,
+    )
+    commit = git.text("rev-parse", "--verify", "FETCH_HEAD^{commit}")
+    large, notes = _inspect(git, commit)
     progress("Writing the files")
     if large:
         git.run("sparse-checkout", "set", "--no-cone", "/*", *(_pattern(f.path) for f in large))
@@ -316,12 +397,12 @@ def clone(
         large.append(Large(path, size, oid, True))
     if _size(tree) > MAX_BYTES:
         raise FinThesisError("The repository is larger than 2 GiB.")
-    if large and not remote:
+    if large and not remote and not git.access:
         progress("Measuring the large files")
         large = [f if f.lfs or i >= 40 else _measured(link, commit, f) for i, f in enumerate(large)]
     if focus and not (tree / focus).exists() and focus not in {f.path for f in large}:
         raise FinThesisError(f"{focus} is not in the repository.")
-    return Checkout(ref, commit, focus, tuple(large), tuple(notes))
+    return Checkout(ref, commit, focus, tuple(large), tuple(notes), wanted, git.access)
 
 
 def _pointers(tree: Path) -> list[tuple[str, str, int]]:
@@ -382,11 +463,93 @@ def _measured(link: Link, commit: str, item: Large) -> Large:
     return Large(item.path, int(length), item.oid, False) if length.isdecimal() else item
 
 
+def _existing(tree: Path, cancel: threading.Event, access: str) -> Git:
+    git = Git(tree, cancel, "https", access)
+    if git.text("remote", "get-url", "origin").startswith("file:"):
+        git.protocol = "file"
+    return git
+
+
+def check_updates(
+    tree: Path, wanted: str, commit: str, cancel: threading.Event, access: str = ""
+) -> Updates:
+    """What is newer on GitHub, and what the reader changed. Nothing is written to the files."""
+    git = _existing(tree, cancel, access)
+    if _SHA.fullmatch(wanted):
+        return Updates(commit)
+    found = git.text("ls-remote", "origin", wanted, wanted + "^{}").splitlines()
+    if not found:
+        raise FinThesisError("The branch or tag no longer exists on GitHub.")
+    latest = found[-1].split("\t")[0]
+    local = [
+        line[3:]
+        for line in git.run("status", "--porcelain", "-z", "--no-renames")
+        .decode("utf-8", "replace")
+        .split("\0")
+        if line
+    ]
+    if git.text("rev-parse", "HEAD") != commit:
+        local.append("commits you made")
+    if latest != git.text("rev-parse", "--verify", commit + "^{commit}"):
+        git.run(
+            "fetch",
+            "--quiet",
+            "--depth=1",
+            "--no-tags",
+            f"--filter=blob:limit={LARGE_FILE}",
+            "origin",
+            wanted,
+            limit=True,
+        )
+        latest = git.text("rev-parse", "--verify", "FETCH_HEAD^{commit}")
+    if latest == commit:
+        return Updates(commit, local=tuple(local[:200]))
+    words = {"A": "added", "D": "removed"}
+    parts = git.run("diff-tree", "-r", "-z", "--no-renames", "--name-status", commit, latest).split(
+        b"\0"
+    )
+    files = tuple(
+        Change(words.get(status.decode(), "changed"), path.decode("utf-8", "replace"))
+        for status, path in zip(parts[::2], parts[1::2], strict=False)
+        if status
+    )
+    return Updates(latest, files[:500], tuple(local[:200]))
+
+
+def update(
+    tree: Path,
+    wanted: str,
+    commit: str,
+    latest: str,
+    cancel: threading.Event,
+    progress: Progress,
+    access: str = "",
+) -> tuple[tuple[Large, ...], tuple[str, ...]]:
+    """Move to the newer version, only when the reader changed nothing."""
+    progress("Checking for your changes")
+    found = check_updates(tree, wanted, commit, cancel, access)
+    if found.commit != latest:
+        raise FinThesisError("The project changed again. Check for updates once more.")
+    if found.local:
+        raise FinThesisError("You changed files here. Import a new copy instead; yours stays.")
+    git = _existing(tree, cancel, access)
+    large, notes = _inspect(git, latest)
+    progress("Writing the new files")
+    if large:
+        git.run("sparse-checkout", "set", "--no-cone", "/*", *(_pattern(f.path) for f in large))
+    # Refuses rather than overwrite a file the reader added.
+    git.run("reset", "--quiet", "--keep", latest, limit=True)
+    for path, oid, size in _pointers(tree):
+        large.append(Large(path, size, oid, True))
+    return tuple(large), tuple(notes)
+
+
 def download_large(
     url: str, tree: Path, item: Large, cancel: threading.Event, progress: Progress
 ) -> None:
     """Fetch one left-out file into its place."""
-    git = Git(tree, cancel, "file" if url.startswith("file:") else "https")
+    access = "ssh" if url.startswith("git@") else ""
+    git = Git(tree, cancel, "file" if url.startswith("file:") else "https", access)
     destination = tree / item.path
     if not destination.parent.resolve().is_relative_to(tree.resolve()):
         raise FinThesisError("That file is outside the project.")

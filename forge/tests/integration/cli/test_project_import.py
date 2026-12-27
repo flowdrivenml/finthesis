@@ -315,3 +315,56 @@ def test_uploads_stay_in_their_folder(paths: ProjectPaths) -> None:
     project = run(paths, imported.ImportSource(upload="0" * 32))
     assert (project.directory / "source" / "a.py").is_file()
     assert imported.record(project).source == "proj"  # type: ignore[union-attr]
+
+
+def change(origin: Path, name: str, text: str) -> None:
+    (origin / name).write_text(text)
+    git(origin, "add", name)
+    git(origin, "commit", "--quiet", "-m", name)
+
+
+def test_updates_never_overwrite_your_changes(
+    paths: ProjectPaths, marker: Path, tmp_path: Path
+) -> None:
+    origin = build(tmp_path / "origin", marker)
+    (origin / "requirements.txt").write_text("six\n")
+    git(origin, "add", "requirements.txt")
+    git(origin, "commit", "--quiet", "-m", "needs")
+    project = run(paths, imported.ImportSource(link=LINK), remote=origin.as_uri())
+    source = project.directory / "source"
+    stop = threading.Event()
+    assert not imported.check_updates(project, stop).files
+    imported.update_record(
+        project, environment="standard", trusted=True, packages=imported.asked(project)
+    )
+
+    change(origin, "requirements.txt", "six\nidna\n")
+    found = imported.check_updates(project, stop)
+    assert [(f.status, f.path) for f in found.files] == [("changed", "requirements.txt")]
+    assert (source / "requirements.txt").read_text() == "six\n" and not found.local
+
+    (source / "README.md").write_text("mine")
+    with pytest.raises(FinThesisError, match="new copy"):
+        imported.update(project, found.commit, lambda _: None, stop)
+    assert (source / "README.md").read_text() == "mine"
+    git(source, "checkout", "--", "README.md")
+
+    imported.update(project, found.commit, lambda _: None, stop)
+    assert (source / "requirements.txt").read_text() == "six\nidna\n"
+    seen = imported.overview(project)
+    assert seen.packages_changed and not seen.record.trusted and not marker.exists()
+
+
+def test_only_helper_names_are_read_from_your_git_settings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config = tmp_path / "gitconfig"
+    config.write_text(
+        "[credential]\n\thelper = store\n[core]\n\thooksPath = /x\n"
+        '[credential "https://github.com"]\n\thelper = !gh auth git-credential\n'
+    )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    assert fetch.helpers() == [
+        "credential.helper=store",
+        "credential.https://github.com.helper=!gh auth git-credential",
+    ]

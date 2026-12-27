@@ -58,6 +58,23 @@ class ImportDeletion(BaseModel):
     environment: bool = False
 
 
+class ImportChange(BaseModel):
+    status: str
+    path: str
+
+
+class ImportUpdates(BaseModel):
+    available: bool
+    commit: str
+    files: list[ImportChange]
+    local: list[str]
+
+
+class ImportUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    commit: str = Field(pattern="^[a-f0-9]{40}$")
+
+
 class Jobs:
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -195,5 +212,27 @@ def router(context: ApplicationContext) -> APIRouter:
     @api.post("/projects/{project_id}/import/delete")
     def delete(project_id: UUID, body: ImportDeletion) -> str:
         return runnable.delete(paths, project(project_id), body.confirm, body.environment)
+
+    @api.post("/projects/{project_id}/import/updates")
+    def updates(project_id: UUID) -> ImportUpdates:
+        item = project(project_id)
+        found = imported.check_updates(item, threading.Event())
+        record = imported.record(item)
+        return ImportUpdates(
+            available=bool(record and found.commit != record.commit),
+            commit=found.commit,
+            files=[ImportChange(status=f.status, path=f.path) for f in found.files],
+            local=list(found.local),
+        )
+
+    @api.post("/projects/{project_id}/import/update")
+    def update(project_id: UUID, body: ImportUpdate) -> ImportJob:
+        item = project(project_id)
+
+        def work(progress: fetch.Progress, cancel: threading.Event) -> str:
+            imported.update(item, body.commit, progress, cancel)
+            return item.id
+
+        return jobs.start(work)
 
     return api

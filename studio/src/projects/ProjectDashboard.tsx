@@ -174,7 +174,7 @@ export function ProjectDashboard({
           ))}
       </nav>
       {tab === "files" && project.source && (
-        <Imported project={project} deleted={() => navigate("/projects")} />
+        <Imported project={project} navigate={navigate} />
       )}
       {(marimo.error || lab.error) && tab !== "notebooks" && (
         <p role="alert">{(marimo.error ?? lab.error)?.message}</p>

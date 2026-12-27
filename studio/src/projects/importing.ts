@@ -6,6 +6,18 @@ type Schema = components["schemas"];
 export type Job = Schema["ImportJob"] & { status: string };
 export type Request = Partial<Schema["Begin"]>;
 
+// A link chosen elsewhere in Studio. Kept in memory, never in the address, so
+// that no outside page can start an import.
+let waiting = "";
+export const importNext = (link: string) => {
+  waiting = link;
+};
+export const takeNext = () => {
+  const link = waiting;
+  waiting = "";
+  return link;
+};
+
 export const isPath = (text: string) => /^(\/|~)/.test(text.trim());
 export const isFolderPath = (text: string) =>
   isPath(text) && !/\.(zip|ipynb|py)$/i.test(text.trim());

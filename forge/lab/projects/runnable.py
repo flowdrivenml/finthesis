@@ -19,7 +19,7 @@ from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 from pydantic import BaseModel
 
-from forge.lab import editors, projects
+from forge.lab import projects
 from forge.lab.environments import management
 from forge.lab.environments.selection import assign, associations, load
 from forge.shared.errors import FinThesisError
@@ -282,7 +282,9 @@ def install(
     previous = plan.environment
     with WorkspaceOwnership(paths):
         assign(paths, project, environment.id)
-        imported.update_record(project, environment=environment.id)
+        imported.update_record(
+            project, environment=environment.id, packages=imported.asked(project)
+        )
     if previous and previous != environment.id:
         _discard(paths, previous)
     return environment.id
@@ -303,13 +305,7 @@ def delete(paths: ProjectPaths, project: projects.Project, confirm: str, environ
     if confirm != project.name:
         raise FinThesisError("Confirm deletion with the exact project name.")
     with WorkspaceOwnership(paths), ExitStack() as stack:
-        # Fails while any editor has the project or one of its files open.
-        for lock in [
-            ".editor-lab.lock",
-            *(p.name for p in project.directory.glob(".editor-*.lock")),
-        ]:
-            key = lock.removeprefix(".editor-").removesuffix(".lock")
-            stack.enter_context(editors.exclusive(project, key))
+        imported.busy(stack, project)
         used = {associations(project).environment, record.environment}
         shutil.rmtree(project.directory)
     if environment and record.environment in used and record.environment:

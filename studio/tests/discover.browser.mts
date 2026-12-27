@@ -87,6 +87,10 @@ test("Discover works end to end against a fake GitHub", async () => {
     await page.locator(".dc-empty").getByRole("button").click();
     await expect(["lobster", "bookworm", "replay"]);
     await fits();
+    assert.equal(
+      await page.getByRole("button", { name: /in FinThesis$/ }).count(),
+      3,
+    );
 
     // Search and faceted filtering.
     await page.getByLabel("Search the catalogue").fill("replay");

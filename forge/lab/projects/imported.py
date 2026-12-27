@@ -5,6 +5,8 @@ in `source/`, so Git never sees anything FinThesis wrote. A folder used where it
 is stays where it is and is only read.
 """
 
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -12,7 +14,7 @@ import stat
 import threading
 import time
 from collections.abc import Generator
-from contextlib import contextmanager, suppress
+from contextlib import ExitStack, contextmanager, suppress
 from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
@@ -25,7 +27,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership, acquire_file_lock
 from forge.shared.paths import ProjectPaths
 
-from . import fetch, preview
+from . import fetch, needs, preview
 
 RECORD = ".import.json"
 _STAGING = ".importing-"
@@ -74,6 +76,9 @@ class ImportRecord(BaseModel):
     # The environment made for this import, and whether its code may run.
     environment: str = ""
     trusted: bool = False
+    packages: str = ""  # what the environment was built for
+    wanted: str = ""
+    access: str = ""
 
 
 class ImportEntry(BaseModel):
@@ -91,6 +96,8 @@ class ImportOverview(BaseModel):
     readme_path: str
     license: str
     warnings: list[str]
+    # The files ask for other packages than the environment was built for.
+    packages_changed: bool = False
 
 
 class ImportFile(BaseModel):
@@ -297,6 +304,7 @@ def create(
             item.ref, item.commit, item.focus = done.ref, done.commit, done.focus
             item.large = [LargeFile(**asdict(f)) for f in done.large]
             item.notes = list(done.notes)
+            item.wanted, item.access = done.wanted, done.access
             wanted = link.repo
         elif kind == "zip":
             fetch.unzip(origin, tree, progress, cancel)
@@ -436,6 +444,58 @@ def _read(path: Path, limit: int) -> bytes:
         return stream.read(limit)
 
 
+def asked(project: projects.Project) -> str:
+    """A fingerprint of the packages the files ask for."""
+    found = needs.detect(files_root(project))
+    listed = sorted(f"{n.name.lower()}{n.specifier}" for n in found.needs)
+    return hashlib.sha256(json.dumps([found.python, listed]).encode()).hexdigest()
+
+
+def busy(stack: ExitStack, project: projects.Project) -> None:
+    """Hold every editor lock, so nothing is open while files are replaced or removed."""
+    held = [p.name for p in project.directory.glob(".editor-*.lock")]
+    for lock in {".editor-lab.lock", *held}:
+        key = lock.removeprefix(".editor-").removesuffix(".lock")
+        stack.enter_context(editors.exclusive(project, key))
+
+
+def check_updates(project: projects.Project, cancel: threading.Event) -> fetch.Updates:
+    item = record(project)
+    if not item or item.kind != "github" or not item.wanted:
+        raise FinThesisError("Only projects imported from a link can be updated.")
+    with acquire_file_lock(project.directory / ".import.lock"):
+        return fetch.check_updates(
+            files_root(project), item.wanted, item.commit, cancel, item.access
+        )
+
+
+def update(
+    project: projects.Project, latest: str, progress: fetch.Progress, cancel: threading.Event
+) -> None:
+    item = record(project)
+    if not item or item.kind != "github" or not item.wanted:
+        raise FinThesisError("Only projects imported from a link can be updated.")
+    with acquire_file_lock(project.directory / ".import.lock"), ExitStack() as stack:
+        busy(stack, project)
+        large, notes = fetch.update(
+            files_root(project),
+            item.wanted,
+            item.commit,
+            latest,
+            cancel,
+            progress,
+            item.access,
+        )
+        # New code is asked about again before it runs.
+        update_record(
+            project,
+            commit=latest,
+            large=[LargeFile(**asdict(f)) for f in large],
+            notes=list(notes),
+            trusted=False,
+        )
+
+
 def overview(project: projects.Project) -> ImportOverview:
     root = files_root(project)
     item = record(project)
@@ -480,6 +540,7 @@ def overview(project: projects.Project) -> ImportOverview:
         readme_path=readme,
         license=_license(root, names),
         warnings=warnings,
+        packages_changed=bool(item.packages) and item.packages != asked(project),
     )
 
 
