@@ -1,0 +1,329 @@
+/* Diagrams stay on the dark page color in both themes; their drawings need it. */
+.candle {
+  --text: #eff5f2;
+  --text-muted: #9fb0ac;
+  margin: 32px 0;
+  padding: 20px;
+  border-radius: var(--radius-picture);
+  background: #0a0f11;
+  color: #eff5f2;
+  container-type: inline-size;
+}
+.candle > figcaption {
+  font: 600 24px/1.2 var(--font-ui);
+  letter-spacing: -0.03em;
+  color: #eff5f2;
+  text-align: left;
+  margin-bottom: 20px;
+}
+.candle-area {
+  overflow-x: auto;
+}
+.candle b {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #eff5f2;
+}
+.candle-words > span,
+.candle-label > span {
+  display: block;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #9fb0ac;
+}
+.candle-canvas {
+  position: relative;
+  min-width: 760px;
+}
+.candle-canvas > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.candle-label {
+  position: absolute;
+}
+.candle-label strong,
+.candle-label em {
+  display: block;
+  font-style: normal;
+  color: #eff5f2;
+}
+.candle-label.latest em,
+.candle-label.good b {
+  color: #21e28f;
+}
+.candle-label.bad b {
+  color: #ff6674;
+  font-size: 15px;
+}
+
+/* Real pieces */
+.candle-row {
+  display: grid;
+  gap: 0;
+}
+.candle-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px;
+  text-align: center;
+}
+.candle-step.inside {
+  align-items: stretch;
+  text-align: left;
+  padding: 0 8px;
+}
+.candle-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  border-radius: var(--radius-picture);
+  overflow: hidden;
+  background: linear-gradient(165deg, #1d292d, #10181b);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 26px 50px rgba(0, 0, 0, 0.55);
+}
+.candle-tile[data-result] {
+  box-shadow: 0 0 60px rgba(33, 226, 143, 0.34);
+}
+.candle-tile svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* The path to follow: a lit line in the space between two pieces. */
+.candle-row:not(.candle-inside .candle-row) > .candle-step + .candle-step::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  width: 30px;
+  top: 58px;
+  height: 3px;
+  background: linear-gradient(90deg, #21e28f 70%, #fff 80%, #21e28f);
+  background-size: 48px 3px;
+  box-shadow: 0 0 8px #21e28f;
+  animation: candle-flow 1.8s linear infinite;
+}
+.candle-row:not(.candle-inside .candle-row) > .candle-step + .candle-step::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 55px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #21e28f;
+}
+.candle-back {
+  position: relative;
+  padding-top: 26px;
+}
+.candle-back span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #ff6674;
+  font-size: 15px;
+  font-weight: 600;
+}
+.candle-back svg {
+  display: block;
+  width: 100%;
+  height: 40px;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px #ff4757);
+}
+.candle-inside {
+  border-radius: 16px;
+  background: linear-gradient(160deg, #162024, #0c1315);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  padding: 18px 20px 22px;
+}
+.candle-inside .candle-group {
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+.candle-up {
+  position: relative;
+  width: 3px;
+  height: 56px;
+  background: #21e28f;
+  box-shadow: 0 0 8px #21e28f;
+}
+.candle-below {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  width: min(520px, 100%);
+  margin-inline: auto;
+  padding: 12px 20px;
+  border-radius: var(--radius-picture);
+  background: linear-gradient(165deg, #1d292d, #10181b);
+}
+.candle-chips {
+  display: flex;
+  gap: 8px;
+}
+.candle-chips span {
+  border-radius: var(--radius);
+  padding: 4px 12px;
+  color: #0a0f11;
+  font-size: 14px;
+  font-weight: 600;
+}
+.candle-choice {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.candle-branch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.candle-branch .candle-tile {
+  max-width: 130px;
+}
+.candle-question {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 250px;
+  min-height: 140px;
+  padding: 24px 44px;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: linear-gradient(135deg, #2b3b41, #121b1e);
+  font-size: 16px;
+  font-weight: 600;
+}
+.candle-fork {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.candle-answer {
+  font-size: 15px;
+}
+/* Yes leads down to its answer; no leads on to the next question. */
+.candle-answer.yes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #21e28f;
+}
+.candle-answer.yes::before {
+  content: "";
+  width: 3px;
+  height: 36px;
+  background: #21e28f;
+  box-shadow: 0 0 8px #21e28f;
+}
+.candle-answer.no {
+  position: absolute;
+  top: calc(50% - 24px);
+  right: -28px;
+  width: 56px;
+  color: #9fb0ac;
+}
+.candle-answer.no::after {
+  content: "";
+  display: block;
+  height: 3px;
+  background: #9fb0ac;
+}
+.candle-branch.last {
+  padding-top: 20px;
+}
+@keyframes candle-flow {
+  to {
+    background-position: 48px 0;
+  }
+}
+@keyframes candle-dash {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+.candle-run {
+  animation: candle-dash 1.8s linear infinite;
+}
+/* On a phone, Real pieces read from top to bottom. */
+@container (max-width: 640px) {
+  .candle-row,
+  .candle-row[style] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 34px;
+  }
+  .candle-row:not(.candle-inside .candle-row) > .candle-step + .candle-step::before {
+    left: calc(50% - 1px);
+    top: -30px;
+    width: 3px;
+    height: 24px;
+    background: #21e28f;
+    animation: none;
+  }
+  .candle-tile {
+    max-width: 190px;
+  }
+  .candle-row:not(.candle-inside .candle-row) > .candle-step + .candle-step::after {
+    left: calc(50% - 4px);
+    top: -10px;
+  }
+  .candle-answer.no {
+    position: static;
+    width: 3px;
+    color: #9fb0ac;
+  }
+  .candle-answer.no::after {
+    height: 28px;
+    width: 3px;
+    margin-inline: auto;
+  }
+  .candle-step.inside {
+    align-items: center;
+    text-align: center;
+  }
+  .candle-back {
+    display: flex;
+    justify-content: center;
+  }
+  .candle-back span {
+    position: static;
+    transform: none;
+    white-space: normal;
+  }
+  .candle-back svg,
+  .candle-up {
+    display: none;
+  }
+  .candle-below {
+    margin-top: 20px;
+  }
+  .candle-choice {
+    grid-auto-flow: row;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .candle-run,
+  .candle-row > .candle-step::before {
+    animation: none !important;
+  }
+}
