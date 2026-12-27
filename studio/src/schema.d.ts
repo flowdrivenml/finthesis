@@ -1841,6 +1841,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/import/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review */
+        post: operations["review_api_v1_projects__project_id__import_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install */
+        post: operations["install_api_v1_projects__project_id__import_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trust */
+        post: operations["trust_api_v1_projects__project_id__import_trust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete */
+        post: operations["delete_api_v1_projects__project_id__import_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover": {
         parameters: {
             query?: never;
@@ -6547,6 +6615,29 @@ export interface components {
              */
             replace: boolean;
         };
+        /** ImportChoices */
+        ImportChoices: {
+            /**
+             * Newest
+             * @default false
+             */
+            newest: boolean;
+            /**
+             * Build
+             * @default false
+             */
+            build: boolean;
+        };
+        /** ImportDeletion */
+        ImportDeletion: {
+            /** Confirm */
+            confirm: string;
+            /**
+             * Environment
+             * @default false
+             */
+            environment: boolean;
+        };
         /** ImportDownload */
         ImportDownload: {
             /** Path */
@@ -6579,6 +6670,21 @@ export interface components {
              */
             truncated: boolean;
         };
+        /** ImportInstall */
+        ImportInstall: {
+            /**
+             * Newest
+             * @default false
+             */
+            newest: boolean;
+            /**
+             * Build
+             * @default false
+             */
+            build: boolean;
+            /** Digest */
+            digest: string;
+        };
         /** ImportJob */
         ImportJob: {
             /** Id */
@@ -6606,6 +6712,8 @@ export interface components {
              */
             seconds: number;
         };
+        /** @enum {string} */
+        ImportKind: "github" | "zip" | "file" | "copy" | "folder";
         /** ImportOverview */
         ImportOverview: {
             record: components["schemas"]["ImportRecord"];
@@ -6626,7 +6734,7 @@ export interface components {
         };
         /** ImportRecord */
         ImportRecord: {
-            kind: components["schemas"]["forge__lab__projects__imported__Kind"];
+            kind: components["schemas"]["ImportKind"];
             /** Source */
             source: string;
             /**
@@ -6664,6 +6772,54 @@ export interface components {
              * @default []
              */
             notes: string[];
+            /**
+             * Environment
+             * @default
+             */
+            environment: string;
+            /**
+             * Trusted
+             * @default false
+             */
+            trusted: boolean;
+        };
+        /** ImportReview */
+        ImportReview: {
+            /** Digest */
+            digest: string;
+            /** Python */
+            python: string;
+            /** Packages */
+            packages: components["schemas"]["PackageNeed"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Warnings */
+            warnings: string[];
+            /**
+             * Problem
+             * @default
+             */
+            problem: string;
+            /** Build */
+            build: string[];
+            /**
+             * Newer Would Work
+             * @default false
+             */
+            newer_would_work: boolean;
+            /**
+             * Environment
+             * @default
+             */
+            environment: string;
+            /**
+             * Trusted
+             * @default false
+             */
+            trusted: boolean;
         };
         /**
          * ImportStarted
@@ -6822,7 +6978,7 @@ export interface components {
             source_id: string;
             /** Published At */
             published_at: string;
-            type: components["schemas"]["forge__lab__news__models__Kind"];
+            type: components["schemas"]["Kind"];
             /** Title */
             title: string;
             /** Url */
@@ -6899,6 +7055,8 @@ export interface components {
             /** Error */
             error: string;
         };
+        /** @enum {string} */
+        Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
         /** Known */
         Known: {
             /** Exchanges */
@@ -7729,6 +7887,32 @@ export interface components {
             version?: string | null;
             /** Location */
             location?: string | null;
+        };
+        /** PackageNeed */
+        PackageNeed: {
+            /** Name */
+            name: string;
+            /** Specifier */
+            specifier: string;
+            /** Source */
+            source: string;
+            /** Guess */
+            guess: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "install" | "managed" | "conflict" | "unavailable";
+            /**
+             * Version
+             * @default
+             */
+            version: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /** PackagePlanApply */
         PackagePlanApply: {
@@ -9714,10 +9898,6 @@ export interface components {
             /** Version */
             version?: string | null;
         };
-        /** @enum {string} */
-        forge__lab__news__models__Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
-        /** @enum {string} */
-        forge__lab__projects__imported__Kind: "github" | "zip" | "file" | "copy" | "folder";
         /** Wanted */
         forge__studio__adapters__Wanted: {
             source: components["schemas"]["Source"];
@@ -13574,6 +13754,142 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_api_v1_projects__project_id__import_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportChoices"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportReview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_api_v1_projects__project_id__import_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInstall"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trust_api_v1_projects__project_id__import_trust_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_v1_projects__project_id__import_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportDeletion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Validation Error */

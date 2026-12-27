@@ -108,6 +108,22 @@ def _lock(project: projects.Project, file: str | None, mode: int) -> Generator[i
 
 
 @contextmanager
+def exclusive(project: projects.Project, key: str) -> Generator[None]:
+    """Hold one editor lock by its file name, so nothing is open on it."""
+    with ExitStack() as stack:
+        folder = projects.checked_directory(stack, project)
+        descriptor = os.open(
+            f".editor-{key}.lock", os.O_RDONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=folder
+        )
+        stack.callback(os.close, descriptor)
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise FinThesisError("Stop the project's editors first.") from exc
+        yield
+
+
+@contextmanager
 def session_lease(project: projects.Project, notebook: str | None) -> Generator[int]:
     """Reserve one marimo file or the entire project file browser for JupyterLab."""
     with _lock(project, notebook, fcntl.LOCK_SH) as descriptor:

@@ -21,6 +21,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict
 
 from forge.lab import editors, environments, projects
+from forge.lab.projects import imported
 from forge.shared.database.connection import database_environment, selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import acquire_file_lock
@@ -130,6 +131,11 @@ class LabProcess(Process):
 
 def destination(project: projects.Project, notebook: str | None) -> str:
     path = "lab/workspaces/ft-" + project.id
+    if notebook is not None and imported.editable(project, notebook):
+        # A folder used where it is becomes the server's own root.
+        record = imported.record(project)
+        name = notebook.removeprefix("source/") if record and record.folder else notebook
+        return path + "/tree/" + quote(name)
     if notebook is not None:
         name = notebook.removeprefix("notebooks/")
         if notebook != "notebooks/" + name or name not in projects.notebooks(project):
@@ -199,9 +205,10 @@ class Server:
                 "--LabApp.extension_manager=readonly",
             ]
         )
+        record = imported.record(project)
         child = subprocess.Popen(
             argv,
-            cwd=project.directory,
+            cwd=record.folder if record and record.folder and record.trusted else project.directory,
             env=environment(
                 context, project, registry, runtime, selected.executable, selected.environment
             ),

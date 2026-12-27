@@ -141,6 +141,27 @@ test(
         .getByRole("heading", { name: "Momentum study", level: 3 })
         .waitFor();
 
+      // A review shows the packages before anything is installed.
+      await page.getByRole("button", { name: "Review packages" }).click();
+      await page.getByRole("heading", { name: "Before installing" }).waitFor();
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await shot("review-400");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await shot("review-light");
+      // Deleting needs the name, and leaves the original folder alone.
+      await page.getByText("Delete this imported project").click();
+      const remove = page.getByRole("button", { name: "Delete project" });
+      assert.equal(await remove.isDisabled(), true);
+      await page.getByLabel(/to confirm/).fill("momentum-study");
+      await remove.click();
+      await page.getByRole("heading", { name: "Projects" }).waitFor();
+      assert.equal(existsSync(join(demo, "notebooks", "signals.py")), true);
+      await page.setViewportSize({ width: 400, height: 900 });
+
       // Choosing a file sends it to Studio.
       await go("/projects");
       await page

@@ -1,12 +1,16 @@
 /** The files of an imported project, readable at once. Nothing here runs. */
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, post, type Project } from "../api";
+import { api, type Project } from "../api";
 import type { components } from "../schema";
 import { CodeBlock } from "../templates/highlight";
 import { Markdown } from "../templates/markdown";
 import { NotebookView } from "../templates/NotebookView";
-import { readable, type Job } from "./importing.ts";
+import { DeleteImported } from "./DeleteImported";
+import { readable } from "./importing.ts";
+import { job } from "./job.ts";
+import { MakeItRun } from "./MakeItRun";
+import { OpenNotebook } from "./OpenNotebook";
 import "../Templates.css";
 import "./Import.css";
 
@@ -32,18 +36,13 @@ export const fileSize = (bytes: number | null | undefined) =>
         ? (bytes / 1024).toFixed(0) + " KB"
         : (bytes / 1024 ** 2).toFixed(1) + " MB";
 
-/** Start a job and wait for it, so a button can show how it went. */
-async function job(path: string, body: unknown, step: (s: string) => void) {
-  let current = await post<Job>(path, body);
-  while (current.status === "running") {
-    step(current.step);
-    await new Promise((done) => setTimeout(done, 500));
-    current = await api<Job>("/imports/" + current.id);
-  }
-  if (current.status !== "complete") throw new Error(current.message);
-}
-
-export function Imported({ project }: { project: Project }) {
+export function Imported({
+  project,
+  deleted,
+}: {
+  project: Project;
+  deleted: () => void;
+}) {
   const client = useQueryClient();
   const base = "/projects/" + project.id + "/import";
   const overview = useQuery({
@@ -101,6 +100,11 @@ export function Imported({ project }: { project: Project }) {
           {warning}
         </p>
       ))}
+      <MakeItRun
+        project={project}
+        environment={record.environment ?? ""}
+        trusted={!!record.trusted}
+      />
       {record.kind === "github" && (
         <div className="row">
           <button
@@ -198,6 +202,9 @@ export function Imported({ project }: { project: Project }) {
               <h2 className="mono import-wrap">{path}</h2>
               {file.error && <p role="alert">{file.error.message}</p>}
               {file.isPending && <p role="status">Opening…</p>}
+              {record.trusted && file.data?.notebook && (
+                <OpenNotebook key={path} project={project} path={path} />
+              )}
               {file.data?.notebook ? (
                 <NotebookView preview={file.data.notebook} />
               ) : file.data?.text != null ? (
@@ -222,6 +229,12 @@ export function Imported({ project }: { project: Project }) {
           )}
         </article>
       </div>
+      <DeleteImported
+        project={project}
+        folder={record.folder ?? ""}
+        environment={record.environment ?? ""}
+        deleted={deleted}
+      />
     </div>
   );
 }

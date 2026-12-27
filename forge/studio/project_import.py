@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.historical.archives.storage.files import disk
 from forge.lab import projects
-from forge.lab.projects import fetch, imported
+from forge.lab.environments import management
+from forge.lab.projects import fetch, imported, runnable
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
@@ -46,6 +47,17 @@ class ImportDownload(BaseModel):
     path: str = Field(min_length=1, max_length=4096)
 
 
+class ImportInstall(runnable.ImportChoices):
+    model_config = ConfigDict(extra="forbid")
+    digest: str = Field(pattern="^[a-f0-9]{64}$")
+
+
+class ImportDeletion(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirm: str = Field(max_length=256)
+    environment: bool = False
+
+
 class Jobs:
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -63,6 +75,8 @@ class Jobs:
 
         def run() -> None:
             began = time.monotonic()
+            # uv is stopped too when the reader cancels.
+            management.cancellation.set(cancel)
 
             def progress(step: str) -> None:
                 job.step = step
@@ -159,5 +173,27 @@ def router(context: ApplicationContext) -> APIRouter:
             return item.id
 
         return jobs.start(work)
+
+    @api.post("/projects/{project_id}/import/review")
+    def review(project_id: UUID, body: runnable.ImportChoices) -> runnable.ImportReview:
+        return runnable.review(paths, project(project_id), body)
+
+    @api.post("/projects/{project_id}/import/install")
+    def install(project_id: UUID, body: ImportInstall) -> ImportJob:
+        item = project(project_id)
+
+        def work(progress: fetch.Progress, _: threading.Event) -> str:
+            runnable.install(paths, item, body, body.digest, progress)
+            return item.id
+
+        return jobs.start(work)
+
+    @api.post("/projects/{project_id}/import/trust")
+    def trust(project_id: UUID) -> None:
+        runnable.trust(project(project_id))
+
+    @api.post("/projects/{project_id}/import/delete")
+    def delete(project_id: UUID, body: ImportDeletion) -> str:
+        return runnable.delete(paths, project(project_id), body.confirm, body.environment)
 
     return api

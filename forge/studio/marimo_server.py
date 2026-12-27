@@ -17,6 +17,7 @@ from uuid import UUID
 import httpx
 
 from forge.lab import editors, projects
+from forge.lab.projects import imported
 from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
@@ -47,6 +48,10 @@ class MarimoProcess(Process):
 
 
 def choose(project: projects.Project, notebook: str | None) -> str:
+    if notebook is not None and (target := imported.editable(project, notebook)):
+        if target.suffix != ".py" or not editors.marimo_source(target.read_bytes()):
+            raise FinThesisError("That file is not a marimo notebook.")
+        return notebook
     names = [name for name in editors.notebooks(project) if name.endswith(".py")]
     if notebook is None and len(names) == 1:
         return "notebooks/" + names[0]
@@ -105,6 +110,7 @@ class MarimoServer(Server):
         env = configure(
             context, project, registry, folder, selected.executable, selected.environment
         )
+        source = imported.editable(project, self.notebook)
         secret = secrets.token_urlsafe(40)
         token_file = runtime / "password"
         token_file.write_text(secret)
@@ -129,12 +135,13 @@ class MarimoServer(Server):
                 "ai.enabled=false",
                 "--config",
                 "completion.copilot=false",
-                str(project.directory / self.notebook),
+                str(source or project.directory / self.notebook),
             ]
         )
         child = subprocess.Popen(
             argv,
-            cwd=folder,
+            # An imported notebook finds its own files by relative paths.
+            cwd=source.parent if source else folder,
             env=env,
             pass_fds=selected.descriptors,
             stdin=subprocess.DEVNULL,

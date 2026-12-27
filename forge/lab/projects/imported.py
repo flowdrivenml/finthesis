@@ -50,7 +50,7 @@ _PACKAGES = re.compile(
     r"|environment\.ya?ml|setup\.(py|cfg))"
 )
 
-type Kind = Literal["github", "zip", "file", "copy", "folder"]
+type ImportKind = Literal["github", "zip", "file", "copy", "folder"]
 
 
 class LargeFile(BaseModel):
@@ -61,7 +61,7 @@ class LargeFile(BaseModel):
 
 
 class ImportRecord(BaseModel):
-    kind: Kind
+    kind: ImportKind
     # A link, or the path or file name the project came from.
     source: str
     folder: str = ""  # set only when the folder is used where it is
@@ -71,6 +71,9 @@ class ImportRecord(BaseModel):
     imported_at: float = 0
     large: list[LargeFile] = []
     notes: list[str] = []
+    # The environment made for this import, and whether its code may run.
+    environment: str = ""
+    trusted: bool = False
 
 
 class ImportEntry(BaseModel):
@@ -124,6 +127,32 @@ def _save(directory: Path, item: ImportRecord) -> None:
     os.replace(temporary, directory / RECORD)
 
 
+def update_record(project: projects.Project, **changes: object) -> None:
+    item = record(project)
+    if not item:
+        raise FinThesisError("This project was not imported.")
+    _save(project.directory, item.model_copy(update=changes))
+
+
+def editable(project: projects.Project, notebook: str) -> Path | None:
+    """The file behind "source/<path>", once the reader trusts the project."""
+    if not notebook.startswith("source/"):
+        return None
+    item = record(project)
+    if not item or not item.trusted:
+        raise FinThesisError("Install the environment and say you trust this project first.")
+    root = files_root(project).resolve()
+    target = (root / notebook.removeprefix("source/")).resolve()
+    if (
+        not target.is_relative_to(root)
+        or ".git" in target.relative_to(root).parts
+        or target.suffix not in {".py", ".ipynb"}
+        or not target.is_file()
+    ):
+        raise FinThesisError("That notebook is not in the project.")
+    return target
+
+
 def files_root(project: projects.Project) -> Path:
     item = record(project)
     if not item:
@@ -134,7 +163,9 @@ def files_root(project: projects.Project) -> Path:
     return root
 
 
-def _origin(paths: ProjectPaths, request: ImportSource) -> tuple[Kind, str, fetch.Link | None]:
+def _origin(
+    paths: ProjectPaths, request: ImportSource
+) -> tuple[ImportKind, str, fetch.Link | None]:
     """What a request points at, and the value that says it was imported before."""
     given = [v for v in (request.link, request.path, request.upload) if v]
     if len(given) != 1:
@@ -165,7 +196,7 @@ def _origin(paths: ProjectPaths, request: ImportSource) -> tuple[Kind, str, fetc
     return _by_suffix(path), str(path), None
 
 
-def _by_suffix(path: Path) -> Kind:
+def _by_suffix(path: Path) -> ImportKind:
     if path.suffix.lower() == ".zip":
         return "zip"
     if path.suffix.lower() in {".ipynb", ".py"}:
@@ -294,7 +325,7 @@ def create(
     return project
 
 
-def _about(source: str, kind: Kind) -> str:
+def _about(source: str, kind: ImportKind) -> str:
     return ("Imported from " + source)[:500] if kind != "folder" else ("Folder " + source)[:500]
 
 
