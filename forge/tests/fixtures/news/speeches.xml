@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<rss version="2.0">
+    <channel>
+        <title>FRB: Speeches</title>
+        <link><![CDATA[https://www.federalreserve.gov/feeds/feeds.htm]]></link>
+        <description></description>
+        <language>en</language>
+        <item>
+            <title>Bowman, Opening Remarks</title>
+            <link><![CDATA[https://www.federalreserve.gov/newsevents/speech/bowman20261218a.htm]]></link>
+            <guid><![CDATA[https://www.federalreserve.gov/newsevents/speech/bowman20261218a.htm]]></guid>
+            <description></description>
+            <category>Speech</category>
+            <pubDate><![CDATA[Fri, 18 Dec 2026 16:00:00 GMT]]></pubDate>
+        </item>
+        <item>
+            <title>Bowman, Cross Currents in the U.S. Economy and Outlook for Monetary Policy</title>
+            <link><![CDATA[https://www.federalreserve.gov/newsevents/speech/bowman20261216a.htm]]></link>
+            <guid><![CDATA[https://www.federalreserve.gov/newsevents/speech/bowman20261216a.htm]]></guid>
+            <description></description>
+            <category>Speech</category>
+            <pubDate><![CDATA[Wed, 16 Dec 2026 14:00:00 GMT]]></pubDate>
+        </item>
+        <item>
+            <title>Bowman, Introductory Remarks</title>
+            <link><![CDATA[https://www.federalreserve.gov/newsevents/speech/bowman20261215a.htm]]></link>
+            <guid><![CDATA[https://www.federalreserve.gov/newsevents/speech/bowman20261215a.htm]]></guid>
+            <description></description>
+            <category>Speech</category>
+            <pubDate><![CDATA[Tue, 15 Dec 2026 12:00:00 GMT]]></pubDate>
+        </item>
+    </channel>
+</rss>

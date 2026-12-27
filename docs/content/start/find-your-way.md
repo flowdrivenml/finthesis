@@ -6,7 +6,7 @@ Studio has a sidebar on the left, a search box at the top and one page for each 
 
 | Section | Tools |
 | --- | --- |
-| Research | Home, Notebooks, Templates, Projects, Environments, Discover, Papers |
+| Research | Home, Notebooks, Templates, Projects, Environments, Discover, Papers, News |
 | Data | Add data, Datasets, Markets, Workflows |
 | System | Configuration |
 

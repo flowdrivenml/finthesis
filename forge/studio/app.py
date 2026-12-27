@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException as StatusError
 
 from forge.application.controller import Controller
 from forge.lab.discovery import Discovery
+from forge.lab.news.service import News
 from forge.lab.papers.service import Papers
 from forge.shared.database.connection import database_environment, pinned_registry
 from forge.shared.database.status import inspect_database
@@ -40,6 +41,9 @@ from forge.studio import (
     template_preferences,
     templates,
     tracking,
+)
+from forge.studio import (
+    news as news_routes,
 )
 from forge.studio import (
     papers as paper_routes,
@@ -99,13 +103,18 @@ def create_app(
         hidden_repositories=catalogue.hidden_names,
     )
 
+    news = News(context.paths.data_root / "news")
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         await asyncio.to_thread(tracking.ensure_storage_dirs, context)
+        # Does nothing unless the reader has turned collection on.
+        await asyncio.to_thread(news.start)
         try:
             yield
         finally:
             catalogue.synchronizer.stop()
+            await asyncio.to_thread(news.shutdown)
             await asyncio.to_thread(papers.shutdown)
             await asyncio.to_thread(apps.shutdown)
             try:
@@ -260,6 +269,7 @@ def create_app(
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
+    app.include_router(news_routes.router(news), prefix=API)
     app.include_router(paper_routes.router(papers, context), prefix=API)
     app.include_router(environments.router(context), prefix=API)
     app.include_router(templates.router(context), prefix=API)

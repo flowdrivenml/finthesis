@@ -22,6 +22,14 @@ MAX_WAIT = 30.0
 type Fetch = Callable[[str, dict[str, str] | None], bytes]
 
 
+class ComeBackLater(FinThesisError):
+    """The source asked for a pause longer than one request should wait."""
+
+    def __init__(self, seconds: float) -> None:
+        super().__init__("The source asked Studio to come back later.")
+        self.seconds = seconds
+
+
 @contextmanager
 def paced(
     folder: Path,
@@ -57,8 +65,10 @@ def get(
     params: dict[str, str] | None = None,
     sleep: Callable[[float], None] = time.sleep,
     seen: dict[str, str] | None = None,
+    send: dict[str, str] | None = None,
 ) -> bytes:
     """The body of an HTTPS address on one of `hosts`; every redirect is rechecked."""
+    # `send` carries conditional headers; an unchanged answer is then empty.
     attempt = redirects = 0
     while True:
         parts = urlsplit(url)
@@ -66,13 +76,19 @@ def get(
             raise FinThesisError("The source redirected somewhere Studio does not contact.")
         try:
             with client.stream(
-                "GET", url, params=params, headers={"User-Agent": AGENT}, follow_redirects=False
+                "GET",
+                url,
+                params=params,
+                headers={**(send or {}), "User-Agent": AGENT},
+                follow_redirects=False,
             ) as response:
                 status = response.status_code
                 if status in (301, 302, 307, 308) and redirects < 3:
                     redirects += 1
                     url, params = urljoin(url, response.headers.get("location", "")), None
                     continue
+                if status == 304 and send:
+                    return b""
                 if status == 200:
                     body = bytearray()
                     for chunk in response.iter_bytes():
@@ -90,5 +106,5 @@ def get(
         attempt += 1
         delay = float(wait) if wait.isdigit() else 5.0 * attempt
         if delay > MAX_WAIT:
-            raise FinThesisError("The source asked Studio to come back later.")
+            raise ComeBackLater(delay)
         sleep(max(delay, 3.0))
