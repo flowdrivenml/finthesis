@@ -27,6 +27,7 @@ function Harness() {
       registry: "Testing",
       version: "test",
       browser: true,
+      instance: "test",
     },
   };
   return <Datasets {...workspace} />;

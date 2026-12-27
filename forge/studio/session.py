@@ -74,12 +74,18 @@ def open_or_print(url: str, *, browser: bool) -> None:
 
 
 class Session:
-    def __init__(self, port: int):
+    def __init__(self, port: int, secret: str | None = None):
+        self.port = port
         self.address = f"127.0.0.1:{port}"
         self.origin = f"http://{self.address}"
         self.cookie = f"finthesis-{port}"
-        self._session = secrets.token_urlsafe(32)
+        # A restarted Studio takes this over, so the open tab stays signed in.
+        self._session = secret or secrets.token_urlsafe(32)
         self._tickets: dict[bytes, float] = {}
+
+    def secret(self) -> str:
+        """Only for handing to this Studio's own replacement process."""
+        return self._session
 
     def issue(self) -> str:
         """Keep the ticket out of the request URL and referrers."""

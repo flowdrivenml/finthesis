@@ -33,6 +33,7 @@ function Harness() {
       registry: "Testing",
       version: "test",
       browser: true,
+      instance: "test",
     },
   };
   const route = location.pathname.split("/")[1];

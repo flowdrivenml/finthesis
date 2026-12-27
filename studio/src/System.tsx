@@ -787,7 +787,7 @@ function Diagnostics({ context }: Workspace) {
       </div>
       {query.isPending && <p role="status">Checking dependencies…</p>}
       {query.error && <p role="alert">{query.error.message}</p>}
-      <DatabaseAdmin />
+      <DatabaseAdmin instance={context.instance} />
       <ResearchDiagnostics />
       {query.data && <EnvironmentReport checks={query.data} />}
       <EngineAdmin />

@@ -50,6 +50,10 @@ class MigrationError(FinThesisError):
     """Raised when migration input or database state is unsuitable."""
 
 
+class NewerRegistryError(MigrationError):
+    """Raised when the database holds migrations this installation does not have."""
+
+
 @dataclass(frozen=True, slots=True)
 class Migration:
     version: int
@@ -127,7 +131,7 @@ def validate_history(
 ) -> None:
     """Require applied history to match an unchanged prefix of local files."""
     if len(applied) > len(migrations):
-        raise MigrationError("Database history contains unavailable migrations.")
+        raise NewerRegistryError("Database history contains unavailable migrations.")
 
     for expected, recorded in zip(
         migrations[: len(applied)],

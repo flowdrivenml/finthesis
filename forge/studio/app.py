@@ -20,7 +20,7 @@ from forge.lab.discovery import Discovery
 from forge.lab.news.service import News
 from forge.lab.papers.service import Papers
 from forge.shared.database.connection import database_environment, pinned_registry
-from forge.shared.database.status import inspect_database
+from forge.shared.database.status import DatabaseInspectionError, inspect_database
 from forge.shared.errors import FinThesisError
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
@@ -41,6 +41,7 @@ from forge.studio import (
     operations,
     profile_routes,
     project_import,
+    recovery,
     research,
     system,
     template_preferences,
@@ -65,6 +66,8 @@ class Context(BaseModel):
     registry: str | None
     version: str
     browser: bool
+    # New in every process, so a tab can tell a restarted Studio from the old one.
+    instance: str
 
 
 def problem(status: int, detail: str, field: str | None = None) -> JSONResponse:
@@ -74,7 +77,11 @@ def problem(status: int, detail: str, field: str | None = None) -> JSONResponse:
 
 
 def registry(context: ApplicationContext) -> str | None:
-    state = inspect_database(project_root=context.paths.root, testing=context.testing)
+    try:
+        state = inspect_database(project_root=context.paths.root, testing=context.testing)
+    except DatabaseInspectionError:
+        # Studio must still start, to say what is wrong and offer what fixes it.
+        return None
     return (
         state.database_id
         if state.initialized and not state.pending and not state.missing_schemas
@@ -89,12 +96,14 @@ def create_app(
     browser: bool,
     assets: Path = ASSETS,
     switch: Callable[[], Awaitable[str]] | None = None,
+    restarter: recovery.Restarter | None = None,
 ) -> FastAPI:
     info = Context(
         environment="testing" if context.testing else "production",
         registry=registry(context),
         version=version("finthesis"),
         browser=browser,
+        instance=secrets.token_hex(8),
     )
 
     tracker = tracking.TrackingSupervisor(context)
@@ -116,9 +125,13 @@ def create_app(
         await asyncio.to_thread(tracking.ensure_storage_dirs, context)
         # Does nothing unless the reader has turned collection on.
         await asyncio.to_thread(news.start)
+        if restarter:
+            restarter.work.append(work)
         try:
             yield
         finally:
+            if restarter:
+                restarter.work.remove(work)
             catalogue.synchronizer.stop()
             await asyncio.to_thread(catalogue.login.close)
             await asyncio.to_thread(news.shutdown)
@@ -221,6 +234,7 @@ def create_app(
                             API + "/admin/migrate/preview",
                             API + "/admin/migrate/confirm",
                         )
+                        and not path.startswith(API + "/recovery")
                         and not (
                             # The instrument list is files of its own and needs no registry.
                             path.startswith(API + "/instruments")
@@ -283,14 +297,31 @@ def create_app(
         return await switch()
 
     controller = Controller(context)
+    refreshes = instruments.Refreshes(context)
+    importing = project_import.Jobs()
+    adding: dict[str, add_data.Job] = {}
+
+    def jobs() -> list[str]:
+        running = (
+            (controller.active(), "An operation in Runs"),
+            (downloads.job.state == "running", "A data download"),
+            (refreshes.job.running, "An instrument refresh"),
+            (importing.running(), "A project import"),
+            (any(j.status == "running" for j in adding.values()), "A file being added"),
+            ((job := apps.jobs.current()) is not None and job.state == "running", "An app install"),
+        )
+        return [label for busy, label in running if busy]
+
+    work = recovery.Work(context, jobs)
+    app.include_router(recovery.router(info, context, restarter), prefix=API)
     app.include_router(operations.router(context, controller), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)
-    app.include_router(instruments.router(context, instruments.Refreshes(context)), prefix=API)
+    app.include_router(instruments.router(context, refreshes), prefix=API)
     app.include_router(my_data.router(context), prefix=API)
     app.include_router(adapters.router(downloads), prefix=API)
     app.include_router(research.router(context), prefix=API)
-    app.include_router(project_import.router(context), prefix=API)
+    app.include_router(project_import.router(context, importing), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
     app.include_router(news_routes.router(news, context), prefix=API)
     app.include_router(paper_routes.router(papers, context), prefix=API)
@@ -304,7 +335,7 @@ def create_app(
     app.include_router(system.router(context), prefix=API)
     app.include_router(history.router(context), prefix=API)
     app.include_router(imports.router(context), prefix=API)
-    app.include_router(add_data.router(context), prefix=API)
+    app.include_router(add_data.router(context, adding), prefix=API)
     app.include_router(profile_routes.router(context), prefix=API)
     app.include_router(tracking.router(context, tracker), prefix=API)
     app.mount("/assets", StaticFiles(directory=assets / "assets", check_dir=False), name="assets")

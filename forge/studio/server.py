@@ -14,6 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import FrameType
+from typing import Any
 from urllib.parse import urlsplit
 
 import uvicorn
@@ -21,7 +22,7 @@ import uvicorn
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import OwnershipConflictError, acquire_file_lock
 from forge.startup.context import ApplicationContext
-from forge.studio import lifecycle
+from forge.studio import lifecycle, recovery
 from forge.studio.app import ASSETS, create_app, registry
 from forge.studio.session import Session, open_or_print, private_directory, wait_for_start
 
@@ -195,9 +196,23 @@ async def serve(
     browser: bool,
     ready: asyncio.Future[str] | None = None,
     stoppable: bool = False,
+    secret: str | None = None,
+    restarter: recovery.Restarter | None = None,
+    hosted: dict[bool, Session] | None = None,
 ) -> None:
+    """Serve one environment. The first call owns the process and may restart it.
+
+    ``hosted`` collects the sessions of every environment this process serves,
+    so that a restart can keep their tabs signed in.
+    """
     if not (ASSETS / "index.html").is_file():
         raise FinThesisError("Missing Studio bundle. Run ./install.sh without --minimal.")
+    resume = recovery.take_resume(context) if ready is None else {}
+    if resume:
+        secret = resume["secret"]
+    hosted = {} if hosted is None else hosted
+    handover: dict[str, Any] = {}
+    interrupted = False
     folder = private_directory(context)
     owner = identity(context)
     try:
@@ -211,11 +226,15 @@ async def serve(
             await asyncio.to_thread(open_or_print, url, browser=browser)
         return
     with lock, socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        # Lets a restart take its port back while old connections are still closing.
+        # Linux wants this on the old socket too, and never allows two listeners.
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind(("127.0.0.1", port or 0))
         except OSError as exc:
             raise FinThesisError("Port unavailable. Choose another --port or omit it.") from exc
-        session = Session(listener.getsockname()[1])
+        session = Session(listener.getsockname()[1], secret)
+        hosted[context.testing] = session
         secondary: asyncio.Task[None] | None = None
         switching = asyncio.Lock()
         signalled = False
@@ -244,7 +263,7 @@ async def serve(
             with suppress(OSError):
                 lifecycle.mark_stopping(folder, os.getpid())
 
-        async def switch() -> str:
+        async def switch(port: int | None = None, secret: str | None = None) -> str:
             nonlocal secondary
             other = replace(context, testing=not context.testing)
             async with switching:
@@ -252,7 +271,16 @@ async def serve(
                     return await reconnect(private_directory(other), identity(other), None, other)
                 started = asyncio.get_running_loop().create_future()
                 secondary = asyncio.create_task(
-                    serve(other, port=None, browser=False, ready=started, stoppable=signalled),
+                    serve(
+                        other,
+                        port=port,
+                        browser=False,
+                        ready=started,
+                        stoppable=signalled,
+                        secret=secret,
+                        restarter=restarter,
+                        hosted=hosted,
+                    ),
                     context=Context(),
                 )
                 await asyncio.wait([started, secondary], return_when=asyncio.FIRST_COMPLETED)
@@ -260,7 +288,23 @@ async def serve(
                     await secondary
                 return started.result()
 
-        app = create_app(context, session, browser=browser, switch=switch)
+        if restarter is None:
+
+            def restart() -> None:
+                other = hosted.get(not context.testing)
+                handover.update(
+                    root=str(context.paths.root),
+                    testing=context.testing,
+                    port=session_port,
+                    secret=session.secret(),
+                    other=other and {"port": other.port, "secret": other.secret()},
+                )
+                server.should_exit = True
+
+            restarter = recovery.Restarter(restart)
+
+        session_port = session.port
+        app = create_app(context, session, browser=browser, switch=switch, restarter=restarter)
         config = uvicorn.Config(
             app,
             access_log=False,
@@ -270,7 +314,14 @@ async def serve(
             server_header=False,
             timeout_graceful_shutdown=30,
         )
-        server = Secondary(config) if ready is not None else Primary(config, stopping)
+
+        def signal_stop() -> None:
+            nonlocal interrupted
+            # Someone asked this process to stop, so it must not come back.
+            interrupted = True
+            stopping()
+
+        server = Secondary(config) if ready is not None else Primary(config, signal_stop)
         task = asyncio.create_task(server.serve(sockets=[listener]))
         try:
             await wait_for_start(server, task)
@@ -284,6 +335,11 @@ async def serve(
                         "Registry        SQLite\n"
                         f"Address         {session.origin}\n"
                     )
+                    if other := resume.get("other"):
+                        try:
+                            await switch(other["port"], other["secret"])
+                        except FinThesisError as exc:
+                            print(f"The other environment did not come back: {exc}", flush=True)
                     await asyncio.to_thread(open_or_print, session.issue(), browser=browser)
                     print(
                         "Save notebooks first. Press Ctrl+C to stop Studio and owned sessions.\n"
@@ -300,5 +356,10 @@ async def serve(
                     await secondary
             if not task.done():
                 await task
+            hosted.pop(context.testing, None)
             with suppress(OSError):
                 lifecycle.remove_record(folder, os.getpid())
+    if handover and not interrupted:
+        # The lock and the port are free now.
+        print("Restarting Studio…", flush=True)
+        recovery.relaunch(recovery.relaunch_command(context, handover["port"]), handover)

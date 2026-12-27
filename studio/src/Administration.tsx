@@ -4,10 +4,11 @@ import { ShieldCheck, Database, Hammer } from "lucide-react";
 import { api, post } from "./api";
 import type { components } from "./schema";
 import { RetainedEvidence } from "./RunEvidence";
+import RestartStudio from "./RestartStudio";
 import "./System.css";
 
 type Review = components["schemas"]["AdminReview"];
-type Result = components["schemas"]["AdminResult"];
+export type Result = components["schemas"]["AdminResult"];
 type DatabaseInfo = components["schemas"]["DatabaseInfo"];
 type Values = Record<string, string>;
 
@@ -53,7 +54,8 @@ function Records({
   );
 }
 
-function Reviewed({
+export function Reviewed({
+  done,
   name,
   label,
   body,
@@ -65,6 +67,7 @@ function Reviewed({
   body?: (values: Values) => object;
   children?: ReactNode;
   onRun?: (run: string) => void;
+  done?: (result: Result) => void;
 }) {
   const [typed, set] = useState("");
   const client = useQueryClient();
@@ -78,6 +81,7 @@ function Reviewed({
         name === "migrate" ? "/admin/migrate/confirm" : "/admin/confirm",
         { id, target: typed },
       ),
+    onSuccess: (result) => done?.(result),
     onSettled: () => {
       review.reset();
       set("");
@@ -167,7 +171,7 @@ function Reviewed({
   );
 }
 
-export function DatabaseAdmin() {
+export function DatabaseAdmin({ instance }: { instance: string }) {
   const query = useQuery({
     queryKey: ["database"],
     queryFn: ({ signal }) => api<DatabaseInfo>("/admin/database", signal),
@@ -189,9 +193,10 @@ export function DatabaseAdmin() {
           {!!state.missing.length && (
             <p>Missing schemas · {state.missing.join(", ")}</p>
           )}
-          {!!state.pending.length && state.testing && (
-            <Reviewed name="migrate" label="Review migration" />
-          )}
+          {!!state.pending.length &&
+            (state.testing || !!state.applied.length) && (
+              <Reviewed name="migrate" label="Review migration" />
+            )}
           {state.testing && !state.pending.length && (
             <details>
               <summary>Restore a Testing backup</summary>
@@ -211,6 +216,7 @@ export function DatabaseAdmin() {
           )}
         </>
       )}
+      <RestartStudio instance={instance} />
     </section>
   );
 }

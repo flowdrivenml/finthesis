@@ -31,6 +31,7 @@ function Harness() {
       registry: "87e995c1-ce90-4c9b-9c31-0687316373a0",
       version: "test",
       browser: true,
+      instance: "test",
     },
   };
   return <System {...workspace} />;

@@ -4,6 +4,7 @@ import {
   lazy,
   useState,
   useEffect,
+  useRef,
   type ComponentType,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,7 +19,15 @@ import { notebookTitle, projectTitle } from "./names";
 import { FolderOpen, Moon, PanelLeft, Search, Sun } from "lucide-react";
 import logoDark from "../../docs/content/assets/branding/finthesis-on-dark.svg";
 import logoLight from "../../docs/content/assets/branding/finthesis-on-light.svg";
-import { api, type Context, type Project, type Workspace } from "./api";
+import {
+  api,
+  CONFLICT,
+  type Context,
+  type Project,
+  type Workspace,
+} from "./api";
+import type { Result } from "./Administration";
+import type { Health } from "./Recovery";
 import Sidebar from "./Sidebar";
 import { resolvePage, tool } from "./tools";
 import ReplacedNote from "./ReplacedNote";
@@ -37,6 +46,9 @@ const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
 );
+const Recovery = lazy(() => import("./Recovery"));
+// The instrument list is files of its own and works without the registry.
+const WITHOUT_REGISTRY = ["instruments"];
 // Every cover drawing on one page, to look them over. Not in any menu.
 const CoverGallery = lazy(() => import("./covers/Gallery"));
 const client = new QueryClient({
@@ -55,6 +67,29 @@ function Studio({ context }: { context: Context }) {
     queryKey: ["projects", scope],
     queryFn: ({ signal }) => api<Project[]>("/projects", signal),
   });
+  const health = useQuery({
+    queryKey: ["recovery"],
+    queryFn: ({ signal }) => api<Health>("/recovery", signal),
+  });
+  const recheck = health.refetch;
+  useEffect(() => {
+    const ask = () => void recheck({ cancelRefetch: false });
+    addEventListener(CONFLICT, ask);
+    return () => removeEventListener(CONFLICT, ask);
+  }, [recheck]);
+  // Kept after an update, so the backup stays on screen until the restart.
+  const [updated, setUpdated] = useState<Result | null>(null);
+  // Only a named problem blocks a page.
+  const unusable = !!health.data?.state && health.data.state !== "ok";
+  // Once it works again, drop the failures collected while it did not.
+  const wasUnusable = useRef(false);
+  useEffect(() => {
+    if (wasUnusable.current && !unusable)
+      void client.resetQueries({
+        predicate: (query) => query.state.status === "error",
+      });
+    wasUnusable.current = unusable;
+  }, [unusable]);
   const [palette, setPalette] = useState(false);
   const [light, setLight] = useState(() => localStorage.theme === "light");
   const [compact, collapse] = useState(() => localStorage.compact === "true");
@@ -73,6 +108,12 @@ function Studio({ context }: { context: Context }) {
         : resolved
           ? views["./" + resolved.view + ".tsx"]
           : undefined;
+  const blocked =
+    !WITHOUT_REGISTRY.includes(page) &&
+    rawPage !== "covers-check" &&
+    (unusable || !!updated);
+  const checking =
+    !context.registry && health.isPending && !WITHOUT_REGISTRY.includes(page);
   useEffect(() => {
     if (rawPage === "catalogue") {
       history.replaceState(null, "", "/markets" + location.search);
@@ -272,10 +313,23 @@ function Studio({ context }: { context: Context }) {
         scope={scope}
       />
       <main>
-        {projects.error && <p role="alert">{projects.error.message}</p>}
+        {projects.error && !unusable && !checking && (
+          <p role="alert">{projects.error.message}</p>
+        )}
         {tool(resolved?.page ?? "")?.replaced && <ReplacedNote />}
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
-          {View ? (
+          {checking ? (
+            <p role="status">Checking your database…</p>
+          ) : blocked && health.data ? (
+            <Recovery
+              health={health.data}
+              instance={context.instance}
+              updated={updated}
+              checking={health.isFetching}
+              check={() => void health.refetch()}
+              done={setUpdated}
+            />
+          ) : View ? (
             <View
               key={
                 [

@@ -128,6 +128,10 @@ class Jobs:
         threading.Thread(target=run, daemon=True).start()
         return job
 
+    def running(self) -> bool:
+        with self.lock:
+            return any(job.status == "running" for job, _ in self.items.values())
+
     def get(self, identity: str) -> tuple[ImportJob, threading.Event]:
         with self.lock:
             if item := self.items.get(identity):
@@ -171,10 +175,10 @@ def _candidates(paths: ProjectPaths) -> list[own_data.Candidate]:
     return found
 
 
-def router(context: ApplicationContext) -> APIRouter:
+def router(context: ApplicationContext, jobs: Jobs | None = None) -> APIRouter:
     api = APIRouter()
     paths = context.paths
-    jobs = Jobs()
+    jobs = jobs or Jobs()
 
     def project(identity: UUID) -> projects.Project:
         return projects.resolve(paths, str(identity))

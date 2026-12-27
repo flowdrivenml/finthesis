@@ -38,6 +38,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["state_api_v1_recovery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recovery/running": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Running */
+        get: operations["running_api_v1_recovery_running_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recovery/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restart */
+        post: operations["restart_api_v1_recovery_restart_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -5908,6 +5959,8 @@ export interface components {
             version: string;
             /** Browser */
             browser: boolean;
+            /** Instance */
+            instance: string;
         };
         /** @enum {string} */
         Contract: "spot" | "perpetual" | "future";
@@ -5975,6 +6028,29 @@ export interface components {
             path: string;
             /** Found */
             found: boolean;
+        };
+        /** DatabaseHealth */
+        DatabaseHealth: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "restart" | "update" | "missing" | "busy" | "damaged" | "newer" | "different";
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Command
+             * @default
+             */
+            command: string;
         };
         /** DatabaseInfo */
         DatabaseInfo: {
@@ -9670,6 +9746,17 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** RunningWork */
+        RunningWork: {
+            /** Notebooks */
+            notebooks: string[];
+            /** Jobs */
+            jobs: string[];
+            /** Available */
+            available: boolean;
+            /** Command */
+            command: string;
+        };
         /** Safety */
         Safety: {
             /** Packages */
@@ -10214,6 +10301,14 @@ export interface components {
             document: {
                 [key: string]: unknown;
             };
+        };
+        /** StudioRestart */
+        StudioRestart: {
+            /**
+             * Saved
+             * @default false
+             */
+            saved: boolean;
         };
         /** @enum {string} */
         Style: "prints" | "landscape" | "tiles" | "rings" | "charts";
@@ -10761,6 +10856,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    state_api_v1_recovery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseHealth"];
+                };
+            };
+        };
+    };
+    running_api_v1_recovery_running_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningWork"];
+                };
+            };
+        };
+    };
+    restart_api_v1_recovery_restart_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudioRestart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

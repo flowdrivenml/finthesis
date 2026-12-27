@@ -238,6 +238,10 @@ ft studio restart --testing --no-browser
 
 `ft studio status` reports the state (running, stopped, suspended or unresponsive), environment, PID, address, uptime, managed notebook servers and migration-blocking locks. `ft studio stop` gracefully terminates the selected instance; `--notebooks` also stops managed notebook servers for that environment, and `--all` covers both environments. Only verified FinThesis processes are signalled — unrelated JupyterLab or Marimo servers are left alone. Add `--force` only for verified processes that ignore graceful shutdown. `ft studio restart` stops the instance, waits for its locks and port to be released, and relaunches it. Add `--json` before the subcommand (for example `ft --json studio status`) for machine-readable reports.
 
+Studio can also restart itself, from **Restart Studio** on the Diagnostics page. It lists open notebooks and running jobs first, waits for jobs to finish, never force-stops anything, and brings the same tab back signed in.
+
+When the database cannot be used, Studio shows one panel that says why. A database waiting for migrations can be updated there: **Review update** shows what will change, then backs up the database to `data/backups/before-update-*/`, checks the copy and applies the migrations as one transaction. Studio never creates, replaces or repairs a database by itself. To go back to a backup, stop Studio and copy the backed-up file over the one in `data/database/`, after moving aside any `-wal` and `-shm` files beside it.
+
 In **Diagnostics**, check the environment before opening the other registry in a new tab. Your current operations stay with their original registry. An additional server started from Studio shares the lifetime of the launching process.
 
 > [!IMPORTANT]

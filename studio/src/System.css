@@ -145,3 +145,23 @@
 .monitor-settings > .row {
   column-gap: 24px;
 }
+
+.recovery {
+  max-width: 56rem;
+}
+.recovery-command {
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.recovery td {
+  white-space: normal;
+  vertical-align: top;
+}
+.recovery label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

@@ -397,6 +397,18 @@ class Server:
                     "Editor sign-in failed. Check ft studio doctor and retry."
                 ) from None
 
+    def close(self, seconds: float = 15) -> bool:
+        """Stop only if the server leaves on request. It is never killed here."""
+        with self.lock:
+            if self.process and self.process.child.poll() is None:
+                self.process.child.terminate()
+                try:
+                    self.process.child.wait(timeout=seconds)
+                except subprocess.TimeoutExpired:
+                    return False
+        self.stop()
+        return True
+
     def stop(self) -> Status:
         with self.lock:
             identity = self.status.project_id

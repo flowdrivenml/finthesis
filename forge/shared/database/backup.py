@@ -15,7 +15,12 @@ from uuid import uuid4
 
 from forge.historical.engine.process import ProcessControl
 from forge.shared.database.connection import expected_database
-from forge.shared.database.migrations import MIGRATED_SCHEMAS, require_current
+from forge.shared.database.migrations import (
+    MIGRATED_SCHEMAS,
+    history,
+    identity_of,
+    require_current,
+)
 from forge.shared.database.sqlite import open_database
 from forge.shared.database.testing import testing_connection
 from forge.shared.errors import FinThesisError
@@ -234,3 +239,54 @@ def restore(
         "raw_and_dataset_bytes_restored": False,
         "configuration_activation": "Review/copy the verified snapshot explicitly; active workspace configuration was not overwritten.",
     }
+
+
+def backup_before_update(source: Path, folder: Path, *, testing: bool) -> Path:
+    """Copy a database that is waiting for migrations, and check the copy.
+
+    ``backup`` above needs a current schema, so it cannot do this. Nothing in
+    ``source`` is written. The copy keeps the identity and the old schema.
+    """
+
+    def facts(db: sqlite3.Connection) -> tuple[object, ...]:
+        names = [
+            str(row[0])
+            for row in db.execute(
+                "SELECT name FROM sqlite_schema WHERE type='table' "
+                "AND name NOT LIKE 'sqlite~_%' ESCAPE '~' ORDER BY name"
+            )
+        ]
+        counts = tuple(
+            (name, db.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]) for name in names
+        )
+        return str(identity_of(db, testing)), history(db), counts
+
+    deadline = time.monotonic() + 600
+
+    def progress(status: int, remaining: int, total: int) -> None:
+        if time.monotonic() > deadline:
+            raise FinThesisError("The backup took too long.")
+
+    folder.mkdir(parents=True, mode=0o700)
+    target = folder / source.name
+    try:
+        with (
+            closing(open_database(source, mode="ro")) as src,
+            closing(open_database(target, mode="rwc")) as dest,
+        ):
+            target.chmod(0o600)
+            src.backup(dest, pages=1024, progress=progress)
+            dest.execute("PRAGMA journal_mode=DELETE")
+        with (
+            closing(open_database(source, mode="ro")) as src,
+            closing(open_database(target, mode="ro")) as copy,
+        ):
+            if (
+                copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
+                or copy.execute("PRAGMA foreign_key_check").fetchone()
+                or facts(copy) != facts(src)
+            ):
+                raise FinThesisError("The backup does not match the database.")
+    except (sqlite3.Error, OSError) as error:
+        raise FinThesisError("The database could not be copied and checked.") from error
+    return target

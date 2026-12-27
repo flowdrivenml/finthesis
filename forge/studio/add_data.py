@@ -165,9 +165,9 @@ async def _dataset_keys(context: ApplicationContext, request: AddRequest) -> lis
     return keys
 
 
-def router(context: ApplicationContext) -> APIRouter:
+def router(context: ApplicationContext, jobs: dict[str, Job] | None = None) -> APIRouter:
     api = APIRouter()
-    jobs: dict[str, Job] = {}
+    jobs = {} if jobs is None else jobs
     tasks: set[asyncio.Task[None]] = set()
 
     @api.get("/add/folders")
