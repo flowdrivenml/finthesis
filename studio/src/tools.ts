@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   Boxes,
+  ChartCandlestick,
   Compass,
   Database,
   FlaskConical,
@@ -24,6 +25,7 @@ import {
   Gauge,
   LayoutGrid,
   PenLine,
+  ScrollText,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -47,7 +49,7 @@ export type Tool = {
   group: Group;
   /** A service page also starts its own local server on request. */
   /** An app is reached through the Apps page. */
-  kind: "page" | "service" | "app";
+  kind: "page" | "service" | "app" | "container";
   path: string;
   /** Older URLs that still open this tool. */
   aliases?: string[];
@@ -69,6 +71,7 @@ const goalIcons: Record<string, LucideIcon> = {
   fpga: Cpu,
   terminal: SquareTerminal,
   writing: PenLine,
+  trading: ChartCandlestick,
 };
 
 export const goalIcon = (goal: string | null | undefined): LucideIcon =>
@@ -78,11 +81,12 @@ const apps: Tool[] = catalogue.tools
   .filter((item) => !pages.has(item.id))
   .map((item) => ({
     id: item.id,
-    name: item.name,
+    name: ("pin_name" in item && item.pin_name) || item.name,
+    title: item.name,
     description: item.sentence,
     icon: goalIcon(item.goal),
     group: "apps",
-    kind: "app",
+    kind: item.kind === "container" ? "container" : "app",
     path: "/apps?app=" + item.id,
     view: "Apps",
     defaultPinned: false,
@@ -154,6 +158,17 @@ export const tools: Tool[] = [
     kind: "page",
     path: "/discover",
     view: "Discover",
+    defaultPinned: true,
+  },
+  {
+    id: "papers",
+    name: "Papers",
+    description: "New trading and finance research",
+    icon: ScrollText,
+    group: "research",
+    kind: "page",
+    path: "/papers",
+    view: "Papers",
     defaultPinned: true,
   },
   {

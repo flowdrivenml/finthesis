@@ -1,0 +1,101 @@
+# Real papers whose verdicts were reviewed and confirmed on 2026-12-27. arXiv
+# metadata is public domain; NEP issues may be redistributed. NBER abstracts
+# are left out: its terms were not read.
+
+[[paper]]
+finance = true
+title = "Market-Conditioned JEPA: Learning from Unpredictable Market Shocks"
+sources = ["arxiv"]
+subjects = ["cs.LG", "cs.AI", "cs.CE"]
+abstract = "Much of the variation in financial time series is driven by market-wide shocks that cannot be predicted from an asset's own history. Per-asset self-supervised learning treats this variation as irreducible noise. Under a latent factor model, we show that conditioning prediction on the realized market factor makes the asset's market exposure necessary for optimal prediction, while reducing the noise against which the asset-specific component is learned. Building on this insight, we introduce Market-Conditioned JEPA (MC-JEPA), a joint-embedding predictive architecture for financial time series. During training, we construct a leave-one-out market condition for each asset from the future target embeddings of other assets and incorporate it through factor loadings derived from the asset's own representation. On 11 years of minute-level Chinese A-share data, MC-JEPA improves over per-asset JEPA across nine targets spanning returns, market exposure, risk, and liquidity, with the strongest and most statistically significant gains in exposure, risk, and liquidity. It achieves the best RankIC on all liquidity targets and on return horizons from two hours to five days, outperforming time-series foundation models and self-supervised baselines, and delivers the best portfolio performance in a historical backtest. Ablations show that the return and exposure gains require the condition to be aligned with the realized market movement. After restoring the volatility scale removed by normalization, the predictor's factor loadings rank stocks by market beta nearly as well as a supervised probe, without labels. A synthetic factor-model study with known parameters shows that conditioning improves the recovery of both market exposure and the asset-specific component."
+
+[[paper]]
+finance = true
+title = "DIVINE: Simple Cross-Market Stock Pretraining via Diverse Indicator Reconstruction"
+sources = ["arxiv"]
+subjects = ["cs.LG", "cs.CE"]
+abstract = "Financial time-series pretraining typically learns from masked observations, contrastive relations, or future outcomes---yet existing objectives struggle to simultaneously avoid future-supervision uncertainty and maintain return-prediction alignment. We propose DIVINE (DIVerse INdicator rEconstruction), a simple cross-market pretraining framework that reconstructs technical indicators from raw OHLCV history. Computed from observed price-volume history, technical indicators provide consistently defined supervision across markets while summarizing diverse market dynamics with established relevance to return prediction. Pretrained jointly on six-equity market datasets, DIVINE reconstructs 77 targets derived from 16 standard indicators and transfers only the learned encoder to downstream stock ranking. Across all six markets, DIVINE achieves the strongest average portfolio performance with a lightweight 0.05M-parameter encoder, outperforming pretraining baselines and matching or exceeding substantially larger financial foundation models, while remaining robust and data-efficient. Systematic analyses show that indicator diversity and market diversity provide complementary gains in transfer. Together, these results suggest that supervision design and cross-market diversity---rather than model scale---are the key drivers of strong, transferable financial representations."
+
+[[paper]]
+finance = true
+title = "Learning to Trade Efficiently with Financial World Models"
+sources = ["arxiv"]
+subjects = ["cs.LG"]
+abstract = "Given a fixed compute budget, can learning to predict the world outperform directly learning to act in it? We investigate this question in financial markets, where decision-making decomposes into predicting market outcomes and optimizing a portfolio given that knowledge. Despite known downstream objectives and readily available supervision, the signal-to-noise ratio is exceptionally low. We derive an optimal compute allocation between task-agnostic predictive learning and task-specific policy learning under a local gradient-estimation criterion, showing that the separation can be computationally advantageous even without improving the signal-to-noise ratio of the task-specific objective. We introduce LeJEPA-WM, a financial world model that autoregressively predicts pretrained, frozen market representations, and subsequently train a lightweight policy head to maximize portfolio Sharpe ratio net of transaction costs. Across ten years of backtesting with a robust transaction cost model, our approach achieves higher out-of-sample Sharpe ratios than both direct supervision and a return-prediction baseline at a fraction of their training compute at their largest evaluated compute budgets."
+
+[[paper]]
+finance = true
+title = "(Mis)Understanding Benign Overfitting in Equity Return Prediction"
+sources = ["arxiv"]
+subjects = ["stat.ML", "cs.LG", "stat.AP", "stat.ME"]
+abstract = "Highly overparameterized models often predict well despite interpolating training data in complex domains, challenging the classical bias--variance tradeoff. We investigate whether this ``benign overfitting'' phenomenon extends to equity return prediction. Consistent with recent statistical theory, we document two key phenomena: first, a double descent pattern in the ridgeless model's prediction risk; and second, that while the optimal ridge model consistently outperforms its ridgeless counterpart, this performance gap becomes negligible at large parameter-to-observation ratios. Ultimately, however, both models fail to outperform a simple historical average. This empirical evidence aligns with our asymptotic results under the null hypothesis of zero slope coefficients, suggesting that standard equity predictors lack true forecasting power---even within highly flexible, nonlinear machine learning architectures. These findings reconcile modern and classical machine learning in asset pricing: in the absence of a true signal, they asymptotically collapse to the historical average benchmark."
+
+[[paper]]
+finance = true
+title = "Bridging the Gap Between Natural Language and Market Dynamics via High-Dimensional Representation Learning"
+sources = ["arxiv"]
+subjects = ["cs.LG"]
+abstract = "Traditional multi-modal financial forecasting often relies on scalar sentiment scores, which fail to capture the nuances of financial news. To address this information loss, this paper explores high-dimensional representation learning by replacing discrete polarity ratings with dense FinBERT embeddings within a Transformer-based forecasting architecture. We benchmarked various embedding strategies on the FNSPID dataset, including raw embeddings, attention-weighted aggregation, and a custom Siamese network. While the attention-based mechanism struggled with the low signal-to-noise ratio typical of financial data, the integration of Siamese-optimized embeddings outperformed both the scalar baseline and raw embedding approaches, demonstrating that preserving high-dimensional narrative context yields improved predictive accuracy for short-term stock price movements."
+
+[[paper]]
+finance = true
+title = "Mitigating Bias in Low-SNR Financial Reinforcement Learning via Quantum Representations"
+sources = ["arxiv"]
+subjects = ["cs.LG", "cs.AI"]
+abstract = "The financial market is a typical low signal-to-noise ratio (SNR) setting, which often destabilizes off-policy maximum-entropy methods like Soft Actor-Critic (SAC). Specifically, noisy state representations may produce unreliable Q-value estimates, and bootstrapping amplifies these errors, forming a failure mode we call the \"Financial Entropy Trap\". In this paper, we propose FPQC-SAC, an efficient and plug-and-play SAC variant that places a compact and bounded Parameterized Quantum Circuit (PQC) before the actor and critic networks to constrain feature propagation at the representation level, rather than filtering raw inputs or regularizing Q-values after bootstrapping. Notably, FPQC-SAC reduces the impact of extreme market fluctuations on Bellman target estimation, while trainable quantum entanglement preserves flexible cross-asset interactions. Empirical evaluations on real-world portfolio management tasks demonstrate that FPQC-SAC substantially enhances out-of-sample stability and cumulative returns by achieving a 66.89% relative gain in cumulative return over standard unconstrained SAC and outperforms the best continuous-control deep reinforcement learning baseline by approximately 27%. Open-source code is available at https://github.com/ZeyuLIU-UST/FPQC-SAC-main."
+
+[[paper]]
+finance = true
+title = "The Price of Greenwashing: Algorithmic Verification and Market Discipline using Conformal Machine Learning"
+sources = ["arxiv"]
+subjects = ["cs.LG", "econ.EM"]
+abstract = "While corporate sustainability mandates are expanding, the systemic reliance on self-reported emissions data exposes financial markets to pervasive greenwashing. Current literature relies heavily on subjective ESG ratings or textual sentiment analysis, leaving a critical econometric gap in objectively quantifying physical climate realities. To resolve this information asymmetry, we fuse U.S. SEC financial fundamentals with facility-level EPA greenhouse gas registries to establish a mathematically guaranteed baseline of physical corporate emissions. Leveraging a gradient boosting architecture and Mondrian Conformal Prediction, we quantify the shortfall between self-reported data and this algorithmic baseline into a novel Conformal-Weighted Continuous Divergence (CWCD) metric. Evaluating this divergence via a cross-sectional lead-lag econometric design, we uncover a robust mechanism of market discipline: algorithmic emissions divergence exhibits a severe, statistically significant negative relationship with subsequent market valuation (Tobin's Q) and operational profitability (ROA). Providing definitive evidence against the market blindness hypothesis, this study proves that institutional capital actively prices environmental deception not merely as an ethical lapse, but as a leading indicator of fundamental corporate mismanagement. Ultimately, these findings provide the quantitative justification necessary for asset managers and regulators to deploy algorithmic auditing infrastructure at scale."
+
+[[paper]]
+finance = true
+title = "W3alpha: A News-to-Alpha Benchmark for Utility-Driven Web3 Recommendation and Trading Backtesting"
+sources = ["arxiv"]
+subjects = ["cs.IR", "cs.LG"]
+abstract = "Recommender systems have become an integral part of modern news platforms and have traditionally been optimized for engagement metrics such as click-through rate (e.g., Microsoft News and Toutiao). As news recommendation extends to specialized domains such as Web3, where information is highly time-sensitive and decision-oriented, ranking quality alone provides an incomplete view of recommendation value, motivating complementary evaluation of downstream economic utility. To address this gap, we introduce W3α, a News-to-Alpha benchmark built from an industrial Web3 information platform. It spans four years of manually curated news and diverse user interactions, with millisecond-resolution timestamps aligned with market data. Beyond standard recommendation benchmarking, W3α provides a quantitative trading evaluation protocol that converts recommended news into structured sentiment context and measures downstream utility under unified execution constraints and market frictions. We evaluate W3α with diverse recommendation models and controlled backtests, covering both ranking quality and downstream trading utility. Results show that backtesting complements ranking metrics by revealing return and risk patterns across market conditions and sentiment consistency."
+
+[[paper]]
+finance = true
+title = "Are Large Language Models Reliable Reviewers? A Benchmark for Error Detection in Financial Documents"
+sources = ["arxiv"]
+subjects = ["cs.CL", "cs.LG"]
+abstract = "Ensuring the accuracy of financial documents is critical for economic analysis, regulatory compliance, and corporate decision-making. Several studies have shown that Large Language Models (LLMs) perform well in many financial tasks, such as stock price movements and financial analytics. However, a critical task remains unexplored: the ability of LLMs to identify errors in financial documents. In this paper, we introduce \\textbf{FinED-Bench}, the first publicly \\textbf{Bench}mark for \\textbf{Fin}ancial \\textbf{E}rror \\textbf{D}etection across three levels of cognitive complexity. FinED-Bench covers nine real-world financial scenarios, and includes over 900 documents reported in 2025 that are unseen by existing language models. We detail the benchmark construction process and evaluate several advanced LLMs (e.g., GPT-4o, Qwen3-14B) on this tasks, which requires both financial domain knowledge and reasoning capabilities. Experimental results show that current LLMs still struggle with this task, especially in high-complexity cases. Besides, supervised fine-tuning can significantly improve the performance of weaker LLMs on this task. Our data and code are available at https://github.com/hedyHe/FinED-Bench."
+
+[[paper]]
+finance = true
+title = "Artificial Intelligence and the Brave New World in Finance"
+sources = ["nber"]
+subjects = []
+abstract = ""
+
+[[paper]]
+finance = true
+title = "Dissecting Treasury Market Resilience"
+sources = ["nber"]
+subjects = []
+abstract = ""
+
+[[paper]]
+finance = false
+title = "Creating New Businesses in America: The Determinants of and Returns to Entrepreneurship"
+sources = ["nber"]
+subjects = []
+abstract = ""
+
+[[paper]]
+finance = false
+title = "The Impact of Digitalization and Technological Development on Tax Administration, Compliance, and Complexity : An Exploratory Study"
+sources = ["nep-pay"]
+subjects = ["nep-pay"]
+abstract = "The rapid pace of digitalization and technological development has fundamentally transformed modern tax systems. Advances in information and communications technology, artificial intelligence, and data analytics are reshaping the ways in which tax administrations operate, taxpayers comply, and governments design tax policies. Against this background, the paper has three specific objectives: to review the development and implementation of tax digitalization, to examine the impact of tax digitalization on tax compliance, and to assess the impact of tax digitalization on tax complexity. As part of the first objective, the paper considers, as a case study, the World Bank’s recently launched B-READY project, which highlights the growing importance of digitalization in the operation of tax systems worldwide. The paper draws on recent developments in Organisation for Economic Co-operation and Development, World Bank Group, and International Monetary Fund policy reports and the academic literature. The paper offers a conceptual framework for understanding the paradox of how digital transformation simultaneously promotes efficiency and transparency and reduces operational and computational compliance burdens on the one hand, while generating new forms of administrative and regulatory complexity on the other. The paper concludes by outlining key policy implications and suggesting directions for future research on balancing technological innovation with tax simplicity and equity."
+
+[[paper]]
+finance = false
+title = "Analysis of the effects of financial inclusion on living standards in the CEMAC"
+sources = ["nep-pay"]
+subjects = ["nep-pay"]
+abstract = "This study examines the effects of financial inclusion on living standards within the CEMAC region between 2004 and 2017. By employing the Generalized Method of Moments (GMM), we establish the causal link between financial inclusion and living standards, demonstrating that the former has a positive and significant impact on income per capita and consumption in the CEMAC region. To reinforce these findings, we subjected our results to a robustness test using the Generalized Estimating Equations (GEE) method, thereby confirming the beneficial impact of financial inclusion on living standards in the CEMAC zone. These results underscore the importance of implementing incentive policies aimed at reducing barriers to access to banking services, enabling individuals with modest incomes to benefit from these services and thereby improve their quality of life."

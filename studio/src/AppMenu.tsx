@@ -13,17 +13,20 @@ export function AppMenu({
   project,
   layout,
   add,
+  children,
 }: {
   app: AppItem;
   project: string;
   layout: ReturnType<typeof useLayout>;
   add: () => void;
+  children?: React.ReactNode;
 }) {
   const box = useRef<HTMLDetailsElement>(null);
   const [wanted, setWanted] = useState(false);
   const starts =
     app.action === "open" &&
     app.opens !== "service" &&
+    app.opens !== "container" &&
     app.opens !== "notebook";
   const plan = useQuery({
     queryKey: ["apps", "settings", app.id, project],
@@ -72,6 +75,7 @@ export function AppMenu({
             {pinned ? "Unpin from sidebar" : "Pin to sidebar"}
           </button>
         )}
+        {children}
         {app.package && (
           <button
             onClick={() => {

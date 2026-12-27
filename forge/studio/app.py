@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException as StatusError
 
 from forge.application.controller import Controller
 from forge.lab.discovery import Discovery
+from forge.lab.papers.service import Papers
 from forge.shared.database.connection import database_environment, pinned_registry
 from forge.shared.database.status import inspect_database
 from forge.shared.errors import FinThesisError
@@ -39,6 +40,9 @@ from forge.studio import (
     template_preferences,
     templates,
     tracking,
+)
+from forge.studio import (
+    papers as paper_routes,
 )
 from forge.studio.apps.routes import ICON_POLICY, Apps
 from forge.studio.session import Session
@@ -88,6 +92,8 @@ def create_app(
     # Constructing the catalogue opens nothing and never contacts the network.
     catalogue = Discovery(context.paths)
     apps = Apps(context)
+    # "For you" follows the specializations chosen in Discover.
+    papers = Papers(catalogue.store.following)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -96,6 +102,7 @@ def create_app(
             yield
         finally:
             catalogue.synchronizer.stop()
+            await asyncio.to_thread(papers.shutdown)
             await asyncio.to_thread(apps.shutdown)
             try:
                 await operations.shutdown(context)
@@ -249,6 +256,7 @@ def create_app(
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
+    app.include_router(paper_routes.router(papers), prefix=API)
     app.include_router(environments.router(context), prefix=API)
     app.include_router(templates.router(context), prefix=API)
     app.include_router(template_preferences.router(context), prefix=API)

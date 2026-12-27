@@ -1,6 +1,7 @@
 /** The Apps page's data and the one list of recommended tools. */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, post } from "./api";
+import { openContainer } from "./containers";
 import { openService } from "./services";
 import type { components } from "./schema";
 
@@ -40,6 +41,14 @@ export async function openApp(
   project: string,
   navigate: (path: string) => void,
 ): Promise<string> {
+  if (app.opens === "container") {
+    openContainer(app.id, (reason) =>
+      navigate(
+        "/apps?app=" + app.id + (reason === "notice" ? "&notice=1" : ""),
+      ),
+    );
+    return "";
+  }
   if (app.opens === "service") {
     openService(app.id, project, () => navigate("/" + app.id));
     return "";

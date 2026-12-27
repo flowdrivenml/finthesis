@@ -5,6 +5,13 @@ import { api, post, type Workspace } from "./api";
 import { AppIcon } from "./AppIcon";
 import { AppMenu } from "./AppMenu";
 import {
+  ContainerButton,
+  ContainerDetails,
+  ContainerMenu,
+  ContainerNotice,
+  useContainerChanges,
+} from "./ContainerApp";
+import {
   labels,
   openApp,
   useApps,
@@ -38,6 +45,8 @@ export default function Apps({ navigate, project, projects }: Workspace) {
   const [query, search] = useState("");
   const [goal, setGoal] = useState("code");
   const [wanted, setWanted] = useState<Wanted>();
+  const [asking, ask] = useState("");
+  useContainerChanges();
   const open = useMutation({
     mutationFn: (app: AppItem) => openApp(app, opened, navigate),
   });
@@ -54,14 +63,35 @@ export default function Apps({ navigate, project, projects }: Workspace) {
   });
   const apps = list.data?.apps ?? [];
   const byId = new Map(apps.map((app) => [app.id, app]));
-  const installed = apps.filter((app) => app.action === "open");
+  const installed = apps.filter(
+    (app) => app.action === "open" || (app.container && app.installed),
+  );
   const words = query.trim().toLowerCase();
   const matches = apps.filter((app) =>
     (app.name + " " + app.sentence).toLowerCase().includes(words),
   );
   const chosen = byId.get(params.get("app") ?? "");
+  // Sent here by the sidebar, before the app's first opening.
+  const introduce = byId.get(
+    asking || (params.get("notice") ? (params.get("app") ?? "") : ""),
+  );
+  const seen = () => {
+    ask("");
+    if (params.get("notice")) navigate("/apps?app=" + params.get("app"));
+  };
 
   const main = (app: AppItem, action = app.action) => {
+    if (app.container)
+      return (
+        <ContainerButton
+          app={app}
+          state={app.container}
+          install={() => setWanted(app)}
+          open={() =>
+            app.container!.notice_seen ? open.mutate(app) : ask(app.id)
+          }
+        />
+      );
     if (action === "open")
       return (
         <button
@@ -104,7 +134,9 @@ export default function Apps({ navigate, project, projects }: Workspace) {
       project={opened}
       layout={layout}
       add={() => setWanted({ ...app, choose: true })}
-    />
+    >
+      {app.container && <ContainerMenu app={app} />}
+    </AppMenu>
   );
   const label = (app: AppItem) =>
     app.label ? (
@@ -120,6 +152,7 @@ export default function Apps({ navigate, project, projects }: Workspace) {
           <div className="app-text">
             <strong>{app.name}</strong>
             <p className="muted">{app.sentence || "Installed app"}</p>
+            {app.container && <ContainerDetails app={app} />}
           </div>
           {menu(app)}
           <div className="app-foot">
@@ -274,6 +307,13 @@ export default function Apps({ navigate, project, projects }: Workspace) {
         </>
       )}
       <FlathubSearch install={setWanted} />
+      {introduce?.container?.installed && (
+        <ContainerNotice
+          app={introduce}
+          close={seen}
+          fallback={() => navigate("/apps?app=" + introduce.id)}
+        />
+      )}
       {wanted && (
         <InstallDialog
           key={wanted.id}

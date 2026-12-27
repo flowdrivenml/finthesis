@@ -1958,6 +1958,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_papers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_v1_papers_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item */
+        get: operations["item_api_v1_papers_item_get"];
+        put?: never;
+        /** Change */
+        post: operations["change_api_v1_papers_item_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_api_v1_papers_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/refresh/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_papers_refresh_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments": {
         parameters: {
             query?: never;
@@ -2583,6 +2669,176 @@ export interface paths {
         put?: never;
         /** Cancel */
         post: operations["cancel_api_v1_apps_job_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Container Status */
+        get: operations["container_status_api_v1_apps_containers__tool__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Container Open */
+        post: operations["container_open_api_v1_apps_containers__tool__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Container Stop */
+        post: operations["container_stop_api_v1_apps_containers__tool__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Container Password */
+        post: operations["container_password_api_v1_apps_containers__tool__password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Container Log */
+        get: operations["container_log_api_v1_apps_containers__tool__log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Container Settings */
+        post: operations["container_settings_api_v1_apps_containers__tool__settings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Container Notice */
+        post: operations["container_notice_api_v1_apps_containers__tool__notice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Container Check */
+        post: operations["container_check_api_v1_apps_containers__tool__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Container Update */
+        post: operations["container_update_api_v1_apps_containers__tool__update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/containers/{tool}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Container Remove */
+        post: operations["container_remove_api_v1_apps_containers__tool__remove_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3517,7 +3773,7 @@ export interface components {
         /** @enum {string} */
         "Action-Input": "rename" | "duplicate" | "delete" | "move";
         /** @enum {string} */
-        "Action-Output": "open" | "install" | "add" | "website" | "none";
+        "Action-Output": "open" | "install" | "add" | "start" | "retry" | "website" | "none";
         /** Added */
         Added: {
             /** Id */
@@ -3595,6 +3851,7 @@ export interface components {
              * @default false
              */
             computer: boolean;
+            container?: components["schemas"]["ContainerStatus"] | null;
         };
         /** AppList */
         AppList: {
@@ -3637,6 +3894,11 @@ export interface components {
             changes: string[];
             /** Blocked */
             blocked: string;
+            /**
+             * Help
+             * @default
+             */
+            help: string;
             /** Runs */
             runs: boolean;
         };
@@ -4257,6 +4519,29 @@ export interface components {
              * @default standard
              */
             environment: string;
+        };
+        /** @enum {string} */
+        ContainerState: "absent" | "stopped" | "running" | "busy" | "failed";
+        /** ContainerStatus */
+        ContainerStatus: {
+            state: components["schemas"]["ContainerState"];
+            /** Installed */
+            installed: boolean;
+            /** Version */
+            version: string;
+            /** Port */
+            port: number | null;
+            /** Url */
+            url: string;
+            /** Data Kept */
+            data_kept: boolean;
+            update: components["schemas"]["Offer"] | null;
+            /** Stop With Studio */
+            stop_with_studio: boolean;
+            /** Notice Seen */
+            notice_seen: boolean;
+            /** Message */
+            message: string;
         };
         /** Context */
         Context: {
@@ -5038,7 +5323,7 @@ export interface components {
             min_stars: number;
         };
         /** @enum {string} */
-        Goal: "code" | "ai" | "notebooks" | "ml" | "data" | "speed" | "fpga" | "terminal" | "writing";
+        Goal: "code" | "ai" | "notebooks" | "ml" | "data" | "speed" | "fpga" | "terminal" | "writing" | "trading";
         /** GoalName */
         GoalName: {
             id: components["schemas"]["Goal"];
@@ -5339,6 +5624,11 @@ export interface components {
             /** Requested */
             requested: string[];
         };
+        /** Log */
+        Log: {
+            /** Lines */
+            lines: string[];
+        };
         /** Lookup */
         Lookup: {
             /** Full Name */
@@ -5407,7 +5697,7 @@ export interface components {
             member: boolean;
         };
         /** @enum {string} */
-        Method: "flatpak" | "uv_tool" | "distro" | "project" | "new_environment" | "website";
+        Method: "flatpak" | "uv_tool" | "distro" | "project" | "new_environment" | "container" | "website";
         /** MigrationItem */
         MigrationItem: {
             /** Legacy Id */
@@ -5508,13 +5798,30 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** Offer */
+        Offer: {
+            /** Version */
+            version: string;
+            /** Reviewed */
+            reviewed: boolean;
+        };
         /** Open */
         Open: {
             /** Notebook */
             notebook?: string | null;
         };
+        /** OpenResult */
+        OpenResult: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "starting" | "unavailable";
+            /** Url */
+            url: string;
+        };
         /** @enum {string} */
-        Opens: "editor" | "terminal" | "default_terminal" | "console" | "shell" | "desktop" | "service" | "notebook" | "none";
+        Opens: "editor" | "terminal" | "default_terminal" | "console" | "shell" | "desktop" | "service" | "notebook" | "container" | "none";
         /** @enum {string} */
         Operation: "verify" | "reconcile" | "prune" | "delete" | "backup";
         /** Options */
@@ -5856,6 +6163,173 @@ export interface components {
             /** More */
             more: boolean;
         };
+        /** PaperCard */
+        PaperCard: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Day */
+            day: string | null;
+            /** Dated */
+            dated: boolean;
+            /** Topic */
+            topic: string;
+            /** Source */
+            source: string;
+            /** Code */
+            code: boolean;
+            reading: components["schemas"]["PaperReading"] | null;
+            /** Hidden */
+            hidden: boolean;
+        };
+        /** PaperChange */
+        PaperChange: {
+            /** Id */
+            id: string;
+            /** Reading */
+            reading?: components["schemas"]["PaperReading"] | "none" | null;
+            /** Note */
+            note?: string | null;
+            /** Hidden */
+            hidden?: boolean | null;
+        };
+        /** PaperDetail */
+        PaperDetail: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Day */
+            day: string | null;
+            /** Dated */
+            dated: boolean;
+            /** Topic */
+            topic: string;
+            /** Source */
+            source: string;
+            /** Code */
+            code: boolean;
+            reading: components["schemas"]["PaperReading"] | null;
+            /** Hidden */
+            hidden: boolean;
+            status: components["schemas"]["PaperStatus"];
+            /** Abstract */
+            abstract: string;
+            /** Links */
+            links: components["schemas"]["PaperLink"][];
+            /** Subjects */
+            subjects: string[];
+            /** Comments */
+            comments: string;
+            /** Journal */
+            journal: string;
+            /** Doi */
+            doi: string;
+            /** Arxiv Id */
+            arxiv_id: string;
+            /** Length */
+            length: string;
+            /** Reason */
+            reason: string;
+            /** Code Links */
+            code_links: string[];
+            /** Citations */
+            citations: number | null;
+            /** Note */
+            note: string;
+            /** Citation */
+            citation: string;
+            /** Bibtex */
+            bibtex: string;
+        };
+        /** PaperLink */
+        PaperLink: {
+            /** Source */
+            source: string;
+            /** Url */
+            url: string;
+        };
+        /** @enum {string} */
+        PaperReading: "to_read" | "reading" | "read";
+        /** PaperRefresh */
+        PaperRefresh: {
+            /** Running */
+            running: boolean;
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Cancelled */
+            cancelled: boolean;
+        };
+        /** PaperRefreshRequest */
+        PaperRefreshRequest: {
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+        };
+        /** PaperResults */
+        PaperResults: {
+            /** Total */
+            total: number;
+            /** Offset */
+            offset: number;
+            /** Items */
+            items: components["schemas"]["PaperCard"][];
+        };
+        /** PaperSource */
+        PaperSource: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Succeeded At */
+            succeeded_at: number | null;
+            /** Error */
+            error: string;
+            /** Received */
+            received: number;
+        };
+        /** @enum {string} */
+        PaperStatus: "preprint" | "working_paper" | "published" | "unknown";
+        /** PaperTopic */
+        PaperTopic: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Followed */
+            followed: boolean;
+            /** Count */
+            count: number;
+        };
+        /** PapersOverview */
+        PapersOverview: {
+            /** Downloaded */
+            downloaded: boolean;
+            /** Papers */
+            papers: number;
+            /** Updated At */
+            updated_at: number | null;
+            /** Reading */
+            reading: number;
+            /** Hidden */
+            hidden: number;
+            /** Topics */
+            topics: components["schemas"]["PaperTopic"][];
+            /** Sources */
+            sources: components["schemas"]["PaperSource"][];
+            /** Notices */
+            notices: string[];
+            refresh: components["schemas"]["PaperRefresh"];
+        };
         /** Parameter */
         Parameter: {
             /**
@@ -5885,6 +6359,11 @@ export interface components {
              * @default
              */
             description: string;
+        };
+        /** Password */
+        Password: {
+            /** Password */
+            password: string;
         };
         /** PhysicalRequest */
         PhysicalRequest: {
@@ -6417,6 +6896,14 @@ export interface components {
             /** Notes */
             notes: string | null;
         };
+        /** Removal */
+        Removal: {
+            /**
+             * Delete Data
+             * @default false
+             */
+            delete_data: boolean;
+        };
         /** Repair */
         Repair: {
             /**
@@ -6947,6 +7434,11 @@ export interface components {
             /** Value */
             value: string | null;
         };
+        /** Settings */
+        Settings: {
+            /** Stop With Studio */
+            stop_with_studio: boolean;
+        };
         /** SidebarSection */
         SidebarSection: {
             id: components["schemas"]["ToolId"];
@@ -7318,6 +7810,11 @@ export interface components {
             checksum?: string | null;
             /** Artifacts Checked */
             artifacts_checked?: string | null;
+        };
+        /** Version */
+        Version: {
+            /** Version */
+            version: string;
         };
         /** WorkflowNotebook */
         WorkflowNotebook: {
@@ -11392,6 +11889,179 @@ export interface operations {
             };
         };
     };
+    overview_api_v1_papers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PapersOverview"];
+                };
+            };
+        };
+    };
+    search_api_v1_papers_search_get: {
+        parameters: {
+            query?: {
+                tab?: "for_you" | "with_code" | "reading" | "hidden";
+                q?: string;
+                source?: "" | "arxiv" | "repec" | "nber";
+                topic?: string;
+                sort?: "best" | "newest" | "oldest";
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_api_v1_papers_item_get: {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_papers_item_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_api_v1_papers_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperRefresh"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_papers_refresh_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     inventory_api_v1_environments_get: {
         parameters: {
             query?: never;
@@ -12549,6 +13219,330 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    container_status_api_v1_apps_containers__tool__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_open_api_v1_apps_containers__tool__open_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_stop_api_v1_apps_containers__tool__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_password_api_v1_apps_containers__tool__password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Password"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_log_api_v1_apps_containers__tool__log_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Log"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_settings_api_v1_apps_containers__tool__settings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Settings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_notice_api_v1_apps_containers__tool__notice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_check_api_v1_apps_containers__tool__check_post: {
+        parameters: {
+            query?: {
+                force?: boolean;
+            };
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_update_api_v1_apps_containers__tool__update_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Version"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    container_remove_api_v1_apps_containers__tool__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tool: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Removal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

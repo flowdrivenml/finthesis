@@ -5,9 +5,10 @@ import signal
 import subprocess
 import threading
 from collections import deque
-from collections.abc import Callable
-from contextlib import suppress
-from typing import Literal
+from collections.abc import Callable, Generator
+from contextlib import contextmanager, suppress
+from pathlib import Path
+from typing import IO, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel
@@ -59,21 +60,34 @@ def explain(log: str) -> str:
     return "The install did not finish. The log shows what the installer said."
 
 
+class Explained(FinThesisError):
+    """A failure whose message is already the reason to show."""
+
+
 # A task reports its output and stops when the event is set.
 type Task = Callable[[Callable[[str], None], threading.Event], None]
 
 
-def command_task(command: list[str], environment: dict[str, str]) -> Task:
-    """Run a program as an argument list in its own process group."""
+def execute(
+    command: list[str],
+    environment: dict[str, str],
+    write: Callable[[str], None],
+    cancel: threading.Event,
+    *,
+    source: Path | None = None,
+    target: Path | None = None,
+) -> None:
+    """Run a program as an argument list in its own process group.
 
-    def run(write: Callable[[str], None], cancel: threading.Event) -> None:
+    `source` is fed to it and `target`, owner-only, receives its output."""
+    with _opened(source, "rb") as fed, _opened(target, "wb") as kept:
         try:
             child = subprocess.Popen(
                 command,
                 env=environment,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
+                stdin=fed or subprocess.DEVNULL,
+                stdout=kept or subprocess.PIPE,
+                stderr=subprocess.PIPE if kept else subprocess.STDOUT,
                 text=True,
                 errors="replace",
                 start_new_session=True,
@@ -81,9 +95,11 @@ def command_task(command: list[str], environment: dict[str, str]) -> Task:
         except OSError:
             raise FinThesisError("The installer could not be started.") from None
 
+        finished = threading.Event()
+
         def stop() -> None:
             while not cancel.wait(0.1):
-                if child.poll() is not None:
+                if finished.is_set():
                     return
             with suppress(ProcessLookupError):
                 os.killpg(child.pid, signal.SIGTERM)
@@ -95,14 +111,31 @@ def command_task(command: list[str], environment: dict[str, str]) -> Task:
 
         watcher = threading.Thread(target=stop, daemon=True)
         watcher.start()
-        assert child.stdout
-        with child.stdout:
-            for line in child.stdout:
+        output = child.stderr if kept else child.stdout
+        assert output
+        with output:
+            for line in output:
                 write(line)
         code = child.wait()
+        finished.set()
         watcher.join()
-        if code:
-            raise FinThesisError(f"The installer stopped with code {code}.")
+    if code or cancel.is_set():
+        raise FinThesisError(f"The installer stopped with code {code}.")
+
+
+@contextmanager
+def _opened(path: Path | None, mode: str) -> Generator[IO[bytes] | None]:
+    if not path:
+        yield None
+        return
+    flags = os.O_RDONLY if mode == "rb" else os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    with os.fdopen(os.open(path, flags, 0o600), mode) as stream:
+        yield stream
+
+
+def command_task(command: list[str], environment: dict[str, str]) -> Task:
+    def run(write: Callable[[str], None], cancel: threading.Event) -> None:
+        execute(command, environment, write, cancel)
 
     return run
 
@@ -126,6 +159,9 @@ class Jobs:
         command: str,
         task: Task,
         check: Callable[[], bool],
+        *,
+        doing: str = "Installing…",
+        done: str = "Installed.",
     ) -> InstallJob:
         with self._lock:
             if self._job and self._job.state == "running":
@@ -140,11 +176,11 @@ class Jobs:
                 name=name,
                 command=command,
                 state="running",
-                message="Installing…",
+                message=doing,
                 log=[],
             )
             self._thread = threading.Thread(
-                target=self._run, args=(task, check, self._cancel), daemon=True
+                target=self._run, args=(task, check, self._cancel, done), daemon=True
             )
             self._thread.start()
         job = self.current()
@@ -161,14 +197,16 @@ class Jobs:
             self._job.state = state
             self._job.message = message
 
-    def _run(self, task: Task, check: Callable[[], bool], cancel: threading.Event) -> None:
+    def _run(
+        self, task: Task, check: Callable[[], bool], cancel: threading.Event, done: str
+    ) -> None:
         stopped = "Cancelled. Some downloaded files may remain."
         try:
             task(self._write, cancel)
             if cancel.is_set():
                 self._finish("cancelled", stopped)
             elif check():
-                self._finish("done", "Installed.")
+                self._finish("done", done)
             else:
                 self._finish(
                     "failed", "The installer finished, but Studio cannot find the app afterwards."
@@ -180,7 +218,7 @@ class Jobs:
             self._write(str(error))
             with self._lock:
                 log = "\n".join(self._log)
-            self._finish("failed", explain(log))
+            self._finish("failed", str(error) if isinstance(error, Explained) else explain(log))
 
     def cancel(self) -> None:
         with self._lock:

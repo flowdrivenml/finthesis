@@ -35,6 +35,10 @@
     {
       "id": "writing",
       "name": "Writing"
+    },
+    {
+      "id": "trading",
+      "name": "Trading"
     }
   ],
   "tools": [
@@ -793,6 +797,37 @@
       },
       "icon": "zotero",
       "verified": "2026-12-24"
+    },
+    {
+      "id": "tradoor",
+      "name": "Tradoor Terminal",
+      "sentence": "Crypto charts and order flow",
+      "goal": "trading",
+      "kind": "container",
+      "label": "open_source",
+      "website": "https://tradoorterminal.com",
+      "license": "AGPL-3.0",
+      "open": "container",
+      "pin_name": "Terminal",
+      "install": {
+        "container": {
+          "repository": "tradoor-terminal/tradoor",
+          "source": "https://github.com/tradoor-terminal/tradoor",
+          "version": "v0.16.1",
+          "commit": "05e7d54cab04db75befa293ab0cb3430656997e8",
+          "compose": "tradoor.yml",
+          "health": "/api/health",
+          "platforms": [
+            "amd64"
+          ],
+          "notes": [
+            "Tradoor is a separate project. It can place real orders if you connect an exchange. FinThesis does not check or control those orders.",
+            "Tradoor adds its own partner code to orders on Bitget and Gate. It says this does not change your fees or prices, and that the exchange shares part of its fee with the project.",
+            "It connects to the exchanges' public servers for market data."
+          ]
+        }
+      },
+      "verified": "2026-12-27"
     }
   ]
 }

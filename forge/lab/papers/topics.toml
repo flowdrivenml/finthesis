@@ -1,0 +1,104 @@
+# What a paper is about, and whether it is finance research at all.
+# `topic` ids are Discover specialization ids, plus "rates-and-macro".
+# Subject codes match first, then terms in the title, then terms in the abstract.
+# Terms are whole words; a trailing * matches any ending.
+schema_version = 1
+
+[names]
+rates-and-macro = "Rates and macro"
+
+[finance]
+# arXiv subjects and lists that are finance research by themselves.
+subjects = ["q-fin.*", "nep-mst", "nep-fmk", "nep-rmg"]
+# Machine-learning papers were searched for market words already, and the
+# payments list only needs to touch markets: one mention in the abstract counts.
+one_mention = ["cs.LG", "stat.ML", "nep-pay"]
+# Enough in a title, too loose to count inside an abstract.
+title_evidence = ["in finance", "nasdaq*", "treasury market*"]
+# Anything else needs one of these in its title, or two different ones in its abstract.
+evidence = [
+  "stock market*", "stock price*", "stock return*", "equity market*", "financial market*",
+  "financial time series", "financial asset*", "asset pric*", "asset return*", "limit order book*",
+  "order book*", "market microstructure", "market making", "market maker*", "trading strateg*",
+  "algorithmic trading", "quantitative trading", "high-frequency trading", "portfolio optimi*",
+  "portfolio selection", "portfolio allocation", "option pric*", "implied volatility",
+  "realized volatility", "volatility forecast*", "value-at-risk", "value at risk", "expected shortfall",
+  "bond market*", "bond yield*", "yield curve*", "term structure", "exchange rate*", "monetary policy",
+  "interest rate*", "central bank*", "cryptocurrenc*", "bitcoin", "stablecoin*", "foreign exchange",
+  "futures market*", "credit risk", "systemic risk", "investor*", "mutual fund*", "hedge fund*",
+  "bank lending", "banking system", "financial stability", "capital market*",
+]
+
+[[topic]]
+id = "market-microstructure-developer"
+subjects = ["q-fin.TR", "nep-mst"]
+terms = ["limit order book*", "order book*", "order flow", "market microstructure", "market making", "market maker*", "price impact", "bid-ask", "adverse selection", "price discovery", "liquidity provision"]
+
+[[topic]]
+id = "hft-developer"
+terms = ["high-frequency trading", "high frequency trading", "low-latency", "latency arbitrage", "matching engine*"]
+
+[[topic]]
+id = "execution-algorithm-developer"
+terms = ["optimal execution", "trade execution", "order execution", "market impact", "execution cost*", "liquidation strateg*", "vwap", "twap"]
+
+[[topic]]
+id = "algorithmic-trading-developer"
+terms = ["trading strateg*", "algorithmic trading", "quantitative trading", "pairs trading", "statistical arbitrage", "momentum strateg*", "trading signal*", "trend following"]
+
+[[topic]]
+id = "backtesting-engine-developer"
+terms = ["backtest*", "back-test*", "transaction cost*", "look-ahead bias", "lookahead bias", "market simulat*", "agent-based market*", "post-cost"]
+
+[[topic]]
+id = "portfolio-optimization-developer"
+subjects = ["q-fin.PM"]
+terms = ["portfolio optimi*", "portfolio selection", "portfolio allocation", "asset allocation", "mean-variance", "risk parity", "portfolio construction"]
+
+[[topic]]
+id = "risk-engine-developer"
+subjects = ["q-fin.RM", "nep-rmg"]
+terms = ["value-at-risk", "value at risk", "expected shortfall", "credit risk", "systemic risk", "tail risk", "stress test*", "counterparty risk", "risk measure*"]
+
+[[topic]]
+id = "derivatives-pricing-developer"
+subjects = ["q-fin.PR"]
+terms = ["option pric*", "derivative pric*", "implied volatility", "volatility surface*", "rough volatility", "stochastic volatility", "american option*", "black-scholes", "hedging"]
+
+[[topic]]
+id = "options-analytics-developer"
+terms = ["option greeks", "options market*", "implied volatility", "volatility surface*", "volatility smile*"]
+
+[[topic]]
+id = "quantitative-developer"
+subjects = ["q-fin.ST", "nep-ets"]
+terms = ["factor model*", "asset pricing", "cross-section of returns", "return predictab*", "alpha factor*", "cointegration", "garch", "volatility forecast*", "realized volatility"]
+
+[[topic]]
+id = "financial-ml-engineer"
+# Machine learning words alone say nothing about markets; the finance gate comes first.
+terms = ["machine learning", "deep learning", "neural network*", "reinforcement learning", "transformer*", "large language model*", "llm*", "gradient boosting", "lightgbm", "foundation model*"]
+
+[[topic]]
+id = "ai-trading-engineer"
+terms = ["trading agent*", "llm agent*", "llm trad*", "ai trading", "financial sentiment", "news sentiment"]
+
+[[topic]]
+id = "defi-developer"
+terms = ["decentralized finance", "defi", "automated market maker*", "uniswap", "smart contract*", "blockchain*", "maximal extractable value"]
+
+[[topic]]
+id = "crypto-trading-developer"
+terms = ["cryptocurrenc*", "crypto market*", "bitcoin", "ethereum", "stablecoin*", "perpetual futures"]
+
+[[topic]]
+id = "fundamental-research-developer"
+terms = ["earnings", "financial statement*", "annual report*", "sec filing*", "10-k", "firm fundamentals", "analyst forecast*", "corporate disclosure*"]
+
+[[topic]]
+id = "trading-infrastructure-engineer"
+terms = ["market infrastructure", "clearing and settlement", "payment system*", "central counterpart*", "exchange infrastructure"]
+
+[[topic]]
+id = "rates-and-macro"
+terms = ["monetary policy", "interest rate*", "yield curve*", "term structure", "inflation", "central bank*", "federal reserve", "exchange rate*", "sovereign debt", "treasury yield*", "business cycle*"]
