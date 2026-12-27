@@ -19,7 +19,7 @@ from forge.lab.projects import fetch, imported, own_data, runnable
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
-from forge.studio import my_data
+from forge.studio import links, my_data
 
 UPLOAD_LIMIT = fetch.MAX_BYTES
 _RUNNING = 4
@@ -326,5 +326,10 @@ def router(context: ApplicationContext) -> APIRouter:
             "my_data",
         )
         return imported.add_copy(item, body.path, text)
+
+    @api.post("/imports/waiting")
+    def waiting() -> str:
+        """A link handed over by `ft studio link`, given out once."""
+        return links.take(context)
 
     return api

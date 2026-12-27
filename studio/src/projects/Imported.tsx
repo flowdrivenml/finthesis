@@ -112,14 +112,14 @@ export function Imported({
           The packages the project asks for changed. Review them again.
         </p>
       )}
-      {record.kind === "github" && (
+      {record.kind === "link" && (
         <UpdateImported
           project={project.id}
           source={record.source}
           navigate={navigate}
         />
       )}
-      {record.kind === "github" && (
+      {record.kind === "link" && (
         <div className="row">
           <button
             disabled={fetching.isPending}

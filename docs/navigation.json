@@ -11,6 +11,7 @@
   "Guides": [
     "workflows/news",
     "workflows/github-login",
+    "workflows/import",
     "workflows",
     "workflows/explorer",
     "workflows/pipeline",

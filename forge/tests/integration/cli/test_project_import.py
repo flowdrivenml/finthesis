@@ -102,6 +102,12 @@ def leftovers(paths: ProjectPaths) -> list[str]:
         "https://github.com/a/b/tree/main/%2e%2e/x",
         "https://github.com/a/b/issues/1",
         "file:///etc",
+        "https://gitlab.com/group",
+        "https://gitlab.com.evil.test/a/b",
+        "https://gist.github.com/someone/not-an-id",
+        "https://huggingface.co/datasets/a",
+        "https://colab.research.google.com/drive/1abc",
+        "https://colab.research.google.com/github/a",
     ],
 )
 def test_bad_links_are_refused(link: str) -> None:
@@ -113,6 +119,49 @@ def test_link_forms() -> None:
     assert fetch.parse_link("github.com/a/b.git").url == "https://github.com/a/b"
     link = fetch.parse_link("https://github.com/a/b/blob/main/x/y.ipynb?plain=1")
     assert (link.view, link.rest) == ("blob", ("main", "x", "y.ipynb"))
+
+
+@pytest.mark.parametrize(
+    ("given", "address", "view", "rest"),
+    [
+        ("gist.github.com/someone/0a1b2c3d", "https://gist.github.com/0a1b2c3d", "", ()),
+        ("https://gitlab.com/g/sub/repo.git", "https://gitlab.com/g/sub/repo", "", ()),
+        (
+            "https://gitlab.com/g/sub/repo/-/blob/main/x.ipynb",
+            "https://gitlab.com/g/sub/repo",
+            "blob",
+            ("main", "x.ipynb"),
+        ),
+        (
+            "https://colab.research.google.com/github/a/b/blob/main/n%20b.ipynb",
+            "https://github.com/a/b",
+            "blob",
+            ("main", "n b.ipynb"),
+        ),
+        (
+            "https://colab.research.google.com/gist/someone/0a1b2c3d",
+            "https://gist.github.com/0a1b2c3d",
+            "",
+            (),
+        ),
+        (
+            "https://huggingface.co/datasets/a/b/tree/main/x",
+            "https://huggingface.co/datasets/a/b",
+            "tree",
+            ("main", "x"),
+        ),
+        (
+            "https://huggingface.co/a/b/resolve/main/m.py",
+            "https://huggingface.co/a/b",
+            "blob",
+            ("main", "m.py"),
+        ),
+    ],
+)
+def test_other_sites(given: str, address: str, view: str, rest: tuple[str, ...]) -> None:
+    link = fetch.parse_link(given)
+    assert (link.url, link.view, link.rest) == (address, view, rest)
+    assert fetch.parse_link(link.source) == link
 
 
 def test_clone_reads_everything_and_runs_nothing(
@@ -137,7 +186,7 @@ def test_clone_reads_everything_and_runs_nothing(
     # Only the newest version, unchanged, with nothing of ours where Git looks.
     assert git(source, "rev-parse", "--is-shallow-repository") == "true"
     assert git(source, "status", "--porcelain") == ""
-    imported.history(project, lambda _: None, threading.Event(), remote=origin.as_uri())
+    imported.history(project, lambda _: None, threading.Event())
     assert git(source, "rev-list", "--count", "HEAD") == "2"
     for path in (".env", "../project.toml", ".git/config", "/etc/hostname"):
         with pytest.raises(FinThesisError):

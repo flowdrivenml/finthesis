@@ -1964,6 +1964,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Waiting
+         * @description A link handed over by `ft studio link`, given out once.
+         */
+        post: operations["waiting_api_v1_imports_waiting_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover": {
         parameters: {
             query?: never;
@@ -6797,7 +6817,7 @@ export interface components {
             seconds: number;
         };
         /** @enum {string} */
-        ImportKind: "github" | "zip" | "file" | "copy" | "folder";
+        ImportKind: "link" | "zip" | "file" | "copy" | "folder";
         /** ImportOverview */
         ImportOverview: {
             record: components["schemas"]["ImportRecord"];
@@ -14177,6 +14197,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    waiting_api_v1_imports_waiting_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };

@@ -103,6 +103,16 @@ export function ImportBox({ navigate }: { navigate: (path: string) => void }) {
     void start({ link });
   });
 
+  // A finthesis:// link only fills in the box; the reader decides.
+  const [outside, fromOutside] = useState(false);
+  useEffect(() => {
+    void post<string>("/imports/waiting").then((link) => {
+      if (!here.current || !link) return;
+      type(link);
+      fromOutside(true);
+    });
+  }, []);
+
   const busy = state.at === "working";
   return (
     <section
@@ -173,9 +183,14 @@ export function ImportBox({ navigate }: { navigate: (path: string) => void }) {
         />
       </form>
       <p className="muted import-help">
-        A public GitHub link, a folder path, a ZIP or one notebook. Nothing in
-        it runs.
+        A link from GitHub, Gist, GitLab, Colab or Hugging Face, a folder path,
+        a ZIP or one notebook. Nothing in it runs.
       </p>
+      {outside && state.at === "idle" && (
+        <p role="status">
+          This link came from outside Studio. Check it, then press Import.
+        </p>
+      )}
       {state.at === "where" && (
         <div className="row" role="group" aria-label="Where to keep the folder">
           <span>Use the folder where it is, or make a copy?</span>

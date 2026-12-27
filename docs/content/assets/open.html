@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Open in FinThesis</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { max-width: 34rem; margin: 3rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; }
+      code { overflow-wrap: anywhere; }
+      .button { display: inline-block; padding: 0.6rem 1rem; border: 1px solid; border-radius: 8px; font-weight: 600; text-decoration: none; }
+      [hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Open in FinThesis</h1>
+    <noscript><p>This page needs JavaScript. You can instead paste the link into FinThesis Studio.</p></noscript>
+    <p id="none" hidden>No supported link was given.</p>
+    <section id="found" hidden>
+      <p>Project: <code id="link"></code></p>
+      <p><a class="button" id="open">Open in FinThesis</a></p>
+      <p>
+        This only fills in the import box. Nothing is downloaded or run until you say so. It is
+        not checked by FinThesis.
+      </p>
+    </section>
+    <h2>Nothing happened?</h2>
+    <ol>
+      <li><a href="../getting-started/installation/">Install FinThesis</a>.</li>
+      <li>On Linux, run <code>ft studio links</code> once.</li>
+      <li>Or open Studio and paste the link into the box on Home.</li>
+    </ol>
+    <script>
+      const sites = ["github.com", "gist.github.com", "gitlab.com", "huggingface.co", "colab.research.google.com"];
+      let link = null;
+      try {
+        link = new URL(new URLSearchParams(location.search).get("url"));
+      } catch {}
+      if (link && link.protocol === "https:" && sites.includes(link.host) && !link.username) {
+        document.getElementById("link").textContent = link.href;
+        document.getElementById("open").href = "finthesis://import?url=" + encodeURIComponent(link.href);
+        document.getElementById("found").hidden = false;
+      } else {
+        document.getElementById("none").hidden = false;
+      }
+    </script>
+  </body>
+</html>

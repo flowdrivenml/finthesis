@@ -20,8 +20,8 @@ NOTEBOOK = 'import marimo\n\napp = marimo.App()\n\n\n@app.cell\ndef _():\n    im
 
 @pytest.mark.asyncio
 async def test_a_dataset_is_suggested_and_added_to_a_copy(
-    context: ApplicationContext,
-    tmp_path: Path,  # noqa: F811
+    context: ApplicationContext,  # noqa: F811
+    tmp_path: Path,
 ) -> None:
     canonical(context, tmp_path)
     dataset = Store(context.paths).load(NAME, "canonical")

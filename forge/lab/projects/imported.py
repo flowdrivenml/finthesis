@@ -52,7 +52,7 @@ _PACKAGES = re.compile(
     r"|environment\.ya?ml|setup\.(py|cfg))"
 )
 
-type ImportKind = Literal["github", "zip", "file", "copy", "folder"]
+type ImportKind = Literal["link", "zip", "file", "copy", "folder"]
 
 
 class LargeFile(BaseModel):
@@ -179,8 +179,7 @@ def _origin(
         raise FinThesisError("Paste one link or path, or drop one thing.")
     if request.link:
         link = fetch.parse_link(request.link)
-        tail = "/".join((link.view, *link.rest)) if link.view else ""
-        return "github", link.url + ("/" + tail if tail else ""), link
+        return "link", link.source, link
     if request.upload:
         item = uploaded(paths, request.upload)
         if item.is_dir():
@@ -372,7 +371,12 @@ def download(
     url = remote or fetch.parse_link(item.source).url + ".git"
     with acquire_file_lock(project.directory / ".import.lock"):
         fetch.download_large(
-            url, files_root(project), fetch.Large(**wanted.model_dump()), cancel, progress
+            url,
+            files_root(project),
+            fetch.Large(**wanted.model_dump()),
+            cancel,
+            progress,
+            item.access,
         )
         current = record(project) or item
         current.large = [f for f in current.large if f.path != path]
@@ -383,15 +387,12 @@ def history(
     project: projects.Project,
     progress: fetch.Progress,
     cancel: threading.Event,
-    *,
-    remote: str = "",
 ) -> None:
     item = record(project)
-    if not item or item.kind != "github":
+    if not item or item.kind != "link":
         raise FinThesisError("Only projects imported from a link have older history to get.")
-    url = remote or fetch.parse_link(item.source).url + ".git"
     with acquire_file_lock(project.directory / ".import.lock"):
-        fetch.get_history(url, files_root(project), cancel, progress)
+        fetch.get_history(files_root(project), cancel, progress, item.access)
 
 
 def _kind(root: Path, relative: str, size: int) -> str:
@@ -464,7 +465,7 @@ def add_copy(project: projects.Project, path: str, text: str) -> str:
     # In a clone FinThesis made, the copy is not counted as a change to the project.
     item = record(project)
     exclude = root / ".git" / "info" / "exclude"
-    if item and item.kind == "github" and exclude.is_file() and not exclude.is_symlink():
+    if item and item.kind == "link" and exclude.is_file() and not exclude.is_symlink():
         with exclude.open("a", encoding="utf-8") as stream:
             stream.write("/" + re.sub(r"([*?\[\]\\!#])", r"\\\1", name) + "\n")
     return name
@@ -487,7 +488,7 @@ def busy(stack: ExitStack, project: projects.Project) -> None:
 
 def check_updates(project: projects.Project, cancel: threading.Event) -> fetch.Updates:
     item = record(project)
-    if not item or item.kind != "github" or not item.wanted:
+    if not item or item.kind != "link" or not item.wanted:
         raise FinThesisError("Only projects imported from a link can be updated.")
     with acquire_file_lock(project.directory / ".import.lock"):
         return fetch.check_updates(
@@ -499,7 +500,7 @@ def update(
     project: projects.Project, latest: str, progress: fetch.Progress, cancel: threading.Event
 ) -> None:
     item = record(project)
-    if not item or item.kind != "github" or not item.wanted:
+    if not item or item.kind != "link" or not item.wanted:
         raise FinThesisError("Only projects imported from a link can be updated.")
     with acquire_file_lock(project.directory / ".import.lock"), ExitStack() as stack:
         busy(stack, project)

@@ -92,6 +92,27 @@ test(
           outside.push(request.url());
       });
       await page.goto(address);
+      // A link from outside only fills in the box.
+      await page.route("**/imports/waiting", (route) =>
+        route.fulfill({ json: "https://github.com/someone/demo" }),
+      );
+      const began: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() === "POST" && /\/imports$/.test(request.url()))
+          began.push(request.url());
+      });
+      await page.getByLabel("Paste a link or drop anything here").waitFor();
+      await page.reload();
+      await page.getByText("This link came from outside Studio.").waitFor();
+      assert.equal(
+        await page
+          .getByLabel("Paste a link or drop anything here")
+          .inputValue(),
+        "https://github.com/someone/demo",
+      );
+      assert.deepEqual(began, []);
+      await page.unroute("**/imports/waiting");
+      await page.reload();
       await page.getByRole("navigation", { name: "Workspace" }).waitFor();
       const shot = async (name: string) => {
         if (process.env.CAPTURE_DIR)

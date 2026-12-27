@@ -3,7 +3,9 @@
 import argparse
 import asyncio
 import json
+import sys
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from forge.cli.environment import add_database_options
@@ -52,6 +54,14 @@ def configure(parser: argparse.ArgumentParser) -> None:
         default=30.0,
         help="Graceful shutdown period in seconds (default: 30).",
     )
+    link = actions.add_parser(
+        "link", help="Open Studio with a finthesis:// link filled in. Nothing is imported."
+    )
+    link.add_argument("url")
+    add_database_options(link)
+    handler = actions.add_parser("links", help="Let this desktop open finthesis:// links.")
+    handler.add_argument("--remove", action="store_true", help="Stop handling them.")
+    add_database_options(handler)
     restart = actions.add_parser("restart", help="Gracefully stop and relaunch Studio.")
     add_database_options(restart)
     restart.add_argument(
@@ -181,6 +191,25 @@ def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
             ) from exc
         try:
             asyncio.run(serve(context, port=arguments.port, browser=not arguments.no_browser))
+        except KeyboardInterrupt:
+            return 0
+        return 0
+    if arguments.studio_action == "links":
+        from forge.studio import links
+
+        if arguments.remove:
+            print("Removed." if links.remove() else "finthesis:// links were not registered.")
+            return 0
+        entry = links.register(str(Path(sys.argv[0]).resolve()), testing=context.testing)
+        print(f"Registered. Entry: {entry}\nUndo with ft studio links --remove.")
+        return 0
+    if arguments.studio_action == "link":
+        from forge.studio import links
+        from forge.studio.server import serve
+
+        links.leave(context, links.incoming(arguments.url))
+        try:
+            asyncio.run(serve(context, port=None, browser=True))
         except KeyboardInterrupt:
             return 0
         return 0

@@ -1,8 +1,8 @@
 """Bring a project's files to this computer. Nothing from the project is ever run.
 
 Git runs with no user or system configuration, so no hooks, filters or helpers of
-this computer apply, and only https to github.com is spoken. Submodules are never
-fetched.
+this computer apply, and only https to a few public sites is spoken. Submodules are
+never fetched.
 """
 
 import hashlib
@@ -36,7 +36,23 @@ SKIPPED_FOLDERS = {".venv", "venv", "node_modules", "__pycache__", ".ipynb_check
 _NAME = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 _SHA = re.compile(r"[0-9a-f]{40}")
 _LFS = b"version https://git-lfs.github.com/spec/v1\n"
-_HOSTS = ("github.com", "githubusercontent.com", "github-cloud.s3.amazonaws.com")
+_HOSTS = (
+    "github.com",
+    "githubusercontent.com",
+    "github-cloud.s3.amazonaws.com",
+    "gitlab.com",
+    "huggingface.co",
+    "hf.co",
+)
+_SITES = {
+    "github.com": "github.com",
+    "www.github.com": "github.com",
+    "gist.github.com": "gist.github.com",
+    "gitlab.com": "gitlab.com",
+    "huggingface.co": "huggingface.co",
+    "colab.research.google.com": "colab",
+}
+OTHER_SITE = "Links from GitHub, Gist, GitLab, Colab (GitHub notebooks) and Hugging Face work."
 
 type Progress = Callable[[str], None]
 
@@ -47,10 +63,28 @@ class Link:
     repo: str
     view: str = ""  # "", "tree", "blob" or "commit"
     rest: tuple[str, ...] = ()
+    host: str = "github.com"
+
+    @property
+    def path(self) -> str:
+        return f"{self.owner}/{self.repo}" if self.owner else self.repo
 
     @property
     def url(self) -> str:
-        return f"https://github.com/{self.owner}/{self.repo}"
+        return f"https://{self.host}/{self.path}"
+
+    @property
+    def source(self) -> str:
+        """The address as it is remembered, including what it points at."""
+        if not self.view:
+            return self.url
+        mark = "/-/" if self.host == "gitlab.com" else "/"
+        return self.url + mark + "/".join((self.view, *self.rest))
+
+    @property
+    def ssh(self) -> str:
+        host = "hf.co" if self.host == "huggingface.co" else self.host
+        return f"git@{host}:{self.path}.git"
 
 
 @dataclass(frozen=True)
@@ -115,7 +149,7 @@ def helpers() -> list[str]:
 
 def parse_link(value: str) -> Link:
     text = value.strip()
-    if text.startswith(("github.com/", "www.github.com/")):
+    if text.startswith(tuple(host + "/" for host in _SITES)):
         text = "https://" + text
     try:
         parts = urlsplit(text)
@@ -124,22 +158,48 @@ def parse_link(value: str) -> Link:
         raise FinThesisError("That link cannot be read.") from exc
     if parts.scheme != "https":
         raise FinThesisError("Only https links are accepted.")
-    if parts.hostname not in {"github.com", "www.github.com"} or parts.username or port:
-        raise FinThesisError("Only public GitHub links can be imported for now.")
+    host = _SITES.get(parts.hostname or "")
+    if not host or parts.username or port:
+        raise FinThesisError(OTHER_SITE)
     path = [unquote(p) for p in parts.path.split("/") if p]
-    if len(path) < 2:
+    if any(p in {".", ".."} or "/" in p or "\\" in p or "\0" in p for p in path):
+        raise FinThesisError("That link leaves the repository.")
+    if host == "colab":
+        if path[:1] == ["github"]:
+            return parse_link("https://github.com/" + quote("/".join(path[1:])))
+        if path[:1] == ["gist"]:
+            return parse_link("https://gist.github.com/" + quote("/".join(path[1:3])))
+        raise FinThesisError(
+            "Only Colab links to GitHub or Gist notebooks work. Download a Drive notebook "
+            "and drop the file."
+        )
+    if host == "gist.github.com":
+        if not 1 <= len(path) <= 2 or not re.fullmatch(r"[0-9a-f]{5,40}", path[-1]):
+            raise FinThesisError("That is not a Gist link.")
+        return Link("", path[-1].removesuffix(".git"), host=host)
+    extra: list[str] = []
+    if host == "gitlab.com":
+        mark = path.index("-") if "-" in path else len(path)
+        names, extra = path[:mark], path[mark + 1 :]
+    else:
+        # Hugging Face puts datasets and spaces under their own first part.
+        count = 3 if host == "huggingface.co" and path[:1] in (["datasets"], ["spaces"]) else 2
+        names, extra = path[:count], path[count:]
+        if len(names) < count:
+            names = []
+    if len(names) < 2:
         raise FinThesisError("That is not a repository link.")
-    owner, repo = path[0], path[1].removesuffix(".git")
-    if not all(_NAME.fullmatch(p) and p.strip(".") for p in (owner, repo)):
+    names[-1] = names[-1].removesuffix(".git")
+    if not all(_NAME.fullmatch(p) and p.strip(".") for p in names):
         raise FinThesisError("That is not a repository link.")
-    view, rest = "", tuple(path[2:])
-    if rest:
-        view, rest = rest[0], rest[1:]
+    view, rest = "", tuple[str, ...]()
+    if extra:
+        view, rest = extra[0], tuple(extra[1:])
+        if host == "huggingface.co" and view == "resolve":
+            view = "blob"
         if view not in {"tree", "blob", "commit"} or not rest:
             raise FinThesisError("Link to a repository, branch, tag, commit, folder or notebook.")
-        if any(p in {".", ".."} or "/" in p or "\\" in p or "\0" in p for p in rest):
-            raise FinThesisError("That link leaves the repository.")
-    return Link(owner, repo, view, rest)
+    return Link("/".join(names[:-1]), names[-1], view, rest, host)
 
 
 def check(cancel: threading.Event) -> None:
@@ -241,7 +301,7 @@ class Git:
 
 PRIVATE = (
     "Repository not found, or this computer has no access to it. For a private repository, "
-    "sign Git in first (for example with `gh auth login`, or add an SSH key to GitHub), "
+    "sign Git in first (for example with `gh auth login`, or add an SSH key to the site), "
     "then try again. FinThesis never asks for the password or key."
 )
 
@@ -251,7 +311,7 @@ def _explain(reason: str) -> str:
     if "not found" in low or "authentication" in low or "terminal prompts disabled" in low:
         return PRIVATE
     if "could not resolve" in low or "unable to access" in low:
-        return "Cannot reach GitHub. Check the network and try again."
+        return "Cannot reach the site. Check the network and try again."
     if "couldn't find remote ref" in low:
         return "That branch, tag or commit does not exist."
     return "Git could not get the project: " + reason[-200:]
@@ -360,7 +420,7 @@ def clone(
         progress("Trying this computer's Git access")
         for access, address in (
             ("helper", url),
-            ("ssh", f"git@github.com:{link.owner}/{link.repo}.git"),
+            ("ssh", link.ssh),
         ):
             git = Git(tree, cancel, "https", access)
             git.run("remote", "set-url", "origin", address)
@@ -397,7 +457,7 @@ def clone(
         large.append(Large(path, size, oid, True))
     if _size(tree) > MAX_BYTES:
         raise FinThesisError("The repository is larger than 2 GiB.")
-    if large and not remote and not git.access:
+    if large and not remote and not git.access and link.host == "github.com":
         progress("Measuring the large files")
         large = [f if f.lfs or i >= 40 else _measured(link, commit, f) for i, f in enumerate(large)]
     if focus and not (tree / focus).exists() and focus not in {f.path for f in large}:
@@ -440,11 +500,11 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
 
 
 def _allowed(url: str) -> str:
-    """Only GitHub's own hosts, so a link or redirect never reaches this computer."""
+    """Only the known sites, so a link or redirect never reaches this computer."""
     parts = urlsplit(url)
     host = parts.hostname or ""
     if parts.scheme != "https" or not any(host == h or host.endswith("." + h) for h in _HOSTS):
-        raise FinThesisError("The download left GitHub and was stopped.")
+        raise FinThesisError("The download left the site and was stopped.")
     return url
 
 
@@ -473,13 +533,13 @@ def _existing(tree: Path, cancel: threading.Event, access: str) -> Git:
 def check_updates(
     tree: Path, wanted: str, commit: str, cancel: threading.Event, access: str = ""
 ) -> Updates:
-    """What is newer on GitHub, and what the reader changed. Nothing is written to the files."""
+    """What is newer on the site, and what the reader changed. Nothing is written to the files."""
     git = _existing(tree, cancel, access)
     if _SHA.fullmatch(wanted):
         return Updates(commit)
     found = git.text("ls-remote", "origin", wanted, wanted + "^{}").splitlines()
     if not found:
-        raise FinThesisError("The branch or tag no longer exists on GitHub.")
+        raise FinThesisError("The branch or tag no longer exists there.")
     latest = found[-1].split("\t")[0]
     local = [
         line[3:]
@@ -545,11 +605,15 @@ def update(
 
 
 def download_large(
-    url: str, tree: Path, item: Large, cancel: threading.Event, progress: Progress
+    url: str,
+    tree: Path,
+    item: Large,
+    cancel: threading.Event,
+    progress: Progress,
+    access: str = "",
 ) -> None:
     """Fetch one left-out file into its place."""
-    access = "ssh" if url.startswith("git@") else ""
-    git = Git(tree, cancel, "file" if url.startswith("file:") else "https", access)
+    git = _existing(tree, cancel, access)
     destination = tree / item.path
     if not destination.parent.resolve().is_relative_to(tree.resolve()):
         raise FinThesisError("That file is outside the project.")
@@ -592,7 +656,7 @@ def _lfs(url: str, item: Large, partial: Path, cancel: threading.Event) -> None:
         action = answer["objects"][0]["actions"]["download"]
         href, headers = str(action["href"]), dict(action.get("header", {}))
     except (KeyError, IndexError, TypeError) as exc:
-        raise FinThesisError("GitHub does not offer this file for download.") from exc
+        raise FinThesisError("The site does not offer this file for download.") from exc
     digest, total = hashlib.sha256(), 0
     with _open(href, headers=headers) as response, partial.open("wb") as out:
         while chunk := response.read(1024**2):
@@ -606,8 +670,8 @@ def _lfs(url: str, item: Large, partial: Path, cancel: threading.Event) -> None:
         raise FinThesisError("The downloaded file does not match. Try again.")
 
 
-def get_history(url: str, tree: Path, cancel: threading.Event, progress: Progress) -> None:
-    git = Git(tree, cancel, "file" if url.startswith("file:") else "https")
+def get_history(tree: Path, cancel: threading.Event, progress: Progress, access: str = "") -> None:
+    git = _existing(tree, cancel, access)
     if git.text("rev-parse", "--is-shallow-repository") != "true":
         return
     progress("Downloading the older history")
