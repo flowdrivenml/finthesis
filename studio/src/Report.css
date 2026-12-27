@@ -1,0 +1,43 @@
+button.report-link {
+  display: inline;
+  min-height: 0;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-decoration: underline;
+}
+
+.report-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #0a0f11b3;
+}
+
+.report-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 41;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--line);
+}
+
+.report-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.report-dialog pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

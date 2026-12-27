@@ -1,17 +1,24 @@
-/** Optional GitHub sign-in. Hidden unless this build has a client ID. */
+/** Optional GitHub sign-in, at the top right of every page. Hidden unless this
+ * build has a client ID. Showing it reads only what this computer knows. */
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LogIn, Star, Unplug } from "lucide-react";
 import { api, post } from "../api";
 import type { components } from "../schema";
+import { useDismiss } from "../useDismiss";
+import "./GitHubLogin.css";
 
 type Status = components["schemas"]["LoginStatus"];
 
 const KEY = ["discover", "login"];
 
-export function GitHubLogin({ onStars }: { onStars?: (user: string) => void }) {
+export function GitHubLogin({ onStars }: { onStars: () => void }) {
   const client = useQueryClient();
   const dialog = useRef<HTMLDialogElement>(null);
+  const menu = useDismiss();
   const [now, setNow] = useState(() => Date.now() / 1000);
+  // The picture is fetched from GitHub only after a sign-in or opening the menu.
+  const [fetch, setFetch] = useState(false);
   const status = useQuery({
     queryKey: KEY,
     queryFn: ({ signal }) => api<Status>("/discover/login", signal),
@@ -30,59 +37,79 @@ export function GitHubLogin({ onStars }: { onStars?: (user: string) => void }) {
       dialog.current?.close();
       return;
     }
+    setFetch(true);
     const timer = setInterval(() => setNow(Date.now() / 1000), 1000);
     return () => clearInterval(timer);
   }, [waiting]);
   if (!login?.available) return null;
   const left = Math.max(0, Math.round((login.expires_at ?? now) - now));
+  const close = () => menu.current?.removeAttribute("open");
   return (
-    <section className="dc-login stack" aria-label="GitHub login">
+    <div className="gh-login" role="group" aria-label="GitHub login">
       {login.state === "connected" ? (
-        <>
-          <p className="dc-login-who">
-            <img
-              src="/api/v1/discover/login/avatar"
-              alt=""
-              onError={(e) => (e.currentTarget.hidden = true)}
-            />
-            <strong>{login.username || "Connected to GitHub"}</strong>
-          </p>
-          <small className="muted">
-            {login.search_remaining != null &&
-              `${login.search_remaining} searches left now. `}
-            {login.core_remaining != null &&
-              `${login.core_remaining} other requests left. `}
-            {!login.persistent && "You'll stay signed in until Studio closes. "}
-            Disconnect forgets the login here. To revoke it, use{" "}
-            <a href={login.revoke_url} target="_blank" rel="noreferrer">
-              GitHub’s settings
-            </a>
-            .
-          </small>
-          {onStars && login.username && (
-            <button type="button" onClick={() => onStars(login.username)}>
-              Import my stars
+        <details
+          ref={menu}
+          className="menu"
+          onToggle={(e) => {
+            if (!e.currentTarget.open) return;
+            setFetch(true);
+            void status.refetch();
+          }}
+        >
+          <summary aria-label={"GitHub: " + (login.username || "connected")}>
+            <Picture fetch={fetch} />
+            <span>{login.username || "GitHub"}</span>
+          </summary>
+          <div className="menu-panel">
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onStars();
+              }}
+            >
+              <Star />
+              My stars
             </button>
-          )}
-          <button type="button" onClick={() => act.mutate("disconnect")}>
-            Disconnect
-          </button>
-        </>
+            <p className="muted">
+              {login.search_remaining != null &&
+                `${login.search_remaining} searches left now. `}
+              {login.core_remaining != null &&
+                `${login.core_remaining} other requests left. `}
+              {login.search_remaining == null &&
+                login.core_remaining == null &&
+                "Remaining requests show after the next refresh or search. "}
+              {!login.persistent &&
+                "You'll stay signed in until Studio closes."}
+            </p>
+            <button type="button" onClick={() => act.mutate("disconnect")}>
+              <Unplug />
+              Disconnect
+            </button>
+            <p className="muted">
+              Disconnect forgets the login here. To revoke it, use{" "}
+              <a href={login.revoke_url} target="_blank" rel="noreferrer">
+                GitHub’s settings
+              </a>
+              .
+            </p>
+          </div>
+        </details>
       ) : (
         <>
           <button
             type="button"
+            aria-label="Sign in with GitHub"
+            title="Optional. Faster refreshes. Reads public data only."
             disabled={act.isPending}
             onClick={() => {
               act.mutate("start");
               dialog.current?.showModal();
             }}
           >
-            Connect GitHub
+            <LogIn />
+            <span>Sign in with GitHub</span>
           </button>
-          <small className="muted">
-            Optional. Faster refreshes. Reads public data only.
-          </small>
           {login.message && <p role="status">{login.message}</p>}
         </>
       )}
@@ -93,6 +120,9 @@ export function GitHubLogin({ onStars }: { onStars?: (user: string) => void }) {
         onCancel={() => act.mutate("cancel")}
       >
         <h2>Connect GitHub</h2>
+        <p className="muted">
+          Optional. Faster refreshes. Reads public data only.
+        </p>
         {act.error ? (
           <p role="alert">{act.error.message}</p>
         ) : waiting ? (
@@ -134,6 +164,17 @@ export function GitHubLogin({ onStars }: { onStars?: (user: string) => void }) {
           Cancel
         </button>
       </dialog>
-    </section>
+    </div>
+  );
+}
+
+function Picture({ fetch }: { fetch: boolean }) {
+  const [failed, setFailed] = useState("");
+  const address =
+    "/api/v1/discover/login/avatar" + (fetch ? "?fetch=true" : "");
+  return failed === address ? (
+    <LogIn />
+  ) : (
+    <img src={address} alt="" onError={() => setFailed(address)} />
   );
 }

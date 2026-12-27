@@ -86,3 +86,15 @@ async def test_sign_in_routes(
         assert secret not in "".join(answers)
         assert secret not in caplog.text
         assert secret.encode() not in stored
+
+
+def test_the_header_asks_github_nothing(workspace: Path) -> None:
+    hub, vault = Hub(GRANTED), Vault()
+    saved = '{"access": "' + TOKEN + '", "username": "reader", "user_id": 7}'
+    vault.value = saved
+    login = Login(client_id="Iv1.public", vault=lambda: vault, client_factory=hub.client)
+    catalogue = Discovery(ProjectPaths.resolve(root=workspace), login=login)
+    assert catalogue.login_status().state == "connected"
+    assert catalogue.login_avatar() is None
+    assert not hub.requests
+    assert vault.value == saved

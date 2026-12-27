@@ -15,14 +15,7 @@ import {
 import Palette from "./Palette";
 import { remember } from "./pins";
 import { notebookTitle, projectTitle } from "./names";
-import {
-  Database,
-  FolderOpen,
-  Moon,
-  PanelLeft,
-  Search,
-  Sun,
-} from "lucide-react";
+import { FolderOpen, Moon, PanelLeft, Search, Sun } from "lucide-react";
 import logoDark from "../../docs/content/assets/branding/finthesis-on-dark.svg";
 import logoLight from "../../docs/content/assets/branding/finthesis-on-light.svg";
 import { api, type Context, type Project, type Workspace } from "./api";
@@ -34,6 +27,9 @@ import "./theme.css";
 import Overview from "./Overview";
 import ActivityPanel from "./ActivityPanel";
 import "./Research.css";
+import { GitHubLogin } from "./discover/GitHubLogin";
+import { HelpMenu } from "./HelpMenu";
+import { Report } from "./Report";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
   "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources}.tsx",
@@ -226,16 +222,6 @@ function Studio({ context }: { context: Context }) {
           <kbd>Ctrl K</kbd>
         </button>
         <ActivityPanel navigate={navigate} />
-        <div
-          className="registry"
-          title={
-            "Production and Testing use separate local registries. " +
-            (context.registry ?? "No registry")
-          }
-        >
-          <Database />
-          {context.environment}
-        </div>
         <label className="project">
           <FolderOpen />
           <select
@@ -258,6 +244,10 @@ function Studio({ context }: { context: Context }) {
         >
           {light ? <Moon /> : <Sun />}
         </button>
+        <HelpMenu />
+        <GitHubLogin
+          onStars={() => navigate("/discover/github?stars=" + Date.now())}
+        />
       </header>
       {drawer && (
         <button
@@ -379,6 +369,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
       <App />
+      <Report />
     </QueryClientProvider>
   </StrictMode>,
 );
