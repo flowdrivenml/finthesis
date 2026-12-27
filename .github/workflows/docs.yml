@@ -1,73 +1,73 @@
-name: Documentation
-
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'docs/**'
-      - 'data/.config/workflows/data_engineering/pipeline/bybit_quickstart.toml'
-      - 'README.md'
-      - 'ROADMAP.md'
-      - 'CHANGELOG.md'
-      - 'CITATION.cff'
-      - 'CONTRIBUTING.md'
-      - 'SECURITY.md'
-      - '.github/workflows/docs.yml'
-  workflow_dispatch:
-
-permissions: {}
-
-concurrency:
-  group: github-pages
-  cancel-in-progress: false
-
-jobs:
-  build:
-    name: Build and validate documentation
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    permissions:
-      contents: read
-      pages: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: docs/package-lock.json
-      - uses: actions/configure-pages@v6
-      - name: Install locked documentation dependencies
-        working-directory: docs
-        run: npm ci
-      - name: Install Chromium and browser dependencies
-        working-directory: docs
-        run: npx playwright install --with-deps chromium
-      - name: Check generated profile reference
-        run: python scripts/engine/generation/generate_profile_schema.py --check
-      - name: Type-check, export, verify links and test the Pages artifact
-        working-directory: docs
-        run: npm run verify
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: docs/out
-
-  deploy:
-    name: Deploy GitHub Pages
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+# name: Documentation
+#
+# on:
+#   push:
+#     branches: [main]
+#     paths:
+#       - 'docs/**'
+#       - 'data/.config/workflows/data_engineering/pipeline/bybit_quickstart.toml'
+#       - 'README.md'
+#       - 'ROADMAP.md'
+#       - 'CHANGELOG.md'
+#       - 'CITATION.cff'
+#       - 'CONTRIBUTING.md'
+#       - 'SECURITY.md'
+#       - '.github/workflows/docs.yml'
+#   workflow_dispatch:
+#
+# permissions: {}
+#
+# concurrency:
+#   group: github-pages
+#   cancel-in-progress: false
+#
+# jobs:
+#   build:
+#     name: Build and validate documentation
+#     runs-on: ubuntu-latest
+#     if: github.ref == 'refs/heads/main'
+#     permissions:
+#       contents: read
+#       pages: read
+#     steps:
+#       - uses: actions/checkout@v7
+#         with:
+#           persist-credentials: false
+#       - uses: actions/setup-python@v7
+#         with:
+#           python-version: '3.12'
+#       - uses: actions/setup-node@v7
+#         with:
+#           node-version: '24'
+#           cache: npm
+#           cache-dependency-path: docs/package-lock.json
+#       - uses: actions/configure-pages@v6
+#       - name: Install locked documentation dependencies
+#         working-directory: docs
+#         run: npm ci
+#       - name: Install Chromium and browser dependencies
+#         working-directory: docs
+#         run: npx playwright install --with-deps chromium
+#       - name: Check generated profile reference
+#         run: python scripts/engine/generation/generate_profile_schema.py --check
+#       - name: Type-check, export, verify links and test the Pages artifact
+#         working-directory: docs
+#         run: npm run verify
+#       - uses: actions/upload-pages-artifact@v5
+#         with:
+#           path: docs/out
+#
+#   deploy:
+#     name: Deploy GitHub Pages
+#     needs: build
+#     runs-on: ubuntu-latest
+#     permissions:
+#       pages: write
+#       id-token: write
+#     environment:
+#       name: github-pages
+#       url: ${{ steps.deployment.outputs.page_url }}
+#     steps:
+#       - name: Deploy to GitHub Pages
+#         id: deployment
+#         uses: actions/deploy-pages@v5

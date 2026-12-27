@@ -11,6 +11,7 @@ env/
 /.recordings/
 /.planning/
 /examples/
+/.ideas/
 
 # Track the Pages and Studio workflows and contribution templates.
 /.github/*
