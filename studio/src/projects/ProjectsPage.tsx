@@ -12,6 +12,7 @@ import { NewNotebookDialog, SCRATCH } from "../library/NewNotebookDialog";
 import { ProjectCreator } from "../ProjectCreator";
 import { ResearchTools } from "../ResearchTools";
 import type { components } from "../schema";
+import { ImportBox } from "./ImportBox";
 import { StarterCards, useStarters } from "./Starters";
 
 const short = (file: string) => file.slice("notebooks/".length);
@@ -85,7 +86,9 @@ function Preview({
         </div>
       ) : (
         <div className="pj-gallery pj-blank">
-          This project has no notebooks yet.
+          {project.source
+            ? "Imported. Open the project to read its files."
+            : "This project has no notebooks yet."}
         </div>
       )}
       {covering && (
@@ -281,6 +284,7 @@ export function ProjectsPage({ workspace }: { workspace: Workspace }) {
           </button>
         </div>
       </div>
+      <ImportBox navigate={navigate} />
       {inventory.error && (
         <div className="row" role="alert">
           <p>{inventory.error.message}</p>

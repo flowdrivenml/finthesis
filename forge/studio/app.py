@@ -39,6 +39,7 @@ from forge.studio import (
     my_data,
     operations,
     profile_routes,
+    project_import,
     research,
     system,
     template_preferences,
@@ -191,6 +192,8 @@ def create_app(
                         # Streamed to disk, never held in memory.
                         add_data.UPLOAD_LIMIT
                         if path == API + "/add/upload"
+                        else project_import.UPLOAD_LIMIT
+                        if path == API + "/imports/upload"
                         else 8 * 1024**2
                         if path
                         in {
@@ -277,6 +280,7 @@ def create_app(
     app.include_router(my_data.router(context), prefix=API)
     app.include_router(adapters.router(downloads), prefix=API)
     app.include_router(research.router(context), prefix=API)
+    app.include_router(project_import.router(context), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
     app.include_router(news_routes.router(news, context), prefix=API)
     app.include_router(paper_routes.router(papers, context), prefix=API)

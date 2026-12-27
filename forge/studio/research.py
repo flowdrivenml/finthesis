@@ -21,7 +21,7 @@ from forge.lab import (
 )
 from forge.lab.editors import Editor
 from forge.lab.environments.selection import associations
-from forge.lab.projects import bundles, templates
+from forge.lab.projects import bundles, imported, templates
 from forge.shared import templates as contracts
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
@@ -82,6 +82,8 @@ class Project(BaseModel):
     overrides: dict[str, str]
     modified: dict[str, int]
     kind: Literal["research", "scratchpad"]
+    # Where an imported project came from; empty for your own.
+    source: str
     # These two come first: the field below hides the module's name from them.
     cover: covers.CoverLook | None
     cover_style: covers.CoverStyle | None
@@ -186,6 +188,7 @@ def _project(item: projects.Project) -> Project:
         name=item.name,
         notebooks=["notebooks/" + name for name in files],
         kind="scratchpad" if meta.get("kind") == scratchpad.KIND else "research",
+        source=imported.source_label(item),
         covers={k: v for k, v in saved.notebooks.items() if k in files},
         cover=saved.project,
         cover_style=saved.style,

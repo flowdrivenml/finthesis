@@ -1,0 +1,163 @@
+"""Import a project from a link, folder, ZIP or notebook, and read it safely."""
+
+import shutil
+import threading
+import time
+from collections.abc import Callable
+from typing import Literal
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+
+from forge.historical.archives.storage.files import disk
+from forge.lab import projects
+from forge.lab.projects import fetch, imported
+from forge.shared.errors import FinThesisError
+from forge.startup.context import ApplicationContext
+
+UPLOAD_LIMIT = fetch.MAX_BYTES
+_RUNNING = 4
+
+
+class Begin(imported.ImportSource):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ImportJob(BaseModel):
+    id: str
+    status: Literal["running", "complete", "failed", "cancelled"]
+    step: str
+    message: str = ""
+    project: str = ""
+    seconds: float = 0
+
+
+class ImportStarted(BaseModel):
+    """A running job, or the project that already holds this."""
+
+    job: ImportJob | None = None
+    existing: str = ""
+    name: str = ""
+
+
+class ImportDownload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str = Field(min_length=1, max_length=4096)
+
+
+class Jobs:
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.items: dict[str, tuple[ImportJob, threading.Event]] = {}
+
+    def start(self, work: Callable[[fetch.Progress, threading.Event], str]) -> ImportJob:
+        job = ImportJob(id=uuid4().hex, status="running", step="Starting")
+        cancel = threading.Event()
+        with self.lock:
+            if sum(j.status == "running" for j, _ in self.items.values()) >= _RUNNING:
+                raise HTTPException(409, "Wait for the other imports to finish.")
+            for key in [k for k, (j, _) in self.items.items() if j.status != "running"][:-20]:
+                del self.items[key]
+            self.items[job.id] = job, cancel
+
+        def run() -> None:
+            began = time.monotonic()
+
+            def progress(step: str) -> None:
+                job.step = step
+
+            try:
+                job.project = work(progress, cancel)
+                job.status = "complete"
+            except FinThesisError as exc:
+                job.status = "cancelled" if cancel.is_set() else "failed"
+                job.message = str(exc)
+            except Exception:
+                job.status = "failed"
+                job.message = "The import stopped unexpectedly. Try again."
+            job.seconds = round(time.monotonic() - began, 1)
+
+        threading.Thread(target=run, daemon=True).start()
+        return job
+
+    def get(self, identity: str) -> tuple[ImportJob, threading.Event]:
+        with self.lock:
+            if item := self.items.get(identity):
+                return item
+        raise HTTPException(404, "That import is no longer known. Try again.")
+
+
+def router(context: ApplicationContext) -> APIRouter:
+    api = APIRouter()
+    paths = context.paths
+    jobs = Jobs()
+
+    def project(identity: UUID) -> projects.Project:
+        return projects.resolve(paths, str(identity))
+
+    @api.post("/imports")
+    def begin(body: Begin) -> ImportStarted:
+        imported.clean(paths)
+        if not body.again and (found := imported.existing(paths, body)):
+            return ImportStarted(existing=found.id, name=found.name)
+        return ImportStarted(
+            job=jobs.start(
+                lambda progress, cancel: imported.create(paths, body, progress, cancel).id
+            )
+        )
+
+    @api.post("/imports/upload")
+    async def upload(request: Request, upload: str, name: str) -> None:
+        """One dropped file, streamed to disk. A folder arrives file by file."""
+        destination = await disk(imported.upload_path, paths, upload, name)
+        total = 0
+        try:
+            await disk(destination.parent.mkdir, parents=True, exist_ok=True)
+            with destination.open("xb") as out:
+                async for chunk in request.stream():
+                    total += len(chunk)
+                    if total > UPLOAD_LIMIT:
+                        raise HTTPException(413, "The file is larger than 2 GiB.")
+                    await disk(out.write, chunk)
+        except BaseException:
+            shutil.rmtree(destination.parent, ignore_errors=True)
+            raise
+
+    @api.get("/imports/{identity}")
+    def status(identity: str) -> ImportJob:
+        return jobs.get(identity)[0]
+
+    @api.post("/imports/{identity}/cancel")
+    def cancel(identity: str) -> None:
+        jobs.get(identity)[1].set()
+
+    @api.get("/projects/{project_id}/import")
+    def overview(project_id: UUID) -> imported.ImportOverview:
+        return imported.overview(project(project_id))
+
+    @api.get("/projects/{project_id}/import/file")
+    def file(project_id: UUID, path: str) -> imported.ImportFile:
+        return imported.view(project(project_id), path)
+
+    @api.post("/projects/{project_id}/import/download")
+    def large(project_id: UUID, body: ImportDownload) -> ImportJob:
+        item = project(project_id)
+
+        def work(progress: fetch.Progress, cancel: threading.Event) -> str:
+            imported.download(item, body.path, progress, cancel)
+            return item.id
+
+        return jobs.start(work)
+
+    @api.post("/projects/{project_id}/import/history")
+    def history(project_id: UUID) -> ImportJob:
+        item = project(project_id)
+
+        def work(progress: fetch.Progress, cancel: threading.Event) -> str:
+            imported.history(item, progress, cancel)
+            return item.id
+
+        return jobs.start(work)
+
+    return api

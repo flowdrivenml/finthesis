@@ -1702,6 +1702,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Begin */
+        post: operations["begin_api_v1_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload
+         * @description One dropped file, streamed to disk. A folder arrives file by file.
+         */
+        post: operations["upload_api_v1_imports_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_api_v1_imports__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{identity}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_imports__identity__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_projects__project_id__import_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** File */
+        get: operations["file_api_v1_projects__project_id__import_file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Large */
+        post: operations["large_api_v1_projects__project_id__import_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** History */
+        post: operations["history_api_v1_projects__project_id__import_history_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover": {
         parameters: {
             query?: never;
@@ -4905,6 +5044,34 @@ export interface components {
             /** Notebook */
             notebook?: string | null;
         };
+        /** Begin */
+        Begin: {
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+            /**
+             * Upload
+             * @default
+             */
+            upload: string;
+            /**
+             * Copy Folder
+             * @default true
+             */
+            copy_folder: boolean;
+            /**
+             * Again
+             * @default false
+             */
+            again: boolean;
+        };
         /** Bookmark */
         Bookmark: {
             /** Saved */
@@ -6380,6 +6547,141 @@ export interface components {
              */
             replace: boolean;
         };
+        /** ImportDownload */
+        ImportDownload: {
+            /** Path */
+            path: string;
+        };
+        /** ImportEntry */
+        ImportEntry: {
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "notebook" | "script" | "data" | "packages" | "document" | "other";
+        };
+        /** ImportFile */
+        ImportFile: {
+            /** Path */
+            path: string;
+            /** Size */
+            size: number;
+            notebook?: components["schemas"]["NotebookPreview"] | null;
+            /** Text */
+            text?: string | null;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** ImportJob */
+        ImportJob: {
+            /** Id */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "complete" | "failed" | "cancelled";
+            /** Step */
+            step: string;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Project
+             * @default
+             */
+            project: string;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+        };
+        /** ImportOverview */
+        ImportOverview: {
+            record: components["schemas"]["ImportRecord"];
+            /** Root */
+            root: string;
+            /** Files */
+            files: components["schemas"]["ImportEntry"][];
+            /** Total */
+            total: number;
+            /** Readme */
+            readme: string;
+            /** Readme Path */
+            readme_path: string;
+            /** License */
+            license: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** ImportRecord */
+        ImportRecord: {
+            kind: components["schemas"]["forge__lab__projects__imported__Kind"];
+            /** Source */
+            source: string;
+            /**
+             * Folder
+             * @default
+             */
+            folder: string;
+            /**
+             * Ref
+             * @default
+             */
+            ref: string;
+            /**
+             * Commit
+             * @default
+             */
+            commit: string;
+            /**
+             * Focus
+             * @default
+             */
+            focus: string;
+            /**
+             * Imported At
+             * @default 0
+             */
+            imported_at: number;
+            /**
+             * Large
+             * @default []
+             */
+            large: components["schemas"]["LargeFile"][];
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+        };
+        /**
+         * ImportStarted
+         * @description A running job, or the project that already holds this.
+         */
+        ImportStarted: {
+            job?: components["schemas"]["ImportJob"] | null;
+            /**
+             * Existing
+             * @default
+             */
+            existing: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
         /** ImportTemplate */
         ImportTemplate: {
             name: components["schemas"]["forge__studio__research__Name"];
@@ -6520,7 +6822,7 @@ export interface components {
             source_id: string;
             /** Published At */
             published_at: string;
-            type: components["schemas"]["Kind"];
+            type: components["schemas"]["forge__lab__news__models__Kind"];
             /** Title */
             title: string;
             /** Url */
@@ -6597,8 +6899,6 @@ export interface components {
             /** Error */
             error: string;
         };
-        /** @enum {string} */
-        Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
         /** Known */
         Known: {
             /** Exchanges */
@@ -6611,6 +6911,17 @@ export interface components {
         "Label-Input": string;
         /** @enum {string} */
         "Label-Output": "open_source" | "free" | "account";
+        /** LargeFile */
+        LargeFile: {
+            /** Path */
+            path: string;
+            /** Size */
+            size: number | null;
+            /** Oid */
+            oid: string;
+            /** Lfs */
+            lfs: boolean;
+        };
         /** Layout */
         Layout: {
             /**
@@ -8127,6 +8438,8 @@ export interface components {
              * @enum {string}
              */
             kind: "research" | "scratchpad";
+            /** Source */
+            source: string;
             cover: components["schemas"]["CoverLook"] | null;
             cover_style: components["schemas"]["CoverStyle"] | null;
             /** Covers */
@@ -9401,6 +9714,10 @@ export interface components {
             /** Version */
             version?: string | null;
         };
+        /** @enum {string} */
+        forge__lab__news__models__Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
+        /** @enum {string} */
+        forge__lab__projects__imported__Kind: "github" | "zip" | "file" | "copy" | "folder";
         /** Wanted */
         forge__studio__adapters__Wanted: {
             source: components["schemas"]["Source"];
@@ -13000,6 +13317,263 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    begin_api_v1_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Begin"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_v1_imports_upload_post: {
+        parameters: {
+            query: {
+                upload: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_imports__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_imports__identity__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_projects__project_id__import_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    file_api_v1_projects__project_id__import_file_get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportFile"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    large_api_v1_projects__project_id__import_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportDownload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_v1_projects__project_id__import_history_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJob"];
                 };
             };
             /** @description Validation Error */

@@ -12,9 +12,11 @@ import { NotebookActions } from "../NotebookActions";
 import { editorFor, label, notebookList } from "../notebooks";
 import { ProjectSettings } from "../ProjectCreator";
 import { ImportTemplate } from "../ResearchTools";
+import { Imported } from "./Imported";
 import { Sessions, useMarimoSessions } from "./Sessions";
 
 const tabs = {
+  files: "Project files",
   overview: "Overview",
   notebooks: "Notebooks",
   environment: "Environment",
@@ -33,7 +35,8 @@ export function ProjectDashboard({
   const params = new URLSearchParams(location.search);
   const asked = params.get("tab") as Tab;
   const file = params.get("file") ?? "";
-  const tab: Tab = asked in tabs ? asked : file ? "notebooks" : "overview";
+  const home: Tab = project.source ? "files" : "overview";
+  const tab: Tab = asked in tabs ? asked : file ? "notebooks" : home;
   const [creating, create] = useState(params.has("new"));
   const [search, filter] = useState(file.split("/").pop() ?? "");
   const environments = useEnvironments();
@@ -138,9 +141,11 @@ export function ProjectDashboard({
                 label: projectTitle(project, projects),
               }}
             />
-            <button onClick={() => navigate("/apps?project=" + project.id)}>
-              Open project in
-            </button>
+            {!project.source && (
+              <button onClick={() => navigate("/apps?project=" + project.id)}>
+                Open project in
+              </button>
+            )}
             <button onClick={() => navigate("/datasets")}>
               Choose data for research
             </button>
@@ -152,20 +157,23 @@ export function ProjectDashboard({
         </div>
       </div>
       <nav className="pj-tabs" aria-label="Project sections">
-        {Object.entries(tabs).map(([id, name]) => (
-          <a
-            key={id}
-            href={address + "?tab=" + id}
-            aria-current={id === tab ? "page" : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate(address + "?tab=" + id);
-            }}
-          >
-            {name}
-          </a>
-        ))}
+        {Object.entries(tabs)
+          .filter(([id]) => id !== "files" || project.source)
+          .map(([id, name]) => (
+            <a
+              key={id}
+              href={address + "?tab=" + id}
+              aria-current={id === tab ? "page" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(address + "?tab=" + id);
+              }}
+            >
+              {name}
+            </a>
+          ))}
       </nav>
+      {tab === "files" && project.source && <Imported project={project} />}
       {(marimo.error || lab.error) && tab !== "notebooks" && (
         <p role="alert">{(marimo.error ?? lab.error)?.message}</p>
       )}

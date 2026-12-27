@@ -19,6 +19,7 @@ import { api, type Workspace } from "./api";
 import type { components } from "./schema";
 import { label } from "./notebooks";
 import { useEnvironments } from "./Environments";
+import { ImportBox } from "./projects/ImportBox";
 import { editorTab, notebookList } from "./notebooks";
 import { useMutation } from "@tanstack/react-query";
 import { post } from "./api";
@@ -151,6 +152,7 @@ export default function Overview({
             Browse templates
           </button>
         </div>
+        <ImportBox navigate={navigate} />
       </section>
       {operations.data &&
         (operations.data.operations.some((op) => op.active) ||
