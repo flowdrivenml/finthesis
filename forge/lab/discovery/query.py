@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
 from .associations import Association
@@ -44,6 +44,9 @@ class Entry:
     release_at: str | None = None
     unavailable: bool = False
     categories: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    # Matches that count only in the Emerging and Learn views.
+    emerging: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    learn: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
     packages: list[Association] = field(default_factory=list[Association])
     package_checked: bool = False
     saved: bool = False
@@ -195,6 +198,25 @@ def _predicates(
         limit = (now - timedelta(days=filters.updated_within)).timestamp()
         result["updated_within"] = lambda e: (moment(e.repository.pushed_at) or 0) >= limit
     return result
+
+
+LEARNING: frozenset[ResourceType] = frozenset(
+    {"educational", "research", "notebook", "curated-list"}
+)
+
+
+def viewed(entries: Iterable[Entry], filters: Filters) -> list[Entry]:
+    """Membership as the chosen view counts it. Ordinary views are unchanged."""
+    found = list(entries)
+    if filters.emerging:
+        found = [replace(e, categories=e.emerging) for e in found if e.emerging]
+    if filters.learn:
+        found = [
+            replace(e, categories={**e.learn, **e.categories}) if e.learn else e
+            for e in found
+            if e.kind in LEARNING
+        ]
+    return found
 
 
 def statuses(entry: Entry, now: datetime) -> set[str]:

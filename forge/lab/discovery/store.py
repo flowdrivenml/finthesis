@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS alias (
 CREATE TABLE IF NOT EXISTS category_match (
   category_id TEXT NOT NULL, repository_id INTEGER NOT NULL, reasons TEXT NOT NULL,
   PRIMARY KEY (category_id, repository_id));
+CREATE TABLE IF NOT EXISTS emerging_match (
+  category_id TEXT NOT NULL, repository_id INTEGER NOT NULL, reasons TEXT NOT NULL,
+  PRIMARY KEY (category_id, repository_id));
+CREATE TABLE IF NOT EXISTS learn_match (
+  category_id TEXT NOT NULL, repository_id INTEGER NOT NULL, reasons TEXT NOT NULL,
+  PRIMARY KEY (category_id, repository_id));
 CREATE TABLE IF NOT EXISTS provenance (
   query TEXT NOT NULL, repository_id INTEGER NOT NULL,
   PRIMARY KEY (query, repository_id));
@@ -286,7 +292,9 @@ class Store:
         if count > MAX_REPOSITORIES:
             db.execute(
                 "DELETE FROM repository WHERE id IN (SELECT id FROM repository WHERE id NOT IN "
-                "(SELECT repository_id FROM category_match) ORDER BY fetched_at LIMIT ?)",
+                "(SELECT repository_id FROM category_match UNION "
+                "SELECT repository_id FROM emerging_match UNION "
+                "SELECT repository_id FROM learn_match) ORDER BY fetched_at LIMIT ?)",
                 (count - MAX_REPOSITORIES,),
             )
             for table in ("alias", "provenance", "document", "association", "package_check"):
@@ -305,6 +313,8 @@ class Store:
                 "repository",
                 "alias",
                 "category_match",
+                "emerging_match",
+                "learn_match",
                 "provenance",
                 "query_state",
                 "document",

@@ -182,6 +182,18 @@ test("Specializations: directory, page, Explore, sidebar and Ctrl K", async () =
     await shot("specialization");
     await button("Trending now").click();
     await page.getByRole("heading", { name: /^Trending starts in/ }).waitFor();
+    // Emerging and Learn have their own membership and say so when empty.
+    await button("Best fit").click();
+    await button("Clear all").click();
+    await button("Emerging").click();
+    await page.getByRole("heading", { name: "Nothing emerging yet" }).waitFor();
+    await page.getByText(/created since \d{4}-\d{2}-01/).waitFor();
+    await button("Learn").click();
+    await page
+      .getByRole("heading", {
+        name: "No learning material in the catalogue yet",
+      })
+      .waitFor();
     await button("Best fit").click();
 
     // A saved search remembers the specialization.

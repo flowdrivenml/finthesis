@@ -78,6 +78,9 @@ class Filters(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     q: str = Field(default="", max_length=200)
+    # Views with their own membership: recent small projects, and learning material.
+    emerging: bool = False
+    learn: bool = False
     specializations: list[str] = Field(default_factory=list[str], max_length=32)
     categories: list[str] = Field(default_factory=list[str], max_length=64)
     category_mode: Literal["any", "all"] = "any"

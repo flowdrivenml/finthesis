@@ -9,6 +9,8 @@ type Item = Schema["SpecializationSummary"];
 
 export const VIEW_NAMES = [
   ["", "Best fit"],
+  ["emerging", "Emerging"],
+  ["learn", "Learn"],
   ["trending", "Trending now"],
 ] as const;
 const ROLE_NAMES = {
@@ -125,12 +127,29 @@ export function Specialization({
           fixed={{
             specializations: [id],
             categories: section?.categories,
+            emerging: view === "emerging",
+            learn: view === "learn",
           }}
           order={view === "trending" ? "trending7" : null}
           filters={filters}
           page={page}
           change={change}
-          empty={<Nothing item={item} name={section?.name} refresh={refresh} />}
+          empty={
+            view === "emerging" ? (
+              <>
+                <h2>Nothing emerging yet</h2>
+                <p>
+                  This lists matching projects created since{" "}
+                  {overview.emerging_since} with a few stars. They are searched
+                  only for what you follow.
+                </p>
+              </>
+            ) : view === "learn" ? (
+              <h2>No learning material in the catalogue yet</h2>
+            ) : (
+              <Nothing item={item} name={section?.name} refresh={refresh} />
+            )
+          }
         />
       )}
       {!!item.related?.length && (

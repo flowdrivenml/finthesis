@@ -5141,6 +5141,16 @@ export interface components {
              * @default
              */
             q: string;
+            /**
+             * Emerging
+             * @default false
+             */
+            emerging: boolean;
+            /**
+             * Learn
+             * @default false
+             */
+            learn: boolean;
             /** Specializations */
             specializations?: string[];
             /** Categories */
@@ -6133,6 +6143,8 @@ export interface components {
             sync: components["schemas"]["SyncStatus"];
             /** History Days */
             history_days: number;
+            /** Emerging Since */
+            emerging_since: string;
             /** Rules Problem */
             rules_problem?: string | null;
             /** Specializations */

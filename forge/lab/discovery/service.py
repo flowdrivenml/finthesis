@@ -31,7 +31,7 @@ from .models import Decision, Filters, PackageState, Reason, Repository, Sort
 from .relevance import Label
 from .specializations import Fit, Specialization
 from .store import Store
-from .sync import Mode, Synchronizer, SyncStatus, TradingFirst, plan
+from .sync import EMERGING_STARS, Mode, Synchronizer, SyncStatus, TradingFirst, emerging_since, plan
 
 PAGE_SIZE = 24
 STAR_PAGES = 10
@@ -211,6 +211,8 @@ class Overview(BaseModel):
     stars: list[StarAccount]
     sync: SyncStatus
     history_days: int
+    # Emerging lists projects created from this day.
+    emerging_since: str
     rules_problem: str | None = None
     specializations: list[SpecializationSummary] = Field(
         default_factory=list[SpecializationSummary]
@@ -278,6 +280,10 @@ def _standard_packages() -> dict[str, str]:
     return result
 
 
+# Topics and words that keep curated lists out of ordinary categories.
+LISTS = frozenset({"awesome", "awesome-list"})
+
+
 def referenced(entry: query.Entry) -> bool:
     return bool(entry.categories or entry.saved or entry.collections or entry.decision == "trading")
 
@@ -313,6 +319,7 @@ class Discovery:
             self.store,
             self.github,
             classify=self.classify,
+            core=self._followed_core,
             categories=lambda: self.definitions.load()[0],
             active=self._active,
             trading=self._trading,
@@ -405,6 +412,15 @@ class Discovery:
             + datetime.now(UTC).date().isoformat()
         )
 
+    def _followed_core(self) -> list[str]:
+        known = self.specializations()
+        return [
+            category
+            for key in self.store.following()
+            if key in known
+            for category in known[key].categories("core")
+        ]
+
     def classify(self, repositories: Sequence[Repository]) -> None:
         rules = self._rules()
         judge = self.relevance()[1]
@@ -416,6 +432,31 @@ class Discovery:
             if rule.category.id in judge.general and rule.category.min_stars > floor
             else rule
             for rule in rules
+        ]
+        since = emerging_since(datetime.now(UTC).date()).isoformat()
+        small = [
+            Rule(
+                rule.category.model_copy(
+                    update={"min_stars": min(rule.category.min_stars, EMERGING_STARS)}
+                )
+            )
+            for rule in rules
+        ]
+        # Curated lists are excluded almost everywhere; Learn lets them back in.
+        lists = [
+            Rule(
+                rule.category.model_copy(
+                    update={
+                        "excluded_topics": [
+                            x for x in rule.category.excluded_topics if x not in LISTS
+                        ],
+                        "excluded_keywords": [
+                            x for x in rule.category.excluded_keywords if x not in LISTS
+                        ],
+                    }
+                )
+            )
+            for rule in lowered
         ]
         with self.store.cache() as db:
             for item in repositories:
@@ -430,6 +471,20 @@ class Discovery:
                         if (reasons := rule.evaluate(subject)) is not None
                     ],
                 )
+                views = {
+                    "emerging_match": small if (item.created_at or "") >= since else [],
+                    "learn_match": lists if classify.resource_type(item) == "curated-list" else [],
+                }
+                for table, chosen in views.items():
+                    db.execute(f"DELETE FROM {table} WHERE repository_id=?", (item.id,))
+                    db.executemany(
+                        f"INSERT INTO {table} VALUES (?, ?, ?)",
+                        [
+                            (rule.category.id, item.id, json.dumps(reasons))
+                            for rule in chosen
+                            if (reasons := rule.evaluate(subject)) is not None
+                        ],
+                    )
             self.store.bump(db)
 
     def _ensure_classified(self) -> None:
@@ -442,7 +497,8 @@ class Discovery:
             return
         with self.store.cache() as db:
             rows = db.execute("SELECT data FROM repository").fetchall()
-            db.execute("DELETE FROM category_match")
+            for table in ("category_match", "emerging_match", "learn_match"):
+                db.execute(f"DELETE FROM {table}")
         self.classify([Repository.model_validate_json(row[0]) for row in rows])
         self.store.set_meta("definitions", key)
 
@@ -474,6 +530,12 @@ class Discovery:
                 for category, identity, reasons in db.execute("SELECT * FROM category_match"):
                     if entry := result.get(identity):
                         entry.categories[category] = json.loads(reasons)
+                for category, identity, reasons in db.execute("SELECT * FROM emerging_match"):
+                    if entry := result.get(identity):
+                        entry.emerging[category] = json.loads(reasons)
+                for category, identity, reasons in db.execute("SELECT * FROM learn_match"):
+                    if entry := result.get(identity):
+                        entry.learn[category] = json.loads(reasons)
                 checked = {r[0] for r in db.execute("SELECT repository_id FROM package_check")}
                 readmes: dict[int, str] = dict(
                     db.execute("SELECT repository_id, body FROM document WHERE kind='readme'")
@@ -507,7 +569,8 @@ class Discovery:
             for entry in result.values():
                 entry.verdict = judge.judge(
                     entry.subject,
-                    entry.categories,
+                    # A repository only Emerging or Learn knows is judged by those.
+                    entry.categories or {**entry.learn, **entry.emerging},
                     builtin=known,
                     tagged=entry.decision == "trading",
                 )
@@ -670,7 +733,7 @@ class Discovery:
         saved = Filters.model_validate_json(filters or "{}")
         if problem := self._missing(saved):
             return [], problem  # Never silently broaden a saved search.
-        population = [e for e in entries.values() if offered(e, label)]
+        population = [e for e in query.viewed(entries.values(), saved) if offered(e, label)]
         if not {"archived", "fork"} & set(saved.status):
             population = [e for e in population if referenced(e)]
         outcome = query.run(
@@ -731,7 +794,7 @@ class Discovery:
                     )
                     tools = len(narrowed.entries)
             case "all":
-                population = [e for e in population if suggested(e)]
+                population = query.viewed([e for e in population if suggested(e)], request.filters)
                 # Entries no enabled rule or library item refers to stay stored but
                 # hidden, unless the reader asks for what rules usually leave out.
                 if not {"archived", "fork"} & set(request.filters.status):
@@ -883,6 +946,7 @@ class Discovery:
             ],
             sync=self.synchronizer.status(),
             history_days=history,
+            emerging_since=emerging_since(datetime.now(UTC).date()).isoformat(),
             rules_problem=problem or self.relevance()[2],
             specializations=summaries,
             specializations_problem=unreadable,

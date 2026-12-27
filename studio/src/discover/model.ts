@@ -19,6 +19,8 @@ export type Facet =
 
 export const emptyFilters = (): Required<Filters> => ({
   q: "",
+  emerging: false,
+  learn: false,
   specializations: [],
   categories: [],
   category_mode: "any",
@@ -252,7 +254,12 @@ export const describeError = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
 /** Conditions a page owns: sent with every query, never shown or cleared. */
-export type Fixed = { specializations?: string[]; categories?: string[] };
+export type Fixed = {
+  specializations?: string[];
+  categories?: string[];
+  emerging?: boolean;
+  learn?: boolean;
+};
 
 /** No category has this id, so asking for it finds nothing. */
 const NOTHING = "none-of-these";
@@ -265,6 +272,8 @@ export function within(
   if (!fixed) return filters;
   const next = {
     ...filters,
+    emerging: fixed.emerging ?? filters.emerging,
+    learn: fixed.learn ?? filters.learn,
     specializations: fixed.specializations ?? filters.specializations,
   };
   const own = fixed.categories;

@@ -15,6 +15,7 @@ from bisect import bisect_right
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from itertools import accumulate
 from typing import Literal, TextIO
 
@@ -36,6 +37,8 @@ METADATA_BUDGET = 30
 RELEASE_BUDGET = 8
 AVATAR_BUDGET = 300
 LONGEST_WAIT = 75
+EMERGING_STARS = 3
+EMERGING_MARK = " created:>="
 
 Mode = Literal["full", "stale", "categories", "metadata"]
 State = Literal[
@@ -166,6 +169,24 @@ def plan(
     return result
 
 
+def emerging_since(today: date) -> date:
+    """The first day of the previous calendar quarter: three to six months back.
+
+    It moves four times a year, so a search keeps its text and its cache entry.
+    """
+    quarter = (today.month - 1) // 3
+    if quarter:
+        return date(today.year, 3 * quarter - 2, 1)
+    return date(today.year - 1, 10, 1)
+
+
+def emerging_queries(topics: Sequence[str], since: date) -> list[Query]:
+    return [
+        Query(f"topic:{topic}{EMERGING_MARK}{since.isoformat()} stars:>={EMERGING_STARS}")
+        for topic in dict.fromkeys(topics)
+    ]
+
+
 class Synchronizer:
     """One background job per process, and per cache folder through a file lock."""
 
@@ -179,6 +200,7 @@ class Synchronizer:
         active: Callable[[Category], bool] = lambda _: True,
         trading: Callable[[], TradingFirst] = TradingFirst,
         clock: Callable[[], float] = time.time,
+        core: Callable[[], Sequence[str]] = tuple,
     ) -> None:
         self.store = store
         self.github = github
@@ -187,6 +209,8 @@ class Synchronizer:
         self.active = active
         self.trading = trading
         self.clock = clock
+        # Core categories of followed specializations, searched for recent projects.
+        self.core = core
         self.cancel = threading.Event()
         self.thread: threading.Thread | None = None
         self._lock = threading.Lock()
@@ -229,7 +253,10 @@ class Synchronizer:
             if mode == "stale" and (
                 (previous.last_success is None and not selected)
                 or (previous.retry_at or 0) > self.clock()
-                or not self._pending(self._wanted(mode, set(selected), tools), FRESH_SECONDS)
+                or not (
+                    self._pending(self._wanted(mode, set(selected), tools), FRESH_SECONDS)
+                    or self._pending(self._recent(set(selected)), FRESH_SECONDS)
+                )
             ):
                 return previous
             self.store.cache_folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -319,6 +346,20 @@ class Synchronizer:
             discover=not selected,
         )
 
+    def _recent(self, selected: set[str]) -> list[Query]:
+        """Searches for new projects, only for what the reader follows."""
+        core = set(self.core())
+        topics = [
+            topic
+            for category in self.categories()
+            if category.enabled
+            and category.id in core
+            and (not selected or category.id in selected)
+            for topic in (category.topics_any or category.topics_all[:1])
+        ]
+        since = emerging_since(datetime.fromtimestamp(self.clock(), UTC).date())
+        return emerging_queries(topics, since)
+
     def _pending(self, wanted: Sequence[Query], age: float) -> list[Query]:
         """Queries due for a search: never-run first, then the oldest."""
         with self.store.cache() as db:
@@ -388,7 +429,10 @@ class Synchronizer:
                 for row in db.execute("SELECT query, fetched_at, etag, pages FROM query_state")
             }
         age = FORCED_SECONDS if mode == "categories" else FRESH_SECONDS
+        # Recent projects come after ordinary searches and share the budget.
         pending = self._pending(self._wanted(mode, selected, tools), age)
+        pending += self._pending(self._recent(selected), age)
+        self._forget_past()
         remaining = len(pending)
         spent = list(accumulate(q.pages for q in pending))
         pending = pending[: bisect_right(spent, REQUEST_BUDGET)]
@@ -418,6 +462,16 @@ class Synchronizer:
         if remaining > len(pending):
             status.message = f"{remaining - len(pending)} searches remain for the next refresh."
         return True
+
+    def _forget_past(self) -> None:
+        """Drop the state of searches for an earlier quarter."""
+        since = emerging_since(datetime.fromtimestamp(self.clock(), UTC).date())
+        with self.store.cache() as db:
+            for table in ("query_state", "provenance"):
+                db.execute(
+                    f"DELETE FROM {table} WHERE instr(query, ?) AND NOT instr(query, ?)",
+                    (EMERGING_MARK, EMERGING_MARK + since.isoformat()),
+                )
 
     def _patiently[T](self, call: Callable[[], T]) -> T:
         """Wait out short rate-limit windows; give up on long ones."""
