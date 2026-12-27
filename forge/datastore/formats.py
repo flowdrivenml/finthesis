@@ -64,6 +64,25 @@ def formats() -> dict[str, Format]:
     }
 
 
+def own(name: str, source: str, found: Any) -> Format | None:
+    """A source's own type, such as ``bybit.long_short_ratio``: the common
+    columns and any others of an exact type."""
+    if not name.startswith(source + "."):
+        return None
+    common = tomllib.loads(FILE.read_text("utf-8"))["common"]
+    extra: dict[str, str] = {}
+    for field in found:
+        if field.name in common:
+            continue
+        for kind in ("text", "time", "decimal", "int", "bool"):
+            if _type_matches(field.type, kind):
+                extra[field.name] = kind + "?"
+                break
+        else:
+            return None
+    return Format(name, 1, False, common | extra, {})
+
+
 def arrow_type(kind: str) -> Any:
     pa = arrow()
     return {
@@ -110,7 +129,7 @@ def check_file(path: Path) -> Checked:
         metadata = {key.decode(): value.decode() for key, value in found.items()}
         name: str = metadata.get(FORMAT, "")
         source: str = metadata.get(SOURCE, "")
-        spec = formats().get(name)
+        spec = formats().get(name) or own(name, source, parquet.schema_arrow)
         if spec is None or not source:
             raise CheckError(f"{path.name} does not name its format and source in its metadata.")
         if metadata.get(VERSION) != str(spec.version):

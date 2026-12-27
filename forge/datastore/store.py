@@ -488,7 +488,7 @@ class Store:
                         name=name,
                         type=type,
                         format=(
-                            f"{type} v{formats()[type].version}"
+                            f"{type} v{formats()[type].version if type in formats() else 1}"
                             if kind == "canonical"
                             else described.format
                             if described

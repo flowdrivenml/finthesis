@@ -390,3 +390,32 @@ def test_commands_leave_the_current_registry_alone(
     assert run("remove", NAME)["kind"] == "raw"
     assert run("rebuild") == {"datasets": 0}
     assert current.read_bytes() == before
+
+
+def test_a_sources_own_type_needs_exact_columns(registry: Store, tmp_path: Path) -> None:
+    name = "bybit.long_short_ratio"
+
+    def made(folder: str, ratio: pa.DataType) -> Path:
+        table = pa.table(
+            {
+                "market": pa.array(["bybit/btcusdt-perp"], pa.string()),
+                "event_time": pa.array([START], pa.timestamp("ns", tz="UTC")),
+                "receive_time": pa.array([None], pa.timestamp("ns", tz="UTC")),
+                "buy_ratio": pa.array([None], ratio),
+            }
+        ).replace_schema_metadata(
+            {"finthesis.format": name, "finthesis.version": "1", "finthesis.source": "bybit"}
+        )
+        path = tmp_path / folder / "a.parquet"
+        path.parent.mkdir()
+        pq.write_table(table, path)
+        document = adapter_folder(path.parent, path) / "dataset.json"
+        value = json.loads(document.read_text())
+        value |= {"name": "bybit/btcusdt-perp/long-short", "type": name, "source": "bybit"}
+        document.write_text(json.dumps(value))
+        return path.parent
+
+    with pytest.raises(CheckError, match="does not name its format"):
+        registry.add(made("inexact", pa.float64()))
+    added = registry.add(made("exact", pa.decimal128(38, 18)))
+    assert added.dataset.format == name + " v1"
