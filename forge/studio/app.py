@@ -210,13 +210,21 @@ def create_app(
                         )
             try:
                 with database_environment(testing=context.testing), pinned_registry(info.registry):
-                    if path.startswith(API + "/") and path not in (
-                        API + "/context",
-                        API + "/diagnostics",
-                        API + "/environment",
-                        API + "/admin/database",
-                        API + "/admin/migrate/preview",
-                        API + "/admin/migrate/confirm",
+                    if (
+                        path.startswith(API + "/")
+                        and path
+                        not in (
+                            API + "/context",
+                            API + "/diagnostics",
+                            API + "/environment",
+                            API + "/admin/database",
+                            API + "/admin/migrate/preview",
+                            API + "/admin/migrate/confirm",
+                        )
+                        and not (
+                            # The instrument list is files of its own and needs no registry.
+                            path.startswith(API + "/instruments")
+                        )
                     ):
                         if (
                             not info.registry

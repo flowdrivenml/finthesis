@@ -8,7 +8,9 @@ import pytest
 from fastapi import FastAPI
 
 from forge.startup.context import ApplicationContext, build_context
+from forge.studio import app as studio
 from forge.studio import instruments as page
+from forge.studio.session import Session
 from forge.tests.unit.instruments.exchange_answers import NOW, edited, run, sample
 
 DAY = 86_400 * 10**9
@@ -152,3 +154,23 @@ async def test_refresh_reports_each_exchange_and_can_be_stopped(
         assert again.status_code == 409
         stopped = (await api.post("/instruments/refresh/stop")).json()
         assert not stopped["running"] and stopped["exchanges"][0]["state"] == "stopped"
+
+
+@pytest.mark.anyio
+async def test_the_page_works_without_a_registry(
+    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def none(_: ApplicationContext) -> None:
+        return None
+
+    monkeypatch.setattr(studio, "registry", none)
+    session = Session(8123)
+    app = studio.create_app(context, session, browser=False)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url=session.origin,
+        cookies={session.cookie: session._session},  # pyright: ignore[reportPrivateUsage]
+    ) as client:
+        assert (await client.get("/api/v1/datasets")).status_code == 409
+        for path in ("", "/fields", "/coins", "/refresh"):
+            assert (await client.get("/api/v1/instruments" + path)).status_code == 200
