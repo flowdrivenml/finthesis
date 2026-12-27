@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from forge.lab.environments.management import managed_requirements, normalize, source_checkout
 from forge.lab.environments.selection import STANDARD, lease, load
-from forge.lab.projects import preview
+from forge.lab.projects import needs, preview
 from forge.lab.projects.templates import Notebook
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -112,20 +112,8 @@ CATEGORIES = (
     "custom",
 )
 # Import names whose distribution is named differently.
-_DISTRIBUTIONS = {
-    "sklearn": "scikit-learn",
-    "cv2": "opencv-python",
-    "yaml": "PyYAML",
-    "PIL": "Pillow",
-    "bs4": "beautifulsoup4",
-    "dateutil": "python-dateutil",
-    "dotenv": "python-dotenv",
-    "forge": "finthesis",
-    "skopt": "scikit-optimize",
-    "Bio": "biopython",
-    "attr": "attrs",
-    "IPython": "ipython",
-}
+# Only checked entries: a name that merely matches may be another project.
+_DISTRIBUTIONS = needs.CHECKED | {"forge": "finthesis"}
 
 type DependencyStatus = Literal["compatible", "missing", "incompatible", "managed", "unknown"]
 

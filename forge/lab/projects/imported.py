@@ -77,6 +77,8 @@ class ImportRecord(BaseModel):
     environment: str = ""
     trusted: bool = False
     packages: str = ""  # what the environment was built for
+    # Imported by the code but not installed, with the files that use it.
+    left_out: dict[str, list[str]] = {}
     wanted: str = ""
     access: str = ""
 
@@ -601,6 +603,34 @@ def view(project: projects.Project, path: str) -> ImportFile:
         result.text = data[:_TEXT].decode("utf-8", "replace")
         result.truncated = len(data) > _TEXT
     return result
+
+
+def notebooks(project: projects.Project) -> list[str]:
+    """The notebooks among an imported project's own files."""
+    if not record(project):
+        return []
+    found: list[str] = []
+    with suppress(FinThesisError, OSError):
+        root = files_root(project)
+        for base, folders, names in os.walk(root):
+            folders[:] = sorted(
+                f for f in folders if f != ".git" and f not in fetch.SKIPPED_FOLDERS
+            )
+            for name in sorted(names):
+                path = Path(base, name)
+                if path.suffix.lower() not in {".py", ".ipynb"}:
+                    continue
+                with suppress(OSError):
+                    info = path.lstat()
+                    relative = path.relative_to(root).as_posix()
+                    if (
+                        stat.S_ISREG(info.st_mode)
+                        and _kind(root, relative, info.st_size) == "notebook"
+                    ):
+                        found.append(relative)
+            if len(found) >= 2000:
+                break
+    return found
 
 
 def source_label(project: projects.Project) -> str:

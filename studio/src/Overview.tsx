@@ -20,6 +20,7 @@ import type { components } from "./schema";
 import { label } from "./notebooks";
 import { useEnvironments } from "./Environments";
 import { ImportBox } from "./projects/ImportBox";
+import { notebookCount } from "./names";
 import { editorTab, notebookList } from "./notebooks";
 import { useMutation } from "@tanstack/react-query";
 import { post } from "./api";
@@ -293,8 +294,8 @@ export default function Overview({
               <span>
                 <strong>{p.name}</strong>
                 <small>
-                  {p.notebooks.length} notebook
-                  {p.notebooks.length === 1 ? "" : "s"} ·{" "}
+                  {notebookCount(p)} notebook
+                  {notebookCount(p) === 1 ? "" : "s"} ·{" "}
                   {envs.data?.find((e) => e.id === p.environment)?.name ??
                     "Check Python environment"}
                 </small>

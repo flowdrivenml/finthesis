@@ -87,7 +87,11 @@ class Session:
             or len(trials) + max(0, n_trials - waiting) > self.definition.trial_ceiling
         ):
             raise ValueError("Requested trials outside the remaining budget.")
-        uri = (tracking_uri if tracking_uri is not None else os.environ.get("MLFLOW_TRACKING_URI")) if track else None
+        uri = (
+            (tracking_uri if tracking_uri is not None else os.environ.get("MLFLOW_TRACKING_URI"))
+            if track
+            else None
+        )
         if not uri:
             self.study.optimize(objective, n_trials=n_trials, n_jobs=1)
             return
@@ -95,7 +99,9 @@ class Session:
         import mlflow
         from mlflow.tracking import MlflowClient
 
-        art_root = artifact_root if artifact_root is not None else os.environ.get("MLFLOW_ARTIFACT_ROOT")
+        art_root = (
+            artifact_root if artifact_root is not None else os.environ.get("MLFLOW_ARTIFACT_ROOT")
+        )
         exp_name = experiment_name or self.study.study_name
         mlflow.set_tracking_uri(uri)
         client = MlflowClient(tracking_uri=uri)

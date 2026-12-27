@@ -305,6 +305,7 @@ def build_revision(
     pins: Sequence[str] | None = None,
     previous: Environment | None = None,
     allow_build: bool = False,
+    binary_only: Sequence[str] = (),
 ) -> Environment:
     def stage(message: str) -> None:
         if progress:
@@ -403,7 +404,11 @@ def build_revision(
                     "--python",
                     str(executable),
                     # Building a package runs its code, so it is asked for first.
-                    *([] if allow_build else ["--only-binary=:all:"]),
+                    *(
+                        ([f"--only-binary={','.join(binary_only)}"] if binary_only else [])
+                        if allow_build
+                        else ["--only-binary=:all:"]
+                    ),
                     "--constraint",
                     str(constraints),
                     *direct.values(),
@@ -462,6 +467,7 @@ def create(
     offline: bool = False,
     progress: Progress | None = None,
     allow_build: bool = False,
+    binary_only: Sequence[str] = (),
 ) -> Environment:
     """Provision a new isolated environment, optionally restoring exact versions."""
     if lock is not None and packages:
@@ -479,6 +485,7 @@ def create(
         progress,
         pins=lock.packages if lock else None,
         allow_build=allow_build,
+        binary_only=binary_only,
     )
 
 

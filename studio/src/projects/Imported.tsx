@@ -106,6 +106,10 @@ export function Imported({
         project={project}
         environment={record.environment ?? ""}
         trusted={!!record.trusted}
+        notebooks={data.files
+          .filter((f) => f.kind === "notebook")
+          .map((f) => f.path)}
+        leftOut={record.left_out ?? {}}
       />
       {data.packages_changed && (
         <p className="tpl-notice" role="note">
@@ -161,7 +165,7 @@ export function Imported({
           {data.readme_path && (
             <button
               className="import-file"
-              aria-current={!path}
+              aria-current={!path || undefined}
               onClick={() => choose("")}
             >
               README
@@ -185,7 +189,7 @@ export function Imported({
                     <li key={entry.path}>
                       <button
                         className="import-file mono"
-                        aria-current={entry.path === path}
+                        aria-current={entry.path === path || undefined}
                         title={entry.path + " · " + fileSize(entry.size)}
                         onClick={() => choose(entry.path)}
                       >

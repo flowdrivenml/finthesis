@@ -554,7 +554,7 @@ def _(mo, research_project, seconds):
 """
 
 
-_BLANK = '''import marimo
+_BLANK = """import marimo
 
 __generated_with = "0.26.1"
 app = marimo.App(width="medium")
@@ -572,9 +572,9 @@ def _():
 
 if __name__ == "__main__":
     app.run()
-'''
+"""
 
-_EXPLORE_HEADER = '''import marimo
+_EXPLORE_HEADER = """import marimo
 
 __generated_with = "0.26.1"
 app = marimo.App(width="medium")
@@ -618,9 +618,9 @@ def _():
 
 if __name__ == "__main__":
     app.run()
-'''
+"""
 
-_OPTIMIZE = '''import marimo
+_OPTIMIZE = """import marimo
 
 __generated_with = "0.26.1"
 app = marimo.App(width="medium")
@@ -674,7 +674,7 @@ def _(mo, n_trials, objective, research_project, run_btn):
 
 if __name__ == "__main__":
     app.run()
-'''
+"""
 
 _FOOTER = '''
 @app.cell

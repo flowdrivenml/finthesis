@@ -133,6 +133,7 @@ test(
       await box.waitFor(); // on Home
       await shot("home");
       await go("/projects");
+      await page.getByRole("button", { name: "Import", exact: true }).waitFor();
       await box.fill("http://localhost/a/b");
       await importing.click();
       await page.getByText("Only https links are accepted.").waitFor();
@@ -152,6 +153,18 @@ test(
       );
       assert.equal(await page.getByText("alert(1)").count(), 0);
       await shot("imported-readme-dark");
+      // Only the file being read is marked, and the name is kept as it was.
+      const marked = await page
+        .locator(".import-file")
+        .evaluateAll((all) =>
+          all
+            .filter((item) => getComputedStyle(item).boxShadow !== "none")
+            .map((item) => item.textContent),
+        );
+      assert.deepEqual(marked, ["README"]);
+      await page
+        .getByRole("heading", { name: "momentum-study", exact: true })
+        .waitFor();
       await page.getByRole("button", { name: "notebooks/signals.py" }).click();
       await page.getByRole("region", { name: "Cell 1 · Python" }).waitFor();
       await shot("imported-notebook-dark");
@@ -180,6 +193,28 @@ test(
         ),
       );
       await shot("imported-400");
+      await go("/projects");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const card = page.locator(".pj-card", { hasText: "momentum-study" });
+      await card.getByText("2 notebooks").waitFor();
+      await page.locator(".pj-selected .pj-gallery .cover").first().waitFor();
+      const heights = await page
+        .locator(".pj-card")
+        .evaluateAll((all) => [
+          ...new Set(all.map((item) => Math.round(item.clientHeight))),
+        ]);
+      assert.equal(heights.length, 1);
+      const tops = await page
+        .locator(".import-form :is(input:not([type=file]), button)")
+        .evaluateAll((all) => [
+          ...new Set(all.map((item) => item.getBoundingClientRect().top)),
+        ]);
+      assert.equal(tops.length, 1);
+      await shot("projects");
+      await go("/");
+      await page.getByText("2 notebooks ·").waitFor();
+      await shot("home-after");
+      await page.setViewportSize({ width: 400, height: 900 });
       await go("/projects");
       await box.fill(demo);
       await box.press("Enter");

@@ -54,13 +54,6 @@
 .pj-strip button[aria-pressed="true"] {
   border-top-color: var(--up);
 }
-.pj-blank {
-  display: grid;
-  place-items: center;
-  min-height: 160px;
-  color: #9fb0ac;
-}
-
 .pj-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
@@ -92,9 +85,20 @@ button.pj-pick[aria-pressed="true"] {
   background: none;
   color: var(--text);
 }
+/* The same height for every card, whatever its name and description. */
 .pj-pick strong {
-  overflow-wrap: anywhere;
+  overflow: hidden;
   font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pj-pick .pj-about {
+  display: -webkit-box;
+  min-height: 2lh;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .pj-card > button:last-child {
   align-self: end;
@@ -138,7 +142,7 @@ button.pj-link {
   color: var(--text-muted);
   font-weight: 600;
 }
-.pj-tabs a[aria-current] {
+.pj-tabs a[aria-current]:not([aria-current="false"]) {
   background: none;
   box-shadow: none;
   color: var(--text);

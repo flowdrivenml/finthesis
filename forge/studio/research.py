@@ -85,6 +85,8 @@ class Project(BaseModel):
     kind: Literal["research", "scratchpad"]
     # Where an imported project came from; empty for your own.
     source: str
+    # Notebooks among an imported project's own files.
+    imported_notebooks: list[str] = []
     # These two come first: the field below hides the module's name from them.
     cover: covers.CoverLook | None
     cover_style: covers.CoverStyle | None
@@ -190,6 +192,7 @@ def _project(item: projects.Project) -> Project:
         notebooks=["notebooks/" + name for name in files],
         kind="scratchpad" if meta.get("kind") == scratchpad.KIND else "research",
         source=imported.source_label(item),
+        imported_notebooks=imported.notebooks(item),
         covers={k: v for k, v in saved.notebooks.items() if k in files},
         cover=saved.project,
         cover_style=saved.style,

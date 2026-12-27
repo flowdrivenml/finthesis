@@ -6762,6 +6762,18 @@ export interface components {
              * @default false
              */
             build: boolean;
+            /**
+             * Notebook
+             * @default
+             */
+            notebook: string;
+            /**
+             * Ticked
+             * @default {}
+             */
+            ticked: {
+                [key: string]: boolean;
+            };
         };
         /** ImportData */
         ImportData: {
@@ -6825,6 +6837,18 @@ export interface components {
              * @default false
              */
             build: boolean;
+            /**
+             * Notebook
+             * @default
+             */
+            notebook: string;
+            /**
+             * Ticked
+             * @default {}
+             */
+            ticked: {
+                [key: string]: boolean;
+            };
             /** Digest */
             digest: string;
         };
@@ -6935,6 +6959,13 @@ export interface components {
              * @default
              */
             packages: string;
+            /**
+             * Left Out
+             * @default {}
+             */
+            left_out: {
+                [key: string]: string[];
+            };
             /**
              * Wanted
              * @default
@@ -8081,7 +8112,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "install" | "managed" | "conflict" | "unavailable";
+            status: "install" | "managed" | "conflict" | "failed" | "unavailable";
             /**
              * Version
              * @default
@@ -8092,6 +8123,31 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Selected
+             * @default true
+             */
+            selected: boolean;
+            /**
+             * Tickable
+             * @default true
+             */
+            tickable: boolean;
+            /**
+             * Listed
+             * @default true
+             */
+            listed: boolean;
+            /**
+             * Link
+             * @default
+             */
+            link: string;
+            /**
+             * Used
+             * @default []
+             */
+            used: string[];
         };
         /** PackagePlanApply */
         PackagePlanApply: {
@@ -8803,6 +8859,11 @@ export interface components {
             kind: "research" | "scratchpad";
             /** Source */
             source: string;
+            /**
+             * Imported Notebooks
+             * @default []
+             */
+            imported_notebooks: string[];
             cover: components["schemas"]["CoverLook"] | null;
             cover_style: components["schemas"]["CoverStyle"] | null;
             /** Covers */

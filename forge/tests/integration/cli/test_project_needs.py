@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -125,7 +126,11 @@ def brought(paths: ProjectPaths, tmp_path: Path, files: dict[str, str]) -> proje
 
 
 def solver(
-    requirements: Sequence[str], constraints: Sequence[str], python: str, build: bool
+    requirements: Sequence[str],
+    constraints: Sequence[str],
+    python: str,
+    build: bool,
+    binary_only: Sequence[str] = (),
 ) -> dict[str, str]:
     result = dict[str, str]()
     for item in requirements:
@@ -141,9 +146,10 @@ def solver(
 
 
 def review(
-    paths: ProjectPaths, project: projects.Project, **choices: bool
+    paths: ProjectPaths, project: projects.Project, **choices: object
 ) -> runnable.ImportReview:
-    return runnable.review(paths, project, runnable.ImportChoices(**choices), solve=solver)
+    wanted = runnable.ImportChoices.model_validate(choices)
+    return runnable.review(paths, project, wanted, solve=solver)
 
 
 def test_review_shows_what_cannot_be_installed(paths: ProjectPaths, tmp_path: Path) -> None:
@@ -163,7 +169,8 @@ def test_review_shows_what_cannot_be_installed(paths: ProjectPaths, tmp_path: Pa
 def test_building_and_newer_versions_are_asked_first(paths: ProjectPaths, tmp_path: Path) -> None:
     project = brought(paths, tmp_path, {"requirements.txt": "sdist\n"})
     plan = review(paths, project)
-    assert plan.build == ["sdist"] and "runs its code" in plan.problem
+    assert plan.build == ["sdist"] and "runs its code" in rows(plan)["sdist"].note
+    assert plan.problem
     assert not review(paths, project, build=True).problem
     (imported.files_root(project) / "requirements.txt").write_text("old==0.1\n")
     plan = review(paths, project)
@@ -211,3 +218,122 @@ def test_delete_never_touches_your_own_projects(paths: ProjectPaths) -> None:
     with pytest.raises(FinThesisError, match="imported"):
         runnable.delete(paths, mine, "mine", True)
     assert mine.directory.is_dir()
+
+
+def rows(plan: runnable.ImportReview) -> dict[str, runnable.PackageNeed]:
+    return {p.name: p for p in plan.packages}
+
+
+HEADER = """# /// script
+# requires-python = ">=3.12"
+# dependencies = ["openai-whisper==20240930", "tqdm"]
+# ///
+import whisper
+"""
+
+
+def test_a_matching_name_is_never_enough(paths: ProjectPaths, tmp_path: Path) -> None:
+    project = brought(paths, tmp_path, {"talk.py": "import whisper\nimport mystery\n"})
+    plan = review(paths, project)
+    found = rows(plan)
+    assert set(found) == {"openai-whisper", "mystery"}
+    assert found["openai-whisper"].selected and found["openai-whisper"].listed
+    mystery = found["mystery"]
+    assert not mystery.listed and not mystery.selected and not mystery.version
+    assert mystery.link == "https://pypi.org/project/mystery/"
+    assert any("not on FinThesis's checked list" in w for w in plan.warnings)
+    ticked = review(paths, project, ticked={"mystery": True})
+    assert rows(ticked)["mystery"].version == "9.0" and ticked.digest != plan.digest
+
+
+def test_a_guess_is_never_built(
+    paths: ProjectPaths, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = brought(paths, tmp_path, {"a.py": "import sdist\nimport six\n"})
+    plan = review(paths, project, ticked={"sdist": True, "six": True})
+    assert plan.build == [] and "never builds a guess" in rows(plan)["sdist"].note
+    asked: list[object] = []
+
+    def create(paths: ProjectPaths, name: str, **options: object) -> object:
+        asked.append(options["binary_only"])
+        return type("Made", (), {"id": environments.STANDARD})()
+
+    monkeypatch.setattr(management, "create", create)
+    choices = runnable.ImportChoices(build=True, ticked={"sdist": True, "six": True})
+    digest = runnable.review(paths, project, choices, solve=solver).digest
+    runnable.install(paths, project, choices, digest, lambda _: None, solve=solver)
+    assert sorted(cast(list[str], asked[0])) == ["sdist", "six"]
+
+
+def test_one_package_does_not_block_the_rest(
+    paths: ProjectPaths, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = brought(
+        paths,
+        tmp_path,
+        {"requirements.txt": "six\nold==0.1\nattrs\n", "study.py": "import old\nimport six\n"},
+    )
+    plan = review(paths, project)
+    found = rows(plan)
+    assert [n for n, p in found.items() if p.status == "failed"] == ["old"]
+    assert found["six"].version == found["attrs"].version == "9.0"
+    assert found["old"].used == ["study.py"] and "old" in plan.problem
+    made: list[list[str]] = []
+
+    def create(paths: ProjectPaths, name: str, **options: object) -> object:
+        made.append(sorted(cast(list[str], options["packages"])))
+        return type("Made", (), {"id": environments.STANDARD})()
+
+    monkeypatch.setattr(management, "create", create)
+    with pytest.raises(FinThesisError, match="old"):
+        runnable.install(
+            paths, project, runnable.ImportChoices(), plan.digest, lambda _: None, solve=solver
+        )
+    rest = runnable.ImportChoices(ticked={"old": False})
+    assert not review(paths, project, ticked={"old": False}).problem
+    runnable.install(paths, project, rest, plan.digest, lambda _: None, solve=solver)
+    assert made == [["attrs==9.0", "six==9.0"]]
+    record = imported.record(project)
+    assert record and record.left_out == {"old": ["study.py"]}
+
+
+def test_tools_are_left_out_and_one_notebook_needs_less(
+    paths: ProjectPaths, tmp_path: Path
+) -> None:
+    project = brought(
+        paths,
+        tmp_path,
+        {
+            "requirements.txt": "six\nattrs\nsphinx\n",
+            "nb/one.py": "import six\nimport helper\n",
+            "nb/helper.py": "import yaml\n",
+            "nb/two.py": "import attrs\n",
+            "tests/test_it.py": "import mock_library\nimport requests\n",
+            "talk.py": HEADER,
+        },
+    )
+    whole = rows(review(paths, project))
+    assert not whole["sphinx"].selected and whole["sphinx"].tickable
+    assert not whole["requests"].selected and whole["six"].selected
+    assert whole["openai-whisper"].specifier == "==20240930"
+    assert whole["openai-whisper"].source == "header of talk.py"
+    one = rows(review(paths, project, notebook="nb/one.py"))
+    assert {n for n, p in one.items() if p.selected} == {"six", "PyYAML"}
+    assert "does not import" in one["attrs"].note
+    talk = rows(review(paths, project, notebook="talk.py"))
+    assert {n for n, p in talk.items() if p.selected} == {"openai-whisper", "tqdm"}
+    with pytest.raises(FinThesisError, match="not in the project"):
+        review(paths, project, notebook="../outside.py")
+
+
+def test_being_offline_blames_no_package(paths: ProjectPaths, tmp_path: Path) -> None:
+    project = brought(paths, tmp_path, {"requirements.txt": "six\nattrs\n"})
+    calls: list[object] = []
+
+    def offline(*args: object) -> dict[str, str]:
+        calls.append(args)
+        raise FinThesisError("Cannot complete uv operation. Verify uv and network access.")
+
+    plan = runnable.review(paths, project, runnable.ImportChoices(), solve=offline)
+    assert len(calls) == 1 and "network" in plan.problem
+    assert {p.status for p in plan.packages} == {"install"}

@@ -30,12 +30,13 @@ from . import imported, needs
 
 # Newest of the usual choices first; 3.14 still lacks some ready-made packages.
 _ORDER = ("3.13", "3.12", "3.14")
+_OFFLINE = re.compile(r"Cannot complete uv|error sending request|dns error|Failed to fetch", re.I)
 _MISSING = re.compile(r"Because (?:all versions of )?([A-Za-z0-9_.-]+)[^ ]* (?:was|were) not found")
 _NO_WHEEL = re.compile(
     r"Because (?:all versions of )?([A-Za-z0-9_.-]+)[^ ]* (?:has|have) no (?:usable )?wheels"
 )
 
-type Resolve = Callable[[Sequence[str], Sequence[str], str, bool], dict[str, str]]
+type Resolve = Callable[[Sequence[str], Sequence[str], str, bool, Sequence[str]], dict[str, str]]
 
 
 class PackageNeed(BaseModel):
@@ -43,9 +44,15 @@ class PackageNeed(BaseModel):
     specifier: str
     source: str
     guess: bool
-    status: Literal["install", "managed", "conflict", "unavailable"]
+    status: Literal["install", "managed", "conflict", "failed", "unavailable"]
     version: str = ""
     note: str = ""
+    # Whether it will be installed, and whether the reader may change that.
+    selected: bool = True
+    tickable: bool = True
+    listed: bool = True  # false for a guess that is not on the checked list
+    link: str = ""
+    used: list[str] = []
 
 
 class ImportReview(BaseModel):
@@ -66,16 +73,25 @@ class ImportReview(BaseModel):
 class ImportChoices(BaseModel):
     newest: bool = False
     build: bool = False
+    # A notebook path, to install only what it needs.
+    notebook: str = ""
+    # The reader's ticks, by package name, over the suggested ones.
+    ticked: dict[str, bool] = {}
 
 
 def resolve(
-    requirements: Sequence[str], constraints: Sequence[str], python: str, build: bool
+    requirements: Sequence[str],
+    constraints: Sequence[str],
+    python: str,
+    build: bool,
+    binary_only: Sequence[str] = (),
 ) -> dict[str, str]:
     """Ask uv for exact versions without installing. Building runs package code."""
     with TemporaryDirectory() as temporary:
         folder = Path(temporary)
         (folder / "requirements.in").write_text("\n".join(requirements) + "\n")
         (folder / "constraints.txt").write_text("\n".join(constraints) + "\n")
+        only = ",".join(binary_only) if build else ":all:"
         output = management.run_uv(
             "pip",
             "compile",
@@ -86,7 +102,7 @@ def resolve(
             python,
             "--no-header",
             "--no-annotate",
-            *([] if build else ["--only-binary=:all:"]),
+            *([f"--only-binary={only}"] if only else []),
         )
     pins = (line.partition("==") for line in output.splitlines() if "==" in line)
     return {canonicalize_name(n.strip()): v.split(";")[0].strip(" \\") for n, _, v in pins}
@@ -127,93 +143,109 @@ def review(
     record = imported.record(project)
     if not record:
         raise FinThesisError("This project was not imported.")
-    found = needs.detect(imported.files_root(project))
+    found = needs.detect(imported.files_root(project), choices.notebook)
     warnings = list(found.warnings)
     python = _python(found.python, found.python_source, warnings)
     managed, constraints = _managed(paths)
-    packages: list[PackageNeed] = []
-    conflicts: list[str] = []
-    for need in found.needs:
-        item = PackageNeed(
-            name=need.name,
-            specifier=need.specifier,
-            source=need.source,
-            guess=need.guess,
-            status="install" if need.pip else "unavailable",
-            note=need.note,
-        )
-        key = str(canonicalize_name(need.name))
-        if need.pip and key in managed:
-            have = managed[key]
-            if not need.specifier or SpecifierSet(need.specifier).contains(have, prereleases=True):
-                item.status, item.version = "managed", have
-            elif choices.newest:
-                item.status, item.version = "managed", have
-                item.note = f"FinThesis's {have} is used instead of {need.specifier}."
-            else:
-                item.status = "conflict"
-                item.note = (
-                    f"FinThesis's notebook tools use {have}; the project asks {need.specifier}."
-                )
-                conflicts.append(need.name)
-        packages.append(item)
+    packages = [_row(need, choices, managed) for need in found.needs]
+    guessed = [p.name for p in packages if p.guess]
 
-    built: list[str] = []
-    problem, newer, pins = "", False, dict[str, str]()
+    def wanted(item: PackageNeed, newest: bool) -> str:
+        return item.name + ("" if newest else item.specifier)
 
-    def wanted(newest: bool) -> list[str]:
-        return [p.name + ("" if newest else p.specifier) for p in packages if p.status == "install"]
+    accepted: list[PackageNeed] = []
+    failed: dict[str, str] = {}
+    pins: dict[str, str] = {}
 
-    for _ in range(12):
-        if not wanted(choices.newest):
-            break
+    def add(group: list[PackageNeed]) -> None:
+        """Keep everything that resolves together; halve a group to find what does not."""
+        nonlocal pins
         try:
-            pins = solve(wanted(choices.newest), constraints, python, choices.build)
-            break
+            pins = solve(
+                [wanted(p, choices.newest) for p in (*accepted, *group)],
+                constraints,
+                python,
+                choices.build,
+                guessed,
+            )
+            accepted.extend(group)
         except FinThesisError as exc:
             reason = " ".join(str(exc).split())
-            missing = _MISSING.search(reason)
-            wheel = _NO_WHEEL.search(reason)
-            if missing:
-                name = canonicalize_name(missing[1].split("=")[0].split("<")[0].split(">")[0])
-                gone = [p for p in packages if canonicalize_name(p.name) == name]
-                if gone and gone[0].status == "install":
-                    gone[0].status = "unavailable"
-                    gone[0].note = "Not in the package index."
-                    continue
-            if not choices.newest:
-                with suppress(FinThesisError):
-                    solve(wanted(True), constraints, python, False)
-                    newer = True
-            if wheel and not choices.build:
-                built.append(re.split("[=<>!~]", wheel[1])[0])
-                problem = (
-                    f"{built[0]} has no ready-made package for Python {python}. Installing it "
-                    "builds it, which runs its code on this computer."
-                )
+            if _OFFLINE.search(reason):
+                raise
+            if len(group) == 1:
+                failed[group[0].name] = reason
             else:
-                problem = "These versions do not work together: " + reason[-600:]
-            break
-    if conflicts and not problem:
-        problem = f"{', '.join(conflicts)}: the listed versions do not work with FinThesis's notebook tools."
-        newer = True
+                add(group[: len(group) // 2])
+                add(group[len(group) // 2 :])
+
+    # Declared packages first, so that a guess gives way to them.
+    unreachable = ""
+    if todo := sorted((p for p in packages if p.selected and p.status == "install"), key=_order):
+        try:
+            add(todo)
+        except FinThesisError as exc:
+            # uv or the network is unavailable: no package is to blame.
+            unreachable, failed = str(exc), {}
+
+    built: list[str] = []
+    newer = False
     for item in packages:
-        if item.status == "install":
-            item.version = pins.get(canonicalize_name(item.name), "")
+        reason = failed.get(item.name)
+        if reason is None:
+            if item.selected and item.status == "install":
+                item.version = pins.get(canonicalize_name(item.name), "")
+            continue
+        item.status = "failed"
+        missing, wheel = _MISSING.search(reason), _NO_WHEEL.search(reason)
+        if missing and canonicalize_name(re.split("[=<>!~]", missing[1])[0]) == canonicalize_name(
+            item.name
+        ):
+            item.status, item.note = "unavailable", "Not in the package index."
+        elif wheel and not choices.build:
+            item.note = f"No ready-made package for Python {python}."
+            if item.guess:
+                item.note += " FinThesis never builds a guess."
+            else:
+                built.append(re.split("[=<>!~]", wheel[1])[0])
+                item.note += " Installing it builds it, which runs its code."
+        else:
+            item.note = "Does not work with the others: " + reason[-300:]
+    if not choices.newest and (failed or any(p.status == "conflict" for p in packages)):
+        with suppress(FinThesisError):
+            solve(
+                [wanted(p, True) for p in packages if p.selected and p.status != "unavailable"],
+                constraints,
+                python,
+                False,
+                (),
+            )
+            newer = True
+
+    stopped = [p.name for p in packages if p.selected and p.status in {"conflict", "failed"}]
+    problem = unreachable
+    if stopped and not problem:
+        problem = (
+            f"{', '.join(stopped[:8])} cannot be installed as asked. You can install the rest."
+        )
     if choices.newest:
-        changed = [p.name for p in packages if p.specifier and p.status != "unavailable"]
+        changed = [p.name for p in packages if p.selected and p.specifier]
         if changed:
             warnings.append("Newer versions than the project lists: " + ", ".join(changed) + ".")
-    guesses = sum(p.guess and p.status == "install" for p in packages)
-    if guesses:
-        warnings.append(f"{guesses} packages are guesses from the imports in the code.")
+    if any(p.guess and p.selected for p in packages):
+        warnings.append("Some packages are guesses from the imports in the code.")
+    if any(not p.listed for p in packages):
+        warnings.append(
+            "Some imports are not on FinThesis's checked list. A matching name does not make it "
+            "the right package, so they are not ticked. Look at the package page first."
+        )
     digest = hashlib.sha256(
         json.dumps(
             [
                 python,
                 choices.newest,
                 choices.build,
-                sorted(f"{p.name}=={p.version}" for p in packages),
+                sorted(f"{p.name}=={p.version}" for p in packages if p.selected and p.version),
             ]
         ).encode()
     ).hexdigest()
@@ -229,6 +261,49 @@ def review(
         environment=record.environment,
         trusted=record.trusted,
     )
+
+
+def _order(item: PackageNeed) -> int:
+    return 2 if not item.listed else int(item.guess)
+
+
+def _row(need: needs.Need, choices: ImportChoices, managed: dict[str, str]) -> PackageNeed:
+    """One line of the review, with what is suggested for it."""
+    listed = not need.guess or need.listed
+    item = PackageNeed(
+        name=need.name,
+        specifier=need.specifier,
+        source=need.source,
+        guess=need.guess,
+        listed=listed,
+        link=f"https://pypi.org/project/{canonicalize_name(need.name)}/" if need.pip else "",
+        used=need.used[:5],
+        status="install" if need.pip else "unavailable",
+        note=need.note,
+        tickable=need.pip,
+    )
+    item.selected = need.pip and listed and not need.tool and not need.outside
+    key = str(canonicalize_name(need.name))
+    if need.pip and key in managed:
+        # Already part of every environment, so there is nothing to tick.
+        have = managed[key]
+        item.listed, item.selected, item.tickable = True, True, False
+        if not need.specifier or SpecifierSet(need.specifier).contains(have, prereleases=True):
+            item.status, item.version = "managed", have
+        elif choices.newest or choices.ticked.get(need.name) is False:
+            item.status, item.version = "managed", have
+            item.note = f"FinThesis's {have} is used instead of {need.specifier}."
+        else:
+            item.status, item.tickable = "conflict", True
+            item.note = f"FinThesis's notebook tools use {have}; the project asks {need.specifier}."
+        return item
+    if need.tool:
+        item.note = "A test or documentation tool."
+    elif need.outside:
+        item.note = "This notebook does not import it."
+    if need.pip:
+        item.selected = choices.ticked.get(need.name, item.selected)
+    return item
 
 
 def _environment_name(paths: ProjectPaths, project: projects.Project) -> str:
@@ -269,8 +344,14 @@ def install(
     if plan.problem:
         raise FinThesisError(plan.problem)
     pinned = [
-        f"{p.name}=={p.version}" for p in plan.packages if p.status == "install" and p.version
+        f"{p.name}=={p.version}"
+        for p in plan.packages
+        if p.selected and p.status == "install" and p.version
     ]
+    installed = {p.name for p in plan.packages if p.status == "managed"} | {
+        p.name for p in plan.packages if p.selected and p.status == "install"
+    }
+    left_out = {p.name: p.used for p in plan.packages if p.name not in installed and p.used}
     environment = management.create(
         paths,
         _environment_name(paths, project),
@@ -278,12 +359,16 @@ def install(
         packages=pinned,
         progress=progress,
         allow_build=choices.build,
+        binary_only=[p.name for p in plan.packages if p.guess],
     )
     previous = plan.environment
     with WorkspaceOwnership(paths):
         assign(paths, project, environment.id)
         imported.update_record(
-            project, environment=environment.id, packages=imported.asked(project)
+            project,
+            environment=environment.id,
+            packages=imported.asked(project),
+            left_out=left_out,
         )
     if previous and previous != environment.id:
         _discard(paths, previous)

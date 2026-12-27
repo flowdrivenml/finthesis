@@ -83,7 +83,7 @@ def _app_decorator(node: ast.expr) -> tuple[str, bool] | None:
     ):
         hidden = bool(call) and any(
             k.arg == "hide_code" and isinstance(k.value, ast.Constant) and k.value.value is True
-            for k in cast(ast.Call, call).keywords
+            for k in call.keywords
         )
         return target.attr, hidden
     return None
@@ -289,9 +289,7 @@ def _jupyter(source: str, diagnostics: list[str]) -> list[PreviewCell]:
             continue
         cell = cast(dict[str, object], entry)
         declared = cell.get("cell_type")
-        kind: CellKind = (
-            declared if declared in ("markdown", "code", "raw") else "unknown"  # type: ignore[assignment]
-        )
+        kind: CellKind = declared if declared in ("markdown", "code", "raw") else "unknown"
         count = cell.get("execution_count")
         outputs = cell.get("outputs")
         shown: list[PreviewOutput] = []

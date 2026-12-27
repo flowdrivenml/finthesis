@@ -13,10 +13,19 @@ const STATUS = {
   install: "Install",
   managed: "Included",
   conflict: "Conflict",
+  failed: "Cannot install",
   unavailable: "Not available",
 } as const;
 
-function Packages({ plan }: { plan: Plan }) {
+function Packages({
+  plan,
+  disabled,
+  tick,
+}: {
+  plan: Plan;
+  disabled: boolean;
+  tick: (name: string, on: boolean) => void;
+}) {
   if (!plan.packages.length)
     return (
       <p className="muted">
@@ -38,15 +47,34 @@ function Packages({ plan }: { plan: Plan }) {
         <tbody>
           {plan.packages.map((p) => (
             <tr key={p.name}>
-              <td className="mono">{p.name}</td>
+              <td>
+                <label className="import-tick">
+                  <input
+                    type="checkbox"
+                    checked={p.selected}
+                    disabled={disabled || !p.tickable}
+                    onChange={(e) => tick(p.name, e.target.checked)}
+                  />
+                  <span className="mono">{p.name}</span>
+                </label>
+              </td>
               <td>{p.version || p.specifier || "newest"}</td>
               <td>
                 {p.source}
-                {p.guess && " (a guess)"}
+                {p.guess && p.status !== "managed" && " (a guess)"}
               </td>
               <td>
-                {STATUS[p.status]}
+                {p.selected ? STATUS[p.status] : "Left out"}
                 {p.note && <span className="muted"> · {p.note}</span>}
+                {!p.listed && (
+                  <span className="import-unchecked">
+                    {" "}
+                    · Not checked: it may be a different project.{" "}
+                    <a href={p.link} target="_blank" rel="noreferrer">
+                      Package page
+                    </a>
+                  </span>
+                )}
               </td>
             </tr>
           ))}
@@ -56,18 +84,51 @@ function Packages({ plan }: { plan: Plan }) {
   );
 }
 
+function MayNotWork({
+  title,
+  entries,
+}: {
+  title: string;
+  entries: [string, string[]][];
+}) {
+  return (
+    <div className="tpl-notice" role="note">
+      <p>{title}</p>
+      <ul>
+        {entries.map(([name, files]) => (
+          <li key={name}>
+            <span className="mono">{name}</span>
+            {files.length
+              ? ": used in " + files.join(", ")
+              : ": no file here imports it"}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function MakeItRun({
   project,
   environment,
   trusted,
+  notebooks,
+  leftOut,
 }: {
   project: Project;
   environment: string;
   trusted: boolean;
+  notebooks: string[];
+  leftOut: Record<string, string[]>;
 }) {
   const client = useQueryClient();
   const base = "/projects/" + project.id + "/import";
-  const [choices, choose] = useState<Choices>({ newest: false, build: false });
+  const [choices, choose] = useState<Choices>({
+    newest: false,
+    build: false,
+    notebook: "",
+    ticked: {},
+  });
   const [step, progress] = useState({ text: "", id: "" });
   const [open, show] = useState(false);
   const review = useMutation({
@@ -84,8 +145,8 @@ export function MakeItRun({
       client.invalidateQueries({ queryKey: ["environments"] }),
     ]);
   const install = useMutation({
-    mutationFn: (digest: string) =>
-      job(base + "/install", { ...choices, digest }, (text, id) =>
+    mutationFn: ({ digest, ...rest }: Choices & { digest: string }) =>
+      job(base + "/install", { ...choices, ...rest, digest }, (text, id) =>
         progress({ text, id }),
       ),
     onSuccess: async () => {
@@ -98,6 +159,19 @@ export function MakeItRun({
     onSuccess: refresh,
   });
   const plan = review.data;
+  const off = (names: string[]) => ({
+    ...choices.ticked,
+    ...Object.fromEntries(names.map((name) => [name, false])),
+  });
+  // What "Install the rest" would leave out, and where it is used.
+  const stopped = (plan?.packages ?? []).filter(
+    (p) => p.selected && (p.status === "failed" || p.status === "conflict"),
+  );
+  // A download or build can still fail while installing.
+  const broke = /Failed to [a-z ]*(?:build|download|prepare)[^`]*`([\w.-]+)/i
+    .exec(install.error?.message ?? "")?.[1]
+    ?.toLowerCase();
+  const culprit = plan?.packages.find((p) => p.name.toLowerCase() === broke);
   return (
     <section className="panel pad stack" aria-label="Run this project">
       {!environment && !open && (
@@ -129,7 +203,39 @@ export function MakeItRun({
             FinThesis&apos;s notebook tools. Download size is not known until
             installing.
           </p>
-          <Packages plan={plan} />
+          {notebooks.length > 1 && (
+            <label>
+              Install for{" "}
+              <select
+                value={choices.notebook}
+                disabled={install.isPending}
+                onChange={(e) =>
+                  review.mutate({
+                    ...choices,
+                    notebook: e.target.value,
+                    ticked: {},
+                  })
+                }
+              >
+                <option value="">The whole project</option>
+                {notebooks.map((path) => (
+                  <option key={path} value={path}>
+                    Only what {path} needs
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Packages
+            plan={plan}
+            disabled={install.isPending}
+            tick={(name, on) =>
+              review.mutate({
+                ...choices,
+                ticked: { ...choices.ticked, [name]: on },
+              })
+            }
+          />
           {plan.warnings.map((warning) => (
             <p key={warning} className="tpl-notice" role="note">
               {warning}
@@ -139,14 +245,34 @@ export function MakeItRun({
             A separate environment protects packages, not your files.
           </p>
           {plan.problem && <p role="alert">{plan.problem}</p>}
+          {!!stopped.length && (
+            <MayNotWork
+              title="If you install the rest, this may not work:"
+              entries={stopped.map((p) => [p.name, p.used ?? []])}
+            />
+          )}
           <div className="row">
             <button
               className="primary"
               disabled={!!plan.problem || install.isPending}
-              onClick={() => install.mutate(plan.digest)}
+              onClick={() =>
+                install.mutate({ ...choices, digest: plan.digest })
+              }
             >
               Make it run
             </button>
+            {!!stopped.length && (
+              <button
+                disabled={install.isPending}
+                onClick={() => {
+                  const ticked = off(stopped.map((p) => p.name));
+                  choose({ ...choices, ticked });
+                  install.mutate({ ...choices, ticked, digest: plan.digest });
+                }}
+              >
+                Install the rest
+              </button>
+            )}
             {plan.problem && plan.newer_would_work && !choices.newest && (
               <button
                 onClick={() => review.mutate({ ...choices, newest: true })}
@@ -178,8 +304,23 @@ export function MakeItRun({
       {install.error && (
         <p role="alert">
           {install.error.message}{" "}
-          <button onClick={() => review.mutate(choices)}>Try again</button>
+          <button onClick={() => review.mutate(choices)}>Try again</button>{" "}
+          {culprit && (
+            <button
+              onClick={() =>
+                review.mutate({ ...choices, ticked: off([culprit.name]) })
+              }
+            >
+              Leave out {culprit.name}
+            </button>
+          )}
         </p>
+      )}
+      {environment && !open && !!Object.keys(leftOut).length && (
+        <MayNotWork
+          title="Not installed, so this may not work:"
+          entries={Object.entries(leftOut)}
+        />
       )}
       {environment && !trusted && !install.isPending && (
         <div className="stack" role="group" aria-label="Trust this project">

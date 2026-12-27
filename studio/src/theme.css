@@ -316,12 +316,12 @@ kbd {
 [cmdk-item][data-selected="true"] {
   background: var(--panel-active);
 }
-.shell > nav a[aria-current] {
+.shell > nav a[aria-current]:not([aria-current="false"]) {
   background: var(--panel-active);
   box-shadow: inset 3px 0 var(--up);
   font-weight: var(--weight-strong);
 }
-.shell > nav a[aria-current] svg {
+.shell > nav a[aria-current]:not([aria-current="false"]) svg {
   color: var(--text);
 }
 .manual {
@@ -497,7 +497,7 @@ th {
   white-space: nowrap;
 }
 /* Tabs: the current one is bold with a green line beneath. */
-main nav :is(a, button)[aria-current],
+main nav :is(a, button)[aria-current]:not([aria-current="false"]),
 [role="tab"][aria-selected="true"] {
   color: var(--text);
   font-weight: var(--weight-strong);

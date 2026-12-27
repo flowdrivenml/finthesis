@@ -80,3 +80,27 @@
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
+.import-tick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.import-unchecked {
+  color: var(--down);
+}
+/* One line: the box takes what the two buttons leave. */
+.import-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.import-form input:not([type="file"]) {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.import-box .import-help {
+  max-width: none;
+  margin: 8px 0 0;
+  font-size: 14px;
+}

@@ -417,3 +417,13 @@ def test_only_helper_names_are_read_from_your_git_settings(
         "credential.helper=store",
         "credential.https://github.com.helper=!gh auth git-credential",
     ]
+
+
+def test_the_notebooks_of_an_imported_project_are_counted(
+    paths: ProjectPaths, marker: Path, tmp_path: Path
+) -> None:
+    origin = build(tmp_path / "origin", marker)
+    project = run(paths, imported.ImportSource(link=LINK), remote=origin.as_uri())
+    assert imported.notebooks(project) == ["nb/broken.ipynb", "nb/live.py"]
+    assert imported.notebooks(projects.initialize(paths, "mine")) == []
+    assert project.name == "demo" and not marker.exists()

@@ -7,7 +7,7 @@ import { ChangeCover } from "../covers/ChangeCover";
 import { Cover } from "../covers/Cover";
 import { lookFor, projectLook } from "../covers/look.ts";
 import { useEnvironments } from "../Environments";
-import { editedOn, notebookTitle, projectTitle } from "../names";
+import { editedOn, notebookCount, notebookTitle, projectTitle } from "../names";
 import { NewNotebookDialog, SCRATCH } from "../library/NewNotebookDialog";
 import { ProjectCreator } from "../ProjectCreator";
 import { ResearchTools } from "../ResearchTools";
@@ -20,7 +20,7 @@ const edited = (p: Project) => Math.max(0, ...Object.values(p.modified));
 const coverOf = (p: Project, name: string) =>
   lookFor(name, p.covers?.[name], p.cover_style);
 const count = (p: Project) =>
-  `${p.notebooks.length} ${p.notebooks.length === 1 ? "notebook" : "notebooks"}`;
+  `${notebookCount(p)} ${notebookCount(p) === 1 ? "notebook" : "notebooks"}`;
 
 /** Up to three covers, the order book first because it reads best large. */
 function Preview({
@@ -51,7 +51,7 @@ function Preview({
               ?.name ?? (environments.data ? "Unavailable" : "Checking…")}
           </dd>
           <dt>Notebooks</dt>
-          <dd>{project.notebooks.length}</dd>
+          <dd>{notebookCount(project)}</dd>
           <dt>Last edited</dt>
           <dd>{edited(project) ? editedOn(edited(project)) : "Not yet"}</dd>
         </dl>
@@ -86,10 +86,18 @@ function Preview({
           </div>
         </div>
       ) : (
-        <div className="pj-gallery pj-blank">
-          {project.source
-            ? "Imported. Open the project to read its files."
-            : "This project has no notebooks yet."}
+        <div className="pj-gallery">
+          <span className="pj-file">
+            {project.source
+              ? "Imported. Open the project to read its files."
+              : "This project has no notebooks yet."}
+          </span>
+          <Cover
+            project={project.id}
+            look={projectLook(project.name, project.cover)}
+            title={projectTitle(project, projects)}
+            size="large"
+          />
         </div>
       )}
       {covering && (
@@ -248,7 +256,9 @@ export function ProjectsPage({ workspace }: { workspace: Workspace }) {
           />
         </span>
         <strong>{projectTitle(p, projects)}</strong>
-        <span className="muted">{p.description}</span>
+        <span className="muted pj-about" title={p.description}>
+          {p.description}
+        </span>
         <span className="muted">
           {count(p)}
           {edited(p) ? ", edited " + editedOn(edited(p)) : ""}

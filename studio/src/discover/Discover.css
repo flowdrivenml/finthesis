@@ -60,7 +60,7 @@
   & .dc-tabs button:hover {
     color: var(--text);
   }
-  & .dc-tabs a[aria-current],
+  & .dc-tabs a[aria-current]:not([aria-current="false"]),
   & .dc-tabs button[aria-selected="true"],
   & .dc-tabs button[aria-pressed="true"] {
     color: var(--text);

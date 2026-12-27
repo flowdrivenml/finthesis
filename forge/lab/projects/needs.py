@@ -17,10 +17,18 @@ from packaging.requirements import InvalidRequirement, Requirement
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.utils import canonicalize_name
 
+from forge.shared.errors import FinThesisError
+
 from . import fetch, preview
-from .library import _DISTRIBUTIONS  # pyright: ignore[reportPrivateUsage]
 
 _FILE = 1024**2
+_NOTEBOOK = 20 * 1024**2  # saved outputs make notebooks large
+_CHECKED = tomllib.loads((Path(__file__).with_name("packages.toml")).read_text(encoding="utf-8"))
+# Import name to the package that provides it, each one checked.
+CHECKED: dict[str, str] = _CHECKED["imports"]
+_TOOLS = {canonicalize_name(n) for n in _CHECKED["tools"]["names"]}
+_TOOL_FOLDERS = {"test", "tests", "doc", "docs"}
+_HEADER = re.compile(r"(?m)^# /// script[ \t]*\n((?:#(?:[ \t].*)?\n)+?)# ///[ \t]*$")
 _SOURCES = 400
 # Conda names that pip knows by another name, and things pip cannot install.
 _CONDA = {"pytorch": "torch", "py-opencv": "opencv-python", "msgpack-python": "msgpack"}
@@ -52,6 +60,10 @@ class Need:
     guess: bool = False
     note: str = ""
     pip: bool = True
+    listed: bool = False  # a guess that is on the checked list
+    tool: bool = False  # only for tests or documentation
+    outside: bool = False  # the chosen notebook does not import it
+    used: list[str] = field(default_factory=list[str])  # files that import it
 
 
 @dataclass
@@ -63,9 +75,9 @@ class Needs:
     warnings: list[str] = field(default_factory=list[str])
 
 
-def _text(path: Path) -> str:
+def _text(path: Path, limit: int = _FILE) -> str:
     with suppress(OSError):
-        if path.is_file() and not path.is_symlink() and path.stat().st_size <= _FILE:
+        if path.is_file() and not path.is_symlink() and path.stat().st_size <= limit:
             return path.read_text(encoding="utf-8", errors="replace")
     return ""
 
@@ -294,32 +306,121 @@ def _python_files(root: Path) -> Iterable[Path]:
                 yield Path(base, name)
 
 
-def _imports(root: Path, result: Needs) -> None:
+def _cells(path: Path) -> list[preview.PreviewCell]:
+    if path.suffix == ".ipynb":
+        return preview.parse(_text(path, _NOTEBOOK).encode(), "jupyter").cells
+    return [preview.PreviewCell(id="c", kind="code", source=_text(path))]
+
+
+def _modules(path: Path) -> list[str]:
+    return [item.module for item in preview.imports(_cells(path)) if not item.optional]
+
+
+def _reachable(root: Path, start: Path) -> list[Path]:
+    """The notebook and the project's own modules that it imports."""
+    found, waiting = list[Path](), [start]
+    while waiting and len(found) < _SOURCES:
+        path = waiting.pop()
+        if path in found:
+            continue
+        found.append(path)
+        for module in _modules(path):
+            for base in (path.parent, root, root / "src"):
+                if (base / f"{module}.py").is_file():
+                    waiting.append(base / f"{module}.py")
+                elif (base / module).is_dir():
+                    waiting.extend(sorted((base / module).rglob("*.py")))
+    return found
+
+
+def _header(path: Path, where: str) -> tuple[list[object], str]:
+    """What a script says it needs in its own `# /// script` lines."""
+    found = _HEADER.search(_text(path))
+    if not found:
+        return [], ""
+    text = "".join(line[2:] + "\n" for line in found[1].splitlines())
+    try:
+        document = tomllib.loads(text)
+    except (tomllib.TOMLDecodeError, RecursionError):
+        return [], ""
+    wanted = document.get("dependencies", [])
+    return (
+        cast(list[object], wanted) if isinstance(wanted, list) else [],
+        str(document.get("requires-python", "")),
+    )
+
+
+def _headers(root: Path, files: list[Path], result: Needs) -> None:
+    """Packages that notebooks list for themselves. The project's files come first."""
+    declared = {canonicalize_name(n.name) for n in result.needs}
+    asked: dict[str, list[Need]] = {}
+    python = ""
+    for path in files:
+        if path.suffix != ".py":
+            continue
+        where = path.relative_to(root).as_posix()
+        values, wish = _header(path, where)
+        python = python or wish
+        own = Needs()
+        for value in values:
+            _requirement(str(value), f"header of {where}", own)
+        for need in own.needs:
+            key = canonicalize_name(need.name)
+            if key not in declared:
+                asked.setdefault(key, []).append(need)
+    for needs in asked.values():
+        first = needs[0]
+        if len({n.specifier for n in needs if n.specifier}) > 1:
+            first.specifier = ""
+            first.note = "Notebooks ask for different versions; the newest is used."
+        else:
+            first.specifier = next((n.specifier for n in needs if n.specifier), "")
+        result.needs.append(first)
+    if python and not result.python:
+        with suppress(InvalidSpecifier):
+            SpecifierSet(python)
+            result.python, result.python_source = python, "a notebook's header"
+
+
+def _tooling(path: str) -> bool:
+    parts = path.split("/")
+    return (
+        bool(_TOOL_FOLDERS & set(parts[:-1]))
+        or re.match(r"test_.*\.py$|.*_test\.py$", parts[-1]) is not None
+    )
+
+
+def _imports(root: Path, files: list[Path], result: Needs) -> None:
     local: set[str] = set()
-    found: dict[str, str] = {}
+    found: dict[str, list[str]] = {}
     for path in _python_files(root):
         local |= {path.stem, *path.relative_to(root).parts[:-1]}
-        text = _text(path)
-        if path.suffix == ".ipynb":
-            cells = preview.parse(text.encode(), "jupyter").cells
-        else:
-            cells = [preview.PreviewCell(id="c", kind="code", source=text)]
-        for item in preview.imports(cells):
-            if not item.optional:
-                found.setdefault(item.module, path.relative_to(root).as_posix())
-    known = {canonicalize_name(n.name) for n in result.needs}
+    for path in files:
+        for module in _modules(path):
+            found.setdefault(module, []).append(path.relative_to(root).as_posix())
+    known = {canonicalize_name(n.name): n for n in result.needs}
     for module, where in sorted(found.items()):
-        name = _DISTRIBUTIONS.get(module, module)
         if (
             module in sys.stdlib_module_names
             or module in local
             or module.startswith("_")
-            or name == "finthesis"
-            or canonicalize_name(name) in known
+            or module in {"forge", "finthesis"}
         ):
             continue
-        known.add(canonicalize_name(name))
-        result.needs.append(Need(name, "", f"imported in {where}", guess=True))
+        name = CHECKED.get(module, module)
+        if need := known.get(canonicalize_name(name)):
+            need.used = list(dict.fromkeys(need.used + where))
+            continue
+        need = Need(
+            name,
+            "",
+            f"imported in {where[0]}",
+            guess=True,
+            listed=module in CHECKED,
+            used=where,
+        )
+        known[canonicalize_name(name)] = need
+        result.needs.append(need)
 
 
 def _python_wish(root: Path, result: Needs) -> None:
@@ -344,9 +445,11 @@ def _python_wish(root: Path, result: Needs) -> None:
             return
 
 
-def detect(root: Path) -> Needs:
-    """The first kind of file that names packages decides; imports fill the gaps."""
+def detect(root: Path, notebook: str = "") -> Needs:
+    """The first kind of file that names packages decides; notebook headers and
+    imports fill the gaps. With `notebook`, only what that file imports is wanted."""
     result = Needs()
+    chosen = root / notebook if notebook else None
     # A ZIP from GitHub holds everything in one folder.
     with suppress(OSError):
         entries = [e for e in root.iterdir() if not e.name.startswith(".")]
@@ -357,13 +460,30 @@ def detect(root: Path) -> Needs:
         if result.needs:
             break
     _python_wish(root, result)
-    _imports(root, result)
+    if chosen:
+        if not chosen.resolve().is_relative_to(root.resolve()) or not chosen.is_file():
+            raise FinThesisError("That notebook is not in the project.")
+        files = _reachable(root, chosen)
+    else:
+        files = list(_python_files(root))
+    _headers(root, files, result)
+    _imports(root, files, result)
     unique: dict[str, Need] = {}
     for need in result.needs:
         key = canonicalize_name(need.name)
-        if key in unique and need.specifier and unique[key].specifier != need.specifier:
-            unique[key].specifier = ",".join(filter(None, (unique[key].specifier, need.specifier)))
-        unique.setdefault(key, need)
+        if key in unique:
+            kept = unique[key]
+            if need.specifier and kept.specifier != need.specifier:
+                kept.specifier = ",".join(filter(None, (kept.specifier, need.specifier)))
+            kept.used = list(dict.fromkeys(kept.used + need.used))
+        else:
+            unique[key] = need
     unique.pop("finthesis", None)
     result.needs = list(unique.values())[:200]
+    for need in result.needs:
+        need.tool = canonicalize_name(need.name) in _TOOLS or (
+            need.guess and bool(need.used) and all(_tooling(u) for u in need.used)
+        )
+        # A header speaks for its own notebook, whether or not it is imported.
+        need.outside = bool(chosen) and not need.used and not need.source.startswith("header")
     return result

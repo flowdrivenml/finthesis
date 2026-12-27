@@ -26,14 +26,25 @@ export function bundleTitle(reference: string): string {
   return match ? `${displayName(match[1])} (${match[2]})` : reference;
 }
 
-type Named = { id: string; name: string; kind?: string };
+type Named = { id: string; name: string; kind?: string; source?: string };
+
+/** An imported project keeps the name it came with, such as "ffn". */
+const titleOf = (project: Named) =>
+  project.source ? project.name : displayName(project.name);
+
+export function notebookCount(project: {
+  notebooks: string[];
+  imported_notebooks?: string[];
+}): number {
+  return project.notebooks.length + (project.imported_notebooks?.length ?? 0);
+}
 
 /** The real name is added only when two projects would look the same. */
 export function projectTitle(project: Named, all: Named[] = []): string {
   if (project.kind === "scratchpad") return "Scratchpad";
-  const title = displayName(project.name);
+  const title = titleOf(project);
   const clash = all.some(
-    (other) => other.id !== project.id && displayName(other.name) === title,
+    (other) => other.id !== project.id && titleOf(other) === title,
   );
   return clash ? `${title} (${project.name})` : title;
 }

@@ -141,7 +141,7 @@ export function ImportBox({ navigate }: { navigate: (path: string) => void }) {
       }}
     >
       <form
-        className="row"
+        className="import-form"
         onSubmit={(e) => {
           e.preventDefault();
           const value = text.trim();
