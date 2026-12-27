@@ -269,9 +269,15 @@ test(
       await page.getByText("openbb", { exact: true }).first().waitFor();
 
       // CCXT: arriving from a source chooses that exchange.
-      await page.goto(
-        new URL("/data-sources/ccxt?exchange=gate", page.url()).href,
-      );
+      await page.goto(new URL("/data-sources/gateio", page.url()).href);
+      await page
+        .getByText(
+          "Direct data is saved and checked. CCXT is for a quick look.",
+        )
+        .waitFor();
+      await page
+        .getByRole("link", { name: "Also available through CCXT" })
+        .click();
       await page.getByRole("heading", { name: "Thank you, CCXT" }).waitFor();
       assert.match(page.url(), /ccxt\?exchange=gate$/);
       const exchange = page.getByRole("combobox", {
@@ -288,6 +294,14 @@ test(
       await page.getByRole("heading", { name: "Environments" }).waitFor();
       assert.match(page.url(), new RegExp(`environment=${identity}&add=ccxt`));
       await page.getByText("ccxt", { exact: true }).first().waitFor();
+      await page.goto(new URL("/data-sources/dukascopy", page.url()).href);
+      await page
+        .getByRole("heading", { name: "Dukascopy", level: 1 })
+        .waitFor();
+      assert.equal(
+        await page.getByText("Also available through CCXT").count(),
+        0,
+      );
 
       // Installed: the environment's own list, and the chosen exchange is sent.
       await page.route(`**/api/v1/environments/${identity}`, (route) =>

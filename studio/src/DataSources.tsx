@@ -135,6 +135,20 @@ function SourcePage({
               </li>
             ))}
           </ul>
+          {source.ccxt && (
+            <p className="ds-also">
+              Direct data is saved and checked. CCXT is for a quick look.{" "}
+              <a
+                href={`/data-sources/ccxt?exchange=${source.ccxt.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(`/data-sources/ccxt?exchange=${source.ccxt!.id}`);
+                }}
+              >
+                Also available through CCXT
+              </a>
+            </p>
+          )}
         </section>
         <aside className="panel pad stack" aria-label="My data">
           <h2>On your computer</h2>
