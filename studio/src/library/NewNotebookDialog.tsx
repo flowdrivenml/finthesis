@@ -3,11 +3,11 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { post, type Project, type Workspace } from "../api";
-import { CoverPicker } from "../covers/CoverPicker";
-import type { Topic } from "../covers/topic";
+import { CoverEditor } from "../covers/CoverEditor";
+import { keep, type Saved } from "../covers/look.ts";
 import { EnvironmentSelect } from "../Environments";
 import { useLab } from "../lab";
-import { projectTitle } from "../names";
+import { notebookTitle, projectTitle } from "../names";
 import {
   TemplateParameters,
   templateDisplayName,
@@ -44,7 +44,7 @@ export function NewNotebookDialog({
   );
   const scratch = target === SCRATCH || (!!pad && target === pad.id);
   const project = projects.find((p) => p.id === target);
-  const [cover, setCover] = useState<Topic | null>(null);
+  const [cover, setCover] = useState<Saved>(null);
   const remembered = localStorage.getItem("editor:" + target);
   const [editor, setEditor] = useState<Editor>(
     (initial.editor ?? remembered) === "jupyter" ? "jupyter" : "marimo",
@@ -90,7 +90,7 @@ export function NewNotebookDialog({
         // Also clears a choice left behind by an older file of this name.
         await post("/projects/" + id + "/cover", {
           notebook: notebook.slice("notebooks/".length),
-          topic: cover,
+          look: keep(draft.name, cover),
         });
         return { id, notebook, tab };
       } catch (error) {
@@ -235,7 +235,14 @@ export function NewNotebookDialog({
                 later.
               </p>
             )}
-            <CoverPicker name={draft.name} chosen={cover} choose={setCover} />
+            <CoverEditor
+              name={draft.name}
+              title={notebookTitle(draft.name)}
+              value={cover}
+              onChange={setCover}
+              project={project?.cover_style}
+              folded
+            />
             {project?.notebooks.includes(
               "notebooks/" +
                 draft.name +

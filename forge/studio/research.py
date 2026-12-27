@@ -82,13 +82,27 @@ class Project(BaseModel):
     overrides: dict[str, str]
     modified: dict[str, int]
     kind: Literal["research", "scratchpad"]
-    covers: dict[str, covers.Topic]
+    # These two come first: the field below hides the module's name from them.
+    cover: covers.CoverLook | None
+    cover_style: covers.CoverStyle | None
+    covers: dict[str, covers.Topic | covers.CoverLook]
 
 
 class CoverChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     notebook: str = Field(min_length=1, max_length=256)
     topic: covers.Topic | None = None
+    look: covers.CoverLook | None = None
+
+
+class ProjectCover(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    look: covers.CoverLook | None = None
+
+
+class ProjectCoverStyle(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    style: covers.CoverStyle | None = None
 
 
 class ScratchNotebook(NewProject):
@@ -160,6 +174,7 @@ def _project(item: projects.Project) -> Project:
     assignments = associations(item)
     files = editors.notebooks(item)
     meta = projects.configuration(item)["project"]
+    saved = covers.load(item)
     return Project(
         description=str(meta.get("description", ""))[:500],
         environment=assignments.environment,
@@ -171,7 +186,9 @@ def _project(item: projects.Project) -> Project:
         name=item.name,
         notebooks=["notebooks/" + name for name in files],
         kind="scratchpad" if meta.get("kind") == scratchpad.KIND else "research",
-        covers={k: v for k, v in covers.load(item).items() if k in files},
+        covers={k: v for k, v in saved.notebooks.items() if k in files},
+        cover=saved.project,
+        cover_style=saved.style,
     )
 
 
@@ -341,7 +358,17 @@ def router(context: ApplicationContext) -> APIRouter:
     def cover(project_id: UUID, body: CoverChoice) -> None:
         with WorkspaceOwnership(context.paths):
             project = projects.resolve(context.paths, str(project_id))
-            covers.assign(project, body.notebook, body.topic)
+            covers.assign(project, body.notebook, body.look or body.topic)
+
+    @api.post("/projects/{project_id}/cover/project")
+    def project_cover(project_id: UUID, body: ProjectCover) -> None:
+        with WorkspaceOwnership(context.paths):
+            covers.assign_project(projects.resolve(context.paths, str(project_id)), body.look)
+
+    @api.post("/projects/{project_id}/cover/style")
+    def cover_style(project_id: UUID, body: ProjectCoverStyle) -> None:
+        with WorkspaceOwnership(context.paths):
+            covers.assign_style(projects.resolve(context.paths, str(project_id)), body.style)
 
     @api.post("/scratchpad/notebooks")
     def scratch_notebook(body: ScratchNotebook) -> ScratchCreated:

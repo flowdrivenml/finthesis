@@ -1,10 +1,10 @@
 import { useImperativeHandle, useState, type Ref } from "react";
 import { PinButton } from "../PinButton";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, post, type Workspace } from "../api";
-import { CoverPicker } from "../covers/CoverPicker";
-import { NotebookCover } from "../covers/NotebookCover";
-import { isTopic, topicFor, type Topic } from "../covers/topic";
+import { useQuery } from "@tanstack/react-query";
+import { api, type Workspace } from "../api";
+import { ChangeCover } from "../covers/ChangeCover";
+import { Cover } from "../covers/Cover";
+import { lookFor } from "../covers/look.ts";
 import { useEnvironments } from "../Environments";
 import { useLab } from "../lab";
 import { editedOn, notebookTitle, projectTitle } from "../names";
@@ -34,16 +34,7 @@ export function SelectedNotebook({
       ? "edit"
       : undefined,
   );
-  const client = useQueryClient();
-  const saved = project.covers?.[item.name];
-  const choose = useMutation({
-    mutationFn: (topic: Topic | null) =>
-      post("/projects/" + project.id + "/cover", {
-        notebook: item.name,
-        topic,
-      }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["projects"] }),
-  });
+  const [covering, cover] = useState(false);
   const inspection = useQuery({
     queryKey: ["notebook", project.id, file],
     queryFn: ({ signal }) =>
@@ -167,6 +158,7 @@ export function SelectedNotebook({
               Duplicate
             </button>
           )}
+          <button onClick={() => cover(true)}>Change cover</button>
           <button
             aria-expanded={panel === "edit"}
             onClick={() => show(panel === "edit" ? undefined : "edit")}
@@ -175,24 +167,25 @@ export function SelectedNotebook({
           </button>
         </div>
       </div>
-      <NotebookCover
-        topic={topicFor(item.name, project.covers?.[item.name])}
-        seed={item.name}
+      <Cover
+        look={lookFor(
+          item.name,
+          project.covers?.[item.name],
+          project.cover_style,
+        )}
+        title={notebookTitle(item.name)}
         size="large"
       />
+      {covering && (
+        <ChangeCover
+          project={project}
+          notebook={item.name}
+          title={notebookTitle(item.name)}
+          close={() => cover(false)}
+        />
+      )}
       {panel && (
         <div className="nb-edit">
-          {panel === "edit" && (
-            <>
-              <CoverPicker
-                name={item.name}
-                chosen={isTopic(saved) ? saved : null}
-                choose={(topic) => choose.mutate(topic)}
-                disabled={choose.isPending}
-              />
-              {choose.error && <p role="alert">{choose.error.message}</p>}
-            </>
-          )}
           <NotebookActions
             key={panel}
             panel

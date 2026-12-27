@@ -3,11 +3,11 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
 import { api, post, type Project, type Workspace } from "../api";
-import { Mosaic } from "../covers/Mosaic";
-import { NotebookCover } from "../covers/NotebookCover";
-import { topicFor } from "../covers/topic";
+import { ChangeCover } from "../covers/ChangeCover";
+import { Cover } from "../covers/Cover";
+import { lookFor, projectLook } from "../covers/look.ts";
 import { useEnvironments } from "../Environments";
-import { editedOn, projectTitle } from "../names";
+import { editedOn, notebookTitle, projectTitle } from "../names";
 import { NewNotebookDialog, SCRATCH } from "../library/NewNotebookDialog";
 import { ProjectCreator } from "../ProjectCreator";
 import { ResearchTools } from "../ResearchTools";
@@ -16,7 +16,8 @@ import { StarterCards, useStarters } from "./Starters";
 
 const short = (file: string) => file.slice("notebooks/".length);
 const edited = (p: Project) => Math.max(0, ...Object.values(p.modified));
-const coverOf = (p: Project, name: string) => topicFor(name, p.covers?.[name]);
+const coverOf = (p: Project, name: string) =>
+  lookFor(name, p.covers?.[name], p.cover_style);
 const count = (p: Project) =>
   `${p.notebooks.length} ${p.notebooks.length === 1 ? "notebook" : "notebooks"}`;
 
@@ -33,9 +34,10 @@ function Preview({
   const environments = useEnvironments();
   const names = project.notebooks.map(short);
   const [big, enlarge] = useState(
-    () => names.find((n) => coverOf(project, n) === "depth") ?? names[0],
+    () => names.find((n) => coverOf(project, n).art === "depth") ?? names[0],
   );
   const shown = names.includes(big) ? big : names[0];
+  const [covering, cover] = useState(false);
   return (
     <section className="pj-selected" aria-label="Selected project">
       <div className="pj-selected-text">
@@ -56,14 +58,15 @@ function Preview({
           <button className="primary" onClick={open}>
             Open project
           </button>
+          <button onClick={() => cover(true)}>Change cover</button>
         </div>
       </div>
       {shown ? (
         <div className="pj-gallery">
           <span className="pj-file mono">{shown}</span>
-          <NotebookCover
-            topic={coverOf(project, shown)}
-            seed={shown}
+          <Cover
+            look={coverOf(project, shown)}
+            title={notebookTitle(shown)}
             size="large"
           />
           <div className="pj-strip" role="group" aria-label="Notebooks">
@@ -75,7 +78,7 @@ function Preview({
                 title={name}
                 onClick={() => enlarge(name)}
               >
-                <NotebookCover topic={coverOf(project, name)} seed={name} />
+                <Cover look={coverOf(project, name)} />
               </button>
             ))}
           </div>
@@ -84,6 +87,13 @@ function Preview({
         <div className="pj-gallery pj-blank">
           This project has no notebooks yet.
         </div>
+      )}
+      {covering && (
+        <ChangeCover
+          project={project}
+          title={projectTitle(project, projects)}
+          close={() => cover(false)}
+        />
       )}
     </section>
   );
@@ -119,7 +129,7 @@ function ScratchRow({
   });
   return (
     <li>
-      <NotebookCover topic={coverOf(pad, name)} seed={name} />
+      <Cover look={coverOf(pad, name)} />
       <button
         className="pj-link mono"
         onClick={() =>
@@ -226,7 +236,12 @@ export function ProjectsPage({ workspace }: { workspace: Workspace }) {
         aria-pressed={p === selected}
         onClick={() => choose(p.id)}
       >
-        <Mosaic names={p.notebooks.map(short)} chosen={p.covers} />
+        <span className="pj-cover" aria-hidden="true">
+          <Cover
+            look={projectLook(p.name, p.cover)}
+            title={projectTitle(p, projects)}
+          />
+        </span>
         <strong>{projectTitle(p, projects)}</strong>
         <span className="muted">{p.description}</span>
         <span className="muted">

@@ -120,7 +120,7 @@ try {
     await selected.getByRole("heading", { name: "book depth" }).waitFor();
     assert.equal(await card("book depth").getAttribute("aria-pressed"), "true");
     assert.equal(
-      await selected.locator(".cover.large").getAttribute("data-topic"),
+      await selected.locator(".cover.large").getAttribute("data-art"),
       "depth",
     );
     await themes("notebooks");
@@ -235,7 +235,9 @@ try {
     await button("New scratch notebook").click();
     const scratch = page.getByRole("dialog");
     await scratch.getByLabel("Name", { exact: true }).fill("quick_vwap");
-    await scratch.getByRole("button", { name: "Funding", exact: true }).click();
+    await scratch.getByText("Change cover", { exact: true }).click();
+    await scratch.getByRole("button", { name: "Charts", exact: true }).click();
+    await scratch.getByLabel("Drawing").selectOption("funding");
     await scratch.getByText("chosen by you").waitFor();
     await scratch
       .getByRole("button", { name: "Create notebook", exact: true })
@@ -246,8 +248,45 @@ try {
       "funding",
     );
     await selected.getByText("Scratchpad", { exact: true }).waitFor();
-    await selected.getByRole("button", { name: "Choose for me" }).click();
-    await selected.locator('.cover.large[data-topic="tape"]').waitFor();
+    // Change cover: nothing changes until Save.
+    const change = async () => {
+      await selected.getByRole("button", { name: "Change cover" }).click();
+      return page.getByRole("dialog", { name: "Change cover" });
+    };
+    let editing = await change();
+    await editing.getByRole("button", { name: "Choose for me" }).click();
+    await editing.getByRole("button", { name: "Cancel" }).click();
+    await selected.locator('.cover.large[data-topic="funding"]').waitFor();
+    editing = await change();
+    await editing.getByRole("button", { name: "Choose for me" }).click();
+    await snap("change-cover");
+    await editing.getByRole("button", { name: "Save cover" }).click();
+    await selected.locator('.cover.large[data-art="tape"]').waitFor();
+    editing = await change();
+    await editing.getByRole("button", { name: "Rings", exact: true }).click();
+    await editing.getByRole("button", { name: "Rose", exact: true }).click();
+    await editing.getByLabel("Show the title on the cover").check();
+    await editing.getByRole("button", { name: "Shuffle" }).click();
+    await snap("change-cover-rings");
+    // The whole project: asks first, and can be undone.
+    const whole = editing.getByRole("button", {
+      name: "Use this style for the whole project",
+    });
+    page.once("dialog", (d) => void d.dismiss());
+    await whole.click();
+    assert.equal(
+      await editing.getByRole("button", { name: "Undo" }).count(),
+      0,
+    );
+    page.once("dialog", (d) => void d.accept());
+    await whole.click();
+    await editing.getByRole("button", { name: "Undo" }).click();
+    await whole.waitFor();
+    page.once("dialog", (d) => void d.accept());
+    await whole.click();
+    await editing.getByRole("button", { name: "Close" }).click();
+    await selected.locator('.cover.large[data-style="rings"]').waitFor();
+    await selected.locator(".cover.large .cover-title").waitFor();
     await page.getByRole("link", { name: "Projects", exact: true }).click();
     const pad = page.getByRole("region", { name: "Scratchpad" });
     await pad.getByText("quick_vwap.py").waitFor();

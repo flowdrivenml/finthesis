@@ -1,15 +1,9 @@
-import { NotebookCover } from "./NotebookCover";
-import { topicFor, type Topic } from "./topic";
+import { Cover } from "./Cover";
+import { lookFor } from "./look.ts";
 import "./covers.css";
 
 /** Up to three notebook covers standing for a set of notebooks. */
-export function Mosaic({
-  names,
-  chosen,
-}: {
-  names: string[];
-  chosen?: Record<string, Topic>;
-}) {
+export function Mosaic({ names }: { names: string[] }) {
   const shown = names.slice(0, 3);
   if (!shown.length)
     return (
@@ -20,11 +14,7 @@ export function Mosaic({
   return (
     <span className={"mosaic count-" + shown.length} aria-hidden="true">
       {shown.map((name) => (
-        <NotebookCover
-          key={name}
-          topic={topicFor(name, chosen?.[name])}
-          seed={name}
-        />
+        <Cover key={name} look={lookFor(name, null)} />
       ))}
     </span>
   );

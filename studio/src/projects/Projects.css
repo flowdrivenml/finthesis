@@ -100,11 +100,18 @@ button.pj-pick[aria-pressed="true"] {
   align-self: end;
   justify-self: end;
 }
-.pj-pick > :not(.mosaic) {
+.pj-pick > :not(.pj-cover) {
   padding-right: 76px;
 }
-.pj-pick:hover .mosaic,
-.pj-pick[aria-pressed="true"] .mosaic {
+/* One wide picture for the whole project. */
+.pj-cover .cover {
+  aspect-ratio: 3 / 1;
+  margin-bottom: 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.pj-pick:hover .pj-cover .cover,
+.pj-pick[aria-pressed="true"] .pj-cover .cover {
   border-color: var(--up);
 }
 

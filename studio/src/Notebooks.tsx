@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
 import { api, type Project, type Workspace } from "./api";
-import { NotebookCover } from "./covers/NotebookCover";
-import { topicFor } from "./covers/topic";
+import { Cover } from "./covers/Cover";
+import { lookFor } from "./covers/look.ts";
 import { useEnvironments } from "./Environments";
 import { useSessions } from "./lab";
 import { NewNotebookDialog } from "./library/NewNotebookDialog";
@@ -214,12 +214,13 @@ export default function Notebooks(workspace: Workspace) {
                     onClick={() => choose(identity(item))}
                     onDoubleClick={() => opener.current?.()}
                   >
-                    <NotebookCover
-                      topic={topicFor(
+                    <Cover
+                      look={lookFor(
                         item.name,
                         item.project.covers?.[item.name],
+                        item.project.cover_style,
                       )}
-                      seed={item.name}
+                      title={notebookTitle(item.name)}
                     />
                     <span className="nb-card-title">
                       <strong>{notebookTitle(item.name)}</strong>

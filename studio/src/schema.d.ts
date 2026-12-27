@@ -1564,6 +1564,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/cover/project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Project Cover */
+        post: operations["project_cover_api_v1_projects__project_id__cover_project_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/cover/style": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cover Style */
+        post: operations["cover_style_api_v1_projects__project_id__cover_style_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scratchpad/notebooks": {
         parameters: {
             query?: never;
@@ -5287,6 +5321,8 @@ export interface components {
             /** Problem */
             problem?: string | null;
         };
+        /** @enum {string} */
+        Colours: "mint" | "blush" | "sage" | "mist" | "pine" | "stone" | "harbour" | "citrus" | "rose" | "forest" | "slate" | "dusk";
         /** Column */
         Column: {
             /** Name */
@@ -5427,6 +5463,32 @@ export interface components {
             /** Notebook */
             notebook: string;
             topic?: components["schemas"]["Topic"] | null;
+            look?: components["schemas"]["CoverLook"] | null;
+        };
+        /**
+         * CoverLook
+         * @description One cover as the user chose it. Anything left out follows the name.
+         */
+        CoverLook: {
+            style: components["schemas"]["Style"];
+            /** Art */
+            art?: string | null;
+            colours?: components["schemas"]["Colours"] | null;
+            /** Seed */
+            seed?: string | null;
+            /**
+             * Title
+             * @default false
+             */
+            title: boolean;
+        };
+        /**
+         * CoverStyle
+         * @description One style for the automatic covers of a whole project.
+         */
+        CoverStyle: {
+            style: components["schemas"]["Style"];
+            colours?: components["schemas"]["Colours"] | null;
         };
         /** Created */
         Created: {
@@ -8065,10 +8127,20 @@ export interface components {
              * @enum {string}
              */
             kind: "research" | "scratchpad";
+            cover: components["schemas"]["CoverLook"] | null;
+            cover_style: components["schemas"]["CoverStyle"] | null;
             /** Covers */
             covers: {
-                [key: string]: components["schemas"]["Topic"];
+                [key: string]: components["schemas"]["Topic"] | components["schemas"]["CoverLook"];
             };
+        };
+        /** ProjectCover */
+        ProjectCover: {
+            look?: components["schemas"]["CoverLook"] | null;
+        };
+        /** ProjectCoverStyle */
+        ProjectCoverStyle: {
+            style?: components["schemas"]["CoverStyle"] | null;
         };
         /** ProjectCreation */
         ProjectCreation: {
@@ -9102,6 +9174,8 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @enum {string} */
+        Style: "prints" | "landscape" | "tiles" | "rings" | "charts";
         /** SuggestionItem */
         SuggestionItem: {
             /** Id */
@@ -12606,6 +12680,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CoverChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_cover_api_v1_projects__project_id__cover_project_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCover"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cover_style_api_v1_projects__project_id__cover_style_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCoverStyle"];
             };
         };
         responses: {

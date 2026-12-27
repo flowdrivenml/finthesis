@@ -2,8 +2,8 @@ import { useState } from "react";
 import { PinButton } from "../PinButton";
 import { BookOpen, Plus } from "lucide-react";
 import type { Project, Workspace } from "../api";
-import { NotebookCover } from "../covers/NotebookCover";
-import { topicFor } from "../covers/topic";
+import { Cover } from "../covers/Cover";
+import { lookFor } from "../covers/look.ts";
 import { useEnvironments } from "../Environments";
 import { useLab } from "../lab";
 import { NewNotebookDialog } from "../library/NewNotebookDialog";
@@ -62,12 +62,12 @@ export function ProjectDashboard({
             {project.notebooks.map((name) => (
               <li key={name}>
                 <button onClick={() => show(name)}>
-                  <NotebookCover
-                    topic={topicFor(
+                  <Cover
+                    look={lookFor(
                       name.slice("notebooks/".length),
                       project.covers?.[name.slice("notebooks/".length)],
+                      project.cover_style,
                     )}
-                    seed={name.slice("notebooks/".length)}
                   />
                   <span className="mono">
                     {name.slice("notebooks/".length)}
@@ -195,9 +195,12 @@ export function ProjectDashboard({
               const editor = editorFor(name);
               return (
                 <li key={name}>
-                  <NotebookCover
-                    topic={topicFor(short, project.covers?.[short])}
-                    seed={short}
+                  <Cover
+                    look={lookFor(
+                      short,
+                      project.covers?.[short],
+                      project.cover_style,
+                    )}
                   />
                   <div>
                     <strong>{notebookTitle(short)}</strong>

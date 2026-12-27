@@ -1,8 +1,8 @@
 import { MoreHorizontal, Plus, Star } from "lucide-react";
 import { label } from "../notebooks";
 import { category, identity, origins, type Item } from "./model";
-import { NotebookCover } from "../covers/NotebookCover";
-import { matchTopic } from "../covers/topic";
+import { Cover } from "../covers/Cover";
+import { lookFor, matchPrint } from "../covers/look.ts";
 
 export function TemplateCard({
   item,
@@ -20,7 +20,7 @@ export function TemplateCard({
   duplicate: () => void;
 }) {
   const [name, Icon] = category(item);
-  const topic = matchTopic(item.name);
+  const drawn = matchPrint(item.name);
   // The editor badge below already names the editor's own package.
   const packages = item.packages.filter(
     (value) => value !== (item.editor === "marimo" ? "marimo" : "jupyterlab"),
@@ -68,7 +68,7 @@ export function TemplateCard({
           {item.cells} {item.cells === 1 ? "cell" : "cells"}
         </span>
       </p>
-      {topic && <NotebookCover topic={topic} seed={item.name} />}
+      {drawn && <Cover look={lookFor(item.name, null)} />}
       <div className="tpl-card-actions">
         <button type="button" onClick={use}>
           <Plus />

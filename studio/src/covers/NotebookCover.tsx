@@ -21,15 +21,25 @@ function Plot({ shapes }: { shapes: Shape[] }) {
   );
 }
 
+/** The title drawn over a cover, when the user asked for it. It repeats real
+ * text beside the cover, so screen readers skip it. */
+export const CoverTitle = ({ text }: { text: string }) => (
+  <span className="cover-title" aria-hidden="true">
+    {text}
+  </span>
+);
+
 /** Decorative for assistive technology. The large form says it is an illustration. */
 export const NotebookCover = memo(function NotebookCover({
   topic,
   seed,
   size = "small",
+  title,
 }: {
   topic: Topic;
   seed: string;
   size?: Size;
+  title?: string;
 }) {
   const [turn, setTurn] = useState<number>();
   const turns = size === "large" && topic === "depth";
@@ -42,6 +52,7 @@ export const NotebookCover = memo(function NotebookCover({
     <span
       className={"cover " + size}
       data-topic={topic}
+      data-style="charts"
       onPointerMove={turns ? track : undefined}
       onPointerLeave={turns ? () => setTurn(undefined) : undefined}
     >
@@ -53,6 +64,7 @@ export const NotebookCover = memo(function NotebookCover({
         }
       />
       {size === "large" && <span className="cover-label">Illustration</span>}
+      {title && <CoverTitle text={title} />}
     </span>
   );
 });

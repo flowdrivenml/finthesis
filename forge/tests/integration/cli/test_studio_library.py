@@ -36,18 +36,18 @@ def test_covers_follow_a_notebook(workspace: Path) -> None:
     editors.notebook(paths, a.id, "book", "jupyter")
     original = (a.directory / "notebooks/book.ipynb").read_bytes()
     # A project from before covers has no file and nothing is created by reading.
-    assert covers.load(a) == {} and not (a.directory / covers.FILE).exists()
+    assert covers.load(a).notebooks == {} and not (a.directory / covers.FILE).exists()
     covers.assign(a, "book.ipynb", "funding")
     assert (a.directory / "notebooks/book.ipynb").read_bytes() == original
     change(paths, a, "book.ipynb", "duplicate", name="copy")
     change(paths, a, "copy.ipynb", "rename", name="renamed")
-    assert covers.load(a) == {"book.ipynb": "funding", "renamed.ipynb": "funding"}
+    assert covers.load(a).notebooks == {"book.ipynb": "funding", "renamed.ipynb": "funding"}
     change(paths, a, "renamed.ipynb", "move", target=b, name="renamed")
-    assert covers.load(b) == {"renamed.ipynb": "funding"}
+    assert covers.load(b).notebooks == {"renamed.ipynb": "funding"}
     change(paths, b, "renamed.ipynb", "delete", confirm="renamed.ipynb")
-    assert covers.load(b) == {} and covers.load(a) == {"book.ipynb": "funding"}
+    assert covers.load(b).notebooks == {} and covers.load(a).notebooks == {"book.ipynb": "funding"}
     covers.assign(a, "book.ipynb", None)
-    assert covers.load(a) == {}
+    assert covers.load(a).notebooks == {}
     with pytest.raises(FinThesisError):
         covers.assign(a, "missing.ipynb", "gaps")
     # A file removed outside Studio loses its choice at the next save.
@@ -55,9 +55,9 @@ def test_covers_follow_a_notebook(workspace: Path) -> None:
     covers.assign(a, "stale.ipynb", "basis")
     (a.directory / "notebooks/stale.ipynb").unlink()
     covers.assign(a, "book.ipynb", "gaps")
-    assert covers.load(a) == {"book.ipynb": "gaps"}
+    assert covers.load(a).notebooks == {"book.ipynb": "gaps"}
     (a.directory / covers.FILE).write_text("not json")
-    assert covers.load(a) == {}
+    assert covers.load(a).notebooks == {}
 
 
 @pytest.mark.parametrize("editor", ["marimo", "jupyter"])
@@ -186,3 +186,50 @@ def test_starter_calculations(
     _, defs = module.app.run(defs={"path": path})
     result = defs[{"spread_by_hour": "by_hour", "impact_curve": "impact"}.get(notebook, notebook)]
     assert result[column].round(6).to_list() == expected
+
+
+def test_old_cover_files_open_and_new_choices_keep_old_ones(workspace: Path) -> None:
+    paths = ProjectPaths.resolve(root=workspace)
+    a = projects.initialize(paths, "one")
+    editors.notebook(paths, a.id, "book", "jupyter")
+    editors.notebook(paths, a.id, "other", "jupyter")
+    file = a.directory / covers.FILE
+    old = '{\n  "notebooks": {\n    "book.ipynb": "funding"\n  }\n}\n'
+    file.write_text(old)
+    assert covers.load(a).notebooks == {"book.ipynb": "funding"}
+    assert file.read_text() == old
+    look = covers.CoverLook(style="rings", colours="rose", seed="other.ipynb", title=True)
+    covers.assign(a, "other.ipynb", look)
+    covers.assign_style(a, covers.CoverStyle(style="tiles"))
+    covers.assign_project(a, covers.CoverLook(style="landscape"))
+    saved = covers.load(a)
+    # The hand choice is still one word, whatever else was chosen around it.
+    assert saved.notebooks == {"book.ipynb": "funding", "other.ipynb": look}
+    assert saved.style and saved.style.style == "tiles" and saved.project
+    # A renamed or copied notebook keeps the very same picture.
+    change(paths, a, "other.ipynb", "rename", name="renamed")
+    change(paths, a, "renamed.ipynb", "duplicate", name="copy")
+    assert covers.load(a).notebooks["renamed.ipynb"] == look
+    assert covers.load(a).notebooks["copy.ipynb"] == look
+    # Undoing the project style and cover leaves a file the old reader accepts.
+    covers.assign_style(a, None)
+    covers.assign_project(a, None)
+    for name in ("renamed.ipynb", "copy.ipynb"):
+        covers.assign(a, name, None)
+    assert file.read_text() == old
+
+
+def test_an_unreadable_covers_file_is_never_replaced(workspace: Path) -> None:
+    paths = ProjectPaths.resolve(root=workspace)
+    a = projects.initialize(paths, "one")
+    editors.notebook(paths, a.id, "book", "jupyter")
+    file = a.directory / covers.FILE
+    for text in ("not json", '{"notebooks": {"book.ipynb": "later"}}'):
+        file.write_text(text)
+        with pytest.raises(FinThesisError, match="left as it is"):
+            covers.assign(a, "book.ipynb", "gaps")
+        with pytest.raises(FinThesisError):
+            covers.assign_style(a, covers.CoverStyle(style="tiles"))
+        # Renaming still works, and leaves the file alone.
+        change(paths, a, "book.ipynb", "duplicate", name="copy" + str(len(text)))
+        assert file.read_text() == text
