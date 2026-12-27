@@ -106,11 +106,14 @@ export function ImportBox({ navigate }: { navigate: (path: string) => void }) {
   // A finthesis:// link only fills in the box; the reader decides.
   const [outside, fromOutside] = useState(false);
   useEffect(() => {
-    void post<string>("/imports/waiting").then((link) => {
-      if (!here.current || !link) return;
-      type(link);
-      fromOutside(true);
-    });
+    post<unknown>("/imports/waiting")
+      .then((link) => {
+        if (!here.current || typeof link !== "string" || !link) return;
+        type(link);
+        fromOutside(true);
+      })
+      // Not being able to ask must not disturb the page.
+      .catch(() => {});
   }, []);
 
   const busy = state.at === "working";
