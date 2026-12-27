@@ -6690,7 +6690,7 @@ export interface components {
             has_storage: boolean;
         };
         /** @enum {string} */
-        Market: "spot" | "um" | "linear" | "inverse" | "option";
+        Market: "spot" | "um" | "linear" | "inverse" | "option" | "swap";
         /** MarketFollow */
         MarketFollow: {
             /**
@@ -8888,7 +8888,7 @@ export interface components {
             evidence: string;
         };
         /** @enum {string} */
-        Source: "binance" | "bybit";
+        Source: "binance" | "bybit" | "okx";
         /** SourceStatus */
         SourceStatus: {
             /** Id */

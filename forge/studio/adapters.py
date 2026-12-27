@@ -24,12 +24,14 @@ from forge.startup.context import ApplicationContext
 PROGRAM = "finthesis-adapters"
 BUILD = "cargo build --release --manifest-path ../finthesis-adapters/Cargo.toml"
 
-type Source = Literal["binance", "bybit"]
-type Market = Literal["spot", "um", "linear", "inverse", "option"]
+type Source = Literal["binance", "bybit", "okx"]
+type Market = Literal["spot", "um", "linear", "inverse", "option", "swap"]
 
-# What Studio may ask. Binance trades stay with the historical downloader.
+# What Studio may ask. Trades, and OKX's 5,000-level books, stay with the
+# historical downloader.
 OFFERED: dict[str, frozenset[str]] = {
     "binance": frozenset({"bars"}),
+    "okx": frozenset({"bars", "funding", "depth-400"}),
     "bybit": frozenset(
         {
             "bars",

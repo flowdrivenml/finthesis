@@ -50,6 +50,9 @@ def test_works_means_the_downloader_accepts_it() -> None:
         ("bybit", "open_interest"),
         ("bybit", "long_short_ratio"),
         ("bybit", "option_volatility"),
+        ("okx", "order_book_400"),
+        ("okx", "bars"),
+        ("okx", "funding"),
     ]
     assert {key: value for key, value in listed.items() if value} == supported
     assert set(supported) == set(HISTORICAL_EXCHANGES)

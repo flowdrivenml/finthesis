@@ -36,6 +36,10 @@
    "name": "Option volatility",
    "about": "Historical volatility, hourly"
   },
+  "order_book_400": {
+   "name": "Order book (L2, 400 levels)",
+   "about": "Older dates, from about the end of 2022. The 5,000-level book starts on 1 November 2025."
+  },
   "liquidations": {
    "name": "Liquidations",
    "about": "Forced trades"
@@ -179,6 +183,21 @@
     {
      "type": "option_trades",
      "status": "works"
+    },
+    {
+     "type": "order_book_400",
+     "status": "works",
+     "via": "adapter"
+    },
+    {
+     "type": "bars",
+     "status": "works",
+     "via": "adapter"
+    },
+    {
+     "type": "funding",
+     "status": "works",
+     "via": "adapter"
     }
    ],
    "ccxt": {

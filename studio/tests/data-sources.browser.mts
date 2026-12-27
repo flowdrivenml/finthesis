@@ -280,7 +280,7 @@ test(
       await list.getByRole("link", { name: /^OKX/ }).click();
       await data.getByRole("button", { name: "Get more Trades" }).waitFor();
       await data
-        .getByRole("button", { name: /Get data: Order book/ })
+        .getByRole("button", { name: "Get data: Order book (L2)", exact: true })
         .waitFor();
       await mine.getByText("okx/btcusdt/trades").waitFor();
       await mine.getByText("Old format").waitFor();
@@ -295,7 +295,9 @@ test(
       // Get data opens Markets with the exchange and type filled in.
       await list.getByRole("link", { name: /^Bybit/ }).click();
       await page.getByRole("heading", { name: "Bybit", level: 1 }).waitFor();
-      await data.getByRole("button", { name: /Order book/ }).click();
+      await data
+        .getByRole("button", { name: "Get data: Order book (L2)", exact: true })
+        .click();
       await page.getByText("Order book (L2) is filled in.").waitFor();
       assert.match(page.url(), /exchange=bybit&data=order_book_l2/);
       await page.getByRole("button", { name: "Exchange: Bybit" }).waitFor();

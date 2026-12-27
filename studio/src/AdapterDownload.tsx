@@ -18,6 +18,8 @@ type Choice = {
   step?: string;
   symbol?: string;
   symbolLabel?: string;
+  /** How many days the form starts with. */
+  days?: number;
 };
 
 const words = (list: string) => list.split(" ");
@@ -29,7 +31,46 @@ const perpetuals: [string, string][] = [
 const bybitBars = words("1m 3m 5m 15m 30m 1h 2h 4h 6h 12h 1d");
 const bybitSteps = words("5m 15m 30m 1h 4h 1d");
 
+const OKX = "OKX’s historical data files.";
+const okxMarkets: [string, string][] = [
+  ["swap", "Perpetual swaps"],
+  ["spot", "Spot"],
+];
+
 const CHOICES: Record<string, Choice> = {
+  "okx/bars": {
+    title: "OKX bars",
+    about:
+      OKX +
+      " One-minute bars. A day starts at 16:00 UTC the day before. Swap volume is in contracts.",
+    markets: okxMarkets,
+    data: [["bars", "Bars"]],
+    steps: [],
+    symbol: "BTC-USDT",
+    symbolLabel: "Pair",
+  },
+  "okx/funding": {
+    title: "OKX funding",
+    about: OKX + " Funding comes as whole months, without an interval.",
+    markets: [["swap", "Perpetual swaps"]],
+    data: [["funding", "Funding"]],
+    steps: [],
+    symbol: "BTC-USDT",
+    symbolLabel: "Pair",
+    days: 90,
+  },
+  "okx/order_book_400": {
+    title: "OKX order book, 400 levels",
+    about:
+      OKX +
+      " For dates before the 5,000-level book, which starts on 1 November 2025. A day of a busy market is hundreds of MB.",
+    markets: okxMarkets,
+    data: [["depth-400", "Order book"]],
+    steps: [],
+    symbol: "BTC-USDT",
+    symbolLabel: "Pair",
+    days: 1,
+  },
   "binance/bars": {
     title: "Binance bars",
     about:
@@ -98,6 +139,10 @@ const CHOICES: Record<string, Choice> = {
   },
 };
 
+// OKX lists a very small file as zero bytes.
+const amount = (bytes: number) =>
+  bytes > 0 ? size(String(bytes)) : "under 10 KiB";
+
 // The archive is published after a day ends, so the default stops before it.
 const ago = (days: number) =>
   new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
@@ -115,7 +160,7 @@ export default function AdapterDownload({
     symbol: page.symbol ?? "BTCUSDT",
     data: page.data[0][0],
     interval: page.step ?? null,
-    start: ago(31),
+    start: ago((page.days ?? 30) + 1),
     end: ago(2),
   });
   const program = useQuery({
@@ -165,7 +210,7 @@ export default function AdapterDownload({
         <h1>{page.title}</h1>
         <p className="muted">
           {page.about} All data belongs to{" "}
-          {source === "bybit" ? "Bybit" : "Binance"}.
+          {{ binance: "Binance", bybit: "Bybit", okx: "OKX" }[source]}.
         </p>
       </div>
       {program.data && !program.data.ready && (
@@ -262,11 +307,12 @@ export default function AdapterDownload({
           {found.files ? (
             <p>
               <strong>{found.name}</strong>:{" "}
-              {found.bytes > 0 ? (
+              {source !== "bybit" ? (
                 <>
-                  {found.files} daily {found.files === 1 ? "file" : "files"},{" "}
-                  {found.first} to {found.last}, {size(String(found.bytes))} to
-                  download. The converted copy takes more space.
+                  {found.files} {choice === "okx/funding" ? "monthly" : "daily"}{" "}
+                  {found.files === 1 ? "file" : "files"}, {found.first} to{" "}
+                  {found.last}, {amount(found.bytes)} to download. The converted
+                  copy takes more space.
                 </>
               ) : (
                 <>
@@ -294,9 +340,9 @@ export default function AdapterDownload({
               disabled={download.isPending}
               onClick={() => download.mutate()}
             >
-              {found.bytes > 0
-                ? "Download " + size(String(found.bytes))
-                : "Download"}
+              {source === "bybit"
+                ? "Download"
+                : "Download " + amount(found.bytes)}
             </button>
           )}
         </section>
