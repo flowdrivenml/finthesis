@@ -64,7 +64,8 @@
     color: var(--title);
   }
   & .dc-tabs a[aria-current],
-  & .dc-tabs button[aria-selected="true"] {
+  & .dc-tabs button[aria-selected="true"],
+  & .dc-tabs button[aria-pressed="true"] {
     color: var(--title);
     border-bottom-color: var(--gold);
   }
@@ -1131,4 +1132,71 @@
 .dc-safety-note {
   padding: 10px 14px;
   pointer-events: auto;
+}
+
+/* Specializations */
+.dc-specs {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+.dc-spec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dc-spec h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dc-spec h3 svg {
+  width: 16px;
+  flex: none;
+}
+.dc-spec p {
+  margin: 0;
+}
+.dc-spec-on {
+  border-color: var(--gold);
+}
+.dc-spec-core {
+  font-size: 0.85em;
+}
+.dc-spec-foot {
+  margin-top: auto !important;
+  font-size: 0.8em;
+}
+.dc-follow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.dc-follow [aria-pressed="true"],
+.dc-sections [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.dc-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dc-sections small {
+  color: var(--muted);
+  margin-left: 4px;
+}
+a.button.dc-tile {
+  justify-content: flex-start;
+  text-decoration: none;
+}
+.dc-fit {
+  font-size: 0.85em;
+}
+.dc-fit summary {
+  cursor: pointer;
+}
+.dc-fit p {
+  margin: 4px 0 0;
 }

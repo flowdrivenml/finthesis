@@ -142,8 +142,10 @@ export function facetLabel(
   facet: Facet,
   value: string,
   categories: ReadonlyMap<string, string>,
+  specializations: ReadonlyMap<string, string> = new Map(),
 ): string {
   if (facet === "categories") return categories.get(value) ?? value;
+  if (facet === "specializations") return specializations.get(value) ?? value;
   return VALUES[facet]?.[value] ?? value;
 }
 
@@ -153,6 +155,7 @@ export type Chip = { key: string; label: string; remove: Required<Filters> };
 export function chips(
   filters: Required<Filters>,
   categories: ReadonlyMap<string, string>,
+  specializations: ReadonlyMap<string, string> = new Map(),
 ): Chip[] {
   const result: Chip[] = [];
   if (filters.q)
@@ -165,7 +168,7 @@ export function chips(
     for (const value of filters[facet] as string[])
       result.push({
         key: facet + value,
-        label: facetLabel(facet, value, categories),
+        label: facetLabel(facet, value, categories, specializations),
         remove: {
           ...filters,
           [facet]: (filters[facet] as string[]).filter((v) => v !== value),
@@ -247,3 +250,48 @@ export const LANGUAGE_COLORS: Record<string, string> = {
 
 export const describeError = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+/** Conditions a page owns: sent with every query, never shown or cleared. */
+export type Fixed = { specializations?: string[]; categories?: string[] };
+
+/** No category has this id, so asking for it finds nothing. */
+const NOTHING = "none-of-these";
+
+/** The reader's filters inside the page's conditions. It never broadens. */
+export function within(
+  filters: Required<Filters>,
+  fixed: Fixed | undefined,
+): Required<Filters> {
+  if (!fixed) return filters;
+  const next = {
+    ...filters,
+    specializations: fixed.specializations ?? filters.specializations,
+  };
+  const own = fixed.categories;
+  if (!own) return next;
+  const chosen = filters.categories;
+  if (!chosen.length) return { ...next, categories: own, category_mode: "any" };
+  const shared = chosen.filter((id) => own.includes(id));
+  const impossible =
+    !shared.length ||
+    (filters.category_mode === "all" && shared.length < chosen.length);
+  return { ...next, categories: impossible ? [NOTHING] : shared };
+}
+
+export const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+export const specializationPath = (id: string) => "/discover/for/" + id;
+
+/** Items under their group, both in the order they arrive. */
+export function grouped<T extends { group: string }>(
+  items: readonly T[],
+): [string, T[]][] {
+  const found = new Map<string, T[]>();
+  for (const item of items)
+    found.set(item.group, [...(found.get(item.group) ?? []), item]);
+  return [...found];
+}

@@ -204,8 +204,52 @@ function Stat({
   );
 }
 
+const ROLES = {
+  core: ["Core", "Core section, so it ranks first"],
+  supporting: ["Supporting", "Supporting section, so it ranks after core ones"],
+  foundation: ["Foundation", "Foundation section, so it ranks last"],
+} as const;
+const SIGNALS = {
+  topic: "Topic matched",
+  name: "Name contains",
+  description: "Description contains",
+} as const;
+
+/** Where a repository fits a specialization, and the plain reasons. */
+function FitLine({
+  fit,
+  category,
+  specialization,
+  language,
+}: {
+  language: string | null;
+  fit: NonNullable<Card["fit"]>;
+  category: string;
+  specialization: string;
+}) {
+  const [role, reason] = ROLES[fit.role];
+  return (
+    <details className={"dc-fit dc-fit-" + fit.role}>
+      <summary>
+        <strong>{role}</strong> · {fit.section}
+        {fit.language && language && ` · ${language}`}
+      </summary>
+      <p>
+        {SIGNALS[fit.signal]}: {fit.matched}
+      </p>
+      <p>{reason}.</p>
+      <p>
+        Found in {category}, part of {specialization}.{" "}
+        {fit.language
+          ? "Written in a preferred language."
+          : "Not in a preferred language."}
+      </p>
+    </details>
+  );
+}
+
 export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
-  const { open, categories } = useDiscovery();
+  const { open, categories, specializations } = useDiscovery();
   const href = "/discover/repository/" + item.id;
   return (
     <article className="dc-card" aria-label={item.full_name}>
@@ -240,12 +284,13 @@ export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
             Archived
           </span>
         )}
-        {item.categories.slice(0, 2).map((id) => (
-          <span className="dc-chip dc-category" key={id}>
-            {categories.get(id) ?? id}
-          </span>
-        ))}
-        {item.categories.length > 2 && (
+        {!item.fit &&
+          item.categories.slice(0, 2).map((id) => (
+            <span className="dc-chip dc-category" key={id}>
+              {categories.get(id) ?? id}
+            </span>
+          ))}
+        {!item.fit && item.categories.length > 2 && (
           <span
             className="dc-chip"
             title={item.categories
@@ -263,6 +308,17 @@ export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
             </span>
           ))}
       </div>
+      {item.fit && (
+        <FitLine
+          fit={item.fit}
+          language={item.language}
+          category={categories.get(item.fit.category) ?? item.fit.category}
+          specialization={
+            specializations.get(item.fit.specialization) ??
+            item.fit.specialization
+          }
+        />
+      )}
       <Why item={item} />
       <BotWarning item={item} />
       <div className="dc-meta">

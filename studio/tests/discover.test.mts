@@ -8,6 +8,7 @@ import {
   growth,
   toParams,
   toggle,
+  within,
 } from "../src/discover/model.ts";
 
 test("filters survive the address bar", () => {
@@ -58,4 +59,22 @@ test("unknown growth differs from no growth and from decline", () => {
   assert.equal(growth(-1500), "−1.5K");
   assert.equal(ago(null), "Unknown");
   assert.deepEqual(toggle(["a"], "a"), []);
+});
+
+test("a section narrows chosen categories and never broadens them", () => {
+  const fixed = { specializations: ["s"], categories: ["a", "b"] };
+  const chosen = (categories: string[], category_mode: "any" | "all" = "any") =>
+    within({ ...emptyFilters(), categories, category_mode }, fixed).categories;
+  assert.deepEqual(chosen([]), ["a", "b"]);
+  assert.deepEqual(chosen(["b", "z"]), ["b"]);
+  assert.deepEqual(chosen(["z"]), ["none-of-these"]);
+  assert.deepEqual(chosen(["b", "z"], "all"), ["none-of-these"]);
+  assert.deepEqual(within(emptyFilters(), fixed).specializations, ["s"]);
+  assert.equal(within(emptyFilters(), undefined).categories.length, 0);
+});
+
+test("the specialization filter survives the address bar", () => {
+  const filters = { ...emptyFilters(), specializations: ["hft", "fpga"] };
+  assert.equal(toParams(filters), "?for=hft&for=fpga");
+  assert.deepEqual(fromParams(toParams(filters)).filters, filters);
 });

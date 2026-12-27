@@ -19,7 +19,10 @@ import {
   describeError,
   emptyFilters,
   facetLabel,
+  toParams,
   toggle,
+  within,
+  type Fixed,
   type Facet,
   type Filters,
   type Schema,
@@ -35,8 +38,9 @@ export type Scope = {
 };
 
 // The query key cancels superseded searches through the abort signal.
-function useSearch(body: Schema["SearchRequest"]) {
+export function useSearch(body: Schema["SearchRequest"], enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["discover", "search", body],
     queryFn: ({ signal }) =>
       request<Schema["SearchResponse"]>("/discover/search", {
@@ -142,6 +146,7 @@ function GeneralTools({
 }
 
 const FACETS: [Facet, string][] = [
+  ["specializations", "Specialization"],
   ["categories", "Category"],
   ["languages", "Language"],
   ["types", "Resource type · inferred"],
@@ -169,17 +174,15 @@ function FacetGroup({
   filters: Required<Filters>;
   change: (next: Required<Filters>) => void;
 }) {
-  const { categories } = useDiscovery();
+  const { categories, specializations } = useDiscovery();
+  const label = (value: string) =>
+    facetLabel(facet, value, categories, specializations);
   const [all, showAll] = useState(false);
   const [text, setText] = useState("");
   const selected = filters[facet] as string[];
   const known = KNOWN[facet];
   const values = [...new Set([...Object.keys(counts), ...selected])]
-    .filter((v) =>
-      facetLabel(facet, v, categories)
-        .toLowerCase()
-        .includes(text.toLowerCase()),
-    )
+    .filter((v) => label(v).toLowerCase().includes(text.toLowerCase()))
     .sort(
       (a, b) =>
         Number(selected.includes(b)) - Number(selected.includes(a)) ||
@@ -243,7 +246,7 @@ function FacetGroup({
                 })
               }
             />
-            <span>{facetLabel(facet, value, categories)}</span>
+            <span>{label(value)}</span>
             <em>{counts[value] ?? 0}</em>
           </label>
         ))}
@@ -318,6 +321,8 @@ export function Browse({
   placeholder = "Search libraries, repositories, topics and research methods…",
   extra,
   suggestions = false,
+  fixed,
+  order = null,
 }: {
   filters: Required<Filters>;
   page: number;
@@ -328,9 +333,20 @@ export function Browse({
   extra?: React.ReactNode;
   /** A view that suggests repositories, so only trading ones by default. */
   suggestions?: boolean;
+  /** Conditions the page owns. They are sent with every query and are never shown as chips. */
+  fixed?: Fixed;
+  /** The order when the reader chose none. */
+  order?: Sort | null;
 }) {
-  const { environment, categories, overview, tools, showTools } =
-    useDiscovery();
+  const {
+    environment,
+    categories,
+    specializations,
+    overview,
+    go,
+    tools,
+    showTools,
+  } = useDiscovery();
   const [text, setText] = useState(filters.q);
   const [view, setView] = useState(() =>
     localStorage.getItem("discover:view") === "table" ? "table" : "gallery",
@@ -348,8 +364,9 @@ export function Browse({
     );
     return () => clearTimeout(timer);
   }, [text]);
+  const merged = within({ ...filters, sort: filters.sort ?? order }, fixed);
   const body: Schema["SearchRequest"] = {
-    filters,
+    filters: merged,
     environment,
     page,
     page_size: 24,
@@ -362,7 +379,7 @@ export function Browse({
   const search = useSearch(body);
   const data = search.data;
   const matching = data?.tools ?? 0;
-  const active = chips(filters, categories);
+  const active = chips(filters, categories, specializations);
   const sort: Sort = data?.sort ?? "stars";
   const reset = () => change({ ...emptyFilters(), sort: filters.sort });
   return (
@@ -424,8 +441,8 @@ export function Browse({
               Show general tools
             </label>
           )}
-          {scope.scope === "all" && active.length > 0 && (
-            <SaveSearch filters={filters} />
+          {scope.scope === "all" && (active.length > 0 || fixed) && (
+            <SaveSearch filters={merged} />
           )}
           <select
             aria-label="Sort by"
@@ -438,7 +455,7 @@ export function Browse({
               .filter(
                 (value) =>
                   (value !== "relevance" || filters.q) &&
-                  (value !== "fit" || filters.specializations.length),
+                  (value !== "fit" || merged.specializations.length),
               )
               .map((value) => (
                 <option key={value} value={value}>
@@ -486,7 +503,7 @@ export function Browse({
             </p>
           )}
         {overview?.specializations
-          ?.filter((item) => filters.specializations.includes(item.id))
+          ?.filter((item) => merged.specializations.includes(item.id))
           .flatMap((item) => item.links ?? [])
           .map((link) => (
             <p className="dc-note" key={link.name}>
@@ -494,7 +511,13 @@ export function Browse({
                 type="button"
                 className="dc-more"
                 onClick={() =>
-                  change({ ...emptyFilters(), categories: link.categories })
+                  go(
+                    "/discover" +
+                      toParams({
+                        ...emptyFilters(),
+                        categories: link.categories,
+                      }),
+                  )
                 }
               >
                 {link.name}
@@ -516,12 +539,25 @@ export function Browse({
         )}
       </div>
       <aside className="dc-facets" aria-label="Filters">
-        {FACETS.map(([facet, title]) => (
+        {FACETS.filter(
+          // A page that owns the specialization does not offer to change it.
+          ([facet]) =>
+            facet !== "specializations" || (scope.scope === "all" && !fixed),
+        ).map(([facet, title]) => (
           <FacetGroup
             key={facet}
             facet={facet}
             title={title}
-            counts={data?.facets[facet] ?? {}}
+            counts={
+              facet === "specializations"
+                ? Object.fromEntries(
+                    (overview?.specializations ?? []).map((item) => [
+                      item.id,
+                      item.count,
+                    ]),
+                  )
+                : (data?.facets[facet] ?? {})
+            }
             filters={filters}
             change={change}
           />

@@ -11,6 +11,8 @@ export type Discovery = {
   overview: Overview | undefined;
   environment: string;
   categories: ReadonlyMap<string, string>;
+  /** Specialization ids to their short names. */
+  specializations: ReadonlyMap<string, string>;
   selection: Selected[];
   choose: (item: Selected) => void;
   drop: (distribution: string) => void;

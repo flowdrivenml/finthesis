@@ -562,11 +562,13 @@ export function Categories({ refresh }: { refresh: (ids: string[]) => void }) {
       {!shown.length && <p className="muted">No category matches.</p>}
       {groups.map((group) => (
         <details
-          key={group}
+          // Drawn afresh when a search starts or ends, so it matches `open`.
+          key={group + (words.length > 0)}
           className="dc-group"
           aria-label={group}
           open={words.length > 0 || !closed.includes(group)}
-          onToggle={(e) => fold(group, e.currentTarget.open)}
+          // A search opens every group; that is not the reader unfolding it.
+          onToggle={(e) => !words.length && fold(group, e.currentTarget.open)}
         >
           <summary>
             <h2>{group}</h2>

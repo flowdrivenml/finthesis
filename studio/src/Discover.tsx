@@ -8,6 +8,10 @@ import { Browse } from "./discover/Browse";
 import { Categories } from "./discover/Categories";
 import { CollectionActions, Collections } from "./discover/Collections";
 import { DiscoveryContext, type Selected } from "./discover/context";
+import { environmentKey, savedEnvironment } from "./discover/environment";
+import { Explore } from "./discover/Explore";
+import { Specialization } from "./discover/Specialization";
+import { Specializations } from "./discover/Specializations";
 import { RepositoryPage } from "./discover/Detail";
 import { GitHubView } from "./discover/GitHubView";
 import {
@@ -17,15 +21,12 @@ import {
   type Reason,
   type Removal,
 } from "./discover/Decisions";
-import { CategoryIcon } from "./discover/icons";
 import { SelectionTray } from "./discover/Install";
 import { SafetyNotes } from "./discover/Safety";
 import {
   ago,
   describeError,
-  emptyFilters,
   fromParams,
-  precise,
   toParams,
   type Card,
   type Filters,
@@ -37,22 +38,12 @@ import "./discover/Discover.css";
 
 const VIEWS = [
   ["", "Explore"],
+  ["specializations", "Specializations"],
   ["categories", "Categories"],
   ["collections", "Collections"],
   ["saved", "Saved"],
   ["github", "GitHub"],
 ] as const;
-const FEATURED = [
-  "market-microstructure",
-  "portfolio-optimization",
-  "backtesting",
-  "time-series",
-  "machine-learning",
-  "volatility-modelling",
-  "dataframes",
-  "low-latency",
-];
-
 function current() {
   return location.pathname + location.search;
 }
@@ -83,6 +74,7 @@ function SyncBar({
           />
           <span>
             {sync.stage ?? "Working"} · {sync.done}/{sync.total}
+            {!!sync.queued && ` · ${sync.queued} categories queued`}
             {sync.retry_at &&
               ` · resumes ${new Date(sync.retry_at * 1000).toLocaleTimeString()}`}
           </span>
@@ -93,6 +85,7 @@ function SyncBar({
         </>
       ) : (
         <>
+          {!!sync.queued && <span>{sync.queued} categories queued</span>}
           <span title={sync.message ?? undefined}>
             {sync.state === "offline"
               ? "Offline · " + last.toLowerCase()
@@ -131,15 +124,13 @@ export default function Discover(workspace: Workspace) {
   const { filters, page } = fromParams(listed.search);
   const editing = new URLSearchParams(listed.search).get("editing") ?? "";
 
-  const [environment, setEnvironment] = useState(
-    () => localStorage.getItem("discover:env:" + scope) ?? "standard",
-  );
+  const [environment, setEnvironment] = useState(() => savedEnvironment(scope));
   const environments = useEnvironments();
   const known = environments.data?.some((e) => e.id === environment);
   const target = environments.data && !known ? "standard" : environment;
   const choose = (id: string) => {
     setEnvironment(id);
-    localStorage.setItem("discover:env:" + scope, id);
+    localStorage.setItem(environmentKey(scope), id);
   };
   const [selection, select] = usePersistentState<Selected[]>(
     "discover:selection:" + scope,
@@ -219,7 +210,12 @@ export default function Discover(workspace: Workspace) {
   function change(next: Required<Filters>, nextPage = 1) {
     const base = listed.pathname;
     let query = toParams(next, nextPage);
-    if (editing) query += (query ? "&" : "?") + "editing=" + editing;
+    // The page's own choices are not filters; a filter change keeps them.
+    for (const key of ["editing", "section", "view"]) {
+      const value = new URLSearchParams(listed.search).get(key);
+      if (value)
+        query += (query ? "&" : "?") + key + "=" + encodeURIComponent(value);
+    }
     history.replaceState(null, "", base + query);
     redraw((n) => n + 1);
   }
@@ -285,7 +281,15 @@ export default function Discover(workspace: Workspace) {
     () => new Map(overview.data?.categories.map((c) => [c.id, c.name]) ?? []),
     [overview.data],
   );
+  const specializations = useMemo(
+    () =>
+      new Map(
+        overview.data?.specializations?.map((s) => [s.id, s.label]) ?? [],
+      ),
+    [overview.data],
+  );
   const value = {
+    specializations,
     overview: overview.data,
     environment: target,
     categories,
@@ -333,10 +337,7 @@ export default function Discover(workspace: Workspace) {
     </>
   );
   const pristine = !toParams(filters);
-  const featured = FEATURED.map((id) =>
-    data?.categories.find((c) => c.id === id && c.enabled),
-  ).filter((c) => c !== undefined);
-
+  const shown = listView === "for" ? "specializations" : listView;
   return (
     <DiscoveryContext.Provider value={value}>
       <div className="dc">
@@ -415,7 +416,13 @@ export default function Discover(workspace: Workspace) {
               key={key}
               href={"/discover" + (key ? "/" + key : "")}
               aria-current={
-                (repository ? listView : view) === key ? "page" : undefined
+                (repository
+                  ? shown
+                  : view === "for"
+                    ? "specializations"
+                    : view) === key
+                  ? "page"
+                  : undefined
               }
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey) return;
@@ -471,37 +478,10 @@ export default function Discover(workspace: Workspace) {
                 </div>
               )}
               {pristine && !!data?.repositories && (
-                <section className="dc-explorer" aria-label="Browse categories">
-                  {featured.map((c) => (
-                    <button
-                      type="button"
-                      key={c.id}
-                      className={"dc-tile dc-" + c.color}
-                      onClick={() =>
-                        change({ ...emptyFilters(), categories: [c.id] })
-                      }
-                    >
-                      <CategoryIcon name={c.icon} />
-                      <span>
-                        <strong>{c.name}</strong>
-                        <small>{precise(c.count)}</small>
-                      </span>
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="dc-tile dc-slate"
-                    onClick={() => go("/discover/categories")}
-                  >
-                    <Compass />
-                    <span>
-                      <strong>All categories</strong>
-                      <small>
-                        {data.categories.filter((c) => c.enabled).length}
-                      </small>
-                    </span>
-                  </button>
-                </section>
+                <>
+                  <Explore />
+                  <h2>Browse the catalogue</h2>
+                </>
               )}
               <Browse
                 suggestions
@@ -512,6 +492,19 @@ export default function Discover(workspace: Workspace) {
                 empty={firstUse}
               />
             </div>
+          )}
+          {listView === "specializations" && <Specializations />}
+          {listView === "for" && (
+            <Specialization
+              id={listArgument}
+              search={listed.search}
+              filters={filters}
+              page={page}
+              change={change}
+              refresh={(ids) =>
+                refresh.mutate({ mode: "categories", categories: ids })
+              }
+            />
           )}
           {listView === "categories" && (
             <Categories
