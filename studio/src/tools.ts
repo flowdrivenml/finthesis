@@ -25,6 +25,7 @@ import {
   Gauge,
   LayoutGrid,
   PenLine,
+  ScrollText,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -157,6 +158,17 @@ export const tools: Tool[] = [
     kind: "page",
     path: "/discover",
     view: "Discover",
+    defaultPinned: true,
+  },
+  {
+    id: "papers",
+    name: "Papers",
+    description: "New trading and finance research",
+    icon: ScrollText,
+    group: "research",
+    kind: "page",
+    path: "/papers",
+    view: "Papers",
     defaultPinned: true,
   },
   {

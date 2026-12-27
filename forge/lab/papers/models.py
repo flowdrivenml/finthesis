@@ -5,14 +5,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-type Status = Literal["preprint", "working_paper", "published", "unknown"]
+type PaperStatus = Literal["preprint", "working_paper", "published", "unknown"]
 
 
 class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Link(Strict):
+class PaperLink(Strict):
     source: str
     url: str
 
@@ -30,12 +30,12 @@ class Paper(Strict):
     arxiv_version: int = 0
     repec: str = ""
     nber: str = ""
-    links: list[Link]
+    links: list[PaperLink]
     abstract: str = ""
     subjects: list[str] = Field(default_factory=list[str])
     comments: str = ""
     journal: str = ""
-    status: Status = "unknown"
+    status: PaperStatus = "unknown"
     # None means not counted, never zero.
     citations: int | None = None
     code_links: list[str] = Field(default_factory=list[str])
@@ -54,3 +54,5 @@ class Entry(Strict):
     matches: list[Match] = Field(default_factory=list[Match])
     # Why it counts as finance research at all.
     finance: str
+    # When Studio first received it, for sources that give no date.
+    first_seen: date | None = None

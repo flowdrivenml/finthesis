@@ -9,7 +9,7 @@ from xml.parsers import expat
 
 from forge.shared.errors import FinThesisError
 
-from .models import Link, Paper
+from .models import Paper, PaperLink
 
 MAX_BYTES = 10 * 1024**2
 MAX_ITEMS = 2000
@@ -69,6 +69,13 @@ def safe_url(value: str | None) -> str:
     return text
 
 
+def code_links(text: str) -> list[str]:
+    """Repositories the paper's own text points at."""
+    found = re.findall(r"github\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9_.-]{1,100})", text)
+    names = (f"{owner}/{name.rstrip('.').removesuffix('.git')}" for owner, name in found)
+    return list(dict.fromkeys(f"https://github.com/{name}" for name in names))[:5]
+
+
 def _day(value: str | None) -> date | None:
     try:
         return date.fromisoformat((value or "").strip()[:10])
@@ -106,7 +113,7 @@ def arxiv(body: bytes) -> list[Paper]:
                 doi=doi.group(0).lower() if doi else "",
                 arxiv_id=key,
                 arxiv_version=version,
-                links=[Link(source="arxiv", url=f"https://arxiv.org/abs/{key}")],
+                links=[PaperLink(source="arxiv", url=f"https://arxiv.org/abs/{key}")],
                 abstract=clean(entry.findtext(ATOM + "summary"), 6000),
                 subjects=list(dict.fromkeys(clean(c, 40) for c in codes if c))[:20],
                 comments=clean(entry.findtext(ARXIV + "comment")),
@@ -145,7 +152,7 @@ def nep(body: bytes, source: str) -> list[Paper]:
                 sources=[source],
                 arxiv_id=preprint.group(1) if preprint else "",
                 repec=handle,
-                links=[Link(source=source, url=url)],
+                links=[PaperLink(source=source, url=url)],
                 abstract=clean(item.findtext(RSS + "description"), 6000),
                 subjects=[source],
                 status="preprint" if preprint else "working_paper",
@@ -169,7 +176,7 @@ def nber(body: bytes) -> list[Paper]:
                 authors=[n for n in (clean(x, 120) for x in names.split(",")) if n],
                 sources=["nber"],
                 nber=number.group(1),
-                links=[Link(source="nber", url=url)],
+                links=[PaperLink(source="nber", url=url)],
                 abstract=clean(item.findtext("description"), 6000),
                 status="working_paper",
             )

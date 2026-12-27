@@ -5,14 +5,15 @@ Nothing here runs by itself: the first download is asked for.
 
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import date
 
 import httpx
 
 from forge.shared.errors import FinThesisError
 
-from . import merge, topics
+from . import feeds, merge, topics
 from .models import Entry, Match, Paper
 from .sources import Source
 from .store import Store
@@ -50,15 +51,18 @@ def refresh(
     cancel: threading.Event | None = None,
     rules: topics.Rules | None = None,
     now: float | None = None,
+    progress: Callable[[int], None] = lambda _: None,
 ) -> Report:
     rules = rules or topics.load()
     cancel = cancel or threading.Event()
     report = Report()
     stored = store.entries()
-    known = [entry.paper for entry in stored]
+    index = merge.Index([entry.paper for entry in stored])
+    seen = {link.url: entry.first_seen for entry in stored for link in entry.paper.links}
     before = {link.url: entry for entry in stored for link in entry.paper.links}
     arrived: list[tuple[Source, list[Paper]]] = []
-    for source in sources:
+    for done, source in enumerate(sources):
+        progress(done)
         if cancel.is_set():
             report.cancelled = True
             break
@@ -81,14 +85,18 @@ def refresh(
                 report.rejected.append(paper)
                 continue
             matches = topics.match(rules, paper)
+            paper = paper.model_copy(
+                update={"code_links": feeds.code_links(f"{paper.abstract} {paper.comments}")}
+            )
             if not source.store_abstracts:
                 paper = paper.model_copy(update={"abstract": ""})
             matched[paper.links[0].url] = (reason, matches)
-            if joined := merge.add(known, paper):
+            if joined := index.add(paper):
                 if joined.links[0].url != paper.links[0].url:
                     report.merged.append((joined, paper))
     entries: list[Entry] = []
-    for paper in known:
+    today = date.fromtimestamp(now if now is not None else time.time())
+    for paper in index.papers:
         reason, found_matches = "", dict[str, Match]()
         for link in paper.links:
             old = before.get(link.url)
@@ -104,7 +112,8 @@ def refresh(
                 if not best or match.strength > best.strength:
                     found_matches[match.topic] = match
         ordered = sorted(found_matches.values(), key=lambda match: -match.strength)
-        entries.append(Entry(paper=paper, matches=ordered, finance=reason))
-    # A source that failed or was skipped loses nothing: `known` began with it all.
+        first = next((seen[x.url] for x in paper.links if seen.get(x.url)), today)
+        entries.append(Entry(paper=paper, matches=ordered, finance=reason, first_seen=first))
+    # A source that failed or was skipped loses nothing: the index began with it all.
     store.replace(entries)
     return report

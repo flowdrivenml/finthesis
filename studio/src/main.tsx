@@ -34,7 +34,7 @@ import ActivityPanel from "./ActivityPanel";
 import "./Research.css";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps}.tsx",
+  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
@@ -278,7 +278,9 @@ function Studio({ context }: { context: Context }) {
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
           {View ? (
             <View
-              key={page === "datasets" || page === "discover" ? page : path}
+              key={
+                ["datasets", "discover", "papers"].includes(page) ? page : path
+              }
               context={context}
               page={page}
               navigate={navigate}

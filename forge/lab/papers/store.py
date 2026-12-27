@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS paper (id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS source (
   id TEXT PRIMARY KEY, succeeded_at REAL, tried_at REAL NOT NULL, error TEXT NOT NULL,
   received INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 """
 
 
@@ -50,6 +51,16 @@ class Store:
                 "INSERT INTO paper (data) VALUES (?)",
                 [(entry.model_dump_json(),) for entry in entries],
             )
+            db.execute(
+                "INSERT INTO meta VALUES ('generation', 1) "
+                "ON CONFLICT(key) DO UPDATE SET value=value+1"
+            )
+
+    def generation(self) -> tuple[int, int]:
+        """Changes when the papers do, including when the cache file is replaced."""
+        with self._open() as db:
+            row = db.execute("SELECT value FROM meta WHERE key='generation'").fetchone()
+        return (self.path.stat().st_ino, row[0] if row else 0)
 
     def note(self, source: str, *, now: float, error: str, received: int) -> None:
         """A failure keeps the time of the last success."""

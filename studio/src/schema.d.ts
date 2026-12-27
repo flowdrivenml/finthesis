@@ -1958,6 +1958,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_papers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_v1_papers_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item */
+        get: operations["item_api_v1_papers_item_get"];
+        put?: never;
+        /** Change */
+        post: operations["change_api_v1_papers_item_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_api_v1_papers_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/refresh/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_papers_refresh_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments": {
         parameters: {
             query?: never;
@@ -6076,6 +6162,173 @@ export interface components {
             rows: components["schemas"]["Row"][];
             /** More */
             more: boolean;
+        };
+        /** PaperCard */
+        PaperCard: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Day */
+            day: string | null;
+            /** Dated */
+            dated: boolean;
+            /** Topic */
+            topic: string;
+            /** Source */
+            source: string;
+            /** Code */
+            code: boolean;
+            reading: components["schemas"]["PaperReading"] | null;
+            /** Hidden */
+            hidden: boolean;
+        };
+        /** PaperChange */
+        PaperChange: {
+            /** Id */
+            id: string;
+            /** Reading */
+            reading?: components["schemas"]["PaperReading"] | "none" | null;
+            /** Note */
+            note?: string | null;
+            /** Hidden */
+            hidden?: boolean | null;
+        };
+        /** PaperDetail */
+        PaperDetail: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Day */
+            day: string | null;
+            /** Dated */
+            dated: boolean;
+            /** Topic */
+            topic: string;
+            /** Source */
+            source: string;
+            /** Code */
+            code: boolean;
+            reading: components["schemas"]["PaperReading"] | null;
+            /** Hidden */
+            hidden: boolean;
+            status: components["schemas"]["PaperStatus"];
+            /** Abstract */
+            abstract: string;
+            /** Links */
+            links: components["schemas"]["PaperLink"][];
+            /** Subjects */
+            subjects: string[];
+            /** Comments */
+            comments: string;
+            /** Journal */
+            journal: string;
+            /** Doi */
+            doi: string;
+            /** Arxiv Id */
+            arxiv_id: string;
+            /** Length */
+            length: string;
+            /** Reason */
+            reason: string;
+            /** Code Links */
+            code_links: string[];
+            /** Citations */
+            citations: number | null;
+            /** Note */
+            note: string;
+            /** Citation */
+            citation: string;
+            /** Bibtex */
+            bibtex: string;
+        };
+        /** PaperLink */
+        PaperLink: {
+            /** Source */
+            source: string;
+            /** Url */
+            url: string;
+        };
+        /** @enum {string} */
+        PaperReading: "to_read" | "reading" | "read";
+        /** PaperRefresh */
+        PaperRefresh: {
+            /** Running */
+            running: boolean;
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Cancelled */
+            cancelled: boolean;
+        };
+        /** PaperRefreshRequest */
+        PaperRefreshRequest: {
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
+        };
+        /** PaperResults */
+        PaperResults: {
+            /** Total */
+            total: number;
+            /** Offset */
+            offset: number;
+            /** Items */
+            items: components["schemas"]["PaperCard"][];
+        };
+        /** PaperSource */
+        PaperSource: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Succeeded At */
+            succeeded_at: number | null;
+            /** Error */
+            error: string;
+            /** Received */
+            received: number;
+        };
+        /** @enum {string} */
+        PaperStatus: "preprint" | "working_paper" | "published" | "unknown";
+        /** PaperTopic */
+        PaperTopic: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Followed */
+            followed: boolean;
+            /** Count */
+            count: number;
+        };
+        /** PapersOverview */
+        PapersOverview: {
+            /** Downloaded */
+            downloaded: boolean;
+            /** Papers */
+            papers: number;
+            /** Updated At */
+            updated_at: number | null;
+            /** Reading */
+            reading: number;
+            /** Hidden */
+            hidden: number;
+            /** Topics */
+            topics: components["schemas"]["PaperTopic"][];
+            /** Sources */
+            sources: components["schemas"]["PaperSource"][];
+            /** Notices */
+            notices: string[];
+            refresh: components["schemas"]["PaperRefresh"];
         };
         /** Parameter */
         Parameter: {
@@ -11617,6 +11870,179 @@ export interface operations {
         };
     };
     clear_cache_api_v1_discover_cache_clear_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    overview_api_v1_papers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PapersOverview"];
+                };
+            };
+        };
+    };
+    search_api_v1_papers_search_get: {
+        parameters: {
+            query?: {
+                tab?: "for_you" | "with_code" | "reading" | "hidden";
+                q?: string;
+                source?: "" | "arxiv" | "repec" | "nber";
+                topic?: string;
+                sort?: "best" | "newest" | "oldest";
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperResults"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_api_v1_papers_item_get: {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_api_v1_papers_item_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_api_v1_papers_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaperRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaperRefresh"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_papers_refresh_cancel_post: {
         parameters: {
             query?: never;
             header?: never;

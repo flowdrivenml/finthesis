@@ -71,11 +71,41 @@ def join(a: Paper, b: Paper) -> Paper:
     return Paper.model_validate(values)
 
 
-def add(papers: list[Paper], new: Paper) -> Paper | None:
-    """Merge `new` into the list. Returns the record it joined, if it did."""
-    for index, old in enumerate(papers):
-        if same(old, new):
-            papers[index] = join(old, new)
-            return old
-    papers.append(new)
-    return None
+class Index:
+    """Records found by identifier or title, so merging stays quick."""
+
+    def __init__(self, papers: list[Paper]) -> None:
+        self.papers = list(papers)
+        self._at: dict[str, list[int]] = {}
+        for index, paper in enumerate(self.papers):
+            self._note(index, paper)
+
+    @staticmethod
+    def _keys(paper: Paper) -> list[str]:
+        values = [
+            ("doi", paper.doi),
+            ("arxiv", paper.arxiv_id),
+            ("repec", paper.repec),
+            ("nber", paper.nber),
+            ("title", title_key(paper)),
+        ]
+        return [f"{kind}:{value}" for kind, value in values if value]
+
+    def _note(self, index: int, paper: Paper) -> None:
+        for key in self._keys(paper):
+            found = self._at.setdefault(key, [])
+            if index not in found:
+                found.append(index)
+
+    def add(self, new: Paper) -> Paper | None:
+        """Merge `new` in. Returns the record it joined, if it did."""
+        for key in self._keys(new):
+            for index in self._at.get(key, []):
+                old = self.papers[index]
+                if same(old, new):
+                    self.papers[index] = join(old, new)
+                    self._note(index, self.papers[index])
+                    return old
+        self.papers.append(new)
+        self._note(len(self.papers) - 1, new)
+        return None

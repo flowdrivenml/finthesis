@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from forge.lab.papers import feeds, fetch, merge, sources, sync, topics
-from forge.lab.papers.models import Link, Paper
+from forge.lab.papers.models import Paper, PaperLink
 from forge.lab.papers.store import Store
 from forge.shared.errors import FinThesisError
 
@@ -61,7 +61,7 @@ def paper(**values: object) -> Paper:
         "title": "A study of order book resilience",
         "authors": ["Ada Lovelace"],
         "sources": ["arxiv"],
-        "links": [Link(source="arxiv", url="https://arxiv.org/abs/1")],
+        "links": [PaperLink(source="arxiv", url="https://arxiv.org/abs/1")],
     }
     return Paper.model_validate(base | values)
 
@@ -72,8 +72,9 @@ def test_arxiv_fields_and_versions() -> None:
     assert found.links[0].url == "https://arxiv.org/abs/2601.00001"
     assert found.citations is None
     older = feeds.arxiv(atom(entry("2601.00001v1", title="Old title of the same work")))[0]
-    kept = [older]
-    merge.add(kept, found)
+    index = merge.Index([older])
+    index.add(found)
+    kept = index.papers
     assert len(kept) == 1 and kept[0].arxiv_version == 3 and kept[0].title == found.title
 
 
@@ -88,8 +89,9 @@ def test_nep_links_to_the_same_arxiv_paper() -> None:
     link = "https://d.repec.org/n?u=RePEc:arx:papers:2601.00001&r=&r=rmg"
     (listed,) = feeds.nep(rdf(link, "Order flow in a limit order book"), "nep-rmg")
     assert listed.arxiv_id == "2601.00001" and listed.status == "preprint"
-    kept = feeds.arxiv(atom(entry()))
-    merge.add(kept, listed)
+    index = merge.Index(feeds.arxiv(atom(entry())))
+    index.add(listed)
+    kept = index.papers
     assert len(kept) == 1 and kept[0].sources == ["arxiv", "nep-rmg"]
     assert len(kept[0].links) == 2
 
@@ -233,7 +235,9 @@ def test_hyphens_do_not_hide_a_term() -> None:
 
 
 def test_merging_is_careful() -> None:
-    nber = paper(sources=["nber"], nber="w1", links=[Link(source="nber", url="https://n.org/1")])
+    nber = paper(
+        sources=["nber"], nber="w1", links=[PaperLink(source="nber", url="https://n.org/1")]
+    )
     assert merge.same(paper(arxiv_id="1"), nber)
     assert not merge.same(paper(), paper(authors=["Alan Turing"]))
     assert not merge.same(paper(), paper(authors=["Ada Lovelace", "Alan Turing"]))
@@ -269,7 +273,10 @@ def test_one_failing_source_loses_nothing(tmp_path: Path) -> None:
 def test_abstracts_are_matched_but_not_kept_when_terms_are_unread(tmp_path: Path) -> None:
     abstract = "We study the stock market. Option pricing errors make option pricing hard."
     store = Store(tmp_path)
-    read = lambda _: feeds.nber(rss("A new paper", abstract))  # noqa: E731
+
+    def read(_: httpx.Client) -> list[Paper]:
+        return feeds.nber(rss("A new paper", abstract))
+
     sync.refresh(store, [source("nber", read, abstracts=False)], httpx.Client())
     (kept,) = store.entries()
     assert kept.paper.abstract == "" and kept.matches and "stock market" in kept.finance
