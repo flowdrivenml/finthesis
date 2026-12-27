@@ -60,3 +60,18 @@ export function coverageBounds(
   const max = points.reduce((x, y) => (x > y ? x : y), min + 1n);
   return { min, max, available: points.length > 0 };
 }
+
+export function size(value: string | null | undefined): string {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  if (n >= 2 ** 30) return (n / 2 ** 30).toFixed(1) + " GiB";
+  if (n >= 2 ** 20) return (n / 2 ** 20).toFixed(1) + " MiB";
+  if (n >= 1024) return (n / 1024).toFixed(1) + " KiB";
+  return n + " B";
+}
+
+/** The UTC day of a time in nanoseconds. */
+export function day(ns: string | null | undefined) {
+  if (!ns || !/^-?\d+$/.test(ns)) return null;
+  return new Date(Number(BigInt(ns) / 1_000_000n)).toISOString().slice(0, 10);
+}

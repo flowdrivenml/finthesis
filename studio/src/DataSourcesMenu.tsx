@@ -55,6 +55,7 @@ export default function DataSourcesMenu({
       </button>
       {open && (
         <div className="sb-list" role="group" aria-label="Sources">
+          {link("mine", "My data", "")}
           {sources.map((s) => link(s.id, s.name, s.tag))}
           <hr />
           {libraries.map((l) => link(l.id, l.name, l.tag))}

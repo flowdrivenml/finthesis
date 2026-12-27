@@ -35,6 +35,7 @@ from forge.studio import (
     lab,
     layout,
     marimo_server,
+    my_data,
     operations,
     profile_routes,
     research,
@@ -270,6 +271,7 @@ def create_app(
     app.include_router(operations.router(context, controller), prefix=API)
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)
+    app.include_router(my_data.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
     app.include_router(news_routes.router(news, context), prefix=API)

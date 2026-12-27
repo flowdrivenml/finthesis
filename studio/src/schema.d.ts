@@ -1324,6 +1324,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listing_api_v1_my_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/dataset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Opened */
+        get: operations["opened_api_v1_my_data_dataset_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_v1_my_data_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove */
+        post: operations["remove_api_v1_my_data_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notebook */
+        post: operations["notebook_api_v1_my_data_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -6539,6 +6624,136 @@ export interface components {
              */
             hold: boolean;
         };
+        /** MyAppend */
+        MyAppend: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "raw" | "canonical";
+            /** Name */
+            name: string;
+            /**
+             * Project
+             * Format: uuid
+             */
+            project: string;
+            /** Notebook */
+            notebook: string;
+        };
+        /** MyAppended */
+        MyAppended: {
+            /** Notebook */
+            notebook: string;
+            /** Variable */
+            variable: string;
+            /** Added */
+            added: boolean;
+        };
+        /** MyColumn */
+        MyColumn: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+        };
+        /** MyDetail */
+        MyDetail: {
+            item: components["schemas"]["MyItem"];
+            /** Format */
+            format: string;
+            /** Terms */
+            terms: string | null;
+            /** Columns */
+            columns: components["schemas"]["MyColumn"][];
+            /** Rows */
+            rows: string[][];
+            /** Files */
+            files: components["schemas"]["MyFile"][];
+            /** Versions */
+            versions: components["schemas"]["MyVersion"][];
+        };
+        /** MyFile */
+        MyFile: {
+            /** Path */
+            path: string;
+            /** Bytes */
+            bytes: string;
+            /** Rows */
+            rows: string | null;
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+        };
+        /** MyItem */
+        MyItem: {
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "new" | "old";
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Source */
+            source: string;
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+            /** Bytes */
+            bytes: string | null;
+            /** State */
+            state: string;
+            /** Version */
+            version?: number | null;
+            /** Key */
+            key?: string | null;
+            /** Stage */
+            stage?: string | null;
+            /** Instrument Type */
+            instrument_type?: string | null;
+        };
+        /** MyName */
+        MyName: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "raw" | "canonical";
+            /** Name */
+            name: string;
+        };
+        /** MyPage */
+        MyPage: {
+            /** Items */
+            items: components["schemas"]["MyItem"][];
+            /** Cursor */
+            cursor: string | null;
+            /** Sources */
+            sources: string[];
+            /** Types */
+            types: string[];
+        };
+        /** MyVersion */
+        MyVersion: {
+            /** Version */
+            version: number;
+            /** Created At */
+            created_at: string;
+            /** Adapter */
+            adapter: string | null;
+            /** Made From */
+            made_from: string[];
+            /** Files */
+            files: number;
+            /** State */
+            state: string;
+        };
         /** NewsChart */
         NewsChart: {
             /** Market */
@@ -11721,6 +11936,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Exchanges"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_api_v1_my_data_get: {
+        parameters: {
+            query?: {
+                source?: string;
+                type?: string;
+                state?: string;
+                search?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    opened_api_v1_my_data_dataset_get: {
+        parameters: {
+            query: {
+                kind: "raw" | "canonical";
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_v1_my_data_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_my_data_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyName"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notebook_api_v1_my_data_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyAppend"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAppended"];
                 };
             };
             /** @description Validation Error */

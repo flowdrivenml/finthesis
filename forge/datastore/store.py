@@ -558,7 +558,24 @@ class Store:
                             (state, kind, each, version.version),
                         )
                         found.append((kind, each, version.version, state))
+                    if full:
+                        self._remember_times(dataset)
         return found
+
+    def _remember_times(self, dataset: Dataset) -> None:
+        """A file that was only touched is unchanged once its fingerprint is confirmed."""
+        moved = False
+        for version in dataset.versions:
+            for file in version.files:
+                path = self.location(dataset, file)
+                if path.is_file() and (found := path.stat()).st_mtime_ns != file.mtime_ns:
+                    if found.st_size == file.bytes and fingerprint(path) == file.fingerprint:
+                        file.mtime_ns, moved = found.st_mtime_ns, True
+        if moved:
+            _write(
+                self.folder(dataset.kind, dataset.name) / MANIFEST,
+                dataset.model_dump_json(indent=2),
+            )
 
     def remove(self, name: str, kind: str | None = None) -> Kind:
         """Take a dataset out of the list. Its files stay where they are."""

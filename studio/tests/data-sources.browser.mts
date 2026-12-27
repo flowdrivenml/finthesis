@@ -71,7 +71,7 @@ test(
       const list = nav.getByRole("group", { name: "Sources" });
       const toggle = nav.getByRole("button", { name: "Data sources" });
       await nav.getByText("Will be replaced").waitFor();
-      assert.equal(await list.getByRole("link").count(), 14);
+      assert.equal(await list.getByRole("link").count(), 15);
 
       // The list stays as it was left, and works from the keyboard.
       await toggle.focus();
@@ -130,30 +130,56 @@ test(
       );
 
       // Data already on this computer changes the offer and can be used.
-      const row = {
-        key: "row",
-        stage: "Normalized",
-        exchange: "okx",
-        symbol: "BTCUSDT",
-        data_type: "trades",
-        instrument_type: "perpetual",
-        state: "complete",
-        synthetic: false,
-      };
-      await page.route("**/api/v1/datasets?*", (route) =>
+      const item = (extra: Record<string, unknown>) => ({
+        type: "trades",
+        source: "okx",
+        start: "1767225600000000000",
+        end: "1767225600000000000",
+        bytes: "2048",
+        state: "ready",
+        version: 1,
+        key: null,
+        stage: null,
+        instrument_type: null,
+        ...extra,
+      });
+      await page.route("**/api/v1/my-data?*", (route) =>
         route.fulfill({
           json: {
-            rows: route.request().url().includes("stage=Normalized")
-              ? [row]
-              : [],
-            more: false,
+            items: [
+              item({
+                origin: "new",
+                kind: "canonical",
+                name: "okx/btcusdt-perp/trades",
+              }),
+              item({
+                origin: "old",
+                kind: "old",
+                name: "okx/btcusdt/trades",
+                key: "row",
+                stage: "Normalized",
+                state: "complete",
+              }),
+            ],
+            cursor: null,
+            sources: ["okx"],
+            types: ["trades"],
           },
         }),
       );
       await page.route("**/api/v1/datasets/row", (route) =>
         route.fulfill({
           json: {
-            row,
+            row: {
+              key: "row",
+              stage: "Normalized",
+              exchange: "okx",
+              symbol: "BTCUSDT",
+              data_type: "trades",
+              instrument_type: "perpetual",
+              state: "complete",
+              synthetic: false,
+            },
             streams: [
               {
                 key: "s",
@@ -173,12 +199,14 @@ test(
         .getByRole("button", { name: /Get data: Order book/ })
         .waitFor();
       await mine.getByText("okx/btcusdt/trades").waitFor();
-      await mine.getByRole("button", { name: "Add to notebook" }).waitFor();
-      await shot("okx-owned-1440");
-      await mine.getByRole("button", { name: "Add to notebook" }).click();
+      await mine.getByText("Old format").waitFor();
+      const old = mine.getByRole("listitem", { name: "okx/btcusdt/trades" });
+      await old.getByRole("button", { name: "Add to notebook" }).click();
+      await old.getByRole("button", { name: "Add to notebook" }).click();
       await page.getByRole("dialog").waitFor();
       await page.keyboard.press("Escape");
-      await page.unroute("**/api/v1/datasets?*");
+      await shot("okx-owned-1440");
+      await page.unroute("**/api/v1/my-data?*");
 
       // Get data opens Markets with the exchange and type filled in.
       await list.getByRole("link", { name: /^Bybit/ }).click();
@@ -209,7 +237,7 @@ test(
       assert.equal(await page.getByText("It will be replaced").count(), 0);
 
       // An unreadable registry says so.
-      await page.route("**/api/v1/datasets?*", (route) =>
+      await page.route("**/api/v1/my-data?*", (route) =>
         route.fulfill({
           status: 500,
           contentType: "application/json",
@@ -218,7 +246,17 @@ test(
       );
       await list.getByRole("link", { name: /^Gate/ }).click();
       await mine.getByRole("button", { name: "Retry" }).waitFor();
-      await page.unroute("**/api/v1/datasets?*");
+      await page.unroute("**/api/v1/my-data?*");
+
+      await list.getByRole("link", { name: "My data" }).click();
+      await page.getByRole("heading", { name: "My data", level: 1 }).waitFor();
+      const datasets = page.getByRole("region", { name: "Datasets" });
+      await datasets.getByText("Old format").first().waitFor();
+      await page.getByLabel("Search my data").fill("zzz");
+      await datasets.getByText("Nothing matches these filters.").waitFor();
+      await page.getByLabel("Search my data").fill("");
+      await datasets.getByText("Old format").first().waitFor();
+      await shot("mydata-1440");
 
       // OpenBB: no environment of your own yet, then the chosen one is used.
       await list.getByRole("link", { name: /^OpenBB/ }).click();
@@ -349,6 +387,109 @@ test(
       await page.getByText("Created ccxt.py.").waitFor();
       assert.equal(sent.exchange, "kraken");
       assert.equal(sent.editor, "jupyter");
+
+      // My data: the line goes into a chosen notebook, by button or by drag.
+      const dataset = "binance/btcusdt-perp/trades";
+      const mine_ = {
+        origin: "new",
+        kind: "canonical",
+        name: dataset,
+        type: "trades",
+        source: "binance",
+        start: "1767225600000000000",
+        end: "1767225600000000000",
+        bytes: "2048",
+        state: "ready",
+        version: 1,
+        key: null,
+        stage: null,
+        instrument_type: null,
+      };
+      await page.route("**/api/v1/my-data?*", (route) =>
+        route.fulfill({
+          json: {
+            items: [mine_],
+            cursor: null,
+            sources: ["binance"],
+            types: ["trades"],
+          },
+        }),
+      );
+      await page.route("**/api/v1/projects", (route) =>
+        route.fulfill({
+          json: [
+            {
+              id: identity,
+              name: "study",
+              notebooks: ["notebooks/one.py"],
+              description: "",
+              environment: identity,
+              overrides: {},
+              modified: {},
+              kind: "research",
+            },
+          ],
+        }),
+      );
+      const appended: Record<string, string>[] = [];
+      await page.route("**/api/v1/my-data/notebook", (route) => {
+        appended.push(route.request().postDataJSON());
+        return route.fulfill({
+          json: {
+            notebook: "notebooks/one.py",
+            variable: "trades",
+            added: true,
+          },
+        });
+      });
+      await page.goto(new URL("/data-sources/mine", page.url()).href);
+      const card = page.getByRole("listitem", { name: dataset });
+      await card.getByRole("button", { name: "Add to notebook" }).click();
+      await card.getByText("Added as trades").waitFor();
+      const targets = page.getByRole("complementary", { name: "Notebooks" });
+      await card.dragTo(targets.locator(".ds-drop").first());
+      await targets.getByText("Added as trades").waitFor();
+      assert.equal(appended.length, 2);
+      assert.equal(appended[1].notebook, "notebooks/one.py");
+      await shot("mydata-new-1440");
+      await page.route("**/api/v1/my-data/dataset?*", (route) =>
+        route.fulfill({
+          json: {
+            item: { ...mine_, state: "missing" },
+            format: "trades v1",
+            terms: null,
+            columns: [{ name: "price", type: "decimal128(38, 18)" }],
+            rows: [["12345.000000000000000001"]],
+            files: [
+              {
+                path: "/data/a.parquet",
+                bytes: "2048",
+                rows: "1",
+                start: null,
+                end: null,
+              },
+            ],
+            versions: [
+              {
+                version: 1,
+                created_at: "2026-01-02T00:00:00+00:00",
+                adapter: "binance 0.1.0",
+                made_from: [dataset + " v1"],
+                files: 1,
+                state: "missing",
+              },
+            ],
+          },
+        }),
+      );
+      await card.getByRole("link").click();
+      await page.getByRole("heading", { name: dataset, level: 1 }).waitFor();
+      await page.getByText("12345.000000000000000001").waitFor();
+      await page.getByRole("button", { name: "Check again" }).waitFor();
+      await page.getByRole("button", { name: "Remove…" }).click();
+      await page.getByText("Your files stay on your computer.").waitFor();
+      await shot("dataset-1440");
+      await page.getByRole("button", { name: "Keep" }).click();
 
       await page.setViewportSize({ width: 400, height: 850 });
       await page.goto(new URL("/data-sources/openbb", page.url()).href);

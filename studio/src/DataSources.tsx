@@ -1,9 +1,7 @@
 /** One page per source: what it offers and what is already on this computer. */
-import { useQueries, useQuery } from "@tanstack/react-query";
-import { api, type Workspace } from "./api";
-import { Handoff } from "./Handoff";
+import type { Workspace } from "./api";
 import Library from "./Library";
-import type { components } from "./schema";
+import MyData, { DatasetCard, useMyData } from "./MyData";
 import {
   acquire,
   held,
@@ -14,49 +12,7 @@ import {
 } from "./sources";
 import "./DataSources.css";
 
-type Schema = components["schemas"];
-type Row = Schema["Row"];
-
-const STAGES = ["Merged", "Converted", "Normalized", "Raw"] as const;
 const SHOWN = 8;
-
-const label = (row: Row) =>
-  [row.exchange, row.symbol, row.data_type ?? row.stage]
-    .filter(Boolean)
-    .join("/")
-    .toLowerCase();
-
-function AddToNotebook({ row, workspace }: { row: Row; workspace: Workspace }) {
-  const detail = useQuery({
-    queryKey: ["datasets", "detail", row.key],
-    queryFn: ({ signal }) =>
-      api<Schema["Detail"]>("/datasets/" + row.key, signal),
-  });
-  const stream = detail.data?.streams?.[0];
-  if (detail.isPending) return <p role="status">Checking…</p>;
-  if (!stream)
-    return (
-      <p className="muted">
-        {detail.data?.reason ?? "Not ready for a notebook."}
-      </p>
-    );
-  return (
-    <Handoff
-      workspace={workspace}
-      label="Add to notebook"
-      selection={{
-        key: row.key,
-        stream: stream.key,
-        time_field: "event_timestamp_ns",
-        start: null,
-        end: null,
-      }}
-      row={detail.data!.row}
-      stream={stream}
-      streams={detail.data!.streams!}
-    />
-  );
-}
 
 function SourcePage({
   source,
@@ -65,28 +21,19 @@ function SourcePage({
   source: Source;
   workspace: Workspace;
 }) {
-  const stages = useQueries({
-    queries: STAGES.map((stage) => ({
-      // The exchange filter works on one page of rows, so search narrows the
-      // pages to this exchange first.
-      queryKey: ["datasets", "source", source.id, stage],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        api<Schema["Page"]>(
-          "/datasets?" +
-            new URLSearchParams({
-              stage,
-              exchange: source.id,
-              search: source.id,
-            }),
-          signal,
-        ),
-    })),
-  });
-  const loading = stages.some((q) => q.isPending);
-  const failed = stages.find((q) => q.error)?.error;
-  const rows = stages.flatMap((q) => q.data?.rows ?? []);
-  const more = stages.some((q) => q.data?.more);
-  const owned = new Set(rows.flatMap(held));
+  const mine = useMyData({ source: source.id });
+  const items = mine.data?.pages[0].items ?? [];
+  const more = items.length > SHOWN || mine.hasNextPage;
+  const owned = new Set(
+    items.flatMap((item) =>
+      held({
+        data_type: item.type,
+        instrument_type:
+          item.instrument_type ??
+          (item.name.includes("option") ? "option" : null),
+      }),
+    ),
+  );
   const { navigate } = workspace;
   return (
     <div className="stack ds-page">
@@ -152,47 +99,37 @@ function SourcePage({
         </section>
         <aside className="panel pad stack" aria-label="My data">
           <h2>On your computer</h2>
-          {loading && <p role="status">Reading your datasets…</p>}
-          {failed && (
+          {mine.isPending && <p role="status">Reading your datasets…</p>}
+          {mine.error && (
             <>
-              <p role="alert">{failed.message}</p>
-              <button
-                type="button"
-                onClick={() => stages.forEach((q) => void q.refetch())}
-              >
+              <p role="alert">{mine.error.message}</p>
+              <button type="button" onClick={() => void mine.refetch()}>
                 Retry
               </button>
             </>
           )}
-          {!loading && !failed && !rows.length && (
+          {mine.isSuccess && !items.length && (
             <p className="muted">
               Nothing from {source.name} yet.
               {source.data.some((d) => d.status === "works") &&
                 " Choose Get data to start."}
             </p>
           )}
-          {rows.slice(0, SHOWN).map((row) => (
-            <div className="ds-own" key={row.key}>
-              <a
-                href={`/datasets/${row.stage}/${row.key}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(`/datasets/${row.stage}/${row.key}`);
-                }}
-              >
-                <code>{label(row)}</code>
-              </a>
-              <small className="muted">
-                {row.stage} · {row.state}
-              </small>
-              {row.stage !== "Raw" && (
-                <AddToNotebook row={row} workspace={workspace} />
-              )}
-            </div>
-          ))}
-          {(rows.length > SHOWN || more) && (
-            <button type="button" onClick={() => navigate("/datasets")}>
-              See all in Datasets
+          <ul className="ds-mine">
+            {items.slice(0, SHOWN).map((item) => (
+              <DatasetCard
+                key={item.origin + item.kind + item.name + item.key}
+                item={item}
+                workspace={workspace}
+              />
+            ))}
+          </ul>
+          {more && (
+            <button
+              type="button"
+              onClick={() => navigate("/data-sources/mine")}
+            >
+              See all in My data
             </button>
           )}
         </aside>
@@ -208,6 +145,7 @@ export default function DataSources(workspace: Workspace) {
   const id = location.pathname.split("/")[2] ?? "";
   const library = libraries.find((l) => l.id === id);
   if (library) return <Library {...workspace} library={library.id} />;
+  if (id === "mine") return <MyData {...workspace} />;
   const source = sources.find((s) => s.id === id);
   if (source) return <SourcePage source={source} workspace={workspace} />;
   return (

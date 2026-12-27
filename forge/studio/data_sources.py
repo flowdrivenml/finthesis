@@ -204,7 +204,7 @@ def create(context: ApplicationContext, library: Library, body: LibraryNotebook)
             projects.publish_exclusive(inside, name, _content(body.editor, code, names))
         except FileExistsError:
             raise FinThesisError("A notebook with this name already exists.") from None
-    env.assign(paths, project, body.environment, "notebooks/" + name)
+    env.assign(paths, project, body.environment, name)
     return name
 
 

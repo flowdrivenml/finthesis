@@ -42,6 +42,13 @@ export function held(row: {
   const option = row.instrument_type?.toLowerCase() === "option";
   const found: DataType[] = [];
   if (kind.includes("trade")) found.push(option ? "option_trades" : "trades");
+  for (const type of Object.keys(types) as DataType[])
+    if (
+      kind === type &&
+      !found.includes(type) &&
+      !(option && type === "trades")
+    )
+      found.push(type);
   if (kind.includes("depth") || kind.includes("book")) found.push("order_book");
   return found;
 }

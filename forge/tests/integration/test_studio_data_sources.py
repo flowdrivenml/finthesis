@@ -14,6 +14,7 @@ from forge.historical.archives.sources.capabilities import source_capabilities
 from forge.historical.archives.sources.exchanges import HISTORICAL_EXCHANGES
 from forge.lab import environments as env
 from forge.lab import projects
+from forge.lab.environments import selection
 from forge.lab.environments.inventory import Package
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext, build_context
@@ -130,7 +131,7 @@ def test_openbb_notebook_uses_the_chosen_environment(
     written = (project.directory / "notebooks/openbb.py").read_text()
     compile(written, "openbb.py", "exec")
     assert written.count("import ") == 2 and data_sources.IMPORT in written
-    assert assigned == [(identity, "notebooks/openbb.py")]
+    assert assigned == [(identity, "openbb.py")]
     with pytest.raises(FinThesisError, match="already exists"):
         data_sources.create(context, "openbb", body)
 
@@ -157,12 +158,9 @@ def test_ccxt_notebook_uses_the_chosen_exchange(
             problem=None,
         )
 
-    def assign(*_: object) -> None:
-        pass
-
     monkeypatch.setattr(data_sources.env, "lease", lease)
     monkeypatch.setattr(data_sources.env, "details", details)
-    monkeypatch.setattr(data_sources.env, "assign", assign)
+    monkeypatch.setattr(selection, "lease", lease)
     assert data_sources.ccxt_exchanges(context.paths, "x") == ["gate", "zaif"]
 
     def notebook(name: str, exchange: str, editor: str = "marimo") -> str:
@@ -180,6 +178,7 @@ def test_ccxt_notebook_uses_the_chosen_exchange(
 
     gate = notebook("gate", "gate")
     compile(gate, "gate.py", "exec")
+    assert selection.associations(project).notebooks["gate.py"]
     assert 'ccxt.gate({"enableRateLimit": True})' in gate
     assert "exchange.number = str" in gate and '"BTC/USDT"' in gate
     assert "ccxt.zaif(" in notebook("zaif", "zaif")
