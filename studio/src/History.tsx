@@ -37,7 +37,7 @@ function Observations({ rows }: { rows: Observation[] }) {
               <td>{row.label}</td>
               <td
                 className="mono wrap-anywhere"
-                style={{ color: "var(--cyan)" }}
+                style={{ color: "var(--time)" }}
               >
                 {row.value}
               </td>
@@ -118,7 +118,7 @@ function Details({
                       {!!item.changes.length && (
                         <ul
                           className="mt-2 wrap-anywhere"
-                          style={{ color: "var(--orange)" }}
+                          style={{ color: "var(--choice)" }}
                         >
                           {item.changes.map((change) => (
                             <li key={change}>{change}</li>
@@ -387,7 +387,6 @@ export default function History({
     <div className="stack">
       <div className="between">
         <div>
-          <div className="eyebrow">Experiments · Retained provenance</div>
           <h1>{page === "studies" ? "Studies" : "Results"}</h1>
         </div>
         <div className="row">

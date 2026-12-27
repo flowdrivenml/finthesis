@@ -13,7 +13,7 @@
 .notebook-actions label {
   display: grid;
   gap: 4px;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 14px;
   min-width: 0;
   max-width: 100%;
@@ -24,20 +24,20 @@
   min-width: 0;
 }
 .notebook-python strong {
-  color: var(--cyan);
+  color: var(--time);
 }
 .notebook-actions .notebook-edit {
   padding: 14px;
-  border-left: 2px solid var(--gold);
-  background: var(--raised);
+  border-left: 2px solid var(--up);
+  background: var(--panel-active);
 }
 .notebook-actions .notebook-danger {
-  border-color: var(--red);
-  color: var(--red);
+  border-color: var(--down-text);
+  color: var(--down-text);
 }
 .notebook-actions details {
   font-size: 14px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .notebook-actions details p {
   padding: 5px 0;
@@ -56,7 +56,7 @@
   background: transparent;
   border: none;
   padding: 0;
-  color: var(--gold);
+  color: var(--text);
   font-size: 14px;
 }
 .notebook-management > button:hover {

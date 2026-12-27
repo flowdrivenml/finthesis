@@ -144,7 +144,6 @@ function Gallery({ project, projects, navigate, select }: Workspace) {
     <div className="stack gallery">
       <div className="between">
         <div>
-          <div className="eyebrow">Research library</div>
           <h1>Templates</h1>
         </div>
         {!form && (

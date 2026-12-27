@@ -23,7 +23,8 @@ import {
   Search,
   Sun,
 } from "lucide-react";
-import mark from "../../docs/content/assets/branding/mark.svg";
+import logoDark from "../../docs/content/assets/branding/finthesis-on-dark.svg";
+import logoLight from "../../docs/content/assets/branding/finthesis-on-light.svg";
 import { api, type Context, type Project, type Workspace } from "./api";
 import Sidebar from "./Sidebar";
 import { resolvePage } from "./tools";
@@ -210,8 +211,9 @@ function Studio({ context }: { context: Context }) {
             navigate("/");
           }}
         >
-          <img src={mark} alt="" />
-          FinThesis <span>Studio</span>
+          <img className="on-dark" src={logoDark} alt="FinThesis" />
+          <img className="on-light" src={logoLight} alt="FinThesis" />
+          <span>Studio</span>
         </a>
         <button
           className="search"

@@ -9,9 +9,9 @@
 }
 .market-browser textarea {
   padding: 12px;
-  background: var(--field);
+  background: var(--panel);
   color: var(--text);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
 }
 .market-browser :is(th, td) {
@@ -21,28 +21,28 @@
   max-height: 52vh;
 }
 .market-browser .picked {
-  background: var(--accent);
+  background: var(--panel-active);
 }
 .market-browser td button {
-  color: var(--cyan);
+  color: var(--time);
 }
 .inventory-facts {
   display: grid;
   gap: 1px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
   background: var(--line);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
   overflow: hidden;
 }
 .inventory-facts div {
-  background: var(--field);
+  background: var(--panel);
   padding: 10px 14px;
   min-width: 0;
 }
 .inventory-facts dt {
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 14px;
   margin-bottom: 4px;
   text-transform: capitalize;
 }
@@ -56,19 +56,19 @@
   gap: 8px;
 }
 .market-browser .inventory-check input {
-  accent-color: var(--gold);
+  accent-color: var(--up);
 }
 .market-browser .market-indicator {
   padding: 10px 13px;
   background: var(--panel);
-  border-left: 3px solid var(--cyan);
-  color: var(--muted);
+  border-left: 3px solid var(--time);
+  color: var(--text-muted);
 }
 .market-indicator svg {
-  color: var(--cyan);
+  color: var(--time);
 }
 .market-indicator code {
-  color: var(--gold);
+  color: var(--text);
 }
 .market-setup legend {
   margin-bottom: 8px;
@@ -80,21 +80,21 @@
   text-transform: capitalize;
 }
 .market-browser td[data-state="complete"] {
-  color: var(--green);
+  color: var(--up-text);
 }
 .market-browser td[data-state="stale"] {
-  color: var(--orange);
+  color: var(--choice);
 }
 .market-browser td[data-state="failed"] {
-  color: var(--red);
+  color: var(--down-text);
 }
 .market-browser td[data-state="missing"] {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .market-browser details > summary {
   cursor: pointer;
   overflow-wrap: anywhere;
-  color: var(--title);
+  color: var(--text);
 }
 .market-browser details[open] > summary {
   margin-bottom: 14px;
@@ -107,7 +107,7 @@
 }
 .inventory-filter label {
   text-transform: capitalize;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .market-browser h2,
 .market-browser p {
@@ -119,9 +119,9 @@
   z-index: 50;
   width: 260px;
   padding: 6px;
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
 }
 .instrument-menu-head {
@@ -132,11 +132,11 @@
   margin-bottom: 6px;
 }
 .instrument-menu-head strong {
-  font-family: var(--mono);
+  font-family: var(--font-code);
 }
 .instrument-menu-head span {
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 .instrument-menu button {
   display: block;
@@ -151,15 +151,15 @@
 }
 .instrument-menu button:hover,
 .instrument-menu button:focus-visible {
-  background: var(--accent);
+  background: var(--panel-active);
   outline: none;
 }
 
 .destination-dialog {
   width: min(460px, calc(100vw - 32px));
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   background: var(--panel);
   color: var(--text);
   box-shadow: 0 16px 48px rgb(0 0 0 / 0.35);
@@ -181,8 +181,8 @@
 }
 .destination-head p {
   margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 14px;
   text-transform: capitalize;
 }
 .destination-close {
@@ -202,18 +202,16 @@
   margin: 0;
 }
 .destination-label {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .segmented {
   display: flex;
-  border: 1px solid var(--line);
-  border-radius: 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   overflow: hidden;
-  background: var(--field);
+  background: var(--panel);
 }
 .segmented button {
   flex: 1;
@@ -222,14 +220,14 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .segmented button + button {
   border-left: 1px solid var(--line);
 }
 .segmented button.selected {
-  background: var(--accent);
-  color: var(--gold);
+  background: var(--panel-active);
+  color: var(--text);
   font-weight: 660;
 }
 .destination-option {
@@ -242,14 +240,14 @@
   font-size: 14px;
 }
 .destination-option:hover {
-  background: var(--accent);
+  background: var(--panel-active);
 }
 .destination-option:has(:focus-visible) {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--time);
   outline-offset: 1px;
 }
 .destination-option:has(:checked) {
-  background: var(--accent);
+  background: var(--panel-active);
 }
 .destination-option input[type="radio"] {
   flex: none;
@@ -262,7 +260,7 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  accent-color: var(--gold);
+  accent-color: var(--up);
 }
 .destination-select {
   display: grid;
@@ -272,7 +270,7 @@
 .destination-note {
   padding: 12px 16px 0;
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
 }
 .destination-actions {
   display: flex;
@@ -287,8 +285,8 @@
   align-items: center;
   flex-wrap: wrap;
   padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   background: var(--panel);
 }
 
@@ -308,13 +306,13 @@
   border-bottom: 2px solid transparent;
   border-radius: 6px 6px 0 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--text-muted);
   padding: 8px 14px;
   font-weight: 500;
 }
 .market-tabs button[aria-selected="true"] {
-  color: var(--title);
-  border-bottom-color: var(--gold);
+  color: var(--text);
+  border-bottom-color: var(--up);
   background: var(--panel);
 }
 .market-status-wrap {
@@ -330,24 +328,24 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  border: 1px solid transparent;
   background: var(--panel);
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 14px;
   white-space: nowrap;
 }
 .market-status-chip.is-active {
-  border-color: var(--cyan);
-  color: var(--cyan);
+  border-color: var(--time);
+  color: var(--time);
 }
 .market-status-chip.is-warn {
-  border-color: var(--orange);
-  color: var(--orange);
+  border-color: var(--choice);
+  color: var(--choice);
 }
 .market-status-chip.is-error {
-  border-color: var(--red);
-  color: var(--red);
+  border-color: var(--down-text);
+  color: var(--down-text);
 }
 .market-warning-bar {
   display: flex;
@@ -355,14 +353,14 @@
   gap: 10px;
   width: 100%;
   padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--orange);
-  background: color-mix(in srgb, var(--orange) 10%, transparent);
+  border-radius: var(--radius);
+  border: 1px solid var(--choice);
+  background: color-mix(in srgb, var(--choice) 10%, transparent);
   color: var(--text);
-  font-size: 13px;
+  font-size: 14px;
 }
 .market-warning-bar svg {
-  color: var(--orange);
+  color: var(--choice);
   flex: none;
 }
 .market-status-details {
@@ -384,8 +382,8 @@
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 .market-filter-panel label {
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--text-muted);
 }
 .filter-chips {
   display: flex;
@@ -399,17 +397,17 @@
   gap: 5px;
   padding: 3px 9px;
   min-height: 26px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--accent);
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: var(--panel-active);
   color: var(--text);
-  font-size: 12px;
+  font-size: 14px;
 }
 .filter-chip-clear {
   background: transparent;
   border: 0;
-  color: var(--cyan);
-  font-size: 12px;
+  color: var(--time);
+  font-size: 14px;
   padding: 3px 6px;
 }
 .count-badge {
@@ -419,10 +417,10 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
-  background: var(--gold);
+  border-radius: var(--radius);
+  background: var(--up);
   color: #111;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
 }
 .columns-popover-wrap {
@@ -470,9 +468,9 @@
   padding: 2px 4px;
   border: 0;
   background: transparent;
-  font-family: var(--mono);
+  font-family: var(--font-code);
   font-weight: 600;
-  color: var(--cyan);
+  color: var(--time);
   cursor: pointer;
 }
 .sym-btn:hover {
@@ -494,19 +492,19 @@ tr:hover .copy-inline,
   margin-left: 5px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: color-mix(in srgb, var(--orange) 18%, transparent);
-  color: var(--orange);
-  font-size: 11px;
+  background: color-mix(in srgb, var(--choice) 18%, transparent);
+  color: var(--choice);
+  font-size: 14px;
   font-weight: 600;
 }
 .status-active {
-  color: var(--green);
+  color: var(--up-text);
 }
 .status-inactive {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .status-stale {
-  color: var(--orange);
+  color: var(--choice);
 }
 .ranking-toolbar {
   display: flex;
@@ -523,8 +521,8 @@ tr:hover .copy-inline,
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--text-muted);
 }
 .ranking-group-heading {
   margin: 0;
@@ -548,10 +546,8 @@ tr:hover .copy-inline,
 }
 .policy-group h3 {
   margin: 0;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--text-muted);
 }
 .policy-grid {
   display: grid;
@@ -566,8 +562,8 @@ tr:hover .copy-inline,
   gap: 6px;
 }
 .policy-checks legend {
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--text-muted);
   margin-bottom: 4px;
 }
 .policy-rate-row {
@@ -577,6 +573,6 @@ tr:hover .copy-inline,
   align-items: center;
 }
 .field-error {
-  color: var(--red);
-  font-size: 12px;
+  color: var(--down-text);
+  font-size: 14px;
 }

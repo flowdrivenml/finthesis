@@ -734,10 +734,10 @@ function EnvironmentReport({ checks }: { checks: Record<string, string> }) {
                   className="mono"
                   style={{
                     color: unavailable
-                      ? "var(--orange)"
+                      ? "var(--choice)"
                       : value === "ready"
-                        ? "var(--green)"
-                        : "var(--cyan)",
+                        ? "var(--up-text)"
+                        : "var(--time)",
                   }}
                 >
                   {unavailable ? (

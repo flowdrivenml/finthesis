@@ -10,7 +10,7 @@
 }
 .wf-tools summary {
   cursor: pointer;
-  color: var(--cyan);
+  color: var(--time);
 }
 .wf-items,
 .wf-basket {
@@ -30,8 +30,8 @@
 }
 .wf-tools .wf-items label:hover,
 .wf-tools .wf-items label:has(input:checked) {
-  background: var(--field);
-  color: var(--cyan);
+  background: var(--panel);
+  color: var(--time);
 }
 .wf-basket {
   display: flex;
@@ -65,13 +65,14 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .wf-results {
   max-height: 480px;
   overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--panel);
 }
 .wf-results-table {
   width: 100%;
@@ -87,30 +88,30 @@
 .wf-results-table thead th {
   position: sticky;
   top: 0;
-  background: var(--raised);
+  background: var(--panel-active);
   z-index: 1;
 }
 .wf-results-table tbody tr {
   cursor: pointer;
 }
 .wf-results-table tbody tr:hover {
-  background: var(--accent);
+  background: var(--panel-active);
 }
 .wf-results-table tbody tr.selected {
-  background: var(--accent);
-  box-shadow: inset 3px 0 0 var(--gold);
+  background: var(--panel-active);
+  box-shadow: inset 3px 0 0 var(--up);
 }
 .wf-results-table .wf-symbol {
   font-weight: 650;
 }
 .wf-results-table input[type="checkbox"] {
-  accent-color: var(--gold);
+  accent-color: var(--up);
   width: 16px;
   height: 16px;
 }
 .wf-picker-footer {
   position: sticky;
   bottom: 0;
-  background: var(--surface);
+  background: var(--panel);
   padding-top: 8px;
 }

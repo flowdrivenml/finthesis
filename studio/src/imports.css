@@ -6,7 +6,7 @@
 }
 .local-import a,
 .local-import code {
-  color: var(--cyan);
+  color: var(--time);
 }
 .binding-columns,
 .binding-fields {
@@ -24,21 +24,21 @@
 .recording-list,
 .local-import pre {
   padding: 12px;
-  background: var(--field);
-  border: 1px solid var(--line);
+  background: var(--panel);
+  border: 1px solid transparent;
   border-radius: 6px;
   max-height: 220px;
   overflow: auto;
 }
 .local-import pre {
   max-height: 390px;
-  font-size: 13px;
-  font-family: var(--mono);
+  font-size: 14px;
+  font-family: var(--font-code);
 }
 .local-import input[type="checkbox"] {
   min-height: 18px;
-  accent-color: var(--gold);
+  accent-color: var(--up);
 }
 .local-import [role="alert"] {
-  color: var(--red);
+  color: var(--down-text);
 }

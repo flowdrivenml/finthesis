@@ -109,10 +109,10 @@ export function LabStatus({ lab }: { lab: ReturnType<typeof useLab> }) {
           style={{
             color:
               state === "ready"
-                ? "var(--green)"
+                ? "var(--up-text)"
                 : state === "failed"
-                  ? "var(--red)"
-                  : "var(--muted)",
+                  ? "var(--down-text)"
+                  : "var(--text-muted)",
           }}
         >
           {state}
@@ -123,7 +123,7 @@ export function LabStatus({ lab }: { lab: ReturnType<typeof useLab> }) {
       {status?.message && <p className="muted">{status.message}</p>}
       {state === "ready" && status?.url && (
         <a
-          style={{ color: "var(--cyan)" }}
+          style={{ color: "var(--time)" }}
           href={status.url}
           target="_blank"
           rel="noreferrer"

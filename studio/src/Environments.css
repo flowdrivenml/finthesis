@@ -20,11 +20,11 @@
     min-width: 0;
   }
   & .env-list svg {
-    color: var(--cyan);
+    color: var(--time);
     margin-top: 3px;
   }
   & .env-list button[aria-pressed="true"] svg {
-    color: var(--gold);
+    color: var(--text);
   }
   & .env-list span {
     display: grid;
@@ -40,8 +40,8 @@
     font-size: 16px;
   }
   & .env-list small {
-    color: var(--muted);
-    font-size: 13px;
+    color: var(--text-muted);
+    font-size: 14px;
   }
   & summary {
     cursor: pointer;
@@ -57,10 +57,10 @@
   & .env-meta {
     gap: 6px 18px;
     font-size: 14px;
-    color: var(--muted);
+    color: var(--text-muted);
   }
   & .env-ready {
-    color: var(--green);
+    color: var(--up-text);
   }
   & .env-grid {
     display: grid;
@@ -81,7 +81,7 @@
   & th {
     position: sticky;
     top: 0;
-    background: var(--surface);
+    background: var(--panel);
     z-index: 1;
     text-align: left;
     padding: 8px 12px;
@@ -102,13 +102,13 @@
     min-height: 28px;
   }
   & td small {
-    font-size: 13px;
-    color: var(--muted);
+    font-size: 14px;
+    color: var(--text-muted);
   }
   & input[type="checkbox"] {
     width: 16px;
     min-height: 16px;
-    accent-color: var(--gold);
+    accent-color: var(--up);
   }
   & .env-install {
     gap: 9px;
@@ -197,8 +197,8 @@
   margin: 2px 0 0;
   padding: 4px;
   list-style: none;
-  background: var(--raised);
-  border: 1px solid var(--line);
+  background: var(--panel-active);
+  border: 1px solid transparent;
   border-radius: 6px;
 }
 .env-combobox li {
@@ -211,13 +211,13 @@
 .env-combobox li[aria-selected="true"],
 .env-combobox li[role="option"]:hover {
   outline: 1px solid var(--line);
-  background: rgb(233 185 73 / 14%);
+  background: color-mix(in srgb, var(--choice) 14%, transparent);
 }
 .env-package-info {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .env-pending {
   margin: 0;
@@ -237,12 +237,12 @@
 .env-diagnostic {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: 14px;
 }
 .env-summary {
   flex-wrap: wrap;
   gap: 16px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .env-sort,
 .env-link {
@@ -254,10 +254,10 @@
   font: inherit;
 }
 .env-link {
-  color: var(--cyan);
+  color: var(--time);
   text-decoration: underline;
 }
 .env-expanded {
   padding: 8px 0;
-  font-size: 13px;
+  font-size: 14px;
 }

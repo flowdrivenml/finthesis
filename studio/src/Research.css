@@ -24,7 +24,7 @@
 }
 .home-lead p {
   font-size: 17px;
-  color: var(--muted);
+  color: var(--text-muted);
   max-width: min(60ch, 65%);
   margin-bottom: 20px;
 }
@@ -41,19 +41,19 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--serif);
+  font-family: var(--font-ui);
   font-size: 21px;
   font-weight: 550;
   letter-spacing: -0.02em;
 }
 .home-sheets h2 svg {
-  color: var(--gold);
+  color: var(--text);
 }
 .home-sheets section:nth-child(3) h2 svg {
-  color: var(--cyan);
+  color: var(--time);
 }
 .home-sheets section:nth-child(4) h2 svg {
-  color: var(--violet);
+  color: var(--word);
 }
 .home-sheets .between {
   padding-block: 13px;
@@ -74,7 +74,7 @@
 }
 .home-sheets button.home-item:hover,
 .home-start button:hover {
-  background: var(--raised);
+  background: var(--panel-active);
 }
 .home-item span:not(.file-format) {
   flex: 1;
@@ -83,23 +83,23 @@
 }
 .home-item time,
 .home-item svg {
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 14px;
 }
 .file-format {
-  font: 600 12px var(--mono);
-  color: var(--orange);
+  font: 600 14px var(--font-code);
+  color: var(--choice);
   background: color-mix(in srgb, currentColor 10%, transparent);
   padding: 9px;
   border-radius: 6px;
 }
 .file-format[data-editor="marimo"] {
-  color: var(--green);
+  color: var(--up-text);
 }
 .home-item small,
 .home-start small {
   display: block;
-  color: var(--muted);
+  color: var(--text-muted);
   font-weight: 400;
   font-size: 14px;
 }
@@ -108,7 +108,7 @@
   padding: 20px;
 }
 .home-empty p {
-  color: var(--muted);
+  color: var(--text-muted);
   margin: 4px 0 10px;
   max-width: 48ch;
 }
@@ -127,13 +127,13 @@
 }
 .active-dot {
   display: inline-block;
-  background: var(--green);
+  background: var(--up-text);
   border-radius: 50%;
   width: 9px;
   height: 9px;
 }
 .activity-toggle b {
-  color: var(--gold);
+  color: var(--text);
 }
 @container (max-width:820px) {
   .home-sheets {
@@ -225,5 +225,5 @@
 }
 
 .activity-failed {
-  color: var(--red);
+  color: var(--down-text);
 }

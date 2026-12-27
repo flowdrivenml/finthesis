@@ -66,7 +66,7 @@ export function Language({ name }: { name: string | null }) {
   return (
     <span className="dc-language">
       <i
-        style={{ background: LANGUAGE_COLORS[name] ?? "var(--muted)" }}
+        style={{ background: LANGUAGE_COLORS[name] ?? "var(--text-muted)" }}
         aria-hidden
       />
       {name}

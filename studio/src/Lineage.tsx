@@ -34,7 +34,7 @@ export default function Lineage({ detail }: { detail: Detail }) {
     source: String(index),
     target: "target",
     markerEnd: { type: MarkerType.ArrowClosed },
-    style: { stroke: "var(--cyan)" },
+    style: { stroke: "var(--time)" },
   }));
   return (
     <div className="stack">

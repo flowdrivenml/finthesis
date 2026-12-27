@@ -11,14 +11,14 @@
   border-bottom: 3px solid var(--line);
   border-radius: 0;
   padding: 10px 14px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .add-tabs button[data-done="true"] {
-  border-bottom-color: var(--green);
+  border-bottom-color: var(--up-text);
 }
 .add-tabs button[aria-current="step"] {
-  border-bottom-color: var(--gold);
-  color: var(--title);
+  border-bottom-color: var(--up);
+  color: var(--text);
 }
 .add-layout {
   display: grid;
@@ -44,14 +44,14 @@
 }
 .add-item span {
   font-weight: 620;
-  color: var(--green);
+  color: var(--up-text);
 }
 .add-item span[data-state="To do"] {
-  color: var(--orange);
+  color: var(--choice);
 }
 .add-item small {
   grid-column: 1 / -1;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 14px;
 }
 .add-grid {
@@ -74,7 +74,7 @@
 .add-check input {
   width: 16px;
   min-height: 16px;
-  accent-color: var(--gold);
+  accent-color: var(--up);
 }
 .add-choice {
   display: flex;
@@ -88,12 +88,12 @@
 }
 .add-choice button[aria-pressed="true"],
 .add-card[aria-pressed="true"] {
-  border-color: var(--gold);
-  background: var(--accent);
+  border-color: var(--up);
+  background: var(--panel-active);
 }
 .add-drop {
-  border: 2px dashed color-mix(in srgb, var(--line), var(--muted) 40%);
-  border-radius: 8px;
+  border: 2px dashed color-mix(in srgb, var(--line), var(--text-muted) 40%);
+  border-radius: var(--radius);
   padding: 34px 22px;
   display: flex;
   flex-wrap: wrap;
@@ -102,19 +102,19 @@
   justify-content: center;
 }
 .add-drop[data-over="true"] {
-  border-color: var(--gold);
-  background: var(--accent);
+  border-color: var(--up);
+  background: var(--panel-active);
 }
 .add-drop svg {
-  color: var(--gold);
+  color: var(--text);
 }
 .add-link {
-  color: var(--cyan);
+  color: var(--time);
   text-decoration: underline;
   cursor: pointer;
 }
 .add-link:focus-within {
-  outline: 2px solid var(--cyan);
+  outline: 2px solid var(--time);
   outline-offset: 3px;
 }
 .add-cards {
@@ -127,15 +127,16 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
   padding: 10px 16px;
   overflow-wrap: anywhere;
   text-align: left;
+  background: var(--panel);
 }
 .add-box {
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   background: var(--panel);
   padding: 16px 22px;
   margin-top: 8px;
@@ -143,20 +144,21 @@
 .add-table {
   overflow: auto;
   max-height: 340px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
+  background: var(--panel);
 }
 .add-table th,
 .add-table td {
   white-space: nowrap;
   font:
-    13px/1.5 var(--mono),
+    14px/1.5 var(--font-code),
     monospace;
   text-align: left;
 }
 .add-table th code {
   display: block;
-  color: var(--muted);
+  color: var(--text-muted);
   padding-top: 4px;
 }
 .add-table th select {
@@ -164,17 +166,17 @@
 }
 [data-role="time"],
 [data-role="time2"] {
-  --role: var(--cyan);
+  --role: var(--time);
 }
 [data-role="symbol"] {
-  --role: var(--violet);
+  --role: var(--word);
 }
 [data-role="price"],
 [data-role="size"] {
-  --role: var(--green);
+  --role: var(--up-text);
 }
 [data-role="side"] {
-  --role: var(--orange);
+  --role: var(--choice);
 }
 .add-table [data-role]:not([data-role=""]) {
   color: var(--role);
@@ -192,11 +194,11 @@
 }
 .add-code {
   font:
-    13px/1.7 var(--mono),
+    14px/1.7 var(--font-code),
     monospace;
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   padding: 14px;
   max-height: 340px;
   overflow: auto;
@@ -211,12 +213,12 @@
   border-color: var(--line);
 }
 .add-block[data-state="good"] {
-  border-color: var(--green);
-  background: color-mix(in srgb, var(--green) 10%, transparent);
+  border-color: var(--up-text);
+  background: color-mix(in srgb, var(--up-text) 10%, transparent);
 }
 .add-block[data-state="bad"] {
-  border-color: var(--red);
-  background: color-mix(in srgb, var(--red) 10%, transparent);
+  border-color: var(--down-text);
+  background: color-mix(in srgb, var(--down-text) 10%, transparent);
 }
 .add-line {
   padding-left: 16px;
@@ -229,14 +231,14 @@
   margin-top: 12px;
 }
 .add-found {
-  color: var(--green);
+  color: var(--up-text);
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .add-bad,
 .add-hint {
-  color: var(--orange);
+  color: var(--choice);
   font-weight: 620;
 }
 .add-period {
@@ -246,10 +248,10 @@
   margin-block: 10px;
 }
 .add-period dt {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .add-period dd {
-  font-family: var(--mono);
+  font-family: var(--font-code);
 }
 .add-actions {
   display: flex;
@@ -262,14 +264,14 @@
   padding: 10px 22px;
 }
 .add-steps li[data-state="done"] {
-  color: var(--green);
+  color: var(--up-text);
 }
 .add-steps li[data-state="now"] {
-  color: var(--gold);
+  color: var(--text);
   font-weight: 620;
 }
 .add-steps li[data-state="failed"] {
-  color: var(--red);
+  color: var(--down-text);
   font-weight: 620;
 }
 .add-check {
@@ -284,5 +286,10 @@
   }
   .add-layout aside {
     position: static;
+  }
+}
+@media (max-width: 620px) {
+  .add-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

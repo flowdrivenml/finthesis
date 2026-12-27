@@ -1,0 +1,78 @@
+/* One source of color, type and shape for Studio and the documentation. */
+@font-face {
+  font-family: "Geologica";
+  src: url("./fonts/geologica-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Mono";
+  src: url("./fonts/red-hat-mono-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Mono";
+  src: url("./fonts/red-hat-mono-latin-500-normal.woff2") format("woff2");
+  font-weight: 500 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "STIX Two Text";
+  src: url("./fonts/stix-two-text-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "STIX Two Text";
+  src: url("./fonts/stix-two-text-latin-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --bg: #0a0f11;
+  --panel: #151d20;
+  --panel-active: #202b2f;
+  --line: #2b383b;
+  --text: #eff5f2;
+  --text-muted: #9fb0ac;
+  /* Meaning only: price up and down, success and failure. */
+  --up: #21e28f;
+  --up-text: #21e28f;
+  --on-up: #03160d;
+  --down: #ff4757;
+  --down-text: #ff6674;
+  /* Field kinds. Numbers use --text. */
+  --time: #5cc8ff;
+  --word: #c3a1ff;
+  --choice: #ffb547;
+  --yesno: #ff8fc7;
+  --font-ui: "Geologica", system-ui, sans-serif;
+  --font-code: "Red Hat Mono", ui-monospace, monospace;
+  --font-math: "STIX Two Text", Georgia, serif;
+  --weight-body: 350;
+  --weight-strong: 600;
+  --radius: 6px;
+  --radius-picture: 10px;
+  --target: 44px;
+}
+:root[data-theme="light"],
+:root.light {
+  color-scheme: light;
+  --bg: #f4f7f5;
+  --panel: #e8eeec;
+  --panel-active: #d9e3e0;
+  --line: #c6d3cf;
+  --text: #0a0f11;
+  --text-muted: #46564f;
+  --up: #0bb56c;
+  --up-text: #066b41;
+  --down: #e5283b;
+  --down-text: #b3101f;
+  --time: #075c85;
+  --word: #5f34ad;
+  --choice: #7a4a00;
+  --yesno: #99245f;
+}

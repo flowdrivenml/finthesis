@@ -29,12 +29,12 @@
   background: none;
 }
 .pp-tabs button[aria-pressed="true"] {
-  border-bottom-color: var(--gold);
+  border-bottom-color: var(--up);
 }
 .pp-count {
   margin-left: 6px;
-  color: var(--gold);
-  font-size: 12px;
+  color: var(--text);
+  font-size: 14px;
 }
 .pp-filters {
   display: flex;
@@ -50,7 +50,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .pp-topics {
   display: flex;
@@ -58,11 +58,11 @@
   gap: 8px;
 }
 .pp-topics button {
-  border-radius: 999px;
+  border-radius: var(--radius);
 }
 .pp-topics button[aria-pressed="true"] {
-  border-color: var(--gold);
-  color: var(--gold);
+  border-color: var(--up);
+  color: var(--text);
 }
 .pp-columns {
   display: grid;
@@ -72,16 +72,17 @@
 }
 .pp-list h2 {
   margin: 8px 0 6px;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 .pp-list ul {
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   overflow: hidden;
+  background: var(--panel);
 }
 .pp-list li + li {
   border-top: 1px solid var(--line);
@@ -101,11 +102,11 @@
   white-space: normal;
 }
 .pp-list li button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--gold) 12%, transparent);
+  background: color-mix(in srgb, var(--up) 12%, transparent);
 }
 .pp-list strong,
 .pp-reader h2 {
-  font-family: var(--serif);
+  font-family: var(--font-ui);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -113,31 +114,31 @@
   font-size: 16px;
 }
 .pp-list .muted {
-  font-size: 13px;
+  font-size: 14px;
 }
 .pp-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  color: var(--muted);
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 .pp-tags svg {
   width: 13px;
   height: 13px;
 }
 .pp-topic {
-  color: var(--gold);
+  color: var(--text);
   font-weight: 600;
 }
 .pp-code {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--green);
+  color: var(--up-text);
 }
 .pp-saved {
-  color: var(--cyan);
+  color: var(--time);
 }
 .pp-reader {
   position: sticky;
@@ -162,12 +163,12 @@
   height: 14px;
 }
 .pp-status {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 .pp-preprint,
 .pp-working_paper {
-  color: var(--orange);
+  color: var(--choice);
 }
 .pp-abstract {
   line-height: 1.65;
@@ -177,8 +178,9 @@
   flex-direction: column;
   gap: 4px;
   padding: 11px 13px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--panel);
 }
 .pp-reader dl {
   display: grid;
@@ -187,7 +189,7 @@
   margin: 0;
 }
 .pp-reader dt {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .pp-reader dd {
   margin: 0;

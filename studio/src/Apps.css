@@ -12,8 +12,8 @@
 }
 .apps h3 {
   margin: 0 0 10px;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 14px;
   font-weight: 600;
 }
 .apps-head {
@@ -35,12 +35,12 @@
   place-items: center;
   width: 46px;
   height: 46px;
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
 }
 .apps .app-picture {
   /* Brand marks are drawn for a light background, in both themes. */
-  background: #f4f1ea;
+  background: #eff5f2;
 }
 .apps .app-icon img {
   width: 32px;
@@ -50,31 +50,31 @@
 .apps .app-icon svg {
   width: 23px;
   height: 23px;
-  color: #17130c;
+  color: #0a0f11;
 }
 .app-blue {
-  background: #6ea2ff;
+  background: #5cc8ff;
 }
 .app-teal {
-  background: #63d9c4;
+  background: #5cc8ff;
 }
 .app-green {
-  background: #7fd184;
+  background: #9fb0ac;
 }
 .app-yellow {
-  background: #ffd36b;
+  background: #ffb547;
 }
 .app-orange {
-  background: #ffa463;
+  background: #ffb547;
 }
 .app-coral {
-  background: #ff9379;
+  background: #ff8fc7;
 }
 .app-violet {
-  background: #c9a2ff;
+  background: #c3a1ff;
 }
 .app-grey {
-  background: #c3bcae;
+  background: #9fb0ac;
 }
 
 .app-cards,
@@ -92,8 +92,8 @@
 }
 .app-cards li,
 .app-rows li {
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   background: var(--panel);
 }
 .app-cards li {
@@ -155,7 +155,7 @@
   height: 112px;
   padding: 14px 6px 8px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: none;
   font-weight: 620;
   line-height: 1.25;
@@ -199,10 +199,10 @@
   border-radius: 6px;
   cursor: pointer;
   list-style: none;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .app-menu summary:hover {
-  background: var(--raised);
+  background: var(--panel-active);
 }
 .app-menu summary::-webkit-details-marker {
   display: none;
@@ -218,9 +218,9 @@
   min-width: 210px;
   max-width: min(420px, 80vw);
   padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--raised);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--panel-active);
   box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
   text-align: left;
 }
@@ -234,7 +234,7 @@
 }
 .app-menu-list button:hover,
 .app-menu-list a:hover {
-  background: var(--accent);
+  background: var(--panel-active);
 }
 .app-plan dl {
   display: grid;
@@ -246,11 +246,11 @@
   display: contents;
 }
 .app-plan dt {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .app-plan dd {
   margin: 0;
-  font: 12px var(--mono);
+  font: 14px var(--font-code);
   overflow-wrap: anywhere;
 }
 
@@ -261,23 +261,23 @@
   margin-bottom: 14px;
 }
 .app-goals button {
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: none;
 }
 .app-goals button[aria-pressed="true"] {
-  border-color: var(--gold);
-  background: var(--accent);
-  color: var(--gold);
+  border-color: var(--up);
+  background: var(--panel-active);
+  color: var(--text);
 }
 .apps small.open {
-  color: var(--green);
+  color: var(--up-text);
 }
 .apps small.account {
-  color: var(--orange);
+  color: var(--choice);
 }
 .apps small.free,
 .apps small.muted {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .apps .app-more {
   display: flex;
@@ -317,8 +317,8 @@
   margin: 0;
   padding: 10px 12px;
   border-radius: 6px;
-  background: var(--field);
-  font: 13px var(--mono);
+  background: var(--panel);
+  font: 14px var(--font-code);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -329,7 +329,7 @@
 .app-changes {
   max-height: 180px;
   overflow: auto;
-  font: 13px var(--mono);
+  font: 14px var(--font-code);
 }
 
 /* Edit sidebar: ready layouts, pages and projects. */
@@ -348,7 +348,7 @@
 }
 .sb-presets button[aria-pressed="true"],
 .sb-choices button[aria-pressed="true"] {
-  border-color: var(--gold);
+  border-color: var(--up);
 }
 .sb-choices {
   list-style: none;

@@ -127,7 +127,6 @@ export default function Overview({
     <div className="research-home stack">
       <section className="home-lead">
         <img src={portrait} alt="" />
-        <div className="eyebrow">FinThesis Research</div>
         <h1>
           {files.length
             ? "Continue researching"

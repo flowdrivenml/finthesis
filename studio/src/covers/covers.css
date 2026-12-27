@@ -5,7 +5,7 @@
   width: 100%;
   aspect-ratio: 600 / 384;
   overflow: hidden;
-  background: #0b0d10;
+  background: #0a0f11;
 }
 .cover svg {
   position: absolute;
@@ -19,9 +19,9 @@
   right: 10px;
   padding: 1px 7px;
   border-radius: 4px;
-  background: #0b0d10cc;
-  color: #bdb6a8;
-  font: 12px var(--mono);
+  background: #0a0f11cc;
+  color: #9fb0ac;
+  font: 14px var(--font-code);
 }
 .cover.large[data-topic="depth"] {
   touch-action: pan-y;
@@ -49,7 +49,7 @@
   padding: 0;
   overflow: hidden;
   border-radius: 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .cover-option span:last-child {
   padding: 4px 2px;
@@ -62,10 +62,10 @@
   gap: 1px;
   aspect-ratio: 9 / 4;
   margin-bottom: 4px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 4px;
   overflow: hidden;
-  background: #0b0d10;
+  background: #0a0f11;
 }
 .mosaic .cover {
   height: 100%;
@@ -84,5 +84,5 @@
 .mosaic.empty {
   grid-template: 1fr / 1fr;
   place-items: center;
-  color: var(--muted);
+  color: var(--text-muted);
 }

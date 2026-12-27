@@ -49,7 +49,6 @@ function MlflowLauncher() {
   return (
     <div className="stack">
       <div>
-        <div className="eyebrow">Experiments</div>
         <h1>MLflow</h1>
       </div>
       <section className="panel pad stack">
@@ -71,7 +70,7 @@ function MlflowLauncher() {
               href={open.data.url}
               target="_blank"
               rel="noreferrer"
-              style={{ color: "var(--cyan)" }}
+              style={{ color: "var(--time)" }}
             >
               Return to MLflow ↗
             </a>
@@ -135,7 +134,6 @@ function OptunaLauncher({ project, navigate }: Workspace) {
     <div className="stack">
       <div className="between">
         <div>
-          <div className="eyebrow">Experiments</div>
           <h1>Optuna</h1>
         </div>
         {all.length > 0 && (

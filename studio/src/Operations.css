@@ -7,7 +7,7 @@
   max-width: 100%;
 }
 .op-workspace .op-link {
-  color: var(--cyan);
+  color: var(--time);
   gap: 4px;
 }
 .op-workspace .op-stage,
@@ -35,15 +35,15 @@
   flex-direction: column;
   gap: 3px;
   padding: 12px 14px;
-  background: var(--raised);
+  background: var(--panel-active);
   border-color: var(--line);
 }
 .op-stage button:hover {
-  border-color: var(--cyan);
+  border-color: var(--time);
 }
 .op-stage button[aria-expanded="true"] {
-  border-color: var(--gold);
-  background: var(--accent);
+  border-color: var(--up);
+  background: var(--panel-active);
 }
 .op-stage-head {
   display: flex;
@@ -52,7 +52,7 @@
 }
 .op-stage-head svg {
   flex: none;
-  color: var(--cyan);
+  color: var(--time);
 }
 .op-stage h3 {
   white-space: nowrap;
@@ -71,26 +71,24 @@
 }
 .op-stage-state {
   margin-left: auto;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 620;
-  color: var(--gold);
+  color: var(--text);
   white-space: nowrap;
 }
 .op-stage-panel {
   margin-top: 12px;
 }
 .op-override {
-  color: var(--gold);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: var(--text);
+  font-size: 14px;
 }
 .op-workspace .op-stage > svg.lucide:not(.muted) {
   height: 23px;
   width: 23px;
 }
 .op-stage small {
-  font-size: 13px;
+  font-size: 14px;
 }
 .op-editor {
   display: grid;
@@ -147,7 +145,7 @@
 .op-editor label:not(.row) {
   display: grid;
   gap: 5px;
-  font-size: 13px;
+  font-size: 14px;
   min-width: 0;
 }
 .op-fields,
@@ -164,7 +162,7 @@
 }
 .op-source {
   border-left: 1px solid var(--line);
-  background: var(--field);
+  background: var(--panel);
   border-radius: 0 9px 9px 0;
 }
 .op-source textarea {
@@ -176,7 +174,7 @@
   tab-size: 2;
 }
 .op-source textarea:read-only {
-  color: var(--cyan);
+  color: var(--time);
   border-color: transparent;
   border-radius: 0;
   border-top-color: var(--line);
@@ -184,13 +182,13 @@
 }
 .op-review,
 .op-diagnostic {
-  border-left: 3px solid var(--gold);
-  background: var(--accent);
+  border-left: 3px solid var(--up);
+  background: var(--panel-active);
   padding: 16px;
 }
 .op-diagnostic {
-  border-color: var(--orange);
-  background: var(--raised);
+  border-color: var(--choice);
+  background: var(--panel-active);
 }
 .op-state,
 .op-env {
@@ -208,16 +206,16 @@
   border-radius: 50%;
 }
 .op-env {
-  color: var(--gold);
+  color: var(--text);
 }
 .op-warning {
-  color: var(--orange);
+  color: var(--choice);
   padding: 5px 12px;
   border-left: 2px solid currentColor;
 }
 .op-workspace details summary {
   cursor: pointer;
-  color: var(--cyan);
+  color: var(--time);
 }
 .op-workspace pre {
   padding: 15px;
@@ -225,7 +223,7 @@
   white-space: pre-wrap;
   overflow: auto;
   line-height: 1.6;
-  background: var(--field);
+  background: var(--panel);
   color: var(--text);
   border-radius: 6px;
   margin-top: 8px;
@@ -239,7 +237,7 @@
   padding-top: 7px;
 }
 .op-facts dt {
-  font-size: 13px;
+  font-size: 14px;
 }
 .op-workspace .table-wrap {
   max-height: 65vh;
@@ -290,21 +288,21 @@
   padding: 5px;
 }
 .op-profile-fields details {
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--text-muted);
   white-space: pre-line;
 }
 
 .op-inline .op-progress {
   height: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 4px;
   overflow: hidden;
   background: var(--surface-2, transparent);
 }
 .op-inline .op-progress > div {
   height: 100%;
-  background: var(--gold);
+  background: var(--up);
   transition: width 0.3s ease;
 }
 .op-inline .op-progress.indeterminate > div {
@@ -328,19 +326,17 @@
 
 .settings-group td {
   font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--text-muted);
   padding-top: 14px;
 }
 .settings-disclosure {
   padding: 0 4px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .settings-description td {
   padding: 4px 12px 12px 28px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .staged-bar {
   position: sticky;
@@ -365,7 +361,7 @@
   flex-basis: 100%;
 }
 .op-warning-row td {
-  background: color-mix(in srgb, var(--red) 8%, transparent);
+  background: color-mix(in srgb, var(--down-text) 8%, transparent);
 }
 
 .instruments-table th,
@@ -375,14 +371,14 @@
   vertical-align: middle;
 }
 .instruments-table tbody tr:hover {
-  background: var(--accent);
+  background: var(--panel-active);
 }
 .instruments-table tbody tr.selected {
-  background: var(--accent);
-  box-shadow: inset 3px 0 0 var(--gold);
+  background: var(--panel-active);
+  box-shadow: inset 3px 0 0 var(--up);
 }
 .instruments-table input[type="checkbox"] {
-  accent-color: var(--gold);
+  accent-color: var(--up);
   width: 16px;
   height: 16px;
   cursor: pointer;
@@ -408,8 +404,8 @@
   border-radius: 4px;
 }
 .cell-edit:hover {
-  background: var(--raised);
-  color: var(--gold);
+  background: var(--panel-active);
+  color: var(--text);
 }
 
 .period-dates {
@@ -426,7 +422,7 @@
   white-space: nowrap;
 }
 .period-presets button[aria-pressed="true"] {
-  border-color: var(--gold);
+  border-color: var(--up);
 }
 
 .op-stage button.disabled {
@@ -434,9 +430,10 @@
 }
 
 .op-console {
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   overflow: hidden;
+  background: var(--panel);
 }
 .op-console-head {
   display: flex;
@@ -444,7 +441,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px;
-  background: var(--raised);
+  background: var(--panel-active);
 }
 .op-console-sessions {
   padding: 6px 8px;
@@ -453,10 +450,10 @@
 .op-terminal {
   position: relative;
   overflow: auto;
-  background: #141210;
-  color: #e8e2d6;
+  background: #0a0f11;
+  color: #eff5f2;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
   padding: 10px 12px;
   min-height: 160px;
@@ -469,10 +466,10 @@
 .op-term-time {
   display: inline-block;
   min-width: 52px;
-  color: #9a917f;
+  color: #9fb0ac;
 }
 .op-term-error {
-  color: #ff9a8a;
+  color: #ff6674;
 }
 .op-term-pre {
   margin: 0;
@@ -482,12 +479,12 @@
 .op-console-resize {
   height: 8px;
   cursor: ns-resize;
-  background: var(--raised);
+  background: var(--panel-active);
 }
 
 .engine-tui {
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
   overflow: auto;
   white-space: pre;
@@ -506,19 +503,19 @@
   visibility: hidden;
   pointer-events: none;
   font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
 }
 .engine-tui {
   overflow: hidden;
 }
 .engine-tui:focus {
-  outline: 2px solid var(--gold, #e5c07b);
+  outline: 2px solid var(--text);
   outline-offset: -2px;
 }
 .op-engine-help {
-  font-size: 12px;
-  color: var(--muted, #9a917f);
+  font-size: 14px;
+  color: var(--text-muted);
   white-space: nowrap;
 }
 
@@ -536,7 +533,7 @@
   cursor: pointer;
   list-style: none;
   padding: 6px 10px;
-  border: 1px solid var(--border, #444);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 .export-menu summary::-webkit-details-marker {
@@ -550,8 +547,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: var(--panel, #1c1c1c);
-  border: 1px solid var(--border, #444);
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 6px;
   min-width: 150px;
@@ -570,12 +567,12 @@
   font-variant-numeric: tabular-nums;
 }
 .acq-head {
-  color: #e9b949;
+  color: var(--choice);
 }
 .acq progress {
   width: min(100%, 520px);
   height: 6px;
-  accent-color: #e9b949;
+  accent-color: var(--choice);
 }
 .acq-counts {
   display: flex;
@@ -588,26 +585,26 @@
   column-gap: 2ch;
 }
 .acq-download {
-  color: #5cc8e0;
+  color: var(--time);
 }
 .acq-done {
-  color: #8fce8f;
+  color: var(--up-text);
 }
 .acq-reused {
-  color: #6fb3a8;
+  color: var(--time);
 }
 .acq-discover {
-  color: #b79ae6;
+  color: var(--word);
 }
 .acq-verify {
-  color: #7ba7f0;
+  color: var(--time);
 }
 .acq-retry {
-  color: #e8b04a;
+  color: var(--choice);
 }
 .acq-cancelled {
-  color: #b59a66;
+  color: var(--text-muted);
 }
 .acq-failed {
-  color: #f08078;
+  color: var(--down-text);
 }

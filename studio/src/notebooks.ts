@@ -48,7 +48,7 @@ export function editorTab() {
     tab.opener = null;
     tab.document.title = "FinThesis Research";
     tab.document.body.style.cssText =
-      "background:#181714;color:#ffce70;font:18px system-ui;padding:3rem";
+      "background:#0a0f11;color:#eff5f2;font:18px system-ui;padding:3rem";
     tab.document.body.textContent = "Opening FinThesis Research…";
   }
   return tab;

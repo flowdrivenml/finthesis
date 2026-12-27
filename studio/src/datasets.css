@@ -20,16 +20,16 @@
   padding: 12px 16px;
 }
 .inventory button[aria-pressed="true"] {
-  box-shadow: inset 3px 0 var(--gold);
-  background: var(--accent);
+  box-shadow: inset 3px 0 var(--up);
+  background: var(--panel-active);
 }
 .inventory span {
   font-weight: 450;
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--text-muted);
 }
 .inventory strong {
-  font-family: var(--mono);
+  font-family: var(--font-code);
 }
 .resizer {
   cursor: col-resize;
@@ -55,19 +55,19 @@
   border: 0;
   border-radius: 0;
   padding: 10px 15px;
-  color: var(--muted);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 .tabs button[aria-pressed="true"] {
-  color: var(--gold);
-  box-shadow: inset 0 -2px var(--gold);
+  color: var(--text);
+  box-shadow: inset 0 -2px var(--up);
 }
 .subject {
-  font: 500 27px var(--serif);
+  font: 500 27px var(--font-ui);
   letter-spacing: -0.02em;
 }
 .coverage {
-  background: var(--field);
+  background: var(--panel);
 }
 .plot {
   width: 100%;
@@ -75,8 +75,8 @@
 }
 .coverage details {
   margin: 8px 0;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 14px;
 }
 summary {
   cursor: pointer;
@@ -90,15 +90,15 @@ summary {
 .filter-fields label {
   display: grid;
   gap: 4px;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 14px;
   min-width: 0;
 }
 .coverage label:not(:first-child) {
   flex: 1 1 190px;
 }
 .coverage label input {
-  font: 12px var(--mono);
+  font: 14px var(--font-code);
   padding: 6px;
 }
 .filter-fields:not([hidden]) {
@@ -120,12 +120,12 @@ summary {
   all: unset;
   cursor: pointer;
   color: inherit;
-  border-bottom: 1px dashed var(--line-strong, var(--muted));
+  border-bottom: 1px dashed var(--line-strong, var(--text-muted));
 }
 .instrument-trigger:hover,
 .instrument-trigger:focus-visible {
-  color: var(--cyan);
-  border-bottom-color: var(--cyan);
+  color: var(--time);
+  border-bottom-color: var(--time);
   outline: none;
 }
 .instrument-popover {
@@ -143,7 +143,7 @@ summary {
 .instrument-popover table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 .instrument-popover th,
 .instrument-popover td {
@@ -153,7 +153,7 @@ summary {
   white-space: nowrap;
 }
 .instrument-popover th {
-  color: var(--muted);
+  color: var(--text-muted);
   font-weight: 500;
 }
 .instrument-popover tbody tr:last-child td {
@@ -182,7 +182,7 @@ summary {
   background: transparent;
 }
 .stream-detail-row td {
-  background: var(--field);
+  background: var(--panel);
   padding: 10px 16px;
 }
 .stream-detail-grid {
@@ -190,10 +190,10 @@ summary {
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 10px 18px;
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
 }
 .stream-detail-grid dt {
-  color: var(--muted);
+  color: var(--text-muted);
   margin-bottom: 2px;
 }
 .stream-detail-grid dd {
@@ -202,7 +202,7 @@ summary {
 }
 .preview {
   max-height: 400px;
-  background: var(--field);
+  background: var(--panel);
 }
 .preview td,
 .preview th {
@@ -220,7 +220,7 @@ summary {
   z-index: 21;
   padding: 22px;
   width: min(470px, 100%);
-  background: var(--side);
+  background: var(--bg);
   overflow: auto;
   border-left: 1px solid var(--line);
   overflow-wrap: anywhere;
@@ -236,14 +236,14 @@ summary {
   border-bottom: 1px solid var(--line);
 }
 .facts dt {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .lineage {
   height: 320px;
-  background: var(--field);
+  background: var(--panel);
   --xy-node-background: var(--panel);
   --xy-node-color: var(--text);
-  --xy-node-border: 1px solid var(--cyan);
+  --xy-node-border: 1px solid var(--time);
 }
 @media (max-width: 980px) {
   .explorer {
@@ -270,7 +270,7 @@ summary {
     padding: 9px;
   }
   .inventory button[aria-pressed="true"] {
-    box-shadow: inset 0 2px var(--gold);
+    box-shadow: inset 0 2px var(--up);
   }
 }
 
@@ -281,7 +281,7 @@ summary {
   white-space: pre-wrap;
 }
 .coverage input[type="range"] {
-  accent-color: var(--gold);
+  accent-color: var(--up);
 }
 
 .ds-summary {
@@ -296,8 +296,9 @@ summary {
 .ds-table-wrap {
   max-height: 560px;
   overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--panel);
 }
 .ds-table {
   width: 100%;
@@ -313,18 +314,18 @@ summary {
 .ds-table thead th {
   position: sticky;
   top: 0;
-  background: var(--raised);
+  background: var(--panel-active);
   z-index: 1;
 }
 .ds-table tbody tr {
   cursor: pointer;
 }
 .ds-table tbody tr:hover {
-  background: var(--accent);
+  background: var(--panel-active);
 }
 .ds-table tbody tr.selected {
-  background: var(--accent);
-  box-shadow: inset 3px 0 0 var(--gold);
+  background: var(--panel-active);
+  box-shadow: inset 3px 0 0 var(--up);
 }
 .ds-table .num {
   text-align: right;

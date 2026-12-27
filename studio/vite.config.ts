@@ -10,17 +10,12 @@ export default defineConfig({
     {
       name: "font-licenses",
       generateBundle() {
-        for (const font of [
-          "source-serif-4",
-          "source-sans-3",
-          "jetbrains-mono",
-        ])
+        const fonts = "../docs/content/assets/branding/fonts/";
+        for (const font of ["geologica", "red-hat-mono", "stix-two-text"])
           this.emitFile({
             type: "asset",
             fileName: "assets/" + font + ".txt",
-            source: readFileSync(
-              "node_modules/@fontsource-variable/" + font + "/LICENSE",
-            ),
+            source: readFileSync(fonts + "LICENSE-" + font + ".txt"),
           });
       },
     },

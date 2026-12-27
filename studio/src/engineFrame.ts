@@ -32,7 +32,7 @@ const NAMED: Record<string, string> = {
   LightBlue: "#7ec8ff",
   LightMagenta: "#e0aaff",
   LightCyan: "#8be9fd",
-  White: "#e8e2d6",
+  White: "#eff5f2",
 };
 
 export function colorCss(value: string): string {

@@ -15,7 +15,7 @@
   overflow-wrap: anywhere;
 }
 .system-value {
-  color: var(--cyan);
+  color: var(--time);
 }
 .system-capacity {
   display: flex;
@@ -30,18 +30,18 @@
   align-items: center;
 }
 .system-capacity span:first-child {
-  color: var(--cyan);
+  color: var(--time);
   font-weight: 600;
 }
 .system-capacity span:last-child {
   margin-inline-start: auto;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .system-review {
-  border-inline-start: 3px solid var(--gold);
+  border-inline-start: 3px solid var(--up);
 }
 .system summary {
-  color: var(--orange);
+  color: var(--choice);
   cursor: pointer;
 }
 
@@ -59,7 +59,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .administration {
@@ -68,7 +68,7 @@
 }
 .administration > summary {
   cursor: pointer;
-  color: var(--gold);
+  color: var(--text);
   font-weight: 600;
 }
 .administration .row {
@@ -140,7 +140,7 @@
   gap: 8px;
 }
 .monitor-settings h2 > svg {
-  color: var(--gold);
+  color: var(--text);
 }
 .monitor-settings > .row {
   column-gap: 24px;

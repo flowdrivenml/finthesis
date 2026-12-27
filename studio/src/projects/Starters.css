@@ -14,16 +14,17 @@
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
   padding: 12px;
+  background: var(--panel);
 }
 .starter > ul {
   list-style: none;
   padding: 0;
   margin: 0 0 6px;
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 14px;
+  color: var(--text-muted);
 }
 .starter > button {
   margin-top: auto;

@@ -189,7 +189,7 @@ export function ResearchDiagnostics() {
                           href={entry.status.url}
                           target="_blank"
                           rel="noreferrer"
-                          style={{ color: "var(--cyan)" }}
+                          style={{ color: "var(--time)" }}
                         >
                           Open loopback URL ↗
                         </a>

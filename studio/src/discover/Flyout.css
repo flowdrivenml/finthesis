@@ -44,12 +44,12 @@
 }
 .sb-flyout a:hover,
 .sb-inline a:hover {
-  color: var(--gold);
+  color: var(--text);
 }
 .sb-flyout a svg,
 .sb-inline a svg {
   width: 14px;
-  color: var(--gold);
+  color: var(--text);
 }
 .sb-followed > div {
   display: flex;
@@ -61,8 +61,9 @@
 .sb-flyout a.sb-chip,
 .sb-inline a.sb-chip {
   padding: 3px 9px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
+  background: var(--panel);
 }
 .sb-groups {
   display: grid;
@@ -80,7 +81,7 @@
   align-items: center;
   gap: 6px;
   margin: 10px 0 4px;
-  font-size: 12px;
+  font-size: 14px;
 }
 .sb-groups h3 svg {
   width: 13px;
@@ -92,22 +93,22 @@
   padding: 0;
 }
 .sb-color-cyan {
-  color: var(--cyan);
+  color: var(--time);
 }
 .sb-color-violet {
-  color: var(--violet);
+  color: var(--word);
 }
 .sb-color-green {
-  color: var(--green);
+  color: var(--up-text);
 }
 .sb-color-orange {
-  color: var(--orange);
+  color: var(--choice);
 }
 .sb-color-red {
-  color: var(--red);
+  color: var(--down-text);
 }
 .sb-color-gold {
-  color: var(--gold);
+  color: var(--text);
 }
 .sb-flyout-foot {
   display: flex;

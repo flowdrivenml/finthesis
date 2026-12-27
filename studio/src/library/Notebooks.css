@@ -10,7 +10,7 @@
   width: min(280px, 60vw);
 }
 .nb-running button small {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .nb-running button {
   border-radius: 4px;
@@ -19,7 +19,7 @@
 .nb-selected {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
   overflow: hidden;
   background: var(--panel);
@@ -32,7 +32,7 @@
   padding: 22px 24px;
 }
 .nb-selected h2 {
-  font: 600 clamp(28px, 3.4vw, 44px) / 1.05 var(--serif);
+  font: 600 clamp(28px, 3.4vw, 44px) / 1.05 var(--font-ui);
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
 }
@@ -44,7 +44,7 @@
   margin: 0;
 }
 .nb-facts dt {
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .nb-facts dd {
   margin: 0;
@@ -68,15 +68,15 @@
 }
 .nb-state {
   font-weight: 600;
-  color: var(--muted);
+  color: var(--text-muted);
   text-transform: none;
 }
 .nb-state.ready,
 .nb-state.running {
-  color: var(--green);
+  color: var(--up-text);
 }
 .nb-state.failed {
-  color: var(--red);
+  color: var(--down-text);
 }
 
 .nb-grid {
@@ -111,15 +111,16 @@ button.nb-card[aria-pressed="true"] {
   color: var(--text);
 }
 .nb-card .cover {
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 4px;
+  background: var(--panel);
 }
 .nb-card:hover .cover,
 .nb-card[aria-pressed="true"] .cover {
-  border-color: var(--gold);
+  border-color: var(--up);
 }
 .nb-card[aria-pressed="true"] .cover {
-  box-shadow: 0 0 0 1px var(--gold);
+  box-shadow: 0 0 0 1px var(--up);
 }
 .nb-card-title {
   display: flex;
@@ -152,12 +153,12 @@ button.nb-card[aria-pressed="true"] {
   max-height: 92dvh;
   overflow: auto;
   padding: 22px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 6px;
   background: var(--panel);
 }
 .nb-dialog h2 {
-  font: 600 26px/1.2 var(--serif);
+  font: 600 26px/1.2 var(--font-ui);
 }
 .nb-dialog-fields {
   display: grid;

@@ -94,7 +94,9 @@ export default function ActivityPanel({
                   {op.action} · {op.reference}
                 </button>
                 <span
-                  style={{ color: op.error ? "var(--red)" : "var(--cyan)" }}
+                  style={{
+                    color: op.error ? "var(--down-text)" : "var(--time)",
+                  }}
                 >
                   {op.state}
                 </span>

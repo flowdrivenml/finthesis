@@ -15,14 +15,15 @@ nav .sb-action {
   font-weight: 475;
 }
 nav .sb-action:hover {
-  background: var(--raised);
+  background: var(--panel-active);
 }
 .sb-note {
   margin-bottom: 10px;
   padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font-size: 13px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: 14px;
+  background: var(--panel);
 }
 .sb-note p {
   margin-bottom: 8px;
@@ -45,7 +46,7 @@ nav .sb-action:hover {
   cursor: grab;
 }
 .sb-edit li:hover {
-  background: var(--raised);
+  background: var(--panel-active);
 }
 .sb-edit li > span {
   flex: 1;
@@ -114,7 +115,7 @@ nav .sb-action:hover {
   gap: 11px;
   min-height: 36px;
   padding: 5px 12px;
-  color: var(--muted);
+  color: var(--text-muted);
 }
 .compact .sb-gone {
   padding: 5px;
