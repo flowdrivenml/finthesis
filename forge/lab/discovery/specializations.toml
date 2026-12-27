@@ -950,3 +950,53 @@ categories = ["stock-screeners"]
 name = "Terminals"
 role = "foundation"
 categories = ["financial-terminals"]
+
+[[specializations]]
+id = "prediction-market-developer"
+name = "Prediction Market Developer"
+label = "Prediction Markets"
+group = "Strategies and simulation"
+summary = "Data, APIs and research for markets on the outcomes of events."
+icon = "target"
+color = "cyan"
+languages = ["Python", "TypeScript", "Rust"]
+related = ["crypto-trading-developer", "market-microstructure-developer", "quantitative-developer"]
+
+[[specializations.sections]]
+name = "Market data"
+role = "core"
+categories = ["prediction-market-data"]
+
+[[specializations.sections]]
+name = "APIs and SDKs"
+role = "core"
+categories = ["prediction-market-apis"]
+
+[[specializations.sections]]
+name = "Prediction markets"
+role = "core"
+categories = ["prediction-markets"]
+
+[[specializations.sections]]
+name = "Forecasting"
+role = "supporting"
+categories = ["event-forecasting"]
+
+[[specializations.sections]]
+name = "Market making"
+role = "supporting"
+categories = ["market-making"]
+
+[[specializations.sections]]
+name = "Arbitrage"
+role = "supporting"
+categories = ["arbitrage"]
+
+[[specializations.sections]]
+name = "Betting exchanges"
+role = "foundation"
+categories = ["betting-exchanges"]
+
+[[specializations.links]]
+name = "Bots"
+categories = ["prediction-market-bots"]

@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS decision (
   repository_id INTEGER PRIMARY KEY,
   decision TEXT NOT NULL CHECK (decision IN ('hidden','trading')), reason TEXT,
   name TEXT NOT NULL, description TEXT, decided_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS trusted (
+  repository_id INTEGER PRIMARY KEY, name TEXT NOT NULL, trusted_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kept (repository_id INTEGER PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS snapshot (
   repository_id INTEGER NOT NULL, day TEXT NOT NULL, stars INTEGER NOT NULL,
@@ -372,6 +374,21 @@ class Store:
     def undecide(self, identity: int) -> None:
         with self.library() as db:
             db.execute("DELETE FROM decision WHERE repository_id=?", (identity,))
+            self.bump(db)
+
+    def trusted(self) -> set[int]:
+        with self.library() as db:
+            return {row[0] for row in db.execute("SELECT repository_id FROM trusted")}
+
+    def set_trusted(self, identity: int, trusted: bool, *, name: str) -> None:
+        """The reader's own choice. It outlives a cleared cache."""
+        with self.library() as db:
+            if trusted:
+                db.execute(
+                    "INSERT OR IGNORE INTO trusted VALUES (?, ?, ?)", (identity, name, now_text())
+                )
+            else:
+                db.execute("DELETE FROM trusted WHERE repository_id=?", (identity,))
             self.bump(db)
 
     def hidden(self) -> list[tuple[int, str, str | None, Reason | None, str]]:

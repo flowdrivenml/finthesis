@@ -1941,6 +1941,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover/repositories/{identity}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trust */
+        post: operations["trust_api_v1_discover_repositories__identity__trust_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/packages/safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Safety Check */
+        post: operations["safety_check_api_v1_discover_packages_safety_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover/cache/clear": {
         parameters: {
             query?: never;
@@ -4173,6 +4207,18 @@ export interface components {
             relevance: "trading" | "tool" | "unrelated";
             /** Evidence */
             evidence?: string[];
+            /**
+             * Bot
+             * @default false
+             */
+            bot: boolean;
+            /**
+             * Trusted
+             * @default false
+             */
+            trusted: boolean;
+            /** Warnings */
+            warnings?: components["schemas"]["Sign"][];
         };
         /** CatalogueRequest */
         CatalogueRequest: {
@@ -4392,6 +4438,18 @@ export interface components {
         };
         /** @enum {string} */
         CellKind: "markdown" | "code" | "raw" | "unknown";
+        /** Checked */
+        Checked: {
+            /** Distribution */
+            distribution: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "blocked" | "no-report" | "unavailable";
+            /** Reports */
+            reports?: string[];
+        };
         /** Cleanup */
         Cleanup: {
             /**
@@ -5610,6 +5668,16 @@ export interface components {
              * @default false
              */
             noted: boolean;
+        };
+        /**
+         * Link
+         * @description A way to reach categories that are not part of the specialization itself.
+         */
+        Link: {
+            /** Name */
+            name: string;
+            /** Categories */
+            categories: string[];
         };
         LocalId: string;
         /**
@@ -7134,6 +7202,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** Safety */
+        Safety: {
+            /** Packages */
+            packages: components["schemas"]["Wanted"][];
+        };
         /** Sample */
         Sample: {
             /**
@@ -7241,6 +7314,11 @@ export interface components {
              * @default 0
              */
             tools: number;
+            /**
+             * Bots Left Out
+             * @default 0
+             */
+            bots_left_out: number;
         };
         /** @enum {string} */
         "Section-Input": "application" | "normalize" | "merge" | "convert" | "pipeline";
@@ -7447,6 +7525,13 @@ export interface components {
             /** Tools */
             tools?: components["schemas"]["ToolId"][];
         };
+        /** Sign */
+        Sign: {
+            /** Sign */
+            sign: string;
+            /** Evidence */
+            evidence: string;
+        };
         /** Sources */
         Sources: {
             /** Folders */
@@ -7488,6 +7573,8 @@ export interface components {
             related?: string[];
             /** Sections */
             sections: components["schemas"]["Section-Output"][];
+            /** Links */
+            links?: components["schemas"]["Link"][];
             /**
              * Count
              * @default 0
@@ -7771,6 +7858,11 @@ export interface components {
             /** Studies */
             studies: components["schemas"]["ManagedStudyInfo"][];
         };
+        /** Trust */
+        Trust: {
+            /** Trusted */
+            trusted: boolean;
+        };
         /** Update */
         Update: {
             /** Name */
@@ -7815,6 +7907,13 @@ export interface components {
         Version: {
             /** Version */
             version: string;
+        };
+        /** Wanted */
+        Wanted: {
+            /** Distribution */
+            distribution: string;
+            /** Version */
+            version?: string | null;
         };
         /** WorkflowNotebook */
         WorkflowNotebook: {
@@ -11856,6 +11955,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trust_api_v1_discover_repositories__identity__trust_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Trust"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    safety_check_api_v1_discover_packages_safety_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Safety"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checked"][];
                 };
             };
             /** @description Validation Error */

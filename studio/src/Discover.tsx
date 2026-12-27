@@ -19,6 +19,7 @@ import {
 } from "./discover/Decisions";
 import { CategoryIcon } from "./discover/icons";
 import { SelectionTray } from "./discover/Install";
+import { SafetyNotes } from "./discover/Safety";
 import {
   ago,
   describeError,
@@ -255,6 +256,31 @@ export default function Discover(workspace: Workspace) {
     );
   }
 
+  // Nothing is offered for install until OSV was asked about it.
+  const vet = useMutation({
+    mutationFn: async (item: Selected) => {
+      const checked = await post<Schema["Checked"][]>(
+        "/discover/packages/safety",
+        {
+          packages: [
+            { distribution: item.distribution, version: item.version },
+          ],
+        },
+      ).catch(() => [
+        {
+          distribution: item.distribution,
+          state: "unavailable" as const,
+          reports: [],
+        },
+      ]);
+      if (checked[0]?.state !== "blocked")
+        select((all) => [
+          ...all.filter((s) => s.distribution !== item.distribution),
+          item,
+        ]);
+      return checked;
+    },
+  });
   const categories = useMemo(
     () => new Map(overview.data?.categories.map((c) => [c.id, c.name]) ?? []),
     [overview.data],
@@ -264,11 +290,7 @@ export default function Discover(workspace: Workspace) {
     environment: target,
     categories,
     selection,
-    choose: (item: Selected) =>
-      select((all) => [
-        ...all.filter((s) => s.distribution !== item.distribution),
-        item,
-      ]),
+    choose: (item: Selected) => vet.mutate(item),
     drop: (distribution: string) =>
       select((all) => all.filter((s) => s.distribution !== distribution)),
     go,
@@ -563,6 +585,14 @@ export default function Discover(workspace: Workspace) {
           {listView === "hidden" && <HiddenList />}
         </div>
         <div className="dc-dock">
+          {vet.data?.some((item) => item.state !== "no-report") && (
+            <div className="panel dc-safety-note">
+              <SafetyNotes checked={vet.data} />
+              <button type="button" onClick={() => vet.reset()}>
+                Close
+              </button>
+            </div>
+          )}
           {removal && (
             <RemovalNotice
               removal={removal}

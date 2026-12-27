@@ -1,0 +1,50 @@
+# Cautions about trading bots. A sign is evidence to read, never proof of anything.
+
+# Repositories here, or whose name, description or topics say "bot" or "sniper",
+# are treated as bots when they are about trading.
+bot_categories = ["trading-bots", "prediction-market-bots", "copy-trading", "arbitrage"]
+# Only these categories make something a bot without it saying so.
+always_bot_categories = ["trading-bots", "prediction-market-bots", "copy-trading"]
+bot_words = ["bot", "bots", "tradingbot", "sniper", "sniping"]
+
+# Clones and white-label websites rank below data, APIs, research and tools.
+clone_words = ["clone", "white label", "whitelabel", "clone script"]
+clone_categories = [
+  "prediction-markets", "prediction-market-data", "prediction-market-apis",
+  "prediction-market-bots", "betting-exchanges", "event-forecasting",
+]
+
+# A repository younger than this with at least this many stars is unusual.
+young_days = 60
+young_stars = 200
+# Descriptions shorter than this are too common to call near-identical.
+identical_length = 40
+
+# Regular expressions, matched without case against the description and, once the
+# reader has opened the repository, its README.
+[[sign]]
+id = "keys"
+name = "Asks for a private key or seed phrase"
+patterns = [
+  '(enter|paste|add|provide|put|input|set|import) (in )?(your|the) [^.\n]{0,30}?(private key|seed phrase|recovery phrase|mnemonic)',
+  'your (wallet.?s? )?(private key|seed phrase|recovery phrase)',
+]
+
+[[sign]]
+id = "env"
+name = "Setup puts wallet keys in a .env file"
+patterns = [
+  '\b[A-Z_]*(PRIVATE_KEY|SEED_PHRASE|MNEMONIC|WALLET_KEY)\b\s*=',
+  '\.env[^.\n]{0,80}(private key|seed phrase|mnemonic)',
+  '(private key|seed phrase|mnemonic)[^.\n]{0,80}\.env\b',
+]
+
+[[sign]]
+id = "promise"
+name = "Promises profit"
+patterns = [
+  'guaranteed (profits?|returns?|income|wins?)',
+  'risk.?free (profits?|returns?|money|arbitrage|income|trading)',
+  '100\s?% (win|profit|success)',
+  'never lose',
+]

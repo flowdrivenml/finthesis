@@ -29,6 +29,7 @@ import {
   Why,
   verdict,
 } from "./Decisions";
+import { BotWarning } from "./Safety";
 
 export function Avatar({ item, size = 36 }: { item: Card; size?: number }) {
   const [failed, fail] = useState(false);
@@ -263,6 +264,7 @@ export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
           ))}
       </div>
       <Why item={item} />
+      <BotWarning item={item} />
       <div className="dc-meta">
         <Language name={item.language} />
         <Stat label="stars" value={item.stars}>
@@ -360,6 +362,7 @@ export function RepositoryTable({
                   </span>
                 </a>
                 <HiddenLabel item={item} />
+                <BotWarning item={item} />
               </td>
               <td>
                 <Language name={item.language} />

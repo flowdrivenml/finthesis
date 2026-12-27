@@ -40,6 +40,15 @@ class Section(BaseModel):
     categories: list[Identifier] = Field(min_length=1, max_length=12)
 
 
+class Link(BaseModel):
+    """A way to reach categories that are not part of the specialization itself."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=40)
+    categories: list[Identifier] = Field(min_length=1, max_length=6)
+
+
 class Specialization(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -53,6 +62,7 @@ class Specialization(BaseModel):
     languages: list[Label] = Field(default_factory=list[str], max_length=8)
     related: list[Identifier] = Field(default_factory=list[str], max_length=6)
     sections: Annotated[list[Section], Field(min_length=1, max_length=12)]
+    links: list[Link] = Field(default_factory=list[Link], max_length=4)
 
     @model_validator(mode="after")
     def distinct(self) -> Specialization:

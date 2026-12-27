@@ -178,7 +178,7 @@ def age(discovery: Discovery) -> None:
 
 def test_builtin_definitions_are_valid_and_grouped() -> None:
     categories = builtin()
-    assert len({c.id for c in categories}) == len(categories) == 112
+    assert len({c.id for c in categories}) == len(categories) == 117
     assert all(c.description and c.group != "Custom" for c in categories)
     assert parse(serialize(categories))[0] == list(categories)
 
@@ -274,7 +274,7 @@ def test_unreadable_user_rules_are_reported_and_never_rewritten(tmp_path: Path) 
     definitions = Definitions(tmp_path)
     definitions.path.write_text("not = [toml")
     views, problem = definitions.load()
-    assert problem and len(views) == 112
+    assert problem and len(views) == 117
     with pytest.raises(FinThesisError):
         definitions.set_enabled("statistics", False)
     assert definitions.path.read_text() == "not = [toml"

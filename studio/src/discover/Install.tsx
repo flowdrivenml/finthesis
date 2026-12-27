@@ -8,6 +8,7 @@ import { useEnvironments } from "../Environments";
 import { PackageManager, type Pending } from "../PackageManager";
 import { normalizeName } from "../packages";
 import { describeError, type Schema } from "./model";
+import { SafetyNotes, useSafety } from "./Safety";
 import { useDiscovery, type Selected } from "./context";
 
 const requirement = (item: Selected) =>
@@ -127,6 +128,16 @@ export function SelectionTray({
   const [creating, create] = useState(false);
   const [created, setCreated] = useState("");
   const environments = useEnvironments();
+  // A selection can be older than the last report, so it is asked again here.
+  const safety = useSafety(
+    open
+      ? selection.map(({ distribution, version }) => ({
+          distribution,
+          version,
+        }))
+      : [],
+  );
+  const blocked = safety.data?.some((item) => item.state === "blocked");
   const protectedTarget = target === "standard";
   const close = () => {
     setOpen(false);
@@ -217,7 +228,18 @@ export function SelectionTray({
                 Environment created and verified with your packages.
               </p>
             )}
-            {creating ? (
+            {safety.data && <SafetyNotes checked={safety.data} />}
+            {safety.isError && (
+              <p role="status">
+                Could not check against OSV. This does not mean these packages
+                are safe.
+              </p>
+            )}
+            {safety.isLoading ? (
+              <p role="status">Checking package names against OSV…</p>
+            ) : blocked ? (
+              <p>Remove the blocked package from your selection to continue.</p>
+            ) : creating ? (
               <Create
                 done={(id) => {
                   setTarget(id);

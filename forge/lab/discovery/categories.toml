@@ -1275,19 +1275,6 @@ excluded_topics = ["awesome", "awesome-list"]
 min_stars = 10
 
 [[categories]]
-id = "prediction-markets"
-on_demand = true
-name = "Prediction markets"
-group = "Markets and instruments"
-description = "Data and tools for markets on the outcomes of events."
-icon = "target"
-color = "cyan"
-topics_any = ["prediction-markets", "polymarket", "kalshi"]
-keywords_any = ["prediction market"]
-excluded_topics = ["awesome", "awesome-list"]
-min_stars = 10
-
-[[categories]]
 id = "energy-trading"
 on_demand = true
 name = "Energy and power trading"
@@ -1403,3 +1390,82 @@ topics_any = ["walk-forward-analysis", "purged-cross-validation", "deflated-shar
 keywords_any = ["walk forward", "purged cross validation", "backtest overfitting"]
 excluded_topics = ["awesome", "awesome-list"]
 min_stars = 10
+
+[[categories]]
+id = "prediction-markets"
+on_demand = true
+revision = 2
+name = "Prediction markets"
+group = "Prediction markets"
+description = "Markets on the outcomes of events, and the tools around them."
+icon = "target"
+color = "cyan"
+topics_any = ["prediction-markets", "prediction-market", "polymarket", "kalshi", "event-contracts"]
+keywords_any = ["prediction market", "event contracts"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "prediction-market-data"
+on_demand = true
+name = "Prediction market data and analysis"
+group = "Prediction markets"
+description = "Prices, trades and analysis of event markets."
+icon = "database"
+color = "cyan"
+topics_any = ["polymarket-data", "kalshi-data"]
+keywords_any = ["prediction market data", "polymarket data", "kalshi data", "prediction market analysis"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "prediction-market-apis"
+on_demand = true
+name = "Prediction market APIs and SDKs"
+group = "Prediction markets"
+description = "Clients and SDKs for event market platforms."
+icon = "network"
+color = "cyan"
+topics_any = ["polymarket-api", "kalshi-api"]
+keywords_any = ["polymarket api", "kalshi api", "polymarket sdk", "kalshi sdk"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "prediction-market-bots"
+on_demand = true
+name = "Prediction market bots"
+group = "Prediction markets"
+description = "Automated traders for event markets. Read the code before any use."
+icon = "shield"
+color = "cyan"
+topics_any = ["polymarket-bot", "kalshi-bot", "prediction-market-bot", "polymarket-arbitrage", "kalshi-arbitrage"]
+keywords_any = ["polymarket bot", "kalshi bot", "polymarket trading bot", "kalshi trading bot"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "betting-exchanges"
+on_demand = true
+name = "Betting exchanges"
+group = "Prediction markets"
+description = "Software for exchanges where users trade odds with each other."
+icon = "scale"
+color = "cyan"
+topics_any = ["betfair", "betdaq", "smarkets", "matchbook"]
+keywords_any = ["betting exchange"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "event-forecasting"
+on_demand = true
+name = "Event forecasting and probabilities"
+group = "Prediction markets"
+description = "Forecasting events, calibration and position sizing."
+icon = "gauge"
+color = "cyan"
+topics_any = ["superforecasting", "probabilistic-forecasting", "kelly-criterion"]
+keywords_any = ["event forecasting", "forecast calibration", "kelly criterion"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5

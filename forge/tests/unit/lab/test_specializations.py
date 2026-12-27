@@ -89,12 +89,14 @@ def test_definitions_only_use_known_categories_and_relations() -> None:
     items = specializations.builtin()
     categories = {item.id for item in builtin()}
     names = {item.id for item in items}
-    assert len(items) == len(names) == 22
+    assert len(items) == len(names) == 23
     assert len({item.group for item in items}) == 6
     for item in items:
         assert set(item.categories()) <= categories, item.id
         assert set(item.related) <= names - {item.id}, item.id
     used = {c for item in items for c in item.categories()}
+    # A category offered beside a specialization, such as bots, is reachable too.
+    used |= {c for item in items for link in item.links for c in link.categories}
     assert {item.id for item in builtin() if item.on_demand} <= used
 
 
@@ -125,7 +127,7 @@ def test_invalid_specializations_explain_the_problem(text: str, message: str) ->
 def test_an_unreadable_user_file_keeps_the_builtins(tmp_path: Path) -> None:
     (tmp_path / "specializations.toml").write_text("not = [toml")
     items, problem = specializations.load(tmp_path)
-    assert len(items) == 22 and problem and "Built-in specializations" in problem
+    assert len(items) == 23 and problem and "Built-in specializations" in problem
 
 
 def test_core_matches_outrank_popular_supporting_ones() -> None:

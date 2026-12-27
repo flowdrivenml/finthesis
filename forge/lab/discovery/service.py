@@ -8,13 +8,14 @@ import sys
 import threading
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from functools import lru_cache
 from importlib.metadata import distributions
 from pathlib import Path
 from typing import Literal
 
+import httpx
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,7 +24,7 @@ from forge.lab.environments import management, package_index, selection
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
-from . import associations, classify, query, relevance, specializations
+from . import associations, classify, osv, query, relevance, safety, specializations
 from .definitions import Category, CategoryView, Definitions, Rule, Subject, builtin
 from .github import GitHub, NotFound
 from .models import Decision, Filters, PackageState, Reason, Repository, Sort
@@ -94,6 +95,9 @@ class Card(BaseModel):
     decision: Decision | None = None
     relevance: Label = "trading"
     evidence: list[str] = Field(default_factory=list[str])
+    bot: bool = False
+    trusted: bool = False
+    warnings: list[safety.Sign] = Field(default_factory=list[safety.Sign])
 
 
 class SearchResponse(BaseModel):
@@ -106,6 +110,8 @@ class SearchResponse(BaseModel):
     problem: str | None = None
     # General tools matching the same search, when trading results were asked for.
     tools: int = 0
+    # Bots left out of this view because the reader has not marked them trusted.
+    bots_left_out: int = 0
 
 
 class PackageDetail(BaseModel):
@@ -295,12 +301,14 @@ class Discovery:
         cache: Path | None = None,
         github: GitHub | None = None,
         packages: package_index.PackageCatalog | None = None,
+        osv_client: Callable[[], httpx.Client] = osv.client,
     ) -> None:
         self.paths = paths
         self.store = Store(data or data_folder(), cache or cache_folder())
         self.definitions = Definitions(self.store.data)
         self.github = github or GitHub()
         self.packages = packages or package_index.catalog
+        self.osv_client = osv_client
         self.synchronizer = Synchronizer(
             self.store,
             self.github,
@@ -467,6 +475,9 @@ class Discovery:
                     if entry := result.get(identity):
                         entry.categories[category] = json.loads(reasons)
                 checked = {r[0] for r in db.execute("SELECT repository_id FROM package_check")}
+                readmes: dict[int, str] = dict(
+                    db.execute("SELECT repository_id, body FROM document WHERE kind='readme'")
+                )
                 found: dict[int, list[associations.Association]] = {}
                 for identity, info in db.execute("SELECT repository_id, info FROM association"):
                     found.setdefault(identity, []).append(
@@ -504,6 +515,21 @@ class Discovery:
             for identity, entry in result.items():
                 entry.growth7 = growth[7].get(identity)
                 entry.growth30 = growth[30].get(identity)
+            trusted = self.store.trusted()
+            for identity, entry in result.items():
+                entry.clone = safety.is_clone(entry.repository, entry.categories)
+                entry.bot = entry.verdict.label == "trading" and safety.is_bot(
+                    entry.repository, entry.categories
+                )
+                entry.trusted = identity in trusted
+            bots = [entry for entry in result.values() if entry.bot]
+            alike = safety.identical(entry.repository for entry in bots)
+            for entry in bots:
+                entry.warnings = safety.signs(
+                    entry.repository, safety.plain(readmes.get(entry.id, ""))
+                )
+                if entry.id in alike:
+                    entry.warnings.append(alike[entry.id])
             self._loaded = (revision, result)
             return result
 
@@ -609,6 +635,9 @@ class Discovery:
             decision=entry.decision,
             relevance=entry.verdict.label,
             evidence=entry.verdict.evidence,
+            bot=entry.bot,
+            trusted=entry.trusted,
+            warnings=entry.warnings,
         )
 
     def _enabled(self) -> set[str]:
@@ -658,6 +687,7 @@ class Discovery:
         entries = self.entries()
         environment = self.environment(request.environment)
         population: list[query.Entry] = list(entries.values())
+        smart: set[str] = set()
         problem: str | None = None
         tools = 0
         label = request.relevance
@@ -682,6 +712,8 @@ class Discovery:
                     ).fetchone()
                 if not row:
                     raise FinThesisError("This collection no longer exists.")
+                if row[0] == "smart":
+                    smart.add(request.reference)
                 population, problem = self._collection_entries(
                     row[0], row[1], request.reference, entries, environment, label
                 )
@@ -717,6 +749,15 @@ class Discovery:
                     tools = len(narrowed.entries)
                 population = [e for e in population if e.verdict.label == label]
         filters = request.filters
+        # Bots show only in their own categories, in a search, or once trusted.
+        everyone = population
+        suggesting = request.scope in ("all", "collection") and not (
+            filters.q or set(filters.categories) & set(safety.settings().bot_categories)
+        )
+        if request.scope == "collection" and request.reference not in smart:
+            suggesting = False
+        if suggesting:
+            population = [e for e in population if not e.bot or e.trusted]
         # General tools are never ranked by fit.
         ranked = not (label == "tool" and request.scope in ("all", "collection"))
         if not ranked and filters.sort in (None, "fit"):
@@ -731,6 +772,20 @@ class Discovery:
             newer=newer,
             specializations=self.specializations(),
         )
+        left_out = 0
+        if suggesting and len(population) != len(everyone):
+            # The category list still counts bots, so their categories stay reachable.
+            all_of_them = query.run(
+                everyone,
+                filters,
+                environment=environment,
+                newer=newer,
+                specializations=self.specializations(),
+            )
+            left_out = len(all_of_them.entries) - len(outcome.entries)
+            for key in safety.settings().bot_categories:
+                if key in all_of_them.facets.get("categories", {}):
+                    outcome.facets["categories"][key] = all_of_them.facets["categories"][key]
         start = (request.page - 1) * request.page_size
         avatars = self._avatars()
         return SearchResponse(
@@ -747,6 +802,7 @@ class Discovery:
             facets=outcome.facets,
             problem=problem,
             tools=tools,
+            bots_left_out=left_out,
         )
 
     def overview(self, environment: str = selection.STANDARD) -> Overview:
@@ -974,6 +1030,10 @@ class Discovery:
             db.execute("INSERT OR REPLACE INTO package_check VALUES (?, ?)", (identity, at))
             self.store.bump(db)
 
+    def check_malicious(self, wanted: Sequence[osv.Wanted]) -> list[osv.Checked]:
+        """Before an install is offered. Sends package names to OSV and nothing else."""
+        return osv.check(wanted, self.osv_client)
+
     # Explicit remote actions
 
     def refresh(
@@ -1079,6 +1139,11 @@ class Discovery:
             )
             for identity, name, description, reason, at in self.store.hidden()
         ]
+
+    def trust(self, identity: int, trusted: bool) -> None:
+        """Stop repeating the bot warning. It does not say the repository is safe."""
+        name = self.entry(identity).repository.full_name if trusted else ""
+        self.store.set_trusted(identity, trusted, name=name)
 
     # Discovery rules
 

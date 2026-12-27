@@ -6,6 +6,7 @@ schema_version = 1
 
 [names]
 rates-and-macro = "Rates and macro"
+prediction-market-developer = "Prediction markets"
 
 [finance]
 # arXiv subjects and lists that are finance research by themselves.
@@ -14,7 +15,7 @@ subjects = ["q-fin.*", "nep-mst", "nep-fmk", "nep-rmg"]
 # payments list only needs to touch markets: one mention in the abstract counts.
 one_mention = ["cs.LG", "stat.ML", "nep-pay"]
 # Enough in a title, too loose to count inside an abstract.
-title_evidence = ["in finance", "nasdaq*", "treasury market*"]
+title_evidence = ["prediction market*", "event contract*", "polymarket", "kalshi", "in finance", "nasdaq*", "treasury market*"]
 # Anything else needs one of these in its title, or two different ones in its abstract.
 evidence = [
   "stock market*", "stock price*", "stock return*", "equity market*", "financial market*",
@@ -102,3 +103,8 @@ terms = ["market infrastructure", "clearing and settlement", "payment system*", 
 [[topic]]
 id = "rates-and-macro"
 terms = ["monetary policy", "interest rate*", "yield curve*", "term structure", "inflation", "central bank*", "federal reserve", "exchange rate*", "sovereign debt", "treasury yield*", "business cycle*"]
+
+[[topic]]
+id = "prediction-market-developer"
+subjects = []
+terms = ["prediction market*", "event contract*", "polymarket", "kalshi", "information market*"]

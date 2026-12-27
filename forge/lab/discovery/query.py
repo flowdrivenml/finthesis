@@ -16,6 +16,7 @@ from .associations import Association
 from .definitions import Subject, normalize_text
 from .models import Decision, Filters, PackageState, Repository, ResourceType, Sort
 from .relevance import Verdict
+from .safety import Sign
 from .specializations import Fit, Specialization, best
 
 RECENT_DAYS = 90
@@ -51,6 +52,11 @@ class Entry:
     collections: set[str] = field(default_factory=set[str])
     growth7: tuple[int, int] | None = None
     growth30: tuple[int, int] | None = None
+    # A trading bot, which popularity never ranks and suggestions never show untrusted.
+    bot: bool = False
+    clone: bool = False
+    trusted: bool = False
+    warnings: list[Sign] = field(default_factory=list[Sign])
 
     @property
     def id(self) -> int:
@@ -213,12 +219,20 @@ def _order(
 
     def key(entry: Entry) -> tuple[object, ...]:
         repository = entry.repository
-        tie = (-repository.stars, repository.id)
+        # Stars and forks can be bought, and scam bots often show many: bots are
+        # ordered by recent activity, after everything that is not a bot.
+        popular = None if entry.bot else repository.stars
+        tie = (
+            entry.clone,
+            entry.bot,
+            -(moment(repository.pushed_at) or 0) if popular is None else -popular,
+            repository.id,
+        )
         match sort:
             case "stars":
                 return tie
             case "forks":
-                return (-repository.forks, *tie)
+                return (entry.clone, entry.bot, 0 if entry.bot else -repository.forks, *tie)
             case "updated":
                 return (*descending(moment(repository.pushed_at)), *tie)
             case "created":
@@ -229,17 +243,17 @@ def _order(
                 return (*descending(moment(entry.release_at)), *tie)
             case "name":
                 return (repository.name.casefold(), repository.full_name.casefold(), repository.id)
-            case "trending7":
-                return (*descending(entry.growth7[0] if entry.growth7 else None), *tie)
-            case "trending30":
-                return (*descending(entry.growth30[0] if entry.growth30 else None), *tie)
-            case "growth":
-                return (*descending(entry.relative_growth()), *tie)
+            case "trending7" | "trending30" | "growth":
+                change = entry.growth7 if sort == "trending7" else entry.growth30
+                value = (
+                    entry.relative_growth() if sort == "growth" else change[0] if change else None
+                )
+                return (entry.clone, entry.bot, *descending(None if entry.bot else value), *tie)
             case "fit":
                 fit = fits.get(repository.id)
                 pushed = moment(repository.pushed_at) or 0
                 active = now.timestamp() - pushed <= ACTIVE_DAYS * 86400
-                return (*(fit.order() if fit else (9, 9, True)), not active, *tie)
+                return (entry.clone, *(fit.order() if fit else (9, 9, True)), not active, *tie)
             case "relevance":
                 return (-scores.get(repository.id, 0), *tie)
 

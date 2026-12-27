@@ -469,16 +469,52 @@ export function Browse({
           </span>
         </span>
       </div>
-      {(sort === "trending7" || sort === "trending30" || sort === "growth") && (
-        <p className="dc-note">
-          {sort === "growth"
-            ? "Fastest growing ranks 30-day star change relative to the earlier count, for repositories that had at least 50 stars."
-            : `Trending ranks the change in stars over ${sort === "trending7" ? 7 : 30} days.`}{" "}
-          History is recorded on this computer from each refresh
-          {overview ? ` (${overview.history_days} days so far)` : ""}.
-          Repositories without enough history show “—” and sort last.
-        </p>
-      )}
+      <div className="dc-notes">
+        {!!data?.bots_left_out && (
+          <p className="dc-note">
+            {data.bots_left_out} trading{" "}
+            {data.bots_left_out === 1 ? "bot is" : "bots are"} not suggested
+            here. Open a bot category or search by name.
+          </p>
+        )}
+        {!!data?.results.some((item) => item.bot) &&
+          !["name", "updated", "created"].includes(sort) && (
+            <p className="dc-note">
+              Bots are ordered by recent activity, after other repositories, not
+              by stars or forks. Those can be bought, and scam bots often show
+              many.
+            </p>
+          )}
+        {overview?.specializations
+          ?.filter((item) => filters.specializations.includes(item.id))
+          .flatMap((item) => item.links ?? [])
+          .map((link) => (
+            <p className="dc-note" key={link.name}>
+              <button
+                type="button"
+                className="dc-more"
+                onClick={() =>
+                  change({ ...emptyFilters(), categories: link.categories })
+                }
+              >
+                {link.name}
+              </button>{" "}
+              are kept out of this list and opened separately.
+            </p>
+          ))}
+        {(sort === "trending7" ||
+          sort === "trending30" ||
+          sort === "growth") && (
+          <p className="dc-note">
+            {sort === "growth"
+              ? "Fastest growing ranks 30-day star change relative to the earlier count, for repositories that had at least 50 stars."
+              : `Trending ranks the change in stars over ${sort === "trending7" ? 7 : 30} days.`}{" "}
+            History is recorded on this computer from each refresh
+            {overview ? ` (${overview.history_days} days so far)` : ""}.
+            Repositories without enough history show “—” and sort last.
+          </p>
+        )}
+      </div>
       <aside className="dc-facets" aria-label="Filters">
         {FACETS.map(([facet, title]) => (
           <FacetGroup

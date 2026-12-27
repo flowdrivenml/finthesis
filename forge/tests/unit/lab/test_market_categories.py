@@ -15,7 +15,7 @@ GROUPS = {
     "Terminals and workspaces": 6,
     "AI for markets": 5,
     "Market research": 8,
-    "Markets and instruments": 6,
+    "Markets and instruments": 5,
     "Strategies and evaluation": 8,
 }
 ADDED = [item for item in builtin() if item.group in GROUPS]

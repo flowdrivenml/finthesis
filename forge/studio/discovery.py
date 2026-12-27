@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from forge.lab.discovery import definitions, service
+from forge.lab.discovery import definitions, osv, service
 from forge.lab.discovery.definitions import Category
 from forge.lab.discovery.models import Decision, Filters, Reason
 from forge.lab.discovery.sync import Mode, SyncStatus
@@ -70,6 +70,14 @@ class Enablement(RequestData):
 
 class Following(RequestData):
     following: bool
+
+
+class Safety(RequestData):
+    packages: list[osv.Wanted] = Field(min_length=1, max_length=40)
+
+
+class Trust(RequestData):
+    trusted: bool
 
 
 class Judgement(RequestData):
@@ -227,6 +235,14 @@ def router(discovery: service.Discovery) -> APIRouter:
     @api.post("/repositories/{identity}/decision")
     def decide(identity: int, body: Judgement) -> None:
         discovery.decide(identity, body.decision, body.reason)
+
+    @api.post("/repositories/{identity}/trust")
+    def trust(identity: int, body: Trust) -> None:
+        discovery.trust(identity, body.trusted)
+
+    @api.post("/packages/safety")
+    def safety_check(body: Safety) -> list[osv.Checked]:
+        return discovery.check_malicious(body.packages)
 
     @api.post("/cache/clear")
     def clear_cache() -> None:

@@ -23,6 +23,7 @@ import { useDiscovery } from "./context";
 import { HiddenLabel, RemoveButton, TradingButton, verdict } from "./Decisions";
 import { Avatar, Language, Save } from "./Repositories";
 import { Readme } from "./Readme";
+import { BotWarning } from "./Safety";
 
 type Detail = Schema["RepositoryDetail"];
 type PackageDetail = Schema["PackageDetail"];
@@ -466,6 +467,7 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
             <TradingButton item={card} />
             <RemoveButton item={card} text />
           </div>
+          <BotWarning item={card} full />
         </div>
       </header>
       <div className="dc-tabs" role="tablist" aria-label="Repository sections">

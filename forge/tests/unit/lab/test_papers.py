@@ -314,3 +314,16 @@ EXAMPLES = tomllib.loads(Path(__file__).with_name("papers_examples.toml").read_t
 def test_reviewed_examples_keep_their_verdict(example: dict[str, object]) -> None:
     values = {key: value for key, value in example.items() if key != "finance"}
     assert bool(topics.finance(topics.load(), paper(**values))) is example["finance"]
+
+
+def test_prediction_markets_are_a_topic_and_sports_prediction_is_not() -> None:
+    rules = topics.load()
+    found = paper(title="Pricing event contracts on Polymarket", sources=["arxiv"])
+    assert topics.finance(rules, found)
+    assert "prediction-market-developer" in [m.topic for m in topics.match(rules, found)]
+    assert rules.name("prediction-market-developer") == "Prediction markets"
+    sports = paper(
+        title="Predicting football match results",
+        abstract="We predict sports outcomes. Football prediction with neural networks.",
+    )
+    assert "prediction-market-developer" not in [m.topic for m in topics.match(rules, sports)]

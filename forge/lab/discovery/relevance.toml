@@ -49,6 +49,9 @@ clear_topics = [
   "stock-cli", "financial-terminal", "bloomberg-terminal", "gamma-exposure", "options-flow",
   "option-chain", "futures-trading", "commodity-trading", "perpetual-futures",
   "funding-rate", "hyperliquid", "polymarket", "kalshi", "prediction-markets",
+  "prediction-market", "event-contracts", "polymarket-data", "kalshi-data", "polymarket-api",
+  "kalshi-api", "polymarket-bot", "kalshi-bot", "prediction-market-bot", "polymarket-arbitrage",
+  "kalshi-arbitrage", "betfair", "betdaq", "smarkets", "matchbook",
   "power-trading", "arbitrage-bot", "triangular-arbitrage", "crypto-arbitrage",
   "grid-trading", "grid-trading-bot", "dca-bot", "copy-trading", "copytrading",
   "copy-trading-bot", "paper-trading", "trading-simulator", "news-trading",
@@ -63,7 +66,8 @@ strong_phrases = [
   "trading signals", "trading agent", "trading agents", "ai trading", "trading mcp",
   "sec filings", "edgar filings", "stock ticker", "options flow", "option chain",
   "gamma exposure", "futures trading", "commodity trading", "perpetual futures",
-  "prediction market", "prediction markets", "grid trading", "dca bot", "copy trading",
+  "prediction market", "prediction markets", "event contracts", "betting exchange",
+  "betting exchanges", "polymarket", "kalshi", "betfair", "grid trading", "dca bot", "copy trading",
   "paper trading", "trend following", "momentum strategy", "news trading",
   "limit order book", "order book", "orderbook", "algorithmic trading", "algo trading",
   "quantitative trading", "quantitative finance", "quant finance", "option pricing",
@@ -111,6 +115,7 @@ topics = [
   "malware-analysis", "pentest", "penetration-testing", "threat-intelligence", "budgeting",
   "budget", "personal-finance", "expense-tracker", "accounting", "bookkeeping",
   "trading-cards", "trading-card-game", "tcg", "game", "games", "gamedev",
+  "casino", "lottery", "lotto", "tipster", "slot-machine", "sports-analytics",
   "game-development",
 ]
 phrases = [
@@ -118,6 +123,8 @@ phrases = [
   "forensics", "malware", "penetration testing", "budgeting", "personal finance",
   "expense tracker", "accounting", "bookkeeping", "trading card", "trading cards",
   "card game", "video game", "video games", "board game", "games", "game engine",
+  "casino", "lottery", "lotto", "gambling game", "tipster", "tipsters", "slot machine",
+  "sports statistics", "football statistics", "football prediction", "match prediction",
 ]
 
 # How a refresh looks for trading projects first.
