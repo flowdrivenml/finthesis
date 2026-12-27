@@ -24,7 +24,7 @@ from forge.shared.errors import FinThesisError
 
 # The public identifier of FinThesis's GitHub OAuth app, with device flow enabled.
 # Empty hides the login. Forks can set FINTHESIS_GITHUB_CLIENT_ID instead.
-CLIENT_ID = ""
+CLIENT_ID = "Ov23liks2uKo349aE3gM"
 
 DEVICE_URL = "https://github.com/login/device/code"
 TOKEN_URL = "https://github.com/login/oauth/access_token"

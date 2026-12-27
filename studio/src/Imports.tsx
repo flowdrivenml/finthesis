@@ -171,7 +171,7 @@ export function SampleRecording() {
   );
 }
 
-export default function Imports({ navigate, context }: Workspace) {
+export default function Imports({ navigate }: Workspace) {
   const url = new URLSearchParams(location.search);
   const family =
     (url.get("family") || url.get("operation")) === "registration"
@@ -387,7 +387,7 @@ export default function Imports({ navigate, context }: Workspace) {
                 </button>
               </fieldset>
               <div className="stack">
-                <h3>Managed TOML · {context.environment}</h3>
+                <h3>Managed TOML</h3>
                 {result ? (
                   <>
                     <pre>{result.text}</pre>

@@ -232,8 +232,7 @@ tr:hover td {
   background: var(--bg);
 }
 .brand,
-.project,
-.registry {
+.project {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -258,13 +257,6 @@ tr:hover td {
   font-size: 14px;
   color: var(--text-muted);
   padding-left: 10px;
-}
-.registry {
-  text-transform: capitalize;
-  font-size: 14px;
-}
-.registry svg {
-  color: var(--text-muted);
 }
 .project {
   padding-left: 16px;
@@ -456,20 +448,16 @@ main > div {
   .brand img {
     width: 120px;
   }
-  .registry {
-    order: 1;
-    font-size: 14px;
-    margin: 0 auto 0 9px;
-  }
   .project {
     order: 2;
     padding-left: 9px;
+    margin-right: auto;
   }
   .project select {
     max-width: 135px;
   }
   .search {
-    margin-left: 15vw;
+    margin-left: auto;
   }
   .drawer > nav {
     height: calc(100dvh - 104px);

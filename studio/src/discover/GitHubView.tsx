@@ -1,8 +1,7 @@
-import { useState } from "react";
-import { GitHubLogin } from "./GitHubLogin";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Search, Star, X } from "lucide-react";
-import { post } from "../api";
+import { api, post } from "../api";
 import {
   ago,
   describeError,
@@ -80,10 +79,17 @@ export function GitHubView() {
       await changed();
     },
   });
+  // "My stars" in the header's GitHub menu asks for them here.
+  const mine = new URLSearchParams(location.search).get("stars");
+  useEffect(() => {
+    if (!mine) return;
+    void api<Schema["LoginStatus"]>("/discover/login").then((login) => {
+      if (login.username) stargazer.mutate(login.username);
+    });
+  }, [mine]);
   const error = search.error ?? lookup.error ?? stargazer.error ?? forget.error;
   return (
     <div className="stack">
-      <GitHubLogin onStars={(user) => stargazer.mutate(user)} />
       <div className="dc-github">
         <section className="panel pad stack">
           <h2>Search GitHub directly</h2>

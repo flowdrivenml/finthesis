@@ -184,8 +184,8 @@ def router(discovery: service.Discovery) -> APIRouter:
         return discovery.login_status()
 
     @api.get("/login/avatar", include_in_schema=False)
-    def login_avatar() -> Response:
-        image = discovery.login_avatar()
+    def login_avatar(fetch: bool = False) -> Response:
+        image = discovery.login_avatar(fetch=fetch)
         if not image:
             raise HTTPException(404, "No picture.")
         return Response(image[1], media_type=image[0])

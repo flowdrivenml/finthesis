@@ -1,0 +1,102 @@
+.gh-login {
+  position: relative;
+}
+
+.gh-login > button,
+.menu > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.gh-login img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+.gh-login > p {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 240px;
+  margin: 2px 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--panel);
+  font-size: 14px;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 7px 9px;
+  border-radius: 4px;
+}
+
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu > summary:hover,
+.menu[open] > summary {
+  background: var(--panel);
+}
+
+.menu-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 260px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 14px;
+}
+
+.menu-panel p {
+  margin: 0;
+}
+
+@media (max-width: 1150px) {
+  .gh-login > button > span,
+  .gh-login summary > span,
+  .help-menu summary > span {
+    display: none;
+  }
+}
+
+.dc-login-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(420px, calc(100vw - 32px));
+  height: fit-content;
+  margin: auto;
+  color: var(--text);
+}
+
+.dc-login-dialog:not([open]) {
+  display: none;
+}
+
+.dc-login-code {
+  font-family: var(--font-code);
+  font-size: 34px;
+  letter-spacing: 0.08em;
+}
+
+/* The header takes two rows here: keep the sign-in at the right of the second. */
+@media (max-width: 620px) {
+  .gh-login {
+    order: 3;
+  }
+}

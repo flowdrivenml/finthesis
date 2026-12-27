@@ -13,7 +13,6 @@ import { Explore } from "./discover/Explore";
 import { Specialization } from "./discover/Specialization";
 import { Specializations } from "./discover/Specializations";
 import { RepositoryPage } from "./discover/Detail";
-import { GitHubLogin } from "./discover/GitHubLogin";
 import { GitHubView } from "./discover/GitHubView";
 import {
   HiddenList,
@@ -403,7 +402,6 @@ export default function Discover(workspace: Workspace) {
                 >
                   Hidden repositories ({data?.hidden ?? 0})
                 </a>
-                <GitHubLogin />
                 <small className="muted">
                   Clearing keeps bookmarks, collections, rules and popularity
                   history.

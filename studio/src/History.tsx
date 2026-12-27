@@ -413,7 +413,7 @@ export default function History({
                 aria-pressed={view === "results"}
                 onClick={() => setView("results")}
               >
-                Registered · {context.environment}
+                Registered
               </button>
               <button
                 aria-pressed={view === "snapshots"}

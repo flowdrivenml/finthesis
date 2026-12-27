@@ -1155,9 +1155,17 @@ class Discovery:
                     setattr(status, resource + "_remaining", remaining)
         return status
 
-    def login_avatar(self) -> tuple[str, bytes] | None:
+    def login_avatar(self, *, fetch: bool = False) -> tuple[str, bytes] | None:
+        """The signed-in account's picture. Only ``fetch`` asks GitHub for it."""
         owner = self.login.user_id
-        return self.github.avatar(owner) if owner else None
+        if not owner:
+            return None
+        if (kept := self.avatar(owner)) or not fetch:
+            return kept
+        if image := self.github.avatar(owner):
+            with self.store.cache() as db:
+                db.execute("INSERT OR REPLACE INTO avatar VALUES (?, ?, ?)", (owner, *image))
+        return image
 
     def import_stars(self, username: str) -> StarAccount:
         collected: list[Repository] = []

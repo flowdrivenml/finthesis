@@ -206,9 +206,8 @@ function Python({
         <summary className="muted">Reproducibility details</summary>
         <div className="stack muted" style={{ fontSize: 13 }}>
           <span>
-            Reflects the saved recipe <strong>{saved.name}</strong> in{" "}
-            <strong>{workspace.context.environment}</strong>. Unsaved edits are
-            not included.
+            Reflects the saved recipe <strong>{saved.name}</strong>. Unsaved
+            edits are not included.
           </span>
           <span className="mono">Registry: {preview.registry}</span>
           <span className="mono">Recipe SHA-256: {preview.sha256}</span>
@@ -391,8 +390,8 @@ export function Library({
       {mode === "archive" && review && (
         <div className="stack">
           <p>
-            Archive {saved.name}.toml for both testing and production. Retained
-            runs and datasets stay available.
+            Archive {saved.name}.toml everywhere. Retained runs and datasets
+            stay available.
           </p>
           {review.references?.length > 0 && (
             <p>Referenced by {review.references.join(", ")}</p>
