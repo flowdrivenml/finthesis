@@ -98,7 +98,9 @@ test(
       assert.match(page.url(), /sort=newest/);
       await page.getByLabel("Sort").selectOption("oldest");
       await shows([queue, working, spread]);
-      await page.getByLabel("Source").selectOption("repec");
+      await page
+        .getByRole("combobox", { name: "Source", exact: true })
+        .selectOption("repec");
       await shows([working]);
       // Downloaded text is shown as text, and a missing abstract is said.
       await list.getByRole("button", { name: /without abstract/ }).click();
@@ -108,7 +110,9 @@ test(
       await page.reload();
       await shows([working]);
       await reader.getByText("No abstract from this source").waitFor();
-      await page.getByLabel("Source").selectOption("");
+      await page
+        .getByRole("combobox", { name: "Source", exact: true })
+        .selectOption("");
       await page.getByLabel("Sort").selectOption("best");
       await page
         .getByRole("searchbox", { name: "Search papers" })

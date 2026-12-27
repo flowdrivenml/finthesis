@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   Boxes,
+  Cable,
   ChartCandlestick,
   Compass,
   Database,
@@ -57,6 +58,8 @@ export type Tool = {
   view: string;
   title?: string;
   defaultPinned: boolean;
+  /** Still works; Data sources will take its place. */
+  replaced?: true;
 };
 
 // Tools with their own Studio page are listed above the apps.
@@ -184,14 +187,14 @@ export const tools: Tool[] = [
     defaultPinned: true,
   },
   {
-    id: "add-data",
-    name: "Add data",
-    description: "Bring a file you already have",
-    icon: Upload,
+    id: "data-sources",
+    name: "Data sources",
+    description: "Exchanges and providers to get data from",
+    icon: Cable,
     group: "data",
     kind: "page",
-    path: "/add-data",
-    view: "AddData",
+    path: "/data-sources",
+    view: "DataSources",
     defaultPinned: true,
   },
   {
@@ -205,6 +208,7 @@ export const tools: Tool[] = [
     aliases: ["/schemas"],
     view: "Datasets",
     defaultPinned: true,
+    replaced: true,
   },
   {
     id: "markets",
@@ -217,6 +221,7 @@ export const tools: Tool[] = [
     aliases: ["/catalogue"],
     view: "Inventory",
     defaultPinned: true,
+    replaced: true,
   },
   {
     id: "workflows",
@@ -228,6 +233,19 @@ export const tools: Tool[] = [
     path: "/workflows",
     view: "Operations",
     defaultPinned: true,
+    replaced: true,
+  },
+  {
+    id: "add-data",
+    name: "Add data",
+    description: "Bring a file you already have",
+    icon: Upload,
+    group: "data",
+    kind: "page",
+    path: "/add-data",
+    view: "AddData",
+    defaultPinned: true,
+    replaced: true,
   },
   {
     id: "mlflow",

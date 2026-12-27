@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   CircleHelp,
   GripVertical,
@@ -15,6 +15,7 @@ import { tool, type Tool } from "./tools";
 import type { useLayout } from "./useLayout";
 import type { Project } from "./api";
 import PinnedNav from "./PinnedNav";
+import DataSourcesMenu from "./DataSourcesMenu";
 import Flyout from "./discover/Flyout";
 import SidebarExtras from "./SidebarExtras";
 import "./Sidebar.css";
@@ -82,18 +83,28 @@ export default function Sidebar(props: Props) {
         !layout.loading &&
         sections.map((section) => {
           const items = known(section.tools);
+          const old = items.find((item) => item.replaced);
           return items.length ? (
             <section key={section.id}>
               <div className="eyebrow">{section.name}</div>
-              {items.map((item) =>
-                item.id === "discover" ? (
-                  <Flyout key={item.id} scope={props.scope} navigate={navigate}>
-                    {link(item)}
-                  </Flyout>
-                ) : (
-                  link(item)
-                ),
-              )}
+              {items.map((item) => (
+                <Fragment key={item.id}>
+                  {item === old && (
+                    <div className="sb-old">
+                      Current tools <small>Will be replaced</small>
+                    </div>
+                  )}
+                  {item.id === "discover" ? (
+                    <Flyout scope={props.scope} navigate={navigate}>
+                      {link(item)}
+                    </Flyout>
+                  ) : item.id === "data-sources" ? (
+                    <DataSourcesMenu item={item} navigate={navigate} />
+                  ) : (
+                    link(item)
+                  )}
+                </Fragment>
+              ))}
             </section>
           ) : null;
         })}

@@ -8,6 +8,7 @@ import {
   Plus,
   SquareTerminal,
   Workflow,
+  Cable,
 } from "lucide-react";
 import { CommandDialog, CommandGroup, CommandItem } from "./ui/command";
 import type { Project } from "./api";
@@ -15,6 +16,7 @@ import { notebookTitle, projectTitle } from "./names";
 import { notebookList } from "./notebooks";
 import { pinPath, recent } from "./pins";
 import { groups, tools, type Group } from "./tools";
+import { sources } from "./sources";
 import { useLayout } from "./useLayout";
 import { useApps } from "./apps";
 import { specializationPath } from "./discover/model";
@@ -103,6 +105,17 @@ export default function Palette({
               ))}
           </CommandGroup>
         ))}
+      <CommandGroup heading="Data sources">
+        {[...sources, { id: "openbb", name: "OpenBB" }].map((source) => (
+          <CommandItem
+            key={source.id}
+            value={"data source " + source.name}
+            onSelect={() => navigate("/data-sources/" + source.id)}
+          >
+            <Cable /> {source.name}
+          </CommandItem>
+        ))}
+      </CommandGroup>
       <CommandGroup heading="Apps">
         {tools
           .filter((item) => item.group === "apps")

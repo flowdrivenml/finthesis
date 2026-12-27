@@ -1,5 +1,7 @@
 # Historical normalization
 
+> Still used. It will be replaced by Data sources: do not build new features on it.
+
 Forge prepares production schema-v4 JSON from completed managed raw copies,
 executes submitted JSON through the managed Rust binary, and registers verified
 committed output in the SQLite registry. Preparation,

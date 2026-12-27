@@ -120,3 +120,69 @@ nav .sb-action:hover {
 .compact .sb-gone {
   padding: 5px;
 }
+nav .sb-sources {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  gap: 11px;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 12px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+.sb-sources span {
+  flex: 1;
+}
+.sb-list {
+  display: flex;
+  flex-direction: column;
+  margin-left: 14px;
+  padding-left: 4px;
+  border-left: 1px solid var(--line);
+}
+nav .sb-list a {
+  justify-content: space-between;
+  min-height: 32px;
+  padding-inline: 8px;
+}
+.sb-list small {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.sb-list hr {
+  margin: 6px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.sb-old {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 12px 12px 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.sb-old small {
+  padding: 0 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.compact .sb-list,
+.compact .sb-old,
+.compact .sb-chevron {
+  display: none;
+}
+@media (max-width: 1150px) and (min-width: 841px) {
+  .shell:not(.editing) .sb-list,
+  .shell:not(.editing) .sb-old,
+  .shell:not(.editing) .sb-chevron {
+    display: none;
+  }
+}

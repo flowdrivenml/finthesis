@@ -4,6 +4,7 @@ This is display information. A missing or broken file means the default sidebar,
 and nothing here creates, deletes or opens research.
 """
 
+import json
 import os
 import stat
 import threading
@@ -19,6 +20,10 @@ from forge.startup.context import ApplicationContext
 from forge.studio.session import shared_directory
 
 _FILE = "layout.json"
+# Apart from the sidebar, so an older Studio still reads the sidebar itself.
+_OFFERED = "layout-offered.json"
+# Default tools that a sidebar saved before they existed is given once.
+_NEW = ("data-sources",)
 _LIMIT = 256 * 1024
 _PINS = 100
 _writing = threading.Lock()
@@ -87,6 +92,40 @@ def load(context: ApplicationContext) -> Layout:
         return Layout()
 
 
+def _seen(context: ApplicationContext) -> set[str]:
+    try:
+        saved = json.loads((shared_directory(context) / _OFFERED).read_bytes())
+        return {str(item) for item in saved}
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def _remember(context: ApplicationContext) -> None:
+    try:
+        path = shared_directory(context) / _OFFERED
+        path.write_text(json.dumps(sorted(_NEW)), encoding="utf-8")
+        path.chmod(0o600)
+    except OSError:
+        raise FinThesisError("Cannot save the sidebar.") from None
+
+
+def offer(value: Layout, seen: set[str]) -> Layout:
+    """A copy of a saved sidebar with new tools first in Data. The file is not touched."""
+    if value.sections is None:
+        return value
+    pinned = {tool for section in value.sections for tool in section.tools}
+    missing = [tool for tool in _NEW if tool not in seen and tool not in pinned]
+    if not missing:
+        return value
+    sections = [section.model_copy(deep=True) for section in value.sections]
+    data = next((section for section in sections if section.id == "data"), None)
+    if data:
+        data.tools[:0] = missing
+    elif len(sections) < 12:
+        sections.append(SidebarSection(id="data", name="Data", tools=missing))
+    return value.model_copy(update={"sections": sections})
+
+
 def _save(context: ApplicationContext, value: Layout) -> None:
     try:
         folder = shared_directory(context)
@@ -123,7 +162,7 @@ def router(context: ApplicationContext, registry: str | None) -> APIRouter:
 
     def visible(value: Layout) -> Layout:
         value.pins = [p for p in value.pins if p.registry in ("", scope)]
-        return value
+        return offer(value, _seen(context))
 
     @routes.get("")
     def read() -> Layout:
@@ -138,6 +177,9 @@ def router(context: ApplicationContext, registry: str | None) -> APIRouter:
             value.sections = body.sections
             value.revision += 1
             _save(context, value)
+            # The reader has now arranged a sidebar that showed them, so removal stays.
+            if body.sections is not None:
+                _remember(context)
         return visible(value)
 
     @routes.post("/pins")

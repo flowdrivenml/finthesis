@@ -49,7 +49,8 @@ const links = async (page: Page, section: string) =>
   page
     .locator('nav[aria-label="Workspace"] section')
     .filter({ has: page.getByText(section, { exact: true }) })
-    .getByRole("link")
+    // The list of sources under Data sources has its own test.
+    .locator("a:not(.sb-list a)")
     .allTextContents();
 
 try {
@@ -128,10 +129,10 @@ try {
     await page.goto(address);
     await link("Notebooks").waitFor();
     assert.deepEqual(await links(page, "Data"), [
-      "Add data",
       "Datasets",
       "Markets",
       "Workflows",
+      "Add data",
     ]);
     assert.equal(await link("MLflow").count(), 0);
     await nav.getByRole("note").waitFor();

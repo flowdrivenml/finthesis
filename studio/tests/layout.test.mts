@@ -35,7 +35,10 @@ test("the default sidebar matches the agreed tools", () => {
           "news",
         ],
       ],
-      ["Data", ["add-data", "datasets", "markets", "workflows"]],
+      [
+        "Data",
+        ["data-sources", "datasets", "markets", "workflows", "add-data"],
+      ],
       ["System", ["configuration"]],
     ],
   );

@@ -1,0 +1,40 @@
+/** Data sources, from the one list in `forge/studio/data_sources.json`. */
+import list from "../../forge/studio/data_sources.json" with { type: "json" };
+
+export type DataType = keyof typeof list.types;
+export type Source = {
+  id: string;
+  name: string;
+  about: string;
+  website: string;
+  terms: string;
+  access: "free" | "key" | "paid";
+  tag: "" | "Later" | "Paid";
+  data: { type: DataType; status: "works" | "later" }[];
+};
+
+export const types: Record<DataType, { name: string; about: string }> =
+  list.types;
+export const sources = list.sources as Source[];
+export const openbb = list.openbb;
+export const openbbCount = openbb.reduce((n, g) => n + g.sources.length, 0);
+
+/** How each working type is chosen in the existing acquisition flow. */
+export const acquire: Partial<Record<DataType, string>> = {
+  trades: "data=trades",
+  order_book: "data=order_book_l2",
+  option_trades: "data=trades&category=option",
+};
+
+/** The data types a registry row holds. */
+export function held(row: {
+  data_type?: string | null;
+  instrument_type?: string | null;
+}): DataType[] {
+  const kind = row.data_type?.toLowerCase() ?? "";
+  const option = row.instrument_type?.toLowerCase() === "option";
+  const found: DataType[] = [];
+  if (kind.includes("trade")) found.push(option ? "option_trades" : "trades");
+  if (kind.includes("depth") || kind.includes("book")) found.push("order_book");
+  return found;
+}

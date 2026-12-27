@@ -27,7 +27,8 @@ import logoDark from "../../docs/content/assets/branding/finthesis-on-dark.svg";
 import logoLight from "../../docs/content/assets/branding/finthesis-on-light.svg";
 import { api, type Context, type Project, type Workspace } from "./api";
 import Sidebar from "./Sidebar";
-import { resolvePage } from "./tools";
+import { resolvePage, tool } from "./tools";
+import ReplacedNote from "./ReplacedNote";
 import { useLayout } from "./useLayout";
 import "./theme.css";
 import Overview from "./Overview";
@@ -35,7 +36,7 @@ import ActivityPanel from "./ActivityPanel";
 import "./Research.css";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News}.tsx",
+  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
@@ -278,6 +279,7 @@ function Studio({ context }: { context: Context }) {
       />
       <main>
         {projects.error && <p role="alert">{projects.error.message}</p>}
+        {tool(resolved?.page ?? "")?.replaced && <ReplacedNote />}
         <Suspense fallback={<p role="status">Opening workspace…</p>}>
           {View ? (
             <View
