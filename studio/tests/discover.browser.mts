@@ -331,6 +331,34 @@ test("Discover works end to end against a fake GitHub", async () => {
     await expect(["framer"]);
     await fits();
 
+    // Optional sign-in: a code to enter on github.com, then the account.
+    const shot = async (name: string) => {
+      if (process.env.CAPTURE_DIR)
+        await page.screenshot({
+          path: join(process.env.CAPTURE_DIR, name + ".png"),
+        });
+    };
+    await page.getByRole("link", { name: "GitHub", exact: true }).click();
+    const panel = page.getByRole("region", { name: "GitHub login" });
+    await panel.getByText("Reads public data only.").waitFor();
+    await fits();
+    await shot("login-out-390");
+    await panel.getByRole("button", { name: "Connect GitHub" }).focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Connect GitHub" });
+    await dialog.getByText("WDJB-MJHT").waitFor();
+    await dialog.getByRole("button", { name: "Copy" }).waitFor();
+    await fits();
+    await shot("login-code-390");
+    await panel.getByText("test-reader").waitFor();
+    await dialog.waitFor({ state: "hidden" });
+    await panel.getByText("until Studio closes").waitFor();
+    await shot("login-in-390");
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await shot("login-in-1366");
+    await panel.getByRole("button", { name: "Disconnect" }).click();
+    await panel.getByRole("button", { name: "Connect GitHub" }).waitFor();
+
     assert.deepEqual(failures, []);
     assert.deepEqual(external, []);
   } finally {

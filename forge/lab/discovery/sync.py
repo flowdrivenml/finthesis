@@ -33,6 +33,7 @@ FRESH_SECONDS = 24 * 3600
 FORCED_SECONDS = 10 * 60
 METADATA_SECONDS = 3 * 24 * 3600
 REQUEST_BUDGET = 220
+SIGNED_IN_BUDGET = 450
 METADATA_BUDGET = 30
 RELEASE_BUDGET = 8
 AVATAR_BUDGET = 300
@@ -280,7 +281,9 @@ class Synchronizer:
                 current: tuple[Mode, set[str], bool] | None = (mode, set(selected), tools)
                 while current:
                     try:
-                        self._run(*current)
+                        # One refresh keeps the login it started with.
+                        with self.github.pinned():
+                            self._run(*current)
                     except BaseException:
                         self._next(lock, failed=True)
                         raise
@@ -435,7 +438,8 @@ class Synchronizer:
         self._forget_past()
         remaining = len(pending)
         spent = list(accumulate(q.pages for q in pending))
-        pending = pending[: bisect_right(spent, REQUEST_BUDGET)]
+        budget = SIGNED_IN_BUDGET if self.github.authenticated() else REQUEST_BUDGET
+        pending = pending[: bisect_right(spent, budget)]
         status.total = len(pending)
         status.stage = "Searching GitHub"
         self._save()

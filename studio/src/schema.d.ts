@@ -1652,6 +1652,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Login Status */
+        get: operations["login_status_api_v1_discover_login_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/login/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login Start */
+        post: operations["login_start_api_v1_discover_login_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/login/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login Cancel */
+        post: operations["login_cancel_api_v1_discover_login_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/login/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login Disconnect */
+        post: operations["login_disconnect_api_v1_discover_login_disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover/stars": {
         parameters: {
             query?: never;
@@ -6233,6 +6301,53 @@ export interface components {
         Log: {
             /** Lines */
             lines: string[];
+        };
+        /** LoginStatus */
+        LoginStatus: {
+            /** Available */
+            available: boolean;
+            /**
+             * State
+             * @default signed_out
+             * @enum {string}
+             */
+            state: "signed_out" | "waiting" | "connected";
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Username
+             * @default
+             */
+            username: string;
+            /**
+             * User Code
+             * @default
+             */
+            user_code: string;
+            /**
+             * Verification Uri
+             * @default
+             */
+            verification_uri: string;
+            /** Expires At */
+            expires_at?: number | null;
+            /**
+             * Persistent
+             * @default true
+             */
+            persistent: boolean;
+            /** Search Remaining */
+            search_remaining?: number | null;
+            /** Core Remaining */
+            core_remaining?: number | null;
+            /**
+             * Revoke Url
+             * @default
+             */
+            revoke_url: string;
         };
         /** Lookup */
         Lookup: {
@@ -12285,6 +12400,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_status_api_v1_discover_login_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStatus"];
+                };
+            };
+        };
+    };
+    login_start_api_v1_discover_login_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStatus"];
+                };
+            };
+        };
+    };
+    login_cancel_api_v1_discover_login_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStatus"];
+                };
+            };
+        };
+    };
+    login_disconnect_api_v1_discover_login_disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginStatus"];
                 };
             };
         };

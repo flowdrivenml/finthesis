@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.lab.discovery import definitions, osv, service
 from forge.lab.discovery.definitions import Category
+from forge.lab.discovery.login import LoginStatus
 from forge.lab.discovery.models import Decision, Filters, Reason
 from forge.lab.discovery.sync import Mode, SyncStatus
 
@@ -162,6 +163,32 @@ def router(discovery: service.Discovery) -> APIRouter:
     @api.post("/github/repository")
     def github_repository(body: Lookup) -> Added:
         return Added(id=discovery.add_repository(body.full_name))
+
+    @api.get("/login")
+    def login_status() -> LoginStatus:
+        return discovery.login_status()
+
+    @api.post("/login/start")
+    def login_start() -> LoginStatus:
+        discovery.login.start()
+        return discovery.login_status()
+
+    @api.post("/login/cancel")
+    def login_cancel() -> LoginStatus:
+        discovery.login.cancel()
+        return discovery.login_status()
+
+    @api.post("/login/disconnect")
+    def login_disconnect() -> LoginStatus:
+        discovery.login.disconnect()
+        return discovery.login_status()
+
+    @api.get("/login/avatar", include_in_schema=False)
+    def login_avatar() -> Response:
+        image = discovery.login_avatar()
+        if not image:
+            raise HTTPException(404, "No picture.")
+        return Response(image[1], media_type=image[0])
 
     @api.post("/stars")
     def import_stars(body: Stars) -> service.StarAccount:

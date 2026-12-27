@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GitHubLogin } from "./GitHubLogin";
 import { useMutation } from "@tanstack/react-query";
 import { Search, Star, X } from "lucide-react";
 import { post } from "../api";
@@ -82,6 +83,7 @@ export function GitHubView() {
   const error = search.error ?? lookup.error ?? stargazer.error ?? forget.error;
   return (
     <div className="stack">
+      <GitHubLogin onStars={(user) => stargazer.mutate(user)} />
       <div className="dc-github">
         <section className="panel pad stack">
           <h2>Search GitHub directly</h2>

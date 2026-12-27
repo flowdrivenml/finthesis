@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -152,10 +154,13 @@ class GitHub:
         *,
         clock: Callable[[], float] = time.time,
         token: Callable[[], str | None] = lambda: None,
+        expired: Callable[[str], None] = lambda _: None,
     ) -> None:
         self._factory = client_factory or self._new_client
         self._clock = clock
         self._token = token
+        self._expired = expired
+        self._pinned = threading.local()
         self.limits: dict[str, tuple[int, float]] = {}
 
     @staticmethod
@@ -165,6 +170,34 @@ class GitHub:
             follow_redirects=False,
             headers={"User-Agent": "FinThesis-Studio-Discover"},
         )
+
+    def _current(self) -> str | None:
+        held: list[str | None] | None = getattr(self._pinned, "token", None)
+        return held[0] if held else self._token()
+
+    @contextmanager
+    def using(self, token: str | None) -> Generator[None]:
+        """Keep one login, or none, for everything this thread asks meanwhile."""
+        before = getattr(self._pinned, "token", None)
+        self._pinned.token = [token]
+        try:
+            yield
+        finally:
+            self._pinned.token = before
+
+    def pinned(self) -> AbstractContextManager[None]:
+        return self.using(self._token())
+
+    def authenticated(self) -> bool:
+        return bool(self._current())
+
+    def user(self, token: str) -> tuple[str, int]:
+        with self.using(token):
+            data = mapping(self._json("/user").data)
+        login = data.get("login")
+        if not isinstance(login, str) or not USERNAME.fullmatch(login):
+            raise GitHubError("GitHub returned an unreadable account.")
+        return login, _count(data.get("id"))
 
     def wait_seconds(self, resource: str) -> float:
         remaining, reset = self.limits.get(resource, (1, 0.0))
@@ -204,7 +237,7 @@ class GitHub:
         headers = {"Accept": accept, "X-GitHub-Api-Version": "2022-11-28"}
         if etag:
             headers["If-None-Match"] = etag
-        token = self._token()
+        token = self._current()
         if token and url.startswith(API + "/"):
             headers["Authorization"] = "Bearer " + token
         try:
@@ -228,6 +261,14 @@ class GitHub:
         except httpx.HTTPError as exc:
             raise Offline("GitHub cannot be reached. Showing the local catalogue.") from exc
         content = bytes(body)
+        if response.status_code == 401 and "Authorization" in headers:
+            assert token
+            self._expired(token)
+            self.limits.clear()
+            with self.using(None):
+                return self._get(
+                    url, resource=resource, params=params, accept=accept, etag=etag, limit=limit
+                )
         self._record(response, resource)
         retry_at = self._limited(response, content, resource)
         if retry_at is not None:

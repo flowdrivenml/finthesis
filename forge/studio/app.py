@@ -114,6 +114,7 @@ def create_app(
             yield
         finally:
             catalogue.synchronizer.stop()
+            await asyncio.to_thread(catalogue.login.close)
             await asyncio.to_thread(news.shutdown)
             await asyncio.to_thread(papers.shutdown)
             await asyncio.to_thread(apps.shutdown)

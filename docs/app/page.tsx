@@ -29,6 +29,7 @@ const sections: [string, string, [string, string][]][] = [
       ["Track a study", "research/studies"],
       ["Start from a paper", "research/papers"],
       ["Follow market news", "workflows/news"],
+      ["Connect GitHub", "workflows/github-login"],
     ],
   ],
   [

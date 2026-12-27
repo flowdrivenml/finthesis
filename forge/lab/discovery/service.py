@@ -27,6 +27,7 @@ from forge.shared.paths import ProjectPaths
 from . import associations, classify, osv, query, relevance, reported, safety, specializations
 from .definitions import Category, CategoryView, Definitions, Rule, Subject, builtin
 from .github import GitHub, NotFound
+from .login import Login, LoginStatus
 from .models import Decision, Filters, PackageState, Reason, Repository, Sort
 from .relevance import Label
 from .specializations import Fit, Specialization
@@ -308,11 +309,15 @@ class Discovery:
         github: GitHub | None = None,
         packages: package_index.PackageCatalog | None = None,
         osv_client: Callable[[], httpx.Client] = osv.client,
+        login: Login | None = None,
     ) -> None:
         self.paths = paths
         self.store = Store(data or data_folder(), cache or cache_folder())
         self.definitions = Definitions(self.store.data)
-        self.github = github or GitHub()
+        self.login = login or Login()
+        self.github = github or GitHub(token=self.login.token, expired=self.login.expired)
+        self.login.identify = self.github.user
+        self.login.changed = self.github.limits.clear
         self.packages = packages or package_index.catalog
         self.osv_client = osv_client
         self.synchronizer = Synchronizer(
@@ -1140,6 +1145,19 @@ class Discovery:
             self.store.prune(db)
         self.classify(repositories)
         self.store.record_history(repositories)
+
+    def login_status(self) -> LoginStatus:
+        status = self.login.status()
+        if status.state == "connected":
+            for resource in ("search", "core"):
+                remaining, reset = self.github.limits.get(resource, (None, 0.0))
+                if reset > time.time():
+                    setattr(status, resource + "_remaining", remaining)
+        return status
+
+    def login_avatar(self) -> tuple[str, bytes] | None:
+        owner = self.login.user_id
+        return self.github.avatar(owner) if owner else None
 
     def import_stars(self, username: str) -> StarAccount:
         collected: list[Repository] = []

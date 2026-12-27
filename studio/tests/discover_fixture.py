@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 
 from forge.lab.discovery.github import GitHub
+from forge.lab.discovery.login import Login
 from forge.lab.environments import package_index
 from studio.tests import fixture
 
@@ -48,10 +49,37 @@ README = (
 )
 
 
+POLLS = [0]
+
+
+def sign_in(path: str) -> httpx.Response:
+    """The device flow: a code, a few waits, then approval."""
+    if path == "/login/device/code":
+        POLLS[0] = 0
+        return httpx.Response(
+            200,
+            json={
+                "device_code": "test-device-code",
+                "user_code": "WDJB-MJHT",
+                "verification_uri": "https://github.com/login/device",
+                "expires_in": 900,
+                "interval": 1,
+            },
+        )
+    POLLS[0] += 1
+    if POLLS[0] < 4:
+        return httpx.Response(200, json={"error": "authorization_pending"})
+    return httpx.Response(200, json={"access_token": "test-token"})
+
+
 def github(request: httpx.Request) -> httpx.Response:
     if OFFLINE.exists():
         raise httpx.ConnectError("offline")
     path = request.url.path
+    if request.url.host == "github.com":
+        return sign_in(path)
+    if path == "/user":
+        return httpx.Response(200, json={"login": "test-reader", "id": 77})
     if request.url.host == "avatars.githubusercontent.com":
         return httpx.Response(404)
     if path == "/search/repositories":
@@ -87,6 +115,12 @@ def pypi(request: httpx.Request) -> httpx.Response:
 GitHub._new_client = staticmethod(  # type: ignore[method-assign]
     lambda: httpx.Client(transport=httpx.MockTransport(github))
 )
+Login._new_client = staticmethod(  # type: ignore[method-assign]
+    lambda: httpx.Client(transport=httpx.MockTransport(github))
+)
+# The real password store is never touched.
+Login.__init__.__kwdefaults__["vault"] = lambda: None
+os.environ["FINTHESIS_GITHUB_CLIENT_ID"] = "Iv1.test"
 package_index.catalog._client_factory = lambda: httpx.Client(  # pyright: ignore[reportPrivateUsage]
     transport=httpx.MockTransport(pypi)
 )
