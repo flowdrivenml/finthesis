@@ -1,0 +1,45 @@
+# Where papers come from. Official APIs and feeds only; see the notes for terms.
+schema_version = 1
+
+[arxiv]
+name = "arXiv"
+endpoint = "https://export.arxiv.org/api/query"
+# Terms: at most one request every three seconds and one connection, for all
+# processes on this computer. Metadata is CC0.
+interval_seconds = 3.0
+# Required wording from arXiv's API pages.
+notice = "Thank you to arXiv for use of its open access interoperability."
+
+[[arxiv.queries]]
+search = "cat:q-fin.*"
+max_results = 300
+
+[[arxiv.queries]]
+# Machine learning only where the text already points at markets; the topic
+# rules then decide.
+search = '(cat:cs.LG OR cat:stat.ML) AND (abs:"stock market" OR abs:"financial market" OR abs:"limit order book" OR abs:"portfolio optimization" OR abs:"asset pricing" OR abs:"trading strategy" OR abs:"volatility forecasting" OR abs:"option pricing" OR abs:"stock price" OR abs:"quantitative trading" OR abs:"financial time series")'
+max_results = 200
+
+[nep]
+name = "RePEc lists"
+feed = "https://nep.repec.org/rss/{list}.rss.xml"
+hosts = ["nep.repec.org"]
+# Printed on every NEP issue.
+notice = "NEP is provided as is, without any express or implied warranty. It may be freely redistributed in whole or in part for any purpose."
+
+[nep.lists]
+nep-mst = "Market Microstructure"
+nep-fmk = "Financial Markets"
+nep-rmg = "Risk Management"
+nep-for = "Forecasting"
+nep-ets = "Econometric Time Series"
+nep-ecm = "Econometrics"
+nep-pay = "Payment Systems and Financial Technology"
+
+[nber]
+name = "NBER"
+feed = "https://back.nber.org/rss/new.xml"
+hosts = ["back.nber.org"]
+# NBER's terms page could not be read, so abstracts are used for matching only
+# and never stored or shown.
+store_abstracts = false
