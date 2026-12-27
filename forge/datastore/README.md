@@ -31,3 +31,7 @@ cargo build --release --manifest-path ../finthesis-adapters/Cargo.toml
 Studio reviews the size and dates first, downloads into `data/adapters`, checks
 the result and adds both the raw and canonical datasets, which point at those
 files. Trades still use the historical downloader.
+
+Bybit's bars, mark and index prices, funding, open interest, long/short ratio
+and option volatility come the same way, from its public API. Its bars open at
+the previous close, so they are not the same as bars made from trades.
