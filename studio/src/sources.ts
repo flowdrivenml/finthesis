@@ -46,6 +46,10 @@ export function held(row: {
   const kind = row.data_type?.toLowerCase() ?? "";
   const option = row.instrument_type?.toLowerCase() === "option";
   const found: DataType[] = [];
+  // A source's own names, such as bybit.mark_price_bars.
+  if (/^bybit\.(mark|index)_price_bars$/.test(kind)) found.push("mark_index");
+  if (kind === "bybit.long_short_ratio") found.push("long_short_ratio");
+  if (kind === "bybit.option_volatility") found.push("option_volatility");
   if (kind.includes("trade")) found.push(option ? "option_trades" : "trades");
   for (const type of Object.keys(types) as DataType[])
     if (

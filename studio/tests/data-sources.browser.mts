@@ -103,6 +103,8 @@ test(
               name: "binance/btcusdt-spot/bars-1m",
               files: 29,
               bytes: 2_097_152,
+              requests: 58,
+              seconds: 24,
               first: "2026-11-01",
               last: "2026-11-29",
               missing: ["2026-11-30"],
@@ -137,7 +139,7 @@ test(
       await review.getByRole("heading", { name: "Review" }).waitFor();
       await shot("bars-review");
       await review.getByRole("button", { name: "Download 2.0 MiB" }).click();
-      await page.getByText("Done. The bars are in My data.").waitFor();
+      await page.getByText("Done. It is in My data.").waitFor();
       assert.deepEqual(asked, ["plan", "plan", "download"]);
       await fits();
       await page.unroute("**/api/v1/adapters/**");
@@ -160,6 +162,35 @@ test(
         .getByText("Reading your datasets")
         .waitFor({ state: "detached" });
       await shot("bybit-1440");
+      // Each Bybit type from its API has its own choices.
+      await page
+        .getByRole("button", { name: "Get data: Mark and index prices" })
+        .click();
+      await page
+        .getByRole("heading", { name: "Bybit mark and index prices" })
+        .waitFor();
+      assert.equal(
+        await page.getByRole("combobox", { name: /^Price/ }).inputValue(),
+        "mark-price-bars",
+      );
+      assert.equal(
+        await page.getByRole("combobox", { name: /^Market/ }).inputValue(),
+        "linear",
+      );
+      await page.goBack();
+      await page
+        .getByRole("button", { name: "Get data: Option volatility" })
+        .click();
+      assert.equal(
+        await page.getByRole("textbox", { name: /^Coin/ }).inputValue(),
+        "BTC",
+      );
+      assert.equal(
+        await page.getByRole("combobox", { name: /^Period/ }).inputValue(),
+        "7d",
+      );
+      await page.goBack();
+      await page.getByRole("heading", { name: "Bybit", level: 1 }).waitFor();
 
       // One stand-in market: this workspace has not synced any.
       await page.route("**/api/v1/inventory/markets?*", (route) =>

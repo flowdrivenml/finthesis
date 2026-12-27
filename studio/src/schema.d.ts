@@ -1426,7 +1426,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/adapters/bars/plan": {
+    "/api/v1/adapters/plan": {
         parameters: {
             query?: never;
             header?: never;
@@ -1436,14 +1436,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Plan */
-        post: operations["plan_api_v1_adapters_bars_plan_post"];
+        post: operations["plan_api_v1_adapters_plan_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/adapters/bars/download": {
+    "/api/v1/adapters/download": {
         parameters: {
             query?: never;
             header?: never;
@@ -1453,7 +1453,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Download */
-        post: operations["download_api_v1_adapters_bars_download_post"];
+        post: operations["download_api_v1_adapters_download_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4548,6 +4548,10 @@ export interface components {
             files: number;
             /** Bytes */
             bytes: number;
+            /** Requests */
+            requests: number;
+            /** Seconds */
+            seconds: number;
             /** First */
             first: string | null;
             /** Last */
@@ -4866,24 +4870,6 @@ export interface components {
             environment: string;
             /** Notebook */
             notebook?: string | null;
-        };
-        /** Bars */
-        Bars: {
-            market: components["schemas"]["Market"];
-            /** Symbol */
-            symbol: string;
-            /** @default 1m */
-            interval: components["schemas"]["Interval"];
-            /**
-             * Start
-             * Format: date
-             */
-            start: string;
-            /**
-             * End
-             * Format: date
-             */
-            end: string;
         };
         /** Bookmark */
         Bookmark: {
@@ -5599,11 +5585,14 @@ export interface components {
         Digest: string;
         /** Download */
         Download: {
+            source: components["schemas"]["Source"];
             market: components["schemas"]["Market"];
             /** Symbol */
             symbol: string;
-            /** @default 1m */
-            interval: components["schemas"]["Interval"];
+            /** Data */
+            data: string;
+            /** Interval */
+            interval?: string | null;
             /**
              * Start
              * Format: date
@@ -6432,8 +6421,6 @@ export interface components {
             /** Data Types */
             data_types?: string[];
         };
-        /** @enum {string} */
-        Interval: "1s" | "1m" | "3m" | "5m" | "15m" | "30m" | "1h" | "2h" | "4h" | "6h" | "8h" | "12h" | "1d";
         /** InventoryConfirmation */
         InventoryConfirmation: {
             /** Token */
@@ -6703,7 +6690,7 @@ export interface components {
             has_storage: boolean;
         };
         /** @enum {string} */
-        Market: "spot" | "um";
+        Market: "spot" | "um" | "linear" | "inverse" | "option";
         /** MarketFollow */
         MarketFollow: {
             /**
@@ -8573,7 +8560,7 @@ export interface components {
         /** Safety */
         Safety: {
             /** Packages */
-            packages: components["schemas"]["Wanted"][];
+            packages: components["schemas"]["forge__lab__discovery__osv__Wanted"][];
         };
         /** Sample */
         Sample: {
@@ -8900,6 +8887,8 @@ export interface components {
             /** Evidence */
             evidence: string;
         };
+        /** @enum {string} */
+        Source: "binance" | "bybit";
         /** SourceStatus */
         SourceStatus: {
             /** Id */
@@ -9311,13 +9300,6 @@ export interface components {
             /** Version */
             version: string;
         };
-        /** Wanted */
-        Wanted: {
-            /** Distribution */
-            distribution: string;
-            /** Version */
-            version?: string | null;
-        };
         /** WorkflowNotebook */
         WorkflowNotebook: {
             family: components["schemas"]["Family"];
@@ -9337,6 +9319,34 @@ export interface components {
             notebook: components["schemas"]["forge__studio__workflow_library__Name"];
             /** Registry */
             registry: string;
+        };
+        /** Wanted */
+        forge__lab__discovery__osv__Wanted: {
+            /** Distribution */
+            distribution: string;
+            /** Version */
+            version?: string | null;
+        };
+        /** Wanted */
+        forge__studio__adapters__Wanted: {
+            source: components["schemas"]["Source"];
+            market: components["schemas"]["Market"];
+            /** Symbol */
+            symbol: string;
+            /** Data */
+            data: string;
+            /** Interval */
+            interval?: string | null;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
         };
         /** Restore */
         forge__studio__administration__Restore: {
@@ -12318,7 +12328,7 @@ export interface operations {
             };
         };
     };
-    plan_api_v1_adapters_bars_plan_post: {
+    plan_api_v1_adapters_plan_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -12327,7 +12337,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Bars"];
+                "application/json": components["schemas"]["forge__studio__adapters__Wanted"];
             };
         };
         responses: {
@@ -12351,7 +12361,7 @@ export interface operations {
             };
         };
     };
-    download_api_v1_adapters_bars_download_post: {
+    download_api_v1_adapters_download_post: {
         parameters: {
             query?: never;
             header?: never;

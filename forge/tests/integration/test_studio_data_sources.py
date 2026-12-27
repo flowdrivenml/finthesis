@@ -36,12 +36,21 @@ def test_works_means_the_downloader_accepts_it() -> None:
         for source in catalogue.sources
     }
     # What finthesis-adapters downloads, not the historical downloader.
-    assert [
+    adapted = [
         (source.id, item.type, item.status)
         for source in catalogue.sources
         for item in source.data
         if item.via
-    ] == [("binance", "bars", "works")]
+    ]
+    assert [(source, data) for source, data, status in adapted if status == "works"] == [
+        ("binance", "bars"),
+        ("bybit", "bars"),
+        ("bybit", "mark_index"),
+        ("bybit", "funding"),
+        ("bybit", "open_interest"),
+        ("bybit", "long_short_ratio"),
+        ("bybit", "option_volatility"),
+    ]
     assert {key: value for key, value in listed.items() if value} == supported
     assert set(supported) == set(HISTORICAL_EXCHANGES)
     for source in catalogue.sources:

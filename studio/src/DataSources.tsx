@@ -1,5 +1,5 @@
 /** One page per source: what it offers and what is already on this computer. */
-import AdapterBars from "./AdapterBars";
+import AdapterDownload from "./AdapterDownload";
 import type { Workspace } from "./api";
 import Library from "./Library";
 import MyData, { DatasetCard, useMyData } from "./MyData";
@@ -149,8 +149,17 @@ export default function DataSources(workspace: Workspace) {
   const library = libraries.find((l) => l.id === id);
   if (library) return <Library {...workspace} library={library.id} />;
   if (id === "mine") return <MyData {...workspace} />;
-  if (id === "binance" && location.pathname.split("/")[3] === "bars")
-    return <AdapterBars {...workspace} />;
+  const type = location.pathname.split("/")[3];
+  if (
+    sources.find((s) => s.id === id)?.data.some((d) => d.type === type && d.via)
+  )
+    return (
+      <AdapterDownload
+        {...workspace}
+        key={location.pathname}
+        choice={`${id}/${type}`}
+      />
+    );
   const source = sources.find((s) => s.id === id);
   if (source) return <SourcePage source={source} workspace={workspace} />;
   return (

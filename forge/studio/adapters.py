@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Literal, cast
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from forge.datastore.store import Store
 from forge.shared.database.connection import database_environment
@@ -24,23 +24,45 @@ from forge.startup.context import ApplicationContext
 PROGRAM = "finthesis-adapters"
 BUILD = "cargo build --release --manifest-path ../finthesis-adapters/Cargo.toml"
 
-type Market = Literal["spot", "um"]
-type Interval = Literal[
-    "1s", "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"
-]
+type Source = Literal["binance", "bybit"]
+type Market = Literal["spot", "um", "linear", "inverse", "option"]
+
+# What Studio may ask. Binance trades stay with the historical downloader.
+OFFERED: dict[str, frozenset[str]] = {
+    "binance": frozenset({"bars"}),
+    "bybit": frozenset(
+        {
+            "bars",
+            "mark-price-bars",
+            "index-price-bars",
+            "funding",
+            "open-interest",
+            "long-short-ratio",
+            "option-volatility",
+        }
+    ),
+}
 
 
-class Bars(BaseModel):
+class Wanted(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    source: Source
     market: Market
-    symbol: str = Field(pattern=r"^[A-Z0-9][A-Z0-9_]{1,29}$")
-    interval: Interval = "1m"
+    symbol: str = Field(pattern=r"^[A-Z0-9][A-Z0-9_-]{1,29}$")
+    data: str = Field(max_length=30)
+    interval: str | None = Field(default=None, pattern=r"^[0-9]{1,3}[smhd]$")
     start: date
     end: date
 
+    @model_validator(mode="after")
+    def offered(self) -> "Wanted":
+        if self.data not in OFFERED[self.source]:
+            raise ValueError("Studio does not offer this data from that source.")
+        return self
 
-class Download(Bars):
+
+class Download(Wanted):
     reviewed_bytes: int = Field(ge=0)
 
 
@@ -53,6 +75,8 @@ class AdapterPlan(BaseModel):
     name: str
     files: int
     bytes: int
+    requests: int
+    seconds: int
     first: str | None
     last: str | None
     missing: list[str]
@@ -77,16 +101,16 @@ def program(context: ApplicationContext) -> Path | None:
     return path if path.is_file() and os.access(path, os.X_OK) else None
 
 
-def _arguments(body: Bars) -> list[str]:
-    return [
-        "--source=binance",
+def _arguments(body: Wanted) -> list[str]:
+    arguments = [
+        f"--source={body.source}",
         f"--market={body.market}",
         f"--symbol={body.symbol}",
-        "--data=bars",
-        f"--interval={body.interval}",
+        f"--data={body.data}",
         f"--start={body.start.isoformat()}",
         f"--end={body.end.isoformat()}",
     ]
+    return arguments + ([f"--interval={body.interval}"] if body.interval else [])
 
 
 def _last_line(text: str) -> str:
@@ -111,7 +135,7 @@ class Downloads:
             raise FinThesisError(f"Build the adapters first: {BUILD}")
         return found
 
-    def plan(self, body: Bars) -> AdapterPlan:
+    def plan(self, body: Wanted) -> AdapterPlan:
         try:
             result = subprocess.run(
                 [self._program(), "find", *_arguments(body)],
@@ -131,6 +155,8 @@ class Downloads:
             name=str(answer["name"]),
             files=len(days),
             bytes=int(found["bytes"]),
+            requests=int(found["requests"]),
+            seconds=int(found["seconds"]),
             first=min(days, default=None),
             last=max(days, default=None),
             missing=cast(list[str], found["missing"]),
@@ -166,16 +192,23 @@ class Downloads:
             )
         assert process.stderr and process.stdout
         errors: list[str] = []
+        warnings: list[str] = []
         for line in process.stderr:
             words = line.split()
             if words[:1] == ["progress"] and len(words) == 3:
                 done, total = words[2].split("/")
                 self.job = self.job.model_copy(update={"done": int(done), "total": int(total)})
+            elif words[:1] == ["warning"]:
+                warnings.append(line.removeprefix("warning ").strip())
             else:
                 errors = [*errors[-20:], line]
         output = process.stdout.read()
         if process.wait():
             raise FinThesisError(_last_line("".join(errors)))
+        if warnings:
+            # Gaps are reported with their dates, the first few in full.
+            more = f" and {len(warnings) - 5} more" if len(warnings) > 5 else ""
+            self.job = self.job.model_copy(update={"message": "; ".join(warnings[:5]) + more})
         return cast(dict[str, object], json.loads(output))
 
     def _run(self, body: Download) -> None:
@@ -224,14 +257,14 @@ def router(downloads: Downloads) -> APIRouter:
     def state() -> AdapterProgram:
         return AdapterProgram(ready=program(downloads.context) is not None, build=BUILD)
 
-    @api.post("/bars/plan")
-    def plan(body: Bars) -> AdapterPlan:
+    @api.post("/plan")
+    def plan(body: Wanted) -> AdapterPlan:
         try:
             return downloads.plan(body)
         except (FinThesisError, OSError, ValueError, KeyError) as error:
             raise HTTPException(409, str(error)) from None
 
-    @api.post("/bars/download")
+    @api.post("/download")
     def download(body: Download) -> AdapterJob:
         try:
             return downloads.start(body)

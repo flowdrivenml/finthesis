@@ -23,12 +23,15 @@ with open(here / "asked", "a") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
 if (here / "slow").exists() and step == "fetch":
     time.sleep(60)
+if (here / "gappy").exists() and step == "convert":
+    print("warning 2026-01-01: 2 rows missing, the first at 03:00", file=sys.stderr)
 if (here / "broken").exists() and step == "convert":
     print("progress convert 1/1", file=sys.stderr)
     sys.exit("Error: unknown columns: a,b")
 if step == "find":
     items = [{{"key": "2026-01-01", "url": "x", "bytes": 100}}]
-    found = {{"items": items, "bytes": 100, "missing": ["2026-01-02"]}}
+    found = {{"items": items, "bytes": 100, "requests": 2, "seconds": 1}}
+    found["missing"] = ["2026-01-02"]
     print(json.dumps({{"name": {name!r}, "found": found}}))
 elif step == "check":
     print(json.dumps({{"files": 1, "rows": 1}}))
@@ -59,6 +62,8 @@ def context(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ApplicationConte
 
 def wanted(**changes: object) -> adapters.Download:
     body = {
+        "source": "binance",
+        "data": "bars",
         "market": "um",
         "symbol": "BTCUSDT",
         "start": date(2026, 1, 1),
@@ -66,6 +71,10 @@ def wanted(**changes: object) -> adapters.Download:
         "reviewed_bytes": 100,
     }
     return adapters.Download.model_validate(body | changes)
+
+
+def review() -> adapters.Wanted:
+    return adapters.Wanted.model_validate(wanted().model_dump(exclude={"reviewed_bytes"}))
 
 
 def finished(downloads: adapters.Downloads) -> adapters.AdapterJob:
@@ -78,9 +87,7 @@ def finished(downloads: adapters.Downloads) -> adapters.AdapterJob:
 
 def test_review_then_download_into_my_data(context: ApplicationContext, tmp_path: Path) -> None:
     downloads = adapters.Downloads(context)
-    plan = downloads.plan(
-        adapters.Bars.model_validate(wanted().model_dump(exclude={"reviewed_bytes"}))
-    )
+    plan = downloads.plan(review())
     assert (plan.files, plan.bytes, plan.missing) == (1, 100, ["2026-01-02"])
     downloads.start(wanted())
     assert finished(downloads).state == "done", downloads.job.message
@@ -123,6 +130,15 @@ def test_a_missing_program_says_how_to_build_it(
 ) -> None:
     monkeypatch.setenv("FINTHESIS_ADAPTERS", str(tmp_path / "nothing"))
     with pytest.raises(FinThesisError, match="cargo build"):
-        adapters.Downloads(context).plan(
-            adapters.Bars.model_validate(wanted().model_dump(exclude={"reviewed_bytes"}))
-        )
+        adapters.Downloads(context).plan(review())
+
+
+def test_gaps_are_reported_and_binance_trades_are_not_offered(
+    context: ApplicationContext, tmp_path: Path
+) -> None:
+    downloads = adapters.Downloads(context)
+    (tmp_path / "gappy").touch()
+    downloads.start(wanted())
+    assert finished(downloads).message == "2026-01-01: 2 rows missing, the first at 03:00"
+    with pytest.raises(ValueError, match="does not offer"):
+        wanted(data="trades")

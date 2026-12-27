@@ -28,6 +28,14 @@
    "name": "Mark and index prices",
    "about": "Reference prices"
   },
+  "long_short_ratio": {
+   "name": "Long/short ratio",
+   "about": "Share of accounts long and short"
+  },
+  "option_volatility": {
+   "name": "Option volatility",
+   "about": "Historical volatility, hourly"
+  },
   "liquidations": {
    "name": "Liquidations",
    "about": "Forced trades"
@@ -114,6 +122,36 @@
     {
      "type": "option_trades",
      "status": "works"
+    },
+    {
+     "type": "bars",
+     "status": "works",
+     "via": "adapter"
+    },
+    {
+     "type": "mark_index",
+     "status": "works",
+     "via": "adapter"
+    },
+    {
+     "type": "funding",
+     "status": "works",
+     "via": "adapter"
+    },
+    {
+     "type": "open_interest",
+     "status": "works",
+     "via": "adapter"
+    },
+    {
+     "type": "long_short_ratio",
+     "status": "works",
+     "via": "adapter"
+    },
+    {
+     "type": "option_volatility",
+     "status": "works",
+     "via": "adapter"
     }
    ],
    "ccxt": {
