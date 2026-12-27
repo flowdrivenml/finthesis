@@ -1205,7 +1205,7 @@ description = "Strategies that trade on news and scheduled events."
 icon = "zap"
 color = "coral"
 topics_any = ["news-trading", "event-driven-trading"]
-keywords_any = ["news trading", "news based trading", "event driven trading"]
+keywords_any = ["news trading", "news based trading"]
 excluded_topics = ["awesome", "awesome-list"]
 min_stars = 10
 
