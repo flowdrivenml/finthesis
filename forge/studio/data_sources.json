@@ -69,7 +69,8 @@
     },
     {
      "type": "bars",
-     "status": "later"
+     "status": "works",
+     "via": "adapter"
     },
     {
      "type": "funding",

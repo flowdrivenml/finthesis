@@ -1409,6 +1409,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/adapters/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["state_api_v1_adapters_program_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/adapters/bars/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan */
+        post: operations["plan_api_v1_adapters_bars_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/adapters/bars/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Download */
+        post: operations["download_api_v1_adapters_bars_download_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/adapters/job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job */
+        get: operations["job_api_v1_adapters_job_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/adapters/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_adapters_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -4421,6 +4506,62 @@ export interface components {
         "Action-Input": "rename" | "duplicate" | "delete" | "move";
         /** @enum {string} */
         "Action-Output": "open" | "install" | "add" | "start" | "retry" | "website" | "none";
+        /** AdapterJob */
+        AdapterJob: {
+            /**
+             * State
+             * @default idle
+             * @enum {string}
+             */
+            state: "idle" | "running" | "done" | "failed" | "stopped";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Step
+             * @default
+             */
+            step: string;
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** AdapterPlan */
+        AdapterPlan: {
+            /** Name */
+            name: string;
+            /** Files */
+            files: number;
+            /** Bytes */
+            bytes: number;
+            /** First */
+            first: string | null;
+            /** Last */
+            last: string | null;
+            /** Missing */
+            missing: string[];
+        };
+        /** AdapterProgram */
+        AdapterProgram: {
+            /** Ready */
+            ready: boolean;
+            /** Build */
+            build: string;
+        };
         /** Added */
         Added: {
             /** Id */
@@ -4725,6 +4866,24 @@ export interface components {
             environment: string;
             /** Notebook */
             notebook?: string | null;
+        };
+        /** Bars */
+        Bars: {
+            market: components["schemas"]["Market"];
+            /** Symbol */
+            symbol: string;
+            /** @default 1m */
+            interval: components["schemas"]["Interval"];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
         };
         /** Bookmark */
         Bookmark: {
@@ -5438,6 +5597,26 @@ export interface components {
             source: string;
         };
         Digest: string;
+        /** Download */
+        Download: {
+            market: components["schemas"]["Market"];
+            /** Symbol */
+            symbol: string;
+            /** @default 1m */
+            interval: components["schemas"]["Interval"];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Reviewed Bytes */
+            reviewed_bytes: number;
+        };
         /** Duplicates */
         Duplicates: {
             /**
@@ -6253,6 +6432,8 @@ export interface components {
             /** Data Types */
             data_types?: string[];
         };
+        /** @enum {string} */
+        Interval: "1s" | "1m" | "3m" | "5m" | "15m" | "30m" | "1h" | "2h" | "4h" | "6h" | "8h" | "12h" | "1d";
         /** InventoryConfirmation */
         InventoryConfirmation: {
             /** Token */
@@ -6521,6 +6702,8 @@ export interface components {
             /** Has Storage */
             has_storage: boolean;
         };
+        /** @enum {string} */
+        Market: "spot" | "um";
         /** MarketFollow */
         MarketFollow: {
             /**
@@ -12111,6 +12294,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    state_api_v1_adapters_program_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdapterProgram"];
+                };
+            };
+        };
+    };
+    plan_api_v1_adapters_bars_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Bars"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdapterPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_v1_adapters_bars_download_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Download"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdapterJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_api_v1_adapters_job_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdapterJob"];
+                };
+            };
+        };
+    };
+    stop_api_v1_adapters_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdapterJob"];
                 };
             };
         };

@@ -1,4 +1,5 @@
 /** One page per source: what it offers and what is already on this computer. */
+import AdapterBars from "./AdapterBars";
 import type { Workspace } from "./api";
 import Library from "./Library";
 import MyData, { DatasetCard, useMyData } from "./MyData";
@@ -55,7 +56,7 @@ function SourcePage({
         <section className="panel" aria-label="Available data">
           <h2>What you can get</h2>
           <ul>
-            {source.data.map(({ type, status }) => (
+            {source.data.map(({ type, status, via }) => (
               <li key={type}>
                 <div>
                   <strong>{types[type].name}</strong>
@@ -70,7 +71,9 @@ function SourcePage({
                     }
                     onClick={() =>
                       navigate(
-                        `/markets?tab=instruments&exchange=${source.id}&${acquire[type]}`,
+                        via
+                          ? `/data-sources/${source.id}/${type}`
+                          : `/markets?tab=instruments&exchange=${source.id}&${acquire[type]}`,
                       )
                     }
                   >
@@ -146,6 +149,8 @@ export default function DataSources(workspace: Workspace) {
   const library = libraries.find((l) => l.id === id);
   if (library) return <Library {...workspace} library={library.id} />;
   if (id === "mine") return <MyData {...workspace} />;
+  if (id === "binance" && location.pathname.split("/")[3] === "bars")
+    return <AdapterBars {...workspace} />;
   const source = sources.find((s) => s.id === id);
   if (source) return <SourcePage source={source} workspace={workspace} />;
   return (

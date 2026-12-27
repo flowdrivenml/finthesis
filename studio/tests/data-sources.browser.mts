@@ -85,10 +85,63 @@ test(
       await list.getByRole("link", { name: /^Binance/ }).click();
       const data = page.getByRole("region", { name: "Available data" });
       await data.getByRole("button", { name: /Trades$/ }).waitFor();
-      assert.equal(await data.getByRole("button").count(), 1);
-      assert.equal(await data.getByText("Coming later").count(), 5);
+      assert.equal(await data.getByRole("button").count(), 2);
+      assert.equal(await data.getByText("Coming later").count(), 4);
       await page.getByText("All data belongs to Binance.").waitFor();
       await shot("binance-1440");
+      let job = { state: "idle", name: "", step: "", done: 0, total: 0 };
+      const asked: string[] = [];
+      await page.route("**/api/v1/adapters/**", (route) => {
+        const path = new URL(route.request().url()).pathname.split("/");
+        const step = path.at(-1)!;
+        if (route.request().method() === "POST") asked.push(step);
+        if (step === "program")
+          return route.fulfill({ json: { ready: true, build: "" } });
+        if (step === "plan")
+          return route.fulfill({
+            json: {
+              name: "binance/btcusdt-spot/bars-1m",
+              files: 29,
+              bytes: 2_097_152,
+              first: "2026-11-01",
+              last: "2026-11-29",
+              missing: ["2026-11-30"],
+            },
+          });
+        if (step === "download") {
+          assert.equal(
+            route.request().postDataJSON().reviewed_bytes,
+            2_097_152,
+          );
+          job = {
+            state: "done",
+            name: "binance/btcusdt-spot/bars-1m",
+            step: "",
+            done: 29,
+            total: 29,
+          };
+        }
+        return route.fulfill({ json: { ...job, message: "" } });
+      });
+      await data.getByRole("button", { name: "Get data: Bars" }).click();
+      await page.getByRole("heading", { name: "Binance bars" }).waitFor();
+      await page.getByRole("button", { name: "Review download" }).click();
+      const review = page.getByRole("region", { name: "Review" });
+      await review.getByText(/29 daily files, 2026-11-01 to/).waitFor();
+      await review.getByText("No file for 1 day: 2026-11-30").waitFor();
+      assert.deepEqual(asked, ["plan"]);
+      // Changing the form throws the review away.
+      await page.getByLabel("Symbol").fill("ethusdt");
+      await review.waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "Review download" }).click();
+      await review.getByRole("heading", { name: "Review" }).waitFor();
+      await shot("bars-review");
+      await review.getByRole("button", { name: "Download 2.0 MiB" }).click();
+      await page.getByText("Done. The bars are in My data.").waitFor();
+      assert.deepEqual(asked, ["plan", "plan", "download"]);
+      await fits();
+      await page.unroute("**/api/v1/adapters/**");
+      await list.getByRole("link", { name: /^Binance/ }).click();
       await list.getByRole("link", { name: /^Kraken/ }).click();
       await page.getByRole("heading", { name: "Kraken", level: 1 }).waitFor();
       assert.equal(await data.getByRole("button").count(), 0);

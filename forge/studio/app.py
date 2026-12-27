@@ -25,6 +25,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.presentation.runs import safe_text
 from forge.startup.context import ApplicationContext
 from forge.studio import (
+    adapters,
     add_data,
     data_sources,
     datasets,
@@ -98,6 +99,7 @@ def create_app(
     # Constructing the catalogue opens nothing and never contacts the network.
     catalogue = Discovery(context.paths)
     apps = Apps(context)
+    downloads = adapters.Downloads(context)
     # "For you" follows the specializations chosen in Discover.
     papers = Papers(
         catalogue.store.following,
@@ -120,6 +122,7 @@ def create_app(
             await asyncio.to_thread(news.shutdown)
             await asyncio.to_thread(papers.shutdown)
             await asyncio.to_thread(apps.shutdown)
+            await asyncio.to_thread(downloads.shutdown)
             try:
                 await operations.shutdown(context)
             finally:
@@ -272,6 +275,7 @@ def create_app(
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)
     app.include_router(my_data.router(context), prefix=API)
+    app.include_router(adapters.router(downloads), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
     app.include_router(news_routes.router(news, context), prefix=API)

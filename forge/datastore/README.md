@@ -18,3 +18,16 @@ trades = data("binance/btcusdt-perp/trades", start="2026-01-01", end="2026-02-01
 
 `formats.toml` is the only definition of the canonical columns. A file left where it
 is and then edited in place cannot keep its old version: use `--copy` if it may change.
+
+## Get data through finthesis-adapters
+
+The Binance page's **Bars** uses the separate `finthesis-adapters` program,
+expected beside this checkout (or named by `FINTHESIS_ADAPTERS`):
+
+```sh
+cargo build --release --manifest-path ../finthesis-adapters/Cargo.toml
+```
+
+Studio reviews the size and dates first, downloads into `data/adapters`, checks
+the result and adds both the raw and canonical datasets, which point at those
+files. Trades still use the historical downloader.

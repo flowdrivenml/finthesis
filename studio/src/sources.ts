@@ -10,7 +10,12 @@ export type Source = {
   terms: string;
   access: "free" | "key" | "paid";
   tag: "" | "Later" | "Paid";
-  data: { type: DataType; status: "works" | "later" }[];
+  data: {
+    type: DataType;
+    status: "works" | "later";
+    /** Downloaded by finthesis-adapters, on its own review page. */
+    via?: string;
+  }[];
   ccxt?: { id: string; symbol: string };
 };
 
