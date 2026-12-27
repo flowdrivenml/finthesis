@@ -20,7 +20,6 @@ import {
 import { MonitorSettings } from "./NativeMonitor";
 import { RankingSettings } from "./InventoryPolicies";
 import { ResearchDiagnostics } from "./ResearchDiagnostics";
-import { SwitchEnvironment } from "./SwitchEnvironment";
 import {
   SECTION_DOCS,
   choiceLabel,
@@ -789,7 +788,6 @@ function Diagnostics({ context }: Workspace) {
       {query.isPending && <p role="status">Checking dependencies…</p>}
       {query.error && <p role="alert">{query.error.message}</p>}
       <DatabaseAdmin />
-      <SwitchEnvironment />
       <ResearchDiagnostics />
       {query.data && <EnvironmentReport checks={query.data} />}
       <EngineAdmin />
@@ -899,9 +897,7 @@ function Storage({ context }: Workspace) {
             <DatabaseBackup />
             Review backup
           </button>
-        ) : (
-          <span className="muted">Registry backups require Testing.</span>
-        )}
+        ) : null}
       </div>
       <div className="row">
         <input
@@ -1106,9 +1102,7 @@ function Storage({ context }: Workspace) {
       {review && (
         <section className="panel pad stack system-review">
           <h2>Review {review.action}</h2>
-          <p className="mono">
-            {context.environment} · {review.registry}
-          </p>
+          <p className="mono">{review.registry}</p>
           <strong>{review.target}</strong>
           <p>{review.effect}</p>
           {destructive && (

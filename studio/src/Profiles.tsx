@@ -358,9 +358,9 @@ function ProfileEditor({
                 <h3>Install {source.name}</h3>
                 <p>
                   Workspace profiles are shared across registries. Forge checks
-                  the exchange in {context.environment} ({context.registry}),
-                  reuses an identical interpretation and rejects conflicting
-                  definitions. Check source compatibility separately.
+                  the exchange in this registry ({context.registry}), reuses an
+                  identical interpretation and rejects conflicting definitions.
+                  Check source compatibility separately.
                 </p>
                 <code>Draft SHA-256 · {source.version}</code>
                 <div className="row">
