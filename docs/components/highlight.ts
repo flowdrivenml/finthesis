@@ -59,10 +59,10 @@ function decorateCommands(lines: ThemedToken[][]) {
       if (color === "var(--shiki-token-function)") {
         active = content === "ft" || content === "finthesis";
         words = 0;
-        if (active) token.color = "var(--gold)";
+        if (active) token.color = "var(--up-text)";
       } else if (active && color === "var(--shiki-token-string)") {
         if (/^--?[\w-]+(?:=|$)/.test(content)) {
-          token.color = "var(--lavender)";
+          token.color = "var(--word)";
           if (content !== "--json") words = 2;
           const equals = content.indexOf("=");
           if (equals !== -1) {
@@ -82,7 +82,7 @@ function decorateCommands(lines: ThemedToken[][]) {
           token.color = "var(--placeholder)";
           words = 2;
         } else if (words++ < 2 && /^[a-z][a-z-]*$/.test(content)) {
-          token.color = "var(--cyan)";
+          token.color = "var(--time)";
         }
       }
     }

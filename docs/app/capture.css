@@ -1,7 +1,7 @@
 .prose .screen-preview {
   display: block;
   position: relative;
-  border: 1px solid var(--strong);
+  border: 1px solid var(--text-muted);
   border-radius: 8px;
   overflow: hidden;
   cursor: zoom-in;
@@ -17,14 +17,14 @@
 .screen-preview span {
   display: block;
   text-align: right;
-  color: var(--ink);
-  background: var(--sidebar);
+  color: var(--text);
+  background: var(--bg);
   padding: 0.15rem 0.5rem;
   font-size: 0.875rem;
 }
 .prose p:has(.screen-preview) + p:has(> em:only-child) {
   margin-top: 0.4rem;
-  color: var(--quiet);
+  color: var(--text-muted);
   font-size: 0.95rem;
 }
 body:has(.screen-dialog[open]) {
@@ -33,10 +33,10 @@ body:has(.screen-dialog[open]) {
 .screen-dialog {
   max-width: 96vw;
   max-height: 96dvh;
-  background: var(--sidebar);
-  color: var(--ink);
+  background: var(--bg);
+  color: var(--text);
   margin: auto;
-  border: 1px solid var(--strong);
+  border: 1px solid var(--text-muted);
   border-radius: 0.5rem;
 }
 .screen-dialog::backdrop {
@@ -51,12 +51,12 @@ body:has(.screen-dialog[open]) {
 }
 .screen-dialog button {
   padding: 0.375rem 0.75rem;
-  color: var(--heading);
-  border: 1px solid var(--strong);
+  color: var(--text);
+  border: 1px solid var(--text-muted);
   border-radius: 0.25rem;
 }
 .screen-dialog button:hover {
-  background: var(--surface);
+  background: var(--panel);
 }
 .screen-dialog div {
   max-height: calc(96dvh - 4rem);

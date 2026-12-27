@@ -4,16 +4,16 @@ import {
 } from "fumadocs-ui/components/callout";
 import type { CSSProperties, ReactNode } from "react";
 const kinds = {
-  info: ["Information", "info", "blue"],
-  tip: ["Tip", "idea", "cyan"],
-  important: ["Important", "warning", "gold"],
-  warning: ["Warning", "warning", "orange"],
-  error: ["Error", "error", "coral"],
-  success: ["Success", "success", "mint"],
-  prerequisite: ["Prerequisite", "info", "gold"],
-  compatibility: ["Compatibility", "info", "blue"],
-  example: ["Example", "idea", "cyan"],
-  research: ["Research note", "idea", "lavender"],
+  info: ["Information", "info", "time"],
+  tip: ["Tip", "idea", "up-text"],
+  important: ["Important", "warning", "choice"],
+  warning: ["Careful", "warning", "choice"],
+  error: ["Stop", "error", "down-text"],
+  success: ["Success", "success", "up-text"],
+  prerequisite: ["Prerequisite", "info", "time"],
+  compatibility: ["Compatibility", "info", "time"],
+  example: ["Example", "idea", "time"],
+  research: ["Research note", "idea", "word"],
 } satisfies Record<string, [string, CalloutType, string]>;
 export function Callout({
   type = "info",

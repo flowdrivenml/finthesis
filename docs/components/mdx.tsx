@@ -23,6 +23,10 @@ import { Example } from "./example";
 import { Callout } from "./callout";
 import { CodeTabs, RegistryScope } from "./code-controls";
 import { Specialized } from "./diagrams/specialized";
+import { RealChoice, RealInside, RealSteps } from "./candle/real-pieces";
+import { LayerStack, LayerSteps } from "./candle/layers";
+import { MoonHistory, MoonOrbit, MoonSteps } from "./candle/moons";
+import { StreamSorting, StreamSplit } from "./candle/stream";
 
 function Diagram({ name }: { name: string }) {
   if (name === "run-outcomes") return <RunOutcomes />;
@@ -160,6 +164,16 @@ export async function renderPage(file: string) {
     Diagram,
     CodeTabs,
     Callout,
+    RealSteps,
+    RealChoice,
+    RealInside,
+    LayerSteps,
+    LayerStack,
+    MoonSteps,
+    MoonOrbit,
+    MoonHistory,
+    StreamSorting,
+    StreamSplit,
     pre: Pre,
     img: ({ src, ...props }) =>
       String(src).includes("assets/screens/") ? (

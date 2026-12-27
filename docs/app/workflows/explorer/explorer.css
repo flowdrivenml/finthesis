@@ -1,27 +1,21 @@
 .we {
-  --canvas: #fcf9f2;
-  --panel: #f5f1e9;
-  --card: #fff;
-  --rule: #d8d2c8;
-  --dim: #635d54;
+  --canvas: var(--bg);
+  --card: var(--panel-active);
+  --rule: var(--line);
+  --dim: var(--text-muted);
   --tone: var(--acquire);
   background: var(--canvas);
-  color: var(--heading);
+  color: var(--text);
   font: 400 16px/1.45 var(--font-sans);
   flex: 1;
 }
 .dark .we {
-  --canvas: #111210;
-  --panel: #1a1b19;
-  --card: #20211f;
-  --rule: #3a3b37;
-  --dim: #bfbbb2;
 }
 .we :is([data-stage="inputs"], [data-stage="publication"]) {
   --tone: var(--acquire);
 }
 .we [data-stage="error"] {
-  --tone: var(--coral);
+  --tone: var(--down-text);
 }
 .we :is([data-stage="normalized"], [data-feed="order_book_l2"]) {
   --tone: var(--normalize);
@@ -65,7 +59,7 @@
     gap: 20px;
   }
   & a:hover {
-    color: var(--gold);
+    color: var(--up-text);
     text-decoration: underline;
     text-underline-offset: 4px;
   }
@@ -80,11 +74,11 @@
     max-width: 100%;
   }
   & select {
-    color: var(--heading);
+    color: var(--text);
     background: var(--card);
   }
   & :is(button, select):hover:not(:disabled) {
-    border-color: var(--gold);
+    border-color: var(--up-text);
   }
   & :disabled {
     cursor: default;
@@ -101,19 +95,16 @@
   }
   & .we-label,
   .we-tag {
-    font: 500 11.5px/1.5 var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 0.085em;
+    font: 500 14px/1.5 var(--font-mono);
     color: var(--dim);
   }
   & .we-tag {
-    font-size: 10px;
-    letter-spacing: 0.04em;
+    font-size: 14px;
   }
   & :is(.we-presets, .we-retained) button[aria-pressed="true"] {
-    color: var(--gold);
-    border-color: color-mix(in srgb, var(--gold) 55%, var(--rule));
-    background: color-mix(in srgb, var(--gold) 10%, var(--panel));
+    color: var(--up-text);
+    border-color: color-mix(in srgb, var(--up-text) 55%, var(--rule));
+    background: color-mix(in srgb, var(--up-text) 10%, var(--panel));
   }
   & :is(.we-context, .we-result, .we-config, footer) a {
     color: var(--acquire);
@@ -122,7 +113,7 @@
     padding: 21px 0 17px;
   }
   & .we-intro .we-label {
-    color: var(--gold);
+    color: var(--up-text);
     margin-bottom: 10px;
   }
   & h1 {
@@ -130,7 +121,7 @@
     letter-spacing: -0.043em;
   }
   & em {
-    color: var(--gold);
+    color: var(--up-text);
   }
   & .we-intro p {
     font-size: 18px;
@@ -194,7 +185,7 @@
     display: block;
     width: 11px;
     height: 11px;
-    background: var(--heading);
+    background: var(--text);
     border-radius: 50%;
   }
   & [aria-checked="true"] span {
@@ -290,11 +281,11 @@
     padding: 0 4px;
   }
   & .we-remove:hover {
-    color: var(--coral);
+    color: var(--down-text);
   }
   & .we-venue {
     color: var(--dim);
-    font-size: 13px;
+    font-size: 14px;
   }
   & .we-row {
     gap: 6px;
@@ -306,7 +297,7 @@
     padding: 3px 7px;
     border-radius: 4px;
     border: none;
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 600;
   }
   & .we-chip[aria-pressed="false"] {
@@ -362,7 +353,7 @@
     gap: 8px;
     min-height: 32px;
     margin: 0 14px 5px;
-    font: 12px/1.4 var(--font-mono);
+    font: 14px/1.4 var(--font-mono);
     color: var(--tone);
   }
   & .we-description {
@@ -381,13 +372,13 @@
   &[data-state="off"] {
     background: var(--panel);
     border-style: dashed;
-    border-color: var(--strong);
+    border-color: var(--text-muted);
   }
   &[data-state="blocked"] {
-    border-color: var(--coral);
+    border-color: var(--down-text);
   }
   &[data-state="blocked"] .we-tag {
-    color: var(--coral);
+    color: var(--down-text);
   }
   &:hover,
   &:has([aria-expanded="true"]) {
@@ -402,7 +393,7 @@
   font-size: 15px;
   color: var(--dim);
   & strong {
-    color: var(--heading);
+    color: var(--text);
   }
   & span {
     margin: 0 8px;
@@ -412,7 +403,7 @@
   }
   & .we-errors {
     width: 100%;
-    color: var(--coral);
+    color: var(--down-text);
   }
 }
 .we-retained {
@@ -460,7 +451,7 @@
     color: var(--tone);
   }
   & strong {
-    color: var(--heading);
+    color: var(--text);
   }
   & .we-spread {
     margin-bottom: 6px;
@@ -473,28 +464,28 @@
 .we-config {
   border-top: 1px solid var(--rule);
   & .we-section {
-    color: var(--gold);
+    color: var(--up-text);
   }
   & .we-key {
-    color: var(--cyan);
+    color: var(--time);
   }
   & .we-number {
-    color: var(--orange);
+    color: var(--choice);
   }
   & .we-value {
-    color: var(--mint);
+    color: var(--up-text);
   }
   & summary {
     cursor: pointer;
-    color: var(--heading);
+    color: var(--text);
     font-weight: 550;
   }
   & p {
     margin: 12px 0;
   }
   & .we-recipe {
-    color: var(--heading);
-    background: var(--code-bg);
+    color: var(--text);
+    background: var(--panel);
     border-radius: 8px;
     border: 1px solid var(--rule);
     margin-top: 12px;
@@ -514,7 +505,7 @@
 .we dialog {
   background: var(--panel);
   border: 1px solid var(--rule);
-  color: var(--heading);
+  color: var(--text);
   border-radius: 14px;
   width: min(420px, 95vw);
   padding: 24px;
@@ -532,13 +523,13 @@
     color: var(--dim);
   }
   & [role="alert"] {
-    color: var(--coral);
+    color: var(--down-text);
   }
   & .we-spread {
     margin-top: 20px;
   }
   & .we-primary {
-    background: var(--gold);
+    background: var(--up-text);
     color: var(--canvas);
     font-weight: 600;
   }
@@ -556,7 +547,7 @@
     font-size: 19px;
   }
   .we .we-tag {
-    font-size: 9px;
+    font-size: 14px;
   }
   .we-source {
     padding: 9px;
@@ -619,7 +610,7 @@
     padding: 16px 0 0;
   }
   .we .we-label {
-    font-size: 11px;
+    font-size: 14px;
   }
   .we-bar {
     padding: 12px;
@@ -664,7 +655,7 @@
   }
   .we .we-chip {
     padding: 5px 10px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .we .we-edit,
   .we .we-remove {
@@ -692,7 +683,7 @@
     padding: 10px;
   }
   .we-bar select {
-    font-size: 13px;
+    font-size: 14px;
     max-width: 145px;
     padding-inline: 5px;
   }
@@ -700,7 +691,7 @@
     padding-inline: 6px;
   }
   .we-bar button[role="switch"] {
-    font-size: 13px;
+    font-size: 14px;
     gap: 3px;
   }
   .we-node .we-inspect {
@@ -714,7 +705,7 @@
     max-width: 90px;
   }
   .we header nav {
-    font-size: 13px;
+    font-size: 14px;
   }
   .we .we-long {
     display: none;

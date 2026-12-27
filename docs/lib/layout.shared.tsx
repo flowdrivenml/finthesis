@@ -4,12 +4,15 @@ export function Brand() {
   return (
     <span className="brand">
       <img
-        alt=""
-        width="42"
-        height="42"
-        src="/finthesis/assets/branding/mark.svg"
+        className="on-dark"
+        alt="FinThesis"
+        src="/finthesis/assets/branding/finthesis-on-dark.svg"
       />
-      FinThesis
+      <img
+        className="on-light"
+        alt="FinThesis"
+        src="/finthesis/assets/branding/finthesis-on-light.svg"
+      />
     </span>
   );
 }

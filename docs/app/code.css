@@ -1,19 +1,19 @@
 figure.example {
-  --shiki-foreground: var(--heading);
-  --shiki-token-constant: var(--orange);
-  --shiki-token-comment: var(--quiet);
-  --shiki-token-keyword: var(--lavender);
-  --shiki-token-function: var(--cyan);
-  --shiki-token-parameter: var(--blue);
-  --shiki-token-link: var(--blue);
-  --shiki-token-string: var(--mint);
-  --shiki-token-string-expression: var(--mint);
-  --shiki-token-punctuation: var(--ink);
-  --shiki-token-inserted: var(--mint);
-  --shiki-token-deleted: var(--coral);
-  --shiki-token-changed: var(--gold);
-  --placeholder: color-mix(in srgb, var(--orange) 76%, var(--heading));
-  background: var(--code-bg);
+  --shiki-foreground: var(--text);
+  --shiki-token-constant: var(--choice);
+  --shiki-token-comment: var(--text-muted);
+  --shiki-token-keyword: var(--word);
+  --shiki-token-function: var(--time);
+  --shiki-token-parameter: var(--time);
+  --shiki-token-link: var(--time);
+  --shiki-token-string: var(--up-text);
+  --shiki-token-string-expression: var(--up-text);
+  --shiki-token-punctuation: var(--text);
+  --shiki-token-inserted: var(--up-text);
+  --shiki-token-deleted: var(--down-text);
+  --shiki-token-changed: var(--up-text);
+  --placeholder: color-mix(in srgb, var(--choice) 76%, var(--text));
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 9px;
   margin: 1.1em 0;
@@ -32,21 +32,19 @@ figure.example {
   align-items: center;
 }
 .example figcaption {
-  background: color-mix(in srgb, var(--code-bg), var(--ink) 4%);
+  background: color-mix(in srgb, var(--panel), var(--text) 4%);
   border-bottom: 1px solid var(--line);
-  color: var(--quiet);
+  color: var(--text-muted);
   flex-wrap: wrap;
   padding: 5px 10px 5px 18px;
   gap: 3px 14px;
 }
 .example figcaption strong {
-  font: 600 0.75rem/1.8 var(--font-mono);
-  color: var(--cyan);
-  text-transform: uppercase;
-  letter-spacing: 0.065em;
+  font: 600 0.875rem/1.8 var(--font-mono);
+  color: var(--time);
 }
 .example .filename {
-  font: 0.82rem var(--font-mono);
+  font: 0.875rem var(--font-mono);
   overflow-wrap: anywhere;
 }
 .code-description {
@@ -62,7 +60,7 @@ figure.example {
   min-height: 32px;
   padding: 4px 7px;
   gap: 6px;
-  color: var(--ink);
+  color: var(--text);
   border-radius: 4px;
   cursor: pointer;
   font-weight: 550;
@@ -70,8 +68,8 @@ figure.example {
 .example button:hover,
 .example button[aria-pressed="true"],
 .example label:has(:checked) {
-  color: var(--gold);
-  background: var(--surface);
+  color: var(--up-text);
+  background: var(--panel);
 }
 .example fieldset {
   margin: 0;
@@ -80,7 +78,7 @@ figure.example {
   min-width: 0;
 }
 .example input {
-  accent-color: var(--gold);
+  accent-color: var(--up-text);
 }
 .example pre {
   overflow: auto;
@@ -115,7 +113,7 @@ figure.example {
 .example code[data-numbers="true"] .line::before {
   counter-increment: row;
   content: counter(row);
-  color: var(--quiet);
+  color: var(--text-muted);
   display: inline-block;
   width: 3.5ch;
   margin-right: 1.5ch;
@@ -123,24 +121,24 @@ figure.example {
   user-select: none;
 }
 .example .line[data-highlight="true"] {
-  background: color-mix(in srgb, var(--blue) 17%, transparent);
+  background: color-mix(in srgb, var(--time) 17%, transparent);
 }
 .example .line[data-change="+"] {
-  background: color-mix(in srgb, var(--mint) 12%, transparent);
+  background: color-mix(in srgb, var(--up-text) 12%, transparent);
 }
 .example .line[data-change="-"] {
-  background: color-mix(in srgb, var(--coral) 12%, transparent);
+  background: color-mix(in srgb, var(--down-text) 12%, transparent);
 }
 .example .expand {
   width: 100%;
   justify-content: center;
   border-top: 1px solid var(--line);
   font-size: 0.95rem;
-  color: var(--cyan);
+  color: var(--time);
 }
 .prose .technical-note {
-  background: color-mix(in srgb, var(--callout-color) 6%, var(--paper));
-  border-color: color-mix(in srgb, var(--callout-color) 40%, var(--paper));
+  background: color-mix(in srgb, var(--callout-color) 6%, var(--bg));
+  border-color: color-mix(in srgb, var(--callout-color) 40%, var(--bg));
   font-size: 1rem;
   line-height: 1.55;
   border-radius: 6px;
@@ -150,7 +148,7 @@ figure.example {
   font-weight: 650;
 }
 .technical-note > div:last-child > div {
-  color: var(--ink);
+  color: var(--text);
 }
 .file-ref {
   margin: 1em 0;
@@ -159,7 +157,7 @@ figure.example {
 @media (max-width: 500px) {
   .example pre {
     padding: 13px;
-    font-size: 0.86rem;
+    font-size: 0.875rem;
   }
   .example figcaption {
     padding: 5px 8px;

@@ -37,7 +37,7 @@
 }
 .home a:hover,
 .home button:hover {
-  color: var(--gold);
+  color: var(--up-text);
 }
 .hero {
   display: grid;
@@ -58,12 +58,12 @@
   margin-block: 20px;
 }
 .hero em {
-  color: var(--gold);
+  color: var(--up-text);
 }
 .hero h1 + p {
   font-size: clamp(1.15rem, 1.5vw, 1.32rem);
   max-width: 33rem;
-  color: var(--ink);
+  color: var(--text);
   padding-right: 1rem;
   text-wrap: pretty;
 }
@@ -76,7 +76,7 @@
 }
 .actions a {
   padding: 11px 20px;
-  border: 1px solid var(--strong);
+  border: 1px solid var(--text-muted);
   border-radius: 5px;
   color: var(--secondary-action);
 }
@@ -86,11 +86,11 @@
 .actions a:first-child {
   background: var(--action);
   border-color: var(--action);
-  color: var(--paper);
+  color: var(--bg);
 }
 .actions a:first-child:hover {
-  background: var(--heading);
-  border-color: var(--heading);
+  background: var(--text);
+  border-color: var(--text);
 }
 .actions span {
   margin-left: 10px;
@@ -105,7 +105,7 @@
 .more a {
   text-decoration: underline;
   text-underline-offset: 0.26em;
-  text-decoration-color: var(--strong);
+  text-decoration-color: var(--text-muted);
 }
 .portrait {
   position: absolute;
@@ -176,7 +176,7 @@
   text-underline-offset: 0.2em;
 }
 .workflow li p {
-  color: var(--ink);
+  color: var(--text);
   font-size: 1.06rem;
 }
 .demo {
@@ -208,8 +208,8 @@
   font-weight: 560;
 }
 .demo [aria-selected="true"] {
-  border-color: var(--gold);
-  color: var(--gold);
+  border-color: var(--up-text);
+  color: var(--up-text);
 }
 .demo [role="tabpanel"] {
   padding-block: 1.5rem;
@@ -226,7 +226,7 @@
 }
 .demo .table-scroll {
   overflow: auto;
-  background: var(--code-bg);
+  background: var(--panel);
   border-radius: 8px;
   border: 1px solid var(--line);
 }
@@ -243,11 +243,11 @@
   border-top: 1px solid var(--line);
 }
 .demo th {
-  color: var(--blue);
+  color: var(--time);
   font-weight: 550;
 }
 .demo td:first-child {
-  color: var(--orange);
+  color: var(--choice);
 }
 .demo h3 {
   font-size: 1.5rem;
@@ -262,7 +262,7 @@
   border-top: 1px solid var(--line);
   padding-block: 1.5rem;
   flex-wrap: wrap;
-  color: var(--quiet);
+  color: var(--text-muted);
   font-size: 1rem;
 }
 .home footer a:first-child {

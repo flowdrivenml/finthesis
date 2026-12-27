@@ -29,9 +29,6 @@ copyFileSync(
 // Distribute the notices for the bundled typefaces and diagram runtime.
 mkdirSync("public/assets/licenses", { recursive: true });
 for (const name of [
-  "@fontsource-variable/source-serif-4",
-  "@fontsource-variable/source-sans-3",
-  "@fontsource-variable/jetbrains-mono",
   "katex",
   "mermaid",
 ]) {

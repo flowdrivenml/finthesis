@@ -1,6 +1,6 @@
 .search-snippet {
   display: block;
-  color: var(--quiet);
+  color: var(--text-muted);
   font-size: 0.93rem;
   font-weight: 400;
   margin-top: 0.15rem;
@@ -10,7 +10,7 @@
   border-inline-start: 3px solid transparent;
 }
 #fd-search-list [aria-selected="true"] {
-  border-color: var(--gold);
+  border-color: var(--up-text);
 }
 .reference-guide .overflow-auto:has(> table) {
   max-height: 72vh;
@@ -19,24 +19,24 @@
 .reference-guide table thead {
   position: sticky;
   top: 0;
-  background: var(--surface);
+  background: var(--panel);
   z-index: 1;
 }
 .reference-guide table td:first-child code {
-  color: var(--cyan);
+  color: var(--time);
 }
 .reference-guide table tr:hover td {
-  background: color-mix(in srgb, var(--gold) 5%, transparent);
+  background: color-mix(in srgb, var(--up-text) 5%, transparent);
 }
 .reference-guide a[id^="setting-"]:target + p strong code,
 .reference-guide p:has(a[id^="setting-"]:target) + p strong code {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--up-text);
 }
 .field-finder {
   margin-block: 1.6rem;
   padding: 0.85rem 1rem;
   font-size: 1rem;
-  background: var(--sidebar);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
 }
@@ -52,14 +52,14 @@
   min-width: 0;
   padding: 0.4rem 0.65rem;
   font-weight: 400;
-  border: 1px solid var(--strong);
-  background: var(--paper);
+  border: 1px solid var(--text-muted);
+  background: var(--bg);
   border-radius: 0.25rem;
 }
 .field-finder input::placeholder,
 .field-finder span,
 .field-finder small {
-  color: var(--quiet);
+  color: var(--text-muted);
   opacity: 1;
   font-size: 0.925rem;
 }
@@ -80,10 +80,10 @@
 }
 .field-finder code {
   font: 500 0.92rem var(--font-mono);
-  color: var(--cyan);
+  color: var(--time);
 }
 .field-finder button {
-  color: var(--gold);
+  color: var(--up-text);
   font-weight: 600;
   padding-inline: 0.5rem;
 }

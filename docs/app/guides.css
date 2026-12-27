@@ -3,13 +3,13 @@
   padding: clamp(0.85rem, 3vw, 1.3rem);
   border: 1px solid var(--line);
   border-radius: 0.6rem;
-  background: var(--sidebar);
+  background: var(--bg);
   font-size: 1rem;
   container-type: inline-size;
 }
 .run-outcomes figcaption {
   font: 500 1.38rem/1.2 var(--font-serif);
-  color: var(--heading);
+  color: var(--text);
 }
 .run-outcomes [role="group"] {
   margin-block: 1rem;
@@ -20,17 +20,17 @@
 .run-outcomes button {
   padding: 0.3rem 0.65rem;
   font-weight: 600;
-  color: var(--ink);
-  border: 1px solid var(--strong);
+  color: var(--text);
+  border: 1px solid var(--text-muted);
   border-radius: 0.35rem;
 }
 .run-outcomes button:hover {
-  background: var(--surface);
+  background: var(--panel);
 }
 .run-outcomes button[aria-pressed="true"] {
-  background: var(--gold);
-  border-color: var(--gold);
-  color: var(--paper);
+  background: var(--up-text);
+  border-color: var(--up-text);
+  color: var(--bg);
 }
 .run-outcomes dl {
   display: grid;
@@ -38,26 +38,26 @@
   gap: 0.65rem;
 }
 .run-outcomes dl > div {
-  color: var(--mint);
+  color: var(--up-text);
   border-top: 3px solid currentColor;
   padding-top: 0.45rem;
 }
 .run-outcomes [data-state="Failed"] {
-  color: var(--coral);
+  color: var(--down-text);
 }
 .run-outcomes [data-state="Blocked"] {
-  color: var(--orange);
+  color: var(--choice);
 }
 .run-outcomes [data-state="Unknown"] {
-  color: var(--lavender);
+  color: var(--word);
   border-top-style: dotted;
 }
 .run-outcomes [data-state="Not reached"] {
-  color: var(--quiet);
+  color: var(--text-muted);
   border-top-style: dashed;
 }
 .run-outcomes dt {
-  color: var(--quiet);
+  color: var(--text-muted);
   font-size: 0.94rem;
 }
 .run-outcomes dd {
