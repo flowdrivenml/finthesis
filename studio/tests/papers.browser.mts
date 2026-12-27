@@ -194,6 +194,44 @@ test(
       await sources.getByText("Studio does not read addresses").waitFor();
       await button("Sources").click();
 
+      // Code is listed with how it was found; GitHub is asked only on a click.
+      await list.getByRole("button", { name: /queue position/ }).click();
+      await reader
+        .getByText(/Found because it is linked in the paper’s abstract/)
+        .waitFor();
+      await reader.getByRole("button", { name: "Open in Discover" }).click();
+      await reader.getByRole("alert").waitFor();
+
+      // Start research makes a project, then a notebook, using the keyboard.
+      await reader.getByRole("button", { name: "Start research" }).focus();
+      await page.keyboard.press("Enter");
+      const research = page.getByRole("dialog");
+      await research.getByLabel("Project name").fill("queue study");
+      await research.getByLabel("Project name").press("Enter");
+      await research.getByText("Make a project first.").waitFor({
+        state: "hidden",
+      });
+      await shot("9-start-research");
+      await research.getByLabel("Notebook name").press("Enter");
+      await research.getByText(/^Created notebooks\/synthetic-queue/).waitFor();
+      // The same name again is refused, not overwritten.
+      await research.getByRole("button", { name: "Close" }).click();
+      await reader.getByRole("button", { name: "Start research" }).click();
+      await research.getByRole("button", { name: "Create notebook" }).click();
+      await research.getByRole("alert").waitFor();
+      await page.keyboard.press("Escape");
+      await research.waitFor({ state: "hidden" });
+
+      // Follow an author, then find their papers under Following.
+      await reader.getByLabel("Follow an author").selectOption("Second Author");
+      await button("Following").click();
+      await button("Author: Second Author").click();
+      await list.getByRole("button", { name: /queue position/ }).waitFor();
+      await shot("10-following");
+      await button("Stop following Second Author").click();
+      await page.getByText("Open a paper to follow an author").waitFor();
+      await button("For you").click();
+
       // Following narrows "For you" and says why a paper is there.
       await button("Choose what you follow").click();
       const dialog = page.getByRole("dialog");

@@ -174,7 +174,7 @@ def huggingface(body: bytes, *, now: date | None = None) -> list[Paper]:
                     ],
                     abstract=clean(str(paper.get("summary") or ""), 6000),
                     status="preprint",
-                    code_links=[code] if code.startswith("https://github.com/") else [],
+                    listed_code=[code] if code.startswith("https://github.com/") else [],
                 )
             )
     except (KeyError, TypeError, AttributeError):

@@ -10,6 +10,7 @@ import {
 import * as Dialog from "@radix-ui/react-dialog";
 import { ArrowLeft, Code, ExternalLink, RefreshCw } from "lucide-react";
 import { api, post, type Workspace } from "./api";
+import { NewProject } from "./Projects";
 import type { components } from "./schema";
 import "./Papers.css";
 
@@ -23,6 +24,7 @@ const tabs = [
   ["for_you", "For you"],
   ["classics", "Classics"],
   ["with_code", "With code"],
+  ["following", "Following"],
   ["reading", "Reading list"],
   ["hidden", "Hidden"],
 ] as const;
@@ -110,7 +112,7 @@ const when = (seconds: number) => {
   return `Updated ${days} day${days === 1 ? "" : "s"} ago`;
 };
 
-export default function Papers({ navigate }: Workspace) {
+export default function Papers({ navigate, projects }: Workspace) {
   const client = useQueryClient();
   const params = new URLSearchParams(location.search);
   const tab = params.get("tab") ?? "for_you";
@@ -121,6 +123,7 @@ export default function Papers({ navigate }: Workspace) {
   const wanted = params.get("sort") ?? "best";
   const sort = tab === "classics" && wanted === "best" ? "cited" : wanted;
   const chosen = params.get("paper") ?? "";
+  const only = params.get("follow") ?? "";
   const go = (changes: Record<string, string>, replace = false) => {
     const next = new URLSearchParams(location.search);
     for (const [key, value] of Object.entries(changes))
@@ -144,8 +147,9 @@ export default function Papers({ navigate }: Workspace) {
   });
   const data = overview.data;
   const running = !!data?.refresh.running;
+  const fresh = data?.follows.reduce((sum, item) => sum + item.new, 0);
   const list = useInfiniteQuery({
-    queryKey: ["papers", "search", tab, q, source, topic, sort],
+    queryKey: ["papers", "search", tab, q, source, topic, sort, only],
     queryFn: ({ signal, pageParam }) =>
       api<Schema["PaperResults"]>(
         "/papers/search?" +
@@ -155,6 +159,7 @@ export default function Papers({ navigate }: Workspace) {
             source,
             topic,
             sort,
+            follow: only || "0",
             offset: String(pageParam),
           }),
         signal,
@@ -194,6 +199,11 @@ export default function Papers({ navigate }: Workspace) {
   const change = useMutation({
     mutationFn: ({ id, ...body }: Change & { id: string }) =>
       post("/papers/item", { id, ...body }),
+    onSuccess: reread,
+  });
+  const following_ = useMutation({
+    mutationFn: ({ path, body }: { path: string; body: object }) =>
+      post("/papers/follows" + path, body),
     onSuccess: reread,
   });
   const hide = (paper: Card) => {
@@ -322,6 +332,9 @@ export default function Papers({ navigate }: Workspace) {
                 }
               >
                 {name}
+                {id === "following" && !!fresh && (
+                  <span className="pp-count">{fresh} new</span>
+                )}
                 {id === "reading" && !!data?.reading && (
                   <span className="pp-count">{data.reading}</span>
                 )}
@@ -388,6 +401,69 @@ export default function Papers({ navigate }: Workspace) {
               Choose what you follow
             </button>
           </div>
+          {q && tab !== "following" && (
+            <button
+              className="quiet"
+              onClick={() =>
+                following_.mutate({
+                  path: "",
+                  body: { kind: "search", value: q },
+                })
+              }
+            >
+              Follow this search
+            </button>
+          )}
+          {following_.error && <p role="alert">{following_.error.message}</p>}
+          {tab === "following" && data && (
+            <section className="stack" aria-label="Followed">
+              <p className="muted">
+                Authors and searches you follow. Names are matched as written:
+                different people can share one, and one person can be written
+                several ways.
+              </p>
+              {!data.follows.length && (
+                <p className="muted">
+                  Open a paper to follow an author, or search and follow the
+                  search.
+                </p>
+              )}
+              {data.follows.map((item) => (
+                <div className="row" key={item.id}>
+                  <button
+                    aria-pressed={only === String(item.id)}
+                    onClick={() => {
+                      go({ follow: String(item.id), paper: "" });
+                      following_.mutate({
+                        path: "/seen",
+                        body: { id: item.id },
+                      });
+                    }}
+                  >
+                    {item.kind === "author" ? "Author: " : "Search: "}
+                    {item.value}
+                  </button>
+                  <span className="muted">
+                    {item.new ? `${item.new} new · ` : ""}
+                    {item.total} papers
+                  </span>
+                  <button
+                    className="quiet"
+                    aria-label={"Stop following " + item.value}
+                    onClick={() => {
+                      go({ follow: "", paper: "" });
+                      following_.mutate({
+                        path: "/remove",
+                        body: { id: item.id },
+                      });
+                    }}
+                  >
+                    Stop following
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
           {tab === "classics" && (
             <p className="muted">
               The most cited articles of the chosen journals, counted by
@@ -473,6 +549,14 @@ export default function Papers({ navigate }: Workspace) {
               <Reader
                 key={selected}
                 id={selected}
+                projects={projects}
+                navigate={navigate}
+                followAuthor={(value) =>
+                  following_.mutate({
+                    path: "",
+                    body: { kind: "author", value },
+                  })
+                }
                 back={() => go({ paper: "" })}
                 hide={hide}
                 change={(body) => change.mutate({ id: selected, ...body })}
@@ -695,7 +779,13 @@ function Reader({
   back,
   hide,
   change,
+  projects,
+  navigate,
+  followAuthor,
 }: {
+  projects: Workspace["projects"];
+  navigate: Workspace["navigate"];
+  followAuthor: (name: string) => void;
   id: string;
   back: () => void;
   hide: (paper: Card) => void;
@@ -707,6 +797,17 @@ function Reader({
       api<Detail>("/papers/item?" + new URLSearchParams({ id }), signal),
   });
   const [copied, setCopied] = useState("");
+  const [starting, start] = useState(false);
+  const discover = useMutation({
+    mutationFn: async (code: Schema["PaperCode"]) =>
+      code.repository ??
+      (
+        await post<{ id: number }>("/discover/github/repository", {
+          full_name: code.name,
+        })
+      ).id,
+    onSuccess: (repository) => navigate("/discover/repository/" + repository),
+  });
   const data = paper.data;
   if (!data)
     return (
@@ -777,18 +878,53 @@ function Reader({
       <p className={data.abstract ? "pp-abstract" : "muted"}>
         {data.abstract || "No abstract from this source"}
       </p>
-      {!!data.code_links.length && (
+      {!!data.repositories.length && (
         <div className="pp-codebox">
           <strong>Code for this paper</strong>
-          {data.code_links.map((url) => (
-            <a key={url} href={url} target="_blank" rel="noreferrer">
-              {url.replace("https://github.com/", "")}
-            </a>
+          {data.repositories.map((code) => (
+            <div className="pp-repo" key={code.url}>
+              <a href={code.url} target="_blank" rel="noreferrer">
+                {code.name}
+              </a>
+              <button
+                disabled={discover.isPending}
+                onClick={() => discover.mutate(code)}
+              >
+                Open in Discover
+              </button>
+              <small className="muted">
+                Found because it is {code.how.join("; and ")}.
+              </small>
+            </div>
           ))}
           <small className="muted">
-            Linked in the paper’s abstract or comments.
+            A link is not a check of the code. Read it before you run it.
           </small>
+          {discover.error && <p role="alert">{discover.error.message}</p>}
         </div>
+      )}
+      <div className="row">
+        <button onClick={() => start(true)}>Start research</button>
+        {!!data.authors.length && (
+          <select
+            aria-label="Follow an author"
+            value=""
+            onChange={(e) => followAuthor(e.target.value)}
+          >
+            <option value="">Follow an author…</option>
+            {[...new Set(data.authors)].map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        )}
+      </div>
+      {starting && (
+        <StartResearch
+          paper={data}
+          projects={projects}
+          navigate={navigate}
+          close={() => start(false)}
+        />
       )}
       <dl>
         <dt>Why you see it</dt>
@@ -844,5 +980,124 @@ function Reader({
         </button>
       </div>
     </article>
+  );
+}
+
+function StartResearch({
+  paper,
+  projects,
+  navigate,
+  close,
+}: {
+  paper: Detail;
+  projects: Workspace["projects"];
+  navigate: Workspace["navigate"];
+  close: () => void;
+}) {
+  const [project, setProject] = useState(projects[0]?.id ?? "");
+  const [editor, setEditor] = useState("marimo");
+  const [name, setName] = useState(
+    () =>
+      paper.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, 60)
+        .replace(/^-+|-+$/g, "") || "paper",
+  );
+  const create = useMutation({
+    mutationFn: () =>
+      post<Schema["Researched"]>("/papers/research", {
+        id: paper.id,
+        project,
+        editor,
+        name,
+      }),
+  });
+  return (
+    <Dialog.Root open onOpenChange={(open) => !open && close()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="app-shade" />
+        <Dialog.Content className="app-dialog panel pad stack">
+          <Dialog.Title asChild>
+            <h2>Start research</h2>
+          </Dialog.Title>
+          <Dialog.Description className="muted">
+            A new notebook with the paper’s details, then Question, Data, Method
+            and Results. Nothing is run.
+          </Dialog.Description>
+          {!projects.length && (
+            <>
+              <p>Make a project first.</p>
+              <NewProject created={setProject} />
+            </>
+          )}
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              create.mutate();
+            }}
+          >
+            <label>
+              Project
+              <select
+                required
+                value={project || projects[0]?.id || ""}
+                onChange={(e) => setProject(e.target.value)}
+              >
+                {projects.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Editor
+              <select
+                value={editor}
+                onChange={(e) => setEditor(e.target.value)}
+              >
+                <option value="marimo">marimo</option>
+                <option value="jupyter">Jupyter</option>
+              </select>
+            </label>
+            <label>
+              Notebook name
+              <input
+                required
+                value={name}
+                pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,95}"
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            {create.error && <p role="alert">{create.error.message}</p>}
+            {create.data ? (
+              <p role="status">
+                Created {create.data.notebook}.{" "}
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      `/projects/${project || projects[0].id}?file=` +
+                        encodeURIComponent(create.data.notebook),
+                    )
+                  }
+                >
+                  Open it
+                </button>
+              </p>
+            ) : (
+              <button className="primary" disabled={create.isPending}>
+                Create notebook
+              </button>
+            )}
+          </form>
+          <Dialog.Close asChild>
+            <button>Close</button>
+          </Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

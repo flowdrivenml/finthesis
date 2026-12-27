@@ -2146,6 +2146,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/papers/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Repository */
+        get: operations["repository_api_v1_papers_repository_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/follows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Follow */
+        post: operations["follow_api_v1_papers_follows_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/follows/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seen */
+        post: operations["seen_api_v1_papers_follows_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/follows/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unfollow */
+        post: operations["unfollow_api_v1_papers_follows_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/research": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Research */
+        post: operations["research_api_v1_papers_research_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments": {
         parameters: {
             query?: never;
@@ -5155,11 +5240,8 @@ export interface components {
             /** Files */
             files: components["schemas"]["FolderFile"][];
         };
-        /** Following */
-        Following: {
-            /** Following */
-            following: boolean;
-        };
+        /** @enum {string} */
+        FollowKind: "author" | "search";
         /** Form */
         Form: {
             /** Text */
@@ -6352,6 +6434,17 @@ export interface components {
             /** Hidden */
             hidden?: boolean | null;
         };
+        /** PaperCode */
+        PaperCode: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** How */
+            how: string[];
+            /** Repository */
+            repository: number | null;
+        };
         /** PaperDetail */
         PaperDetail: {
             /** Id */
@@ -6396,8 +6489,8 @@ export interface components {
             length: string;
             /** Reason */
             reason: string;
-            /** Code Links */
-            code_links: string[];
+            /** Repositories */
+            repositories: components["schemas"]["PaperCode"][];
             /** Note */
             note: string;
             /** Citation */
@@ -6413,6 +6506,18 @@ export interface components {
             url: string;
             /** Title */
             title: string;
+        };
+        /** PaperFollow */
+        PaperFollow: {
+            /** Id */
+            id: number;
+            kind: components["schemas"]["FollowKind"];
+            /** Value */
+            value: string;
+            /** Total */
+            total: number;
+            /** New */
+            new: number;
         };
         /** PaperLink */
         PaperLink: {
@@ -6508,6 +6613,8 @@ export interface components {
             switches: components["schemas"]["PaperSwitch"][];
             /** Feeds */
             feeds: components["schemas"]["PaperFeed"][];
+            /** Follows */
+            follows: components["schemas"]["PaperFollow"][];
             /** Notices */
             notices: string[];
             refresh: components["schemas"]["PaperRefresh"];
@@ -7120,6 +7227,17 @@ export interface components {
                 number
             ][];
         };
+        /** RepositoryPaper */
+        RepositoryPaper: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** How */
+            how: string[];
+        };
         /** Requests */
         Requests: {
             family: components["schemas"]["Family"];
@@ -7146,6 +7264,19 @@ export interface components {
             /** Proposed */
             proposed?: string | null;
         };
+        /** Research */
+        Research: {
+            /** Id */
+            id: string;
+            /**
+             * Project
+             * Format: uuid
+             */
+            project: string;
+            editor: components["schemas"]["Editor"];
+            /** Name */
+            name: string;
+        };
         /** ResearchDiagnostics */
         ResearchDiagnostics: {
             /**
@@ -7156,6 +7287,11 @@ export interface components {
             paths: components["schemas"]["StoragePaths"];
             /** Entries */
             entries: components["schemas"]["DiagnosticsEntry"][];
+        };
+        /** Researched */
+        Researched: {
+            /** Notebook */
+            notebook: string;
         };
         /** Restart */
         Restart: {
@@ -8084,6 +8220,11 @@ export interface components {
             key: string;
             file?: components["schemas"]["FileId"] | null;
         };
+        /** Following */
+        forge__studio__discovery__Following: {
+            /** Following */
+            following: boolean;
+        };
         /** Refresh */
         forge__studio__discovery__Refresh: {
             /**
@@ -8205,6 +8346,12 @@ export interface components {
              * @default
              */
             version: string;
+        };
+        /** Following */
+        forge__studio__papers__Following: {
+            kind: components["schemas"]["FollowKind"];
+            /** Value */
+            value: string;
         };
         /** Removal */
         forge__studio__papers__Removal: {
@@ -12015,7 +12162,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Following"];
+                "application/json": components["schemas"]["forge__studio__discovery__Following"];
             };
         };
         responses: {
@@ -12205,12 +12352,13 @@ export interface operations {
     search_api_v1_papers_search_get: {
         parameters: {
             query?: {
-                tab?: "for_you" | "classics" | "with_code" | "reading" | "hidden";
+                tab?: "for_you" | "classics" | "with_code" | "following" | "reading" | "hidden";
                 q?: string;
                 source?: "" | "arxiv" | "repec" | "nber" | "central" | "journals" | "ssrn" | "hf" | "feeds";
                 topic?: string;
                 sort?: "best" | "newest" | "oldest" | "cited";
                 offset?: number;
+                follow?: number;
             };
             header?: never;
             path?: never;
@@ -12474,6 +12622,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repository_api_v1_papers_repository_get: {
+        parameters: {
+            query: {
+                id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryPaper"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_api_v1_papers_follows_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__papers__Following"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seen_api_v1_papers_follows_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__papers__Removal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unfollow_api_v1_papers_follows_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["forge__studio__papers__Removal"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    research_api_v1_papers_research_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Research"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Researched"];
                 };
             };
             /** @description Validation Error */

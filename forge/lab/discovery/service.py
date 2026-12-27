@@ -1091,6 +1091,31 @@ class Discovery:
         self._store([item])
         return item.id
 
+    def texts(self) -> list[tuple[int, str, str]]:
+        """``(id, full name, stored text)`` of every repository not hidden."""
+        with self.store.cache() as db:
+            readmes: dict[int, str] = dict(
+                db.execute("SELECT repository_id, body FROM document WHERE kind='readme'")
+            )
+        return [
+            (
+                identity,
+                entry.repository.full_name,
+                " ".join(
+                    [
+                        entry.repository.description or "",
+                        entry.repository.homepage or "",
+                        readmes.get(identity, ""),
+                    ]
+                ),
+            )
+            for identity, entry in self.entries().items()
+            if entry.decision != "hidden"
+        ]
+
+    def hidden_names(self) -> set[str]:
+        return {row[1].casefold() for row in self.store.hidden()}
+
     def avatar(self, owner: int) -> tuple[str, bytes] | None:
         with self.store.cache() as db:
             return db.execute("SELECT kind, body FROM avatar WHERE owner_id=?", (owner,)).fetchone()

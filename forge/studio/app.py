@@ -93,7 +93,11 @@ def create_app(
     catalogue = Discovery(context.paths)
     apps = Apps(context)
     # "For you" follows the specializations chosen in Discover.
-    papers = Papers(catalogue.store.following)
+    papers = Papers(
+        catalogue.store.following,
+        repositories=catalogue.texts,
+        hidden_repositories=catalogue.hidden_names,
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -256,7 +260,7 @@ def create_app(
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
-    app.include_router(paper_routes.router(papers), prefix=API)
+    app.include_router(paper_routes.router(papers, context), prefix=API)
     app.include_router(environments.router(context), prefix=API)
     app.include_router(templates.router(context), prefix=API)
     app.include_router(template_preferences.router(context), prefix=API)

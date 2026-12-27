@@ -60,6 +60,8 @@ def join(a: Paper, b: Paper) -> Paper:
     for field, value in b.model_dump().items():
         if values[field] in ("", None, []):
             values[field] = value
+    for key in ("code_links", "listed_code"):
+        values[key] = list(dict.fromkeys([*getattr(a, key), *getattr(b, key)]))
     values["sources"] = list(dict.fromkeys([*a.sources, *b.sources]))
     values["links"] = list({link.url: link for link in [*a.links, *b.links]}.values())
     values["subjects"] = list(dict.fromkeys([*a.subjects, *b.subjects]))

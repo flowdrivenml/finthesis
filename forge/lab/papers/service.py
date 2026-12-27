@@ -17,14 +17,15 @@ from pydantic import BaseModel
 
 from forge.shared.errors import FinThesisError
 
-from . import cite, own, sources, sync, topics
+from . import cite, links, own, sources, sync, topics
 from .library import Item, Library, PaperReading, keys
-from .models import Entry, PaperLink, PaperStatus
+from .models import Entry, Paper, PaperLink, PaperStatus
 from .store import Store
 
 PAGE = 50
 
-type Tab = Literal["for_you", "classics", "with_code", "reading", "hidden"]
+type Tab = Literal["for_you", "classics", "with_code", "following", "reading", "hidden"]
+type FollowKind = Literal["author", "search"]
 type Sort = Literal["best", "newest", "oldest", "cited"]
 type SourceGroup = Literal[
     "", "arxiv", "repec", "nber", "central", "journals", "ssrn", "hf", "feeds"
@@ -66,6 +67,31 @@ class FeedPreview(BaseModel):
     titles: list[str]
 
 
+class PaperFollow(BaseModel):
+    id: int
+    kind: FollowKind
+    value: str
+    total: int
+    # Matching papers that were not there at the last visit.
+    new: int
+
+
+class PaperCode(BaseModel):
+    name: str
+    url: str
+    # Every piece of evidence for the link.
+    how: list[str]
+    # Set when Discover already knows the repository.
+    repository: int | None
+
+
+class RepositoryPaper(BaseModel):
+    id: str
+    title: str
+    authors: list[str]
+    how: list[str]
+
+
 class PaperRefresh(BaseModel):
     running: bool
     done: int
@@ -84,6 +110,7 @@ class PapersOverview(BaseModel):
     sources: list[PaperSource]
     switches: list[PaperSwitch]
     feeds: list[PaperFeed]
+    follows: list[PaperFollow]
     notices: list[str]
     refresh: PaperRefresh
 
@@ -122,10 +149,19 @@ class PaperDetail(PaperCard):
     arxiv_id: str
     length: str
     reason: str
-    code_links: list[str]
+    code: bool
+    repositories: list[PaperCode]
     note: str
     citation: str
     bibtex: str
+
+
+@dataclass
+class _Evidence:
+    mentions: dict[str, set[str]]
+    # Repositories Discover holds, by lower-case name.
+    known: dict[str, int]
+    hidden: set[str]
 
 
 @dataclass
@@ -134,12 +170,27 @@ class _Row:
     names: list[str]
     text: str
     day: date | None
+    # The authors, spelled one way, for following.
+    people: frozenset[str]
 
 
 def _row(entry: Entry) -> _Row:
     paper = entry.paper
     text = " ".join([paper.title, *paper.authors, paper.abstract]).casefold()
-    return _Row(entry, keys(paper), text, paper.published or entry.first_seen)
+    people = frozenset(_person(name) for name in paper.authors)
+    return _Row(entry, keys(paper), text, paper.published or entry.first_seen, people)
+
+
+def _person(name: str) -> str:
+    """ "Surname, Given" and "Given Surname" as one spelling."""
+    surname, comma, given = name.partition(",")
+    return " ".join((f"{given} {surname}" if comma else name).casefold().split())
+
+
+def _follows(row: _Row, kind: str, value: str) -> bool:
+    if kind == "author":
+        return _person(value) in row.people
+    return all(word in row.text for word in value.casefold().split())
 
 
 def _folder(variable: str, fallback: str) -> Path:
@@ -157,7 +208,11 @@ class Papers:
         feeds: Callable[[Path], list[sources.Source]] = sources.builtin,
         client: Callable[[], httpx.Client] = lambda: httpx.Client(timeout=90),
         lookup: own.Resolve = own.resolve,
+        repositories: Callable[[], list[tuple[int, str, str]]] = list,
+        hidden_repositories: Callable[[], set[str]] = set,
     ) -> None:
+        self.repositories = repositories
+        self.hidden_repositories = hidden_repositories
         self._client = client
         self.lookup = lookup
         self.followed = followed
@@ -231,7 +286,7 @@ class Papers:
             dated=paper.published is not None,
             topic=rules.name(chosen.topic) if chosen else "",
             source=sources.group(paper.sources[0]),
-            code=bool(paper.code_links),
+            code=bool(paper.code_links or paper.listed_code),
             citations=paper.citations,
             classic=paper.classic,
             reading=item.reading if item else None,  # pyright: ignore[reportArgumentType]
@@ -246,6 +301,7 @@ class Papers:
         topic: str = "",
         sort: Sort = "best",
         offset: int = 0,
+        follow: int = 0,
     ) -> PaperResults:
         followed = self.followed()
         words = q.casefold().split()
@@ -253,6 +309,11 @@ class Papers:
         switched = self._switched()
         if tab == "classics" and sort == "best":
             sort = "cited"
+        follows = [
+            (kind, value)
+            for identity, kind, value, _ in self.library.follows()
+            if tab == "following" and follow in (0, identity)
+        ]
         for row, item in self._all():
             entry = row.entry
             hidden = bool(item and item.hidden)
@@ -265,7 +326,9 @@ class Papers:
                 continue
             if tab == "classics" and not entry.paper.classic:
                 continue
-            if tab == "with_code" and not entry.paper.code_links:
+            if tab == "following" and not any(_follows(row, k, v) for k, v in follows):
+                continue
+            if tab == "with_code" and not (entry.paper.code_links or entry.paper.listed_code):
                 continue
             if tab == "reading" and not (item and item.reading):
                 continue
@@ -333,7 +396,7 @@ class Papers:
             arxiv_id=paper.arxiv_id,
             length=f"{count} pages" if count.isdigit() else "Not stated",
             reason=reason,
-            code_links=paper.code_links,
+            repositories=self._code(paper, self._evidence()),
             note=item.note if item else "",
             citation=cite.text(paper),
             bibtex=cite.bibtex(paper),
@@ -402,6 +465,7 @@ class Papers:
                 for key, name in sources.GROUPS.items()
             ],
             feeds=[PaperFeed(id=i, url=u, title=t) for i, u, t in self.library.feeds()],
+            follows=[follow for follow, _ in self._follows()],
             notices=[
                 str(cast("dict[str, object]", section)["notice"])
                 for section in cast("dict[str, object]", values).values()
@@ -409,6 +473,116 @@ class Papers:
             ],
             refresh=self.refreshing(),
         )
+
+    # Code
+
+    def _evidence(self) -> _Evidence:
+        """What Discover holds locally, read once per question."""
+        repositories = self.repositories()
+        return _Evidence(
+            mentions=links.index((name, text) for _, name, text in repositories),
+            known={name.casefold(): identity for identity, name, _ in repositories},
+            hidden=self.hidden_repositories(),
+        )
+
+    def _code(self, paper: Paper, evidence: _Evidence) -> list[PaperCode]:
+        """Each repository once, with every way it is linked. Hidden ones are left out."""
+        found: dict[str, tuple[str, list[str]]] = {}
+
+        def add(name: str, how: str) -> None:
+            if name.casefold() not in evidence.hidden:
+                entry = found.setdefault(name.casefold(), (name, []))
+                if how not in entry[1]:
+                    entry[1].append(how)
+
+        for url in paper.code_links:
+            add(
+                url.removeprefix("https://github.com/"),
+                "linked in the paper’s abstract or comments",
+            )
+        for url in paper.listed_code:
+            add(url.removeprefix("https://github.com/"), "named in the source’s record")
+        for identifier in links.names(paper):
+            kind, _, value = identifier.partition(":")
+            label = "arXiv id" if kind == "arxiv" else "DOI"
+            for name in sorted(evidence.mentions.get(identifier, ())):
+                add(name, f"the repository’s text names this {label}, {value}")
+        return [
+            PaperCode(
+                name=name,
+                url=f"https://github.com/{name}",
+                how=how,
+                repository=evidence.known.get(key),
+            )
+            for key, (name, how) in found.items()
+        ]
+
+    def for_repository(self, identity: int) -> list[RepositoryPaper]:
+        """Papers linked to a repository by the same evidence."""
+        evidence = self._evidence()
+        name = next((n for n, i in evidence.known.items() if i == identity), None)
+        if name is None:
+            return []
+        switched = self._switched()
+        found: list[RepositoryPaper] = []
+        for row, item in self._all():
+            paper = row.entry.paper
+            if (item and item.hidden) or not (switched(row.entry) or (item and item.reading)):
+                continue
+            found += [
+                RepositoryPaper(
+                    id=row.names[0], title=paper.title, authors=paper.authors, how=code.how
+                )
+                for code in self._code(paper, evidence)
+                if code.name.casefold() == name
+            ]
+        return found[:PAGE]
+
+    # Following authors and searches
+
+    def _follows(self) -> list[tuple[PaperFollow, list[str]]]:
+        """Each follow with the ids it matches now."""
+        follows = self.library.follows()
+        if not follows:
+            return []
+        switched = self._switched()
+        rows = [
+            row for row, item in self._all() if switched(row.entry) and not (item and item.hidden)
+        ]
+        found: list[tuple[PaperFollow, list[str]]] = []
+        for identity, kind, value, seen in follows:
+            matches = [row for row in rows if _follows(row, kind, value)]
+            found.append(
+                (
+                    PaperFollow(
+                        id=identity,
+                        kind=cast("FollowKind", kind),
+                        value=value,
+                        total=len(matches),
+                        new=sum(not seen.intersection(row.names) for row in matches),
+                    ),
+                    [row.names[0] for row in matches],
+                )
+            )
+        return found
+
+    def follow(self, kind: FollowKind, value: str) -> None:
+        value = " ".join(value.split())[:200]
+        if not value:
+            raise FinThesisError("Enter a name or a search.")
+        now = [row.names[0] for row, _ in self._all() if _follows(row, kind, value)]
+        self.library.add_follow(kind, value, now)
+
+    def seen(self, identity: int) -> None:
+        for follow, ids in self._follows():
+            if follow.id == identity:
+                self.library.saw(identity, ids)
+
+    def unfollow(self, identity: int) -> None:
+        self.library.remove_follow(identity)
+
+    def paper(self, identity: str) -> Paper:
+        return self._find(identity)[0].entry.paper
 
     # Sources
 

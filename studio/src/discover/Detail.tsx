@@ -371,6 +371,36 @@ function Collections({ detail }: { detail: Detail }) {
   );
 }
 
+/** Papers linked to this repository, by the same evidence Papers shows. */
+function LinkedPapers({ id }: { id: number }) {
+  const { go } = useDiscovery();
+  const papers = useQuery({
+    queryKey: ["papers", "repository", id],
+    queryFn: ({ signal }) =>
+      api<Schema["RepositoryPaper"][]>("/papers/repository?id=" + id, signal),
+  });
+  if (!papers.data?.length) return null;
+  return (
+    <section className="panel pad stack" aria-label="Linked papers">
+      <h3>Papers linked to this repository</h3>
+      {papers.data.map((paper) => (
+        <p key={paper.id}>
+          <button
+            className="link"
+            onClick={() => go("/papers?paper=" + encodeURIComponent(paper.id))}
+          >
+            {paper.title}
+          </button>
+          <br />
+          <small className="muted">
+            {paper.authors.slice(0, 3).join(", ")} · {paper.how.join("; and ")}
+          </small>
+        </p>
+      ))}
+    </section>
+  );
+}
+
 export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
   const { environment, categories } = useDiscovery();
   const [tab, setTab] = useState<Tab>("Overview");
@@ -483,6 +513,7 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
           </button>
         ))}
       </div>
+      <LinkedPapers id={id} />
       <div role="tabpanel" aria-label={tab}>
         {tab === "Overview" && (
           <div className="dc-overview">
