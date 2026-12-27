@@ -1,16 +1,17 @@
-"""The one list of data sources, and the notebook for OpenBB.
+"""The one list of data sources, and the notebooks for OpenBB and CCXT.
 
 ``data_sources.json`` is read by this module and by the Studio pages, so a new
 source is one entry there. A data type says ``works`` only when the historical
 downloader accepts it; a test compares the two.
 """
 
+import ast
 import json
 import os
 from contextlib import ExitStack, suppress
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
@@ -21,10 +22,22 @@ from forge.lab import projects
 from forge.lab.editors import Editor
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
+from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
 
 FILE = Path(__file__).with_name("data_sources.json")
 IMPORT = "from openbb import obb"
+# CCXT's rate limiter multiplies by the request cost, so that one number is
+# turned back into a float after asking for text prices.
+CCXT = """import ccxt
+
+exchange = ccxt.{exchange}({{"enableRateLimit": True}})
+exchange.number = str  # keep prices exactly as the exchange sent them
+cost = exchange.calculate_rate_limiter_cost
+exchange.calculate_rate_limiter_cost = lambda *args: float(cost(*args))
+bars = exchange.fetch_ohlcv("{symbol}", "1m", limit=1000)"""
+
+type Library = Literal["openbb", "ccxt"]
 
 
 class Strict(BaseModel):
@@ -41,6 +54,11 @@ class Offered(Strict):
     status: Literal["works", "later"]
 
 
+class Pair(Strict):
+    id: str = Field(pattern=r"^[a-z0-9]+$")
+    symbol: str = Field(pattern=r"^[A-Z0-9/:]+$")
+
+
 class Source(Strict):
     id: str = Field(pattern=r"^[a-z0-9]+$")
     name: str
@@ -50,6 +68,7 @@ class Source(Strict):
     access: Literal["free", "key", "paid"]
     tag: Literal["", "Later", "Paid"]
     data: list[Offered]
+    ccxt: Pair | None = None
 
 
 class Provider(Strict):
@@ -64,10 +83,28 @@ class Group(Strict):
     sources: list[Provider]
 
 
+class Capability(Strict):
+    name: str
+    about: str
+    reach: str
+
+
+class Exchange(Pair):
+    name: str
+    about: str
+    website: str = Field(pattern=r"^https://")
+
+
+class Ccxt(Strict):
+    can: list[Capability]
+    exchanges: list[Exchange]
+
+
 class Catalogue(Strict):
     types: dict[str, DataType]
     sources: list[Source]
     openbb: list[Group]
+    ccxt: Ccxt
 
 
 @lru_cache(maxsize=1)
@@ -75,29 +112,64 @@ def catalogue() -> Catalogue:
     return Catalogue.model_validate_json(FILE.read_bytes())
 
 
-class OpenBBNotebook(Strict):
+class LibraryNotebook(Strict):
     project: UUID
     name: str = Field(min_length=1, max_length=64)
     editor: Editor = "marimo"
     environment: str = Field(min_length=1, max_length=36)
+    exchange: str = Field(default="kucoin", pattern=r"^[a-z0-9]+$")
 
 
-class OpenBBStarted(BaseModel):
+class LibraryStarted(BaseModel):
     notebook: str
 
 
-def _content(editor: Editor) -> str:
+class Exchanges(BaseModel):
+    exchanges: list[str]
+
+
+def ccxt_exchanges(paths: ProjectPaths, environment: str) -> list[str]:
+    """``ccxt.exchanges`` of that environment, read from its file, not imported."""
+    with env.lease(paths, environment) as (python, _):
+        for file in python.parent.parent.glob("lib/python*/site-packages/ccxt/__init__.py"):
+            for node in ast.parse(file.read_bytes()).body:
+                if isinstance(node, ast.Assign) and any(
+                    isinstance(target, ast.Name) and target.id == "exchanges"
+                    for target in node.targets
+                ):
+                    value: object = ast.literal_eval(node.value)
+                    if isinstance(value, list):
+                        return [str(item) for item in cast(list[object], value)]
+    return []
+
+
+def _code(paths: ProjectPaths, library: Library, body: LibraryNotebook) -> str:
+    if library == "openbb":
+        return IMPORT
+    value = catalogue()
+    symbols = {item.id: item.symbol for item in value.ccxt.exchanges}
+    symbols |= {s.ccxt.id: s.ccxt.symbol for s in value.sources if s.ccxt}
+    # Only a name CCXT itself lists may become part of the code.
+    if body.exchange not in symbols and body.exchange not in ccxt_exchanges(
+        paths, body.environment
+    ):
+        raise FinThesisError("CCXT does not list that exchange.")
+    return CCXT.format(exchange=body.exchange, symbol=symbols.get(body.exchange, "BTC/USDT"))
+
+
+def _content(editor: Editor, code: str, names: str) -> str:
     if editor == "marimo":
+        body = "".join(f"    {line}\n" if line else "\n" for line in code.splitlines())
         return (
             "import marimo\n\napp = marimo.App()\n\n\n"
-            f"@app.cell\ndef _():\n    {IMPORT}\n\n    return (obb,)\n\n\n"
+            f"@app.cell\ndef _():\n{body}\n    return ({names})\n\n\n"
             'if __name__ == "__main__":\n    app.run()\n'
         )
     cell: dict[str, object] = {
-        "id": "openbb",
+        "id": "source",
         "cell_type": "code",
         "metadata": {},
-        "source": IMPORT,
+        "source": code,
         "execution_count": None,
         "outputs": [],
     }
@@ -110,14 +182,17 @@ def _content(editor: Editor) -> str:
     return json.dumps(notebook, indent=2) + "\n"
 
 
-def create(context: ApplicationContext, body: OpenBBNotebook) -> str:
-    """A new notebook with the one import, using the environment that has OpenBB."""
+def create(context: ApplicationContext, library: Library, body: LibraryNotebook) -> str:
+    """A new notebook in the environment that has the library."""
     paths = context.paths
     projects.validate_name(body.name)
     project = projects.resolve(paths, str(body.project))
     installed = {p.name.lower() for p in env.details(paths, body.environment).packages}
-    if "openbb" not in installed:
-        raise FinThesisError("Install OpenBB in that environment first.")
+    if library not in installed:
+        label = "OpenBB" if library == "openbb" else "CCXT"
+        raise FinThesisError(f"Install {label} in that environment first.")
+    code = _code(paths, library, body)
+    names = "obb," if library == "openbb" else "bars, exchange"
     name = body.name + (".py" if body.editor == "marimo" else ".ipynb")
     with ExitStack() as stack:
         folder = projects.checked_directory(stack, project)
@@ -126,7 +201,7 @@ def create(context: ApplicationContext, body: OpenBBNotebook) -> str:
         inside = os.open("notebooks", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=folder)
         stack.callback(os.close, inside)
         try:
-            projects.publish_exclusive(inside, name, _content(body.editor))
+            projects.publish_exclusive(inside, name, _content(body.editor, code, names))
         except FileExistsError:
             raise FinThesisError("A notebook with this name already exists.") from None
     env.assign(paths, project, body.environment, "notebooks/" + name)
@@ -136,12 +211,19 @@ def create(context: ApplicationContext, body: OpenBBNotebook) -> str:
 def router(context: ApplicationContext) -> APIRouter:
     api = APIRouter(prefix="/data-sources")
 
-    @api.post("/openbb/notebook")
-    def openbb(body: OpenBBNotebook) -> OpenBBStarted:
+    @api.post("/{library}/notebook")
+    def notebook(library: Library, body: LibraryNotebook) -> LibraryStarted:
         try:
             with WorkspaceOwnership(context.paths):
-                return OpenBBStarted(notebook=create(context, body))
+                return LibraryStarted(notebook=create(context, library, body))
         except FinThesisError as error:
             raise HTTPException(409, str(error)) from None
+
+    @api.get("/ccxt/exchanges")
+    def exchanges(environment: str) -> Exchanges:
+        try:
+            return Exchanges(exchanges=ccxt_exchanges(context.paths, environment))
+        except (FinThesisError, OSError, SyntaxError, ValueError) as error:
+            raise HTTPException(409, "Cannot read CCXT in that environment.") from error
 
     return api

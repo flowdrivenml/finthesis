@@ -2,9 +2,16 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { api, type Workspace } from "./api";
 import { Handoff } from "./Handoff";
-import OpenBB from "./OpenBB";
+import Library from "./Library";
 import type { components } from "./schema";
-import { acquire, held, sources, types, type Source } from "./sources";
+import {
+  acquire,
+  held,
+  libraries,
+  sources,
+  types,
+  type Source,
+} from "./sources";
 import "./DataSources.css";
 
 type Schema = components["schemas"];
@@ -185,7 +192,8 @@ function SourcePage({
 
 export default function DataSources(workspace: Workspace) {
   const id = location.pathname.split("/")[2] ?? "";
-  if (id === "openbb") return <OpenBB {...workspace} />;
+  const library = libraries.find((l) => l.id === id);
+  if (library) return <Library {...workspace} library={library.id} />;
   const source = sources.find((s) => s.id === id);
   if (source) return <SourcePage source={source} workspace={workspace} />;
   return (
@@ -193,7 +201,7 @@ export default function DataSources(workspace: Workspace) {
       <h1>Data sources</h1>
       {id && <p role="alert">There is no source at this address.</p>}
       <ul className="ds-index panel">
-        {[...sources, { id: "openbb", name: "OpenBB", about: "", tag: "" }].map(
+        {[...sources, ...libraries.map((l) => ({ ...l, about: "" }))].map(
           (s) => (
             <li key={s.id}>
               <a

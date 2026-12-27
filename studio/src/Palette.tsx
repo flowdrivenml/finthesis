@@ -16,7 +16,7 @@ import { notebookTitle, projectTitle } from "./names";
 import { notebookList } from "./notebooks";
 import { pinPath, recent } from "./pins";
 import { groups, tools, type Group } from "./tools";
-import { sources } from "./sources";
+import { libraries, sources } from "./sources";
 import { useLayout } from "./useLayout";
 import { useApps } from "./apps";
 import { specializationPath } from "./discover/model";
@@ -106,7 +106,7 @@ export default function Palette({
           </CommandGroup>
         ))}
       <CommandGroup heading="Data sources">
-        {[...sources, { id: "openbb", name: "OpenBB" }].map((source) => (
+        {[...sources, ...libraries].map((source) => (
           <CommandItem
             key={source.id}
             value={"data source " + source.name}

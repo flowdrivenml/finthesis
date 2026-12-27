@@ -96,3 +96,8 @@
     min-width: 0;
   }
 }
+.ds-exchanges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -87,7 +87,11 @@
      "type": "liquidations",
      "status": "later"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "binance",
+    "symbol": "BTC/USDT"
+   }
   },
   {
    "id": "bybit",
@@ -110,7 +114,11 @@
      "type": "option_trades",
      "status": "works"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "bybit",
+    "symbol": "BTC/USDT"
+   }
   },
   {
    "id": "okx",
@@ -133,7 +141,11 @@
      "type": "option_trades",
      "status": "works"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "okx",
+    "symbol": "BTC/USDT"
+   }
   },
   {
    "id": "bitget",
@@ -152,7 +164,11 @@
      "type": "order_book",
      "status": "works"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "bitget",
+    "symbol": "BTC/USDT"
+   }
   },
   {
    "id": "gateio",
@@ -171,7 +187,11 @@
      "type": "order_book",
      "status": "works"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "gate",
+    "symbol": "BTC/USDT"
+   }
   },
   {
    "id": "deribit",
@@ -198,7 +218,11 @@
      "type": "funding",
      "status": "later"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "deribit",
+    "symbol": "BTC/USD:BTC"
+   }
   },
   {
    "id": "kraken",
@@ -217,7 +241,11 @@
      "type": "bars",
      "status": "later"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "kraken",
+    "symbol": "BTC/USDT"
+   }
   },
   {
    "id": "lighter",
@@ -240,7 +268,11 @@
      "type": "mark_prices",
      "status": "later"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "lighter",
+    "symbol": "BTC/USDC:USDC"
+   }
   },
   {
    "id": "hyperliquid",
@@ -267,7 +299,11 @@
      "type": "open_interest",
      "status": "later"
     }
-   ]
+   ],
+   "ccxt": {
+    "id": "hyperliquid",
+    "symbol": "BTC/USDC:USDC"
+   }
   },
   {
    "id": "dukascopy",
@@ -465,5 +501,85 @@
     }
    ]
   }
- ]
+ ],
+ "ccxt": {
+  "can": [
+   {
+    "name": "Bars",
+    "about": "Open, high, low, close and volume",
+    "reach": "Most exchanges"
+   },
+   {
+    "name": "Market lists",
+    "about": "Symbols, tick sizes and contract details",
+    "reach": "Most exchanges"
+   },
+   {
+    "name": "Funding history",
+    "about": "Funding rates for perpetuals",
+    "reach": "Many exchanges"
+   },
+   {
+    "name": "Open interest",
+    "about": "Open positions over time",
+    "reach": "Some exchanges"
+   },
+   {
+    "name": "Recent trades",
+    "about": "Usually only the latest trades, not full history",
+    "reach": "Most exchanges"
+   }
+  ],
+  "exchanges": [
+   {
+    "id": "kucoin",
+    "name": "KuCoin",
+    "about": "Spot and futures",
+    "website": "https://www.kucoin.com",
+    "symbol": "BTC/USDT"
+   },
+   {
+    "id": "mexc",
+    "name": "MEXC",
+    "about": "Spot and futures",
+    "website": "https://www.mexc.com",
+    "symbol": "BTC/USDT"
+   },
+   {
+    "id": "htx",
+    "name": "HTX",
+    "about": "Spot and futures",
+    "website": "https://www.htx.com",
+    "symbol": "BTC/USDT"
+   },
+   {
+    "id": "bingx",
+    "name": "BingX",
+    "about": "Spot and futures",
+    "website": "https://bingx.com",
+    "symbol": "BTC/USDT"
+   },
+   {
+    "id": "bitfinex",
+    "name": "Bitfinex",
+    "about": "Spot and derivatives",
+    "website": "https://www.bitfinex.com",
+    "symbol": "BTC/USDT"
+   },
+   {
+    "id": "bitstamp",
+    "name": "Bitstamp",
+    "about": "Spot, one of the oldest exchanges",
+    "website": "https://www.bitstamp.net",
+    "symbol": "BTC/USD"
+   },
+   {
+    "id": "upbit",
+    "name": "Upbit",
+    "about": "Korean spot markets",
+    "website": "https://upbit.com",
+    "symbol": "BTC/KRW"
+   }
+  ]
+ }
 }

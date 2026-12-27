@@ -71,7 +71,7 @@ test(
       const list = nav.getByRole("group", { name: "Sources" });
       const toggle = nav.getByRole("button", { name: "Data sources" });
       await nav.getByText("Will be replaced").waitFor();
-      assert.equal(await list.getByRole("link").count(), 13);
+      assert.equal(await list.getByRole("link").count(), 14);
 
       // The list stays as it was left, and works from the keyboard.
       await toggle.focus();
@@ -268,6 +268,74 @@ test(
       // Nothing is installed: the package only waits for the usual review.
       await page.getByText("openbb", { exact: true }).first().waitFor();
 
+      // CCXT: arriving from a source chooses that exchange.
+      await page.goto(
+        new URL("/data-sources/ccxt?exchange=gate", page.url()).href,
+      );
+      await page.getByRole("heading", { name: "Thank you, CCXT" }).waitFor();
+      assert.match(page.url(), /ccxt\?exchange=gate$/);
+      const exchange = page.getByRole("combobox", {
+        name: "Exchange for the notebook",
+      });
+      assert.equal(await exchange.inputValue(), "gate");
+      await page.getByRole("link", { name: "KuCoin website" }).waitFor();
+      await page.getByLabel("Search CCXT sources").fill("funding");
+      await page.getByText("Funding rates for perpetuals").waitFor();
+      assert.equal(await page.getByText("Market lists").count(), 0);
+      await page.getByLabel("Search CCXT sources").fill("");
+      await shot("ccxt-1440");
+      await page.getByRole("button", { name: "Install CCXT" }).click();
+      await page.getByRole("heading", { name: "Environments" }).waitFor();
+      assert.match(page.url(), new RegExp(`environment=${identity}&add=ccxt`));
+      await page.getByText("ccxt", { exact: true }).first().waitFor();
+
+      // Installed: the environment's own list, and the chosen exchange is sent.
+      await page.route(`**/api/v1/environments/${identity}`, (route) =>
+        route.fulfill({
+          json: {
+            packages: [{ name: "ccxt", version: "4.5.99", direct: true }],
+            notebooks: [],
+            lock: null,
+            problem: null,
+          },
+        }),
+      );
+      await page.route("**/api/v1/data-sources/ccxt/exchanges?*", (route) =>
+        route.fulfill({ json: { exchanges: ["gate", "zaif"] } }),
+      );
+      let sent: Record<string, string> = {};
+      await page.route("**/api/v1/data-sources/ccxt/notebook", (route) => {
+        sent = route.request().postDataJSON();
+        return route.fulfill({ json: { notebook: "ccxt.py" } });
+      });
+      await page.route("**/api/v1/projects", (route) =>
+        route.fulfill({
+          json: [
+            {
+              id: identity,
+              name: "study",
+              notebooks: [],
+              description: "",
+              environment: identity,
+              overrides: {},
+              modified: {},
+              kind: "research",
+            },
+          ],
+        }),
+      );
+      await page.goto(
+        new URL("/data-sources/ccxt?exchange=kraken", page.url()).href,
+      );
+      await page.getByText("CCXT 4.5.99 is installed in macro").waitFor();
+      await page.getByRole("button", { name: "zaif" }).waitFor();
+      await page.getByLabel("Notebook project").selectOption(identity);
+      await page.getByLabel("Notebook type").selectOption("JupyterLab");
+      await page.getByRole("button", { name: "Use in a notebook" }).click();
+      await page.getByText("Created ccxt.py.").waitFor();
+      assert.equal(sent.exchange, "kraken");
+      assert.equal(sent.editor, "jupyter");
+
       await page.setViewportSize({ width: 400, height: 850 });
       await page.goto(new URL("/data-sources/openbb", page.url()).href);
       await page.getByRole("heading", { name: "Thank you, OpenBB" }).waitFor();
@@ -280,7 +348,13 @@ test(
         .getByText("Reading your datasets")
         .waitFor({ state: "detached" });
       await shot("binance-400");
+      await page.goto(new URL("/data-sources/ccxt", page.url()).href);
+      await page.getByRole("heading", { name: "Thank you, CCXT" }).waitFor();
+      await fits();
+      await shot("ccxt-400");
       await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto(new URL("/data-sources/binance", page.url()).href);
+      await page.getByRole("heading", { name: "Binance", level: 1 }).waitFor();
       await page.evaluate(() => (localStorage.theme = "light"));
       await page.reload();
       await page.getByRole("heading", { name: "Binance", level: 1 }).waitFor();

@@ -1,6 +1,8 @@
 """The source list matches the downloader, and saved sidebars gain it once."""
 
 import json
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -38,6 +40,14 @@ def test_works_means_the_downloader_accepts_it() -> None:
         assert all(item.type in catalogue.types for item in source.data)
         assert bool(source.tag) == (not listed[source.id])
     assert sum(len(group.sources) for group in catalogue.openbb) == 17
+    # CCXT's own names; "gate" is its name for Gate.io.
+    assert {s.id: s.ccxt.id for s in catalogue.sources if s.ccxt} == {
+        **{
+            name: name
+            for name in ("binance bybit okx bitget deribit kraken lighter hyperliquid".split())
+        },
+        "gateio": "gate",
+    }
 
 
 @pytest.fixture
@@ -110,16 +120,71 @@ def test_openbb_notebook_uses_the_chosen_environment(
     monkeypatch.setattr(data_sources.env, "details", details)
     monkeypatch.setattr(data_sources.env, "assign", assign)
     identity = str(uuid4())
-    body = data_sources.OpenBBNotebook(
+    body = data_sources.LibraryNotebook(
         project=UUID(project.id), name="openbb", environment=identity
     )
     with pytest.raises(FinThesisError, match="Install OpenBB"):
-        data_sources.create(context, body)
+        data_sources.create(context, "openbb", body)
     installed.append("openbb")
-    assert data_sources.create(context, body) == "openbb.py"
+    assert data_sources.create(context, "openbb", body) == "openbb.py"
     written = (project.directory / "notebooks/openbb.py").read_text()
     compile(written, "openbb.py", "exec")
     assert written.count("import ") == 2 and data_sources.IMPORT in written
     assert assigned == [(identity, "notebooks/openbb.py")]
     with pytest.raises(FinThesisError, match="already exists"):
-        data_sources.create(context, body)
+        data_sources.create(context, "openbb", body)
+
+
+def test_ccxt_notebook_uses_the_chosen_exchange(
+    context: ApplicationContext, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    projects.initialize(context.paths, "study")
+    project = projects.resolve(context.paths, "study")
+    package = tmp_path / "env/lib/python3.13/site-packages/ccxt"
+    package.mkdir(parents=True)
+    # Read, never run: importing this file would fail.
+    (package / "__init__.py").write_text("raise SystemExit\nexchanges = ['gate', 'zaif']\n")
+
+    @contextmanager
+    def lease(_: object, __: str) -> Generator[tuple[Path, None]]:
+        yield tmp_path / "env/bin/python", None
+
+    def details(_: object, __: str) -> env.EnvironmentDetails:
+        return env.EnvironmentDetails(
+            packages=[Package(name="ccxt", version="4.5.99", direct=True)],
+            notebooks=[],
+            lock=None,
+            problem=None,
+        )
+
+    def assign(*_: object) -> None:
+        pass
+
+    monkeypatch.setattr(data_sources.env, "lease", lease)
+    monkeypatch.setattr(data_sources.env, "details", details)
+    monkeypatch.setattr(data_sources.env, "assign", assign)
+    assert data_sources.ccxt_exchanges(context.paths, "x") == ["gate", "zaif"]
+
+    def notebook(name: str, exchange: str, editor: str = "marimo") -> str:
+        body = data_sources.LibraryNotebook.model_validate(
+            {
+                "project": project.id,
+                "name": name,
+                "environment": str(uuid4()),
+                "exchange": exchange,
+                "editor": editor,
+            }
+        )
+        made = data_sources.create(context, "ccxt", body)
+        return (project.directory / "notebooks" / made).read_text()
+
+    gate = notebook("gate", "gate")
+    compile(gate, "gate.py", "exec")
+    assert 'ccxt.gate({"enableRateLimit": True})' in gate
+    assert "exchange.number = str" in gate and '"BTC/USDT"' in gate
+    assert "ccxt.zaif(" in notebook("zaif", "zaif")
+    cell = json.loads(notebook("upbit", "upbit", "jupyter"))["cells"][0]
+    compile(cell["source"], "upbit", "exec")
+    assert '"BTC/KRW"' in cell["source"]
+    with pytest.raises(FinThesisError, match="does not list"):
+        notebook("other", "nothere")

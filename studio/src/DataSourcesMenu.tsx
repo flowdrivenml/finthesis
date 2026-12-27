@@ -1,7 +1,7 @@
 /** The Data sources entry: a list that stays open or closed as it was left. */
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { openbbCount, sources } from "./sources";
+import { libraries, sources } from "./sources";
 import type { Tool } from "./tools";
 
 const KEY = "studio:data-sources-open";
@@ -57,7 +57,7 @@ export default function DataSourcesMenu({
         <div className="sb-list" role="group" aria-label="Sources">
           {sources.map((s) => link(s.id, s.name, s.tag))}
           <hr />
-          {link("openbb", "OpenBB", openbbCount + " sources")}
+          {libraries.map((l) => link(l.id, l.name, l.tag))}
         </div>
       )}
     </>

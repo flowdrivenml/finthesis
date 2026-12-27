@@ -1290,7 +1290,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/data-sources/openbb/notebook": {
+    "/api/v1/data-sources/{library}/notebook": {
         parameters: {
             query?: never;
             header?: never;
@@ -1299,8 +1299,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Openbb */
-        post: operations["openbb_api_v1_data_sources_openbb_notebook_post"];
+        /** Notebook */
+        post: operations["notebook_api_v1_data_sources__library__notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-sources/ccxt/exchanges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exchanges */
+        get: operations["exchanges_api_v1_data_sources_ccxt_exchanges_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5463,6 +5480,11 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** Exchanges */
+        Exchanges: {
+            /** Exchanges */
+            exchanges: string[];
+        };
         /** Export */
         Export: {
             family: components["schemas"]["Family"];
@@ -6291,6 +6313,30 @@ export interface components {
              */
             noted: boolean;
         };
+        /** LibraryNotebook */
+        LibraryNotebook: {
+            /**
+             * Project
+             * Format: uuid
+             */
+            project: string;
+            /** Name */
+            name: string;
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+            /** Environment */
+            environment: string;
+            /**
+             * Exchange
+             * @default kucoin
+             */
+            exchange: string;
+        };
+        /** LibraryStarted */
+        LibraryStarted: {
+            /** Notebook */
+            notebook: string;
+        };
         /**
          * Link
          * @description A way to reach categories that are not part of the specialization itself.
@@ -6723,25 +6769,6 @@ export interface components {
         Open: {
             /** Notebook */
             notebook?: string | null;
-        };
-        /** OpenBBNotebook */
-        OpenBBNotebook: {
-            /**
-             * Project
-             * Format: uuid
-             */
-            project: string;
-            /** Name */
-            name: string;
-            /** @default marimo */
-            editor: components["schemas"]["Editor"];
-            /** Environment */
-            environment: string;
-        };
-        /** OpenBBStarted */
-        OpenBBStarted: {
-            /** Notebook */
-            notebook: string;
         };
         /** OpenResult */
         OpenResult: {
@@ -11641,16 +11668,18 @@ export interface operations {
             };
         };
     };
-    openbb_api_v1_data_sources_openbb_notebook_post: {
+    notebook_api_v1_data_sources__library__notebook_post: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                library: "openbb" | "ccxt";
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OpenBBNotebook"];
+                "application/json": components["schemas"]["LibraryNotebook"];
             };
         };
         responses: {
@@ -11660,7 +11689,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OpenBBStarted"];
+                    "application/json": components["schemas"]["LibraryStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchanges_api_v1_data_sources_ccxt_exchanges_get: {
+        parameters: {
+            query: {
+                environment: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Exchanges"];
                 };
             };
             /** @description Validation Error */

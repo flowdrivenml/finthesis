@@ -385,7 +385,8 @@ function Detail({
   const [pending, setPending] = useState<Pending[]>(() => {
     const url = new URLSearchParams(location.search);
     const add = url.get("add");
-    return add === "openbb" && url.get("environment") === item.id
+    return (add === "openbb" || add === "ccxt") &&
+      url.get("environment") === item.id
       ? [{ name: add, requirement: add }]
       : [];
   });

@@ -11,13 +11,20 @@ export type Source = {
   access: "free" | "key" | "paid";
   tag: "" | "Later" | "Paid";
   data: { type: DataType; status: "works" | "later" }[];
+  ccxt?: { id: string; symbol: string };
 };
 
 export const types: Record<DataType, { name: string; about: string }> =
   list.types;
 export const sources = list.sources as Source[];
 export const openbb = list.openbb;
+export const ccxt = list.ccxt;
 export const openbbCount = openbb.reduce((n, g) => n + g.sources.length, 0);
+/** Libraries with many sources of their own. Each has one shared page. */
+export const libraries = [
+  { id: "openbb", name: "OpenBB", tag: openbbCount + " sources" },
+  { id: "ccxt", name: "CCXT", tag: "100+ exchanges" },
+] as const;
 
 /** How each working type is chosen in the existing acquisition flow. */
 export const acquire: Partial<Record<DataType, string>> = {
