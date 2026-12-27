@@ -216,6 +216,20 @@
   display: flex;
   flex-direction: column;
 }
+.pp-sources label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pp-sources input {
+  flex: none;
+  width: 15px;
+  min-height: 15px;
+}
+.pp-feed input {
+  flex: 1 1 260px;
+  min-width: 0;
+}
 .pp-follow {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));

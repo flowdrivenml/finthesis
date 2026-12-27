@@ -54,6 +54,24 @@ store.replace(
                 PaperLink(source="nep-rmg", url="https://d.repec.org/n?u=RePEc:x:y:1")
             ],
         ),
+        entry(
+            "",
+            "Synthetic classic article",
+            1,
+            1,
+            arxiv_id="",
+            doi="10.1000/classic",
+            sources=["classics-x"],
+            journal="Journal of Made-up Finance",
+            status="published",
+            classic=True,
+            citations=1234,
+            abstract="",
+            published=date(1999, 1, 1),
+            links=[
+                PaperLink(source="classics-x", url="https://doi.org/10.1000/classic")
+            ],
+        ),
     ]
 )
 store.note("arxiv", now=time.time(), error="", received=2)

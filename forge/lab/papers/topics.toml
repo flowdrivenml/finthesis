@@ -10,7 +10,9 @@ prediction-market-developer = "Prediction markets"
 
 [finance]
 # arXiv subjects and lists that are finance research by themselves.
-subjects = ["q-fin.*", "nep-mst", "nep-fmk", "nep-rmg"]
+subjects = ["q-fin.*", "nep-mst", "nep-fmk", "nep-rmg", "journal-finance"]
+# Central banks write on all of economics: what matches a topic here is kept.
+topic_sources = ["fed-feds", "fed-ifdp", "bis"]
 # Machine-learning papers were searched for market words already, and the
 # payments list only needs to touch markets: one mention in the abstract counts.
 one_mention = ["cs.LG", "stat.ML", "nep-pay"]

@@ -25,6 +25,22 @@ class PaperRefreshRequest(BaseModel):
     automatic: bool = False
 
 
+class Switch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    group: str = Field(max_length=20)
+    enabled: bool
+
+
+class Address(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(min_length=8, max_length=2000)
+
+
+class Removal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: int
+
+
 def router(papers: service.Papers) -> APIRouter:
     api = APIRouter(prefix="/papers")
 
@@ -58,5 +74,21 @@ def router(papers: service.Papers) -> APIRouter:
     @api.post("/refresh/cancel")
     def cancel() -> None:
         papers.cancel()
+
+    @api.post("/sources")
+    def switch(body: Switch) -> None:
+        papers.switch(body.group, body.enabled)
+
+    @api.post("/feeds/preview")
+    def preview(body: Address) -> service.FeedPreview:
+        return papers.preview_feed(body.url)
+
+    @api.post("/feeds")
+    def add(body: Address) -> None:
+        papers.add_feed(body.url)
+
+    @api.post("/feeds/remove")
+    def remove(body: Removal) -> None:
+        papers.remove_feed(body.id)
 
     return api

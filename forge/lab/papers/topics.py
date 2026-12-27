@@ -22,6 +22,7 @@ class Strict(BaseModel):
 
 class Finance(Strict):
     subjects: list[str]
+    topic_sources: list[str] = Field(default_factory=list[str])
     evidence: list[str] = Field(min_length=1)
     one_mention: list[str] = Field(default_factory=list[str])
     title_evidence: list[str] = Field(default_factory=list[str])
@@ -99,6 +100,8 @@ def _subject(wanted: list[str], paper: Paper) -> str:
 def finance(rules: Rules, paper: Paper) -> str:
     """Why this is finance research, or empty."""
     if code := _subject(rules.finance.subjects, paper):
+        if code == "journal-finance":
+            return "published in a finance journal"
         return f"listed under {code}"
     if title := _found([*rules.finance.evidence, *rules.finance.title_evidence], paper.title):
         return f"title says “{title[0]}”"
@@ -107,6 +110,8 @@ def finance(rules: Rules, paper: Paper) -> str:
         return f"abstract says “{body[0]}” and “{body[1]}”"
     if body and _subject(rules.finance.one_mention, paper):
         return f"abstract says “{body[0]}”"
+    if set(paper.sources) & set(rules.finance.topic_sources) and (found := match(rules, paper)):
+        return found[0].reason
     return ""
 
 

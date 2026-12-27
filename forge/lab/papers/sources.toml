@@ -36,6 +36,58 @@ nep-ets = "Econometric Time Series"
 nep-ecm = "Econometrics"
 nep-pay = "Payment Systems and Financial Technology"
 
+[fed]
+name = "Federal Reserve"
+hosts = ["www.federalreserve.gov"]
+# Public domain, with the Board cited as the source.
+notice = "Federal Reserve working papers are public domain; source: Board of Governors of the Federal Reserve System."
+
+[fed.feeds]
+fed-feds = "https://www.federalreserve.gov/feeds/feds.xml"
+fed-ifdp = "https://www.federalreserve.gov/feeds/ifdp.xml"
+
+[bis]
+name = "BIS"
+feed = "https://www.bis.org/doclist/bis_fsi_publs.rss"
+hosts = ["www.bis.org"]
+# Reuse is limited to non-commercial use and short extracts, so abstracts are
+# used for matching only and never stored or shown.
+store_abstracts = false
+notice = "BIS publications are cited as published by the Bank for International Settlements."
+
+[crossref]
+endpoint = "https://api.crossref.org"
+hosts = ["api.crossref.org"]
+# The public pool: no email address is sent. Never faster than one a second.
+interval_seconds = 1.0
+recent = 40
+classics = 25
+# Citation counts and classics are asked for at most this often.
+classics_every_days = 30
+# Titles, authors, dates and counts only. Abstracts may be copyrighted.
+ssrn_terms = "financial market trading portfolio"
+notice = "Journal and SSRN records and citation counts are from Crossref."
+
+# ISSNs checked against api.crossref.org/journals on 2026-12-27. A "general"
+# journal publishes far more than finance, so its articles need market words.
+journals = [
+  { issn = "0022-1082", name = "Journal of Finance" },
+  { issn = "0893-9454", name = "Review of Financial Studies" },
+  { issn = "0304-405X", name = "Journal of Financial Economics" },
+  { issn = "1386-4181", name = "Journal of Financial Markets" },
+  { issn = "1469-7688", name = "Quantitative Finance" },
+  { issn = "0960-1627", name = "Mathematical Finance" },
+  { issn = "0949-2984", name = "Finance and Stochastics" },
+  { issn = "1479-8409", name = "Journal of Financial Econometrics" },
+  { issn = "0012-9682", name = "Econometrica", general = true },
+  { issn = "0030-364X", name = "Operations Research", general = true },
+]
+
+[hf]
+name = "Hugging Face Papers"
+feed = "https://huggingface.co/api/daily_papers?limit=100"
+hosts = ["huggingface.co"]
+
 [nber]
 name = "NBER"
 feed = "https://back.nber.org/rss/new.xml"

@@ -15,6 +15,7 @@ from .models import Entry, Paper
 
 VERSION = 1
 MAX_NOTE = 20_000
+MAX_FEEDS = 30
 
 type PaperReading = Literal["to_read", "reading", "read"]
 
@@ -23,6 +24,9 @@ CREATE TABLE IF NOT EXISTS item (
   id INTEGER PRIMARY KEY, data TEXT NOT NULL,
   reading TEXT CHECK (reading IN ('to_read','reading','read')),
   note TEXT NOT NULL DEFAULT '', hidden INTEGER NOT NULL DEFAULT 0, changed_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS feed (
+  id INTEGER PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS switch (source TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS key (
   key TEXT PRIMARY KEY, item INTEGER NOT NULL REFERENCES item(id) ON DELETE CASCADE);
 """
@@ -70,6 +74,33 @@ class Library:
                 yield db
         finally:
             db.close()
+
+    def feeds(self) -> list[tuple[int, str, str]]:
+        if not self.path.exists():
+            return []
+        with self._open() as db:
+            return db.execute("SELECT id, url, title FROM feed ORDER BY id").fetchall()
+
+    def add_feed(self, url: str, title: str) -> None:
+        with self._open() as db:
+            if db.execute("SELECT count(*) FROM feed").fetchone()[0] >= MAX_FEEDS:
+                raise FinThesisError(f"Keep at most {MAX_FEEDS} feeds.")
+            db.execute("INSERT OR IGNORE INTO feed (url, title) VALUES (?, ?)", (url, title))
+
+    def remove_feed(self, identity: int) -> None:
+        with self._open() as db:
+            db.execute("DELETE FROM feed WHERE id=?", (identity,))
+
+    def switches(self) -> dict[str, bool]:
+        """Only the groups the reader changed."""
+        if not self.path.exists():
+            return {}
+        with self._open() as db:
+            return {s: bool(e) for s, e in db.execute("SELECT source, enabled FROM switch")}
+
+    def switch(self, group: str, enabled: bool) -> None:
+        with self._open() as db:
+            db.execute("INSERT OR REPLACE INTO switch VALUES (?, ?)", (group, int(enabled)))
 
     def items(self) -> list[tuple[list[str], Item]]:
         if not self.path.exists():

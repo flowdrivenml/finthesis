@@ -21,6 +21,7 @@ type Change = { reading?: string; note?: string; hidden?: boolean };
 
 const tabs = [
   ["for_you", "For you"],
+  ["classics", "Classics"],
   ["with_code", "With code"],
   ["reading", "Reading list"],
   ["hidden", "Hidden"],
@@ -29,7 +30,54 @@ const sources: Record<string, string> = {
   arxiv: "arXiv",
   repec: "RePEc lists",
   nber: "NBER",
+  central: "Central banks",
+  journals: "Journals",
+  ssrn: "SSRN",
+  hf: "Hugging Face",
+  feeds: "Your own feeds",
 };
+/** What "Read on" names, and what each switch is for. */
+const places: Record<string, string> = {
+  ...sources,
+  repec: "RePEc",
+  central: "the publisher",
+  journals: "the journal",
+  hf: "Hugging Face",
+  feeds: "the site",
+};
+const about: Record<string, [string, string]> = {
+  arxiv: ["New quantitative finance preprints", "Full abstracts, free to read"],
+  repec: [
+    "Lists for microstructure, risk, forecasting and more",
+    "Each list has a named editor",
+  ],
+  nber: ["Leading economics working papers", "Titles and links only"],
+  central: [
+    "Working papers from the Federal Reserve and BIS",
+    "BIS: titles and links only",
+  ],
+  journals: [
+    "New and most cited articles from chosen finance journals",
+    "Titles and counts from Crossref; many articles are paid",
+  ],
+  ssrn: [
+    "Finance working papers, found through Crossref",
+    "Titles only. Off at first",
+  ],
+  hf: [
+    "AI papers the community votes for",
+    "Only those about markets. Off at first",
+  ],
+  feeds: [
+    "Any journal or blog that offers RSS or Atom",
+    "Paste its address below",
+  ],
+};
+/** Counted by Crossref, or nothing: never a zero that was not counted. */
+const cited = (count: number | null) =>
+  count == null
+    ? "Not counted yet"
+    : `${count.toLocaleString("en")}, counted by Crossref`;
 const statuses: Record<Detail["status"], string> = {
   preprint: "Preprint, not peer reviewed",
   working_paper: "Working paper, not peer reviewed",
@@ -69,7 +117,9 @@ export default function Papers({ navigate }: Workspace) {
   const q = params.get("q") ?? "";
   const source = params.get("source") ?? "";
   const topic = params.get("topic") ?? "";
-  const sort = params.get("sort") ?? "best";
+  // Classics are by citations unless another order is asked for.
+  const wanted = params.get("sort") ?? "best";
+  const sort = tab === "classics" && wanted === "best" ? "cited" : wanted;
   const chosen = params.get("paper") ?? "";
   const go = (changes: Record<string, string>, replace = false) => {
     const next = new URLSearchParams(location.search);
@@ -156,7 +206,12 @@ export default function Papers({ navigate }: Workspace) {
   const selected = chosen || cards[0]?.id || "";
   const days: [string, Card[]][] = [];
   for (const card of cards) {
-    const name = sort === "best" ? "Best match first" : dayName(card);
+    const name =
+      sort === "best"
+        ? "Best match first"
+        : sort === "cited"
+          ? "Most cited first"
+          : dayName(card);
     const last = days.at(-1);
     if (last?.[0] === name) last[1].push(card);
     else days.push([name, [card]]);
@@ -306,9 +361,10 @@ export default function Papers({ navigate }: Workspace) {
                   })
                 }
               >
-                <option value="best">Best match</option>
+                {tab !== "classics" && <option value="best">Best match</option>}
                 <option value="newest">Newest</option>
                 <option value="oldest">Oldest</option>
+                <option value="cited">Most cited</option>
               </select>
             </label>
           </div>
@@ -332,6 +388,17 @@ export default function Papers({ navigate }: Workspace) {
               Choose what you follow
             </button>
           </div>
+          {tab === "classics" && (
+            <p className="muted">
+              The most cited articles of the chosen journals, counted by
+              Crossref. Not advice, and not checked by FinThesis.
+            </p>
+          )}
+          {sort === "cited" && tab !== "classics" && (
+            <p className="muted">
+              Most new papers have no count yet, so they follow by date.
+            </p>
+          )}
           {data && !followed.length && tab === "for_you" && (
             <p className="muted">
               You follow nothing yet, so all finance papers are shown.
@@ -372,6 +439,11 @@ export default function Papers({ navigate }: Workspace) {
                               <span className="pp-topic">{card.topic}</span>
                             )}
                             <span>{sources[card.source]}</span>
+                            {card.citations != null && (
+                              <span>
+                                {card.citations.toLocaleString("en")} citations
+                              </span>
+                            )}
                             {card.code && (
                               <span className="pp-code">
                                 <Code aria-hidden="true" /> Code available
@@ -426,23 +498,132 @@ function empty(tab: string, filtered: boolean) {
 }
 
 function Sources({ data }: { data: Overview }) {
+  const client = useQueryClient();
+  const reread = () => client.invalidateQueries({ queryKey: ["papers"] });
+  const [picked, pick] = useState<Record<string, boolean>>({});
+  const toggle = useMutation({
+    mutationFn: (body: { group: string; enabled: boolean }) =>
+      post("/papers/sources", body),
+    onSettled: reread,
+    onError: () => pick({}),
+  });
+  const [url, setUrl] = useState("");
+  const preview = useMutation({
+    mutationFn: () =>
+      post<Schema["FeedPreview"]>("/papers/feeds/preview", { url }),
+  });
+  const add = useMutation({
+    mutationFn: (address: string) => post("/papers/feeds", { url: address }),
+    onSuccess: () => {
+      setUrl("");
+      preview.reset();
+      return reread();
+    },
+  });
+  const remove = useMutation({
+    mutationFn: (id: number) => post("/papers/feeds/remove", { id }),
+    onSuccess: reread,
+  });
+  const on = (group: Schema["PaperSwitch"]) =>
+    picked[group.id] ?? group.enabled;
   return (
     <section className="panel pad stack" aria-label="Sources">
-      <h2>Where papers come from</h2>
-      <p className="muted">All free, no account needed.</p>
+      <div className="between">
+        <h2>Where papers come from</h2>
+        <span className="muted">
+          {data.switches.filter(on).length} on. All free, no account needed.
+        </span>
+      </div>
       <ul className="pp-sources">
-        {data.sources.map((source) => (
-          <li key={source.id}>
-            <strong>{source.name}</strong>
-            <span className="muted">
-              {source.succeeded_at
-                ? `${when(source.succeeded_at)} · ${source.received} received`
-                : "Not read yet"}
-            </span>
-            {source.error && <span role="alert">{source.error}</span>}
-          </li>
-        ))}
+        {data.switches.map((group) => {
+          const members = data.sources.filter((s) => s.group === group.id);
+          const last = Math.max(0, ...members.map((s) => s.succeeded_at ?? 0));
+          const failed = members.filter((s) => s.error);
+          return (
+            <li key={group.id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={on(group)}
+                  onChange={(e) => {
+                    const enabled = e.target.checked;
+                    pick((old) => ({ ...old, [group.id]: enabled }));
+                    toggle.mutate({ group: group.id, enabled });
+                  }}
+                />
+                <strong>{group.name}</strong>
+              </label>
+              <span>{about[group.id][0]}</span>
+              <span className="muted">{about[group.id][1]}</span>
+              <span className="muted">
+                {last ? when(last) : "Not read yet"}
+              </span>
+              {!!failed.length && on(group) && (
+                <span role="alert">
+                  {failed[0].name}: {failed[0].error}
+                  {failed.length > 1 && ` (and ${failed.length - 1} more)`}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
+      <form
+        className="row pp-feed"
+        onSubmit={(e) => {
+          e.preventDefault();
+          preview.mutate();
+        }}
+      >
+        <input
+          type="url"
+          required
+          aria-label="Feed address"
+          placeholder="https://example.org/feed.xml"
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            preview.reset();
+          }}
+        />
+        <button disabled={preview.isPending}>
+          {preview.isPending ? "Reading…" : "Preview feed"}
+        </button>
+      </form>
+      {preview.data && (
+        <div className="stack">
+          <strong>
+            {preview.data.title}: {preview.data.count} entries
+          </strong>
+          <ul>
+            {preview.data.titles.map((title, i) => (
+              <li key={i}>{title}</li>
+            ))}
+          </ul>
+          <button
+            className="primary"
+            disabled={add.isPending}
+            onClick={() => add.mutate(preview.data.url)}
+          >
+            Add this feed
+          </button>
+        </div>
+      )}
+      {[preview.error, add.error, remove.error, toggle.error]
+        .filter((error) => !!error)
+        .map((error) => (
+          <p role="alert" key={error!.message}>
+            {error!.message}
+          </p>
+        ))}
+      {data.feeds.map((feed) => (
+        <p className="row" key={feed.id}>
+          <span>
+            {feed.title} <span className="muted">{feed.url}</span>
+          </span>
+          <button onClick={() => remove.mutate(feed.id)}>Remove feed</button>
+        </p>
+      ))}
       {data.notices.map((notice) => (
         <p className="muted" key={notice}>
           {notice}
@@ -539,7 +720,6 @@ function Reader({
       </article>
     );
   const link = data.links[0];
-  const place = link.source.startsWith("nep-") ? "repec" : link.source;
   const copy = (label: string, text: string) =>
     void navigator.clipboard.writeText(text).then(() => setCopied(label));
   return (
@@ -585,7 +765,9 @@ function Reader({
           target="_blank"
           rel="noreferrer"
         >
-          Read on {place === "repec" ? "RePEc" : sources[place]}{" "}
+          {data.source === "journals"
+            ? "Open journal page"
+            : `Read on ${places[data.source]}`}{" "}
           <ExternalLink aria-hidden="true" />
         </a>
         <button onClick={() => hide(data)}>
@@ -622,7 +804,7 @@ function Reader({
         <dt>Length</dt>
         <dd>{data.length}</dd>
         <dt>Citations</dt>
-        <dd>{data.citations ?? "Not counted yet"}</dd>
+        <dd>{cited(data.citations)}</dd>
         {data.links.length > 1 && (
           <>
             <dt>Also listed</dt>

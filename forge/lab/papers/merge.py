@@ -63,8 +63,14 @@ def join(a: Paper, b: Paper) -> Paper:
     values["sources"] = list(dict.fromkeys([*a.sources, *b.sources]))
     values["links"] = list({link.url: link for link in [*a.links, *b.links]}.values())
     values["subjects"] = list(dict.fromkeys([*a.subjects, *b.subjects]))
+    values["classic"] = a.classic or b.classic
+    # Counts only grow, so the larger one is the newer.
+    counts = [count for count in (a.citations, b.citations) if count is not None]
+    values["citations"] = max(counts, default=None)
+    if "published" in (a.status, b.status):
+        values["status"] = "published"
     # A preprint listed by RePEc is still a preprint.
-    if "preprint" in (a.status, b.status):
+    elif "preprint" in (a.status, b.status):
         values["status"] = "preprint"
     if a.published and b.published and a.arxiv_id and "arxiv" not in a.sources:
         values["published"] = min(a.published, b.published)

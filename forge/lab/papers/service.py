@@ -17,16 +17,18 @@ from pydantic import BaseModel
 
 from forge.shared.errors import FinThesisError
 
-from . import cite, sources, sync, topics
+from . import cite, own, sources, sync, topics
 from .library import Item, Library, PaperReading, keys
 from .models import Entry, PaperLink, PaperStatus
 from .store import Store
 
 PAGE = 50
 
-type Tab = Literal["for_you", "with_code", "reading", "hidden"]
-type Sort = Literal["best", "newest", "oldest"]
-type SourceGroup = Literal["", "arxiv", "repec", "nber"]
+type Tab = Literal["for_you", "classics", "with_code", "reading", "hidden"]
+type Sort = Literal["best", "newest", "oldest", "cited"]
+type SourceGroup = Literal[
+    "", "arxiv", "repec", "nber", "central", "journals", "ssrn", "hf", "feeds"
+]
 
 
 class PaperTopic(BaseModel):
@@ -38,10 +40,30 @@ class PaperTopic(BaseModel):
 
 class PaperSource(BaseModel):
     id: str
+    group: str
     name: str
     succeeded_at: float | None
     error: str
     received: int
+
+
+class PaperSwitch(BaseModel):
+    id: str
+    name: str
+    enabled: bool
+
+
+class PaperFeed(BaseModel):
+    id: int
+    url: str
+    title: str
+
+
+class FeedPreview(BaseModel):
+    url: str
+    title: str
+    count: int
+    titles: list[str]
 
 
 class PaperRefresh(BaseModel):
@@ -60,6 +82,8 @@ class PapersOverview(BaseModel):
     hidden: int
     topics: list[PaperTopic]
     sources: list[PaperSource]
+    switches: list[PaperSwitch]
+    feeds: list[PaperFeed]
     notices: list[str]
     refresh: PaperRefresh
 
@@ -74,6 +98,9 @@ class PaperCard(BaseModel):
     topic: str
     source: str
     code: bool
+    # None means not counted, never zero.
+    citations: int | None
+    classic: bool
     reading: PaperReading | None
     hidden: bool
 
@@ -96,7 +123,6 @@ class PaperDetail(PaperCard):
     length: str
     reason: str
     code_links: list[str]
-    citations: int | None
     note: str
     citation: str
     bibtex: str
@@ -116,10 +142,6 @@ def _row(entry: Entry) -> _Row:
     return _Row(entry, keys(paper), text, paper.published or entry.first_seen)
 
 
-def _group(source: str) -> str:
-    return "repec" if source.startswith("nep-") else source
-
-
 def _folder(variable: str, fallback: str) -> Path:
     configured = os.environ.get(variable)
     base = Path(configured).expanduser() if configured else Path.home() / fallback
@@ -133,7 +155,11 @@ class Papers:
         data: Path | None = None,
         cache: Path | None = None,
         feeds: Callable[[Path], list[sources.Source]] = sources.builtin,
+        client: Callable[[], httpx.Client] = lambda: httpx.Client(timeout=90),
+        lookup: own.Resolve = own.resolve,
     ) -> None:
+        self._client = client
+        self.lookup = lookup
         self.followed = followed
         self.data = data or _folder("XDG_DATA_HOME", ".local/share")
         self.store = Store(cache or _folder("XDG_CACHE_HOME", ".cache"))
@@ -169,6 +195,20 @@ class Papers:
         rows += [(_row(item.entry), item) for _, item in kept if id(item) not in used]
         return rows
 
+    def _switched(self) -> Callable[[Entry], bool]:
+        """Whether any source of a paper is still switched on."""
+        switches = self.library.switches()
+        kept = {f"feed-{identity}" for identity, _, _ in self.library.feeds()}
+
+        def on(entry: Entry) -> bool:
+            return any(
+                switches.get(sources.group(s), sources.group(s) not in sources.OFF_AT_FIRST)
+                and (not s.startswith("feed-") or s in kept)
+                for s in entry.paper.sources
+            )
+
+        return on
+
     def _find(self, identity: str) -> tuple[_Row, Item | None]:
         for row, item in self._all():
             if identity in row.names:
@@ -190,8 +230,10 @@ class Papers:
             day=row.day,
             dated=paper.published is not None,
             topic=rules.name(chosen.topic) if chosen else "",
-            source=_group(paper.sources[0]),
+            source=sources.group(paper.sources[0]),
             code=bool(paper.code_links),
+            citations=paper.citations,
+            classic=paper.classic,
             reading=item.reading if item else None,  # pyright: ignore[reportArgumentType]
             hidden=bool(item and item.hidden),
         )
@@ -208,18 +250,26 @@ class Papers:
         followed = self.followed()
         words = q.casefold().split()
         found: list[tuple[int, date, str, _Row, Item | None]] = []
+        switched = self._switched()
+        if tab == "classics" and sort == "best":
+            sort = "cited"
         for row, item in self._all():
             entry = row.entry
             hidden = bool(item and item.hidden)
             if (tab == "hidden") != hidden:
                 continue
-            if tab == "for_you" and not sync.relevant(entry, followed):
+            # Saved papers stay even when their source is switched off.
+            if tab != "reading" and not switched(entry):
+                continue
+            if tab == "for_you" and (entry.paper.classic or not sync.relevant(entry, followed)):
+                continue
+            if tab == "classics" and not entry.paper.classic:
                 continue
             if tab == "with_code" and not entry.paper.code_links:
                 continue
             if tab == "reading" and not (item and item.reading):
                 continue
-            if source and source not in {_group(s) for s in entry.paper.sources}:
+            if source and source not in {sources.group(s) for s in entry.paper.sources}:
                 continue
             if topic and all(m.topic != topic for m in entry.matches):
                 continue
@@ -230,7 +280,18 @@ class Papers:
                 (m.strength for m in entry.matches if not wanted or m.topic in wanted), default=0
             )
             found.append((strength, row.day or date.min, row.names[0], row, item))
-        if sort == "best":
+        if sort == "cited":
+            # Counted papers first; the rest by date, never treated as zero.
+            found.sort(
+                key=lambda x: (
+                    x[3].entry.paper.citations is not None,
+                    x[3].entry.paper.citations or 0,
+                    x[1],
+                    x[2],
+                ),
+                reverse=True,
+            )
+        elif sort == "best":
             found.sort(key=lambda x: (x[0], x[1], x[2]), reverse=True)
         else:
             found.sort(key=lambda x: (x[1], x[2]), reverse=sort == "newest")
@@ -265,7 +326,7 @@ class Papers:
             status=paper.status,
             abstract=paper.abstract,
             links=paper.links,
-            subjects=paper.subjects,
+            subjects=[x for x in paper.subjects if x not in ("journal-finance", "general")],
             comments=paper.comments,
             journal=paper.journal,
             doi=paper.doi,
@@ -273,7 +334,6 @@ class Papers:
             length=f"{count} pages" if count.isdigit() else "Not stated",
             reason=reason,
             code_links=paper.code_links,
-            citations=paper.citations,
             note=item.note if item else "",
             citation=cite.text(paper),
             bibtex=cite.bibtex(paper),
@@ -292,7 +352,13 @@ class Papers:
     def overview(self) -> PapersOverview:
         rules = topics.load()
         followed = self.followed()
-        rows = self._all()
+        switched = self._switched()
+        everything = self._all()
+        rows = [
+            (row, item)
+            for row, item in everything
+            if switched(row.entry) or (item and item.reading)
+        ]
         counts: dict[str, int] = {}
         for row, item in rows:
             if not (item and item.hidden):
@@ -323,6 +389,7 @@ class Papers:
             sources=[
                 PaperSource(
                     id=source.id,
+                    group=sources.group(source.id),
                     name=source.name,
                     succeeded_at=states.get(source.id, (None, 0, "", 0))[0],
                     error=states.get(source.id, (None, 0, "", 0))[2],
@@ -330,6 +397,11 @@ class Papers:
                 )
                 for source in listed
             ],
+            switches=[
+                PaperSwitch(id=key, name=name, enabled=self._enabled(key))
+                for key, name in sources.GROUPS.items()
+            ],
+            feeds=[PaperFeed(id=i, url=u, title=t) for i, u, t in self.library.feeds()],
             notices=[
                 str(cast("dict[str, object]", section)["notice"])
                 for section in cast("dict[str, object]", values).values()
@@ -338,13 +410,40 @@ class Papers:
             refresh=self.refreshing(),
         )
 
+    # Sources
+
+    def _enabled(self, group: str) -> bool:
+        return self.library.switches().get(group, group not in sources.OFF_AT_FIRST)
+
+    def switch(self, group: str, enabled: bool) -> None:
+        if group not in sources.GROUPS:
+            raise FinThesisError("Unknown source.")
+        self.library.switch(group, enabled)
+
+    def preview_feed(self, url: str) -> FeedPreview:
+        """Read a feed once so it can be checked before it is saved."""
+        with self._client() as client:
+            title, papers = own.read(own.download(client, url, self.lookup), "feed-0")
+        return FeedPreview(
+            url=url, title=title, count=len(papers), titles=[p.title for p in papers[:5]]
+        )
+
+    def add_feed(self, url: str) -> None:
+        self.library.add_feed(url, self.preview_feed(url).title)
+
+    def remove_feed(self, identity: int) -> None:
+        self.library.remove_feed(identity)
+
+    def _listed(self) -> list[sources.Source]:
+        return [s for s in self._feeds(self.data) if self._enabled(sources.group(s.id))]
+
     # PaperRefresh
 
     def refreshing(self) -> PaperRefresh:
         return PaperRefresh(
             running=bool(self._thread and self._thread.is_alive()),
             done=self._done,
-            total=len(self._feeds(self.data)),
+            total=len(self._listed()),
             cancelled=self._cancelled,
         )
 
@@ -363,8 +462,8 @@ class Papers:
         def progress(done: int) -> None:
             self._done = done
 
-        with httpx.Client(timeout=90) as client:
-            listed = self._feeds(self.data)
+        with self._client() as client:
+            listed = self._listed()
             report = sync.refresh(self.store, listed, client, self._cancel, progress=progress)
         self._cancelled = report.cancelled
         if not report.cancelled:

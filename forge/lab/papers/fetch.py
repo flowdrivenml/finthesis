@@ -24,11 +24,14 @@ type Fetch = Callable[[str, dict[str, str] | None], bytes]
 
 @contextmanager
 def paced(
-    folder: Path, seconds: float, sleep: Callable[[float], None] = time.sleep
+    folder: Path,
+    seconds: float,
+    sleep: Callable[[float], None] = time.sleep,
+    name: str = "arxiv",
 ) -> Generator[None]:
     """One request at a time, `seconds` apart, across every process of this user."""
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    handle = os.open(folder / "arxiv.lock", os.O_CREAT | os.O_RDWR, 0o600)
+    handle = os.open(folder / f"{name}.lock", os.O_CREAT | os.O_RDWR, 0o600)
     try:
         fcntl.flock(handle, fcntl.LOCK_EX)
         try:
@@ -53,6 +56,7 @@ def get(
     hosts: list[str],
     params: dict[str, str] | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    seen: dict[str, str] | None = None,
 ) -> bytes:
     """The body of an HTTPS address on one of `hosts`; every redirect is rechecked."""
     attempt = redirects = 0
@@ -75,6 +79,8 @@ def get(
                         body += chunk
                         if len(body) > MAX_BYTES:
                             raise FinThesisError("The source sent more than Studio will read.")
+                    if seen is not None:
+                        seen.update(response.headers)
                     return bytes(body)
                 wait = response.headers.get("retry-after", "")
         except httpx.HTTPError:

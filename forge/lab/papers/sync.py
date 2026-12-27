@@ -67,6 +67,9 @@ def refresh(
             report.cancelled = True
             break
         when = now if now is not None else time.time()
+        last = store.states().get(source.id)
+        if source.every_days and last and last[0] and when - last[0] < source.every_days * DAY:
+            continue
         try:
             found = source.read(client)
         except (FinThesisError, OSError) as error:

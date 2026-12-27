@@ -39,6 +39,8 @@ class Paper(Strict):
     # None means not counted, never zero.
     citations: int | None = None
     code_links: list[str] = Field(default_factory=list[str])
+    # One of a journal's most cited articles, listed on the Classics tab.
+    classic: bool = False
 
 
 class Match(Strict):

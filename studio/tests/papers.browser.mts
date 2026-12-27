@@ -169,6 +169,31 @@ test(
       await shot("2-sources");
       await button("Sources").click();
 
+      // Classics are apart, counted, and never in the new feed.
+      const classic = "Synthetic classic article";
+      await button("Classics").click();
+      await shows([classic]);
+      await reader.getByText("1,234, counted by Crossref").waitFor();
+      await reader.getByRole("link", { name: "Open journal page" }).waitFor();
+      await shot("8-classics");
+      await button("For you").click();
+      await shows([queue, working, spread]);
+
+      // Switching a source off hides its papers and keeps what was saved.
+      await button("Sources").click();
+      await sources.getByLabel("arXiv").uncheck();
+      await shows([working]);
+      await page.getByRole("button", { name: /^Reading list/ }).click();
+      await shows([queue]);
+      await button("For you").click();
+      await sources.getByLabel("arXiv").check();
+      await shows([queue, working, spread]);
+      // An unsafe feed address is refused with a reason.
+      await sources.getByLabel("Feed address").fill("https://127.0.0.1/feed");
+      await sources.getByRole("button", { name: "Preview feed" }).click();
+      await sources.getByText("Studio does not read addresses").waitFor();
+      await button("Sources").click();
+
       // Following narrows "For you" and says why a paper is there.
       await button("Choose what you follow").click();
       const dialog = page.getByRole("dialog");
