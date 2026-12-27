@@ -23,6 +23,8 @@ class Strict(BaseModel):
 class Finance(Strict):
     subjects: list[str]
     evidence: list[str] = Field(min_length=1)
+    one_mention: list[str] = Field(default_factory=list[str])
+    title_evidence: list[str] = Field(default_factory=list[str])
 
 
 class Topic(Strict):
@@ -45,7 +47,11 @@ class Rules(Strict):
             raise ValueError(f"Unknown topic: {', '.join(unknown)}")
         if len(ids) != len(set(ids)):
             raise ValueError("A topic is listed twice.")
-        terms = [*self.finance.evidence, *(term for topic in self.topic for term in topic.terms)]
+        terms = [
+            *self.finance.evidence,
+            *self.finance.title_evidence,
+            *(term for topic in self.topic for term in topic.terms),
+        ]
         if bad := [term for term in terms if not re.fullmatch(TERM, term)]:
             raise ValueError(f"A term must be lower case words: {bad[0]}")
         return self
@@ -94,11 +100,13 @@ def finance(rules: Rules, paper: Paper) -> str:
     """Why this is finance research, or empty."""
     if code := _subject(rules.finance.subjects, paper):
         return f"listed under {code}"
-    if title := _found(rules.finance.evidence, paper.title):
+    if title := _found([*rules.finance.evidence, *rules.finance.title_evidence], paper.title):
         return f"title says “{title[0]}”"
     body = _found(rules.finance.evidence, paper.abstract)
     if len(body) >= 2:
         return f"abstract says “{body[0]}” and “{body[1]}”"
+    if body and _subject(rules.finance.one_mention, paper):
+        return f"abstract says “{body[0]}”"
     return ""
 
 

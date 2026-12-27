@@ -1,6 +1,7 @@
 """Papers: parsing, safety, matching and merging on made-up samples. No network."""
 
 import threading
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -297,3 +298,12 @@ def test_followed_specializations_decide_for_you(tmp_path: Path) -> None:
     assert sync.relevant(only, [])
     assert sync.relevant(only, ["market-microstructure-developer"])
     assert not sync.relevant(only, ["fpga-developer"])
+
+
+EXAMPLES = tomllib.loads(Path(__file__).with_name("papers_examples.toml").read_text())["paper"]
+
+
+@pytest.mark.parametrize("example", EXAMPLES, ids=[e["title"][:40] for e in EXAMPLES])
+def test_reviewed_examples_keep_their_verdict(example: dict[str, object]) -> None:
+    values = {key: value for key, value in example.items() if key != "finance"}
+    assert bool(topics.finance(topics.load(), paper(**values))) is example["finance"]

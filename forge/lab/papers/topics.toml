@@ -9,7 +9,12 @@ rates-and-macro = "Rates and macro"
 
 [finance]
 # arXiv subjects and lists that are finance research by themselves.
-subjects = ["q-fin.*", "nep-mst", "nep-fmk", "nep-rmg", "nep-pay"]
+subjects = ["q-fin.*", "nep-mst", "nep-fmk", "nep-rmg"]
+# Machine-learning papers were searched for market words already, and the
+# payments list only needs to touch markets: one mention in the abstract counts.
+one_mention = ["cs.LG", "stat.ML", "nep-pay"]
+# Enough in a title, too loose to count inside an abstract.
+title_evidence = ["in finance", "nasdaq*", "treasury market*"]
 # Anything else needs one of these in its title, or two different ones in its abstract.
 evidence = [
   "stock market*", "stock price*", "stock return*", "equity market*", "financial market*",
