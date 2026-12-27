@@ -278,7 +278,13 @@ function Studio({ context }: { context: Context }) {
           {View ? (
             <View
               key={
-                ["datasets", "discover", "papers", "news"].includes(page)
+                [
+                  "datasets",
+                  "discover",
+                  "papers",
+                  "news",
+                  "instruments",
+                ].includes(page)
                   ? page
                   : path
               }

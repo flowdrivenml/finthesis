@@ -150,6 +150,23 @@ test("find instruments and their details", { timeout: 180_000 }, async () => {
     await page.getByRole("button", { name: "Clear all" }).click();
     await page.waitForURL((url) => !url.search.includes("search="));
 
+    // A choice made while a box is still being typed in loses neither.
+    await page.getByLabel("Coin", { exact: true }).fill("btc");
+    await page.getByLabel("Type").selectOption("perpetual");
+    await page.waitForURL(
+      (url) =>
+        url.searchParams.get("coin") === "BTC" &&
+        url.searchParams.get("type") === "perpetual",
+    );
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await page.waitForURL((url) => !url.searchParams.has("coin"));
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLInputElement>(
+          'input[list="instrument-coins"]',
+        )?.value === "",
+    );
+
     // Choosing columns is remembered.
     await page.getByRole("button", { name: "Choose columns" }).click();
     await page
