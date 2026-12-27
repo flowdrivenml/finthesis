@@ -337,3 +337,21 @@ def test_being_offline_blames_no_package(paths: ProjectPaths, tmp_path: Path) ->
     plan = runnable.review(paths, project, runnable.ImportChoices(), solve=offline)
     assert len(calls) == 1 and "network" in plan.problem
     assert {p.status for p in plan.packages} == {"install"}
+
+
+def test_leaving_out_a_conflict_keeps_the_reviewed_packages(
+    paths: ProjectPaths, tmp_path: Path
+) -> None:
+    project = brought(
+        paths,
+        tmp_path,
+        {
+            "requirements.txt": "six\nmarimo<0.1\n",
+            "data/loader.py": "",
+            "a.py": "import data\nimport loader\nimport six\n",
+        },
+    )
+    plan = review(paths, project)
+    assert set(rows(plan)) == {"six", "marimo"}, "the project's own modules are not packages"
+    rest = review(paths, project, ticked={"marimo": False})
+    assert not rest.problem and rest.digest == plan.digest

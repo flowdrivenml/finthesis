@@ -29,7 +29,7 @@ CHECKED: dict[str, str] = _CHECKED["imports"]
 _TOOLS = {canonicalize_name(n) for n in _CHECKED["tools"]["names"]}
 _TOOL_FOLDERS = {"test", "tests", "doc", "docs"}
 _HEADER = re.compile(r"(?m)^# /// script[ \t]*\n((?:#(?:[ \t].*)?\n)+?)# ///[ \t]*$")
-_SOURCES = 400
+_SOURCES = 2000
 # Conda names that pip knows by another name, and things pip cannot install.
 _CONDA = {"pytorch": "torch", "py-opencv": "opencv-python", "msgpack-python": "msgpack"}
 _NOT_PIP = {
@@ -390,11 +390,19 @@ def _tooling(path: str) -> bool:
     )
 
 
+def _local(root: Path) -> set[str]:
+    """Every name the project's own files and folders can be imported by."""
+    names: set[str] = set()
+    for _, folders, files in os.walk(root):
+        folders[:] = [f for f in folders if f not in fetch.SKIPPED_FOLDERS and f != ".git"]
+        names.update(folders)
+        names.update(f.removesuffix(".py") for f in files if f.endswith(".py"))
+    return names
+
+
 def _imports(root: Path, files: list[Path], result: Needs) -> None:
-    local: set[str] = set()
+    local = _local(root)
     found: dict[str, list[str]] = {}
-    for path in _python_files(root):
-        local |= {path.stem, *path.relative_to(root).parts[:-1]}
     for path in files:
         for module in _modules(path):
             found.setdefault(module, []).append(path.relative_to(root).as_posix())

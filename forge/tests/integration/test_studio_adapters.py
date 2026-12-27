@@ -3,8 +3,10 @@
 import json
 import sys
 import time
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -142,3 +144,14 @@ def test_gaps_are_reported_and_binance_trades_are_not_offered(
     assert finished(downloads).message == "2026-01-01: 2 rows missing, the first at 03:00"
     with pytest.raises(ValueError, match="does not offer"):
         wanted(data="trades")
+
+
+def test_the_page_is_told_whether_it_can_be_built_here(context: ApplicationContext) -> None:
+    api = adapters.router(adapters.Downloads(context))
+    state = next(r for r in api.routes if getattr(r, "path", "").endswith("/program"))
+    ask = cast(Callable[[], adapters.AdapterProgram], getattr(state, "endpoint"))  # noqa: B009
+    folder = context.paths.root.parent / "finthesis-adapters"
+    assert not ask().source
+    folder.mkdir()
+    (folder / "Cargo.toml").touch()
+    assert ask().source

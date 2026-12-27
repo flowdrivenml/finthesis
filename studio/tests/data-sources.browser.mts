@@ -125,7 +125,17 @@ test(
         }
         return route.fulfill({ json: { ...job, message: "" } });
       });
+      // Without the program the page says so, and offers no form to fill in.
+      await page.route("**/api/v1/adapters/program", (route) =>
+        route.fulfill({
+          json: { ready: false, build: "cargo build", source: false },
+        }),
+      );
       await data.getByRole("button", { name: "Get data: Bars" }).click();
+      await page.getByText("has not been published").waitFor();
+      assert.equal(await page.getByLabel("Symbol").isVisible(), false);
+      await page.unroute("**/api/v1/adapters/program");
+      await page.reload();
       await page.getByRole("heading", { name: "Binance bars" }).waitFor();
       await page.getByRole("button", { name: "Review download" }).click();
       const review = page.getByRole("region", { name: "Review" });
@@ -143,6 +153,10 @@ test(
       assert.deepEqual(asked, ["plan", "plan", "download"]);
       await fits();
       await page.unroute("**/api/v1/adapters/**");
+      // The forms below are only offered with the program there.
+      await page.route("**/api/v1/adapters/program", (route) =>
+        route.fulfill({ json: { ready: true, build: "", source: true } }),
+      );
       await list.getByRole("link", { name: /^Binance/ }).click();
       await list.getByRole("link", { name: /^Kraken/ }).click();
       await page.getByRole("heading", { name: "Kraken", level: 1 }).waitFor();

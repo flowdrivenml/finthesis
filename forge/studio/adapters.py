@@ -71,6 +71,8 @@ class Download(Wanted):
 class AdapterProgram(BaseModel):
     ready: bool
     build: str
+    # Whether its source folder is beside FinThesis, so it can be built here.
+    source: bool = False
 
 
 class AdapterPlan(BaseModel):
@@ -257,7 +259,12 @@ def router(downloads: Downloads) -> APIRouter:
 
     @api.get("/program")
     def state() -> AdapterProgram:
-        return AdapterProgram(ready=program(downloads.context) is not None, build=BUILD)
+        root = downloads.context.paths.root
+        return AdapterProgram(
+            ready=program(downloads.context) is not None,
+            build=BUILD,
+            source=(root.parent / PROGRAM / "Cargo.toml").is_file(),
+        )
 
     @api.post("/plan")
     def plan(body: Wanted) -> AdapterPlan:

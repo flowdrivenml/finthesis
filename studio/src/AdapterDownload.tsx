@@ -216,13 +216,38 @@ export default function AdapterDownload({
       {program.data && !program.data.ready && (
         <div className="panel pad stack" role="status">
           <p>
-            This needs the <code>finthesis-adapters</code> program. Build it
-            once, then open this page again:
+            <strong>
+              This download is not available on this computer yet.
+            </strong>{" "}
+            It needs <code>finthesis-adapters</code>, a separate program.
           </p>
-          <code>{program.data.build}</code>
+          {program.data.source ? (
+            <>
+              <p>
+                Its source is beside FinThesis. Build it once, with{" "}
+                <a href="https://rustup.rs" target="_blank" rel="noreferrer">
+                  Rust
+                </a>{" "}
+                installed, then reload this page. Run this in the FinThesis
+                folder:
+              </p>
+              <code>{program.data.build}</code>
+            </>
+          ) : (
+            <p>
+              It has not been published, so there is nothing to download. If you
+              have its source, put the folder beside the FinThesis folder and
+              reload this page. If you have the built program, start Studio with{" "}
+              <code>FINTHESIS_ADAPTERS</code> set to its path.
+            </p>
+          )}
         </div>
       )}
-      <form className="panel pad stack ds-bars" onSubmit={review}>
+      <form
+        className="panel pad stack ds-bars"
+        onSubmit={review}
+        hidden={!program.data?.ready}
+      >
         <label>
           Market
           <select

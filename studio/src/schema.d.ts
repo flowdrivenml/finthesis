@@ -4918,6 +4918,11 @@ export interface components {
             ready: boolean;
             /** Build */
             build: string;
+            /**
+             * Source
+             * @default false
+             */
+            source: boolean;
         };
         /** Added */
         Added: {

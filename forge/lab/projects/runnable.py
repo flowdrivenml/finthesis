@@ -245,7 +245,12 @@ def review(
                 python,
                 choices.newest,
                 choices.build,
-                sorted(f"{p.name}=={p.version}" for p in packages if p.selected and p.version),
+                # Only what gets installed: a tick that changes nothing else keeps it.
+                sorted(
+                    f"{p.name}=={p.version}"
+                    for p in packages
+                    if p.selected and p.status == "install" and p.version
+                ),
             ]
         ).encode()
     ).hexdigest()
