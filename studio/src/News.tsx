@@ -21,6 +21,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { api, post, type Workspace } from "./api";
+import NewsSave from "./NewsSave";
+import NewsSources from "./NewsSources";
+import PriceChart from "./PriceChart";
 import type { components } from "./schema";
 import "./News.css";
 
@@ -66,7 +69,7 @@ const full = (value: string) =>
     : `${day(value)}, ${clock(value)} your time`;
 const key = (item: Item) => item.source + " " + item.source_id;
 
-export default function News({ project, projects }: Workspace) {
+export default function News({ project, projects, navigate }: Workspace) {
   const client = useQueryClient();
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
@@ -74,7 +77,6 @@ export default function News({ project, projects }: Workspace) {
   const [market, setMarket] = useState("");
   const [chosen, setChosen] = useState<string>();
   const [wanted, setWanted] = useState("");
-  const [email, setEmail] = useState("");
   // What is on screen; newer items wait until asked for.
   const [shown, setShown] = useState<{ filter: string; since: string }>();
 
@@ -136,7 +138,9 @@ export default function News({ project, projects }: Workspace) {
     );
   if (!data) return <p role="status">Opening News…</p>;
 
-  const names = Object.fromEntries(data.sources.map((s) => [s.id, s.name]));
+  const names: Record<string, string> = {};
+  for (const s of [...data.sources, ...data.keyed]) names[s.id] = s.name;
+  for (const f of data.feeds) names["feed-" + f.id] = f.name;
   const failing = data.sources.filter((s) => s.enabled && s.error);
   const follows = data.follows.filter((f) => f.project === project);
   const projectName = projects.find((p) => p.id === project)?.name;
@@ -216,9 +220,9 @@ export default function News({ project, projects }: Workspace) {
           onChange={(e) => setSource(e.target.value)}
         >
           <option value="">All sources</option>
-          {data.sources.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
+          {Object.entries(names).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
             </option>
           ))}
         </select>
@@ -269,6 +273,28 @@ export default function News({ project, projects }: Workspace) {
           <button>Follow</button>
         </form>
       </div>
+
+      <NewsSave
+        filters={{ q, type, source, market, project }}
+        project={project}
+        projects={projects}
+        navigate={navigate}
+      />
+
+      {data.coming.length > 0 && (
+        <section aria-label="Coming up" className="news-coming">
+          <h2>Coming up</h2>
+          <ul>
+            {data.coming.map((r) => (
+              <li key={r.date + r.name}>
+                <time dateTime={r.date}>{day(r.date)}</time>
+                <span>{r.name}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="news-note">{data.notice}</p>
+        </section>
+      )}
 
       {waiting > 0 && (
         <button
@@ -386,6 +412,15 @@ export default function News({ project, projects }: Workspace) {
                 })}
               </div>
             )}
+            {!dateOnly(selected.published_at) &&
+              selected.markets.map((name) => (
+                <PriceChart
+                  key={name + selected.published_at}
+                  market={name}
+                  around={selected.published_at}
+                  source={selected.source}
+                />
+              ))}
             {selected.url ? (
               <a href={selected.url} target="_blank" rel="noreferrer">
                 <ExternalLink />
@@ -401,67 +436,11 @@ export default function News({ project, projects }: Workspace) {
         )}
       </div>
 
-      <details className="news-sources">
-        <summary>Sources</summary>
-        <ul>
-          {data.sources.map((s) => (
-            <li key={s.id}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={s.enabled}
-                  onChange={(e) =>
-                    send("source", { source: s.id, enabled: e.target.checked })
-                  }
-                />
-                {s.name}
-              </label>
-              <span>
-                Every {Math.round(s.every_seconds / 60)} min.{" "}
-                {s.checked_at
-                  ? "Last checked " +
-                    local(s.checked_at).toLocaleString("en-GB")
-                  : "Not checked yet."}
-              </span>
-              <a href={s.terms} target="_blank" rel="noreferrer">
-                Terms
-              </a>
-              {(s.needs_contact || s.has_contact) && (
-                <form
-                  className="news-contact"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    send("contact", { email });
-                    setEmail("");
-                  }}
-                >
-                  <p>
-                    {s.has_contact
-                      ? "Contact saved. Filings are read for the US tickers you follow, such as AAPL."
-                      : "SEC asks for a contact email. It is kept on this computer and sent only to sec.gov."}
-                  </p>
-                  <input
-                    type="email"
-                    aria-label="Contact email for SEC"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                  />
-                  <button>Save</button>
-                  {s.has_contact && (
-                    <button
-                      type="button"
-                      onClick={() => send("contact", { email: "" })}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </form>
-              )}
-            </li>
-          ))}
-        </ul>
-      </details>
+      <NewsSources
+        data={data}
+        send={send}
+        reread={() => void client.invalidateQueries({ queryKey: ["news"] })}
+      />
     </div>
   );
 }

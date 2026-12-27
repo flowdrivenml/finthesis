@@ -83,6 +83,8 @@ test("read, filter and follow on News", { timeout: 120_000 }, async () => {
         .getAttribute("href"),
       "https://example.test/listing",
     );
+    // No trades are stored here, and the chart says so instead of drawing.
+    await detail.getByText("No trade data for ABCUSDT").waitFor();
     await detail.getByRole("button", { name: "Follow ABCUSDT" }).click();
     await page
       .getByRole("button", { name: "Stop following ABCUSDT" })
@@ -115,6 +117,23 @@ test("read, filter and follow on News", { timeout: 120_000 }, async () => {
     await page
       .getByRole("checkbox", { name: "Bybit", checked: false })
       .waitFor();
+    await page.getByRole("checkbox", { name: "Binance" }).waitFor();
+    await page.getByLabel("Contact email for SEC").waitFor();
+    await page.getByLabel("FRED API key").fill("abc123");
+    await page.getByLabel("FRED API key").press("Enter");
+    await page.getByText("A key is saved.").waitFor();
+    await shot("news-sources-390");
+    await page.getByRole("button", { name: "Remove key" }).click();
+
+    // Save what is listed, then start the notebook from it.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByText("Save as dataset", { exact: true }).click();
+    const save = page.locator(".news-save");
+    await page.getByLabel("Dataset name").fill("listings");
+    await save.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText(/Saved \d+ items/).waitFor();
+    await page.getByRole("button", { name: /Create a project/ }).waitFor();
+    await shot("news-saved-1440");
     await shot("news-390");
     assert.ok(
       (await page.evaluate(

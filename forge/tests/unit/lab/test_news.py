@@ -9,6 +9,7 @@ import httpx
 import pytest
 
 from forge.lab.news import sources
+from forge.lab.news.keys import Keys
 from forge.lab.news.service import News
 from forge.shared.errors import FinThesisError
 
@@ -44,7 +45,13 @@ class Studio:
         self.answer: Answer = usual
         self.seen: list[httpx.Request] = []
         chosen = tuple(x for x in sources.SOURCES if x.id in FIRST)
-        self.news = News(folder, sources=chosen, client=self.client, clock=lambda: self.now)
+        self.news = News(
+            folder,
+            sources=chosen,
+            client=self.client,
+            clock=lambda: self.now,
+            keys=Keys(folder.parent / "keys.json"),
+        )
 
     def client(self) -> httpx.Client:
         def handle(request: httpx.Request) -> httpx.Response:

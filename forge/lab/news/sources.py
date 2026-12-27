@@ -37,6 +37,12 @@ def utc(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def utc_millis(value: object) -> str:
+    """Empty when the source gave no usable time."""
+    stamp = int(str(value))
+    return utc(datetime.fromtimestamp(stamp / 1000, UTC)) if stamp else ""
+
+
 def markets(title: str) -> list[str]:
     return list(dict.fromkeys(SYMBOL.findall(title)))[:20]
 
@@ -172,7 +178,7 @@ def ecb(body: bytes) -> list[Found]:
     for item in parse(body).findall("channel/item")[:MAX_ITEMS]:
         title = clean(item.findtext("title"))
         url = safe_url(item.findtext("link"))
-        published = _published(item.findtext("pubDate") or "")
+        published = rss_time(item.findtext("pubDate") or "")
         # Research publications belong in Papers.
         if not title or not url or not published or "/pub/" in url:
             continue
@@ -197,7 +203,7 @@ def ecb(body: bytes) -> list[Found]:
     return found
 
 
-def _published(value: str) -> str:
+def rss_time(value: str) -> str:
     try:
         moment = parsedate_to_datetime(value.strip())
     except (ValueError, TypeError):
@@ -211,7 +217,7 @@ def fed(body: bytes) -> list[Found]:
     for item in parse(body).findall("channel/item")[:MAX_ITEMS]:
         title = clean(item.findtext("title"))
         url = safe_url(item.findtext("link"))
-        published = _published(item.findtext("pubDate") or "")
+        published = rss_time(item.findtext("pubDate") or "")
         label = clean(item.findtext("category"), 80)
         if not title or not url or not published:
             continue
@@ -279,7 +285,7 @@ SOURCES = (
         ("https://www.deribit.com/api/v2/public/get_announcements",),
         ("www.deribit.com",),
         deribit,
-        "https://www.deribit.com/kb/terms-of-service",
+        "https://support.deribit.com/hc/en-us/sections/25944530944285-Terms-Of-Service-Overview",
         (("count", "50"),),
     ),
     Source(
@@ -289,7 +295,7 @@ SOURCES = (
         ("https://api.kucoin.com/api/v3/announcements",),
         ("api.kucoin.com",),
         kucoin,
-        "https://www.kucoin.com/legal/terms-of-use",
+        "https://www.kucoin.com/support/47185419968079",
         (("currentPage", "1"), ("pageSize", "50"), ("lang", "en_US")),
     ),
     Source(
@@ -299,7 +305,7 @@ SOURCES = (
         ("https://api.bitget.com/api/v2/public/annoucements",),
         ("api.bitget.com",),
         bitget,
-        "https://www.bitget.com/support/articles/360014944032",
+        "https://www.bitget.com/terms/legal/360014944032",
         (("language", "en_US"), ("limit", "10")),
     ),
     Source(

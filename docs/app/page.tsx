@@ -28,6 +28,7 @@ const sections: [string, string, [string, string][]][] = [
       ["Share an environment", "research/environments"],
       ["Track a study", "research/studies"],
       ["Start from a paper", "research/papers"],
+      ["Follow market news", "workflows/news"],
     ],
   ],
   [
@@ -39,6 +40,7 @@ const sections: [string, string, [string, string][]][] = [
       ["Datasets", "concepts/datasets"],
       ["Data model", "concepts/data-model"],
       ["Imbalance", "concepts/imbalance"],
+      ["When did you know?", "concepts/first-seen"],
     ],
   ],
   [
@@ -59,6 +61,7 @@ const sections: [string, string, [string, string][]][] = [
       ["A file will not import", "fix/file-will-not-import"],
       ["Gaps in a recording", "fix/gaps-in-a-recording"],
       ["A notebook will not open", "fix/notebook-will-not-open"],
+      ["A news source stopped working", "fix/news-source-stopped"],
     ],
   ],
 ];

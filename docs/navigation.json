@@ -9,6 +9,7 @@
     "workflows/studio"
   ],
   "Guides": [
+    "workflows/news",
     "workflows",
     "workflows/explorer",
     "workflows/pipeline",
@@ -93,6 +94,7 @@
     "concepts/projects",
     "concepts/datasets",
     "concepts/imbalance",
+    "concepts/first-seen",
     "concepts/data-model",
     "concepts/identity",
     "concepts/configuration",
@@ -191,6 +193,7 @@
     "fix/file-will-not-import",
     "fix/gaps-in-a-recording",
     "fix/notebook-will-not-open",
+    "fix/news-source-stopped",
     "maintenance",
     "maintenance/database",
     "maintenance/publications",

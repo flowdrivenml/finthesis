@@ -9,6 +9,7 @@ from pathlib import Path
 from sqlite3 import Connection
 
 from forge.shared.database.sqlite import connect
+from forge.shared.errors import FinThesisError
 
 from .models import Found, Item
 
@@ -31,6 +32,8 @@ CREATE TABLE IF NOT EXISTS follow (
   project TEXT NOT NULL, market TEXT NOT NULL, PRIMARY KEY (project, market));
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS note (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS feed (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT UNIQUE NOT NULL, name TEXT NOT NULL);
 """
 _COLUMNS = (
     "source, source_id, published_at, first_seen_at, type, title, url, markets, "
@@ -190,6 +193,27 @@ class Store:
             )
             if gap:
                 db.execute("INSERT INTO gap VALUES (?, ?, ?)", (source, *gap))
+
+    def feeds(self) -> list[tuple[int, str, str]]:
+        if not self.path.exists():
+            return []
+        with self._open() as db:
+            return db.execute("SELECT id, url, name FROM feed ORDER BY id").fetchall()
+
+    def add_feed(self, url: str, name: str, limit: int) -> None:
+        with self._open() as db:
+            if db.execute("SELECT count(*) FROM feed").fetchone()[0] >= limit:
+                raise FinThesisError(f"Keep at most {limit} feeds.")
+            db.execute("INSERT OR IGNORE INTO feed (url, name) VALUES (?, ?)", (url, name))
+
+    def remove_feed(self, identity: int) -> None:
+        with self._open() as db:
+            db.execute("DELETE FROM feed WHERE id=?", (identity,))
+            db.execute("DELETE FROM state WHERE source=?", (f"feed-{identity}",))
+
+    def gap(self, source: str, start: float, end: float) -> None:
+        with self._open() as db:
+            db.execute("INSERT INTO gap VALUES (?, ?, ?)", (source, start, end))
 
     def gaps(self) -> list[tuple[str, float, float]]:
         with self._open() as db:

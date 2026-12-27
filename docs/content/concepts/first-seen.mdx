@@ -1,0 +1,34 @@
+# When did you know?
+
+An announcement has two times: when the source says it was published, and when you could first have seen it.
+
+<MoonSteps title="Only the second time is yours" items={[
+  { name: "Published", text: "The source's own time", picture: "file" },
+  { name: "First seen", text: "Studio's check found it", picture: "check" },
+  { name: "Your action", text: "The earliest you could act", picture: "runs" },
+]} />
+
+Studio checks sources at intervals, and only while it runs. An item can be published at 10:00 and first seen at 10:01, or days later if Studio was stopped. A study that starts at 10:00 in the second case counts a price move you could not have traded.
+
+So studies here start from `first_seen_at`, which never changes once written. Items published while Studio was not checking are marked `backfilled`.
+
+You can use `published_at` for backfilled items. Label the result as possibly too optimistic.
+
+```python
+from datetime import datetime, timedelta
+
+published = datetime(2026, 3, 10, 10, 0)
+first_seen = published + timedelta(minutes=1)
+print(first_seen - published)
+```
+
+Expected output:
+
+```text
+0:01:00
+```
+
+## Where to go next
+
+- [Follow market news](../workflows/news.mdx)
+- [Time and coverage](time.mdx)

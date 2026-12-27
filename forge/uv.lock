@@ -1099,6 +1099,7 @@ studio = [
     { name = "ruff" },
     { name = "scipy" },
     { name = "uvicorn" },
+    { name = "websockets" },
 ]
 tracking = [
     { name = "mlflow" },
@@ -1165,6 +1166,7 @@ requires-dist = [
     { name = "scipy", marker = "extra == 'lab'" },
     { name = "tomlkit", specifier = ">=0.13,<1" },
     { name = "uvicorn", marker = "extra == 'studio'", specifier = ">=0.34,<1" },
+    { name = "websockets", marker = "extra == 'studio'", specifier = ">=14" },
 ]
 provides-extras = ["studio", "research-runtime", "tracking", "lab"]
 

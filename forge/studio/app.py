@@ -269,7 +269,7 @@ def create_app(
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(research.router(context), prefix=API)
     app.include_router(discovery.router(catalogue), prefix=API)
-    app.include_router(news_routes.router(news), prefix=API)
+    app.include_router(news_routes.router(news, context), prefix=API)
     app.include_router(paper_routes.router(papers, context), prefix=API)
     app.include_router(environments.router(context), prefix=API)
     app.include_router(templates.router(context), prefix=API)

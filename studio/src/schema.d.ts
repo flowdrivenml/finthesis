@@ -2111,6 +2111,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keys */
+        post: operations["keys_api_v1_news_keys_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/feeds/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview */
+        post: operations["preview_api_v1_news_feeds_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/feeds/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add */
+        post: operations["add_api_v1_news_feeds_add_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/feeds/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove */
+        post: operations["remove_api_v1_news_feeds_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/feeds/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring */
+        post: operations["bring_api_v1_news_feeds_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/feeds/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_v1_news_feeds_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Datasets */
+        get: operations["datasets_api_v1_news_datasets_get"];
+        put?: never;
+        /** Save */
+        post: operations["save_api_v1_news_datasets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/datasets/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Study */
+        post: operations["study_api_v1_news_datasets_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chart */
+        get: operations["chart_api_v1_news_chart_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/papers": {
         parameters: {
             query?: never;
@@ -4416,6 +4570,19 @@ export interface components {
             /** Ids */
             ids: components["schemas"]["LocalId"][];
         };
+        /** Candle */
+        Candle: {
+            /** Time */
+            time: number;
+            /** Open */
+            open: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Close */
+            close: number;
+        };
         /** Card */
         Card: {
             /** Id */
@@ -5379,13 +5546,6 @@ export interface components {
             /** Files */
             files: components["schemas"]["FolderFile"][];
         };
-        /** Follow */
-        Follow: {
-            /** Project */
-            project: string;
-            /** Market */
-            market: string;
-        };
         /** @enum {string} */
         FollowKind: "author" | "search";
         /** Form */
@@ -5809,6 +5969,11 @@ export interface components {
             /** Files */
             files: string[];
         };
+        /** Imported */
+        Imported: {
+            /** Added */
+            added: number;
+        };
         /** Initialization */
         Initialization: {
             /**
@@ -5989,6 +6154,26 @@ export interface components {
             decision: ("hidden" | "trading") | null;
             /** Reason */
             reason?: ("not-trading" | "not-useful") | null;
+        };
+        /**
+         * KeySource
+         * @description A source that stays off until the reader adds their own free key.
+         */
+        KeySource: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Terms */
+            terms: string;
+            /** Has Key */
+            has_key: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Checked At */
+            checked_at: string | null;
+            /** Error */
+            error: string;
         };
         /** @enum {string} */
         Kind: "Listing" | "Delisting" | "Maintenance" | "Rule change" | "Rate decision" | "Speech" | "Economic release" | "Filing" | "Other";
@@ -6176,6 +6361,73 @@ export interface components {
              */
             hold: boolean;
         };
+        /** NewsChart */
+        NewsChart: {
+            /** Market */
+            market: string;
+            /** Exchange */
+            exchange: string;
+            /** Interval Seconds */
+            interval_seconds: number;
+            /** Candles */
+            candles: components["schemas"]["Candle"][];
+            /** Markers */
+            markers: components["schemas"]["NewsMarker"][];
+        };
+        /** NewsFeed */
+        NewsFeed: {
+            /** Id */
+            id: number;
+            /** Url */
+            url: string;
+            /** Name */
+            name: string;
+            /** Error */
+            error: string;
+        };
+        /** NewsFeedAddress */
+        NewsFeedAddress: {
+            /** Url */
+            url: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+        };
+        /** NewsFeedRemoval */
+        NewsFeedRemoval: {
+            /** Id */
+            id: number;
+        };
+        /** NewsFollow */
+        NewsFollow: {
+            /** Project */
+            project: string;
+            /** Market */
+            market: string;
+        };
+        /** NewsKeys */
+        NewsKeys: {
+            /** Fred */
+            fred?: string | null;
+            /** Binance Key */
+            binance_key?: string | null;
+            /** Binance Secret */
+            binance_secret?: string | null;
+        };
+        /** NewsMarker */
+        NewsMarker: {
+            /** Time */
+            time: number;
+            /** Titles */
+            titles: string[];
+        };
+        /** NewsOpml */
+        NewsOpml: {
+            /** Text */
+            text: string;
+        };
         /** NewsOverview */
         NewsOverview: {
             /** Collecting */
@@ -6185,7 +6437,15 @@ export interface components {
             /** Markets */
             markets: string[];
             /** Follows */
-            follows: components["schemas"]["Follow"][];
+            follows: components["schemas"]["NewsFollow"][];
+            /** Feeds */
+            feeds: components["schemas"]["NewsFeed"][];
+            /** Keyed */
+            keyed: components["schemas"]["KeySource"][];
+            /** Coming */
+            coming: components["schemas"]["NewsRelease"][];
+            /** Notice */
+            notice: string;
         };
         /** NewsPage */
         NewsPage: {
@@ -6193,6 +6453,78 @@ export interface components {
             items: components["schemas"]["Item"][];
             /** Total */
             total: number;
+        };
+        /** NewsRelease */
+        NewsRelease: {
+            /** Date */
+            date: string;
+            /** Name */
+            name: string;
+        };
+        /** NewsSaved */
+        NewsSaved: {
+            /** Name */
+            name: string;
+            /** Rows */
+            rows: number;
+            /** Backfilled Rows */
+            backfilled_rows: number;
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /** Gaps */
+            gaps: number;
+            /** Load */
+            load: string;
+        };
+        /** NewsSaving */
+        NewsSaving: {
+            /** Name */
+            name: string;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /**
+             * Type
+             * @default
+             */
+            type: string;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Market
+             * @default
+             */
+            market: string;
+            /**
+             * Project
+             * @default
+             */
+            project: string;
+        };
+        /** NewsStudied */
+        NewsStudied: {
+            /** Notebook */
+            notebook: string;
+        };
+        /** NewsStudy */
+        NewsStudy: {
+            /** Dataset */
+            dataset: string;
+            /**
+             * Project
+             * Format: uuid
+             */
+            project: string;
+            editor: components["schemas"]["Editor"];
+            /** Name */
+            name: string;
         };
         /** Notebook */
         Notebook: {
@@ -12770,6 +13102,310 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keys_api_v1_news_keys_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsKeys"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_news_feeds_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsFeedAddress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_api_v1_news_feeds_add_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsFeedAddress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_news_feeds_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsFeedRemoval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_api_v1_news_feeds_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsOpml"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Imported"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_news_feeds_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    datasets_api_v1_news_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsSaved"][];
+                };
+            };
+        };
+    };
+    save_api_v1_news_datasets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsSaving"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsSaved"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    study_api_v1_news_datasets_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsStudy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsStudied"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chart_api_v1_news_chart_get: {
+        parameters: {
+            query: {
+                market: string;
+                around: string;
+                source?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsChart"];
                 };
             };
             /** @description Validation Error */

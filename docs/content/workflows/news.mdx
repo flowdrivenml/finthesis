@@ -1,0 +1,77 @@
+# Follow market news
+
+Studio collects headlines from free sources, keeps the time it first saw each one, and lets you study them in a notebook.
+
+<StreamSorting title="From announcements to a dataset you can study" steps={[
+  { name: "Sources", text: "Exchanges, central banks, filings" },
+  { name: "News", text: "Headline, link and two times" },
+  { name: "Dataset", text: "Fixed columns for notebooks" },
+]} />
+
+## Collect
+
+1. Open **News** and select **Start collecting**.
+2. Leave Studio running. Nothing is collected while it is stopped.
+3. Open **Sources** to switch a source off, or to see why one failed.
+
+Studio stores the headline, source, time, type and link. It never stores the article.
+
+## Narrow the list
+
+Search titles, or filter by type, source and market. Under **You follow**, add symbols exactly as the exchange writes them, such as `BTCUSDT`, or US tickers such as `AAPL`. With a project selected in the header, the list shows only what that project follows.
+
+## See the price
+
+Select an item that names a market. If your [datasets](../concepts/datasets.mdx) hold trades for it around that time, Studio draws the candles. Turn **News** on to mark when items were published. Up candles are hollow and down candles are filled.
+
+## Study it in a notebook
+
+1. Set the filters, open **Save as dataset**, name it and select **Save**.
+2. Choose a project and select **Create notebook**.
+3. Open it from **Notebooks** and run the cells.
+
+The notebook "What happens after a listing?" needs trade datasets for the listed markets. To load a saved dataset yourself:
+
+```python
+from forge.lab.news.dataset import load_news, news_info
+
+events = load_news("listings")
+print(news_info("listings")["gaps"])
+```
+
+| Column | Meaning |
+| --- | --- |
+| `published_at` | When the source says it was published, UTC; empty when it gave only a date |
+| `published_date` | The publication day |
+| `first_seen_at` | When Studio first saw it, UTC |
+| `source`, `source_id` | Which source, and its identifier |
+| `type` | Listing, Delisting, Maintenance, Rate decision, Speech, Economic release, Filing or Other |
+| `title`, `new_title` | The first wording, and a later one if it changed |
+| `url` | Link to the source; empty when the source gives none |
+| `markets` | Symbols written in the title |
+| `source_type` | The source's own label |
+| `backfilled` | Published while Studio was not checking |
+
+## Sources
+
+| Source | Needs | Checked | Terms |
+| --- | --- | --- | --- |
+| Bybit | Nothing | Every minute | [Bybit](https://www.bybit.com/en/help-center/article/Terms-of-Service) |
+| Deribit | Nothing | Every minute | [Deribit](https://support.deribit.com/hc/en-us/sections/25944530944285-Terms-Of-Service-Overview) |
+| KuCoin | Nothing | Every minute | [KuCoin](https://www.kucoin.com/support/47185419968079) |
+| Bitget | Nothing | Every minute | [Bitget](https://www.bitget.com/terms/legal/360014944032) |
+| Federal Reserve | Nothing | Every 5 minutes | [Board](https://www.federalreserve.gov/disclaimer.htm) |
+| European Central Bank | Nothing | Every 5 minutes | [ECB](https://www.ecb.europa.eu/services/disclaimer/html/index.en.html) |
+| SEC filings | A contact email, typed under Sources | Every 10 minutes | [SEC](https://www.sec.gov/privacy.htm) |
+| FRED release dates | Your own free key | Daily | [FRED](https://fred.stlouisfed.org/docs/api/terms_of_use.html) |
+| Binance | Your own free key | Pushed as they happen | [Binance](https://www.binance.com/en/terms) |
+
+The terms belong to each source. Read them before any commercial use: some restrict it.
+
+Keys are kept in `~/.config/finthesis/news-keys.json`, readable only by you. Make a Binance key that cannot trade or withdraw.
+
+FinThesis uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. Using FRED here means you accept the FRED® API Terms of Use.
+
+## Your own feeds
+
+Under **Sources**, paste an `https` address, select **Preview**, then **Add feed**. OPML files can be imported and exported. Addresses on your computer or local network are refused.
