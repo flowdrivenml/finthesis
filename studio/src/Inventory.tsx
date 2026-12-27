@@ -528,7 +528,12 @@ function DestinationDialog({
   const dialog = useRef<HTMLDialogElement>(null);
   const [dataChoice, setDataChoice] = useState<
     "trades" | "order_book_l2" | "both"
-  >("trades");
+  >(() => {
+    // The type chosen on a data source page, if the reader came from one.
+    return new URLSearchParams(location.search).get("data") === "order_book_l2"
+      ? "order_book_l2"
+      : "trades";
+  });
   const [target, setTarget] = useState<"new" | "draft" | "existing">("new");
   const [existing, setExisting] = useState("");
   const workflows = useQuery({
@@ -1307,6 +1312,20 @@ function Browser({
     }
   }, [setTab]);
 
+  // Arriving from a data source: show that exchange's markets.
+  useEffect(() => {
+    const url = new URLSearchParams(location.search);
+    const exchange = url.get("exchange");
+    if (!exchange) return;
+    const category = url.get("category");
+    setFilters({
+      ...EMPTY_FILTERS,
+      exchanges: [exchange],
+      markets: category ? [category] : [],
+    });
+    setOffset(0);
+  }, [setFilters, setOffset]);
+
   const provider = useMarketStatus(true);
 
   const buildInstrumentParams = useCallback(
@@ -1605,6 +1624,16 @@ function Browser({
           </button>
         ))}
       </div>
+      {new URLSearchParams(location.search).has("data") && (
+        <p role="status">
+          Choose one or more markets, then “Add to acquisition recipe”. If the
+          list is empty, select “Sync markets” first.{" "}
+          {new URLSearchParams(location.search).get("data") === "order_book_l2"
+            ? "Order book (L2)"
+            : "Trades"}{" "}
+          is filled in. Nothing downloads until you review and start it.
+        </p>
+      )}
 
       {notice && (
         <span className="muted" role="status">

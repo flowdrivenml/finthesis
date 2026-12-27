@@ -381,7 +381,14 @@ function Detail({
   const path = root + "/" + item.id;
   const client = useQueryClient();
   const [confirm, setConfirm] = useState("");
-  const [pending, setPending] = useState<Pending[]>([]);
+  // A page may suggest one package; it still goes through the review below.
+  const [pending, setPending] = useState<Pending[]>(() => {
+    const url = new URLSearchParams(location.search);
+    const add = url.get("add");
+    return add === "openbb" && url.get("environment") === item.id
+      ? [{ name: add, requirement: add }]
+      : [];
+  });
   const detail = useQuery({
     queryKey: [...key, item.id],
     queryFn: ({ signal }) => api<Schema["EnvironmentDetails"]>(path, signal),
@@ -537,7 +544,8 @@ function Detail({
 
 export default function Environments(workspace: Workspace) {
   const query = useEnvironments();
-  const [selected, choose] = useState(standard);
+  const asked = new URLSearchParams(location.search).get("environment");
+  const [selected, choose] = useState(asked || standard);
   const [draft, setDraft] = useState<Draft>();
   // Every opened draft gets a fresh form; nothing carries over between drafts.
   const [drafts, setDrafts] = useState(0);

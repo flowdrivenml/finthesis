@@ -267,14 +267,17 @@ function Wizard({ workspace, selection, stream, streams, row }: Props) {
     </>
   );
 }
-export function Handoff(props: Props) {
+export function Handoff({
+  label = "Use in Research",
+  ...props
+}: Props & { label?: string }) {
   return (
     <Dialog.Root
       defaultOpen={new URLSearchParams(location.search).has("notebook")}
     >
       <Dialog.Trigger className="primary">
         <FlaskConical />
-        Use in Research
+        {label}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="overlay" />

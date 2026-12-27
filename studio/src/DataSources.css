@@ -1,0 +1,98 @@
+.ds-page {
+  max-width: 1080px;
+}
+.ds-head {
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.ds-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+.ds-columns > section {
+  flex: 2 1 420px;
+  min-width: 0;
+}
+.ds-columns > aside {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.ds-columns h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.ds-columns > section h2 {
+  padding: 15px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.ds-columns ul,
+.ds-index {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-columns li,
+.ds-index li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 12px 20px;
+}
+.ds-columns li + li,
+.ds-index li + li {
+  border-top: 1px solid var(--line);
+}
+.ds-columns li > div {
+  flex: 1 1 220px;
+}
+.ds-columns li > div span {
+  display: block;
+}
+.ds-columns li button,
+.ds-later {
+  min-width: 132px;
+  text-align: center;
+}
+.ds-own {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.ds-index li > strong,
+.ds-index li > a:first-child {
+  flex: 0 0 160px;
+}
+.ds-index li > span {
+  flex: 1 1 240px;
+}
+.ds-thanks h1 {
+  margin: 0;
+}
+.ds-page input[type="search"] {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+.ds-page section h3 {
+  margin: 0 0 8px;
+}
+.ds-page .panel > button,
+.ds-page .panel > .handoff {
+  align-self: flex-start;
+}
+.ds-page p a,
+.ds-index li > a {
+  text-decoration: underline;
+}
+.ds-key {
+  color: var(--time);
+}
+@media (max-width: 600px) {
+  .ds-later {
+    min-width: 0;
+  }
+}
