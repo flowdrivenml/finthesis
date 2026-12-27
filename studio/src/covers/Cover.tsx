@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Art } from "./Art";
 import type { Size } from "./draw";
 import type { Print } from "./art/index.ts";
 import type { Look } from "./look.ts";
 import { CoverTitle, NotebookCover } from "./NotebookCover";
+import { pictureUrl } from "./picture.ts";
 import type { Topic } from "./topic";
 import "./covers.css";
 
@@ -12,12 +14,27 @@ export function Cover({
   look,
   title,
   size = "small",
+  project,
 }: {
   look: Look;
   title?: string;
   size?: Size;
+  /** Needed to show a picture of the user's own. */
+  project?: string;
 }) {
   const heading = look.title ? title : undefined;
+  const [broken, setBroken] = useState<string>();
+  if (look.picture && project && broken !== look.picture)
+    return (
+      <span className={"cover " + size} data-style="picture">
+        <img
+          src={pictureUrl(project, look.picture)}
+          alt=""
+          onError={() => setBroken(look.picture)}
+        />
+        {heading && <CoverTitle text={heading} />}
+      </span>
+    );
   if (look.style === "charts")
     return (
       <NotebookCover

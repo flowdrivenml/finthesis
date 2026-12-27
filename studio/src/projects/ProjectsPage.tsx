@@ -66,6 +66,7 @@ function Preview({
         <div className="pj-gallery">
           <span className="pj-file mono">{shown}</span>
           <Cover
+            project={project.id}
             look={coverOf(project, shown)}
             title={notebookTitle(shown)}
             size="large"
@@ -79,7 +80,7 @@ function Preview({
                 title={name}
                 onClick={() => enlarge(name)}
               >
-                <Cover look={coverOf(project, name)} />
+                <Cover project={project.id} look={coverOf(project, name)} />
               </button>
             ))}
           </div>
@@ -132,7 +133,7 @@ function ScratchRow({
   });
   return (
     <li>
-      <Cover look={coverOf(pad, name)} />
+      <Cover project={pad.id} look={coverOf(pad, name)} />
       <button
         className="pj-link mono"
         onClick={() =>
@@ -241,6 +242,7 @@ export function ProjectsPage({ workspace }: { workspace: Workspace }) {
       >
         <span className="pj-cover" aria-hidden="true">
           <Cover
+            project={p.id}
             look={projectLook(p.name, p.cover)}
             title={projectTitle(p, projects)}
           />

@@ -287,6 +287,48 @@ try {
     await editing.getByRole("button", { name: "Close" }).click();
     await selected.locator('.cover.large[data-style="rings"]').waitFor();
     await selected.locator(".cover.large .cover-title").waitFor();
+    // Your own picture: a damaged one is explained, a good one is shown.
+    editing = await change();
+    const chooser = editing.getByLabel("Your picture");
+    await chooser.setInputFiles({
+      name: "broken.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("not a picture"),
+    });
+    await editing.getByText("That picture cannot be read.").waitFor();
+    await chooser.setInputFiles({
+      name: "large.png",
+      mimeType: "image/png",
+      buffer: Buffer.alloc(5 * 1024 * 1024 + 1),
+    });
+    await editing.getByText("That picture is over 5 MB.").waitFor();
+    const made = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 2400;
+      canvas.height = 800;
+      canvas.getContext("2d")!.fillRect(0, 0, 2400, 400);
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await chooser.setInputFiles({
+      name: "wide.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(made, "base64"),
+    });
+    await editing.getByText("Press Save cover to keep it.").waitFor();
+    await editing.getByRole("button", { name: "Save cover" }).click();
+    const own = selected.locator('.cover.large[data-style="picture"] img');
+    await own.waitFor();
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLImageElement>(
+          '.cover.large[data-style="picture"] img',
+        )?.naturalWidth === 1200,
+    );
+    await snap("own-picture");
+    editing = await change();
+    await editing.getByRole("button", { name: "Rings", exact: true }).click();
+    await editing.getByRole("button", { name: "Save cover" }).click();
+    await selected.locator('.cover.large[data-style="rings"]').waitFor();
     await page.getByRole("link", { name: "Projects", exact: true }).click();
     const pad = page.getByRole("region", { name: "Scratchpad" });
     await pad.getByText("quick_vwap.py").waitFor();

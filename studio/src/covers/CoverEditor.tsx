@@ -28,6 +28,7 @@ export function CoverEditor({
   project,
   disabled,
   folded,
+  owner,
 }: {
   name: string;
   title: string;
@@ -39,6 +40,8 @@ export function CoverEditor({
   disabled?: boolean;
   /** Keep the controls closed until asked for, where space is short. */
   folded?: boolean;
+  /** The project holding the user's own picture. */
+  owner?: string;
 }) {
   const shown = (saved: Saved) =>
     lookFor(name, saved ?? (fallback && { style: fallback }), project);
@@ -54,6 +57,8 @@ export function CoverEditor({
       colours: chosen?.colours,
       seed: chosen?.seed,
       title: look.title,
+      // Choosing a drawing puts the picture aside; the title box does not.
+      ...("title" in part && { picture: look.picture }),
       ...part,
     });
   const drawn = look.style === "prints" || look.style === "charts";
@@ -64,7 +69,12 @@ export function CoverEditor({
     <fieldset className="cover-editor" disabled={disabled}>
       <legend>
         <strong>
-          Cover: {drawn ? artTitle(look.art) : styles[look.style]}
+          Cover:{" "}
+          {look.picture
+            ? "Your picture"
+            : drawn
+              ? artTitle(look.art)
+              : styles[look.style]}
         </strong>{" "}
         <span className="muted" aria-live="polite">
           {value
@@ -75,7 +85,7 @@ export function CoverEditor({
         </span>
       </legend>
       <div className="cover-preview">
-        <Cover look={{ ...look, title: false }} size="large" />
+        <Cover look={{ ...look, title: false }} size="large" project={owner} />
         {look.title && title && (
           <span className="cover-title" aria-hidden="true">
             {title}
@@ -89,7 +99,7 @@ export function CoverEditor({
               key={style}
               type="button"
               className="cover-option"
-              aria-pressed={style === look.style}
+              aria-pressed={!look.picture && style === look.style}
               onClick={() =>
                 change({
                   style,

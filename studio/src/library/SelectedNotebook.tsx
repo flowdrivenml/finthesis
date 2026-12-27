@@ -168,6 +168,7 @@ export function SelectedNotebook({
         </div>
       </div>
       <Cover
+        project={project.id}
         look={lookFor(
           item.name,
           project.covers?.[item.name],

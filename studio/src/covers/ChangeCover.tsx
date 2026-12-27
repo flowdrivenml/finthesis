@@ -12,6 +12,7 @@ import {
   type ProjectStyle,
   type Saved,
 } from "./look.ts";
+import { storePicture } from "./picture.ts";
 
 type Project = {
   id: string;
@@ -100,6 +101,17 @@ export function ChangeCover({
     )
       spread.mutate(false);
   }
+  const chooser = useRef<HTMLInputElement>(null);
+  const own = useMutation({
+    mutationFn: (file: File) => storePicture(project.id, file),
+    onSuccess: (picture) =>
+      change({
+        style: look.style,
+        title: look.title,
+        seed: look.seed,
+        picture,
+      }),
+  });
   const busy = save.isPending || spread.isPending;
   const error = save.error ?? spread.error;
   return (
@@ -112,6 +124,7 @@ export function ChangeCover({
       <h2 id="cover-dialog-title">Change cover</h2>
       <p>{title}</p>
       <CoverEditor
+        owner={project.id}
         name={name}
         title={title}
         value={value}
@@ -120,6 +133,35 @@ export function ChangeCover({
         project={notebook ? project.cover_style : undefined}
         disabled={busy}
       />
+      <div className="row">
+        <button
+          type="button"
+          disabled={busy || own.isPending}
+          onClick={() => chooser.current?.click()}
+        >
+          Use my own picture
+        </button>
+        <input
+          ref={chooser}
+          type="file"
+          hidden
+          aria-label="Your picture"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) own.mutate(file);
+          }}
+        />
+        <span className="muted" role="status">
+          {own.isPending
+            ? "Resizing…"
+            : look.picture
+              ? "Press Save cover to keep it."
+              : "PNG, JPEG or WebP, up to 5 MB. It stays on this computer."}
+        </span>
+      </div>
+      {own.error && <p role="alert">{own.error.message}</p>}
       {notebook && (
         <section aria-label="The whole project" className="cover-project">
           <h3>The whole project in this style</h3>
@@ -127,6 +169,7 @@ export function ChangeCover({
             {names.slice(0, 12).map((other) => (
               <li key={other}>
                 <Cover
+                  project={project.id}
                   look={
                     other === notebook
                       ? look

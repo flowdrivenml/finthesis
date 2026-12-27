@@ -5,7 +5,8 @@ from contextlib import suppress
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from forge.historical.archives.storage.files import disk
@@ -367,6 +368,26 @@ def router(context: ApplicationContext) -> APIRouter:
     def project_cover(project_id: UUID, body: ProjectCover) -> None:
         with WorkspaceOwnership(context.paths):
             covers.assign_project(projects.resolve(context.paths, str(project_id)), body.look)
+
+    @api.post("/projects/{project_id}/cover/picture")
+    async def cover_picture(project_id: UUID, request: Request) -> str:
+        """Store a resized picture. It is shown once a cover chooses it."""
+        data = bytearray()
+        async for chunk in request.stream():
+            data += chunk
+            if len(data) > covers.PICTURE_LIMIT:
+                raise HTTPException(413, "That picture is still too large after resizing.")
+        with WorkspaceOwnership(context.paths):
+            project = projects.resolve(context.paths, str(project_id))
+            return covers.save_picture(project, bytes(data))
+
+    @api.get("/projects/{project_id}/cover/picture/{name}")
+    def show_picture(project_id: UUID, name: str) -> FileResponse:
+        project = projects.resolve(context.paths, str(project_id))
+        return FileResponse(
+            covers.picture_path(project, name),
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
 
     @api.post("/projects/{project_id}/cover/style")
     def cover_style(project_id: UUID, body: ProjectCoverStyle) -> None:

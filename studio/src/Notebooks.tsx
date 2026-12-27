@@ -215,6 +215,7 @@ export default function Notebooks(workspace: Workspace) {
                     onDoubleClick={() => opener.current?.()}
                   >
                     <Cover
+                      project={item.project.id}
                       look={lookFor(
                         item.name,
                         item.project.covers?.[item.name],

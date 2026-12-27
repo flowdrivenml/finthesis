@@ -28,6 +28,8 @@ export type Choice = {
   colours?: ColourSet | null;
   seed?: string | null;
   title?: boolean;
+  /** The file name of the user's own picture. */
+  picture?: string | null;
 };
 /** One word is a chart chosen before the drawn covers; it keeps that look. */
 export type Saved = Choice | string | null | undefined;
@@ -41,6 +43,7 @@ export type Look = {
   colours: ColourSet;
   seed: string;
   title: boolean;
+  picture?: string;
 };
 
 /** Words that pick a drawing. The chart topics are asked first, in their own
@@ -137,6 +140,7 @@ export function lookFor(
       toneFor(seed),
     seed,
     title: choice?.title ?? false,
+    ...(choice?.picture && { picture: choice.picture }),
   };
 }
 
@@ -155,5 +159,6 @@ export function keep(name: string, saved: Saved): Saved {
     colours: look.style === "charts" ? null : look.colours,
     seed: look.seed,
     title: look.title,
+    ...(look.picture && { picture: look.picture }),
   };
 }

@@ -66,6 +66,7 @@ export function ProjectDashboard({
               <li key={name}>
                 <button onClick={() => show(name)}>
                   <Cover
+                    project={project.id}
                     look={lookFor(
                       name.slice("notebooks/".length),
                       project.covers?.[name.slice("notebooks/".length)],
@@ -206,6 +207,7 @@ export function ProjectDashboard({
               return (
                 <li key={name}>
                   <Cover
+                    project={project.id}
                     look={lookFor(
                       short,
                       project.covers?.[short],

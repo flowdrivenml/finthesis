@@ -219,6 +219,24 @@ def test_old_cover_files_open_and_new_choices_keep_old_ones(workspace: Path) -> 
     assert file.read_text() == old
 
 
+def test_your_own_picture_is_stored_and_follows_the_notebook(workspace: Path) -> None:
+    paths = ProjectPaths.resolve(root=workspace)
+    a = projects.initialize(paths, "one")
+    b = projects.initialize(paths, "two")
+    editors.notebook(paths, a.id, "book", "jupyter")
+    data = b"\x89PNG\r\n\x1a\nsmall"
+    name = covers.save_picture(a, data)
+    covers.assign(a, "book.ipynb", covers.CoverLook(style="rings", picture=name))
+    change(paths, a, "book.ipynb", "move", target=b, name="book")
+    assert covers.picture_path(b, name).read_bytes() == data
+    for bad in (b"<svg/>", b"\x89PNG\r\n\x1a\n" + bytes(covers.PICTURE_LIMIT)):
+        with pytest.raises(FinThesisError):
+            covers.save_picture(a, bad)
+    for bad_name in ("../covers.py", "x.svg", "0" * 32 + ".png"):
+        with pytest.raises(FinThesisError):
+            covers.picture_path(a, bad_name)
+
+
 def test_an_unreadable_covers_file_is_never_replaced(workspace: Path) -> None:
     paths = ProjectPaths.resolve(root=workspace)
     a = projects.initialize(paths, "one")
