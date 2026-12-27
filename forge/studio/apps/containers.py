@@ -414,8 +414,12 @@ class App:
         write: Callable[[str], None],
         cancel: threading.Event,
     ) -> None:
-        self._run(self.compose(program, "up", "--detach", "--remove-orphans"), write, cancel)
+        up = ("up", "--detach", "--remove-orphans")
+        # The server prepares the database alone. Started together on a new one,
+        # it and the recorder run the same migrations and the server stops.
+        self._run(self.compose(program, *up, "server"), write, cancel)
         self._wait(program, state, write, cancel)
+        self._run(self.compose(program, *up), write, cancel)
 
     def _halt(self, program: str, *services: str) -> None:
         _ask(self.compose(program, "stop", *services), timeout=120)

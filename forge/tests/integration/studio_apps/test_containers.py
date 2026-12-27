@@ -105,7 +105,9 @@ async def test_install_start_stop_and_the_port_stays(
     assert opened["state"] == "starting" and again["state"] in ("starting", "ready")
     apps.jobs.wait(30)
     ups = [c for c in docker.calls() if "up" in c]
-    assert len(ups) == 2, "A double click starts it once."
+    # On a new database the server migrates alone, before anything else starts.
+    assert ups[0][-1] == "server" and ups[1][-1] == "--remove-orphans"
+    assert len(ups) == 4, "A double click starts it once: two steps to install, two to start."
 
     # A restarted Studio reads the same state and keeps the same port.
     later = Apps(apps.context)
