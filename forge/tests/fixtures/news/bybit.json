@@ -1,0 +1,148 @@
+{
+ "retCode": 0,
+ "retMsg": "OK",
+ "result": {
+  "list": [
+   {
+    "title": "Discontinuation of MOVR, INIT, SLX, CORE  as Collateral and Lending Asset",
+    "description": "",
+    "type": {
+     "key": "delistings",
+     "title": "Delistings"
+    },
+    "tags": [
+     "Margin Trading",
+     "Delistings",
+     "VIP",
+     "Institutions",
+     "Bybit Savings"
+    ],
+    "url": "https://announcements.bybit.com/en-US/article/discontinuation-of-movr-init-slx-core-as-collateral-and-lending-asset--art1989e3d7be28/",
+    "dateTimestamp": 1798191667000,
+    "startDateTimestamp": 1798191667000,
+    "endDateTimestamp": 1798191667000,
+    "publishTime": 1798192803000
+   },
+   {
+    "title": "Bybit to Delist 2 Trading Pair(s) on Dec 31, 2026",
+    "description": "",
+    "type": {
+     "key": "delistings",
+     "title": "Delistings"
+    },
+    "tags": [
+     "Delistings",
+     "Institutions",
+     "VIP"
+    ],
+    "url": "https://announcements.bybit.com/en-US/article/bybit-to-delist-2-trading-pair-s-on-dec-31-2026--artdd1d1c188a61/",
+    "dateTimestamp": 1798025952000,
+    "startDateTimestamp": 1798025952000,
+    "endDateTimestamp": 1798025952000,
+    "publishTime": 1798099203000
+   },
+   {
+    "title": "New listing: Listing of CIBRUSDT on Bybit TradFi Perpetual on Dec 23, 2026, 11:00AM UTC",
+    "description": "",
+    "type": {
+     "key": "new_crypto",
+     "title": "New Listings"
+    },
+    "tags": [
+     "Derivatives",
+     "Institutions"
+    ],
+    "url": "https://announcements.bybit.com/en-US/article/new-listing-listing-of-cibrusdt-on-bybit-tradfi-perpetual-on-dec-23-2026-11-00am-utc--art8c1cde60b921/",
+    "dateTimestamp": 1798019658000,
+    "startDateTimestamp": 1798019658000,
+    "endDateTimestamp": 1798019658000,
+    "publishTime": 1798019725000
+   },
+   {
+    "title": "New listing: Listing of NTSKUSDT on Bybit TradFi Perpetual on Dec 23, 2026, 11:00AM UTC",
+    "description": "",
+    "type": {
+     "key": "new_crypto",
+     "title": "New Listings"
+    },
+    "tags": [
+     "Derivatives",
+     "Institutions"
+    ],
+    "url": "https://announcements.bybit.com/en-US/article/new-listing-listing-of-ntskusdt-on-bybit-tradfi-perpetual-on-dec-23-2026-11-00am-utc--art1d2c3d86ce45/",
+    "dateTimestamp": 1798019649000,
+    "startDateTimestamp": 1798019649000,
+    "endDateTimestamp": 1798019649000,
+    "publishTime": 1798019720000
+   },
+   {
+    "title": "Adjustments to Funding Rate Caps and Risk Limits",
+    "description": "",
+    "type": {
+     "key": "maintenance_updates",
+     "title": "Maintenance Updates"
+    },
+    "tags": [
+     "Institutions"
+    ],
+    "url": "https://announcements.bybit.com/en-US/article/adjustments-to-funding-rate-caps-and-risk-limits--art19b0aecd612c/",
+    "dateTimestamp": 1798156800000,
+    "startDateTimestamp": 1798156800000,
+    "endDateTimestamp": 1801353600000,
+    "publishTime": 1798224063000
+   },
+   {
+    "title": "Bybit to Support MANTRA (MANTRA) Network Upgrade (Dec 24, 2026)",
+    "description": "",
+    "type": {
+     "key": "maintenance_updates",
+     "title": "Maintenance Updates"
+    },
+    "tags": [
+     "Upgrades",
+     "Crypto Deposit"
+    ],
+    "url": "https://announcements.bybit.com/en-US/article/bybit-to-support-mantra-mantra-network-upgrade-dec-24-2026--artaff3ffaef66d/",
+    "dateTimestamp": 1798067485000,
+    "startDateTimestamp": 0,
+    "endDateTimestamp": 0,
+    "publishTime": 1798038841000
+   },
+   {
+    "title": "From bills to everyday payments, all on Bybit Pay.",
+    "description": "",
+    "type": {
+     "key": "latest_bybit_news",
+     "title": "Latest Bybit News"
+    },
+    "tags": [
+     "Bybit Pay"
+    ],
+    "url": "https://announcements.bybit.com/en-US/article/from-bills-to-everyday-payments-all-on-bybit-pay--art91b2cc492b56/",
+    "dateTimestamp": 1797465600000,
+    "startDateTimestamp": 1797465600000,
+    "endDateTimestamp": 1798675200000,
+    "publishTime": 1797838738000
+   },
+   {
+    "title": "Trading Bot Backtesting Now Supports Futures Martingale And Futures Combo",
+    "description": "",
+    "type": {
+     "key": "latest_bybit_news",
+     "title": "Latest Bybit News"
+    },
+    "tags": [
+     "Trading Bots"
+    ],
+    "url": "https://announcements.bybit.com/en-US/article/trading-bot-backtesting-now-supports-futures-martingale-and-futures-combo--art4669843d7ed1/",
+    "dateTimestamp": 1798070400000,
+    "startDateTimestamp": 1798070400000,
+    "endDateTimestamp": 1801267200000,
+    "publishTime": 1798106400000
+   }
+  ],
+  "total": 9355
+ },
+ "retExtInfo": {},
+ "time": 1798351651837
+}

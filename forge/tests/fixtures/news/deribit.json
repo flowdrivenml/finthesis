@@ -1,0 +1,33 @@
+{
+ "jsonrpc": "2.0",
+ "result": [
+  {
+   "id": 1797518904410,
+   "title": "Delisting of PNUT_USDC-PERP",
+   "body": "",
+   "important": true,
+   "publication_timestamp": 1797518147921,
+   "confirmation": false
+  },
+  {
+   "id": 1797350406947,
+   "title": "Scheduled Maintenance Spot Markets — Saturday, 19 December 2026",
+   "body": "",
+   "important": false,
+   "publication_timestamp": 1797349985613,
+   "confirmation": false
+  },
+  {
+   "id": 1797256845508,
+   "title": "🚨 USDC Reward Program Update",
+   "body": "",
+   "important": true,
+   "publication_timestamp": 1797255565271,
+   "confirmation": false
+  }
+ ],
+ "usIn": 1798352493436494,
+ "usOut": 1798352493451022,
+ "usDiff": 14528,
+ "testnet": false
+}

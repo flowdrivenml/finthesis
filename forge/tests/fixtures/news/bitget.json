@@ -1,0 +1,50 @@
+{
+ "code": "00000",
+ "msg": "success",
+ "requestTime": 1798352494070,
+ "data": {
+  "list": [
+   {
+    "annId": "12560603904351",
+    "annDesc": "",
+    "annTitle": "Bitget to adjust funding rate interval for BIGTIMEUSDT perpetual futures",
+    "annType": "product_updates",
+    "annSubType": "futures",
+    "createdTime": "1798344890114",
+    "language": "en_US",
+    "annUrl": "https://www.bitget.com/en/support/articles/12560603904351"
+   },
+   {
+    "annId": "12560603904350",
+    "annDesc": "",
+    "annTitle": "[Important] Bitget Announcement on Cash Dividend Settlement for STRCUSDT Stock Perps",
+    "annType": "latest_news",
+    "annSubType": "news",
+    "createdTime": "1798333205183",
+    "language": "en_US",
+    "annUrl": "https://www.bitget.com/en/support/articles/12560603904350"
+   },
+   {
+    "annId": "12560603904349",
+    "annDesc": "",
+    "annTitle": "Bitget announcement on suspending COLLECT - Binance Smart Chain network withdrawal service",
+    "annType": "maintenance_system_updates",
+    "annSubType": "asset_maintenance",
+    "createdTime": "1798323005074",
+    "language": "en_US",
+    "annUrl": "https://www.bitget.com/en/support/articles/12560603904349"
+   },
+   {
+    "annId": "12560603904348",
+    "annDesc": "",
+    "annTitle": "Bitget spot copy trade now supports rKYIV/USDT",
+    "annType": "coin_listings",
+    "annSubType": "copy_trading",
+    "createdTime": "1798314060095",
+    "language": "en_US",
+    "annUrl": "https://www.bitget.com/en/support/articles/12560603904348"
+   }
+  ],
+  "cursor": "12560603904342"
+ }
+}
