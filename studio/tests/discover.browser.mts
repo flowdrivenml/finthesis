@@ -169,6 +169,20 @@ test("Discover works end to end against a fake GitHub", async () => {
     await button("Save category").click();
     await page.getByRole("button", { name: /^Replay tools/ }).waitFor();
 
+    // Many groups: each collapses, and search opens what it finds.
+    const group = page.locator(".dc-group", { hasText: "AI for markets" });
+    await group.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    const card = page.getByRole("button", { name: /^News sentiment/ });
+    await card.waitFor({ state: "hidden" });
+    await page.getByLabel("Search categories").fill("news sentiment");
+    await card.waitFor();
+    assert.equal(await page.locator(".dc-group").count(), 1);
+    await page.getByLabel("Search categories").fill("");
+    await card.waitFor({ state: "hidden" });
+    await group.locator("summary").click();
+    await card.waitFor();
+
     // Package lookup and the reviewed handoff.
     await page.getByRole("link", { name: "Explore", exact: true }).click();
     await page.getByLabel("Search the catalogue").fill("lobster");

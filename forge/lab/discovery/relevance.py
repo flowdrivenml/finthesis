@@ -2,7 +2,8 @@
 
 ``trading`` has enough evidence or the reader's own tag. ``tool`` is general technology
 without trading evidence. Everything else is ``unrelated``. A strong topic is enough by
-itself. Blocking terms override weak evidence and phrases, but never a strong topic.
+itself. So are clear topics and phrases, but blocking terms override those and weak
+evidence; they never override a strong topic.
 The rules are read from relevance.toml; an optional user file beside categories.toml
 replaces individual settings.
 """
@@ -60,6 +61,7 @@ class Settings(BaseModel):
     schema_version: Literal[1]
     general_categories: list[Identifier] = Field(max_length=300)
     strong_topics: list[Topic] = Field(max_length=400)
+    clear_topics: list[Topic] = Field(max_length=400)
     strong_phrases: list[str] = Field(max_length=400)
     weak: dict[str, Concept]
     blocking: Blocking
@@ -90,6 +92,7 @@ class Relevance:
         self.general = frozenset(settings.general_categories)
         self.search = settings.search
         self.strong_topics = frozenset(settings.strong_topics)
+        self.clear_topics = frozenset(settings.clear_topics)
         self.strong_phrases = _phrases(settings.strong_phrases)
         self.weak = [
             (name, frozenset(concept.topics), _phrases(concept.words))
@@ -110,7 +113,8 @@ class Relevance:
         if tagged:
             return Verdict(label="trading", evidence=["marked as trading by you"])
         strong = [f"topic {topic}" for topic in sorted(subject.topics & self.strong_topics)]
-        phrases = [f"phrase “{said}”" for said, find in self.strong_phrases if find in subject.text]
+        clear = [f"topic {topic}" for topic in sorted(subject.topics & self.clear_topics)]
+        clear += [f"phrase “{said}”" for said, find in self.strong_phrases if find in subject.text]
         weak: list[str] = []
         concepts = 0
         for _, topics, words in self.weak:
@@ -121,12 +125,12 @@ class Relevance:
                 weak.append(found[0])
         blocked = [f"topic {t}" for t in sorted(subject.topics & self.blocked_topics)]
         blocked += [f"“{said}”" for said, find in self.blocked_phrases if find in subject.text]
-        evidence = strong + phrases + weak
+        evidence = strong + clear + weak
         if strong:
             label: Label = "trading"
         elif blocked:
             label = "unrelated"
-        elif phrases or concepts >= 2:
+        elif clear or concepts >= 2:
             label = "trading"
         elif any(key in self.general or key not in builtin for key in categories):
             label = "tool"

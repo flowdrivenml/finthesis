@@ -39,8 +39,32 @@ strong_topics = [
   "decentralized-finance", "decentralized-exchange", "dex", "mev", "program-trading",
 ]
 
+# Also enough on their own, but a blocked term overrides them.
+clear_topics = [
+  "stock-screener", "stock-scanner", "crypto-screener", "portfolio-tracker", "trading-journal",
+  "trade-journal", "trading-signals", "trading-agents", "ai-trading", "ai-trading-bot",
+  "trading-mcp", "reinforcement-learning-trading", "deep-reinforcement-learning-trading",
+  "finrl", "fingpt", "fundamental-analysis", "stock-valuation", "sec-edgar", "sec-filings",
+  "earnings-calls", "insider-trading", "congress-trading", "stock-sentiment", "stock-ticker",
+  "stock-cli", "financial-terminal", "bloomberg-terminal", "gamma-exposure", "options-flow",
+  "option-chain", "futures-trading", "commodity-trading", "perpetual-futures",
+  "funding-rate", "hyperliquid", "polymarket", "kalshi", "prediction-markets",
+  "power-trading", "arbitrage-bot", "triangular-arbitrage", "crypto-arbitrage",
+  "grid-trading", "grid-trading-bot", "dca-bot", "copy-trading", "copytrading",
+  "copy-trading-bot", "paper-trading", "trading-simulator", "news-trading",
+  "event-driven-trading", "momentum-trading", "trend-following", "momentum-strategy",
+  "freqtrade-strategies", "quantstats", "deflated-sharpe-ratio", "wallstreetbets",
+  "stocktwits",
+]
+
 # Unambiguous on their own, unless the repository is blocked.
 strong_phrases = [
+  "stock screener", "stock scanner", "crypto screener", "portfolio tracker", "trading journal",
+  "trading signals", "trading agent", "trading agents", "ai trading", "trading mcp",
+  "sec filings", "edgar filings", "stock ticker", "options flow", "option chain",
+  "gamma exposure", "futures trading", "commodity trading", "perpetual futures",
+  "prediction market", "prediction markets", "grid trading", "dca bot", "copy trading",
+  "paper trading", "trend following", "momentum strategy", "news trading",
   "limit order book", "order book", "orderbook", "algorithmic trading", "algo trading",
   "quantitative trading", "quantitative finance", "quant finance", "option pricing",
   "options pricing", "options trading", "trading strategy", "trading strategies",
@@ -70,6 +94,10 @@ quant = { topics = ["quant"], words = ["quant", "quants"] }
 investing = { topics = ["investing", "investment"], words = ["investing", "investment", "investors"] }
 stocks = { topics = ["stocks", "stock"], words = ["stocks", "stock price", "stock prices", "equities"] }
 backtesting = { topics = [], words = ["backtesting", "backtest"] }
+arbitrage = { topics = ["arbitrage"], words = ["arbitrage"] }
+commodities = { topics = ["commodities"], words = ["commodities", "commodity"] }
+power-market = { topics = ["energy-trading", "electricity-market"], words = ["energy trading", "electricity market", "power market"] }
+sharpe-ratio = { topics = ["sharpe-ratio"], words = ["sharpe ratio"] }
 defi = { topics = [], words = ["defi"] }
 forex = { topics = [], words = ["forex"] }
 futures = { topics = ["futures"], words = ["futures market", "futures markets"] }

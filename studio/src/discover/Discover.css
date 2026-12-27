@@ -598,6 +598,26 @@
     color: var(--gold);
   }
 
+  & .dc-group > summary {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  & .dc-group > summary::before {
+    content: "▸";
+    color: var(--muted);
+  }
+  & .dc-group[open] > summary::before {
+    content: "▾";
+  }
+  & .dc-group > summary h2 {
+    margin: 0;
+  }
+  & .dc-group[open] > summary {
+    margin-bottom: 10px;
+  }
   & .dc-categories {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));

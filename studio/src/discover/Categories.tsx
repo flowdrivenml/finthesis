@@ -463,6 +463,14 @@ export function Categories({ refresh }: { refresh: (ids: string[]) => void }) {
   const [editing, edit] = useState<{ rule: Rule; creating: boolean }>();
   const [chosen, choose] = useState<string[]>([]);
   const [confirm, setConfirm] = useState("");
+  const [text, setText] = useState("");
+  const [closed, setClosed] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("discover:closed-groups") ?? "[]");
+    } catch {
+      return [];
+    }
+  });
   const action = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown }) =>
       post("/discover/rules" + path, body),
@@ -472,7 +480,21 @@ export function Categories({ refresh }: { refresh: (ids: string[]) => void }) {
     },
   });
   if (!overview) return <p role="status">Reading categories…</p>;
-  const groups = [...new Set(overview.categories.map((c) => c.group))];
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = overview.categories.filter((c) => {
+    const haystack = [c.name, c.group, c.description, ...(c.topics_any ?? [])]
+      .join(" ")
+      .toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+  const groups = [...new Set(shown.map((c) => c.group))];
+  // A search opens what it found without forgetting what was collapsed.
+  const fold = (group: string, open: boolean) => {
+    if (words.length || open !== closed.includes(group)) return;
+    const next = toggle(closed, group);
+    setClosed(next);
+    localStorage.setItem("discover:closed-groups", JSON.stringify(next));
+  };
   const browse = (ids: string[], sort: string | null = null) =>
     go(
       "/discover" +
@@ -530,11 +552,30 @@ export function Categories({ refresh }: { refresh: (ids: string[]) => void }) {
           </button>
         </div>
       )}
+      <input
+        type="search"
+        aria-label="Search categories"
+        placeholder="Search categories by name, topic or group…"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {!shown.length && <p className="muted">No category matches.</p>}
       {groups.map((group) => (
-        <section key={group} className="stack" aria-label={group}>
-          <h2>{group}</h2>
+        <details
+          key={group}
+          className="dc-group"
+          aria-label={group}
+          open={words.length > 0 || !closed.includes(group)}
+          onToggle={(e) => fold(group, e.currentTarget.open)}
+        >
+          <summary>
+            <h2>{group}</h2>
+            <small className="muted">
+              {shown.filter((c) => c.group === group).length}
+            </small>
+          </summary>
           <div className="dc-categories">
-            {overview.categories
+            {shown
               .filter((c) => c.group === group)
               .map((c) => (
                 <article
@@ -650,7 +691,7 @@ export function Categories({ refresh }: { refresh: (ids: string[]) => void }) {
                 </article>
               ))}
           </div>
-        </section>
+        </details>
       ))}
       {editing && (
         <Editor

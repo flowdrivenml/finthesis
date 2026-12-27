@@ -276,6 +276,11 @@ name = "Quality"
 role = "foundation"
 categories = ["data-validation"]
 
+[[specializations.sections]]
+name = "Commodities and power"
+role = "supporting"
+categories = ["futures-commodities", "energy-trading"]
+
 [[specializations]]
 id = "financial-data-engineer"
 name = "Financial Data Engineer"
@@ -404,6 +409,21 @@ name = "Signals"
 role = "foundation"
 categories = ["technical-indicators"]
 
+[[specializations.sections]]
+name = "Strategies"
+role = "supporting"
+categories = ["strategy-libraries", "trend-momentum"]
+
+[[specializations.sections]]
+name = "Arbitrage and copying"
+role = "supporting"
+categories = ["arbitrage", "copy-trading"]
+
+[[specializations.sections]]
+name = "News trading"
+role = "supporting"
+categories = ["news-trading"]
+
 [[specializations]]
 id = "backtesting-engine-developer"
 name = "Backtesting Engine Developer"
@@ -440,6 +460,11 @@ name = "Columnar replay"
 role = "foundation"
 categories = ["query-engines", "high-performance-computing"]
 
+[[specializations.sections]]
+name = "Validation and performance"
+role = "supporting"
+categories = ["strategy-validation", "performance-analytics"]
+
 [[specializations]]
 id = "retail-trading-developer"
 name = "Retail Trading Developer"
@@ -475,6 +500,21 @@ categories = ["trading-bots"]
 name = "Charts"
 role = "foundation"
 categories = ["financial-charting"]
+
+[[specializations.sections]]
+name = "Journals and alerts"
+role = "supporting"
+categories = ["trading-journals", "market-alerts"]
+
+[[specializations.sections]]
+name = "Forex"
+role = "supporting"
+categories = ["forex-trading"]
+
+[[specializations.sections]]
+name = "Practice"
+role = "supporting"
+categories = ["paper-trading"]
 
 [[specializations]]
 id = "derivatives-pricing-developer"
@@ -557,6 +597,11 @@ categories = ["portfolio-optimization"]
 name = "Scale-out"
 role = "foundation"
 categories = ["distributed-computing"]
+
+[[specializations.sections]]
+name = "Performance"
+role = "supporting"
+categories = ["performance-analytics"]
 
 [[specializations]]
 id = "portfolio-optimization-developer"
@@ -701,3 +746,207 @@ categories = ["exchange-connectors"]
 name = "Visualization"
 role = "foundation"
 categories = ["visualization"]
+
+[[specializations.sections]]
+name = "Workspaces"
+role = "supporting"
+categories = ["financial-terminals", "market-tui"]
+
+[[specializations.sections]]
+name = "Screeners and portfolios"
+role = "supporting"
+categories = ["stock-screeners", "portfolio-trackers"]
+
+[[specializations.sections]]
+name = "News"
+role = "supporting"
+categories = ["financial-news"]
+
+[[specializations]]
+id = "ai-trading-engineer"
+name = "AI Trading Engineer"
+label = "AI Trading"
+group = "Quantitative research"
+summary = "Trading agents, financial language models and reinforcement learning."
+icon = "brain"
+color = "violet"
+languages = ["Python", "TypeScript", "Jupyter Notebook"]
+related = ["financial-ml-engineer", "algorithmic-trading-developer", "research-platform-engineer"]
+
+[[specializations.sections]]
+name = "Trading agents"
+role = "core"
+categories = ["ai-trading-agents"]
+
+[[specializations.sections]]
+name = "Language models"
+role = "core"
+categories = ["financial-llms"]
+
+[[specializations.sections]]
+name = "Reinforcement learning"
+role = "core"
+categories = ["rl-trading"]
+
+[[specializations.sections]]
+name = "Sentiment"
+role = "supporting"
+categories = ["financial-sentiment"]
+
+[[specializations.sections]]
+name = "Assistant tools"
+role = "supporting"
+categories = ["finance-mcp"]
+
+[[specializations.sections]]
+name = "Prediction"
+role = "supporting"
+categories = ["financial-machine-learning"]
+
+[[specializations.sections]]
+name = "News and social signals"
+role = "supporting"
+categories = ["financial-news", "news-trading", "social-sentiment"]
+
+[[specializations.sections]]
+name = "Validation"
+role = "foundation"
+categories = ["strategy-validation"]
+
+[[specializations]]
+id = "options-analytics-developer"
+name = "Options Analytics Developer"
+label = "Options Analytics"
+group = "Pricing and risk"
+summary = "Option chains, volatility surfaces, dealer exposure and options flow."
+icon = "chart-line"
+color = "coral"
+languages = ["Python", "C++", "TypeScript"]
+related = ["derivatives-pricing-developer", "market-data-engineer", "trading-platform-developer"]
+
+[[specializations.sections]]
+name = "Options flow and exposure"
+role = "core"
+categories = ["options-analytics"]
+
+[[specializations.sections]]
+name = "Volatility"
+role = "core"
+categories = ["volatility-modelling"]
+
+[[specializations.sections]]
+name = "Pricing"
+role = "supporting"
+categories = ["derivatives"]
+
+[[specializations.sections]]
+name = "Market data"
+role = "supporting"
+categories = ["market-data"]
+
+[[specializations.sections]]
+name = "Terminals"
+role = "foundation"
+categories = ["trading-terminals"]
+
+[[specializations.sections]]
+name = "Performance"
+role = "foundation"
+categories = ["performance-analytics"]
+
+[[specializations]]
+id = "crypto-trading-developer"
+name = "Crypto Trading Developer"
+label = "Crypto Trading"
+group = "Strategies and simulation"
+summary = "Perpetuals, funding, trading bots and exchange connectivity."
+icon = "trending-up"
+color = "emerald"
+languages = ["Python", "TypeScript", "Rust"]
+related = ["algorithmic-trading-developer", "defi-developer", "execution-algorithm-developer"]
+
+[[specializations.sections]]
+name = "Perpetuals and funding"
+role = "core"
+categories = ["crypto-derivatives"]
+
+[[specializations.sections]]
+name = "Bots"
+role = "core"
+categories = ["trading-bots"]
+
+[[specializations.sections]]
+name = "Exchange connectors"
+role = "core"
+categories = ["exchange-connectors"]
+
+[[specializations.sections]]
+name = "Arbitrage"
+role = "supporting"
+categories = ["arbitrage"]
+
+[[specializations.sections]]
+name = "Grid and DCA"
+role = "supporting"
+categories = ["grid-dca"]
+
+[[specializations.sections]]
+name = "DeFi"
+role = "supporting"
+categories = ["defi-protocols"]
+
+[[specializations.sections]]
+name = "Prediction markets"
+role = "foundation"
+categories = ["prediction-markets"]
+
+[[specializations]]
+id = "fundamental-research-developer"
+name = "Fundamental Research Developer"
+label = "Fundamental Research"
+group = "Quantitative research"
+summary = "Company filings, valuation, macroeconomic data and market news."
+icon = "calculator"
+color = "gold"
+languages = ["Python", "R", "TypeScript"]
+related = ["financial-data-engineer", "quantitative-developer", "market-data-engineer"]
+
+[[specializations.sections]]
+name = "Company analysis"
+role = "core"
+categories = ["fundamental-analysis"]
+
+[[specializations.sections]]
+name = "Company filings"
+role = "core"
+categories = ["company-filings"]
+
+[[specializations.sections]]
+name = "Macroeconomics"
+role = "core"
+categories = ["macro-data"]
+
+[[specializations.sections]]
+name = "Financial news"
+role = "core"
+categories = ["financial-news"]
+
+[[specializations.sections]]
+name = "Events"
+role = "supporting"
+categories = ["earnings-events"]
+
+[[specializations.sections]]
+name = "Alternative data"
+role = "supporting"
+categories = ["alternative-data"]
+
+[[specializations.sections]]
+name = "Screening"
+role = "supporting"
+categories = ["stock-screeners"]
+
+[[specializations.sections]]
+name = "Terminals"
+role = "foundation"
+categories = ["financial-terminals"]
