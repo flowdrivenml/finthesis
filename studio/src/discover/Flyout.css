@@ -1,0 +1,119 @@
+.sb-split {
+  display: flex;
+  align-items: center;
+}
+.sb-split > a {
+  flex: 1;
+  min-width: 0;
+}
+.sb-split > .sb-chevron {
+  flex: none;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sb-chevron svg {
+  width: 15px;
+}
+.sb-chevron[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.compact nav .sb-chevron {
+  display: none;
+}
+.sb-flyout {
+  position: fixed;
+  z-index: 40;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 14px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
+.sb-flyout a,
+.sb-inline a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.sb-flyout a:hover,
+.sb-inline a:hover {
+  color: var(--gold);
+}
+.sb-flyout a svg,
+.sb-inline a svg {
+  width: 14px;
+  color: var(--gold);
+}
+.sb-followed > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.sb-flyout a.sb-chip,
+.sb-inline a.sb-chip {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.sb-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 16px;
+}
+.sb-inline .sb-groups {
+  grid-template-columns: 1fr;
+}
+.sb-inline {
+  padding: 4px 0 8px 28px;
+}
+.sb-groups h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+  font-size: 12px;
+}
+.sb-groups h3 svg {
+  width: 13px;
+  flex: none;
+}
+.sb-groups ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sb-color-cyan {
+  color: var(--cyan);
+}
+.sb-color-violet {
+  color: var(--violet);
+}
+.sb-color-green {
+  color: var(--green);
+}
+.sb-color-orange {
+  color: var(--orange);
+}
+.sb-color-red {
+  color: var(--red);
+}
+.sb-color-gold {
+  color: var(--gold);
+}
+.sb-flyout-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}

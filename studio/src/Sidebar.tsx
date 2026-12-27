@@ -15,6 +15,7 @@ import { tool, type Tool } from "./tools";
 import type { useLayout } from "./useLayout";
 import type { Project } from "./api";
 import PinnedNav from "./PinnedNav";
+import Flyout from "./discover/Flyout";
 import SidebarExtras from "./SidebarExtras";
 import "./Sidebar.css";
 
@@ -27,6 +28,8 @@ type Props = {
   edit: (on: boolean) => void;
   projects: Project[] | undefined;
   openProject: (id: string) => void;
+  /** The data environment, which Discover's saved choices are kept under. */
+  scope: string;
 };
 
 function plain(event: React.MouseEvent) {
@@ -82,7 +85,15 @@ export default function Sidebar(props: Props) {
           return items.length ? (
             <section key={section.id}>
               <div className="eyebrow">{section.name}</div>
-              {items.map(link)}
+              {items.map((item) =>
+                item.id === "discover" ? (
+                  <Flyout key={item.id} scope={props.scope} navigate={navigate}>
+                    {link(item)}
+                  </Flyout>
+                ) : (
+                  link(item)
+                ),
+              )}
             </section>
           ) : null;
         })}

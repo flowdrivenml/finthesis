@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Clock,
+  Compass,
   FolderOpen,
   Pencil,
   Pin,
@@ -16,6 +17,8 @@ import { pinPath, recent } from "./pins";
 import { groups, tools, type Group } from "./tools";
 import { useLayout } from "./useLayout";
 import { useApps } from "./apps";
+import { specializationPath } from "./discover/model";
+import { useSpecializations } from "./discover/useSpecializations";
 
 const preparation = {
   pipeline: "Review the Bybit quick start",
@@ -49,6 +52,8 @@ export default function Palette({
 }) {
   const layout = useLayout();
   const apps = useApps("", open);
+  const specializations =
+    useSpecializations(scope, open).data?.specializations ?? [];
   const chosen = projects.find((p) => p.id === project);
   const visited = open ? recent(scope) : [];
   return (
@@ -107,6 +112,20 @@ export default function Palette({
             </CommandItem>
           ))}
       </CommandGroup>
+      {!!specializations.length && (
+        <CommandGroup heading="Specializations">
+          {specializations.map((item) => (
+            <CommandItem
+              key={item.id}
+              value={"specialization " + item.label + " " + item.name}
+              onSelect={() => navigate(specializationPath(item.id))}
+            >
+              <Compass /> {item.label}
+              <small className="muted">{item.group}</small>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      )}
       <CommandGroup heading="Actions">
         <CommandItem onSelect={() => navigate("/notebooks?new")}>
           <Plus /> New notebook

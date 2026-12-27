@@ -272,6 +272,7 @@ function Studio({ context }: { context: Context }) {
         edit={edit}
         projects={projects.data}
         openProject={openProject}
+        scope={scope}
       />
       <main>
         {projects.error && <p role="alert">{projects.error.message}</p>}
