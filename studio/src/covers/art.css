@@ -1,0 +1,287 @@
+/* Cover colours. Studio sets are mixed from the theme's own colours, so they
+ * stay calm and follow light and dark without drawing anything again. */
+.art {
+  --cv-green: color-mix(in oklab, var(--up) 55%, var(--text-muted));
+  --cv-red: color-mix(in oklab, var(--down) 72%, var(--text-muted));
+  --cv-paper: color-mix(in oklab, var(--text) 94%, var(--choice));
+  --cv-green-pale: color-mix(in oklab, var(--cv-green) 70%, var(--text));
+  --cv-red-pale: color-mix(in oklab, var(--cv-red) 70%, var(--text));
+  --cv-green-deep: color-mix(in oklab, var(--cv-green) 60%, var(--bg));
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Covers off the screen are not painted, so long lists scroll smoothly. */
+  content-visibility: auto;
+}
+
+:root:is([data-theme="light"], .light) .art {
+  --cv-green: color-mix(in oklab, var(--up-text) 85%, var(--text-muted));
+  --cv-red: color-mix(in oklab, var(--down) 68%, var(--text-muted));
+  --cv-paper: white;
+  --cv-green-deep: color-mix(in oklab, var(--cv-green) 70%, var(--text));
+}
+
+.art path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.art .f0 {
+  fill: var(--c0);
+}
+
+.art .s0 {
+  stroke: var(--c0);
+}
+
+.art .f1 {
+  fill: var(--c1);
+}
+
+.art .s1 {
+  stroke: var(--c1);
+}
+
+.art .f2 {
+  fill: var(--c2);
+}
+
+.art .s2 {
+  stroke: var(--c2);
+}
+
+.art .f3 {
+  fill: var(--c3);
+}
+
+.art .s3 {
+  stroke: var(--c3);
+}
+
+.art .f4 {
+  fill: var(--c4);
+}
+
+.art .s4 {
+  stroke: var(--c4);
+}
+
+.art .f5 {
+  fill: var(--c5);
+}
+
+.art .s5 {
+  stroke: var(--c5);
+}
+
+.art .f6 {
+  fill: var(--c6);
+}
+
+.art .s6 {
+  stroke: var(--c6);
+}
+
+.art.set-mint {
+  --c0: color-mix(in oklab, var(--cv-green) 14%, var(--panel));
+  --c1: var(--cv-green);
+  --c2: var(--cv-red);
+  --c3: var(--cv-paper);
+  --c4: color-mix(in oklab, var(--cv-green) 45%, var(--bg));
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+.art.set-blush {
+  --c0: color-mix(in oklab, var(--cv-red) 16%, var(--bg));
+  --c1: var(--cv-red);
+  --c2: var(--cv-green);
+  --c3: color-mix(in oklab, var(--cv-red) 12%, var(--cv-paper));
+  --c4: color-mix(in oklab, var(--cv-red) 50%, var(--bg));
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+.art.set-sage {
+  --c0: color-mix(in oklab, var(--cv-green) 22%, var(--bg));
+  --c1: var(--cv-green-pale);
+  --c2: color-mix(in oklab, var(--cv-green) 55%, var(--bg));
+  --c3: var(--cv-paper);
+  --c4: var(--cv-red);
+  --c5: var(--cv-green-pale);
+  --c6: var(--cv-red);
+}
+
+.art.set-mist {
+  --c0: color-mix(in oklab, var(--text-muted) 14%, var(--bg));
+  --c1: var(--cv-red);
+  --c2: var(--cv-green);
+  --c3: var(--cv-paper);
+  --c4: color-mix(in oklab, var(--text-muted) 45%, var(--bg));
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+.art.set-pine {
+  --c0: color-mix(in oklab, var(--cv-green) 20%, var(--bg));
+  --c1: var(--cv-green-pale);
+  --c2: var(--cv-red-pale);
+  --c3: var(--cv-paper);
+  --c4: color-mix(in oklab, var(--cv-green) 55%, var(--bg));
+  --c5: var(--cv-green-pale);
+  --c6: var(--cv-red-pale);
+}
+
+.art.set-stone {
+  --c0: var(--panel);
+  --c1: color-mix(in oklab, var(--text) 80%, var(--bg));
+  --c2: var(--cv-red);
+  --c3: var(--cv-paper);
+  --c4: color-mix(in oklab, var(--cv-green) 65%, var(--panel));
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+:root:is([data-theme="light"], .light) .art.set-mint {
+  --c0: color-mix(in oklab, var(--cv-green) 12%, var(--cv-paper));
+  --c1: var(--cv-green);
+  --c2: var(--cv-red);
+  --c3: var(--cv-paper);
+  --c4: color-mix(in oklab, var(--cv-green) 45%, var(--cv-paper));
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+:root:is([data-theme="light"], .light) .art.set-blush {
+  --c0: color-mix(in oklab, var(--cv-red) 14%, var(--cv-paper));
+  --c1: var(--cv-red);
+  --c2: var(--cv-green-deep);
+  --c3: var(--cv-paper);
+  --c4: color-mix(in oklab, var(--cv-red) 55%, var(--cv-paper));
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+:root:is([data-theme="light"], .light) .art.set-sage {
+  --c0: color-mix(in oklab, var(--cv-green) 24%, var(--cv-paper));
+  --c1: var(--cv-green-deep);
+  --c2: color-mix(in oklab, var(--cv-green) 70%, var(--cv-paper));
+  --c3: var(--cv-paper);
+  --c4: var(--cv-red);
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+:root:is([data-theme="light"], .light) .art.set-mist {
+  --c0: color-mix(in oklab, var(--text-muted) 10%, var(--cv-paper));
+  --c1: var(--cv-red);
+  --c2: var(--cv-green);
+  --c3: var(--cv-paper);
+  --c4: color-mix(in oklab, var(--text-muted) 35%, var(--cv-paper));
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+:root:is([data-theme="light"], .light) .art.set-pine {
+  --c0: var(--cv-green);
+  --c1: color-mix(in oklab, var(--cv-green) 35%, var(--cv-paper));
+  --c2: color-mix(in oklab, var(--cv-red) 55%, var(--cv-paper));
+  --c3: color-mix(in oklab, var(--cv-green) 6%, var(--cv-paper));
+  --c4: color-mix(in oklab, var(--cv-green) 65%, var(--cv-paper));
+  --c5: color-mix(in oklab, var(--cv-green) 35%, var(--cv-paper));
+  --c6: color-mix(in oklab, var(--cv-red) 55%, var(--cv-paper));
+}
+
+:root:is([data-theme="light"], .light) .art.set-stone {
+  --c0: color-mix(in oklab, var(--text-muted) 16%, var(--cv-paper));
+  --c1: color-mix(in oklab, var(--cv-green-deep) 25%, var(--text));
+  --c2: var(--cv-red);
+  --c3: var(--cv-paper);
+  --c4: color-mix(in oklab, var(--cv-green) 55%, var(--cv-paper));
+  --c5: var(--cv-green);
+  --c6: var(--cv-red);
+}
+
+.art.set-harbour,
+:root:is([data-theme="light"], .light) .art.set-harbour {
+  --c0: #12324a;
+  --c1: #f2b84b;
+  --c2: #e8604c;
+  --c3: #e9efe8;
+  --c4: #3f8fa3;
+  --c5: #58c79a;
+  --c6: #e8604c;
+}
+
+.art.set-citrus,
+:root:is([data-theme="light"], .light) .art.set-citrus {
+  --c0: #f3c13a;
+  --c1: #d9472b;
+  --c2: #17453b;
+  --c3: #fdf3d3;
+  --c4: #ef8a22;
+  --c5: #17453b;
+  --c6: #b8321a;
+}
+
+.art.set-rose,
+:root:is([data-theme="light"], .light) .art.set-rose {
+  --c0: #f0b7b0;
+  --c1: #7a1f3d;
+  --c2: #e4572e;
+  --c3: #fdefeb;
+  --c4: #2c3e73;
+  --c5: #1f6a50;
+  --c6: #a5243a;
+}
+
+.art.set-forest,
+:root:is([data-theme="light"], .light) .art.set-forest {
+  --c0: #0f3d30;
+  --c1: #f0d27a;
+  --c2: #e9745a;
+  --c3: #dfeee2;
+  --c4: #5fa27e;
+  --c5: #7fd1a5;
+  --c6: #e9745a;
+}
+
+.art.set-slate,
+:root:is([data-theme="light"], .light) .art.set-slate {
+  --c0: #dfe6ea;
+  --c1: #1c2b3a;
+  --c2: #e6532f;
+  --c3: #ffffff;
+  --c4: #4f81b5;
+  --c5: #1f6a50;
+  --c6: #c43d20;
+}
+
+.art.set-dusk,
+:root:is([data-theme="light"], .light) .art.set-dusk {
+  --c0: #36285a;
+  --c1: #f28f6b;
+  --c2: #f6cf7a;
+  --c3: #efe6f5;
+  --c4: #8874c4;
+  --c5: #7fd1a5;
+  --c6: #f2766b;
+}
+
+.art-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px;
+}
+
+.art-grid figure {
+  margin: 0;
+}
+
+.art-frame {
+  display: block;
+  aspect-ratio: 600 / 384;
+  overflow: hidden;
+  border-radius: var(--radius-picture);
+}

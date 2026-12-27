@@ -41,6 +41,8 @@ const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
 );
+// Every cover drawing on one page, to look them over. Not in any menu.
+const CoverGallery = lazy(() => import("./covers/Gallery"));
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 15000 } },
 });
@@ -68,11 +70,13 @@ function Studio({ context }: { context: Context }) {
   const resolved = resolvePage(location.pathname);
   const page = resolved?.page ?? rawPage;
   const View =
-    page === "home"
-      ? Overview
-      : resolved
-        ? views["./" + resolved.view + ".tsx"]
-        : undefined;
+    rawPage === "covers-check"
+      ? CoverGallery
+      : page === "home"
+        ? Overview
+        : resolved
+          ? views["./" + resolved.view + ".tsx"]
+          : undefined;
   useEffect(() => {
     if (rawPage === "catalogue") {
       history.replaceState(null, "", "/markets" + location.search);
