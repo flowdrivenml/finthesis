@@ -21,8 +21,13 @@ class Api:
         self.http = http
         self._shared: dict[str, asyncio.Task[object]] = {}
 
-    async def get(self, url: str, params: Mapping[str, str] | None = None) -> object:
-        response = await self.http.get(url, params=params, max_response_bytes=_LIMIT)
+    async def get(
+        self, url: str, params: Mapping[str, str] | None = None, *, small: bool = False
+    ) -> object:
+        """A small answer is read whole, so that of a refusal can be read too."""
+        response = await self.http.get(
+            url, params=params, max_response_bytes=None if small else _LIMIT
+        )
         return parse(response.content)
 
     async def post(self, url: str, body: Mapping[str, str]) -> object:
@@ -53,7 +58,7 @@ class Exchange:
     # The record as it is kept: the exchange's own, without live values.
     stable: Callable[[str, dict[str, object]], dict[str, object]]
     # The field that names a record, to protect an unreadable one from looking delisted.
-    key: str = "symbol"
+    keys: tuple[str, ...] = ("symbol",)
     requests_per_second: float = 4.0
     # Answers that mean "try again" or "no" and are not HTTP errors.
     errors: tuple[type[Exception], ...] = (httpx.HTTPError,)

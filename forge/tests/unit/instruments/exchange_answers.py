@@ -20,8 +20,33 @@ def sample(name: str) -> str:
     return (SAMPLES / f"{name}.json").read_text()
 
 
+_BINANCE = {
+    "api.binance.com": "binance_spot",
+    "fapi.binance.com": "binance_usdm",
+    "dapi.binance.com": "binance_coinm",
+    "eapi.binance.com": "binance_option",
+}
+
+
 def _name(request: httpx.Request) -> str:
-    host, query = request.url.host, request.url.params
+    host, path, query = request.url.host, request.url.path, request.url.params
+    if host in _BINANCE:
+        return _BINANCE[host]
+    if host == "www.okx.com":
+        if path.endswith("underlying"):
+            return "okx_underlying"
+        if query["instType"] == "OPTION":
+            return f"okx_option_{query['instFamily']}"
+        return f"okx_{query['instType'].lower()}"
+    if host == "api.bitget.com":
+        return "bitget_" + query["category"].lower().replace("-", "_")
+    if host == "api.gateio.ws":
+        parts = path.split("/")[3:]
+        if parts[0] == "spot":
+            return "gateio_spot"
+        if parts[0] == "options":
+            return "gateio_options" if parts[1] == "contracts" else "gateio_underlyings"
+        return f"gateio_{parts[0]}_{parts[1]}"
     if host == "api.bybit.com":
         if query.get("status") == "PreLaunch":
             return "bybit_prelaunch" if query["category"] == "linear" else "bybit_no_upcoming"
@@ -44,7 +69,9 @@ async def run(
                 200,
                 json={"retCode": 0, "result": {"category": "", "list": [], "nextPageCursor": ""}},
             )
-        return httpx.Response(200, content=sample(name))
+        # OKX answers an underlying without options with this error.
+        status = 400 if name == "okx_option_SOL-USD" else 200
+        return httpx.Response(status, content=sample(name))
 
     results = await refresh(
         root,

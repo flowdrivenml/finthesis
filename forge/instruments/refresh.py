@@ -13,7 +13,7 @@ from forge.instruments import store
 from forge.instruments.exchanges import ADAPTERS
 from forge.instruments.exchanges.base import Api, Exchange, Fetch
 from forge.instruments.model import Item, Row
-from forge.instruments.values import dump, obj, text
+from forge.instruments.values import dump, text
 from forge.shared.config.models import HttpSettings
 from forge.shared.errors import FinThesisError
 from forge.shared.http.configured import open_configured_http_client
@@ -91,7 +91,8 @@ def _read(exchange: Exchange, section: str, found: list[Item]) -> store.Fetched:
                 "everything": dump(exchange.stable(section, item.raw)),
             }
         except (ValueError, KeyError, TypeError, IndexError, ArithmeticError):
-            if symbol := text(obj(item.raw).get(exchange.key)):
+            found_names = (text(item.raw.get(key)) for key in exchange.keys)
+            if symbol := next((name for name in found_names if name), None):
                 fetched.unreadable.add(symbol)
             else:
                 fetched.unnamed += 1

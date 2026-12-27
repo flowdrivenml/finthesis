@@ -9,8 +9,9 @@ you downloaded, and nothing else has to be installed or running.
 
 ```python
 from forge.instruments import instruments
-table = instruments(exchange="bybit", type="perpetual")   # current rows
-table = instruments(exchange="bybit", history=True)       # all rows
+
+table = instruments(exchange="bybit", type="perpetual")  # current rows
+table = instruments(exchange="bybit", history=True)  # all rows
 ```
 
 Reading never contacts an exchange. Only public addresses are used.
