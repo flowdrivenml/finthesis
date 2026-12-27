@@ -40,6 +40,13 @@ def _name(request: httpx.Request) -> str:
         return f"okx_{query['instType'].lower()}"
     if host == "api.bitget.com":
         return "bitget_" + query["category"].lower().replace("-", "_")
+    if host == "api.hyperliquid.xyz":
+        body = json.loads(request.content)
+        if body["type"] == "meta":
+            return "hl_dex" if body.get("dex") else "hl_meta"
+        return {"perpDexs": "hl_perpDexs", "spotMeta": "hl_spot"}[body["type"]]
+    if host == "www.deribit.com":
+        return "deribit"
     if host == "api.gateio.ws":
         parts = path.split("/")[3:]
         if parts[0] == "spot":

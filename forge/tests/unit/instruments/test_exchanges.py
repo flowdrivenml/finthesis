@@ -136,3 +136,58 @@ async def test_exchanges_share_coins_and_keep_their_own_symbols(tmp_path: Path) 
         pl.col("coin") == "BTC", pl.col("quote") == "USDT"
     )
     assert sorted(set(perpetuals["exchange"])) == ["binance", "bitget", "bybit", "gateio", "okx"]
+
+
+@pytest.mark.asyncio
+async def test_hyperliquid(tmp_path: Path) -> None:
+    found = await fetched(tmp_path, "hyperliquid")
+    btc = one(found, "perp", "BTC")
+    assert (btc["type"], btc["status"], btc["quote"], btc["settle"]) == (
+        "perpetual",
+        "trading",
+        "USD",
+        "USDC",
+    )
+    assert btc["size_step"] == D("0.00001") and btc["max_leverage"] == 40
+    # There is no fixed price step, and none is worked out.
+    assert btc["price_step"] is None
+    thousand = one(found, "perp", "kPEPE")
+    assert (thousand["coin"], thousand["coin_multiplier"]) == ("PEPE", 1000)
+    assert first(found, pl.col("status") == "delisted")
+    other = first(found, pl.col("section") == "perp:xyz")
+    assert other["symbol"].startswith("xyz:") and other["base"] == other["symbol"][4:]
+    purr = one(found, "spot", "PURR/USDC")
+    assert (purr["base"], purr["quote"], purr["status"]) == ("PURR", "USDC", None)
+    numbered = first(found, pl.col("symbol").str.starts_with("@"))
+    assert numbered["base"] and not numbered["base"].startswith("@")
+
+
+@pytest.mark.asyncio
+async def test_hyperliquid_dex_names_that_fail_keep_the_rest(tmp_path: Path) -> None:
+    def change(name: str) -> int | None:
+        return 500 if name == "hl_perpDexs" else None
+
+    result = (await run(tmp_path, "hyperliquid", change=change))["hyperliquid"]
+    assert {s.section: s.ok for s in result.sections} == {
+        "perp": True,
+        "spot": True,
+        "perp:*": False,
+    }
+
+
+@pytest.mark.asyncio
+async def test_deribit(tmp_path: Path) -> None:
+    found = await fetched(tmp_path, "deribit")
+    inverse = one(found, "future", "BTC-PERPETUAL")
+    assert (inverse["type"], inverse["quote"], inverse["settle"]) == ("perpetual", "USD", "BTC")
+    assert inverse["expires"] is None and inverse["contract_size_unit"] == "USD"
+    linear = one(found, "future", "BTC_USDC-PERPETUAL")
+    assert (linear["quote"], linear["contract_size_unit"]) == ("USDC", "BTC")
+    dated = first(found, pl.col("type") == "future")
+    assert dated["expires"].year >= 2026
+    call = first(found, pl.col("option") == "call")
+    # The price is in BTC, so the quote is the counter currency.
+    assert call["quote"] == "USD" and call["strike"] > 0 and call["expires"]
+    spot = first(found, pl.col("type") == "spot")
+    assert spot["expires"] is None and spot["contract_size"] is None and spot["settle"] is None
+    assert found.filter(pl.col("section").str.contains("combo")).height == 0
