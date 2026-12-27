@@ -444,6 +444,32 @@ def _read(path: Path, limit: int) -> bytes:
         return stream.read(limit)
 
 
+def add_copy(project: projects.Project, path: str, text: str) -> str:
+    """Write a new notebook beside the original, never over anything."""
+    root = files_root(project).resolve()
+    original = (root / path).resolve()
+    if not original.is_relative_to(root) or ".git" in original.relative_to(root).parts:
+        raise FinThesisError("That file is not in the project.")
+    number = 1
+    while True:
+        suffix = "" if number == 1 else f"-{number}"
+        copy = original.with_name(f"{original.stem}-with-my-data{suffix}{original.suffix}")
+        try:
+            with copy.open("x", encoding="utf-8") as stream:
+                stream.write(text)
+            break
+        except FileExistsError:
+            number += 1
+    name = copy.relative_to(root).as_posix()
+    # In a clone FinThesis made, the copy is not counted as a change to the project.
+    item = record(project)
+    exclude = root / ".git" / "info" / "exclude"
+    if item and item.kind == "github" and exclude.is_file() and not exclude.is_symlink():
+        with exclude.open("a", encoding="utf-8") as stream:
+            stream.write("/" + re.sub(r"([*?\[\]\\!#])", r"\\\1", name) + "\n")
+    return name
+
+
 def asked(project: projects.Project) -> str:
     """A fingerprint of the packages the files ask for."""
     found = needs.detect(files_root(project))

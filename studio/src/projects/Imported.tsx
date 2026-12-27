@@ -11,6 +11,7 @@ import { readable } from "./importing.ts";
 import { job } from "./job.ts";
 import { MakeItRun } from "./MakeItRun";
 import { OpenNotebook } from "./OpenNotebook";
+import { OwnData } from "./OwnData";
 import { UpdateImported } from "./UpdateImported";
 import "../Templates.css";
 import "./Import.css";
@@ -217,6 +218,15 @@ export function Imported({
               {file.isPending && <p role="status">Opening…</p>}
               {record.trusted && file.data?.notebook && (
                 <OpenNotebook key={path} project={project} path={path} />
+              )}
+              {file.data?.notebook && (
+                <OwnData
+                  key={"data " + path}
+                  project={project.id}
+                  path={path}
+                  folder={record.folder ?? ""}
+                  open={choose}
+                />
               )}
               {file.data?.notebook ? (
                 <NotebookView preview={file.data.notebook} />

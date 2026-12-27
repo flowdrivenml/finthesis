@@ -1943,6 +1943,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/import/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data */
+        get: operations["data_api_v1_projects__project_id__import_data_get"];
+        put?: never;
+        /**
+         * Add Data
+         * @description A copy of the notebook with one more cell that loads your dataset.
+         */
+        post: operations["add_data_api_v1_projects__project_id__import_data_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover": {
         parameters: {
             query?: never;
@@ -5764,6 +5785,13 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** DataFile */
+        DataFile: {
+            /** Path */
+            path: string;
+            /** Found */
+            found: boolean;
+        };
         /** DatabaseInfo */
         DatabaseInfo: {
             /** Registry */
@@ -6649,6 +6677,13 @@ export interface components {
              */
             replace: boolean;
         };
+        /** ImportAddData */
+        ImportAddData: {
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+        };
         /** ImportChange */
         ImportChange: {
             /** Status */
@@ -6668,6 +6703,14 @@ export interface components {
              * @default false
              */
             build: boolean;
+        };
+        /** ImportData */
+        ImportData: {
+            reads: components["schemas"]["Reads"];
+            /** Suggestions */
+            suggestions: {
+                [key: string]: components["schemas"]["Suggestion"][];
+            };
         };
         /** ImportDeletion */
         ImportDeletion: {
@@ -8868,6 +8911,15 @@ export interface components {
             /** Message */
             message?: string | null;
         };
+        /** Reads */
+        Reads: {
+            /** Files */
+            files: components["schemas"]["DataFile"][];
+            /** Columns */
+            columns: string[];
+            /** Downloads */
+            downloads: string[];
+        };
         /** Rebind */
         Rebind: {
             family: components["schemas"]["Family"];
@@ -9750,6 +9802,21 @@ export interface components {
         };
         /** @enum {string} */
         Style: "prints" | "landscape" | "tiles" | "rings" | "charts";
+        /** Suggestion */
+        Suggestion: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Start */
+            start: string | null;
+            /** End */
+            end: string | null;
+            /** Why */
+            why: string[];
+            /** Differs */
+            differs: string[];
+        };
         /** SuggestionItem */
         SuggestionItem: {
             /** Id */
@@ -14033,6 +14100,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    data_api_v1_projects__project_id__import_data_get: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportData"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_data_api_v1_projects__project_id__import_data_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportAddData"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Validation Error */

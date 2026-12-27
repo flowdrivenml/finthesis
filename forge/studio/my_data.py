@@ -249,6 +249,12 @@ def _preview(path: Path, kind: str) -> tuple[list[MyColumn], list[list[str]]]:
     return [MyColumn(name="line", type="text")], [[line] for line in lines if line]
 
 
+def column_names(path: Path) -> tuple[str, ...]:
+    """The columns of one canonical file, read from its schema alone."""
+    schema: Any = import_module("pyarrow.parquet").read_schema(path)
+    return tuple(str(name) for name in schema.names)
+
+
 def detail(context: ApplicationContext, kind: str, name: str) -> MyDetail:
     store = Store(context.paths)
     dataset: Dataset = store.load(name, kind)
@@ -305,7 +311,7 @@ def detail(context: ApplicationContext, kind: str, name: str) -> MyDetail:
     )
 
 
-def _with_line(text: str, python: bool, name: str, variable: str) -> tuple[str, str, bool]:
+def with_line(text: str, python: bool, name: str, variable: str) -> tuple[str, str, bool]:
     """The notebook with one more cell that loads the dataset."""
     call = f'data("{name}")'
     if call in text:
@@ -361,7 +367,7 @@ def append(context: ApplicationContext, body: MyAppend) -> MyAppended:
         descriptor = os.open(file, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=inside)
         with os.fdopen(descriptor, encoding="utf-8") as handle:
             text, mode = handle.read(), os.fstat(handle.fileno()).st_mode
-        updated, variable, added = _with_line(text, file.endswith(".py"), dataset.name, variable)
+        updated, variable, added = with_line(text, file.endswith(".py"), dataset.name, variable)
         if added:
             temporary = f".{file}.{uuid4().hex}.tmp"
             out = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode, dir_fd=inside)

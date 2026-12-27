@@ -29,6 +29,25 @@ test(
       join(demo, "notebooks", "signals.py"),
       `import marimo\n\napp = marimo.App()\n\n\n@app.cell\ndef _():\n    ${touch}\n    return\n`,
     );
+    await writeFile(
+      join(demo, "notebooks", "report.ipynb"),
+      JSON.stringify({
+        nbformat: 4,
+        nbformat_minor: 5,
+        metadata: {},
+        cells: [
+          {
+            id: "a",
+            cell_type: "code",
+            metadata: {},
+            outputs: [],
+            execution_count: null,
+            source:
+              'import pandas as pd\n\nbars = pd.read_csv("BTCUSDT-1d.csv")\nprices = pd.read_csv("../prices.csv")',
+          },
+        ],
+      }),
+    );
     await writeFile(join(demo, "setup.py"), touch + "\n");
     await writeFile(join(demo, "prices.csv"), "day,close\n1,2\n");
     await writeFile(join(demo, ".env"), "KEY=secret\n");
@@ -115,6 +134,16 @@ test(
       await page.getByRole("button", { name: "notebooks/signals.py" }).click();
       await page.getByRole("region", { name: "Cell 1 · Python" }).waitFor();
       await shot("imported-notebook-dark");
+      await page
+        .getByRole("button", { name: "notebooks/report.ipynb" })
+        .click();
+      const reading = page.getByRole("region", {
+        name: "Data this notebook reads",
+      });
+      await reading.getByText("is missing").waitFor();
+      await reading.getByText("is in the project").waitFor();
+      await shot("data-dark");
+      await page.getByRole("button", { name: "notebooks/signals.py" }).click();
       const project = page.url();
 
       await page.getByRole("button", { name: "Switch to light theme" }).click();

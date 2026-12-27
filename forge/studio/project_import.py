@@ -4,18 +4,22 @@ import shutil
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.datastore.store import Store
 from forge.historical.archives.storage.files import disk
 from forge.lab import projects
 from forge.lab.environments import management
-from forge.lab.projects import fetch, imported, runnable
+from forge.lab.projects import fetch, imported, own_data, runnable
 from forge.shared.errors import FinThesisError
+from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
+from forge.studio import my_data
 
 UPLOAD_LIMIT = fetch.MAX_BYTES
 _RUNNING = 4
@@ -75,6 +79,18 @@ class ImportUpdate(BaseModel):
     commit: str = Field(pattern="^[a-f0-9]{40}$")
 
 
+class ImportData(BaseModel):
+    reads: own_data.Reads
+    # Suggestions from My data for each file, by its path in the code.
+    suggestions: dict[str, list[own_data.Suggestion]]
+
+
+class ImportAddData(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    path: str = Field(min_length=1, max_length=4096)
+    name: str = Field(min_length=1, max_length=200)
+
+
 class Jobs:
     def __init__(self) -> None:
         self.lock = threading.Lock()
@@ -117,6 +133,42 @@ class Jobs:
             if item := self.items.get(identity):
                 return item
         raise HTTPException(404, "That import is no longer known. Try again.")
+
+
+def _notebook(item: projects.Project, path: str) -> tuple[Path, bool]:
+    """A notebook of the project, and whether it is a marimo file."""
+    view = imported.view(item, path)
+    if not view.notebook:
+        raise FinThesisError("That file is not a notebook.")
+    return imported.files_root(item).resolve() / path, view.notebook.editor == "marimo"
+
+
+def _candidates(paths: ProjectPaths) -> list[own_data.Candidate]:
+    """Your canonical datasets, with their markets, times and column names."""
+    store = Store(paths)
+    found: list[own_data.Candidate] = []
+    for entry in store.entries()[:500]:
+        if entry.kind != "canonical":
+            continue
+        try:
+            dataset = store.load(entry.name, entry.kind)
+            first = store.location(dataset, dataset.latest.files[0])
+            columns = my_data.column_names(first) if first.is_file() else ()
+        except (FinThesisError, OSError, ValueError, IndexError):
+            continue
+        found.append(
+            own_data.Candidate(
+                name=entry.name,
+                type=entry.type,
+                symbols=tuple(
+                    (m.symbol, m.base or "", m.quote or "") for m in dataset.markets[:50]
+                ),
+                start_ns=entry.start_time,
+                end_ns=entry.end_time,
+                columns=columns,
+            )
+        )
+    return found
 
 
 def router(context: ApplicationContext) -> APIRouter:
@@ -234,5 +286,45 @@ def router(context: ApplicationContext) -> APIRouter:
             return item.id
 
         return jobs.start(work)
+
+    @api.get("/projects/{project_id}/import/data")
+    def data(project_id: UUID, path: str) -> ImportData:
+        item = project(project_id)
+        notebook, _ = _notebook(item, path)
+        view = imported.view(item, path)
+        assert view.notebook
+        files, columns, downloads = own_data.reads(view.notebook.cells)
+        root = imported.files_root(item).resolve()
+
+        def present(name: str) -> bool:
+            return any(
+                target.is_relative_to(root) and target.is_file()
+                for target in ((notebook.parent / name).resolve(), (root / name).resolve())
+            )
+
+        found = [own_data.DataFile(path=f, found=present(f)) for f in files]
+        candidates = _candidates(paths) if any(not f.found for f in found) else []
+        return ImportData(
+            reads=own_data.Reads(files=found, columns=columns, downloads=downloads),
+            suggestions={
+                f.path: own_data.suggest(f.path, columns, candidates) for f in found if not f.found
+            },
+        )
+
+    @api.post("/projects/{project_id}/import/data")
+    def add_data(project_id: UUID, body: ImportAddData) -> str:
+        """A copy of the notebook with one more cell that loads your dataset."""
+        item = project(project_id)
+        notebook, marimo = _notebook(item, body.path)
+        if notebook.suffix == ".py" and not marimo:
+            raise FinThesisError("Data can be added to a notebook, not to a script.")
+        dataset = Store(paths).load(body.name, "canonical")
+        text, _, _ = my_data.with_line(
+            notebook.read_text(encoding="utf-8"),
+            notebook.suffix == ".py",
+            dataset.name,
+            "my_data",
+        )
+        return imported.add_copy(item, body.path, text)
 
     return api
