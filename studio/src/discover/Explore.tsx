@@ -1,9 +1,10 @@
 /** What Explore shows above the catalogue while nothing is filtered. */
 import { useDiscovery } from "./context";
-import { CategoryIcon } from "./icons";
 import { Link } from "./Link";
 import { useSearch } from "./Browse";
+import { artOfProfile } from "./art.ts";
 import { emptyFilters, specializationPath } from "./model";
+import { Picture } from "./Picture";
 import { RepositoryCard } from "./Repositories";
 import { Compass } from "lucide-react";
 
@@ -48,7 +49,7 @@ export function Explore() {
             className={"button dc-tile dc-" + item.color}
             to={specializationPath(item.id)}
           >
-            <CategoryIcon name={item.icon} />
+            <Picture art={artOfProfile(item.id)} group={item.group} />
             <span>
               <strong>{item.label}</strong>
               <small>

@@ -120,6 +120,59 @@ test(
       });
       console.log("scrolling 100 covers, ms per frame", frames);
       assert.ok(frames.median < 34, JSON.stringify(frames));
+      // Discover: a picture for each profile, then a banner and categories.
+      const open = async (path: string) => {
+        await page.goto(new URL(path, page.url()).href);
+        await page.locator(".dc-picture").first().waitFor();
+      };
+      const fits = async () =>
+        assert.ok(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+      for (const [width, theme] of [
+        [1440, "dark"],
+        [1440, "light"],
+        [400, "light"],
+        [400, "dark"],
+      ] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        await open("/discover/specializations");
+        const toggle = page.getByRole("button", {
+          name: `Switch to ${theme} theme`,
+        });
+        if (await toggle.count()) await toggle.click();
+        assert.equal(await page.locator(".dc-spec .dc-picture").count(), 23);
+        assert.equal(
+          await page.locator(".dc-picture svg:not([aria-hidden])").count(),
+          0,
+        );
+        await fits();
+        await shot(`profiles-${theme}-${width}`);
+        await open("/discover/for/hft-developer");
+        const categories = page.getByRole("group", { name: "Categories" });
+        assert.equal(await categories.getByRole("button").count(), 8);
+        const drawn = await categories
+          .locator(".dc-picture")
+          .evaluateAll((all) => all.map((e) => e.getAttribute("data-art")));
+        assert.equal(new Set(drawn).size, drawn.length);
+        await fits();
+        await shot(`profile-${theme}-${width}`);
+      }
+      // A category opens its section, from the keyboard too.
+      const categories = page.getByRole("group", { name: "Categories" });
+      await categories
+        .getByRole("button", { name: "Matching engines" })
+        .focus();
+      await page.keyboard.press("Enter");
+      await page.waitForURL(/section=matching-engines/);
+      assert.equal(
+        await categories
+          .getByRole("button", { name: "Matching engines" })
+          .getAttribute("aria-pressed"),
+        "true",
+      );
       assert.deepEqual(failures, []);
     } finally {
       await browser.close();

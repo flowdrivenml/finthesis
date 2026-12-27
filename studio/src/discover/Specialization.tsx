@@ -1,8 +1,10 @@
 /** One specialization: its sections, its views and the shared catalogue browser. */
 import { Browse } from "./Browse";
+import { artOfProfile, drawingsFor } from "./art.ts";
 import { useDiscovery } from "./context";
 import { FollowButton } from "./FollowButton";
 import { Link } from "./Link";
+import { Picture } from "./Picture";
 import { slug, specializationPath, type Filters, type Schema } from "./model";
 
 type Item = Schema["SpecializationSummary"];
@@ -59,23 +61,46 @@ export function Specialization({
     go(specializationPath(id) + (text ? "?" + text : ""));
   };
   const all = item.sections.flatMap((s) => s.categories);
+  const names = new Map(overview.categories.map((c) => [c.id, c.name]));
   return (
     <div className="stack">
       <p className="muted">
         <Link to="/discover/specializations">Specializations</Link> /{" "}
         {item.group}
       </p>
-      <div className="between">
-        <div>
-          <h2>{item.label}</h2>
-          <p className="muted">{item.summary}</p>
+      <div className="dc-banner">
+        <div className="dc-banner-text">
+          <div>
+            <h2>{item.label}</h2>
+            <p className="muted">{item.summary}</p>
+          </div>
+          <div className="row">
+            <FollowButton item={item} />
+            <button type="button" onClick={() => refresh(all)}>
+              Refresh this specialization
+            </button>
+          </div>
         </div>
-        <div className="row">
-          <FollowButton item={item} />
-          <button type="button" onClick={() => refresh(all)}>
-            Refresh this specialization
-          </button>
-        </div>
+        <Picture art={artOfProfile(item.id)} group={item.group} large />
+      </div>
+      <div className="dc-cats" role="group" aria-label="Categories">
+        {drawingsFor([...new Set(all)]).map(([category, art], i) => {
+          const within = item.sections.find((s) =>
+            s.categories.includes(category),
+          )!;
+          return (
+            <button
+              type="button"
+              key={category}
+              title={"Show the " + within.name + " section"}
+              aria-pressed={section?.categories.includes(category) ?? false}
+              onClick={() => open("section", slug(within.name))}
+            >
+              <Picture art={art} group={item.group} turn={i} />
+              <span>{names.get(category) ?? category}</span>
+            </button>
+          );
+        })}
       </div>
       <div className="dc-sections" role="group" aria-label="Sections">
         <button

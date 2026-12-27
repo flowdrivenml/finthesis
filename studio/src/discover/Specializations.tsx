@@ -1,9 +1,11 @@
 /** The directory of every specialization, grouped as the definitions order them. */
+import { artOfProfile } from "./art.ts";
 import { useDiscovery } from "./context";
 import { FollowButton } from "./FollowButton";
 import { CategoryIcon } from "./icons";
 import { grouped, specializationPath, type Schema } from "./model";
 import { Link } from "./Link";
+import { Picture } from "./Picture";
 
 type Item = Schema["SpecializationSummary"];
 
@@ -18,6 +20,7 @@ function SpecializationCard({ item }: { item: Item }) {
       }
       aria-label={item.label}
     >
+      <Picture art={artOfProfile(item.id)} group={item.group} />
       <div className="between">
         <h3>
           <CategoryIcon name={item.icon} />

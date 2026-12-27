@@ -9,12 +9,20 @@ export const Art = memo(function Art({
   seed,
   colours,
   small = true,
+  turn = 0,
 }: {
   art: Drawn;
   seed: string;
   colours?: ColourSet;
   small?: boolean;
+  /** Pass a set's three inks around, so neighbours in one colour set differ. */
+  turn?: number;
 }) {
+  const inks = [1, 2, 4];
+  const slot = (of: number) => {
+    const at = inks.indexOf(of);
+    return at < 0 ? of : inks[(at + turn) % 3];
+  };
   return (
     <svg
       className={"art set-" + (colours ?? toneFor(seed))}
@@ -30,8 +38,8 @@ export const Art = memo(function Art({
           key={i}
           d={shape.d}
           className={
-            (shape.fill === null ? "" : "f" + shape.fill) +
-            (shape.stroke === null ? "" : " s" + shape.stroke)
+            (shape.fill === null ? "" : "f" + slot(shape.fill)) +
+            (shape.stroke === null ? "" : " s" + slot(shape.stroke))
           }
           strokeWidth={shape.width || undefined}
           fillOpacity={shape.opacity === 1 ? undefined : shape.opacity}
