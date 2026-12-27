@@ -24,6 +24,7 @@ from forge.lab.discovery.definitions import (
 )
 from forge.lab.discovery.github import GitHub, Offline, RateLimited, repository
 from forge.lab.discovery.models import Filters, Repository
+from forge.lab.discovery.relevance import Relevance, Verdict
 from forge.lab.discovery.service import Discovery, SearchRequest
 from forge.lab.discovery.store import today
 from forge.lab.discovery.sync import plan
@@ -137,9 +138,13 @@ def fake() -> Fake:
 
 @pytest.fixture
 def discovery(tmp_path: Path, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> Discovery:
-    """Two small categories only, so every query is predictable."""
+    """Two small categories only, so every query is predictable.
+
+    The trading filter is covered in test_trading_views.py.
+    """
     rules, _ = parse(RULES)
     monkeypatch.setattr("forge.lab.discovery.definitions.builtin", lambda: tuple(rules))
+    monkeypatch.setattr(Relevance, "judge", lambda *_, **__: Verdict(label="trading"))
     return Discovery(
         ProjectPaths(ROOT, tmp_path / "data"),
         data=tmp_path / "library",

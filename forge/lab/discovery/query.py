@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from .associations import Association
 from .definitions import Subject, normalize_text
 from .models import Decision, Filters, PackageState, Repository, ResourceType, Sort
+from .relevance import Verdict
 from .specializations import Fit, Specialization, best
 
 RECENT_DAYS = 90
@@ -46,6 +47,7 @@ class Entry:
     package_checked: bool = False
     saved: bool = False
     decision: Decision | None = None
+    verdict: Verdict = field(default_factory=lambda: Verdict(label="trading"))
     collections: set[str] = field(default_factory=set[str])
     growth7: tuple[int, int] | None = None
     growth30: tuple[int, int] | None = None

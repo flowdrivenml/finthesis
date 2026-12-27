@@ -64,7 +64,13 @@ export function RemoveButton({ item, text }: { item: Card; text?: boolean }) {
 }
 
 /** The reader's judgement that a repository belongs, whatever the rules say. */
-export function TradingButton({ item }: { item: Card }) {
+export function TradingButton({
+  item,
+  compact,
+}: {
+  item: Card;
+  compact?: boolean;
+}) {
   const { changed } = useDiscovery();
   const tagged = item.decision === "trading";
   const tag = useMutation({
@@ -76,15 +82,47 @@ export function TradingButton({ item }: { item: Card }) {
     <>
       <button
         type="button"
+        className={compact ? "icon" : undefined}
         aria-pressed={tagged}
+        aria-label={compact ? "Mark as trading: " + item.full_name : undefined}
+        title={compact ? "Mark as trading" : undefined}
         disabled={tag.isPending}
         onClick={() => tag.mutate()}
       >
         {tagged ? <Check /> : <Tag />}
-        {tagged ? "Marked as trading" : "Mark as trading"}
+        {!compact && (tagged ? "Marked as trading" : "Mark as trading")}
       </button>
       {tag.error && <span role="alert">{describeError(tag.error)}</span>}
     </>
+  );
+}
+
+/** Why the trading filter shows, or does not show, this repository. */
+export function verdict(item: Card): string {
+  if (item.relevance === "tool") return "General tool: no trading evidence";
+  if (item.relevance === "unrelated") return "Not identified as trading";
+  return "Trading: " + (item.evidence?.[0] ?? "no evidence recorded");
+}
+
+export function Why({ item }: { item: Card }) {
+  const trading = item.relevance === "trading";
+  return (
+    <div className="dc-why">
+      <details>
+        <summary>{verdict(item)}</summary>
+        {item.evidence?.length ? (
+          <ul>
+            {item.evidence.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>No trading topic or phrase was found.</p>
+        )}
+        {trading && <TradingButton item={item} />}
+      </details>
+      {!trading && <TradingButton item={item} />}
+    </div>
   );
 }
 

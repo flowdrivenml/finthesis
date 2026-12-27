@@ -164,7 +164,7 @@ test("Discover works end to end against a fake GitHub", async () => {
     await page.getByLabel("Topics · any of").fill("backtesting");
     await button("Preview matches").click();
     await page
-      .getByText("2 of 3 stored repositories", { exact: false })
+      .getByText("2 of 4 stored repositories", { exact: false })
       .waitFor();
     await button("Save category").click();
     await page.getByRole("button", { name: /^Replay tools/ }).waitFor();
@@ -284,6 +284,38 @@ test("Discover works end to end against a fake GitHub", async () => {
     await rows.getByText("acme-research/lobster").waitFor();
     await button("Restore acme-research/lobster").click();
     await page.getByRole("heading", { name: "Nothing hidden" }).waitFor();
+
+    // General tools: off by default, searched and listed only on request.
+    await rm(offline);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.getByRole("link", { name: "Explore", exact: true }).click();
+    const switcher = page.getByRole("switch", { name: "Show general tools" });
+    assert.equal(await switcher.isChecked(), false);
+    await switcher.focus();
+    await page.keyboard.press("Space");
+    await button("Refresh").click();
+    const general = page.getByRole("region", { name: "General tools" });
+    await general.getByRole("article", { name: /framer$/ }).waitFor();
+    await expect(["lobster", "bookworm", "replay", "framer"]);
+    await general.getByText("General tool: no trading evidence").waitFor();
+    await page.getByText("Trading: topic backtesting").first().waitFor();
+    await page.reload();
+    await general.getByRole("article", { name: /framer$/ }).waitFor();
+    assert.equal(await switcher.isChecked(), true);
+
+    await switcher.click();
+    await expect(["lobster", "bookworm", "replay"]);
+    await page.getByLabel("Search the catalogue").fill("framer");
+    await page.getByText("1 general tool also matches.").waitFor();
+    await button("Show them").click();
+    await general.getByRole("article", { name: /framer$/ }).waitFor();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await fits();
+    await general.getByRole("button", { name: "Mark as trading" }).click();
+    await general.getByRole("article").waitFor({ state: "detached" });
+    await page.getByText("Trading: marked as trading by you").waitFor();
+    await expect(["framer"]);
+    await fits();
 
     assert.deepEqual(failures, []);
     assert.deepEqual(external, []);

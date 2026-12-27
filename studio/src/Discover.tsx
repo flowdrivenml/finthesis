@@ -145,6 +145,14 @@ export default function Discover(workspace: Workspace) {
     [],
   );
 
+  const [tools, setTools] = useState(
+    () => localStorage.getItem("discover:tools") === "on",
+  );
+  const showTools = (show: boolean) => {
+    setTools(show);
+    localStorage.setItem("discover:tools", show ? "on" : "off");
+  };
+
   const sync = useQuery({
     queryKey: ["discover", "sync"],
     queryFn: ({ signal }) =>
@@ -265,6 +273,8 @@ export default function Discover(workspace: Workspace) {
     go,
     open,
     remove,
+    tools,
+    showTools,
     changed,
   };
   const data = overview.data;
@@ -471,6 +481,7 @@ export default function Discover(workspace: Workspace) {
                 </section>
               )}
               <Browse
+                suggestions
                 scope={{ scope: "all" }}
                 filters={filters}
                 page={page}
@@ -507,6 +518,7 @@ export default function Discover(workspace: Workspace) {
                   </div>
                   <Browse
                     key={collection.id}
+                    suggestions={collection.kind === "smart"}
                     scope={{ scope: "collection", reference: collection.id }}
                     filters={filters}
                     page={page}

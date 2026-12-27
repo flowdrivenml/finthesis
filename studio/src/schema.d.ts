@@ -3903,6 +3903,14 @@ export interface components {
             fit?: components["schemas"]["Fit"] | null;
             /** Decision */
             decision?: ("hidden" | "trading") | null;
+            /**
+             * Relevance
+             * @default trading
+             * @enum {string}
+             */
+            relevance: "trading" | "tool" | "unrelated";
+            /** Evidence */
+            evidence?: string[];
         };
         /** CatalogueRequest */
         CatalogueRequest: {
@@ -6711,6 +6719,12 @@ export interface components {
              * @default 24
              */
             page_size: number;
+            /**
+             * Relevance
+             * @default trading
+             * @enum {string}
+             */
+            relevance: "trading" | "tool";
         };
         /** SearchResponse */
         SearchResponse: {
@@ -6735,6 +6749,11 @@ export interface components {
             };
             /** Problem */
             problem?: string | null;
+            /**
+             * Tools
+             * @default 0
+             */
+            tools: number;
         };
         /** @enum {string} */
         "Section-Input": "application" | "normalize" | "merge" | "convert" | "pipeline";

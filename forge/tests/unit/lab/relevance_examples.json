@@ -1,0 +1,367 @@
+[
+  {
+    "full_name": "ifixai-ai/iFixAi",
+    "description": "Independent Auditing of AI Agents. Run by human or the agent itself, to answer the most crucial question in the AI Agent Economy. Is the agent doing what is supposed to do? With iFixAi you can have this answer in less than 120 seconds.",
+    "topics": [
+      "agent-evaluation",
+      "ai",
+      "ai-alignment",
+      "ai-evaluation",
+      "ai-governance",
+      "ai-safety",
+      "cli",
+      "diagnostic-tool",
+      "eu-ai-act",
+      "hallucination-detection",
+      "iso-42001",
+      "llm-evaluation",
+      "llm-security",
+      "nist-ai-rmf",
+      "owasp-llm",
+      "prompt-injection",
+      "python",
+      "responsible-ai",
+      "risk-assessment",
+      "risk-management"
+    ],
+    "categories": [
+      "risk-management"
+    ],
+    "expected": "non-trading"
+  },
+  {
+    "full_name": "microsoft/Security-101",
+    "description": "8 Lessons, Kick-start Your Cybersecurity Learning.",
+    "topics": [
+      "appsec",
+      "cia-triad",
+      "data-protection",
+      "data-security",
+      "iam",
+      "identity",
+      "risk-management",
+      "secops",
+      "security",
+      "threat-modeling",
+      "zero-trust"
+    ],
+    "categories": [
+      "risk-management"
+    ],
+    "expected": "non-trading"
+  },
+  {
+    "full_name": "intuitem/ciso-assistant-community",
+    "description": "CISO Assistant is a one-stop-shop GRC platform for Risk Management, AppSec, Compliance & Audit, TPRM, BIA, Privacy, and Reporting. It supports 200+ global frameworks with automatic control mapping, including ISO 27001, NIST CSF, SOC 2, CIS, PCI DSS, NIS2, DORA, GDPR, HIPAA, CMMC, and more.",
+    "topics": [
+      "audit",
+      "automation",
+      "bsi",
+      "cis",
+      "compliance",
+      "cybersecurity",
+      "dora",
+      "ebios-rm",
+      "gdpr",
+      "grc",
+      "isms",
+      "iso27001",
+      "llm",
+      "mcp",
+      "nis2",
+      "nist",
+      "quantification",
+      "risk-management",
+      "security",
+      "soc2"
+    ],
+    "categories": [
+      "risk-management"
+    ],
+    "expected": "non-trading"
+  },
+  {
+    "full_name": "momosecurity/aswan",
+    "description": "陌陌风控系统静态规则引擎，零基础简易便捷的配置多种复杂规则，实时高效管控用户异常行为。",
+    "topics": [
+      "antifraud",
+      "risk-control",
+      "risk-management"
+    ],
+    "categories": [
+      "risk-management"
+    ],
+    "expected": "non-trading"
+  },
+  {
+    "full_name": "ballerine-io/ballerine",
+    "description": "Open-source infrastructure and data orchestration platform for risk decisioning",
+    "topics": [
+      "back-office",
+      "case-management",
+      "compliance",
+      "dashboard",
+      "flow",
+      "fraud",
+      "id-card-camera",
+      "identity-verification",
+      "idv",
+      "know-your-customer",
+      "kyb",
+      "kyc",
+      "liveliness",
+      "ocr",
+      "onboarding",
+      "orchestration",
+      "risk-management",
+      "rule-engine",
+      "sdk",
+      "svelte"
+    ],
+    "categories": [],
+    "expected": "non-trading"
+  },
+  {
+    "full_name": "tern-tools/tern",
+    "description": "Tern is a software composition analysis tool and Python library that generates a Software Bill of Materials for container images and Dockerfiles. The SBOM that Tern generates will give you a layer-by-layer view of what's inside your container in a variety of formats including human-readable, JSON, HTML, SPDX and more.",
+    "topics": [
+      "compliance",
+      "containers",
+      "dependencies",
+      "docker",
+      "metadata-extraction",
+      "open-source",
+      "oss-compliance",
+      "python",
+      "risk-management",
+      "sbom",
+      "software-composition-analysis",
+      "spdx",
+      "supply-chain-security",
+      "tool"
+    ],
+    "categories": [
+      "risk-management"
+    ],
+    "expected": "non-trading"
+  },
+  {
+    "full_name": "Threagile/threagile",
+    "description": "Agile Threat Modeling Toolkit",
+    "topics": [
+      "agile",
+      "architecture",
+      "cicd",
+      "devsecops",
+      "infosec",
+      "risk-analysis",
+      "risk-management",
+      "security",
+      "threagile",
+      "threat-modeling"
+    ],
+    "categories": [
+      "risk-management"
+    ],
+    "expected": "non-trading"
+  },
+  {
+    "full_name": "goldmansachs/gs-quant",
+    "description": "Python toolkit for quantitative finance",
+    "topics": [
+      "derivatives",
+      "goldman-sachs",
+      "gs-quant",
+      "risk-management",
+      "trading-strategies"
+    ],
+    "categories": [
+      "derivatives",
+      "quantitative-finance",
+      "risk-management"
+    ],
+    "expected": "trading"
+  },
+  {
+    "full_name": "nkaz001/hftbacktest",
+    "description": "Free, open source, a high frequency trading and market making backtesting and trading bot, which accounts for limit orders, queue positions, and latencies, utilizing full tick data for trades and order books(Level-2 and Level-3), with real-world crypto trading examples for Binance and Bybit",
+    "topics": [
+      "algorithmic-trading",
+      "algotrading",
+      "backtesting",
+      "backtesting-engine",
+      "backtesting-trading-strategies",
+      "binance",
+      "crypto-bot",
+      "crypto-trading",
+      "hft",
+      "high-frequency-trading",
+      "limit-order-book",
+      "market-maker",
+      "market-making",
+      "orderbook",
+      "orderbook-tick-data",
+      "quantitative-trading",
+      "trading-algorithms",
+      "trading-simulator",
+      "trading-strategies",
+      "tradingbot"
+    ],
+    "categories": [
+      "algorithmic-trading",
+      "backtesting",
+      "high-frequency-trading",
+      "market-making",
+      "market-microstructure",
+      "market-simulation"
+    ],
+    "expected": "trading"
+  },
+  {
+    "full_name": "barter-rs/barter-rs",
+    "description": "Open-source Rust framework for building event-driven live-trading & backtesting systems",
+    "topics": [
+      "algo-trading",
+      "algorithmic-trading",
+      "algotrading",
+      "backtesting",
+      "backtesting-engine",
+      "backtesting-frameworks",
+      "backtesting-trading-strategies",
+      "crypto-bot",
+      "event-driven",
+      "hft",
+      "high-frequency-trading",
+      "market-making",
+      "quant",
+      "quantitative-finance",
+      "rust",
+      "trading-bot",
+      "trading-platform",
+      "trading-simulator",
+      "trading-strategies",
+      "trading-systems"
+    ],
+    "categories": [
+      "algorithmic-trading",
+      "backtesting",
+      "high-frequency-trading",
+      "market-making",
+      "market-simulation",
+      "quantitative-finance",
+      "trading-bots",
+      "trading-terminals"
+    ],
+    "expected": "trading"
+  },
+  {
+    "full_name": "polakowo/vectorbt",
+    "description": "The research engine that gives you an unfair advantage. Run thousands of trading ideas before others finish one.",
+    "topics": [
+      "algorithmic-trading",
+      "algorithmic-traiding",
+      "backtesting",
+      "cryptocurrency",
+      "data-science",
+      "data-visualization",
+      "finance",
+      "machine-learning",
+      "portfolio-optimization",
+      "quantitative-analysis",
+      "quantitative-finance",
+      "time-series",
+      "trading",
+      "trading-strategies"
+    ],
+    "categories": [
+      "algorithmic-trading",
+      "backtesting",
+      "machine-learning",
+      "portfolio-optimization",
+      "quantitative-finance",
+      "time-series",
+      "visualization"
+    ],
+    "expected": "trading"
+  },
+  {
+    "full_name": "skfolio/skfolio",
+    "description": "Python library for portfolio optimization and risk models, built on scikit-learn",
+    "topics": [
+      "asset-allocation",
+      "backtesting",
+      "factor-investing",
+      "factor-models",
+      "investment-analysis",
+      "portfolio-analysis",
+      "portfolio-construction",
+      "portfolio-management",
+      "portfolio-optimization",
+      "quant",
+      "quantitative-finance",
+      "risk-management",
+      "risk-modeling",
+      "risk-parity",
+      "scikit-learn",
+      "stress-testing"
+    ],
+    "categories": [
+      "alpha-factors",
+      "backtesting",
+      "financial-econometrics",
+      "portfolio-optimization",
+      "quantitative-finance",
+      "risk-management"
+    ],
+    "expected": "trading"
+  },
+  {
+    "full_name": "hummingbot/hummingbot",
+    "description": "Open source software that helps you create and deploy high-frequency crypto trading bots",
+    "topics": [
+      "ai-agents",
+      "algotrading",
+      "arbitrage",
+      "backtesting",
+      "binance",
+      "bitcoin",
+      "crypto",
+      "cryptocurrency",
+      "defi",
+      "ethereum",
+      "hft",
+      "hyperliquid",
+      "market-making",
+      "orderbook",
+      "python",
+      "quantitative-finance",
+      "solana",
+      "trading",
+      "trading-stategy"
+    ],
+    "categories": [
+      "algorithmic-trading",
+      "backtesting",
+      "defi-protocols",
+      "high-frequency-trading",
+      "market-making",
+      "market-microstructure",
+      "quantitative-finance"
+    ],
+    "expected": "trading"
+  },
+  {
+    "full_name": "mementum/backtrader",
+    "description": "Python Backtesting library for trading strategies",
+    "topics": [
+      "backtesting",
+      "metaclass",
+      "python",
+      "trading"
+    ],
+    "categories": [
+      "backtesting"
+    ],
+    "expected": "trading"
+  }
+]

@@ -36,6 +36,8 @@ REPOSITORIES = [
     item(1, "lobster", "Rust", 900, "order-book", "high-frequency-trading"),
     item(2, "bookworm", "Python", 700, "order-book", "backtesting"),
     item(3, "replay", "Python", 500, "backtesting"),
+    # General technology: found only by the unpaired searches tool readers ask for.
+    item(4, "framer", "Rust", 5000, "dataframe"),
 ]
 README = (
     "<h1>Lobster</h1><p>Replay an order book.</p>"
@@ -62,7 +64,7 @@ def github(request: httpx.Request) -> httpx.Response:
     if path.endswith("/releases"):
         return httpx.Response(200, json=[])
     if path.endswith("/starred"):
-        return httpx.Response(200, json=REPOSITORIES[2:])
+        return httpx.Response(200, json=REPOSITORIES[2:3])
     return httpx.Response(404)
 
 

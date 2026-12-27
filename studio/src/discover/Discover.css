@@ -684,6 +684,50 @@
     right: auto;
   }
 
+  & .dc-why {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13px;
+  }
+  & .dc-why details {
+    max-width: 100%;
+  }
+  & .dc-why summary {
+    cursor: pointer;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  & .dc-why ul,
+  & .dc-why p {
+    margin: 4px 0;
+  }
+  & .dc-why ul {
+    padding-left: 18px;
+  }
+  & .dc-why button {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 13px;
+  }
+  & .dc-switch {
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  & .dc-switch input {
+    flex: none;
+    width: 15px;
+    min-height: 15px;
+    accent-color: var(--gold);
+  }
+  & .dc-tools {
+    margin-top: 24px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
   & .dc-head-actions {
     display: flex;
     margin-left: auto;
