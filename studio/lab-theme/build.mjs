@@ -8,10 +8,11 @@ execFileSync(process.execPath, [
   '--core-package-file', resolve(prefix, 'share/jupyter/lab/static/package.json'),
   process.cwd(),
 ], { stdio: 'inherit' });
-for (const font of ['jetbrains-mono', 'source-sans-3', 'source-serif-4']) {
-  copyFileSync('node_modules/@fontsource-variable/' + font + '/LICENSE',
+const fonts = '../../docs/content/assets/branding/fonts/';
+for (const font of ['geologica', 'red-hat-mono', 'stix-two-text']) {
+  copyFileSync(fonts + 'LICENSE-' + font + '.txt',
     '../../forge/studio/labextension/' + font + '-LICENSE');
 }
 // marimo serves custom styles inline, so keep the Latin face addressable by name.
-copyFileSync('node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
-  '../../forge/studio/labextension/jetbrains-mono.woff2');
+copyFileSync(fonts + 'red-hat-mono-latin-400-normal.woff2',
+  '../../forge/studio/labextension/red-hat-mono.woff2');

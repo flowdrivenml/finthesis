@@ -13,30 +13,30 @@ from forge.studio.lab_profile import process_environment
 
 _STYLE = """
 .dark {
-  --background: #151513;
-  --foreground: #fff4df;
-  --card: #1c1c19;
-  --card-foreground: #e5ddcf;
-  --muted: #252521;
-  --muted-foreground: #bdb6a8;
-  --border: #494640;
-  --primary: #ffce70;
-  --primary-foreground: #231d13;
-  --accent: #393935;
-  --accent-foreground: #fff4df;
-  --destructive: #ff947c;
-  --ring: #ffce70;
-  --chart-1: #5ce1f6;
-  --chart-2: #c19bff;
-  --chart-3: #64e3af;
-  --chart-4: #ffa76f;
+  --background: #0a0f11;
+  --foreground: #eff5f2;
+  --card: #151d20;
+  --card-foreground: #eff5f2;
+  --muted: #202b2f;
+  --muted-foreground: #9fb0ac;
+  --border: #2b383b;
+  --primary: #21e28f;
+  --primary-foreground: #03160d;
+  --accent: #202b2f;
+  --accent-foreground: #eff5f2;
+  --destructive: #ff6674;
+  --ring: #eff5f2;
+  --chart-1: #5cc8ff;
+  --chart-2: #c3a1ff;
+  --chart-3: #ffb547;
+  --chart-4: #ff8fc7;
 }
-:root { --font-mono: "JetBrains Mono", monospace; }
+:root { --font-mono: "Red Hat Mono", monospace; }
 .cm-editor .cm-scroller, code, pre { font-family: var(--font-mono); }
-.dark .cm-editor { background-color: #10151d; }
-.dark .cm-editor .cm-gutters { background-color: #10151d; color: #bdb6a8; }
-.dark .cm-editor.cm-focused { box-shadow: inset 2px 0 #ffce70; }
-.dark a { color: #5ce1f6; }
+.dark .cm-editor { background-color: #151d20; }
+.dark .cm-editor .cm-gutters { background-color: #151d20; color: #9fb0ac; }
+.dark .cm-editor.cm-focused { box-shadow: inset 3px 0 #21e28f; }
+.dark a { color: #5cc8ff; }
 """
 
 
@@ -58,11 +58,11 @@ def configure(
     css = folder / "finthesis.css"
     with suppress(FileExistsError):
         with css.open("x") as stream:
-            font = BUNDLE / "jetbrains-mono.woff2"
+            font = BUNDLE / "red-hat-mono.woff2"
             if font.is_file():
                 encoded = base64.b64encode(font.read_bytes()).decode()
                 stream.write(
-                    '@font-face{font-family:"JetBrains Mono";font-weight:100 800;src:url(data:font/woff2;base64,'
+                    '@font-face{font-family:"Red Hat Mono";font-weight:400 700;src:url(data:font/woff2;base64,'
                     + encoded
                     + ') format("woff2");}\n'
                 )

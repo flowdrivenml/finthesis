@@ -46,13 +46,14 @@ def frontend_inputs(root: Path, prefix: Path, component: str, tools: str) -> str
             *app.glob("*.*"),
             *(app / "src").rglob("*"),
             *(app / "public").rglob("*"),
-            root / "docs/content/assets/branding/mark.svg",
-            root / "docs/content/assets/branding/portrait-small.webp",
+            *(root / "docs/content/assets/branding").rglob("*"),
         ]
     else:
         files = [
             *(app / "lab-theme").glob("*.*"),
             prefix / "share/jupyter/lab/static/package.json",
+            root / "docs/content/assets/branding/tokens.css",
+            *(root / "docs/content/assets/branding/fonts").rglob("*"),
         ]
     return digest(files, tools)
 
