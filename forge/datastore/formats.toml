@@ -1,0 +1,157 @@
+# The canonical formats. This file is the single definition: code reads it,
+# and no other place may define columns.
+#
+# Column types
+#   text     UTF-8, dictionary encoded
+#   time     timestamp, nanoseconds, UTC
+#   decimal  Decimal128(38, 18). If a value does not fit, stop. Never round.
+#   int      signed 64-bit integer
+#   bool     true or false
+# "?" after a type means the value may be empty. Everything else is required.
+# A value that the source does not give stays empty. Never guess it.
+# Rows keep the order of the source.
+
+[common]
+market = "text"
+event_time = "time"
+receive_time = "time?"
+
+[values]
+size_unit = ["base", "quote", "contracts"]
+
+[trades]
+version = 1
+status = "agreed"
+[trades.columns]
+trade_id = "text?"
+side = "text"             # who started the trade
+price = "decimal"
+size = "decimal"
+size_unit = "text"
+trade_count = "int?"      # how many trades were combined
+is_block = "bool?"
+[trades.values]
+side = ["buy", "sell", "unknown"]
+
+[depth]
+version = 1
+status = "draft"          # waiting for a sample from the owner's recorder
+[depth.columns]
+kind = "text"
+message_id = "int"        # rows of one message share it; it never goes down
+sequence = "int?"
+side = "text?"            # empty only for gap
+price = "decimal?"        # empty only for gap
+size = "decimal?"         # the NEW size at this price; zero means removed
+size_unit = "text?"
+[depth.values]
+kind = ["snapshot", "update", "gap"]
+side = ["bid", "ask"]
+
+[quotes]
+version = 1
+status = "agreed"
+[quotes.columns]
+bid_price = "decimal?"    # empty when that side has no orders
+bid_size = "decimal?"
+ask_price = "decimal?"
+ask_size = "decimal?"
+size_unit = "text"
+
+[bars]                    # event_time is the start of the bar
+version = 1
+status = "agreed"
+[bars.columns]
+interval = "text"         # 1m, 1h, 1d
+open = "decimal"
+high = "decimal"
+low = "decimal"
+close = "decimal"
+volume = "decimal"
+volume_unit = "text"
+trade_count = "int?"
+[bars.values]
+volume_unit = ["base", "quote", "contracts"]
+
+[funding]
+version = 1
+status = "agreed"
+[funding.columns]
+kind = "text"
+rate = "decimal"          # 0.0001 means 0.01 percent
+interval_hours = "int?"
+funding_time = "time?"
+[funding.values]
+kind = ["predicted", "final"]
+
+[open_interest]
+version = 1
+status = "agreed"
+[open_interest.columns]
+size = "decimal"
+size_unit = "text"
+
+[prices]
+version = 1
+status = "agreed"
+[prices.columns]
+kind = "text"
+price = "decimal"
+[prices.values]
+kind = ["mark", "index"]
+
+[liquidations]
+version = 1
+status = "agreed"
+[liquidations.columns]
+liquidation_id = "text?"
+side = "text"             # side of the forced order; sell means a long was closed
+price = "decimal"
+size = "decimal"
+size_unit = "text"
+[liquidations.values]
+side = ["buy", "sell"]
+
+[orders]                  # L3, and L4 when owner is filled in
+version = 1
+status = "draft"          # until Databento L3 and Hyperliquid L4 both fit
+[orders.columns]
+kind = "text"
+message_id = "int"
+sequence = "int?"
+order_id = "text?"        # empty only for gap
+owner = "text?"
+side = "text?"
+price = "decimal?"
+size = "decimal?"         # what is left after this event; zero when removed
+size_unit = "text?"
+reason = "text?"
+[orders.values]
+kind = ["snapshot", "add", "change", "remove", "gap"]
+side = ["bid", "ask"]
+reason = ["fill", "cancel"]
+
+[option_chain]            # strike, expiry and call/put are in the markets table
+version = 1
+status = "draft"          # until two sources fit
+[option_chain.columns]
+bid_price = "decimal?"
+bid_size = "decimal?"
+ask_price = "decimal?"
+ask_size = "decimal?"
+size_unit = "text?"
+price_currency = "text?"
+mark_price = "decimal?"
+underlying_price = "decimal?"
+bid_iv = "decimal?"       # 0.65 means 65 percent
+ask_iv = "decimal?"
+mark_iv = "decimal?"
+delta = "decimal?"
+gamma = "decimal?"
+vega = "decimal?"
+theta = "decimal?"
+rho = "decimal?"
+open_interest = "decimal?"
+open_interest_unit = "text?"
+[option_chain.values]
+open_interest_unit = ["base", "quote", "contracts"]

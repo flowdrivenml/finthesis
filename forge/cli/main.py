@@ -23,6 +23,7 @@ from forge.cli.commands.acquisition import (
 from forge.cli.commands.catalog import configure as configure_catalog
 from forge.cli.commands.config import show_config
 from forge.cli.commands.conversion import configure as configure_conversion
+from forge.cli.commands.data import configure as configure_data
 from forge.cli.commands.database import migrate_database, show_database_status
 from forge.cli.commands.datasets import configure as configure_datasets
 from forge.cli.commands.engine import configure as configure_engine
@@ -152,6 +153,10 @@ def build_parser() -> HelpParser:
 
     configure_datasets(
         commands.add_parser("datasets", help="Inspect registered primary data files.")
+    )
+
+    configure_data(
+        commands.add_parser("data", help="Add, list and check datasets in the new registry.")
     )
 
     configure_conversion(

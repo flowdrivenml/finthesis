@@ -1,0 +1,20 @@
+# The new data registry
+
+    source -> raw files -> adapter -> canonical Parquet -> anyone reads it
+
+A dataset is a folder with a `dataset.json`, under `data/store/<raw|canonical>/<name>/`
+(`data/store-testing/` for testing). The files are the truth: `datastore.sqlite3`
+beside the current registry only indexes them and `ft data rebuild` makes it again.
+The current registry is only ever read, by `ft data old`.
+
+    ft data add FILE_OR_FOLDER --name NAME --type TYPE --source SOURCE [--copy]
+    ft data list | show NAME | check [NAME] [--full] | remove NAME | rebuild | old
+
+```python
+from forge.datastore import data
+
+trades = data("binance/btcusdt-perp/trades", start="2026-01-01", end="2026-02-01")
+```
+
+`formats.toml` is the only definition of the canonical columns. A file left where it
+is and then edited in place cannot keep its old version: use `--copy` if it may change.

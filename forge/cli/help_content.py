@@ -6,7 +6,7 @@ from forge.shared.documentation import NORMALIZATION_RUNTIME
 GROUPS = (
     ("GETTING STARTED", ("studio", "init", "doctor")),
     ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
-    ("DATA & MARKETS", ("datasets", "storage", "markets", "catalog")),
+    ("DATA & MARKETS", ("data", "datasets", "storage", "markets", "catalog")),
     ("RESEARCH", ("research", "template", "env")),
     ("OPERATIONS & SYSTEM", ("runs", "engine", "database", "config")),
 )
@@ -43,6 +43,7 @@ SUMMARIES = {
     "merge": "Combine normalized streams into ordered datasets.",
     "convert": "Convert historical datasets into a target quote currency.",
     "pipeline": "Run acquisition, normalization, merge and optional conversion from one recipe.",
+    "data": "Add, list and check datasets in the new registry.",
     "datasets": "Discover and inspect registered historical datasets.",
     "storage": "Inspect managed raw archives, coverage and storage state.",
     "markets": "Explore exchange instruments, observations and rankings.",
@@ -251,6 +252,12 @@ EXAMPLES = {
         "ft pipeline plan bybit_spot --testing",
         "ft pipeline status RUN_ID",
     ),
+    "data": (
+        "ft data add recording.csv --name mine/btc/trades --type trades --source mine",
+        "ft data list",
+        "ft data check --full",
+        "ft data old",
+    ),
     "datasets": (
         "ft datasets list --testing",
         "ft datasets list --testing --view publications",
@@ -321,6 +328,7 @@ RELATED = {
     "merge": ("validate", "prepare"),
     "convert": ("list", "show", "validate", "prepare", "config"),
     "pipeline": ("validate", "plan"),
+    "data": ("add", "list", "check"),
     "datasets": ("list", "timeline", "show"),
     "storage": ("coverage", "delete"),
     "markets": ("list", "rank"),

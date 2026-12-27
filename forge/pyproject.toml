@@ -93,6 +93,7 @@ only-include = [
   "historical",
   "canonical",
   "datasets",
+  "datastore",
   "orchestration",
   "storage",
   "features",
