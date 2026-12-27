@@ -66,6 +66,7 @@ def get(
     sleep: Callable[[float], None] = time.sleep,
     seen: dict[str, str] | None = None,
     send: dict[str, str] | None = None,
+    agent: str = AGENT,
 ) -> bytes:
     """The body of an HTTPS address on one of `hosts`; every redirect is rechecked."""
     # `send` carries conditional headers; an unchanged answer is then empty.
@@ -79,7 +80,7 @@ def get(
                 "GET",
                 url,
                 params=params,
-                headers={**(send or {}), "User-Agent": AGENT},
+                headers={**(send or {}), "User-Agent": agent},
                 follow_redirects=False,
             ) as response:
                 status = response.status_code

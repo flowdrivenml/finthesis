@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from forge.lab.papers import fetch
 from forge.shared.errors import FinThesisError
 
+from . import sec
 from .models import Item
 from .sources import SOURCES, Source, utc
 from .store import State, Store
@@ -35,6 +36,9 @@ class SourceStatus(BaseModel):
     every_seconds: int
     checked_at: str | None
     error: str
+    # Waiting for the reader to type a contact address. The address is never sent back.
+    needs_contact: bool
+    has_contact: bool
 
 
 class Follow(BaseModel):
@@ -71,6 +75,7 @@ class News:
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
+        self._tickers: tuple[float, dict[str, tuple[int, str]]] = (0.0, {})
 
     # Reading
 
@@ -88,6 +93,8 @@ class News:
                     every_seconds=source.every,
                     checked_at=utc(datetime.fromtimestamp(checked, UTC)) if checked else None,
                     error=state.error,
+                    needs_contact=source.needs_contact and not self._contact(),
+                    has_contact=source.needs_contact and bool(self._contact()),
                 )
             )
         return NewsOverview(
@@ -129,6 +136,18 @@ class News:
             raise FinThesisError("Unknown source.")
         self.store.set("source:" + source, enabled)
         self._wake.set()
+
+    def set_contact(self, email: str) -> None:
+        email = email.strip()
+        if email and not sec.EMAIL.fullmatch(email):
+            # The address is not repeated in the message, which may be logged.
+            raise FinThesisError("That does not look like an email address.")
+        self.store.write("contact", email)
+        self.store.note("sec", State())
+        self._wake.set()
+
+    def _contact(self) -> str:
+        return self.store.text("contact")
 
     def _enabled(self, source: str) -> bool:
         return self.store.setting("source:" + source, True)
@@ -181,6 +200,8 @@ class News:
         for source in self.sources:
             if self._stop.is_set() or not self._enabled(source.id):
                 continue
+            if source.needs_contact and not (self._contact() and self.store.follows()):
+                continue
             state = self.store.state(source.id)
             when = self.clock()
             if when < state.retry_at or (not now and when - state.tried_at < source.every):
@@ -195,6 +216,13 @@ class News:
         watching = utc(datetime.fromtimestamp(since, UTC))
         problem = ""
         pause = 0.0
+        if source.needs_contact:
+            try:
+                self._filings(source, client, when, seen_at, watching)
+            except fetch.ComeBackLater as error:
+                problem, pause = str(error), error.seconds
+            except FinThesisError as error:
+                problem = str(error)
         for url in source.urls:
             headers: dict[str, str] = {}
             try:
@@ -238,3 +266,30 @@ class News:
             else None
         )
         self.store.note(source.id, State(when, since, when, "", 0, 0.0), gap)
+
+    def _filings(
+        self, source: Source, client: httpx.Client, when: float, seen_at: str, watching: str
+    ) -> None:
+        agent = sec.agent(self._contact())
+
+        def get(url: str) -> bytes:
+            # Well under SEC's ten requests a second.
+            self._stop.wait(0.2)
+            return fetch.get(client, url, list(source.hosts), agent=agent, sleep=self._pause)
+
+        fetched, known = self._tickers
+        if not known or when - fetched > 86_400:
+            known = sec.tickers(get(sec.TICKERS))
+            self._tickers = (when, known)
+        followed = sorted({market for _, market in self.store.follows() if market in known})
+        for ticker in followed[: sec.COMPANIES]:
+            if self._stop.is_set():
+                return
+            cik, company = known[ticker]
+            found = sec.filings(get(sec.SUBMISSIONS.format(cik)), ticker, cik, company)
+            # A company followed today did not have its older filings watched.
+            since = self.store.text("sec:" + ticker)
+            if not since:
+                since = seen_at
+                self.store.write("sec:" + ticker, since)
+            self.store.add(source.id, found, seen_at=seen_at, watching_since=max(watching, since))

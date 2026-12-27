@@ -40,7 +40,17 @@
   min-width: 0;
 }
 .news-follow input {
-  width: 14ch;
+  width: 20ch;
+}
+.news-contact {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 10px;
+}
+.news-contact p {
+  flex-basis: 100%;
 }
 .news-more {
   align-self: center;

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS gap (source TEXT NOT NULL, start REAL NOT NULL, end R
 CREATE TABLE IF NOT EXISTS follow (
   project TEXT NOT NULL, market TEXT NOT NULL, PRIMARY KEY (project, market));
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS note (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 _COLUMNS = (
     "source, source_id, published_at, first_seen_at, type, title, url, markets, "
@@ -77,6 +78,20 @@ class Store:
                 "INSERT INTO setting VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=?",
                 (key, value, value),
             )
+
+    def text(self, key: str) -> str:
+        if not self.path.exists():
+            return ""
+        with self._open() as db:
+            row = db.execute("SELECT value FROM note WHERE key=?", (key,)).fetchone()
+        return row[0] if row else ""
+
+    def write(self, key: str, value: str) -> None:
+        with self._open() as db:
+            if value:
+                db.execute("INSERT OR REPLACE INTO note VALUES (?, ?)", (key, value))
+            else:
+                db.execute("DELETE FROM note WHERE key=?", (key,))
 
     def add(self, source: str, found: list[Found], *, seen_at: str, watching_since: str) -> int:
         """New items are added; a known one only records a changed title."""

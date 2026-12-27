@@ -2077,6 +2077,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/news/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Contact */
+        post: operations["contact_api_v1_news_contact_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/news/follow": {
         parameters: {
             query?: never;
@@ -4842,6 +4859,11 @@ export interface components {
              * @default standard
              */
             environment: string;
+        };
+        /** Contact */
+        Contact: {
+            /** Email */
+            email: string;
         };
         /** @enum {string} */
         ContainerState: "absent" | "stopped" | "running" | "busy" | "failed";
@@ -7986,6 +8008,10 @@ export interface components {
             checked_at: string | null;
             /** Error */
             error: string;
+            /** Needs Contact */
+            needs_contact: boolean;
+            /** Has Contact */
+            has_contact: boolean;
         };
         /** SourceSwitch */
         SourceSwitch: {
@@ -12668,6 +12694,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SourceSwitch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contact_api_v1_news_contact_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Contact"];
             };
         };
         responses: {

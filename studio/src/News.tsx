@@ -74,6 +74,7 @@ export default function News({ project, projects }: Workspace) {
   const [market, setMarket] = useState("");
   const [chosen, setChosen] = useState<string>();
   const [wanted, setWanted] = useState("");
+  const [email, setEmail] = useState("");
   // What is on screen; newer items wait until asked for.
   const [shown, setShown] = useState<{ filter: string; since: string }>();
 
@@ -255,7 +256,7 @@ export default function News({ project, projects }: Workspace) {
         >
           <input
             aria-label="Market to follow"
-            placeholder="BTCUSDT"
+            placeholder="BTCUSDT or AAPL"
             list="news-markets"
             value={wanted}
             onChange={(e) => setWanted(e.target.value)}
@@ -385,10 +386,17 @@ export default function News({ project, projects }: Workspace) {
                 })}
               </div>
             )}
-            <a href={selected.url} target="_blank" rel="noreferrer">
-              <ExternalLink />
-              Read it at the source
-            </a>
+            {selected.url ? (
+              <a href={selected.url} target="_blank" rel="noreferrer">
+                <ExternalLink />
+                Read it at the source
+              </a>
+            ) : (
+              <p>
+                {names[selected.source] ?? selected.source} gives no link to
+                this announcement.
+              </p>
+            )}
           </article>
         )}
       </div>
@@ -418,6 +426,38 @@ export default function News({ project, projects }: Workspace) {
               <a href={s.terms} target="_blank" rel="noreferrer">
                 Terms
               </a>
+              {(s.needs_contact || s.has_contact) && (
+                <form
+                  className="news-contact"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    send("contact", { email });
+                    setEmail("");
+                  }}
+                >
+                  <p>
+                    {s.has_contact
+                      ? "Contact saved. Filings are read for the US tickers you follow, such as AAPL."
+                      : "SEC asks for a contact email. It is kept on this computer and sent only to sec.gov."}
+                  </p>
+                  <input
+                    type="email"
+                    aria-label="Contact email for SEC"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                  <button>Save</button>
+                  {s.has_contact && (
+                    <button
+                      type="button"
+                      onClick={() => send("contact", { email: "" })}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </form>
+              )}
             </li>
           ))}
         </ul>

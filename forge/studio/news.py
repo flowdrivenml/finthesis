@@ -20,6 +20,11 @@ class SourceSwitch(BaseModel):
     enabled: bool
 
 
+class Contact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(max_length=260)
+
+
 class MarketFollow(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project: str = Field(default="", max_length=40)
@@ -63,6 +68,14 @@ def router(news: News) -> APIRouter:
     def source(body: SourceSwitch) -> NewsOverview:
         try:
             news.switch(body.source, body.enabled)
+        except FinThesisError as error:
+            raise HTTPException(422, str(error)) from None
+        return news.overview()
+
+    @api.post("/contact")
+    def contact(body: Contact) -> NewsOverview:
+        try:
+            news.set_contact(body.email)
         except FinThesisError as error:
             raise HTTPException(422, str(error)) from None
         return news.overview()

@@ -19,6 +19,11 @@ SPEECHES = (FIXTURES / "speeches.xml").read_bytes()
 EMPTY = b'<rss version="2.0"><channel><title>t</title></channel></rss>'
 # Well after everything in the fixtures.
 NOW = 1_800_000_000.0
+DERIBIT, KUCOIN, BITGET, ECB, ECB_STATS = (
+    (FIXTURES / name).read_bytes()
+    for name in ("deribit.json", "kucoin.json", "bitget.json", "ecb_press.xml", "ecb_stat.xml")
+)
+FIRST = ("bybit", "fed")
 
 type Answer = Callable[[httpx.Request], httpx.Response]
 
@@ -38,7 +43,8 @@ class Studio:
         self.now = NOW
         self.answer: Answer = usual
         self.seen: list[httpx.Request] = []
-        self.news = News(folder, client=self.client, clock=lambda: self.now)
+        chosen = tuple(x for x in sources.SOURCES if x.id in FIRST)
+        self.news = News(folder, sources=chosen, client=self.client, clock=lambda: self.now)
 
     def client(self) -> httpx.Client:
         def handle(request: httpx.Request) -> httpx.Response:
@@ -263,3 +269,114 @@ def test_a_switched_off_source_is_not_contacted(studio: Studio) -> None:
     assert all(r.url.host != "api.bybit.com" for r in studio.seen)
     with pytest.raises(FinThesisError):
         studio.news.switch("nope", True)
+
+
+def test_deribit_gives_no_link_no_type_and_no_body() -> None:
+    found = sources.deribit(DERIBIT)
+    assert len(found) == 3
+    assert {(item.url, item.type) for item in found} == {("", "Other")}
+    assert found[0].markets == ["PNUT_USDC-PERP"]
+    assert "<" not in "".join(item.title for item in found)
+
+
+def test_exchange_types_come_only_from_their_labels() -> None:
+    assert [item.type for item in sources.kucoin(KUCOIN)][:3] == [
+        "Listing",
+        "Delisting",
+        "Maintenance",
+    ]
+    labels = {item.source_type: item.type for item in sources.bitget(BITGET)}
+    assert labels["product_updates"] == "Other"
+    assert labels["maintenance_system_updates"] == "Maintenance"
+
+
+def test_ecb_times_are_utc_and_statistics_are_releases() -> None:
+    press = sources.ecb(ECB)
+    assert press[0].published_at == "2026-12-24T07:00:00Z"
+    statistics = sources.ecb(ECB_STATS)
+    assert {item.type for item in statistics if "/press/stats/" in item.url} == {"Economic release"}
+    # The same feed carries meeting accounts, which have no type of their own.
+    assert {item.type for item in statistics if "/press/accounts/" in item.url} == {"Other"}
+    research = ECB.replace(b"/press/inter/", b"/pub/research/")
+    assert len(sources.ecb(research)) == len(press) - 1
+
+
+@pytest.mark.parametrize("read", [sources.deribit, sources.kucoin, sources.bitget])
+def test_an_unreadable_exchange_answer_is_refused(read: Callable[[bytes], object]) -> None:
+    with pytest.raises(FinThesisError):
+        read(b'{"code": "403"}')
+
+
+CONTACT = "reader@example.test"
+TICKERS = json.dumps({"0": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."}})
+# Made up, in the columnar shape SEC documents.
+FILINGS = json.dumps(
+    {
+        "filings": {
+            "recent": {
+                "accessionNumber": ["0000320193-26-000001", "0000320193-26-000002"],
+                "form": ["8-K", "4"],
+                "filingDate": ["2026-12-01", "2026-12-02"],
+                "acceptanceDateTime": ["2026-12-01T21:30:00.000Z", "2026-12-02T10:00:00.000Z"],
+                "primaryDocument": ["a8k.htm", "x.xml"],
+            }
+        }
+    }
+)
+
+
+def sec_news(folder: Path, seen: list[httpx.Request]) -> News:
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        body = TICKERS if request.url.path.endswith("company_tickers.json") else FILINGS
+        return httpx.Response(200, content=body.encode())
+
+    return News(
+        folder,
+        sources=tuple(x for x in sources.SOURCES if x.id == "sec"),
+        client=lambda: httpx.Client(transport=httpx.MockTransport(handle)),
+        clock=lambda: NOW,
+    )
+
+
+def test_sec_is_not_contacted_without_a_contact_and_a_followed_company(tmp_path: Path) -> None:
+    seen: list[httpx.Request] = []
+    news = sec_news(tmp_path, seen)
+    news.follow("", "AAPL", True)
+    news.refresh()
+    assert seen == [] and news.overview().sources[0].needs_contact
+    news.set_contact(CONTACT)
+    news.follow("", "AAPL", False)
+    news.refresh()
+    assert seen == []
+
+
+def test_sec_filings_of_followed_companies(tmp_path: Path) -> None:
+    seen: list[httpx.Request] = []
+    news = sec_news(tmp_path, seen)
+    news.set_contact(CONTACT)
+    news.follow("", "AAPL", True)
+    news.follow("", "BTCUSDT", True)
+    news.refresh()
+    [item] = news.page().items
+    assert (item.type, item.title, item.markets) == ("Filing", "Apple Inc.: Form 8-K", ["AAPL"])
+    assert item.published_at == "2026-12-01T21:30:00Z" and item.backfilled
+    assert item.url == ("https://www.sec.gov/Archives/edgar/data/320193/000032019326000001/a8k.htm")
+    assert len(seen) == 2
+    assert {r.url.host for r in seen} == {"www.sec.gov", "data.sec.gov"}
+    assert all(r.headers["user-agent"] == f"FinThesis-Studio/1 {CONTACT}" for r in seen)
+    # The address never leaves in anything Studio hands back.
+    assert CONTACT not in news.overview().model_dump_json() + news.page().model_dump_json()
+
+
+def test_the_contact_goes_to_no_other_source(tmp_path: Path) -> None:
+    studio = Studio(tmp_path)
+    studio.news.set_contact(CONTACT)
+    studio.news.refresh()
+    assert all(CONTACT not in str(r.headers) + str(r.url) for r in studio.seen)
+
+
+def test_a_bad_address_is_refused_without_repeating_it(tmp_path: Path) -> None:
+    with pytest.raises(FinThesisError) as caught:
+        News(tmp_path).set_contact("not-an-address\r\nX: y")
+    assert "not-an-address" not in str(caught.value)
