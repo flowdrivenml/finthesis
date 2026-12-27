@@ -11,10 +11,12 @@ from __future__ import annotations
 import json
 import threading
 import time
+from bisect import bisect_right
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Literal
+from itertools import accumulate
+from typing import Literal, TextIO
 
 from pydantic import BaseModel
 
@@ -54,6 +56,7 @@ class SyncStatus(BaseModel):
     finished_at: float | None = None
     retry_at: float | None = None
     last_success: float | None = None
+    queued: int = 0
 
 
 @dataclass
@@ -72,19 +75,77 @@ def queries(category: Category) -> list[tuple[str, int, int, bool]]:
             f"topic:{anchor} topic:{context}" if anchor else f"topic:{context}"
             for context in category.context_topics[:6]
         ]
+        # The first topic covers every context; the others only the leading two.
+        expressions += [
+            f"topic:{topic} topic:{context}"
+            for topic in topics[1:]
+            for context in category.context_topics[:2]
+        ]
     else:
         expressions += [f"topic:{topic}" for topic in topics]
     expressions += [f'"{word}" in:name,description' for word in category.keywords_any]
+    if len(category.languages) == 1:
+        expressions = [f'{value} language:"{category.languages[0]}"' for value in expressions]
     return [
         (value, category.min_stars, category.search_pages, category.include_forks)
         for value in expressions
     ]
 
 
-def plan(categories: Sequence[Category]) -> list[Query]:
-    """Distinct queries, topics first and interleaved so every category fills early."""
+@dataclass(frozen=True)
+class TradingFirst:
+    """General categories are searched only alongside a trading topic."""
+
+    general: frozenset[str] = frozenset()
+    topics: tuple[str, ...] = ()
+    pages: int = 1
+    pair_with: tuple[str, ...] = ()
+    min_stars: int = 0
+
+
+def paired(category: Category, trading: TradingFirst) -> list[tuple[str, int, int, bool]]:
+    main = (category.topics_any or category.topics_all)[:1]
+    if not main:
+        return queries(category)
+    language = f' language:"{category.languages[0]}"' if len(category.languages) == 1 else ""
+    return [
+        (
+            f"topic:{main[0]} topic:{context}{language}",
+            min(category.min_stars, trading.min_stars),
+            category.search_pages,
+            category.include_forks,
+        )
+        for context in trading.pair_with
+    ]
+
+
+def plan(
+    categories: Sequence[Category],
+    trading: TradingFirst | None = None,
+    *,
+    everything: bool = False,
+    discover: bool = False,
+) -> list[Query]:
+    """Distinct queries, topics first and interleaved so every category fills early.
+
+    ``trading`` pairs general categories with trading topics; ``everything`` adds their
+    unpaired searches back. ``discover`` searches the trading topics themselves.
+    """
     enabled = [item for item in categories if item.enabled]
-    per_category = [queries(item) for item in enabled]
+    per_category: list[list[tuple[str, int, int, bool]]] = []
+    if trading and discover:
+        per_category.append(
+            [
+                (f"topic:{topic}", trading.min_stars, trading.pages, False)
+                for topic in trading.topics
+            ]
+        )
+    for item in enabled:
+        if trading and item.id in trading.general:
+            found = paired(item, trading)
+            per_category.append(found + queries(item) if everything else found)
+        else:
+            per_category.append(queries(item))
     merged: dict[str, tuple[int, int, bool]] = {}
     for items in per_category:
         for text, stars, pages, forks in items:
@@ -115,17 +176,23 @@ class Synchronizer:
         *,
         classify: Callable[[Sequence[Repository]], None],
         categories: Callable[[], Sequence[Category]],
+        active: Callable[[Category], bool] = lambda _: True,
+        trading: Callable[[], TradingFirst] = TradingFirst,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.store = store
         self.github = github
         self.classify = classify
         self.categories = categories
+        self.active = active
+        self.trading = trading
         self.clock = clock
         self.cancel = threading.Event()
         self.thread: threading.Thread | None = None
         self._lock = threading.Lock()
         self._status: SyncStatus | None = None
+        self._busy = False
+        self._queue: dict[tuple[Mode, bool], set[str]] = {}
 
     def status(self) -> SyncStatus:
         saved = SyncStatus.model_validate(self.store.meta("sync") or {})
@@ -143,15 +210,26 @@ class Synchronizer:
             return True
         return False
 
-    def start(self, mode: Mode, selected: Sequence[str] = (), *, wait: bool = False) -> SyncStatus:
+    def start(
+        self,
+        mode: Mode,
+        selected: Sequence[str] = (),
+        *,
+        tools: bool = False,
+        wait: bool = False,
+    ) -> SyncStatus:
         with self._lock:
-            if self.thread and self.thread.is_alive():
+            if self._busy:
+                if selected:
+                    self._queue.setdefault((mode, tools), set()).update(selected)
+                    if self._status:
+                        self._status.queued = self._waiting()
                 return self.status()
             previous = self.status()
             if mode == "stale" and (
-                previous.last_success is None
-                or self.clock() - previous.last_success < FRESH_SECONDS
+                (previous.last_success is None and not selected)
                 or (previous.retry_at or 0) > self.clock()
+                or not self._pending(self._wanted(mode, set(selected), tools), FRESH_SECONDS)
             ):
                 return previous
             self.store.cache_folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -169,11 +247,17 @@ class Synchronizer:
             )
             self._save()
 
+            self._busy = True
+
             def work() -> None:
-                try:
-                    self._run(mode, set(selected))
-                finally:
-                    lock.close()
+                current: tuple[Mode, set[str], bool] | None = (mode, set(selected), tools)
+                while current:
+                    try:
+                        self._run(*current)
+                    except BaseException:
+                        self._next(lock, failed=True)
+                        raise
+                    current = self._next(lock)
 
             self.thread = threading.Thread(target=work, name="finthesis-discover", daemon=True)
             self.thread.start()
@@ -186,6 +270,72 @@ class Synchronizer:
 
     def stop(self) -> None:
         self.cancel.set()
+
+    def _waiting(self) -> int:
+        names: set[str] = set()
+        for selected in self._queue.values():
+            names |= selected
+        return len(names)
+
+    def _next(self, lock: TextIO, *, failed: bool = False) -> tuple[Mode, set[str], bool] | None:
+        """The next queued request, unless the last run was cut short.
+
+        Ending releases the file lock while holding the thread lock, so a request
+        arriving now is either queued before this point or starts a new job.
+        """
+        with self._lock:
+            status = self._status
+            assert status
+            if failed or not self._queue or status.state not in ("complete", "partial"):
+                self._queue.clear()
+                if status.queued:
+                    status.queued = 0
+                    self._save()
+                lock.close()
+                self._busy = False
+                return None
+            mode, tools = next(iter(self._queue))
+            selected = self._queue.pop((mode, tools))
+            self._status = SyncStatus(
+                state="running",
+                mode=mode,
+                stage="Planning",
+                started_at=self.clock(),
+                last_success=status.last_success,
+                queued=self._waiting(),
+            )
+            self._save()
+            return mode, selected, tools
+
+    def _wanted(self, mode: Mode, selected: set[str], tools: bool) -> list[Query]:
+        """Naming a category searches it; otherwise only active categories are searched.
+
+        Unpaired general searches run for tool readers or an explicit category refresh.
+        """
+        return plan(
+            [c for c in self.categories() if (c.id in selected if selected else self.active(c))],
+            self.trading(),
+            everything=tools or mode == "categories",
+            discover=not selected,
+        )
+
+    def _pending(self, wanted: Sequence[Query], age: float) -> list[Query]:
+        """Queries due for a search: never-run first, then the oldest."""
+        with self.store.cache() as db:
+            seen = {
+                row[0]: (row[1], row[2])
+                for row in db.execute("SELECT query, fetched_at, pages FROM query_state")
+            }
+        due = [
+            q
+            for q in wanted
+            if q.text not in seen
+            or self.clock() - seen[q.text][0] >= age
+            or seen[q.text][1] < q.pages
+        ]
+        # A budget cut then resumes fairly.
+        due.sort(key=lambda q: seen.get(q.text, (0.0, 0))[0])
+        return due
 
     def _save(self) -> None:
         assert self._status
@@ -200,11 +350,11 @@ class Synchronizer:
             status.last_success = status.finished_at
         self._save()
 
-    def _run(self, mode: Mode, selected: set[str]) -> None:
+    def _run(self, mode: Mode, selected: set[str], tools: bool) -> None:
         status = self._status
         assert status
         try:
-            if mode != "metadata" and not self._search(mode, selected):
+            if mode != "metadata" and not self._search(mode, selected, tools):
                 return
             self._metadata(mode)
             self._avatars()
@@ -229,28 +379,19 @@ class Synchronizer:
             self._finish("failed", "Synchronization stopped unexpectedly.")
             raise
 
-    def _search(self, mode: Mode, selected: set[str]) -> bool:
+    def _search(self, mode: Mode, selected: set[str], tools: bool) -> bool:
         status = self._status
         assert status
-        categories = [c for c in self.categories() if not selected or c.id in selected]
-        wanted = plan(categories)
         with self.store.cache() as db:
             seen = {
                 row[0]: (row[1], row[2], row[3])
                 for row in db.execute("SELECT query, fetched_at, etag, pages FROM query_state")
             }
         age = FORCED_SECONDS if mode == "categories" else FRESH_SECONDS
-        pending = [
-            q
-            for q in wanted
-            if q.text not in seen
-            or self.clock() - seen[q.text][0] >= age
-            or seen[q.text][2] < q.pages
-        ]
-        # Never-run queries first, then the oldest, so a budget cut resumes fairly.
-        pending.sort(key=lambda q: seen.get(q.text, (0.0, None, 0))[0])
+        pending = self._pending(self._wanted(mode, selected, tools), age)
         remaining = len(pending)
-        pending = pending[:REQUEST_BUDGET]
+        spent = list(accumulate(q.pages for q in pending))
+        pending = pending[: bisect_right(spent, REQUEST_BUDGET)]
         status.total = len(pending)
         status.stage = "Searching GitHub"
         self._save()

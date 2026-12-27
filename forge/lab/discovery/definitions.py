@@ -10,6 +10,8 @@ Matching semantics, applied to every repository in the local catalogue:
 * ``excluded_topics`` and ``excluded_keywords`` take precedence over any match.
 * Keywords are matched on whole words in the repository name and description,
   ignoring case and treating ``-``, ``_`` and ``/`` as spaces.
+* ``on_demand`` leaves a category out of ordinary refreshes until a followed
+  specialization uses it. Stored repositories are still matched against it.
 * ``languages``, ``licenses``, ``min_stars``, ``created_after``,
   ``pushed_within_days``, ``include_forks`` and ``include_archived`` apply
   independently. An empty value restricts nothing. When a restriction is set and
@@ -95,6 +97,7 @@ class Category(BaseModel):
     icon: Icon = "compass"
     color: Color = "slate"
     enabled: bool = True
+    on_demand: bool = False
     revision: int = Field(default=1, ge=1)
 
     topics_any: list[Topic] = Field(default_factory=list[str], max_length=40)

@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { Overview } from "./model";
+import type { Card, Overview } from "./model";
 
 export type Selected = {
   distribution: string;
@@ -16,6 +16,11 @@ export type Discovery = {
   drop: (distribution: string) => void;
   go: (path: string) => void;
   open: (repository: number) => void;
+  /** Remove from suggestions, with a chance to undo. */
+  remove: (item: Card) => void;
+  /** Whether general tools are listed below trading results. */
+  tools: boolean;
+  showTools: (show: boolean) => void;
   /** Re-read the catalogue after a change. */
   changed: () => Promise<unknown>;
 };

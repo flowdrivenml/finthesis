@@ -23,12 +23,14 @@ from forge.lab.environments import management, package_index, selection
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
-from . import associations, classify, query
-from .definitions import Category, CategoryView, Definitions, Rule, Subject
+from . import associations, classify, query, relevance, specializations
+from .definitions import Category, CategoryView, Definitions, Rule, Subject, builtin
 from .github import GitHub, NotFound
-from .models import Filters, PackageState, Repository, Sort
+from .models import Decision, Filters, PackageState, Reason, Repository, Sort
+from .relevance import Label
+from .specializations import Fit, Specialization
 from .store import Store
-from .sync import Mode, Synchronizer, SyncStatus, plan
+from .sync import Mode, Synchronizer, SyncStatus, TradingFirst, plan
 
 PAGE_SIZE = 24
 STAR_PAGES = 10
@@ -47,6 +49,8 @@ class SearchRequest(BaseModel):
     environment: str = Field(default=selection.STANDARD, max_length=36)
     page: int = Field(default=1, ge=1, le=10_000)
     page_size: int = Field(default=PAGE_SIZE, ge=1, le=96)
+    # Suggestion views show trading projects; general tools are asked for separately.
+    relevance: Literal["trading", "tool"] = "trading"
 
 
 class PackageSummary(BaseModel):
@@ -86,6 +90,10 @@ class Card(BaseModel):
     growth7: int | None
     growth30: int | None
     growth_percent: float | None
+    fit: Fit | None = None
+    decision: Decision | None = None
+    relevance: Label = "trading"
+    evidence: list[str] = Field(default_factory=list[str])
 
 
 class SearchResponse(BaseModel):
@@ -96,6 +104,8 @@ class SearchResponse(BaseModel):
     results: list[Card]
     facets: dict[str, dict[str, int]]
     problem: str | None = None
+    # General tools matching the same search, when trading results were asked for.
+    tools: int = 0
 
 
 class PackageDetail(BaseModel):
@@ -111,7 +121,7 @@ class PackageDetail(BaseModel):
     pypi_url: str
 
 
-class Reason(BaseModel):
+class Match(BaseModel):
     category: str
     matched: list[str]
 
@@ -120,7 +130,7 @@ class RepositoryDetail(BaseModel):
     card: Card
     topics: list[str]
     homepage: str | None
-    reasons: list[Reason]
+    reasons: list[Match]
     found_by: list[str]
     packages: list[PackageDetail]
     packages_checked: bool
@@ -170,15 +180,36 @@ class StarAccount(BaseModel):
     truncated: bool
 
 
+class SpecializationSummary(Specialization):
+    count: int = 0
+    following: bool = False
+    extra_requests: int = 0
+    refreshed_at: float | None = None
+
+
+class Hidden(BaseModel):
+    id: int
+    name: str
+    description: str | None
+    reason: Reason | None
+    decided_at: str
+    cached: bool
+
+
 class Overview(BaseModel):
     repositories: int
     saved: int
+    hidden: int = 0
     categories: list[CategorySummary]
     collections: list[CollectionSummary]
     stars: list[StarAccount]
     sync: SyncStatus
     history_days: int
     rules_problem: str | None = None
+    specializations: list[SpecializationSummary] = Field(
+        default_factory=list[SpecializationSummary]
+    )
+    specializations_problem: str | None = None
 
 
 class Overlap(BaseModel):
@@ -242,7 +273,17 @@ def _standard_packages() -> dict[str, str]:
 
 
 def referenced(entry: query.Entry) -> bool:
-    return bool(entry.categories or entry.saved or entry.collections)
+    return bool(entry.categories or entry.saved or entry.collections or entry.decision == "trading")
+
+
+def offered(entry: query.Entry, label: str = "trading") -> bool:
+    """What suggestion views show and count."""
+    return suggested(entry) and entry.verdict.label == label
+
+
+def suggested(entry: query.Entry) -> bool:
+    """Whether discovery may offer this repository. The reader's removal always wins."""
+    return entry.decision != "hidden"
 
 
 class Discovery:
@@ -265,10 +306,83 @@ class Discovery:
             self.github,
             classify=self.classify,
             categories=lambda: self.definitions.load()[0],
+            active=self._active,
+            trading=self._trading,
         )
         self._lock = threading.RLock()
-        self._loaded: tuple[tuple[str, str], dict[int, query.Entry]] | None = None
+        self._loaded: tuple[tuple[str, str, str], dict[int, query.Entry]] | None = None
+        self._rules_read: tuple[str, relevance.Relevance, str | None] | None = None
         self._restored = False
+
+    # Relevance
+
+    def relevance(self) -> tuple[str, relevance.Relevance, str | None]:
+        """``(fingerprint, rules, problem)``, re-read when a rules file changes."""
+        key = relevance.fingerprint(self.store.data)
+        if not self._rules_read or self._rules_read[0] != key:
+            self._rules_read = (key, *relevance.load(self.store.data))
+        return self._rules_read
+
+    def _trading(self) -> TradingFirst:
+        rules = self.relevance()[1]
+        search = rules.search
+        return TradingFirst(
+            rules.general,
+            tuple(search.trading_topics),
+            search.pages,
+            tuple(search.pair_with),
+            search.min_stars,
+        )
+
+    # Specializations
+
+    def specializations(self) -> dict[str, Specialization]:
+        return {item.id: item for item in specializations.load(self.store.data)[0]}
+
+    def _active(self, category: Category) -> bool:
+        return not category.on_demand or category.id in specializations.active_categories(
+            self.specializations().values(), self.store.following()
+        )
+
+    def follow(self, identity: str, following: bool) -> None:
+        """Remember a choice. Searching GitHub stays a separate, explicit request."""
+        if following and identity not in self.specializations():
+            raise FinThesisError("This specialization no longer exists.")
+        self.store.set_following(identity, following)
+
+    def _specialization_summaries(
+        self, entries: dict[int, query.Entry], categories: Sequence[CategorySummary]
+    ) -> tuple[list[SpecializationSummary], str | None]:
+        items, problem = specializations.load(self.store.data)
+        following = set(self.store.following())
+        followed = specializations.active_categories(items, following)
+        known: dict[str, CategorySummary] = {c.id: c for c in categories}
+        base = [c for c in categories if not c.on_demand or c.id in followed]
+        present = {c.id for c in base}
+        trading = self._trading()
+        before = sum(q.pages for q in plan(base, trading, discover=True))
+        result: list[SpecializationSummary] = []
+        for item in items:
+            wanted = set(item.categories())
+            extra = [known[c] for c in item.categories() if c in known and c not in present]
+            times = [known[c].refreshed_at for c in wanted if c in known and known[c].enabled]
+            searched = [at for at in times if at is not None]
+            result.append(
+                SpecializationSummary(
+                    **item.model_dump(),
+                    count=sum(1 for e in entries.values() if wanted & e.categories.keys()),
+                    following=item.id in following,
+                    extra_requests=sum(
+                        q.pages for q in plan([*base, *extra], trading, discover=True)
+                    )
+                    - before
+                    if extra
+                    else 0,
+                    # Until every category was searched once, results are incomplete.
+                    refreshed_at=min(searched) if len(searched) == len(times) and times else None,
+                )
+            )
+        return result, problem
 
     # Classification
 
@@ -277,19 +391,34 @@ class Discovery:
 
     def _definitions_key(self) -> str:
         # Activity windows move with time, so matches are recomputed daily.
-        return self.definitions.fingerprint() + datetime.now(UTC).date().isoformat()
+        return (
+            self.definitions.fingerprint()
+            + self.relevance()[0]
+            + datetime.now(UTC).date().isoformat()
+        )
 
     def classify(self, repositories: Sequence[Repository]) -> None:
         rules = self._rules()
+        judge = self.relevance()[1]
+        known = {item.id for item in builtin()}
+        floor = judge.search.min_stars
+        # A star floor keeps general noise out; trading projects need only a small one.
+        lowered = [
+            Rule(rule.category.model_copy(update={"min_stars": floor}))
+            if rule.category.id in judge.general and rule.category.min_stars > floor
+            else rule
+            for rule in rules
+        ]
         with self.store.cache() as db:
             for item in repositories:
                 subject = Subject(item)
+                trading = judge.judge(subject, (), builtin=known).label == "trading"
                 db.execute("DELETE FROM category_match WHERE repository_id=?", (item.id,))
                 db.executemany(
                     "INSERT INTO category_match VALUES (?, ?, ?)",
                     [
                         (rule.category.id, item.id, json.dumps(reasons))
-                        for rule in rules
+                        for rule in (lowered if trading else rules)
                         if (reasons := rule.evaluate(subject)) is not None
                     ],
                 )
@@ -314,7 +443,8 @@ class Discovery:
     def entries(self) -> dict[int, query.Entry]:
         with self._lock:
             self._ensure_classified()
-            revision = self.store.revision()
+            rules_key, judge, _ = self.relevance()
+            revision = (*self.store.revision(), rules_key)
             if self._loaded and self._loaded[0] == revision:
                 return self._loaded[1]
             result: dict[int, query.Entry] = {}
@@ -359,6 +489,17 @@ class Discovery:
                 ):
                     if entry := result.get(identity):
                         entry.collections.add(collection)
+            for identity, decision in self.store.decisions().items():
+                if entry := result.get(identity):
+                    entry.decision = decision
+            known = {item.id for item in builtin()}
+            for entry in result.values():
+                entry.verdict = judge.judge(
+                    entry.subject,
+                    entry.categories,
+                    builtin=known,
+                    tagged=entry.decision == "trading",
+                )
             growth = self.store.growth()
             for identity, entry in result.items():
                 entry.growth7 = growth[7].get(identity)
@@ -426,7 +567,13 @@ class Discovery:
         with self.store.cache() as db:
             return {row[0] for row in db.execute("SELECT owner_id FROM avatar")}
 
-    def _card(self, entry: query.Entry, environment: query.Environment, avatars: set[int]) -> Card:
+    def _card(
+        self,
+        entry: query.Entry,
+        environment: query.Environment,
+        avatars: set[int],
+        fit: Fit | None = None,
+    ) -> Card:
         item = entry.repository
         percent = entry.relative_growth()
         return Card(
@@ -458,6 +605,10 @@ class Discovery:
             growth7=entry.growth7[0] if entry.growth7 else None,
             growth30=entry.growth30[0] if entry.growth30 else None,
             growth_percent=None if percent is None else round(percent * 100, 1),
+            fit=fit,
+            decision=entry.decision,
+            relevance=entry.verdict.label,
+            evidence=entry.verdict.evidence,
         )
 
     def _enabled(self) -> set[str]:
@@ -466,6 +617,9 @@ class Discovery:
     def _missing(self, filters: Filters) -> str | None:
         missing = sorted(set(filters.categories) - self._enabled())
         if not missing:
+            gone = sorted(set(filters.specializations) - self.specializations().keys())
+            if gone:
+                return f"This search refers to a missing specialization: {', '.join(gone)}."
             return None
         return (
             "This collection refers to categories that are disabled or deleted: "
@@ -480,16 +634,24 @@ class Discovery:
         identity: str,
         entries: dict[int, query.Entry],
         environment: query.Environment,
+        label: str = "trading",
     ) -> tuple[list[query.Entry], str | None]:
         if kind == "static":
             return [e for e in entries.values() if identity in e.collections], None
         saved = Filters.model_validate_json(filters or "{}")
         if problem := self._missing(saved):
             return [], problem  # Never silently broaden a saved search.
-        population = entries.values()
+        population = [e for e in entries.values() if offered(e, label)]
         if not {"archived", "fork"} & set(saved.status):
             population = [e for e in population if referenced(e)]
-        outcome = query.run(population, saved, environment=environment, newer=newer, facets=False)
+        outcome = query.run(
+            population,
+            saved,
+            environment=environment,
+            newer=newer,
+            facets=False,
+            specializations=self.specializations(),
+        )
         return outcome.entries, None
 
     def search(self, request: SearchRequest) -> SearchResponse:
@@ -497,6 +659,8 @@ class Discovery:
         environment = self.environment(request.environment)
         population: list[query.Entry] = list(entries.values())
         problem: str | None = None
+        tools = 0
+        label = request.relevance
         match request.scope:
             case "saved":
                 population = [e for e in population if e.saved]
@@ -519,15 +683,54 @@ class Discovery:
                 if not row:
                     raise FinThesisError("This collection no longer exists.")
                 population, problem = self._collection_entries(
-                    row[0], row[1], request.reference, entries, environment
+                    row[0], row[1], request.reference, entries, environment, label
                 )
+                if row[0] == "smart" and label == "trading" and not problem:
+                    others, _ = self._collection_entries(
+                        row[0], row[1], request.reference, entries, environment, "tool"
+                    )
+                    narrowed = query.run(
+                        others,
+                        request.filters,
+                        environment=environment,
+                        newer=newer,
+                        facets=False,
+                        specializations=self.specializations(),
+                    )
+                    tools = len(narrowed.entries)
             case "all":
+                population = [e for e in population if suggested(e)]
                 # Entries no enabled rule or library item refers to stay stored but
                 # hidden, unless the reader asks for what rules usually leave out.
                 if not {"archived", "fork"} & set(request.filters.status):
                     population = [e for e in population if referenced(e)]
+                if label == "trading":
+                    others = [e for e in population if e.verdict.label == "tool"]
+                    narrowed = query.run(
+                        others,
+                        request.filters,
+                        environment=environment,
+                        newer=newer,
+                        facets=False,
+                        specializations=self.specializations(),
+                    )
+                    tools = len(narrowed.entries)
+                population = [e for e in population if e.verdict.label == label]
         filters = request.filters
-        outcome = query.run(population, filters, environment=environment, newer=newer)
+        # General tools are never ranked by fit.
+        ranked = not (label == "tool" and request.scope in ("all", "collection"))
+        if not ranked and filters.sort in (None, "fit"):
+            filters = filters.model_copy(update={"sort": "relevance" if filters.q else "stars"})
+        if gone := sorted(set(filters.specializations) - self.specializations().keys()):
+            population, tools = [], 0
+            problem = f"This search refers to a missing specialization: {', '.join(gone)}."
+        outcome = query.run(
+            population,
+            filters,
+            environment=environment,
+            newer=newer,
+            specializations=self.specializations(),
+        )
         start = (request.page - 1) * request.page_size
         avatars = self._avatars()
         return SearchResponse(
@@ -536,18 +739,22 @@ class Discovery:
             page_size=request.page_size,
             sort=outcome.sort,
             results=[
-                self._card(entry, environment, avatars)
+                self._card(
+                    entry, environment, avatars, outcome.fits.get(entry.id) if ranked else None
+                )
                 for entry in outcome.entries[start : start + request.page_size]
             ],
             facets=outcome.facets,
             problem=problem,
+            tools=tools,
         )
 
     def overview(self, environment: str = selection.STANDARD) -> Overview:
         entries = self.entries()
+        shown = {key: entry for key, entry in entries.items() if offered(entry)}
         views, problem = self.definitions.load()
         counts: Counter[str] = Counter()
-        for entry in entries.values():
+        for entry in shown.values():
             counts.update(entry.categories.keys())
         with self.store.cache() as db:
             states = {
@@ -555,8 +762,10 @@ class Discovery:
                 for row in db.execute("SELECT query, fetched_at, total, returned FROM query_state")
             }
         categories: list[CategorySummary] = []
+        trading = self._trading()
         for view in views:
-            wanted = plan([view.model_copy(update={"enabled": True})])
+            enabled = view.model_copy(update={"enabled": True})
+            wanted = plan([enabled], trading, everything=True)
             # A query shared with another category may run with a lower star floor.
             done = [
                 state
@@ -569,11 +778,12 @@ class Discovery:
                 CategorySummary(
                     **view.model_dump(),
                     count=counts[view.id],
-                    queries=len(wanted),
+                    queries=len(plan([enabled], trading)),
                     limited=sum(1 for _, total, returned in done if total > returned),
                     refreshed_at=max((at for at, _, _ in done), default=None),
                 )
             )
+        summaries, unreadable = self._specialization_summaries(shown, categories)
         environment_record = self.environment(environment)
         with self.store.library() as db:
             rows = db.execute(
@@ -606,8 +816,9 @@ class Discovery:
         if first_day:
             history = (datetime.now(UTC).date() - datetime.fromisoformat(first_day).date()).days
         return Overview(
-            repositories=sum(map(referenced, entries.values())),
+            repositories=sum(map(referenced, shown.values())),
             saved=saved,
+            hidden=len(self.store.hidden()),
             categories=categories,
             collections=collections,
             stars=[
@@ -616,7 +827,9 @@ class Discovery:
             ],
             sync=self.synchronizer.status(),
             history_days=history,
-            rules_problem=problem,
+            rules_problem=problem or self.relevance()[2],
+            specializations=summaries,
+            specializations_problem=unreadable,
         )
 
     def detail(self, identity: int, environment: str) -> RepositoryDetail:
@@ -664,7 +877,7 @@ class Discovery:
             topics=entry.repository.topics,
             homepage=entry.repository.homepage,
             reasons=[
-                Reason(category=key, matched=value)
+                Match(category=key, matched=value)
                 for key, value in sorted(entry.categories.items())
             ],
             found_by=found_by,
@@ -763,10 +976,12 @@ class Discovery:
 
     # Explicit remote actions
 
-    def refresh(self, mode: Mode, categories: Sequence[str] = ()) -> SyncStatus:
+    def refresh(
+        self, mode: Mode, categories: Sequence[str] = (), *, tools: bool = False
+    ) -> SyncStatus:
         if mode == "categories" and not categories:
             raise FinThesisError("Select at least one category to refresh.")
-        return self.synchronizer.start(mode, categories)
+        return self.synchronizer.start(mode, categories, tools=tools)
 
     def search_github(self, text: str, *, language: str, min_stars: int) -> GitHubResults:
         """One explicit page of GitHub search, added to the local catalogue."""
@@ -833,16 +1048,50 @@ class Discovery:
         saved = filters.model_dump_json() if kind == "smart" and filters else None
         return self.store.create_collection(name, kind, saved)
 
+    # The reader's decisions
+
+    def decide(self, identity: int, decision: Decision | None, reason: Reason | None) -> None:
+        if decision is None:
+            self.store.undecide(identity)
+            return
+        item = self.entry(identity).repository
+        if decision == "trading":
+            self.store.keep(identity)
+        self.store.decide(
+            identity,
+            decision,
+            reason=reason if decision == "hidden" else None,
+            name=item.full_name,
+            description=item.description,
+        )
+
+    def hidden(self) -> list[Hidden]:
+        """Read from the library, so the list survives a cleared cache and works offline."""
+        entries = self.entries()
+        return [
+            Hidden(
+                id=identity,
+                name=entries[identity].repository.full_name if identity in entries else name,
+                description=description,
+                reason=reason,
+                decided_at=at,
+                cached=identity in entries,
+            )
+            for identity, name, description, reason, at in self.store.hidden()
+        ]
+
     # Discovery rules
 
     def preview(self, category: Category) -> RulePreview:
-        entries = self.entries()
+        entries = {key: entry for key, entry in self.entries().items() if suggested(entry)}
         rule = Rule(category)
-        matches = [
+        found = [
             (entry, reasons)
             for entry in entries.values()
             if (reasons := rule.evaluate(entry.subject)) is not None
         ]
+        matches = [item for item in found if item[0].verdict.label == "trading"]
+        tool_matches = sum(entry.verdict.label == "tool" for entry, _ in found)
         matches.sort(key=lambda item: (-item[0].repository.stars, item[0].id))
         names = {item.id: item.name for item in self.definitions.load()[0] if item.enabled}
         shared: Counter[str] = Counter()
@@ -856,7 +1105,11 @@ class Discovery:
             for key, n in shared.most_common(8)
         ]
         warnings: list[str] = []
-        if not matches:
+        if tool_matches:
+            warnings.append(
+                f"{tool_matches} general tools also match. They stay out of suggestions by default."
+            )
+        if not found:
             warnings.append("Nothing in the local catalogue matches yet. Refresh to search GitHub.")
         if len(entries) >= 50 and len(matches) / len(entries) > BROAD_SHARE:
             warnings.append("Very broad: these rules match much of the catalogue.")

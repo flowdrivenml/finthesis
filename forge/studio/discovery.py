@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.lab.discovery import definitions, service
 from forge.lab.discovery.definitions import Category
-from forge.lab.discovery.models import Filters
+from forge.lab.discovery.models import Decision, Filters, Reason
 from forge.lab.discovery.sync import Mode, SyncStatus
 
 Name = Annotated[str, Field(min_length=1, max_length=80, pattern=r"\S")]
@@ -21,6 +21,8 @@ class RequestData(BaseModel):
 class Refresh(RequestData):
     mode: Mode = "full"
     categories: list[CategoryId] = Field(default_factory=list[str], max_length=64)
+    # The reader shows general tools, so their unpaired searches are wanted too.
+    tools: bool = False
 
 
 class GitHubSearch(RequestData):
@@ -64,6 +66,15 @@ class Stars(RequestData):
 
 class Enablement(RequestData):
     enabled: bool
+
+
+class Following(RequestData):
+    following: bool
+
+
+class Judgement(RequestData):
+    decision: Decision | None
+    reason: Reason | None = None
 
 
 class Import(RequestData):
@@ -129,7 +140,7 @@ def router(discovery: service.Discovery) -> APIRouter:
 
     @api.post("/sync")
     def refresh(body: Refresh) -> SyncStatus:
-        return discovery.refresh(body.mode, body.categories)
+        return discovery.refresh(body.mode, body.categories, tools=body.tools)
 
     @api.post("/sync/cancel")
     def cancel() -> SyncStatus:
@@ -204,6 +215,18 @@ def router(discovery: service.Discovery) -> APIRouter:
     @api.post("/rules/import")
     def import_rules(body: Import) -> list[str]:
         return discovery.definitions.import_rules(body.text, replace=body.replace)
+
+    @api.post("/specializations/{identity}/following")
+    def follow(identity: CategoryId, body: Following) -> None:
+        discovery.follow(identity, body.following)
+
+    @api.get("/hidden")
+    def hidden() -> list[service.Hidden]:
+        return discovery.hidden()
+
+    @api.post("/repositories/{identity}/decision")
+    def decide(identity: int, body: Judgement) -> None:
+        discovery.decide(identity, body.decision, body.reason)
 
     @api.post("/cache/clear")
     def clear_cache() -> None:

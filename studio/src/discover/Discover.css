@@ -598,6 +598,26 @@
     color: var(--gold);
   }
 
+  & .dc-group > summary {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  & .dc-group > summary::before {
+    content: "▸";
+    color: var(--muted);
+  }
+  & .dc-group[open] > summary::before {
+    content: "▾";
+  }
+  & .dc-group > summary h2 {
+    margin: 0;
+  }
+  & .dc-group[open] > summary {
+    margin-bottom: 10px;
+  }
   & .dc-categories {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -682,6 +702,112 @@
   & .dc-detail .dc-menu > div {
     left: 0;
     right: auto;
+  }
+
+  & .dc-why {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13px;
+  }
+  & .dc-why details {
+    max-width: 100%;
+  }
+  & .dc-why summary {
+    cursor: pointer;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  & .dc-why ul,
+  & .dc-why p {
+    margin: 4px 0;
+  }
+  & .dc-why ul {
+    padding-left: 18px;
+  }
+  & .dc-why button {
+    min-height: 30px;
+    padding: 3px 9px;
+    font-size: 13px;
+  }
+  & .dc-switch {
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+  & .dc-switch input {
+    flex: none;
+    width: 15px;
+    min-height: 15px;
+    accent-color: var(--gold);
+  }
+  & .dc-tools {
+    margin-top: 24px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  & .dc-head-actions {
+    display: flex;
+    margin-left: auto;
+  }
+  & .dc-dock {
+    position: sticky;
+    bottom: 12px;
+    z-index: 9;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  & .dc-notice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    background: var(--panel);
+    box-shadow: 0 12px 34px #0006;
+    overflow-wrap: anywhere;
+  }
+  & .dc-notice-actions {
+    flex-wrap: wrap;
+  }
+  & .dc-notice button[aria-pressed="true"] {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  & .dc-hidden {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  & .dc-hidden li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px 100px auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+  & .dc-hidden-name {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 700px) {
+    & .dc-hidden li {
+      grid-template-columns: 1fr auto;
+    }
+    & .dc-hidden-name {
+      grid-column: 1 / -1;
+    }
   }
 
   & .dc-back {

@@ -10,6 +10,13 @@ import { CollectionActions, Collections } from "./discover/Collections";
 import { DiscoveryContext, type Selected } from "./discover/context";
 import { RepositoryPage } from "./discover/Detail";
 import { GitHubView } from "./discover/GitHubView";
+import {
+  HiddenList,
+  RemovalNotice,
+  decide,
+  type Reason,
+  type Removal,
+} from "./discover/Decisions";
 import { CategoryIcon } from "./discover/icons";
 import { SelectionTray } from "./discover/Install";
 import {
@@ -19,6 +26,7 @@ import {
   fromParams,
   precise,
   toParams,
+  type Card,
   type Filters,
   type Overview,
   type Schema,
@@ -137,6 +145,14 @@ export default function Discover(workspace: Workspace) {
     [],
   );
 
+  const [tools, setTools] = useState(
+    () => localStorage.getItem("discover:tools") === "on",
+  );
+  const showTools = (show: boolean) => {
+    setTools(show);
+    localStorage.setItem("discover:tools", show ? "on" : "off");
+  };
+
   const sync = useQuery({
     queryKey: ["discover", "sync"],
     queryFn: ({ signal }) =>
@@ -164,8 +180,9 @@ export default function Discover(workspace: Workspace) {
   }, [progress, sync.data, client]);
 
   const refresh = useMutation({
+    // Tool readers also want the general searches a refresh otherwise skips.
     mutationFn: (body: { mode: string; categories?: string[] }) =>
-      post<Schema["SyncStatus"]>("/discover/sync", body),
+      post<Schema["SyncStatus"]>("/discover/sync", { ...body, tools }),
     onSuccess: (status) => client.setQueryData(["discover", "sync"], status),
   });
   const cancel = useMutation({
@@ -206,6 +223,38 @@ export default function Discover(workspace: Workspace) {
     redraw((n) => n + 1);
   }
 
+  const [removal, setRemoval] = useState<Removal>();
+  const judge = useMutation({
+    mutationFn: (next: Removal & { undo?: boolean }) =>
+      next.undo
+        ? decide(next.id, next.previous)
+        : decide(next.id, "hidden", next.reason),
+    onSuccess: changed,
+  });
+  function remove(item: Card) {
+    const next = {
+      id: item.id,
+      name: item.full_name,
+      previous: item.decision ?? null,
+      reason: null,
+    };
+    setRemoval(next);
+    judge.mutate(next);
+  }
+  function explain(reason: Reason) {
+    if (!removal) return;
+    const next = { ...removal, reason };
+    setRemoval(next);
+    judge.mutate(next);
+  }
+  function undo() {
+    if (!removal) return;
+    judge.mutate(
+      { ...removal, undo: true },
+      { onSuccess: () => setRemoval(undefined) },
+    );
+  }
+
   const categories = useMemo(
     () => new Map(overview.data?.categories.map((c) => [c.id, c.name]) ?? []),
     [overview.data],
@@ -224,6 +273,9 @@ export default function Discover(workspace: Workspace) {
       select((all) => all.filter((s) => s.distribution !== distribution)),
     go,
     open,
+    remove,
+    tools,
+    showTools,
     changed,
   };
   const data = overview.data;
@@ -314,6 +366,19 @@ export default function Discover(workspace: Workspace) {
                 >
                   Clear downloaded metadata
                 </button>
+                <a
+                  className="button"
+                  href="/discover/hidden"
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey) return;
+                    e.preventDefault();
+                    e.currentTarget.closest("details")!.open = false;
+                    scroll.current = 0;
+                    go("/discover/hidden");
+                  }}
+                >
+                  Hidden repositories ({data?.hidden ?? 0})
+                </a>
                 <small className="muted">
                   Clearing keeps bookmarks, collections, rules and popularity
                   history.
@@ -417,6 +482,7 @@ export default function Discover(workspace: Workspace) {
                 </section>
               )}
               <Browse
+                suggestions
                 scope={{ scope: "all" }}
                 filters={filters}
                 page={page}
@@ -453,6 +519,7 @@ export default function Discover(workspace: Workspace) {
                   </div>
                   <Browse
                     key={collection.id}
+                    suggestions={collection.kind === "smart"}
                     scope={{ scope: "collection", reference: collection.id }}
                     filters={filters}
                     page={page}
@@ -493,8 +560,20 @@ export default function Discover(workspace: Workspace) {
             />
           )}
           {listView === "github" && <GitHubView />}
+          {listView === "hidden" && <HiddenList />}
         </div>
-        <SelectionTray target={target} setTarget={choose} />
+        <div className="dc-dock">
+          {removal && (
+            <RemovalNotice
+              removal={removal}
+              error={judge.error}
+              explain={explain}
+              undo={undo}
+              close={() => setRemoval(undefined)}
+            />
+          )}
+          <SelectionTray target={target} setTarget={choose} />
+        </div>
       </div>
     </DiscoveryContext.Provider>
   );

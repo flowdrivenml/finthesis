@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Sort = Literal[
     "relevance",
+    "fit",
     "stars",
     "forks",
     "updated",
@@ -31,6 +32,8 @@ ResourceType = Literal[
     "curated-list",
     "unknown",
 ]
+Decision = Literal["hidden", "trading"]
+Reason = Literal["not-trading", "not-useful"]
 PackageState = Literal[
     "installed",
     "update",
@@ -75,6 +78,7 @@ class Filters(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     q: str = Field(default="", max_length=200)
+    specializations: list[str] = Field(default_factory=list[str], max_length=32)
     categories: list[str] = Field(default_factory=list[str], max_length=64)
     category_mode: Literal["any", "all"] = "any"
     languages: list[str] = Field(default_factory=list[str], max_length=32)

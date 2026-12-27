@@ -1,0 +1,134 @@
+# Which catalogue repositories are about trading. Category rules in categories.toml say
+# what a repository is about; these rules say whether discovery should suggest it.
+# Topics are GitHub topics. Phrases and words match whole words in the name and
+# description, treating "-", "_" and "/" as spaces.
+
+schema_version = 1
+
+# General technology. A match here without trading evidence makes a repository a "tool".
+# Categories you create yourself count as general too.
+general_categories = [
+  "statistics", "time-series", "signal-processing", "feature-engineering",
+  "machine-learning", "deep-learning", "reinforcement-learning", "bayesian",
+  "causal-inference", "optimization", "explainable-ai", "anomaly-detection", "monte-carlo",
+  "mathematical-solvers", "model-serving", "feature-stores", "numerical-computing",
+  "high-performance-computing", "gpu-acceleration", "low-latency", "distributed-computing",
+  "automatic-differentiation", "kernel-bypass-networking", "messaging",
+  "performance-engineering", "observability", "dataframes", "query-engines",
+  "time-series-databases", "data-validation", "visualization", "experiment-tracking",
+  "workflow-orchestration", "stream-processing", "lakehouse", "notebook-tooling",
+  "academic-implementations", "research-notebooks", "educational", "curated-lists",
+  "smart-contracts", "onchain-analytics", "hdl-design", "high-level-synthesis",
+  "fpga-networking",
+]
+
+# One is enough, and nothing blocks it.
+strong_topics = [
+  "algorithmic-trading", "algo-trading", "algotrading", "quantitative-trading",
+  "quant-trading", "quantitative-finance", "quant-finance", "trading", "trading-bot",
+  "trading-bots", "tradingbot", "trading-strategies", "trading-strategy",
+  "trading-algorithms", "trading-systems", "trading-system", "trading-platform",
+  "crypto-trading", "cryptocurrency-trading", "stock-trading", "day-trading",
+  "forex-trading", "options-trading", "option-trading", "options-pricing", "option-pricing",
+  "backtesting", "backtest", "backtesting-engine", "backtesting-trading-strategies",
+  "order-book", "orderbook", "limit-order-book", "limit-orderbook", "market-making",
+  "market-maker", "market-microstructure", "high-frequency-trading", "hft",
+  "portfolio-optimization", "portfolio-optimisation", "statistical-arbitrage",
+  "technical-analysis", "stock-market", "forex", "pinescript", "pine-script", "mql4",
+  "mql5", "metatrader", "metatrader4", "metatrader5", "tradingview", "defi",
+  "decentralized-finance", "decentralized-exchange", "dex", "mev", "program-trading",
+]
+
+# Also enough on their own, but a blocked term overrides them.
+clear_topics = [
+  "stock-screener", "stock-scanner", "crypto-screener", "portfolio-tracker", "trading-journal",
+  "trade-journal", "trading-signals", "trading-agents", "ai-trading", "ai-trading-bot",
+  "trading-mcp", "reinforcement-learning-trading", "deep-reinforcement-learning-trading",
+  "finrl", "fingpt", "fundamental-analysis", "stock-valuation", "sec-edgar", "sec-filings",
+  "earnings-calls", "insider-trading", "congress-trading", "stock-sentiment", "stock-ticker",
+  "stock-cli", "financial-terminal", "bloomberg-terminal", "gamma-exposure", "options-flow",
+  "option-chain", "futures-trading", "commodity-trading", "perpetual-futures",
+  "funding-rate", "hyperliquid", "polymarket", "kalshi", "prediction-markets",
+  "power-trading", "arbitrage-bot", "triangular-arbitrage", "crypto-arbitrage",
+  "grid-trading", "grid-trading-bot", "dca-bot", "copy-trading", "copytrading",
+  "copy-trading-bot", "paper-trading", "trading-simulator", "news-trading",
+  "event-driven-trading", "momentum-trading", "trend-following", "momentum-strategy",
+  "freqtrade-strategies", "quantstats", "deflated-sharpe-ratio", "wallstreetbets",
+  "stocktwits",
+]
+
+# Unambiguous on their own, unless the repository is blocked.
+strong_phrases = [
+  "stock screener", "stock scanner", "crypto screener", "portfolio tracker", "trading journal",
+  "trading signals", "trading agent", "trading agents", "ai trading", "trading mcp",
+  "sec filings", "edgar filings", "stock ticker", "options flow", "option chain",
+  "gamma exposure", "futures trading", "commodity trading", "perpetual futures",
+  "prediction market", "prediction markets", "grid trading", "dca bot", "copy trading",
+  "paper trading", "trend following", "momentum strategy", "news trading",
+  "limit order book", "order book", "orderbook", "algorithmic trading", "algo trading",
+  "quantitative trading", "quantitative finance", "quant finance", "option pricing",
+  "options pricing", "options trading", "trading strategy", "trading strategies",
+  "trading bot", "trading bots", "trading system", "trading systems", "trading platform",
+  "trading engine", "trading framework", "trading terminal", "live trading",
+  "crypto trading", "cryptocurrency trading", "stock trading", "forex trading",
+  "day trading", "market making", "market maker", "market microstructure",
+  "high frequency trading", "statistical arbitrage", "portfolio optimization",
+  "portfolio optimisation", "technical analysis", "stock market",
+  "decentralized exchange", "quantitative futures", "quantitative stock",
+  "quantitative backtesting",
+]
+
+# Two different ones are needed. A topic and a word of one entry count once.
+[weak]
+finance = { topics = ["finance", "fintech", "financial"], words = ["finance", "financial"] }
+risk-management = { topics = ["risk-management"], words = ["risk management"] }
+volatility = { topics = ["volatility"], words = ["volatility"] }
+derivatives = { topics = ["derivatives"], words = ["derivatives"] }
+portfolio = { topics = ["portfolio", "portfolio-management"], words = ["portfolio", "portfolios"] }
+econometrics = { topics = ["econometrics"], words = ["econometrics", "econometric"] }
+market-data = { topics = ["market-data", "financial-data"], words = ["market data", "financial data"] }
+matching-engine = { topics = ["matching-engine"], words = ["matching engine"] }
+cryptocurrency = { topics = ["cryptocurrency", "cryptocurrencies", "bitcoin"], words = ["cryptocurrency", "cryptocurrencies", "bitcoin"] }
+trading = { topics = [], words = ["trading", "trader", "traders"] }
+quant = { topics = ["quant"], words = ["quant", "quants"] }
+investing = { topics = ["investing", "investment"], words = ["investing", "investment", "investors"] }
+stocks = { topics = ["stocks", "stock"], words = ["stocks", "stock price", "stock prices", "equities"] }
+backtesting = { topics = [], words = ["backtesting", "backtest"] }
+arbitrage = { topics = ["arbitrage"], words = ["arbitrage"] }
+commodities = { topics = ["commodities"], words = ["commodities", "commodity"] }
+power-market = { topics = ["energy-trading", "electricity-market"], words = ["energy trading", "electricity market", "power market"] }
+sharpe-ratio = { topics = ["sharpe-ratio"], words = ["sharpe ratio"] }
+defi = { topics = [], words = ["defi"] }
+forex = { topics = [], words = ["forex"] }
+futures = { topics = ["futures"], words = ["futures market", "futures markets"] }
+exchange = { topics = ["exchange", "crypto-exchange"], words = ["crypto exchange", "crypto exchanges"] }
+
+# Overrides weak evidence and phrases, never a strong topic.
+[blocking]
+topics = [
+  "cybersecurity", "security", "infosec", "appsec", "devsecops", "compliance", "grc",
+  "forensics", "memory-forensics", "digital-forensics", "incident-response", "malware",
+  "malware-analysis", "pentest", "penetration-testing", "threat-intelligence", "budgeting",
+  "budget", "personal-finance", "expense-tracker", "accounting", "bookkeeping",
+  "trading-cards", "trading-card-game", "tcg", "game", "games", "gamedev",
+  "game-development",
+]
+phrases = [
+  "cybersecurity", "cyber security", "information security", "compliance", "grc",
+  "forensics", "malware", "penetration testing", "budgeting", "personal finance",
+  "expense tracker", "accounting", "bookkeeping", "trading card", "trading cards",
+  "card game", "video game", "video games", "board game", "games", "game engine",
+]
+
+# How a refresh looks for trading projects first.
+[search]
+trading_topics = [
+  "algorithmic-trading", "quantitative-finance", "trading", "trading-bot", "backtesting",
+  "high-frequency-trading", "market-making", "options-trading", "portfolio-optimization",
+  "technical-analysis",
+]
+pages = 3
+# A general category searches its main topic together with each of these.
+pair_with = ["trading", "quantitative-finance"]
+# Star floor for those searches, and for trading projects in general categories.
+min_stars = 10

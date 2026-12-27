@@ -20,6 +20,7 @@ import {
   type Schema,
 } from "./model";
 import { useDiscovery } from "./context";
+import { HiddenLabel, RemoveButton, TradingButton, verdict } from "./Decisions";
 import { Avatar, Language, Save } from "./Repositories";
 import { Readme } from "./Readme";
 
@@ -425,6 +426,7 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
             )}
           </div>
           <div className="dc-chips">
+            <HiddenLabel item={card} />
             {card.categories.map((key) => (
               <span className="dc-chip dc-category" key={key}>
                 {categories.get(key) ?? key}
@@ -461,6 +463,8 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
               <PackagePlus />
               Add to environment
             </button>
+            <TradingButton item={card} />
+            <RemoveButton item={card} text />
           </div>
         </div>
       </header>
@@ -482,6 +486,11 @@ export function RepositoryPage({ id, back }: { id: number; back: () => void }) {
           <div className="dc-overview">
             <section className="panel pad stack">
               <h3>Why it appears here</h3>
+              <p>
+                {verdict(card)}
+                {(card.evidence?.length ?? 0) > 1 &&
+                  ", " + card.evidence!.slice(1).join(", ")}
+              </p>
               {detail.reasons.length ? (
                 <dl className="dc-facts">
                   {detail.reasons.map((reason) => (

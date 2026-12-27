@@ -35,7 +35,8 @@ description = "Order books, order flow, market impact and trading dynamics."
 icon = "activity"
 color = "gold"
 topics_any = ["market-microstructure", "order-book", "limit-order-book", "orderbook"]
-keywords_any = ["order flow", "queue position", "market impact", "bid ask spread", "order book reconstruction", "limit order book"]
+revision = 2
+keywords_any = ["queue position", "market impact", "bid ask spread", "order book reconstruction", "limit order book"]
 excluded_topics = ["awesome", "awesome-list"]
 min_stars = 10
 
@@ -323,8 +324,9 @@ description = "Lock-free structures, kernel bypass and fast messaging."
 icon = "timer"
 color = "orange"
 topics_any = ["low-latency", "lock-free", "kernel-bypass", "ultra-low-latency"]
-excluded_topics = ["awesome", "awesome-list", "video", "video-streaming", "live-streaming", "webrtc", "rtmp", "rtsp", "hls", "gaming"]
+excluded_topics = ["awesome", "awesome-list", "video", "video-streaming", "live-streaming", "webrtc", "rtmp", "rtsp", "gaming"]
 min_stars = 100
+revision = 2
 
 [[categories]]
 id = "distributed-computing"
@@ -468,3 +470,936 @@ topics_any = ["awesome-list", "awesome-quant", "awesome"]
 context_topics = ["quantitative-finance", "algorithmic-trading", "finance", "time-series", "data-science", "machine-learning", "trading", "statistics"]
 keywords_any = ["awesome quant"]
 min_stars = 100
+
+# Searched only while a followed specialization, or an explicit refresh, asks for them.
+
+[[categories]]
+id = "alpha-factors"
+on_demand = true
+name = "Alpha and factor research"
+group = "Quantitative finance"
+description = "Signal construction, factor evaluation and alpha mining."
+icon = "sigma"
+color = "gold"
+topics_any = ["alpha-factors", "factor-investing", "alpha-research", "factor-analysis"]
+keywords_any = ["alpha factor", "factor investing"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "financial-machine-learning"
+on_demand = true
+name = "Financial machine learning"
+group = "Quantitative finance"
+description = "Learning methods applied to market prediction and trading."
+icon = "brain"
+color = "gold"
+topics_any = ["financial-machine-learning", "stock-prediction", "stock-price-prediction", "deep-learning-finance"]
+keywords_any = ["financial machine learning"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 20
+
+[[categories]]
+id = "fixed-income"
+on_demand = true
+name = "Rates and fixed income"
+group = "Quantitative finance"
+description = "Yield curves, bonds and interest-rate models."
+icon = "chart-line"
+color = "gold"
+topics_any = ["fixed-income", "yield-curve", "interest-rates", "bond-pricing"]
+keywords_any = ["yield curve"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "risk-engines"
+on_demand = true
+name = "Risk engines and valuation adjustments"
+group = "Quantitative finance"
+description = "Exposure, stress testing, XVA and regulatory measures."
+icon = "shield"
+color = "coral"
+topics_any = ["xva", "market-risk", "counterparty-credit-risk"]
+keywords_any = ["risk engine", "stress testing portfolio", "counterparty credit risk"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "monte-carlo"
+on_demand = true
+name = "Monte Carlo methods"
+group = "Data science"
+description = "Simulation-based pricing, risk and inference."
+icon = "sigma"
+color = "violet"
+topics_any = ["monte-carlo", "monte-carlo-simulation", "quasi-monte-carlo"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 30
+
+[[categories]]
+id = "automatic-differentiation"
+on_demand = true
+name = "Automatic differentiation"
+group = "Computational research"
+description = "Sensitivities and gradients computed from code."
+icon = "calculator"
+color = "blue"
+topics_any = ["automatic-differentiation", "autodiff", "algorithmic-differentiation"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "mathematical-solvers"
+on_demand = true
+name = "Mathematical programming solvers"
+group = "Data science"
+description = "Linear, quadratic and mixed-integer solvers."
+icon = "target"
+color = "blue"
+topics_any = ["linear-programming", "quadratic-programming", "mixed-integer-programming", "operations-research"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "market-making"
+on_demand = true
+name = "Market making"
+group = "Quantitative finance"
+description = "Quoting, inventory control and liquidity provision."
+icon = "scale"
+color = "gold"
+topics_any = ["market-making", "market-maker"]
+keywords_any = ["market making"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+search_pages = 2
+
+[[categories]]
+id = "order-flow-analytics"
+on_demand = true
+name = "Order flow and liquidity analytics"
+group = "Quantitative finance"
+description = "Footprints, volume profile, depth heatmaps and flow imbalance."
+icon = "activity"
+color = "gold"
+topics_any = ["order-flow", "orderflow", "volume-profile", "footprint-chart"]
+keywords_any = ["order flow imbalance", "liquidity heatmap"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "execution-algorithms"
+on_demand = true
+name = "Execution algorithms"
+group = "Trading systems"
+description = "VWAP, TWAP, optimal execution and order routing."
+icon = "sliders"
+color = "orange"
+topics_any = ["optimal-execution", "vwap", "twap", "smart-order-routing", "algorithmic-execution"]
+keywords_any = ["optimal execution", "smart order router", "smart order routing", "almgren chriss", "implementation shortfall"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 3
+
+[[categories]]
+id = "order-management"
+on_demand = true
+name = "Order and execution management"
+group = "Trading systems"
+description = "Order lifecycle, position keeping and trade processing."
+icon = "layers"
+color = "orange"
+topics_any = ["order-management-system", "trade-execution", "execution-management-system"]
+context_topics = ["finance", "trading", "quantitative-finance", "algorithmic-trading", "stock-market", "cryptocurrency"]
+keywords_any = ["order management system"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "matching-engines"
+on_demand = true
+name = "Matching engines"
+group = "Trading systems"
+description = "Order matching cores and exchange simulators."
+icon = "zap"
+color = "orange"
+topics_any = ["matching-engine", "order-matching-engine", "order-matching"]
+keywords_any = ["matching engine"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+search_pages = 2
+
+[[categories]]
+id = "market-data-protocols"
+on_demand = true
+name = "Exchange and market data protocols"
+group = "Trading systems"
+description = "FIX, SBE, ITCH and feed handlers."
+icon = "network"
+color = "orange"
+topics_any = ["fix-protocol", "simple-binary-encoding", "fix-engine", "feed-handler"]
+keywords_any = ["fix engine", "feed handler", "nasdaq itch"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "exchange-connectors"
+on_demand = true
+name = "Exchange and broker connectors"
+group = "Trading systems"
+description = "Client libraries for exchange and broker APIs."
+icon = "network"
+color = "orange"
+topics_any = ["exchange-api", "binance-api", "crypto-exchange", "broker-api", "interactive-brokers"]
+keywords_any = ["exchange connector"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+search_pages = 2
+
+[[categories]]
+id = "trading-bots"
+on_demand = true
+name = "Trading bots"
+group = "Trading systems"
+description = "Automated trading applications and strategy runners."
+icon = "trending-up"
+color = "orange"
+topics_any = ["trading-bot", "trading-bots", "crypto-trading-bot"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 100
+search_pages = 2
+
+[[categories]]
+id = "market-simulation"
+on_demand = true
+name = "Market simulation"
+group = "Trading systems"
+description = "Agent-based and generative market environments."
+icon = "git-branch"
+color = "orange"
+topics_any = ["market-simulation", "market-simulator", "trading-simulator", "trading-environment"]
+keywords_any = ["market simulator", "agent based market"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+
+[[categories]]
+id = "kernel-bypass-networking"
+on_demand = true
+name = "High-performance networking"
+group = "Computational research"
+description = "DPDK, XDP, RDMA and user-space network stacks."
+icon = "gauge"
+color = "orange"
+topics_any = ["dpdk", "xdp", "af-xdp", "rdma", "kernel-bypass"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "messaging"
+on_demand = true
+name = "Messaging and IPC"
+group = "Computational research"
+description = "Low-latency messaging, shared memory and event transport."
+icon = "network"
+color = "orange"
+topics_any = ["zeromq", "shared-memory", "ipc", "message-bus", "nats"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "performance-engineering"
+on_demand = true
+name = "Performance engineering"
+group = "Computational research"
+description = "Profilers, benchmarks and allocators."
+icon = "timer"
+color = "blue"
+topics_any = ["profiler", "profiling", "microbenchmark", "memory-allocator", "benchmarking"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "observability"
+on_demand = true
+name = "Monitoring and observability"
+group = "Computational research"
+description = "Metrics, tracing and operational monitoring."
+icon = "activity"
+color = "blue"
+topics_any = ["observability", "distributed-tracing", "opentelemetry"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 1000
+
+[[categories]]
+id = "model-serving"
+on_demand = true
+name = "Model serving and inference"
+group = "Data science"
+description = "Inference engines and prediction services."
+icon = "cpu"
+color = "violet"
+topics_any = ["model-serving", "inference-engine", "onnxruntime", "tensorrt"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "feature-stores"
+on_demand = true
+name = "Feature stores"
+group = "Data science"
+description = "Point-in-time feature storage and serving."
+icon = "archive"
+color = "violet"
+topics_any = ["feature-store", "featurestore"]
+keywords_any = ["feature store"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 20
+
+[[categories]]
+id = "workflow-orchestration"
+on_demand = true
+name = "Workflow orchestration"
+group = "Data engineering"
+description = "Schedulers, DAGs and ETL pipelines."
+icon = "git-branch"
+color = "cyan"
+topics_any = ["workflow-orchestration", "data-pipelines", "etl", "data-orchestration"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "stream-processing"
+on_demand = true
+name = "Stream processing"
+group = "Data engineering"
+description = "Event streams and continuous computation."
+icon = "waves"
+color = "cyan"
+topics_any = ["stream-processing", "event-streaming", "streaming-data"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "lakehouse"
+on_demand = true
+name = "Lakehouse and table formats"
+group = "Data engineering"
+description = "Open table formats and versioned analytical storage."
+icon = "layers"
+color = "cyan"
+topics_any = ["delta-lake", "apache-iceberg", "lakehouse", "data-lake"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 100
+
+[[categories]]
+id = "notebook-tooling"
+on_demand = true
+name = "Notebook tooling"
+group = "Data engineering"
+description = "Notebook environments, kernels and execution tools."
+icon = "notebook"
+color = "cyan"
+topics_any = ["jupyterlab-extension", "jupyter-kernels", "marimo", "jupyterlab"]
+keywords_any = ["reactive notebook"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "smart-contracts"
+on_demand = true
+name = "Smart contracts"
+group = "Blockchain and DeFi"
+description = "Contract libraries, tooling and security analysis."
+icon = "shield"
+color = "emerald"
+topics_any = ["smart-contracts", "solidity", "vyper"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 200
+
+[[categories]]
+id = "defi-protocols"
+on_demand = true
+name = "DeFi protocols and DEXs"
+group = "Blockchain and DeFi"
+description = "Automated market makers, lending and exchange integrations."
+icon = "waves"
+color = "emerald"
+topics_any = ["defi", "decentralized-exchange", "automated-market-maker", "uniswap"]
+keywords_any = ["automated market maker"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 50
+
+[[categories]]
+id = "onchain-analytics"
+on_demand = true
+name = "On-chain analytics"
+group = "Blockchain and DeFi"
+description = "Extracting and analysing blockchain data."
+icon = "search"
+color = "emerald"
+topics_any = ["blockchain-analytics", "on-chain-analysis", "ethereum-etl", "blockchain-data"]
+keywords_any = ["on chain data"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "mev"
+on_demand = true
+name = "MEV and on-chain execution"
+group = "Blockchain and DeFi"
+description = "Searchers, bundles and transaction-ordering research."
+icon = "zap"
+color = "emerald"
+topics_any = ["mev", "flashbots", "mev-bot"]
+keywords_any = ["maximal extractable value"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 20
+
+[[categories]]
+id = "technical-indicators"
+on_demand = true
+name = "Technical indicators"
+group = "Trading interfaces"
+description = "Indicator libraries and technical analysis."
+icon = "chart-line"
+color = "cyan"
+topics_any = ["technical-analysis", "technical-indicators", "ta-lib"]
+keywords_any = ["technical indicators"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 30
+search_pages = 2
+
+[[categories]]
+id = "pine-script"
+on_demand = true
+name = "Pine Script and TradingView"
+group = "Trading interfaces"
+description = "TradingView indicators, strategies and tooling."
+icon = "trending-up"
+color = "cyan"
+topics_any = ["pinescript", "pine-script", "tradingview"]
+keywords_any = ["pine script"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+search_pages = 3
+
+[[categories]]
+id = "metatrader"
+on_demand = true
+name = "MetaTrader"
+group = "Trading interfaces"
+description = "MQL indicators, expert advisors and bridges."
+icon = "trending-up"
+color = "cyan"
+topics_any = ["mql5", "mql4", "metatrader5", "metatrader", "expert-advisor"]
+keywords_any = ["expert advisor"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 5
+search_pages = 2
+
+[[categories]]
+id = "financial-charting"
+on_demand = true
+name = "Financial charting"
+group = "Trading interfaces"
+description = "Candlestick, depth and time-series chart components."
+icon = "bar-chart"
+color = "cyan"
+topics_any = ["financial-charts", "candlestick-chart", "candlestick", "stock-charts", "charting-library"]
+keywords_any = ["candlestick chart"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 20
+
+[[categories]]
+id = "trading-terminals"
+on_demand = true
+name = "Trading terminals and dashboards"
+group = "Trading interfaces"
+description = "Desktop, web and terminal trading interfaces."
+icon = "table"
+color = "cyan"
+topics_any = ["trading-platform", "trading-terminal", "trading-dashboard"]
+keywords_any = ["trading terminal"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 20
+
+[[categories]]
+id = "hdl-design"
+on_demand = true
+name = "HDL design and verification"
+group = "Hardware acceleration"
+description = "Verilog and VHDL cores, simulators and test benches."
+icon = "cpu"
+color = "slate"
+topics_any = ["verilog", "vhdl", "systemverilog", "verilator", "cocotb", "hdl"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 100
+
+[[categories]]
+id = "high-level-synthesis"
+on_demand = true
+name = "High-level synthesis"
+group = "Hardware acceleration"
+description = "C++ and Python to hardware compilation."
+icon = "layers"
+color = "slate"
+topics_any = ["high-level-synthesis", "vitis-hls", "vivado-hls"]
+keywords_any = ["high level synthesis"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "fpga-networking"
+on_demand = true
+name = "FPGA networking"
+group = "Hardware acceleration"
+description = "Ethernet, TCP/IP and PCIe cores."
+icon = "network"
+color = "slate"
+topics_any = ["fpga"]
+context_topics = ["ethernet", "networking", "tcp-ip", "pcie", "smartnic", "udp"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "fpga-trading"
+on_demand = true
+name = "FPGA trading systems"
+group = "Hardware acceleration"
+description = "Hardware feed handlers, order books and order entry."
+icon = "zap"
+color = "slate"
+topics_any = ["fpga"]
+context_topics = ["trading", "hft", "high-frequency-trading", "low-latency", "order-book", "finance"]
+keywords_any = ["fpga trading", "fpga order book"]
+excluded_topics = ["awesome", "awesome-list"]
+
+[[categories]]
+id = "financial-terminals"
+on_demand = true
+name = "Financial terminals"
+group = "Terminals and workspaces"
+description = "Terminals and research workspaces for following markets and companies."
+icon = "columns"
+color = "gold"
+topics_any = ["financial-terminal", "bloomberg-terminal", "openbb", "investment-research"]
+keywords_any = ["financial terminal", "investment research platform"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "market-tui"
+on_demand = true
+name = "Command-line market tools"
+group = "Terminals and workspaces"
+description = "Stock and crypto tickers and tools that run in a terminal."
+icon = "gauge"
+color = "slate"
+topics_any = ["stock-ticker", "stock-cli", "crypto-cli"]
+keywords_any = ["stock ticker", "terminal stock"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "stock-screeners"
+on_demand = true
+name = "Stock and market screeners"
+group = "Terminals and workspaces"
+description = "Tools that filter stocks or crypto assets by stated criteria."
+icon = "search"
+color = "cyan"
+topics_any = ["stock-screener", "stock-scanner", "crypto-screener"]
+keywords_any = ["stock screener", "market scanner"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "portfolio-trackers"
+on_demand = true
+name = "Portfolio trackers"
+group = "Terminals and workspaces"
+description = "Applications that follow the holdings and value of an investment portfolio."
+icon = "layers"
+color = "emerald"
+topics_any = ["portfolio-tracker", "investment-tracker", "crypto-portfolio"]
+keywords_any = ["portfolio tracker"]
+excluded_topics = ["awesome", "awesome-list"]
+excluded_keywords = ["budget", "budgeting", "expense tracker", "accounting", "bookkeeping", "tax", "personal finance"]
+min_stars = 10
+
+[[categories]]
+id = "trading-journals"
+on_demand = true
+name = "Trading journals"
+group = "Terminals and workspaces"
+description = "Records of trades with the notes and statistics used to review them."
+icon = "book-open"
+color = "blue"
+topics_any = ["trading-journal", "trade-journal"]
+keywords_any = ["trading journal"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "market-alerts"
+on_demand = true
+name = "Market alerts and monitoring"
+group = "Terminals and workspaces"
+description = "Price alerts, signal notifications and market monitoring."
+icon = "activity"
+color = "orange"
+topics_any = ["price-alert", "trading-signals", "crypto-alerts"]
+keywords_any = ["price alerts", "trading signals"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "ai-trading-agents"
+on_demand = true
+name = "AI trading agents"
+group = "AI for markets"
+description = "Agents that use AI models to analyse markets or propose trades."
+icon = "brain"
+color = "violet"
+topics_any = ["trading-agents", "ai-trading", "ai-trading-bot"]
+keywords_any = ["trading agent", "ai trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "financial-llms"
+on_demand = true
+name = "Financial language models"
+group = "AI for markets"
+description = "Language models and text processing built for financial material."
+icon = "brain"
+color = "violet"
+topics_any = ["financial-llm", "fingpt", "financial-nlp"]
+keywords_any = ["financial language model", "llm for finance"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "financial-sentiment"
+on_demand = true
+name = "News sentiment"
+group = "AI for markets"
+description = "Sentiment measured from text about companies and markets."
+icon = "chart-line"
+color = "cyan"
+topics_any = ["financial-sentiment-analysis", "stock-sentiment"]
+keywords_any = ["stock sentiment"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "finance-mcp"
+on_demand = true
+name = "Finance tools for AI assistants"
+group = "AI for markets"
+description = "Model Context Protocol servers that give AI assistants market tools."
+icon = "network"
+color = "blue"
+topics_any = ["finance-mcp", "trading-mcp"]
+keywords_any = ["trading mcp server", "finance mcp server"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "rl-trading"
+on_demand = true
+name = "Reinforcement learning for trading"
+group = "AI for markets"
+description = "Reinforcement learning applied to trading decisions."
+icon = "brain"
+color = "emerald"
+topics_any = ["reinforcement-learning-trading", "deep-reinforcement-learning-trading", "finrl"]
+keywords_any = ["reinforcement learning trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "fundamental-analysis"
+on_demand = true
+name = "Fundamental analysis"
+group = "Market research"
+description = "Company valuation from financial statements and cash flows."
+icon = "calculator"
+color = "gold"
+topics_any = ["fundamental-analysis", "stock-valuation", "financial-statements"]
+keywords_any = ["fundamental analysis", "discounted cash flow"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "company-filings"
+on_demand = true
+name = "Company filings"
+group = "Market research"
+description = "Retrieval and parsing of regulatory company filings."
+icon = "archive"
+color = "slate"
+topics_any = ["sec-edgar", "sec-filings", "xbrl"]
+keywords_any = ["sec filings", "edgar filings"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "macro-data"
+on_demand = true
+name = "Macroeconomic data"
+group = "Market research"
+description = "Economic series and indicators used to read market conditions."
+icon = "banknote"
+color = "emerald"
+topics_any = ["macroeconomics", "economic-data", "fred-api"]
+keywords_any = ["macroeconomic data", "economic indicators"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "alternative-data"
+on_demand = true
+name = "Alternative data"
+group = "Market research"
+description = "Disclosures and unconventional sources that inform investment research."
+icon = "database"
+color = "violet"
+topics_any = ["alternative-data", "insider-trading", "congress-trading"]
+keywords_any = ["alternative data", "insider trading data"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "earnings-events"
+on_demand = true
+name = "Earnings and market events"
+group = "Market research"
+description = "Earnings calls, calendars and scheduled market events."
+icon = "activity"
+color = "orange"
+topics_any = ["earnings-calls", "economic-calendar"]
+keywords_any = ["earnings calendar", "earnings call"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "financial-news"
+on_demand = true
+name = "Financial news"
+group = "Market research"
+description = "Collection and delivery of news about companies and markets."
+icon = "book-open"
+color = "blue"
+topics_any = ["financial-news", "stock-news", "crypto-news", "market-news"]
+keywords_any = ["financial news", "stock news", "market news"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "news-trading"
+on_demand = true
+name = "News and event-driven trading"
+group = "Market research"
+description = "Strategies that trade on news and scheduled events."
+icon = "zap"
+color = "coral"
+topics_any = ["news-trading", "event-driven-trading"]
+keywords_any = ["news trading", "news based trading", "event driven trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "social-sentiment"
+on_demand = true
+name = "Social media signals"
+group = "Market research"
+description = "Market signals gathered from social media discussion."
+icon = "network"
+color = "cyan"
+topics_any = ["wallstreetbets", "stocktwits", "twitter-sentiment-analysis"]
+keywords_any = ["wallstreetbets", "stocktwits", "reddit stocks"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "options-analytics"
+on_demand = true
+name = "Options analytics and flow"
+group = "Markets and instruments"
+description = "Option chains, dealer exposure and order flow in options."
+icon = "chart-line"
+color = "coral"
+topics_any = ["options-trading", "gamma-exposure", "options-flow", "option-chain"]
+keywords_any = ["gamma exposure", "options flow", "option chain"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "futures-commodities"
+on_demand = true
+name = "Futures and commodities"
+group = "Markets and instruments"
+description = "Data and tools for futures and commodity markets."
+icon = "bar-chart"
+color = "gold"
+topics_any = ["futures-trading", "commodities", "commodity-trading"]
+keywords_any = ["futures trading", "commodity prices"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "forex-trading"
+on_demand = true
+name = "Forex"
+group = "Markets and instruments"
+description = "Foreign exchange data, connectors and strategies."
+icon = "banknote"
+color = "emerald"
+topics_any = ["forex", "forex-trading", "oanda"]
+keywords_any = ["forex trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "crypto-derivatives"
+on_demand = true
+name = "Crypto perpetuals and funding"
+group = "Markets and instruments"
+description = "Perpetual contracts, funding rates and their venues."
+icon = "trending-up"
+color = "violet"
+topics_any = ["perpetual-futures", "funding-rate", "hyperliquid"]
+keywords_any = ["perpetual futures", "funding rate"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "prediction-markets"
+on_demand = true
+name = "Prediction markets"
+group = "Markets and instruments"
+description = "Data and tools for markets on the outcomes of events."
+icon = "target"
+color = "cyan"
+topics_any = ["prediction-markets", "polymarket", "kalshi"]
+keywords_any = ["prediction market"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "energy-trading"
+on_demand = true
+name = "Energy and power trading"
+group = "Markets and instruments"
+description = "Trading and modelling of electricity and energy markets."
+icon = "zap"
+color = "orange"
+topics_any = ["energy-trading", "electricity-market", "power-trading"]
+keywords_any = ["energy trading", "electricity market"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "arbitrage"
+on_demand = true
+name = "Arbitrage"
+group = "Strategies and evaluation"
+description = "Tools that look for price differences between markets or pairs."
+icon = "network"
+color = "blue"
+topics_any = ["arbitrage", "arbitrage-bot", "triangular-arbitrage", "crypto-arbitrage"]
+keywords_any = ["triangular arbitrage", "arbitrage trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "strategy-libraries"
+on_demand = true
+name = "Strategy collections"
+group = "Strategies and evaluation"
+description = "Collections of trading strategy code and examples."
+icon = "archive"
+color = "violet"
+topics_any = ["trading-strategies", "trading-algorithms", "freqtrade-strategies"]
+keywords_any = ["trading strategies"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "trend-momentum"
+on_demand = true
+name = "Trend and momentum"
+group = "Strategies and evaluation"
+description = "Trend-following and momentum strategies."
+icon = "trending-up"
+color = "emerald"
+topics_any = ["momentum-trading", "trend-following", "momentum-strategy"]
+keywords_any = ["trend following", "momentum strategy"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "grid-dca"
+on_demand = true
+name = "Grid and DCA strategies"
+group = "Strategies and evaluation"
+description = "Grid and dollar-cost averaging strategies."
+icon = "sliders"
+color = "orange"
+topics_any = ["grid-trading", "grid-trading-bot", "dca-bot"]
+keywords_any = ["grid trading", "dca bot"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "copy-trading"
+on_demand = true
+name = "Copy trading"
+group = "Strategies and evaluation"
+description = "Software that mirrors the trades of another account."
+icon = "network"
+color = "coral"
+topics_any = ["copy-trading", "copytrading", "copy-trading-bot"]
+keywords_any = ["copy trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "paper-trading"
+on_demand = true
+name = "Paper trading"
+group = "Strategies and evaluation"
+description = "Simulated trading without real orders."
+icon = "flask"
+color = "cyan"
+topics_any = ["paper-trading", "trading-simulator"]
+keywords_any = ["paper trading"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "performance-analytics"
+on_demand = true
+name = "Performance analytics"
+group = "Strategies and evaluation"
+description = "Return, risk and performance reporting for strategies and portfolios."
+icon = "bar-chart"
+color = "gold"
+topics_any = ["sharpe-ratio", "quantstats", "tearsheet"]
+keywords_any = ["sharpe ratio", "tear sheet"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10
+
+[[categories]]
+id = "strategy-validation"
+on_demand = true
+name = "Overfitting and validation"
+group = "Strategies and evaluation"
+description = "Checks for overfitting and out-of-sample reliability."
+icon = "shield"
+color = "slate"
+topics_any = ["walk-forward-analysis", "purged-cross-validation", "deflated-sharpe-ratio"]
+keywords_any = ["walk forward", "purged cross validation", "backtest overfitting"]
+excluded_topics = ["awesome", "awesome-list"]
+min_stars = 10

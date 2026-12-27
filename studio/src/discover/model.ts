@@ -8,6 +8,7 @@ export type Overview = Schema["Overview"];
 export type Category = Schema["CategorySummary"];
 export type Sort = NonNullable<Filters["sort"]>;
 export type Facet =
+  | "specializations"
   | "categories"
   | "languages"
   | "types"
@@ -18,6 +19,7 @@ export type Facet =
 
 export const emptyFilters = (): Required<Filters> => ({
   q: "",
+  specializations: [],
   categories: [],
   category_mode: "any",
   languages: [],
@@ -32,6 +34,7 @@ export const emptyFilters = (): Required<Filters> => ({
 });
 
 const LISTS: Record<Facet, string> = {
+  specializations: "for",
   categories: "category",
   languages: "language",
   types: "type",
@@ -84,6 +87,7 @@ export function fromParams(search: string): {
 
 export const SORTS: Record<Sort, string> = {
   relevance: "Search relevance",
+  fit: "Best fit",
   stars: "Most stars",
   forks: "Most forks",
   updated: "Recently updated",

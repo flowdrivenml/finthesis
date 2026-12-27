@@ -1890,6 +1890,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discover/specializations/{identity}/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Follow */
+        post: operations["follow_api_v1_discover_specializations__identity__following_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hidden */
+        get: operations["hidden_api_v1_discover_hidden_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discover/repositories/{identity}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_v1_discover_repositories__identity__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discover/cache/clear": {
         parameters: {
             query?: never;
@@ -3849,6 +3900,17 @@ export interface components {
             growth30: number | null;
             /** Growth Percent */
             growth_percent: number | null;
+            fit?: components["schemas"]["Fit"] | null;
+            /** Decision */
+            decision?: ("hidden" | "trading") | null;
+            /**
+             * Relevance
+             * @default trading
+             * @enum {string}
+             */
+            relevance: "trading" | "tool" | "unrelated";
+            /** Evidence */
+            evidence?: string[];
         };
         /** CatalogueRequest */
         CatalogueRequest: {
@@ -3889,6 +3951,11 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            /**
+             * On Demand
+             * @default false
+             */
+            on_demand: boolean;
             /**
              * Revision
              * @default 1
@@ -3975,6 +4042,11 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            /**
+             * On Demand
+             * @default false
+             */
+            on_demand: boolean;
             /**
              * Revision
              * @default 1
@@ -4557,6 +4629,8 @@ export interface components {
              * @default
              */
             q: string;
+            /** Specializations */
+            specializations?: string[];
             /** Categories */
             categories?: string[];
             /**
@@ -4588,7 +4662,33 @@ export interface components {
              */
             updated_within: number;
             /** Sort */
-            sort?: ("relevance" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth") | null;
+            sort?: ("relevance" | "fit" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth") | null;
+        };
+        /**
+         * Fit
+         * @description Why one repository belongs to one specialization, and how it ranks there.
+         */
+        Fit: {
+            /** Specialization */
+            specialization: string;
+            /** Section */
+            section: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "core" | "supporting" | "foundation";
+            /** Category */
+            category: string;
+            /**
+             * Signal
+             * @enum {string}
+             */
+            signal: "topic" | "name" | "description";
+            /** Matched */
+            matched: string;
+            /** Language */
+            language: boolean;
         };
         /** FlathubApp */
         FlathubApp: {
@@ -4627,6 +4727,11 @@ export interface components {
             };
             /** Files */
             files: components["schemas"]["FolderFile"][];
+        };
+        /** Following */
+        Following: {
+            /** Following */
+            following: boolean;
         };
         /** Form */
         Form: {
@@ -4945,6 +5050,21 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** Hidden */
+        Hidden: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /** Reason */
+            reason: ("not-trading" | "not-useful") | null;
+            /** Decided At */
+            decided_at: string;
+            /** Cached */
+            cached: boolean;
+        };
         /** Hide */
         Hide: {
             tool: components["schemas"]["AppId"];
@@ -5170,6 +5290,13 @@ export interface components {
             /** Datasets */
             datasets?: string[];
         };
+        /** Judgement */
+        Judgement: {
+            /** Decision */
+            decision: ("hidden" | "trading") | null;
+            /** Reason */
+            reason?: ("not-trading" | "not-useful") | null;
+        };
         /** Known */
         Known: {
             /** Exchanges */
@@ -5264,6 +5391,13 @@ export interface components {
             market: ("spot" | "linear" | "inverse") | ("spot" | "linear" | "inverse")[];
             /** Instrument */
             instrument?: string | null;
+        };
+        /** Match */
+        Match: {
+            /** Category */
+            category: string;
+            /** Matched */
+            matched: string[];
         };
         /** Membership */
         Membership: {
@@ -5444,6 +5578,11 @@ export interface components {
             repositories: number;
             /** Saved */
             saved: number;
+            /**
+             * Hidden
+             * @default 0
+             */
+            hidden: number;
             /** Categories */
             categories: components["schemas"]["CategorySummary"][];
             /** Collections */
@@ -5455,6 +5594,10 @@ export interface components {
             history_days: number;
             /** Rules Problem */
             rules_problem?: string | null;
+            /** Specializations */
+            specializations?: components["schemas"]["SpecializationSummary"][];
+            /** Specializations Problem */
+            specializations_problem?: string | null;
         };
         /** Package */
         Package: {
@@ -6198,13 +6341,6 @@ export interface components {
             /** Message */
             message?: string | null;
         };
-        /** Reason */
-        Reason: {
-            /** Category */
-            category: string;
-            /** Matched */
-            matched: string[];
-        };
         /** Rebind */
         Rebind: {
             family: components["schemas"]["Family"];
@@ -6304,7 +6440,7 @@ export interface components {
             /** Homepage */
             homepage: string | null;
             /** Reasons */
-            reasons: components["schemas"]["Reason"][];
+            reasons: components["schemas"]["Match"][];
             /** Found By */
             found_by: string[];
             /** Packages */
@@ -6583,6 +6719,12 @@ export interface components {
              * @default 24
              */
             page_size: number;
+            /**
+             * Relevance
+             * @default trading
+             * @enum {string}
+             */
+            relevance: "trading" | "tool";
         };
         /** SearchResponse */
         SearchResponse: {
@@ -6596,7 +6738,7 @@ export interface components {
              * Sort
              * @enum {string}
              */
-            sort: "relevance" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth";
+            sort: "relevance" | "fit" | "stars" | "forks" | "updated" | "created" | "discovered" | "release" | "name" | "trending7" | "trending30" | "growth";
             /** Results */
             results: components["schemas"]["Card"][];
             /** Facets */
@@ -6607,9 +6749,26 @@ export interface components {
             };
             /** Problem */
             problem?: string | null;
+            /**
+             * Tools
+             * @default 0
+             */
+            tools: number;
         };
         /** @enum {string} */
-        Section: "application" | "normalize" | "merge" | "convert" | "pipeline";
+        "Section-Input": "application" | "normalize" | "merge" | "convert" | "pipeline";
+        /** Section */
+        "Section-Output": {
+            /** Name */
+            name: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "core" | "supporting" | "foundation";
+            /** Categories */
+            categories: string[];
+        };
         /** SectionsChange */
         SectionsChange: {
             /** Revision */
@@ -6758,7 +6917,7 @@ export interface components {
             field: string;
             /** Value */
             value: string | null;
-            section: components["schemas"]["Section"];
+            section: components["schemas"]["Section-Input"];
             /** Version */
             version: string;
             /** Additional */
@@ -6806,6 +6965,54 @@ export interface components {
             recordings: components["schemas"]["Recording"][];
             /** Instruments */
             instruments: string[];
+        };
+        /** SpecializationSummary */
+        SpecializationSummary: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Group */
+            group: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Icon
+             * @default compass
+             * @enum {string}
+             */
+            icon: "activity" | "archive" | "banknote" | "bar-chart" | "book-open" | "brain" | "calculator" | "chart-line" | "columns" | "compass" | "cpu" | "database" | "flask" | "gauge" | "git-branch" | "graduation-cap" | "layers" | "library" | "network" | "notebook" | "radar" | "scale" | "search" | "shield" | "sigma" | "sliders" | "table" | "target" | "timer" | "trending-up" | "waves" | "zap";
+            /**
+             * Color
+             * @default slate
+             * @enum {string}
+             */
+            color: "gold" | "emerald" | "cyan" | "violet" | "coral" | "blue" | "orange" | "slate";
+            /** Languages */
+            languages?: string[];
+            /** Related */
+            related?: string[];
+            /** Sections */
+            sections: components["schemas"]["Section-Output"][];
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Following
+             * @default false
+             */
+            following: boolean;
+            /**
+             * Extra Requests
+             * @default 0
+             */
+            extra_requests: number;
+            /** Refreshed At */
+            refreshed_at?: number | null;
         };
         /** @enum {string} */
         Stage: "Raw" | "Normalized" | "Merged" | "Converted";
@@ -7013,6 +7220,11 @@ export interface components {
             retry_at?: number | null;
             /** Last Success */
             last_success?: number | null;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
         };
         /** Template */
         Template: {
@@ -7165,6 +7377,11 @@ export interface components {
             mode: "full" | "stale" | "categories" | "metadata";
             /** Categories */
             categories?: string[];
+            /**
+             * Tools
+             * @default false
+             */
+            tools: boolean;
         };
         /** Confirmation */
         forge__studio__imports__Confirmation: {
@@ -11052,6 +11269,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_api_v1_discover_specializations__identity__following_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Following"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hidden_api_v1_discover_hidden_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hidden"][];
+                };
+            };
+        };
+    };
+    decide_api_v1_discover_repositories__identity__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Judgement"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

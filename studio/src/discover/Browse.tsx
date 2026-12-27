@@ -34,6 +34,113 @@ export type Scope = {
   ids?: number[];
 };
 
+// The query key cancels superseded searches through the abort signal.
+function useSearch(body: Schema["SearchRequest"]) {
+  return useQuery({
+    queryKey: ["discover", "search", body],
+    queryFn: ({ signal }) =>
+      request<Schema["SearchResponse"]>("/discover/search", {
+        method: "POST",
+        signal,
+        headers: {
+          "Content-Type": "application/json",
+          "X-FinThesis": "studio",
+        },
+        body: JSON.stringify(body),
+      }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+function Results({
+  items,
+  table,
+  sort,
+  order,
+}: {
+  items: Schema["Card"][];
+  table: boolean;
+  sort: Sort;
+  order: (sort: Sort) => void;
+}) {
+  if (table && items.length)
+    return <RepositoryTable items={items} sort={sort} order={order} />;
+  return (
+    <div className="dc-grid">
+      {items.map((item) => (
+        <RepositoryCard key={item.id} item={item} sort={sort} />
+      ))}
+    </div>
+  );
+}
+
+function Pages({
+  label,
+  page,
+  data,
+  go,
+}: {
+  label: string;
+  page: number;
+  data: Schema["SearchResponse"] | undefined;
+  go: (page: number) => void;
+}) {
+  const pages = data ? Math.ceil(data.total / data.page_size) : 0;
+  if (pages <= 1) return null;
+  return (
+    <nav className="dc-pages" aria-label={label}>
+      <button type="button" disabled={page <= 1} onClick={() => go(page - 1)}>
+        Previous
+      </button>
+      <span>
+        Page {page} of {pages}
+      </span>
+      <button
+        type="button"
+        disabled={page >= pages}
+        onClick={() => go(page + 1)}
+      >
+        Next
+      </button>
+    </nav>
+  );
+}
+
+/** General technology matching the same search, always below the trading results. */
+function GeneralTools({
+  body,
+  table,
+  order,
+}: {
+  body: Schema["SearchRequest"];
+  table: boolean;
+  order: (sort: Sort) => void;
+}) {
+  const [page, turn] = useState(1);
+  const filters = JSON.stringify(body.filters);
+  useEffect(() => turn(1), [filters]);
+  const search = useSearch({ ...body, page, relevance: "tool" });
+  const data = search.data;
+  return (
+    <section className="dc-tools" aria-label="General tools">
+      <h2>General tools</h2>
+      <p className="muted">
+        {data
+          ? `${data.total.toLocaleString("en")} without trading evidence.`
+          : "Reading the catalogue…"}
+      </p>
+      {search.error && <p role="alert">{describeError(search.error)}</p>}
+      <Results
+        items={data?.results ?? []}
+        table={table}
+        sort={data?.sort ?? "stars"}
+        order={order}
+      />
+      <Pages label="General tool pages" page={page} data={data} go={turn} />
+    </section>
+  );
+}
+
 const FACETS: [Facet, string][] = [
   ["categories", "Category"],
   ["languages", "Language"],
@@ -210,6 +317,7 @@ export function Browse({
   empty,
   placeholder = "Search libraries, repositories, topics and research methods…",
   extra,
+  suggestions = false,
 }: {
   filters: Required<Filters>;
   page: number;
@@ -218,8 +326,11 @@ export function Browse({
   empty: React.ReactNode;
   placeholder?: string;
   extra?: React.ReactNode;
+  /** A view that suggests repositories, so only trading ones by default. */
+  suggestions?: boolean;
 }) {
-  const { environment, categories, overview } = useDiscovery();
+  const { environment, categories, overview, tools, showTools } =
+    useDiscovery();
   const [text, setText] = useState(filters.q);
   const [view, setView] = useState(() =>
     localStorage.getItem("discover:view") === "table" ? "table" : "gallery",
@@ -245,26 +356,14 @@ export function Browse({
     scope: scope.scope,
     reference: scope.reference ?? "",
     ids: scope.ids,
+    relevance: "trading",
   };
   // The query key cancels superseded searches through the abort signal.
-  const search = useQuery({
-    queryKey: ["discover", "search", body],
-    queryFn: ({ signal }) =>
-      request<Schema["SearchResponse"]>("/discover/search", {
-        method: "POST",
-        signal,
-        headers: {
-          "Content-Type": "application/json",
-          "X-FinThesis": "studio",
-        },
-        body: JSON.stringify(body),
-      }),
-    placeholderData: keepPreviousData,
-  });
+  const search = useSearch(body);
   const data = search.data;
+  const matching = data?.tools ?? 0;
   const active = chips(filters, categories);
   const sort: Sort = data?.sort ?? "stars";
-  const pages = data ? Math.ceil(data.total / data.page_size) : 0;
   const reset = () => change({ ...emptyFilters(), sort: filters.sort });
   return (
     <div className={"dc-browse" + (panel ? " dc-panel-open" : "")}>
@@ -314,6 +413,17 @@ export function Browse({
         </span>
         <span className="row dc-view">
           {extra}
+          {suggestions && (
+            <label className="row dc-switch">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={tools}
+                onChange={(e) => showTools(e.target.checked)}
+              />
+              Show general tools
+            </label>
+          )}
           {scope.scope === "all" && active.length > 0 && (
             <SaveSearch filters={filters} />
           )}
@@ -325,7 +435,11 @@ export function Browse({
             }
           >
             {(Object.keys(SORTS) as Sort[])
-              .filter((value) => value !== "relevance" || filters.q)
+              .filter(
+                (value) =>
+                  (value !== "relevance" || filters.q) &&
+                  (value !== "fit" || filters.specializations.length),
+              )
               .map((value) => (
                 <option key={value} value={value}>
                   {SORTS[value]}
@@ -416,58 +530,61 @@ export function Browse({
       <div className="dc-results" aria-busy={search.isFetching}>
         {search.error && <p role="alert">{describeError(search.error)}</p>}
         {data?.problem && <p role="alert">{data.problem}</p>}
+        {suggestions &&
+          !tools &&
+          matching > 0 &&
+          (active.length > 0 || !data?.total) && (
+            <p className="dc-note">
+              {matching.toLocaleString("en")} general{" "}
+              {matching === 1 ? "tool also matches" : "tools also match"}.{" "}
+              <button
+                type="button"
+                className="dc-more"
+                onClick={() => showTools(true)}
+              >
+                Show them
+              </button>
+            </p>
+          )}
         {data && !data.results.length && !data.problem && (
           <div className="dc-empty">
-            {active.length > 0 ? (
+            {active.length > 0 || matching > 0 ? (
               <>
                 <FilterX />
                 <h2>No matching repositories</h2>
                 <p>
-                  Nothing in the local catalogue satisfies every filter. Remove
-                  one, or search GitHub directly.
+                  Nothing about trading in the local catalogue satisfies this.
+                  Remove a filter, or search GitHub directly.
                 </p>
-                <button type="button" onClick={reset}>
-                  Clear all filters
-                </button>
+                {active.length > 0 && (
+                  <button type="button" onClick={reset}>
+                    Clear all filters
+                  </button>
+                )}
               </>
             ) : (
               empty
             )}
           </div>
         )}
-        {view === "table" && !!data?.results.length ? (
-          <RepositoryTable
-            items={data.results}
-            sort={sort}
+        <Results
+          items={data?.results ?? []}
+          table={view === "table"}
+          sort={sort}
+          order={(value) => change({ ...filters, sort: value })}
+        />
+        <Pages
+          label="Result pages"
+          page={page}
+          data={data}
+          go={(next) => change(filters, next)}
+        />
+        {suggestions && tools && (
+          <GeneralTools
+            body={body}
+            table={view === "table"}
             order={(value) => change({ ...filters, sort: value })}
           />
-        ) : (
-          <div className="dc-grid">
-            {data?.results.map((item) => (
-              <RepositoryCard key={item.id} item={item} sort={sort} />
-            ))}
-          </div>
-        )}
-        {pages > 1 && (
-          <nav className="dc-pages" aria-label="Result pages">
-            <button
-              type="button"
-              disabled={page <= 1}
-              onClick={() => change(filters, page - 1)}
-            >
-              Previous
-            </button>
-            <span>
-              Page {page} of {pages}
-            </span>
-            <button
-              type="button"
-              disabled={page >= pages}
-              onClick={() => change(filters, page + 1)}
-            >
-              Next
-            </button>
-          </nav>
         )}
       </div>
     </div>

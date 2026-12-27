@@ -24,9 +24,10 @@ from forge.lab.discovery.definitions import (
 )
 from forge.lab.discovery.github import GitHub, Offline, RateLimited, repository
 from forge.lab.discovery.models import Filters, Repository
+from forge.lab.discovery.relevance import Relevance, Verdict
 from forge.lab.discovery.service import Discovery, SearchRequest
 from forge.lab.discovery.store import today
-from forge.lab.discovery.sync import plan
+from forge.lab.discovery.sync import TradingFirst, plan
 from forge.lab.environments.package_index import PackageCatalog
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -137,9 +138,14 @@ def fake() -> Fake:
 
 @pytest.fixture
 def discovery(tmp_path: Path, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> Discovery:
-    """Two small categories only, so every query is predictable."""
+    """Two small categories only, so every query is predictable.
+
+    The trading filter and its searches are covered in test_trading_views.py.
+    """
     rules, _ = parse(RULES)
     monkeypatch.setattr("forge.lab.discovery.definitions.builtin", lambda: tuple(rules))
+    monkeypatch.setattr(Discovery, "_trading", lambda _: TradingFirst())
+    monkeypatch.setattr(Relevance, "judge", lambda *_, **__: Verdict(label="trading"))
     return Discovery(
         ProjectPaths(ROOT, tmp_path / "data"),
         data=tmp_path / "library",
@@ -172,7 +178,7 @@ def age(discovery: Discovery) -> None:
 
 def test_builtin_definitions_are_valid_and_grouped() -> None:
     categories = builtin()
-    assert len({c.id for c in categories}) == len(categories) == 40
+    assert len({c.id for c in categories}) == len(categories) == 112
     assert all(c.description and c.group != "Custom" for c in categories)
     assert parse(serialize(categories))[0] == list(categories)
 
@@ -268,7 +274,7 @@ def test_unreadable_user_rules_are_reported_and_never_rewritten(tmp_path: Path) 
     definitions = Definitions(tmp_path)
     definitions.path.write_text("not = [toml")
     views, problem = definitions.load()
-    assert problem and len(views) == 40
+    assert problem and len(views) == 112
     with pytest.raises(FinThesisError):
         definitions.set_enabled("statistics", False)
     assert definitions.path.read_text() == "not = [toml"
