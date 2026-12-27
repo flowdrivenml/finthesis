@@ -91,3 +91,16 @@ phrases = [
   "expense tracker", "accounting", "bookkeeping", "trading card", "trading cards",
   "card game", "video game", "video games", "board game", "games", "game engine",
 ]
+
+# How a refresh looks for trading projects first.
+[search]
+trading_topics = [
+  "algorithmic-trading", "quantitative-finance", "trading", "trading-bot", "backtesting",
+  "high-frequency-trading", "market-making", "options-trading", "portfolio-optimization",
+  "technical-analysis",
+]
+pages = 3
+# A general category searches its main topic together with each of these.
+pair_with = ["trading", "quantitative-finance"]
+# Star floor for those searches, and for trading projects in general categories.
+min_stars = 10

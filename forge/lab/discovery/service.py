@@ -30,7 +30,7 @@ from .models import Decision, Filters, PackageState, Reason, Repository, Sort
 from .relevance import Label
 from .specializations import Fit, Specialization
 from .store import Store
-from .sync import Mode, Synchronizer, SyncStatus, plan
+from .sync import Mode, Synchronizer, SyncStatus, TradingFirst, plan
 
 PAGE_SIZE = 24
 STAR_PAGES = 10
@@ -307,6 +307,7 @@ class Discovery:
             classify=self.classify,
             categories=lambda: self.definitions.load()[0],
             active=self._active,
+            trading=self._trading,
         )
         self._lock = threading.RLock()
         self._loaded: tuple[tuple[str, str, str], dict[int, query.Entry]] | None = None
@@ -321,6 +322,17 @@ class Discovery:
         if not self._rules_read or self._rules_read[0] != key:
             self._rules_read = (key, *relevance.load(self.store.data))
         return self._rules_read
+
+    def _trading(self) -> TradingFirst:
+        rules = self.relevance()[1]
+        search = rules.search
+        return TradingFirst(
+            rules.general,
+            tuple(search.trading_topics),
+            search.pages,
+            tuple(search.pair_with),
+            search.min_stars,
+        )
 
     # Specializations
 
@@ -347,7 +359,8 @@ class Discovery:
         known: dict[str, CategorySummary] = {c.id: c for c in categories}
         base = [c for c in categories if not c.on_demand or c.id in followed]
         present = {c.id for c in base}
-        before = sum(q.pages for q in plan(base))
+        trading = self._trading()
+        before = sum(q.pages for q in plan(base, trading, discover=True))
         result: list[SpecializationSummary] = []
         for item in items:
             wanted = set(item.categories())
@@ -359,7 +372,10 @@ class Discovery:
                     **item.model_dump(),
                     count=sum(1 for e in entries.values() if wanted & e.categories.keys()),
                     following=item.id in following,
-                    extra_requests=sum(q.pages for q in plan([*base, *extra])) - before
+                    extra_requests=sum(
+                        q.pages for q in plan([*base, *extra], trading, discover=True)
+                    )
+                    - before
                     if extra
                     else 0,
                     # Until every category was searched once, results are incomplete.
@@ -383,15 +399,26 @@ class Discovery:
 
     def classify(self, repositories: Sequence[Repository]) -> None:
         rules = self._rules()
+        judge = self.relevance()[1]
+        known = {item.id for item in builtin()}
+        floor = judge.search.min_stars
+        # A star floor keeps general noise out; trading projects need only a small one.
+        lowered = [
+            Rule(rule.category.model_copy(update={"min_stars": floor}))
+            if rule.category.id in judge.general and rule.category.min_stars > floor
+            else rule
+            for rule in rules
+        ]
         with self.store.cache() as db:
             for item in repositories:
                 subject = Subject(item)
+                trading = judge.judge(subject, (), builtin=known).label == "trading"
                 db.execute("DELETE FROM category_match WHERE repository_id=?", (item.id,))
                 db.executemany(
                     "INSERT INTO category_match VALUES (?, ?, ?)",
                     [
                         (rule.category.id, item.id, json.dumps(reasons))
-                        for rule in rules
+                        for rule in (lowered if trading else rules)
                         if (reasons := rule.evaluate(subject)) is not None
                     ],
                 )
@@ -735,9 +762,10 @@ class Discovery:
                 for row in db.execute("SELECT query, fetched_at, total, returned FROM query_state")
             }
         categories: list[CategorySummary] = []
+        trading = self._trading()
         for view in views:
             enabled = view.model_copy(update={"enabled": True})
-            wanted = plan([enabled])
+            wanted = plan([enabled], trading, everything=True)
             # A query shared with another category may run with a lower star floor.
             done = [
                 state
@@ -750,7 +778,7 @@ class Discovery:
                 CategorySummary(
                     **view.model_dump(),
                     count=counts[view.id],
-                    queries=len(wanted),
+                    queries=len(plan([enabled], trading)),
                     limited=sum(1 for _, total, returned in done if total > returned),
                     refreshed_at=max((at for at, _, _ in done), default=None),
                 )
@@ -948,10 +976,12 @@ class Discovery:
 
     # Explicit remote actions
 
-    def refresh(self, mode: Mode, categories: Sequence[str] = ()) -> SyncStatus:
+    def refresh(
+        self, mode: Mode, categories: Sequence[str] = (), *, tools: bool = False
+    ) -> SyncStatus:
         if mode == "categories" and not categories:
             raise FinThesisError("Select at least one category to refresh.")
-        return self.synchronizer.start(mode, categories)
+        return self.synchronizer.start(mode, categories, tools=tools)
 
     def search_github(self, text: str, *, language: str, min_stars: int) -> GitHubResults:
         """One explicit page of GitHub search, added to the local catalogue."""

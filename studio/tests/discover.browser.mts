@@ -164,7 +164,7 @@ test("Discover works end to end against a fake GitHub", async () => {
     await page.getByLabel("Topics · any of").fill("backtesting");
     await button("Preview matches").click();
     await page
-      .getByText("2 of 4 stored repositories", { exact: false })
+      .getByText("2 of 3 stored repositories", { exact: false })
       .waitFor();
     await button("Save category").click();
     await page.getByRole("button", { name: /^Replay tools/ }).waitFor();

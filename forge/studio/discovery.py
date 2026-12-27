@@ -21,6 +21,8 @@ class RequestData(BaseModel):
 class Refresh(RequestData):
     mode: Mode = "full"
     categories: list[CategoryId] = Field(default_factory=list[str], max_length=64)
+    # The reader shows general tools, so their unpaired searches are wanted too.
+    tools: bool = False
 
 
 class GitHubSearch(RequestData):
@@ -138,7 +140,7 @@ def router(discovery: service.Discovery) -> APIRouter:
 
     @api.post("/sync")
     def refresh(body: Refresh) -> SyncStatus:
-        return discovery.refresh(body.mode, body.categories)
+        return discovery.refresh(body.mode, body.categories, tools=body.tools)
 
     @api.post("/sync/cancel")
     def cancel() -> SyncStatus:

@@ -43,6 +43,17 @@ class Blocking(BaseModel):
     phrases: list[str] = Field(default_factory=list[str], max_length=200)
 
 
+class Search(BaseModel):
+    """Which searches look for trading projects first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    trading_topics: list[Topic] = Field(max_length=20)
+    pages: int = Field(ge=1, le=5)
+    pair_with: list[Topic] = Field(max_length=4)
+    min_stars: int = Field(ge=0, le=10_000)
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -52,6 +63,7 @@ class Settings(BaseModel):
     strong_phrases: list[str] = Field(max_length=400)
     weak: dict[str, Concept]
     blocking: Blocking
+    search: Search
 
 
 class Verdict(BaseModel):
@@ -76,6 +88,7 @@ class Relevance:
 
     def __init__(self, settings: Settings) -> None:
         self.general = frozenset(settings.general_categories)
+        self.search = settings.search
         self.strong_topics = frozenset(settings.strong_topics)
         self.strong_phrases = _phrases(settings.strong_phrases)
         self.weak = [

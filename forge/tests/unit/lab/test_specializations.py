@@ -215,13 +215,14 @@ def test_refreshing_one_category_does_not_postpone_the_others(
 ) -> None:
     sync = discovery.synchronizer
     sync.start("full", wait=True)
-    total = len(remote.take())
+    first = set(remote.take())
     remote.now += DAY * 0.9
     sync.start("categories", ["low-latency"], wait=True)
-    recent = len(remote.take())
+    recent = set(remote.take())
+    assert first & recent
     remote.now += DAY * 0.2
     sync.start("stale", wait=True)
-    assert len(remote.take()) == total - recent
+    assert set(remote.take()) == first - recent
 
 
 def test_a_request_during_a_refresh_is_queued(discovery: Discovery, remote: Remote) -> None:

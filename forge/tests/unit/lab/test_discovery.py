@@ -27,7 +27,7 @@ from forge.lab.discovery.models import Filters, Repository
 from forge.lab.discovery.relevance import Relevance, Verdict
 from forge.lab.discovery.service import Discovery, SearchRequest
 from forge.lab.discovery.store import today
-from forge.lab.discovery.sync import plan
+from forge.lab.discovery.sync import TradingFirst, plan
 from forge.lab.environments.package_index import PackageCatalog
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -140,10 +140,11 @@ def fake() -> Fake:
 def discovery(tmp_path: Path, fake: Fake, monkeypatch: pytest.MonkeyPatch) -> Discovery:
     """Two small categories only, so every query is predictable.
 
-    The trading filter is covered in test_trading_views.py.
+    The trading filter and its searches are covered in test_trading_views.py.
     """
     rules, _ = parse(RULES)
     monkeypatch.setattr("forge.lab.discovery.definitions.builtin", lambda: tuple(rules))
+    monkeypatch.setattr(Discovery, "_trading", lambda _: TradingFirst())
     monkeypatch.setattr(Relevance, "judge", lambda *_, **__: Verdict(label="trading"))
     return Discovery(
         ProjectPaths(ROOT, tmp_path / "data"),

@@ -180,8 +180,9 @@ export default function Discover(workspace: Workspace) {
   }, [progress, sync.data, client]);
 
   const refresh = useMutation({
+    // Tool readers also want the general searches a refresh otherwise skips.
     mutationFn: (body: { mode: string; categories?: string[] }) =>
-      post<Schema["SyncStatus"]>("/discover/sync", body),
+      post<Schema["SyncStatus"]>("/discover/sync", { ...body, tools }),
     onSuccess: (status) => client.setQueryData(["discover", "sync"], status),
   });
   const cancel = useMutation({

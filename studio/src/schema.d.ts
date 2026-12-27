@@ -7377,6 +7377,11 @@ export interface components {
             mode: "full" | "stale" | "categories" | "metadata";
             /** Categories */
             categories?: string[];
+            /**
+             * Tools
+             * @default false
+             */
+            tools: boolean;
         };
         /** Confirmation */
         forge__studio__imports__Confirmation: {

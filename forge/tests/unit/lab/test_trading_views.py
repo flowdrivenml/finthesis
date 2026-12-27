@@ -7,10 +7,11 @@ from typing import Any
 
 import pytest
 
-from forge.lab.discovery.definitions import builtin
+from forge.lab.discovery.definitions import builtin, parse
 from forge.lab.discovery.github import GitHub
 from forge.lab.discovery.models import Filters
 from forge.lab.discovery.service import Discovery, SearchRequest
+from forge.lab.discovery.sync import plan
 from forge.lab.environments.package_index import PackageCatalog
 from forge.shared.paths import ProjectPaths
 
@@ -37,7 +38,7 @@ TRADING, TOOL, UNRELATED = 1, 2, 3
 @pytest.fixture
 def stored(discovery: Discovery, fake: Fake) -> Discovery:
     fake.stars = [
-        item(TRADING, "maker", topics=["market-making", "machine-learning"], stars=1900),
+        item(TRADING, "maker", topics=["market-making", "machine-learning"], stars=900),
         item(TOOL, "learner", topics=["machine-learning"], stars=50_000),
         item(UNRELATED, "auditor", topics=["risk-management"], stars=70_000),
     ]
@@ -114,8 +115,54 @@ def test_changed_rules_apply_without_contacting_github(stored: Discovery, fake: 
     assert not fake.pages
 
 
+def test_star_floors_bend_only_for_trading_projects(discovery: Discovery, fake: Fake) -> None:
+    fake.stars = [
+        item(1, "small-trader", topics=["trading", "machine-learning"], stars=40),
+        item(2, "small-learner", topics=["machine-learning"], stars=40),
+    ]
+    discovery.import_stars("reader")
+    entries = discovery.entries()
+    assert "machine-learning" in entries[1].categories
+    assert "machine-learning" not in entries[2].categories
+
+
 def test_rule_previews_leave_general_tools_out(stored: Discovery) -> None:
     rule = next(c for c in builtin() if c.id == "machine-learning")
     preview = stored.preview(rule.model_copy(update={"min_stars": 0}))
     assert [match.full_name for match in preview.sample] == ["acme/maker"]
     assert any("1 general tools" in warning for warning in preview.warnings)
+
+
+def requests(
+    discovery: Discovery, mode: str, selected: list[str], *, tools: bool = False
+) -> set[str]:
+    wanted = discovery.synchronizer._wanted(mode, set(selected), tools)  # pyright: ignore
+    return {query.text for query in wanted}
+
+
+def test_a_refresh_searches_trading_first_within_budget(discovery: Discovery) -> None:
+    ordinary = [c for c in builtin() if not c.on_demand]
+    wanted = plan(
+        ordinary,
+        discovery._trading(),  # pyright: ignore[reportPrivateUsage]
+        discover=True,
+    )
+    assert sum(q.pages for q in wanted) <= 180
+    assert next(q.pages for q in wanted if q.text.startswith("topic:algorithmic-trading ")) == 3
+
+    normal = requests(discovery, "full", [])
+    assert "topic:machine-learning topic:trading stars:>=10" in normal
+    assert "topic:machine-learning topic:quantitative-finance stars:>=10" in normal
+    assert "topic:machine-learning stars:>=1000" not in normal
+    old = "topic:machine-learning stars:>=1000"
+    assert old in requests(discovery, "full", [], tools=True)
+    assert old in requests(discovery, "categories", ["machine-learning"])
+    assert old not in requests(discovery, "stale", ["machine-learning"])
+
+
+def test_user_categories_search_as_before(discovery: Discovery) -> None:
+    rules, _ = parse(
+        'schema_version = 1\n[[categories]]\nid="mine"\nname="Mine"\ntopics_any=["kalman"]\n'
+    )
+    wanted = plan(rules, discovery._trading())  # pyright: ignore[reportPrivateUsage]
+    assert [q.text for q in wanted] == ["topic:kalman"]
