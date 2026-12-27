@@ -6,7 +6,7 @@ from forge.shared.documentation import NORMALIZATION_RUNTIME
 GROUPS = (
     ("GETTING STARTED", ("studio", "init", "doctor")),
     ("DATA ENGINEERING", ("acquisition", "normalize", "merge", "convert", "pipeline")),
-    ("DATA & MARKETS", ("data", "datasets", "storage", "markets", "catalog")),
+    ("DATA & MARKETS", ("data", "datasets", "storage", "instruments", "markets", "catalog")),
     ("RESEARCH", ("research", "template", "env")),
     ("OPERATIONS & SYSTEM", ("runs", "engine", "database", "config")),
 )
@@ -46,6 +46,7 @@ SUMMARIES = {
     "data": "Add, list and check datasets in the new registry.",
     "datasets": "Discover and inspect registered historical datasets.",
     "storage": "Inspect managed raw archives, coverage and storage state.",
+    "instruments": "One list of everything that can be traded, with its details.",
     "markets": "Explore exchange instruments, observations and rankings.",
     "catalog": "Manage canonical exchanges, instruments and specifications.",
     "runs": "Inspect retained executions, reports and logs.",
@@ -271,6 +272,7 @@ EXAMPLES = {
         "ft datasets list --testing --view files",
     ),
     "storage": ("ft storage coverage --testing", "ft storage list --testing --limit 10"),
+    "instruments": ("ft instruments refresh bybit", "ft instruments list --search BTC"),
     "markets": ("ft markets list --testing", "ft markets rank list --testing"),
     "markets rank": ("ft markets rank validate turnover", "ft markets rank list --testing"),
     "catalog": (
@@ -331,6 +333,7 @@ RELATED = {
     "data": ("add", "list", "check"),
     "datasets": ("list", "timeline", "show"),
     "storage": ("coverage", "delete"),
+    "instruments": ("list", "show"),
     "markets": ("list", "rank"),
     "markets rank": ("validate", "show"),
     "catalog": ("instrument", "specs"),

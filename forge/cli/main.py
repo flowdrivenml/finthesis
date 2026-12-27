@@ -30,6 +30,7 @@ from forge.cli.commands.engine import configure as configure_engine
 from forge.cli.commands.environments import configure as configure_environments
 from forge.cli.commands.imports import configure as configure_imports
 from forge.cli.commands.initialization import configure as configure_initialization
+from forge.cli.commands.instruments import configure as configure_instruments
 from forge.cli.commands.maintenance import (
     configure_backup,
     configure_doctor,
@@ -130,6 +131,9 @@ def build_parser() -> HelpParser:
     configure_research(commands.add_parser("research", help="Manage local research projects."))
     configure_template(commands.add_parser("template", help="Manage local notebook templates."))
     configure_environments(commands.add_parser("env", help="Manage isolated Python environments."))
+    configure_instruments(
+        commands.add_parser("instruments", help="The list of everything that can be traded.")
+    )
 
     configure_initialization(
         commands.add_parser("init", help="Initialize storage, catalogue and standard rankings.")

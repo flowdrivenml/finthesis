@@ -204,3 +204,7 @@ handoff.md
 # Invented and licensed sample files for the Add data tests.
 !forge/tests/fixtures/added/
 !forge/tests/fixtures/added/**
+
+# Small real answers from exchanges, for the instrument list tests.
+!forge/tests/fixtures/instruments/
+!forge/tests/fixtures/instruments/*.json
