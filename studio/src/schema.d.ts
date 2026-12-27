@@ -1324,6 +1324,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instruments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listing_api_v1_instruments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/coins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Coins */
+        get: operations["coins_api_v1_instruments_coins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fields */
+        get: operations["fields_api_v1_instruments_fields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options */
+        get: operations["options_api_v1_instruments_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Details */
+        get: operations["details_api_v1_instruments_details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Progress */
+        get: operations["progress_api_v1_instruments_refresh_get"];
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_instruments_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/refresh/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_instruments_refresh_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my-data": {
         parameters: {
             query?: never;
@@ -7140,6 +7260,176 @@ export interface components {
             message: string;
             /** Log */
             log: string[];
+        };
+        /** InstrumentChange */
+        InstrumentChange: {
+            /** Until */
+            until: string;
+            /** Label */
+            label: string;
+            /** Before */
+            before: string;
+            /** After */
+            after: string;
+        };
+        /** InstrumentDetail */
+        InstrumentDetail: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
+        /** InstrumentDetails */
+        InstrumentDetails: {
+            /** Exchange */
+            exchange: string;
+            /** Section */
+            section: string;
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Main */
+            main: components["schemas"]["InstrumentDetail"][];
+            /** Everything */
+            everything: components["schemas"]["InstrumentDetail"][];
+            /** Changes */
+            changes: components["schemas"]["InstrumentChange"][];
+            /** Also */
+            also: components["schemas"]["InstrumentRef"][];
+        };
+        /** InstrumentExchange */
+        InstrumentExchange: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Available */
+            available: boolean;
+            /** Count */
+            count: number;
+            /** Updated */
+            updated?: string | null;
+            /** Failed */
+            failed?: string[];
+        };
+        /** InstrumentExpiry */
+        InstrumentExpiry: {
+            /** Expires */
+            expires: string | null;
+            /** Strikes */
+            strikes: components["schemas"]["InstrumentStrike"][];
+        };
+        /** InstrumentField */
+        InstrumentField: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Exchange */
+            exchange: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "number" | "date" | "text";
+        };
+        /** InstrumentJob */
+        InstrumentJob: {
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
+            /** Exchanges */
+            exchanges?: components["schemas"]["InstrumentProgress"][];
+        };
+        /** InstrumentList */
+        InstrumentList: {
+            /** Rows */
+            rows: components["schemas"]["InstrumentRow"][];
+            /** Total */
+            total: number;
+            /** Left Out */
+            left_out: number;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Exchanges */
+            exchanges: components["schemas"]["InstrumentExchange"][];
+            /** Quotes */
+            quotes: string[];
+            /** Settles */
+            settles: string[];
+        };
+        /** InstrumentProgress */
+        InstrumentProgress: {
+            /** Exchange */
+            exchange: string;
+            /** Label */
+            label: string;
+            /**
+             * State
+             * @default working
+             * @enum {string}
+             */
+            state: "working" | "done" | "failed" | "stopped";
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** InstrumentRef */
+        InstrumentRef: {
+            /** Exchange */
+            exchange: string;
+            /** Section */
+            section: string;
+            /** Symbol */
+            symbol: string;
+            /** Label */
+            label: string;
+            /** Status */
+            status?: string | null;
+        };
+        /** InstrumentRefresh */
+        InstrumentRefresh: {
+            /** Exchanges */
+            exchanges?: string[];
+        };
+        /** InstrumentRow */
+        InstrumentRow: {
+            /** Exchange */
+            exchange: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Coin */
+            coin: string | null;
+            /** Section */
+            section?: string | null;
+            /** Symbol */
+            symbol?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Values */
+            values?: {
+                [key: string]: string | null;
+            };
+            /** Options */
+            options?: number | null;
+        };
+        /** InstrumentStrike */
+        InstrumentStrike: {
+            /** Strike */
+            strike: string | null;
+            call?: components["schemas"]["InstrumentRef"] | null;
+            put?: components["schemas"]["InstrumentRef"] | null;
         };
         /** InstrumentSummary */
         InstrumentSummary: {
@@ -12978,6 +13268,242 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_api_v1_instruments_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                exchange?: string;
+                type?: string;
+                coin?: string;
+                quote?: string;
+                settle?: string;
+                status?: string;
+                f?: string[] | null;
+                column?: string[] | null;
+                sort?: string;
+                descending?: boolean;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    coins_api_v1_instruments_coins_get: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fields_api_v1_instruments_fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentField"][];
+                };
+            };
+        };
+    };
+    options_api_v1_instruments_options_get: {
+        parameters: {
+            query: {
+                exchange: string;
+                coin: string;
+                search?: string;
+                quote?: string;
+                settle?: string;
+                status?: string;
+                f?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentExpiry"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    details_api_v1_instruments_details_get: {
+        parameters: {
+            query: {
+                exchange: string;
+                section: string;
+                symbol: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    progress_api_v1_instruments_refresh_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentJob"];
+                };
+            };
+        };
+    };
+    start_api_v1_instruments_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstrumentRefresh"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_instruments_refresh_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentJob"];
                 };
             };
         };

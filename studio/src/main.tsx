@@ -32,7 +32,7 @@ import { HelpMenu } from "./HelpMenu";
 import { Report } from "./Report";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources}.tsx",
+  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,Instruments}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),

@@ -1,6 +1,7 @@
 /** Every Studio tool, once. The sidebar, the command palette and later views
  * all read this list, so a new page is registered here and nowhere else. */
 import {
+  ListTree,
   AppWindow,
   BookOpen,
   Bot,
@@ -195,6 +196,17 @@ export const tools: Tool[] = [
     kind: "page",
     path: "/data-sources",
     view: "DataSources",
+    defaultPinned: true,
+  },
+  {
+    id: "instruments",
+    name: "Instruments",
+    description: "Everything that can be traded, and its details",
+    icon: ListTree,
+    group: "data",
+    kind: "page",
+    path: "/instruments",
+    view: "Instruments",
     defaultPinned: true,
   },
   {

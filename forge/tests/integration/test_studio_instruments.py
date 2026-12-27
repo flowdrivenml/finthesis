@@ -1,0 +1,154 @@
+"""The Instruments page's requests: filtering, paging, details and refreshing."""
+
+import asyncio
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from forge.startup.context import ApplicationContext, build_context
+from forge.studio import instruments as page
+from forge.tests.unit.instruments.exchange_answers import NOW, edited, run, sample
+
+DAY = 86_400 * 10**9
+
+
+@pytest.fixture
+def context(tmp_path: Path) -> ApplicationContext:
+    (tmp_path / "forge").mkdir()
+    (tmp_path / "forge/pyproject.toml").touch()
+    (tmp_path / "engine").mkdir()
+    return build_context(project_root=tmp_path, testing=True)
+
+
+def client(context: ApplicationContext, refreshes: page.Refreshes) -> httpx.AsyncClient:
+    app = FastAPI()
+    app.include_router(page.router(context, refreshes))
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+
+def unreachable(request: httpx.Request) -> httpx.Response:
+    raise AssertionError(f"Looking must not contact an exchange: {request.url}")
+
+
+@pytest.mark.anyio
+async def test_filters_columns_options_and_details(context: ApplicationContext) -> None:
+    root = context.paths.data_root
+    refreshes = page.Refreshes(context, httpx.MockTransport(unreachable))
+    async with client(context, refreshes) as api:
+        empty = (await api.get("/instruments")).json()
+        assert empty["rows"] == [] and all(e["count"] == 0 for e in empty["exchanges"])
+
+        await run(root, "binance", "bybit", "okx", now=NOW - 2 * DAY)
+        changed = edited(
+            "bybit_linear",
+            lambda v: v["result"]["list"][0]["leverageFilter"].update(maxLeverage="77.00"),  # type: ignore[index, union-attr]
+        )
+        await run(
+            root,
+            "bybit",
+            now=NOW - DAY,
+            change=lambda name: changed if name == "bybit_linear" else None,
+        )
+
+        # A common detail; instruments without it are counted, not silently dropped.
+        query = {"type": "perpetual", "coin": "BTC", "f": "max_leverage~ge~50"}
+        found = (await api.get("/instruments", params=query | {"column": "max_leverage"})).json()
+        assert {r["exchange"] for r in found["rows"]} == {"bybit", "okx"}
+        assert all(float(r["values"]["max_leverage"]) >= 50 for r in found["rows"])
+        assert found["left_out"] >= 1
+
+        # An exchange's own nested field, and sorting numbers as numbers.
+        own = "bybit:leverageFilter.maxLeverage"
+        listed = (await api.get("/instruments/fields")).json()
+        assert {
+            "key": own,
+            "label": "leverageFilter.maxLeverage",
+            "exchange": "bybit",
+            "kind": "number",
+        } in listed
+        found = (
+            await api.get(
+                "/instruments",
+                params={"f": f"{own}~ge~9", "column": own, "sort": own, "descending": "true"},
+            )
+        ).json()
+        values = [float(r["values"][own]) for r in found["rows"]]
+        assert values == sorted(values, reverse=True) and found["left_out"] > 0
+        # Empty values go last, whichever way.
+        for descending in ("true", "false"):
+            rows = (
+                await api.get(
+                    "/instruments",
+                    params={
+                        "sort": "max_leverage",
+                        "column": "max_leverage",
+                        "descending": descending,
+                    },
+                )
+            ).json()["rows"]
+            empties = [r["values"].get("max_leverage") is None for r in rows]
+            assert empties == sorted(empties)
+
+        # Options are one row for each exchange and coin, then expiries and strikes.
+        groups = (await api.get("/instruments", params={"type": "option"})).json()["rows"]
+        assert all(r["options"] and r["symbol"] is None for r in groups)
+        expiries = (
+            await api.get("/instruments/options", params={"exchange": "bybit", "coin": "BTC"})
+        ).json()
+        assert expiries[0]["strikes"][0]["call"]["symbol"].startswith("BTC-")
+
+        details = (
+            await api.get(
+                "/instruments/details",
+                params={"exchange": "bybit", "section": "linear", "symbol": "BTCUSDT"},
+            )
+        ).json()
+        assert {"name": "priceFilter.tickSize", "value": "0.10"} in details["everything"]
+        # One change is told once, though the column and the field both moved.
+        assert [c["label"] for c in details["changes"]] == ["Maximum leverage"]
+        assert {a["exchange"] for a in details["also"]} == {"binance", "okx"}
+        assert (await api.get("/instruments", params={"f": "max_leverage~ge~x"})).status_code == 422
+
+
+@pytest.mark.anyio
+async def test_refresh_reports_each_exchange_and_can_be_stopped(
+    context: ApplicationContext,
+) -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.bitget.com":
+            return httpx.Response(
+                200,
+                content=sample(
+                    "bitget_" + request.url.params["category"].lower().replace("-", "_")
+                ),
+            )
+        return httpx.Response(403)
+
+    refreshes = page.Refreshes(context, httpx.MockTransport(answer))
+    async with client(context, refreshes) as api:
+        started = await api.post("/instruments/refresh", json={"exchanges": ["bitget", "okx"]})
+        assert started.status_code == 200
+        assert refreshes.thread
+        refreshes.thread.join(timeout=60)
+        job = (await api.get("/instruments/refresh")).json()
+        states = {e["exchange"]: e for e in job["exchanges"]}
+        assert not job["running"] and states["bitget"]["state"] == "done"
+        assert states["okx"]["state"] == "failed"
+        assert states["okx"]["message"].count("refused this computer") == 1
+        assert (
+            await api.post("/instruments/refresh", json={"exchanges": ["no"]})
+        ).status_code == 409
+
+    async def never(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(60)
+        return httpx.Response(200)
+
+    refreshes = page.Refreshes(context, httpx.MockTransport(never))
+    async with client(context, refreshes) as api:
+        await api.post("/instruments/refresh", json={"exchanges": ["bitget"]})
+        again = await api.post("/instruments/refresh", json={"exchanges": ["bitget"]})
+        assert again.status_code == 409
+        stopped = (await api.post("/instruments/refresh/stop")).json()
+        assert not stopped["running"] and stopped["exchanges"][0]["state"] == "stopped"

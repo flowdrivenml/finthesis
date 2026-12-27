@@ -23,7 +23,7 @@ _FILE = "layout.json"
 # Apart from the sidebar, so an older Studio still reads the sidebar itself.
 _OFFERED = "layout-offered.json"
 # Default tools that a sidebar saved before they existed is given once.
-_NEW = ("data-sources",)
+_NEW = ("data-sources", "instruments")
 _LIMIT = 256 * 1024
 _PINS = 100
 _writing = threading.Lock()
@@ -110,7 +110,7 @@ def _remember(context: ApplicationContext) -> None:
 
 
 def offer(value: Layout, seen: set[str]) -> Layout:
-    """A copy of a saved sidebar with new tools first in Data. The file is not touched."""
+    """A copy of a saved sidebar with new tools in Data. The file is not touched."""
     if value.sections is None:
         return value
     pinned = {tool for section in value.sections for tool in section.tools}
@@ -119,9 +119,14 @@ def offer(value: Layout, seen: set[str]) -> Layout:
         return value
     sections = [section.model_copy(deep=True) for section in value.sections]
     data = next((section for section in sections if section.id == "data"), None)
+    # Instruments belongs right after Data sources, wherever the user keeps that.
+    beside = next((section for section in sections if "data-sources" in section.tools), None)
+    if "instruments" in missing and beside:
+        missing.remove("instruments")
+        beside.tools.insert(beside.tools.index("data-sources") + 1, "instruments")
     if data:
         data.tools[:0] = missing
-    elif len(sections) < 12:
+    elif missing and len(sections) < 12:
         sections.append(SidebarSection(id="data", name="Data", tools=missing))
     return value.model_copy(update={"sections": sections})
 

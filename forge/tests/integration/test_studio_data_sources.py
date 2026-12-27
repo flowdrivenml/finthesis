@@ -103,7 +103,9 @@ async def test_a_saved_sidebar_gains_data_sources_once(context: ApplicationConte
     ) as client:
         shown = (await client.get("/layout")).json()
         assert [s["name"] for s in shown["sections"]] == ["My data", "Mine"]
-        assert shown["sections"][0]["tools"] == ["data-sources", "markets", "datasets", "gone"]
+        # Instruments, added later, comes right after it.
+        offered = ["data-sources", "instruments", "markets", "datasets", "gone"]
+        assert shown["sections"][0]["tools"] == offered
         # Reading changes nothing on disk.
         assert saved(context).read_text() == before
         # Pinning keeps the saved sidebar as it was.
@@ -120,6 +122,23 @@ async def test_a_saved_sidebar_gains_data_sources_once(context: ApplicationConte
         assert "data-sources" not in (await client.get("/layout")).text
     # An older Studio reads the file too: it holds no new fields.
     layout.Layout.model_validate_json(saved(context).read_bytes())
+
+
+def test_instruments_follows_data_sources_wherever_it_was_put() -> None:
+    saved = layout.Layout(
+        sections=[
+            layout.SidebarSection(id="data", name="Data", tools=["datasets"]),
+            layout.SidebarSection(id="mine", name="Mine", tools=["home", "data-sources", "news"]),
+        ]
+    )
+    shown = layout.offer(saved, {"data-sources"}).sections
+    assert shown is not None
+    assert [s.tools for s in shown] == [
+        ["datasets"],
+        ["home", "data-sources", "instruments", "news"],
+    ]
+    # Offered once: afterwards the saved sidebar is left as the user made it.
+    assert layout.offer(saved, {"data-sources", "instruments"}) == saved
 
 
 def test_openbb_notebook_uses_the_chosen_environment(
