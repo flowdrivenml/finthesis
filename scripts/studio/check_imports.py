@@ -72,7 +72,15 @@ def check(item: tuple[str, str]) -> str:
         # A package may only pull in the one that holds the code.
         if not provides(module, names):
             return f"{module} = {package}: the package has no module {module}"
-    except Exception as exc:
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        IndexError,
+        struct.error,
+        zipfile.BadZipFile,
+        tarfile.TarError,
+    ) as exc:
         return f"{module} = {package}: {type(exc).__name__} {exc}"
     return ""
 
