@@ -1,11 +1,12 @@
 {
-  "Start here": [
+  "Start": [
     "introduction",
     "getting-started",
     "getting-started/installation",
+    "start/first-project",
+    "start/find-your-way",
     "getting-started/quickstart",
-    "workflows/studio",
-    "releases"
+    "workflows/studio"
   ],
   "Guides": [
     "workflows",
@@ -27,18 +28,23 @@
         "workflows/markets/instrument-discovery",
         "workflows/markets/market-statistics",
         "workflows/markets/rankings"
-      ],
+      ]
+    },
+    {
       "Prepare data": [
         "workflows/normalization",
         "workflows/normalization/author-profile",
-        "workflows/normalization/profile-troubleshooting",
         "workflows/merge",
         "workflows/conversion"
-      ],
+      ]
+    },
+    {
       "Inspect data": [
         "workflows/inspection/runs",
         "workflows/inspection/datasets"
-      ],
+      ]
+    },
+    {
       "Research": [
         "research",
         "research/getting-started",
@@ -58,7 +64,9 @@
         "research/arrow-polars",
         "research/python-api",
         "research/replay"
-      ],
+      ]
+    },
+    {
       "Python workflows": [
         "python",
         "python/sources",
@@ -66,7 +74,9 @@
         "python/execution",
         "python/notebooks",
         "python/api"
-      ],
+      ]
+    },
+    {
       "Examples": [
         "examples",
         "examples/bybit/manual-normalization",
@@ -74,17 +84,15 @@
         "examples/catalogue/merge",
         "examples/bring-your-own-data",
         "examples/bring-your-own-data/databento"
-      ],
-      "Troubleshooting": [
-        "maintenance",
-        "maintenance/database",
-        "maintenance/publications",
-        "maintenance/conversion"
       ]
     }
   ],
   "Concepts": [
     "concepts",
+    "concepts/how-it-fits",
+    "concepts/projects",
+    "concepts/datasets",
+    "concepts/imbalance",
     "concepts/data-model",
     "concepts/identity",
     "concepts/configuration",
@@ -100,6 +108,7 @@
   ],
   "Reference": [
     "reference",
+    "reference/shortcuts",
     "reference/acquisition-sources",
     "reference/registration",
     {
@@ -150,28 +159,42 @@
         "reference/data-formats/prepared-conversion",
         "reference/data-formats/prepared-forge"
       ]
-    }
+    },
+    {
+      "Contributing": [
+        "development",
+        "development/setup",
+        "development/first-contribution",
+        "development/architecture",
+        "development/forge",
+        "development/metadata-resolution",
+        "development/registration-benchmark",
+        "development/normalize",
+        "development/merge",
+        "development/convert",
+        "development/operations",
+        "development/studio",
+        "development/extending",
+        "development/sources",
+        "development/orchestration",
+        "development/testing",
+        "development/debugging",
+        "development/performance",
+        "development/compatibility",
+        "development/releases",
+        "development/diagrams"
+      ]
+    },
+    "releases"
   ],
-  "Contributing": [
-    "development",
-    "development/setup",
-    "development/first-contribution",
-    "development/architecture",
-    "development/forge",
-    "development/metadata-resolution",
-    "development/registration-benchmark",
-    "development/normalize",
-    "development/merge",
-    "development/convert",
-    "development/operations",
-    "development/studio",
-    "development/extending",
-    "development/sources",
-    "development/orchestration",
-    "development/testing",
-    "development/debugging",
-    "development/performance",
-    "development/compatibility",
-    "development/releases"
+  "Fix a problem": [
+    "fix/file-will-not-import",
+    "fix/gaps-in-a-recording",
+    "fix/notebook-will-not-open",
+    "maintenance",
+    "maintenance/database",
+    "maintenance/publications",
+    "maintenance/conversion",
+    "workflows/normalization/profile-troubleshooting"
   ]
 }

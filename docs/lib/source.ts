@@ -139,12 +139,7 @@ function folders(groups: Section): Node[] {
   return Object.entries(groups).map(([name, items]) => ({
     type: "folder",
     name,
-    defaultOpen: [
-      "Introduction",
-      "Getting Started",
-      "Workflows",
-      "Inspection",
-    ].includes(name),
+    defaultOpen: ["Start", "Guides", "Concepts"].includes(name),
     children: items.flatMap((item): Node[] => {
       if (typeof item !== "string") return folders(item);
       const page = pages.find((p) => p.slug === item);
@@ -155,4 +150,7 @@ function folders(groups: Section): Node[] {
     }),
   }));
 }
-export const tree: Root = { name: "FinThesis", children: folders(navigation) };
+export const tree: Root = {
+  name: "FinThesis",
+  children: folders(navigation as unknown as Section),
+};

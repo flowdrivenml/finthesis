@@ -1,5 +1,13 @@
 // Layers: what is inside something, or steps that build on each other.
-import { Canvas, describe, Frame, Label, limit, Link, type Item } from "./frame";
+import {
+  Canvas,
+  describe,
+  Frame,
+  Label,
+  limit,
+  Link,
+  type Item,
+} from "./frame";
 import { colors, Picture, type PictureName } from "./pictures";
 
 type Piece = Item & { picture: PictureName };

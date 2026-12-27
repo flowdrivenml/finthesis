@@ -16,14 +16,14 @@ export type Role =
   | "processing"
   | "conversion";
 export const connections = {
-  processing: "quiet",
-  optional: "orange",
-  metadata: "blue",
-  dependency: "lavender",
-  retry: "orange",
-  recovery: "orange",
-  failure: "coral",
-  lineage: "mint",
+  processing: "text-muted",
+  optional: "choice",
+  metadata: "time",
+  dependency: "word",
+  retry: "choice",
+  recovery: "choice",
+  failure: "down-text",
+  lineage: "up-text",
 } as const;
 export type Kind = keyof typeof connections;
 export interface Diagram {

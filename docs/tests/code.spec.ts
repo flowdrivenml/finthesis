@@ -10,22 +10,22 @@ test("the shell grammar retains quoted values, continuations and comments", asyn
   ).toBe(source);
   const color = (word: string) =>
     lines.flat().find((t) => t.content === word)?.color;
-  expect(color("ft")).toBe("var(--gold)");
-  expect(color("show")).toBe("var(--cyan)");
+  expect(color("ft")).toBe("var(--yesno)");
+  expect(color("show")).toBe("var(--time)");
   expect(color("RUN_ID")).toBe("var(--placeholder)");
-  expect(color("--recipe")).toBe("var(--lavender)");
+  expect(color("--recipe")).toBe("var(--word)");
   expect(color("# --skip")).toBe("var(--shiki-token-comment)");
   expect(color('"ft foo"')).toBe("var(--shiki-token-string-expression)");
   const [command] = await tokenize("ft --json runs list --limit=5", "bash");
   expect(command.find((token) => token.content === "runs")?.color).toBe(
-    "var(--cyan)",
+    "var(--time)",
   );
   expect(command.at(-1)?.color).toBe("var(--shiki-token-constant)");
   expect(command.map((token) => token.content).join("")).toBe(
     "ft --json runs list --limit=5",
   );
   const [full] = await tokenize("finthesis runs list", "bash");
-  expect(full[0].color).toBe("var(--gold)");
+  expect(full[0].color).toBe("var(--yesno)");
   expect(testingCommands("finthesis runs list")).toBe(
     "finthesis runs list --testing",
   );
@@ -41,8 +41,8 @@ test("language aliases, configuration semantics and plain text fallback", async 
     );
   }
   const rows = await tokenize('[day]\nstart = "UTC"', "toml");
-  expect(rows[0][0].color).toBe("var(--gold)");
-  expect(rows[1][0].color).toBe("var(--cyan)");
+  expect(rows[0][0].color).toBe("var(--yesno)");
+  expect(rows[1][0].color).toBe("var(--time)");
   expect(rows[1].at(-1)?.color).toBe("var(--shiki-token-string-expression)");
   for (const [language, source] of Object.entries({
     bash: "ft studio",

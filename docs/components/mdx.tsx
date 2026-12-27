@@ -27,6 +27,7 @@ import { RealChoice, RealInside, RealSteps } from "./candle/real-pieces";
 import { LayerStack, LayerSteps } from "./candle/layers";
 import { MoonHistory, MoonOrbit, MoonSteps } from "./candle/moons";
 import { StreamSorting, StreamSplit } from "./candle/stream";
+import { ImbalanceExample } from "./candle/imbalance";
 
 function Diagram({ name }: { name: string }) {
   if (name === "run-outcomes") return <RunOutcomes />;
@@ -174,6 +175,7 @@ export async function renderPage(file: string) {
     MoonHistory,
     StreamSorting,
     StreamSplit,
+    ImbalanceExample,
     pre: Pre,
     img: ({ src, ...props }) =>
       String(src).includes("assets/screens/") ? (

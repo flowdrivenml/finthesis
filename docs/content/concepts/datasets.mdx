@@ -1,0 +1,19 @@
+# Datasets
+
+A dataset is market data that has been checked, converted to one common shape and registered, so every notebook reads it the same way.
+
+<StreamSorting title="Different files end up with the same fields" steps={[
+  { name: "Source files", text: "Archives, recordings, your own" },
+  { name: "Normalize", text: "Check and map each event" },
+  { name: "Dataset", text: "The same fields every time" },
+]} />
+
+Trades and Level 2 depth are the two kinds of event. A dataset can be normalized, merged or converted. The stage tells you what has been done to it.
+
+A dataset's first and last event do not prove that everything in between is there. See [time and coverage](time.mdx).
+
+## Where to go next
+
+- [Add your own data](../workflows/acquisition/add-data.mdx)
+- [Find datasets in Python](../research/discovery.md)
+- [Data model](data-model.mdx)

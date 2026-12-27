@@ -55,10 +55,7 @@ export function Canvas({
   children?: ReactNode;
 }) {
   return (
-    <div
-      className="candle-canvas"
-      style={{ aspectRatio: `${w} / ${h - top}` }}
-    >
+    <div className="candle-canvas" style={{ aspectRatio: `${w} / ${h - top}` }}>
       <svg aria-hidden="true" viewBox={`0 ${top} ${w} ${h - top}`}>
         {drawing}
       </svg>

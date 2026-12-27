@@ -80,7 +80,7 @@ test("inspect four illustrative outcomes from the keyboard", async ({
 test("follow Studio to both research editors without changing registries", async ({
   page,
 }) => {
-  await page.goto("./");
+  await page.goto("overview/");
   await page.getByRole("link", { name: "FinThesis Studio" }).click();
   await expect(page.locator("pre").first()).toHaveText("ft studio");
   await expect(page.locator("table").first()).toContainText(

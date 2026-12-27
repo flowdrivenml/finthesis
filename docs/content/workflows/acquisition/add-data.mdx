@@ -2,7 +2,18 @@
 
 Bring a file of trades or L2 depth that you already have. Studio opens it, suggests what everything means, you confirm, and it appears in **Datasets** in the same format as exchange downloads. You do not write any configuration.
 
+<RealSteps title="How your file becomes a dataset" items={[
+  { name: "Your file", text: "CSV, JSON, Parquet and more", picture: "file" },
+  { name: "Market details", text: "Exchange and instrument", picture: "market" },
+  { name: "Columns", text: "What each one means", picture: "columns" },
+  { name: "Check", text: "First rows and period", picture: "check" },
+  { name: "Dataset", text: "Ready in notebooks", picture: "candles" },
+]} feedback={{ from: 3, to: 2, label: "if a row looks wrong" }} />
+
 ## In Studio
+
+> [!WARNING]
+> A size of 100 can mean shares, coins or contracts. Check the exchange's rulebook, because Studio cannot tell from the file.
 
 Open **Data → Add data**.
 
@@ -48,6 +59,10 @@ An import needs free disk space for the copy, the cleaned file, the registered f
 - Files larger than about 64 MB are previewed from their first rows. Every row is checked when you add the file.
 - A file may hold at most 200 symbols for depth.
 - Expiry and strike are not separate catalogue fields. Keep them in the symbol.
+
+## If something looks wrong
+
+See [A file will not import](../../fix/file-will-not-import.md).
 
 ## Advanced
 

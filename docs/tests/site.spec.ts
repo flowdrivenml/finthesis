@@ -32,7 +32,7 @@ for (const width of [390, 1366]) {
     test("navigate and search the exported index with the keyboard", async ({
       page,
     }) => {
-      await page.goto("./");
+      await page.goto("overview/");
       await expect(page.locator("html")).toHaveClass(/dark/);
       await expect(page.locator(".portrait img")).toHaveJSProperty(
         "complete",

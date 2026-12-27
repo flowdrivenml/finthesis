@@ -1,5 +1,13 @@
 // Moon phases: how far along something is, or what changed.
-import { Canvas, describe, Frame, Label, limit, Link, type Item } from "./frame";
+import {
+  Canvas,
+  describe,
+  Frame,
+  Label,
+  limit,
+  Link,
+  type Item,
+} from "./frame";
 import { Book, colors, random } from "./pictures";
 
 /** The lit share is the progress: 0 new, 0.5 half, 1 full. */

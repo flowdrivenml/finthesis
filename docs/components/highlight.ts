@@ -17,22 +17,24 @@ import diff from "shiki/langs/diff.mjs";
 
 const theme = createCssVariablesTheme({ fontStyle: false });
 for (const [color, scope] of Object.entries({
-  gold: [
+  yesno: [
     "meta.group.toml",
     "entity.name.section.toml",
     "punctuation.separator.key-value.toml",
     "keyword.operator",
   ],
-  cyan: [
+  time: [
     "variable.other.key.toml",
     "support.type.property-name.json",
     "entity.name.tag.yaml",
   ],
-  blue: ["entity.name.type", "support.type", "storage.type.primitive"],
+  up: ["entity.name.type", "support.type", "storage.type.primitive"],
 }))
   theme.tokenColors?.push({
     scope,
-    settings: { foreground: "var(--" + color + ")" },
+    settings: {
+      foreground: "var(--" + (color === "up" ? "up-text" : color) + ")",
+    },
   });
 
 // One server-side grammar set for both the homepage and Markdown. The
@@ -59,7 +61,7 @@ function decorateCommands(lines: ThemedToken[][]) {
       if (color === "var(--shiki-token-function)") {
         active = content === "ft" || content === "finthesis";
         words = 0;
-        if (active) token.color = "var(--up-text)";
+        if (active) token.color = "var(--yesno)";
       } else if (active && color === "var(--shiki-token-string)") {
         if (/^--?[\w-]+(?:=|$)/.test(content)) {
           token.color = "var(--word)";

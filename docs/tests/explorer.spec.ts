@@ -60,7 +60,7 @@ test("README, homepage, sidebar and handbook link directly to the exported explo
   const asset = "assets/screens/workflow-explorer.webp";
   expect(readme).toContain("(docs/content/" + asset + ")](" + url + ")");
   expect((await page.request.get(asset)).ok()).toBe(true);
-  await page.goto("./");
+  await page.goto("overview/");
   await page
     .getByRole("link", { name: /Explore interactive workflows/ })
     .click();

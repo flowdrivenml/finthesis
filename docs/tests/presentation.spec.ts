@@ -52,7 +52,7 @@ test("Markdown alerts render as labeled notes and retain inline links", async ({
 test("keyboard users can follow the project and publication examples", async ({
   page,
 }) => {
-  await page.goto("./");
+  await page.goto("overview/");
   await page.getByRole("tab", { name: "Project" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tabpanel")).toContainText("await recipe.plan()");
@@ -77,6 +77,7 @@ for (const theme of ["dark", "light"]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const path of [
       "./",
+      "overview/",
       "workflows/inspection/runs/",
       "workflows/pipeline/",
       "reference/configuration/normalization-runtime/",
@@ -94,10 +95,10 @@ for (const theme of ["dark", "light"]) {
         await page.setViewportSize({ width, height: 900 });
         if (path === "./") {
           await expect(
-            page.getByRole("link", { name: "Installation" }),
+            page.getByRole("link", { name: "Set up Studio" }),
           ).toBeVisible();
           await expect(
-            page.getByRole("link", { name: "Documentation", exact: true }),
+            page.getByRole("link", { name: "All documentation" }),
           ).toBeVisible();
         }
         expect(

@@ -180,8 +180,7 @@ export function StreamSplit({
   const steps = branches.map(
     (b) => `${source.name} holds ${b.name}: ${b.text}`,
   );
-  if (extra)
-    steps.push(`${extra.name} belongs to ${branches[extra.of].name}.`);
+  if (extra) steps.push(`${extra.name} belongs to ${branches[extra.of].name}.`);
   return (
     <Frame title={title} steps={steps}>
       <Canvas

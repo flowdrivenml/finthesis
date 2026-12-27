@@ -28,10 +28,7 @@ copyFileSync(
 
 // Distribute the notices for the bundled typefaces and diagram runtime.
 mkdirSync("public/assets/licenses", { recursive: true });
-for (const name of [
-  "katex",
-  "mermaid",
-]) {
+for (const name of ["katex", "mermaid"]) {
   copyFileSync(
     "node_modules/" + name + "/LICENSE",
     "public/assets/licenses/" + name.split("/").at(-1) + ".txt",

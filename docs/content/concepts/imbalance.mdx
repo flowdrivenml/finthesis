@@ -1,0 +1,30 @@
+# Imbalance
+
+Imbalance says which side has more size waiting: +1 means only buyers, −1 means only sellers.
+
+<ImbalanceExample />
+
+Add up the resting size on each side, close to the current price. Subtract the sellers from the buyers and divide by the total.
+
+<p className="math"><i>I</i> = (<i>Q</i><sub>bid</sub> − <i>Q</i><sub>ask</sub>) / (<i>Q</i><sub>bid</sub> + <i>Q</i><sub>ask</sub>)</p>
+
+- *Q*<sub>bid</sub> is the total size buyers are waiting to buy.
+- *Q*<sub>ask</sub> is the total size sellers are waiting to sell.
+- *I* has no value when both are zero.
+
+## In code
+
+```python
+def imbalance(bids, asks):
+    return (bids - asks) / (bids + asks)
+
+print(round(imbalance(20, 10), 2), imbalance(5, 0), imbalance(0, 5))
+```
+
+Expected output:
+
+```text
+0.33 1.0 -1.0
+```
+
+How far from the price you count changes the result, so record that choice with it. To get the depth events, see [depth semantics](depth.md).
