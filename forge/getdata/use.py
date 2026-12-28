@@ -162,6 +162,7 @@ def offered(
                 for dataset in both
                 for v in dataset.versions
                 for f in v.files
+                if not (f.model_extra or {}).get("deleted")
             }
             result.append(Offered(name, sum(sizes.values())))
         return result

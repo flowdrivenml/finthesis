@@ -312,6 +312,10 @@ async def test_unusable_databases_are_left_alone(root: Path, damage: str, expect
             409,
         }
         assert (await client.get("/api/v1/projects")).status_code == 409
+        # My data has a registry of its own, and stays open.
+        assert (await client.get("/api/v1/my-data")).status_code == 200
+        assert (await client.get("/api/v1/my-data/notebooks")).json() == []
+        assert (await client.get("/api/v1/my-data/older")).json() is False
     assert path.read_bytes() == before
 
 

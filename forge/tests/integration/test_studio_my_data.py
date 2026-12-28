@@ -1,5 +1,6 @@
-"""One list of new and old datasets, and the line added to a notebook."""
+"""My data: the new registry alone, and the line added to a notebook."""
 
+import asyncio
 import json
 import os
 from collections.abc import AsyncGenerator
@@ -12,8 +13,9 @@ from fastapi import FastAPI
 
 from forge.datastore.store import Store
 from forge.lab import projects
+from forge.shared.database.connection import database_dsn
 from forge.startup.context import ApplicationContext, build_context
-from forge.studio import my_data
+from forge.studio import lab, my_data
 from forge.tests.integration.inspection_fixture import starter
 from forge.tests.integration.test_datastore import NAME, adapter_folder, write
 
@@ -44,25 +46,60 @@ def canonical(context: ApplicationContext, tmp_path: Path) -> Store:
     return store
 
 
-async def listed(client: httpx.AsyncClient, query: str = "") -> list[tuple[str, str, str]]:
+async def listed(client: httpx.AsyncClient, query: str = "") -> list[tuple[str, str]]:
     found = (await client.get("/my-data" + query)).raise_for_status().json()
-    return [(i["origin"], i["name"], i["state"]) for i in found["items"]]
+    return [(i["name"], i["state"]) for i in found["items"]]
+
+
+def old_registry(context: ApplicationContext) -> Path:
+    return Path(database_dsn(context.paths.root, testing=True))
+
+
+def contents(path: Path, new: bytes | None = None) -> bytes:
+    if new is not None:
+        path.write_bytes(new)
+    return path.read_bytes()
 
 
 @pytest.mark.asyncio
-async def test_empty_old_new_and_both(
+async def test_old_datasets_are_never_mixed_in(
     client: httpx.AsyncClient, context: ApplicationContext, tmp_path: Path
 ) -> None:
-    assert await listed(client) == []
+    async def older() -> bool:
+        return (await client.get("/my-data/older")).raise_for_status().json()
+
+    # No old registry at all, and an empty new one.
+    assert await listed(client) == [] and not await older()
     await starter(context.paths)
-    old = await listed(client)
-    assert old and {origin for origin, _, _ in old} == {"old"}
-    assert await listed(client, "?source=kraken") == []
+    before = contents(old_registry(context))
+    assert await listed(client) == [] and await older()
     canonical(context, tmp_path)
-    both = await listed(client)
-    assert both == [("new", NAME, "ready"), *old]
-    assert await listed(client, "?type=trades&source=binance&state=ready") == [both[0]]
-    assert await listed(client, "?search=btcusdt-perp") == [both[0]]
+    new = [(NAME, "ready")]
+    assert await listed(client) == new
+    assert await listed(client, "?source=kraken") == []
+    assert await listed(client, "?type=trades&source=binance&state=ready") == new
+    assert await listed(client, "?search=btcusdt-perp") == new
+    assert contents(old_registry(context)) == before
+
+
+@pytest.mark.asyncio
+async def test_a_broken_or_slow_old_registry_changes_nothing(
+    client: httpx.AsyncClient,
+    context: ApplicationContext,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    canonical(context, tmp_path)
+    contents(old_registry(context), b"this is not a database" * 100)
+    assert await listed(client) == [(NAME, "ready")]
+    assert (await client.get("/my-data/older")).json() is False
+
+    async def never(*_: object, **__: object) -> None:
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr("forge.datasets.workspace_inventory.stage_page", never)
+    monkeypatch.setattr(my_data, "OLD_WAIT_SECONDS", 0.05)
+    assert (await client.get("/my-data/older")).json() is False
 
 
 @pytest.mark.asyncio
@@ -77,13 +114,13 @@ async def test_detail_check_and_remove(
     assert detail["rows"][0][4] == "buy" and detail["versions"][0]["adapter"] == "binance 0.1.0"
     stamp = file.stat().st_mtime_ns + 10**9
     os.utime(file, ns=(stamp, stamp))
-    assert (await listed(client))[0][2] == "changed"
+    assert (await listed(client))[0][1] == "changed"
     # Only touched: a full check confirms the fingerprint and remembers the time.
     again = (await client.post("/my-data/check", json=params)).raise_for_status().json()
     assert again["item"]["state"] == "ready"
-    assert (await listed(client))[0][2] == "ready"
+    assert (await listed(client))[0][1] == "ready"
     file.rename(tmp_path / "moved")
-    assert (await listed(client))[0][2] == "missing"
+    assert (await listed(client))[0][1] == "missing"
     (await client.post("/my-data/remove", json=params)).raise_for_status()
     assert await listed(client) == [] and (tmp_path / "moved").is_file()
     assert store.entries() == []
@@ -91,7 +128,10 @@ async def test_detail_check_and_remove(
 
 @pytest.mark.asyncio
 async def test_the_notebook_line(
-    client: httpx.AsyncClient, context: ApplicationContext, tmp_path: Path
+    client: httpx.AsyncClient,
+    context: ApplicationContext,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     canonical(context, tmp_path)
     projects.initialize(context.paths, "study")
@@ -120,6 +160,17 @@ async def test_the_notebook_line(
     assert (await add("notebooks/jupyter.ipynb"))["added"]
     cells = json.loads(path.read_text())["cells"]
     assert cells[-1]["source"] == f'{my_data.IMPORT}\n\ntrades = data("{NAME}")'
+
+    # A notebook that is open would undo it with its own next save.
+    class Open:
+        notebook = "plain.py"
+        status = lab.Status(state="ready", project_id=project.id, message="")
+
+    monkeypatch.setattr(lab, "owned", lambda _: [Open()])  # pyright: ignore
+    body = {"kind": "canonical", "name": NAME, "project": project.id}
+    closed = await client.post("/my-data/notebook", json=body | {"notebook": "notebooks/plain.py"})
+    assert closed.status_code == 409 and closed.json()["detail"] == "Close that notebook first."
+    assert marimo.read_text() == written
     refused = await client.post(
         "/my-data/notebook",
         json={
@@ -150,8 +201,8 @@ async def test_two_thousand_datasets_page_without_reading_files(
     assert store.rebuild() == 2000
     path.chmod(0)  # Listing must not open a data file.
     seen: list[str] = []
-    cursor: str | None = "new:0"
-    while cursor:
+    cursor: int | None = 0
+    while cursor is not None:
         found = (await client.get("/my-data", params={"cursor": cursor})).raise_for_status().json()
         assert len(found["items"]) <= 50
         assert all(i["state"] == "ready" for i in found["items"])

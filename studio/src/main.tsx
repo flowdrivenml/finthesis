@@ -30,7 +30,7 @@ import {
 } from "./api";
 import type { Health, SetupAction } from "./Recovery";
 import Sidebar from "./Sidebar";
-import { resolvePage, tool } from "./tools";
+import { movedAddress, resolvePage, tool } from "./tools";
 import ReplacedNote from "./ReplacedNote";
 import { useLayout } from "./useLayout";
 import "./theme.css";
@@ -42,20 +42,22 @@ import { HelpMenu } from "./HelpMenu";
 import { Report } from "./Report";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,GetData,Instruments,Study}.tsx",
+  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,GetData,MyData,Instruments,Study}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
 );
 const Recovery = lazy(() => import("./Recovery"));
-// The instrument list is files of its own and works without the registry.
-const WITHOUT_REGISTRY = ["instruments"];
+// These keep files of their own and work without the registry.
+const WITHOUT_REGISTRY = ["instruments", "my-data"];
 // Every cover drawing on one page, to look them over. Not in any menu.
 const CoverGallery = lazy(() => import("./covers/Gallery"));
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 15000 } },
 });
 function current() {
+  const moved = movedAddress(location.pathname);
+  if (moved) history.replaceState(null, "", moved);
   return location.pathname + location.search;
 }
 // Studio restarts by itself only if nothing has been typed in this tab. Kept
@@ -378,6 +380,7 @@ function Studio({ context }: { context: Context }) {
                       "news",
                       "instruments",
                       "study",
+                      "my-data",
                     ].includes(page)
                       ? page
                       : // Get data keeps its choices in the address. Rebuilding

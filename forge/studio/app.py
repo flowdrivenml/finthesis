@@ -40,6 +40,7 @@ from forge.studio import (
     layout,
     marimo_server,
     my_data,
+    my_dataset,
     operations,
     profile_routes,
     project_import,
@@ -120,6 +121,8 @@ def create_app(
     downloads = adapters.Downloads(context)
     brokerage = alpaca.Alpaca(context)
     fetching = get_data.queue(context, brokerage.key)
+    project_data = get_data.ProjectData(context, fetching, lambda: downloads.job.state == "running")
+    mine = my_dataset.One(context, project_data, downloads)
     brokerage.removed = lambda: fetching.stop_source("alpaca")
     # "For you" follows the specializations chosen in Discover.
     papers = Papers(
@@ -149,6 +152,7 @@ def create_app(
             await asyncio.to_thread(apps.shutdown)
             await asyncio.to_thread(downloads.shutdown)
             await asyncio.to_thread(fetching.shutdown)
+            await asyncio.to_thread(mine.works.shutdown)
             try:
                 await operations.shutdown(context)
             finally:
@@ -247,8 +251,12 @@ def create_app(
                         )
                         and not path.startswith(API + "/recovery")
                         and not (
-                            # The instrument list is files of its own and needs no registry.
-                            path.startswith(API + "/instruments")
+                            # These read files of their own and need no registry.
+                            path.startswith(
+                                tuple(
+                                    API + p for p in ("/instruments", "/my-data", "/get-data/queue")
+                                )
+                            )
                         )
                     ):
                         if (
@@ -317,6 +325,7 @@ def create_app(
             (controller.active(), "An operation in Runs"),
             (downloads.job.state == "running", "A data download"),
             (fetching.busy(), "A download in Get data"),
+            (bool(mine.works.running()), "Work in My data"),
             (refreshes.job.running, "An instrument refresh"),
             (importing.running(), "A project import"),
             (any(j.status == "running" for j in adding.values()), "A file being added"),
@@ -330,8 +339,7 @@ def create_app(
     app.include_router(datasets.router(context), prefix=API)
     app.include_router(data_sources.router(context), prefix=API)
     app.include_router(instruments.router(context, refreshes), prefix=API)
-    project_data = get_data.ProjectData(context, fetching, lambda: downloads.job.state == "running")
-    app.include_router(my_data.router(context, project_data), prefix=API)
+    app.include_router(my_data.router(context, project_data, mine), prefix=API)
     app.include_router(adapters.router(downloads), prefix=API)
     app.include_router(get_data.router(context, fetching), prefix=API)
     app.include_router(alpaca.router(brokerage), prefix=API)
@@ -363,7 +371,7 @@ def create_app(
         if path in ("mark.svg", "favicon.svg") and (assets / path).is_file():
             return FileResponse(assets / path)
         if "." in path.rsplit("/", 1)[-1] and not path.startswith(
-            ("datasets/", "projects/", "runs/")
+            ("datasets/", "projects/", "runs/", "data-sources/mine/")
         ):
             return problem(404, "Unknown asset.")
         return FileResponse(assets / "index.html")

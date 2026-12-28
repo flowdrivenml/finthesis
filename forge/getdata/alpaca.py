@@ -131,6 +131,25 @@ def _table(path: Path, market: str, interval: str, bars: list[dict[str, object]]
     parquet.write_table(pa.table(columns, schema=shape), path, compression="zstd")
 
 
+def _write_table(
+    tables: Path,
+    chunk: str,
+    contents: list[bytes],
+    market: str,
+    interval: str,
+    bars: list[dict[str, object]],
+) -> Path:
+    """The table of some answers; its name says which days and which answers."""
+    digest = hashlib.sha256(b"".join(contents)).hexdigest()
+    table = tables / f"{chunk}.{digest[:8]}.parquet"
+    if not table.is_file():
+        partial = tables / f".{uuid.uuid4().hex}.part"
+        _table(partial, market, interval, bars)
+        publish(partial, table)
+        partial.unlink(missing_ok=True)
+    return table
+
+
 def _add_table(
     data: Store,
     downloads: Path,
@@ -170,6 +189,101 @@ def _add_table(
         staging.rmdir()
 
 
+def convert(
+    data: Store,
+    data_root: Path,
+    name: str,
+    folder: str = engine.FOLDER,
+    stopped: Callable[[], bool] = lambda: False,
+    shown: Callable[[int, int], None] = lambda done, total: None,
+) -> int:
+    """Make ``bars`` again from the answers that are here. Asks nobody.
+
+    Returns how many tables were made. An answer whose table exists is skipped.
+    """
+    raw = data.load(name, "raw")
+    asked = _DATA.fullmatch(name.rsplit("/", 1)[-1])
+    if raw.source != "alpaca" or not asked or not raw.markets:
+        raise FinThesisError("There is no converter for this data.")
+    done: set[str] = set()
+    keep = (raw.model_extra or {}).get("keep") is not False
+    if (data.folder("canonical", name) / MANIFEST).is_file():
+        made = data.load(name, "canonical")
+        done = {str((f.model_extra or {}).get("key")) for f in made.latest.files}
+    pages: dict[str, list[tuple[str, Path]]] = {}
+    for file in raw.latest.files:
+        label = str((file.model_extra or {}).get("key") or "")
+        chunk, page, _ = label.partition("-p")
+        if page and chunk not in done:
+            pages.setdefault(chunk, []).append((label, data.location(raw, file)))
+    downloads = data_root / folder
+    _ignored(downloads / "canonical" / "alpaca")
+    tables = downloads / "canonical" / name
+    tables.mkdir(parents=True, exist_ok=True)
+    market = raw.markets[0].model_dump(exclude_none=True)
+    total = 0
+    for number, (chunk, found) in enumerate(sorted(pages.items())):
+        shown(number, len(pages))
+        if stopped():
+            raise engine.Stopped
+        contents = [path.read_bytes() for _, path in sorted(found)]
+        bars = [
+            obj(bar)
+            for content in contents
+            for some in obj(obj(json.loads(content)).get("bars")).values()
+            for bar in array(some or [])
+        ]
+        if not bars:
+            continue
+        table = _write_table(tables, chunk, contents, str(market["id"]), asked["interval"], bars)
+        _add_table(data, downloads, name, market, keep, _file(table, key=chunk))
+        total += 1
+    return total
+
+
+async def look(
+    target: DataTarget,
+    first: date,
+    last: date,
+    *,
+    key: alpaca.Key | None,
+    settings: HttpSettings | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    stopped: Callable[[], bool] = lambda: False,
+    now: datetime | None = None,
+) -> list[date]:
+    """The days with trading, asked for as one bar a day. Nothing is saved."""
+    if key is None:
+        raise FinThesisError("Add your Alpaca key under Sources and keys first.")
+    over = ((now or datetime.now(UTC)) - alpaca.DELAY).date() - timedelta(days=1)
+    last = min(last, over)
+    if last < first:
+        return []
+
+    def check() -> None:
+        if stopped():
+            raise engine.Stopped
+
+    settings = settings or HttpSettings()
+    async with open_configured_http_client(
+        settings,
+        requests_per_second=min(settings.requests_per_second, alpaca.PER_SECOND),
+        transport=transport,
+    ) as http:
+        params = {
+            "symbols": target.symbol,
+            "timeframe": alpaca.TIMEFRAMES["1d"],
+            "start": f"{first}T00:00:00Z",
+            "end": f"{last}T23:59:59Z",
+            "limit": "10000",
+            "adjustment": "raw",
+            "feed": "sip",
+            "sort": "asc",
+        }
+        pages = await _answers(http, key, target, params, check, engine.Progress())
+    return sorted({date.fromisoformat(str(bar["t"])[:10]) for _, found in pages for bar in found})
+
+
 async def run(
     target: DataTarget,
     wanted: str,
@@ -186,6 +300,7 @@ async def run(
     now: datetime | None = None,
     folder: str = engine.FOLDER,
     keep: bool = True,
+    only: list[tuple[date, date]] | None = None,
 ) -> None:
     """Get the missing days of one symbol. A chunk is added only when complete."""
     asked = _DATA.fullmatch(wanted)
@@ -212,8 +327,8 @@ async def run(
             if f.get("start_time") is not None and f.get("end_time") is not None
         ]
     )
-    every = [first + timedelta(days=n) for n in range((last - first).days + 1)]
-    have = engine.covered(spans, first, last)
+    every = engine.days_between(first, last, only)
+    have = [day for day in engine.covered(spans, first, last) if day in set(every)]
     progress.days, progress.days_wanted = len(have), len(every)
     chunks = _chunks(
         [day for day in every if day not in have], 31 if interval in ("1m", "5m") else 366
@@ -260,6 +375,9 @@ async def run(
             bars = [bar for _, found in pages for bar in found]
             progress.done += 1
             if not bars:
+                if not split:
+                    days = [start + timedelta(days=n) for n in range((end - start).days + 1)]
+                    engine.remember_nothing(data, name, days, moment.date())
                 continue
             # Where each page begins, so that together they cover the whole chunk.
             begins = [open_ns]
@@ -277,13 +395,10 @@ async def run(
                     files.append(
                         _file(path, key=label, start_time=begins[number], end_time=ends[number])
                     )
-                digest = hashlib.sha256(b"".join(content for content, _ in pages)).hexdigest()
-                table = tables / f"{start}_{end}.{digest[:8]}.parquet"
-                if not table.is_file():
-                    partial = tables / f".{uuid.uuid4().hex}.part"
-                    _table(partial, str(market["id"]), interval, bars)
-                    publish(partial, table)
-                    partial.unlink(missing_ok=True)
+                contents = [content for content, _ in pages]
+                table = _write_table(
+                    tables, f"{start}_{end}", contents, str(market["id"]), interval, bars
+                )
             except BaseException:
                 # Made just now and in no dataset yet.
                 for path in made:

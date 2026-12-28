@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api, post, type Workspace } from "./api";
-import { Line } from "./GetData";
+import { Line } from "./downloads";
 import { projectTitle } from "./names";
 import { RulesText } from "./SourceRules";
 import type { components } from "./schema";

@@ -222,3 +222,7 @@ def test_a_notebook_reads_the_files(tmp_path: Path, amazon: Amazon, data: str, c
         f"assert {check}, frame\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
+    # The one cell for a notebook that exists reads the same.
+    cell, variable, _ = notebook.loader(notebook.Source(SOL, folder, DAY, DAY, data), "")
+    code = f"{cell}\nframe = {variable}\nassert {check}, frame\n"
+    subprocess.run([sys.executable, "-c", code], check=True)

@@ -1,6 +1,7 @@
 """Notebook cells that read what the sources with their own page sent.
 
-Each gives: the helper it needs, the helper's name, the variable and the code.
+Each gives: the helper it needs, the helper's name, the variable, the name of its day,
+the code, and the reading alone.
 """
 
 from __future__ import annotations
@@ -213,7 +214,7 @@ _COLUMNS = {
 
 def cell(
     target: SourceTarget, data: str, folder: Path, first: date, last: date, number: int
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str, str, str]:
     day_name = f"day_{number}"
     variable = f"{data.replace('-', '_')}_{number}"
     if target.source == "kalshi":
@@ -228,6 +229,7 @@ def cell(
         return _lighter(target, data, folder, first, last, day_name, variable)
     time, columns = _COLUMNS[data]
     exchange = target.venue.replace("_", " ")
+    read = f"recorded_hours({str(folder)!r}, {day_name}, {time!r})"
     lines = [
         f"# {MORE_NAMES[target.source]}'s recording of {exchange} {target.symbol}: {data}.",
         "# For your own research only. Do not share or publish this data.",
@@ -235,10 +237,10 @@ def cell(
         _UNITS,
         f"# Downloaded {first} to {last}. Change the day to load another.",
         f"{day_name} = date({first.year}, {first.month}, {first.day})",
-        f"{variable} = recorded_hours({str(folder)!r}, {day_name}, {time!r})",
+        f"{variable} = {read}",
         f"{variable}.head()",
     ]
-    return _HOURS, "recorded_hours", variable, day_name, "\n".join(lines)
+    return _HOURS, "recorded_hours", variable, day_name, "\n".join(lines), read
 
 
 def _comment(text: str) -> list[str]:
@@ -248,10 +250,11 @@ def _comment(text: str) -> list[str]:
 
 def _kalshi(
     target: SourceTarget, data: str, folder: Path, number: int, variable: str
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str, str, str]:
     market = f"market_{number}"
     said = _comment(kalshi.TERMS)
     read = "kalshi_trades" if data == "trades" else "kalshi_bars"
+    call = f"{read}({str(folder)!r})"
     lines = [f"# {line}" for line in said]
     lines += [
         f"# {target.symbol}: {data}. A price of 0.56 means the market sees a chance of about 56%.",
@@ -264,11 +267,11 @@ def _kalshi(
         f"print({market}.get('title'), {market}.get('yes_sub_title'))",
         f"print('Closes', {market}.get('close_time'), "
         f"'Result:', {market}.get('result') or 'not over yet')",
-        f"{variable} = {read}({str(folder)!r})",
+        f"{variable} = {call}",
         f"figure_{number} = kalshi_chart({variable}, {market}.get('title') or {target.symbol!r})",
         f"figure_{number}",
     ]
-    return _KALSHI, read, variable, market, "\n".join(lines)
+    return _KALSHI, read, variable, market, "\n".join(lines), call
 
 
 def _massive(
@@ -279,29 +282,30 @@ def _massive(
     last: date,
     day_name: str,
     variable: str,
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str, str, str]:
     said = _comment(massive.TERMS)
+    where = repr(str(folder))
     lines = [f"# {line}" for line in said]
     lines += [f"# {target.symbol}: {data}. Times are New York time."]
     if data == "trades":
-        lines += [
-            "# One trading day at a time: a busy stock has millions of trades.",
-            f"{day_name} = date({first.year}, {first.month}, {first.day})",
-            f"{variable} = massive_rows({str(folder)!r}, {day_name}).with_columns(",
+        read = [
+            f"massive_rows({where}, {day_name}).with_columns(",
             '    time=pl.from_epoch("sip_timestamp", time_unit="ns")',
             '    .dt.replace_time_zone("UTC")',
             '    .dt.convert_time_zone("America/New_York")',
             ")",
         ]
+        lines += ["# One trading day at a time: a busy stock has millions of trades."]
     else:
         adjusted = "adjusted for splits" if data.endswith("-split") else "as traded"
         lines += [
             f"# Bars {adjusted}. t: when the bar starts. o h l c: prices. v: volume.",
             "# A time without a trade has no bar. A trading day starts at 9 PM the evening",
             "# before from 7 December 2026, so trading_day is the time three hours later.",
-            f"{day_name} = date({first.year}, {first.month}, {first.day})",
-            f"{variable} = (",
-            f"    massive_rows({str(folder)!r})",
+        ]
+        read = [
+            "(",
+            f"    massive_rows({where})",
             '    .unique("t", keep="last")',
             '    .sort("t")',
             "    .with_columns(",
@@ -314,8 +318,11 @@ def _massive(
             f"date({last.year}, {last.month}, {last.day})))",
             ")",
         ]
+    call = "\n".join(read)
+    lines += [f"{day_name} = date({first.year}, {first.month}, {first.day})"]
+    lines += [f"{variable} = {call}"]
     lines.append(f"{variable}.head()")
-    return _MASSIVE, "massive_rows", variable, day_name, "\n".join(lines)
+    return _MASSIVE, "massive_rows", variable, day_name, "\n".join(lines), call
 
 
 def _lighter(
@@ -326,7 +333,7 @@ def _lighter(
     last: date,
     day_name: str,
     variable: str,
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str, str, str]:
     lines = [
         f"# Lighter {target.venue}, {target.symbol}: {data}. For your own research only.",
     ]
@@ -361,22 +368,23 @@ def _lighter(
         f"{variable} = {read}{added}",
         f"{variable}.head()",
     ]
-    return _LIGHTER, "lighter_day", variable, day_name, "\n".join(lines)
+    return _LIGHTER, "lighter_day", variable, day_name, "\n".join(lines), read + added
 
 
 def _kraken(
     target: SourceTarget, folder: Path, first: date, last: date, day_name: str, variable: str
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str, str, str]:
+    read = f"kraken_trades({str(folder)!r}, {day_name})"
     lines = [
         f"# Kraken spot, {target.symbol}: every trade. For your own use.",
         "# timestamp: seconds since 1970, UTC (time is the same). price: in the quote currency.",
         "# volume: in the base asset. type: b buy, s sell. order_type: m market, l limit.",
         f"# Downloaded {first} to {last}. Change the day to load another.",
         f"{day_name} = date({first.year}, {first.month}, {first.day})",
-        f"{variable} = kraken_trades({str(folder)!r}, {day_name})",
+        f"{variable} = {read}",
         f"{variable}.head()",
     ]
-    return _KRAKEN, "kraken_trades", variable, day_name, "\n".join(lines)
+    return _KRAKEN, "kraken_trades", variable, day_name, "\n".join(lines), read
 
 
 def _hyperliquid(
@@ -387,7 +395,7 @@ def _hyperliquid(
     last: date,
     day_name: str,
     variable: str,
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str, str, str]:
     lines = [
         f"# Hyperliquid, {target.symbol}: {data}. Its own files, unpacked here as they are.",
         "# Hyperliquid does not document their columns. Times are UTC.",
@@ -397,22 +405,26 @@ def _hyperliquid(
         f"# Downloaded {first} to {last}. Change the day to load another.",
         f"{day_name} = date({first.year}, {first.month}, {first.day})",
     ]
+    call = f"pl.read_ndjson({read})"
     if data == "order-book":
         lines += [
             "# One file is one hour of one coin: add a number to read a later hour.",
-            f"{variable} = pl.read_ndjson({read})",
+            f"{variable} = {call}",
         ]
     elif data == "trades":
         lines += [
             f"# Every coin is in here, not only {target.symbol}. One file is one part of the day.",
-            f"{variable} = pl.read_ndjson({read})",
+            f"{variable} = {call}",
         ]
     else:
+        call = f"pl.read_csv({read})"
         lines += [
             "# The day's file holds every coin, with funding and open interest together.",
-            f"{variable} = pl.read_csv({read})",
+            f"{variable} = {call}",
             f'if "coin" in {variable}.columns:',
             f'    {variable} = {variable}.filter(pl.col("coin") == {target.symbol!r})',
         ]
+        only = f'table.filter(pl.col("coin") == {target.symbol!r})'
+        call = f'(lambda table: {only} if "coin" in table.columns else table)({call})'
     lines.append(f"{variable}.head()")
-    return _HYPERLIQUID, "hyperliquid_bytes", variable, day_name, "\n".join(lines)
+    return _HYPERLIQUID, "hyperliquid_bytes", variable, day_name, "\n".join(lines), call

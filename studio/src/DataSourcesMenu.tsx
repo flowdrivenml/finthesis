@@ -55,7 +55,7 @@ export default function DataSourcesMenu({
           // The icon-only sidebar has no room for the list.
           const label = e.currentTarget.querySelector("span");
           if (label && !label.checkVisibility())
-            return navigate("/data-sources/mine");
+            return navigate("/data-sources/" + sources[0].id);
           setOpen(!open);
           localStorage.setItem(KEY, String(!open));
         }}
@@ -70,7 +70,6 @@ export default function DataSourcesMenu({
       </button>
       {open && (
         <div className="sb-list" role="group" aria-label="Sources">
-          {link("mine", "My data", "")}
           {sources.map((s) => link(s.id, s.name, s.tag))}
           <hr />
           {libraries.map((l) => link(l.id, l.name, l.tag))}

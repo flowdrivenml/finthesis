@@ -42,3 +42,11 @@ Bars for US stocks and ETFs come from Alpaca with the person's own key, for
 their own research only. The answers are kept as sent, and the same bars in the
 `bars` format beside them, with `shares` as the volume unit. The data must not
 be shared or published.
+
+## Deleting
+
+`Store.cut` deletes datasets, or some files of their newest version, which makes a new version. It deletes only files that FinThesis downloaded or made, inside `data/downloads` and `data/adapters`. A file that another dataset or an older version uses stays. A note in `data/store/.deleting` comes first, then `dataset.json`, the database, and the files last. `Store.leftovers` finds what a stopped deletion left.
+
+## What a notebook read
+
+`data(...)` and the readers in Get data's notebooks note the files they read, by fingerprint and days, in `.reads/` inside the project. No data is copied. `forge.lab.tracking.prepare` puts the same list in a saved result. `reads.py` compares it with what is there now, and finds the same files again by fingerprint. Files opened directly by their path are not noted.

@@ -8,6 +8,7 @@ from typing import Any, Literal, overload
 
 from forge.shared.paths import ProjectPaths
 
+from . import reads
 from .store import Store, StoreError
 
 
@@ -59,24 +60,34 @@ def data(
     store = Store(paths or ProjectPaths.resolve())
     dataset = store.load(name, kind)
     chosen = dataset.version(version)
+    if kind == "raw" and (start is not None or end is not None):
+        raise StoreError("Raw files cannot be cut by time.")
+    low = None if start is None else nanoseconds(start)
+    high = None if end is None else nanoseconds(end)
+    asked = reads.Read(kind=kind, name=name, version=version, start=low, end=high)
+    same = reads.chosen(store.folder(kind, name), dataset, asked)
+    if same is not None:
+        return same if kind == "raw" else _frame(same, low, high)
     if (state := store.state(dataset, chosen)) != "ready":
+        if state == "missing" and store.deleted(dataset, chosen):
+            raise StoreError(
+                f"Some files of version {chosen.version} of {name} were deleted. "
+                "Use the newest version, or download those days again."
+            )
         raise StoreError(
             f"A file of {name} is {state}. Run `ft data check {name} --full` to look closer."
         )
-    files = [store.location(dataset, file) for file in chosen.files]
+    reads.noted(dataset, asked, reads.current(dataset, asked))
     if kind == "raw":
-        if start is not None or end is not None:
-            raise StoreError("Raw files cannot be cut by time.")
-        return files
+        return [store.location(dataset, file) for file in chosen.files]
+    ordered = sorted(chosen.files, key=lambda file: file.start_time or 0)
+    return _frame([store.location(dataset, file) for file in ordered], low, high)
 
+
+def _frame(files: list[Path], low: int | None, high: int | None) -> Any:
     import polars as pl
 
-    low = None if start is None else nanoseconds(start)
-    high = None if end is None else nanoseconds(end)
-    ordered = sorted(
-        zip(chosen.files, files, strict=True), key=lambda item: item[0].start_time or 0
-    )
-    frame = pl.concat([pl.scan_parquet(path) for _, path in ordered])
+    frame = pl.concat([pl.scan_parquet(path) for path in files])
     time = pl.col("event_time").cast(pl.Int64)
     if low is not None:
         frame = frame.filter(time >= low)

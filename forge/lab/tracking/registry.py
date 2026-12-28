@@ -244,6 +244,7 @@ async def compare(connection: Connection, left: UUID, right: UUID) -> dict[str, 
         }
         return dict(
             inputs=item["inputs"],
+            data=item.get("data"),
             fingerprints=fingerprints,
             study_inputs=definition(item).get("inputs"),
         )
@@ -256,14 +257,16 @@ async def compare(connection: Connection, left: UUID, right: UUID) -> dict[str, 
             if k not in first or k not in second or _encode(first[k]) != _encode(second[k])
         )
 
-    comparable = bool(a["inputs"]) and inputs(a) == inputs(b)
+    comparable = bool(a["inputs"] or a.get("data")) and inputs(a) == inputs(b)
     same_metrics = bool(metrics(a)) and metrics(a) == metrics(b)
     same_method = all(
         definition(a).get(key) == definition(b).get(key)
         for key in ("partitions", "evaluation", "objectives")
     )
     missing = [
-        field for field in ("environment", "inputs", "metrics") if not a[field] or not b[field]
+        field
+        for field in ("environment", "inputs", "metrics")
+        if any(not (item[field] or field == "inputs" and item.get("data")) for item in (a, b))
     ]
     if any(
         not any(

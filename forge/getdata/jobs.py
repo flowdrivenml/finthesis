@@ -65,6 +65,8 @@ class GetJob(BaseModel):
     parts: list[GetPart]
     first: date
     last: date
+    # Only these days, both ends included, when they are not all of them.
+    only: list[tuple[date, date]] | None = None
     one_day: bool = False
     # Ask a source again for days that are here or were empty.
     refresh: bool = False
@@ -331,6 +333,7 @@ class Queue:
                 stopped=stopped,
                 folder=self.folder,
                 keep=job.then == "download",
+                only=job.only,
             )
             return
         await engine.run(
@@ -347,6 +350,7 @@ class Queue:
             stopped=stopped,
             folder=self.folder,
             keep=job.then == "download",
+            only=job.only,
             **self.options,  # pyright: ignore[reportArgumentType]
         )
 

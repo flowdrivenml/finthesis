@@ -264,7 +264,7 @@ def _options(chosen: DataTarget) -> DataTarget:
     )
 
 
-def _publish(
+def publish_notebook(
     paths: ProjectPaths, project: projects.Project, base: str, suffix: str, content: str
 ) -> str:
     """Write a new notebook under a name that is free."""
@@ -287,7 +287,7 @@ def _publish(
 _SAVED = "notebooks/__marimo__/"
 
 
-def _ignore_saved(paths: ProjectPaths, project: projects.Project) -> None:
+def ignore_saved(paths: ProjectPaths, project: projects.Project) -> None:
     """Keep marimo's saved outputs, which hold the data, out of the project's Git."""
     with WorkspaceOwnership(paths), ExitStack() as stack:
         folder = projects.checked_directory(stack, project)
@@ -383,7 +383,7 @@ def without_outputs(paths: ProjectPaths, project: projects.Project, file: str) -
         document["metadata"] = kept
     stem = file.removeprefix("notebooks/").removesuffix(".ipynb")
     content = json.dumps(document, indent=1) + "\n"
-    return _publish(paths, project, f"{stem}-without-outputs", ".ipynb", content)
+    return publish_notebook(paths, project, f"{stem}-without-outputs", ".ipynb", content)
 
 
 class OpenbbNotebook(BaseModel):
@@ -442,7 +442,9 @@ def openbb_notebook(context: ApplicationContext, body: OpenbbNotebook) -> Openbb
         text = openbb.code(topic, source, body.values)
         base = f"{topic.id}-{source.call.split('.')[0]}"
     content = notebook.single(body.editor, text, "obb, table")
-    name = _publish(paths, project, base, ".py" if body.editor == "marimo" else ".ipynb", content)
+    name = publish_notebook(
+        paths, project, base, ".py" if body.editor == "marimo" else ".ipynb", content
+    )
     env.assign(paths, project, body.environment, name)
     return OpenbbStarted(project=project.id, notebook=name)
 
@@ -474,11 +476,11 @@ def make_notebook(
             ]
         content = notebook.content(job.editor, sources)
         if job.source == "alpaca" or job.source in MORE_NAMES:
-            _ignore_saved(paths, project)
+            ignore_saved(paths, project)
         symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
         base = f"{job.parts[0].data}-{job.source}-{symbol}"
         suffix = ".py" if job.editor == "marimo" else ".ipynb"
-        return _publish(paths, project, base, suffix, content)
+        return publish_notebook(paths, project, base, suffix, content)
 
     def _latest(data: Store, job: GetJob) -> list[date]:
         """For one day: the day that was fetched."""

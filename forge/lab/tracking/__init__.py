@@ -17,11 +17,13 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from forge.datastore import reads
 from forge.lab import RegisteredSource, Research, ResearchRows, StreamRequest, projects
 from forge.lab.tracking import files
 
 type Scalar = str | int | float | Decimal | bool
 _LIMIT = 4 * 1024 * 1024
+_ROOM_FOR_READS = 2 * 1024 * 1024
 
 
 class _Record(BaseModel):
@@ -161,6 +163,8 @@ class _Result(_Record):
     inputs: list[_Input]
     evidence_at_preparation: dict[str, str]
     artifacts: dict[str, str]
+    # The files that data() and Get data's notebooks read. Older results have none.
+    data: list[reads.Read] = Field(default_factory=list[reads.Read])
 
     @model_validator(mode="after")
     def validate_files(self) -> Self:
@@ -309,6 +313,8 @@ def prepare(
             raise ValueError("Duplicate project source path.")
         evidence[key] = files.fingerprint(current.directory / name)
     sources = tuple((name, path.absolute()) for name, path in sorted(artifacts.items()))
+    notebook = f"notebooks/{project.notebook.name}" if project.notebook else None
+    used = reads.fitted(reads.in_session(current.directory, notebook), _ROOM_FOR_READS)
     payload = _encode(
         {
             "version": 1,
@@ -322,6 +328,7 @@ def prepare(
             "inputs": [_input(project, r, evidence) for r in inputs],
             "evidence_at_preparation": evidence,
             "artifacts": {name: files.fingerprint(path) for name, path in sources},
+            **({"data": [read.model_dump(mode="json") for read in used]} if used else {}),
         }
     )
     _validate_payload(payload)
@@ -522,6 +529,7 @@ def publish(project: Research, prepared: Prepared) -> Snapshot:
         raise ValueError("Project mismatch.")
     name = str(run_id)
     manifest = _manifest(prepared.payload, time.time_ns())
+    fresh = False
     if tuple(key for key, _ in prepared.sources) != tuple(sorted(checked.artifacts)):
         raise ValueError("Artifact sources disagree with result.")
     with ExitStack() as stack:
@@ -554,10 +562,23 @@ def publish(project: Research, prepared: Prepared) -> Snapshot:
                     raise ValueError("Publication destination changed.")
                 try:
                     files.commit(parent, stage, name)
+                    fresh = True
                 except FileExistsError:
                     pass
         os.fsync(parent)
         snapshot = inspect(project, run_id)
         if _encode(snapshot.manifest["result"]) != prepared.payload:
             raise ValueError("Conflicting immutable run.")
+        if fresh and checked.data and project.notebook:
+            try:
+                reads.saved(
+                    current.directory,
+                    f"notebooks/{project.notebook.name}",
+                    checked.data,
+                    str(run_id),
+                    "new",
+                )
+            except OSError as error:
+                # The result itself is complete.
+                print(f"What this notebook read could not be noted: {error}")
         return snapshot

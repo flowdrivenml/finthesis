@@ -130,6 +130,7 @@ try {
     await link("Notebooks").waitFor();
     assert.deepEqual(await links(page, "Data"), [
       "Get data",
+      "My data",
       "Instruments",
       "Datasets",
       "Markets",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **My data** is a page of its own in Studio. It shows what you downloaded or added yourself, by market, kind, source or project, with the days you have and the days that are missing. Get only missing days, look for newer ones, find moved files, and delete some days, one format or everything. FinThesis deletes only files that it downloaded or made. Older datasets stay under **Datasets**.
+- Saved results and notebooks know exactly which files of **My data** they read. When a new run would read others, the notebook, **My data** and **Results** say so, and you choose the same files as before or the new ones. A notebook from Get data that you already have needs a new cell: choose **Use in a notebook** once more.
 - **Get data** takes US stock bars and trades from Massive (formerly Polygon.io) with your own key, for personal use under rules you accept first. One button deletes everything from Massive.
 - Get data has a Kalshi source, used under Kalshi's Developer Agreement.
 - **Study** in Studio lists a few people and books worth studying, each with a reason you can check, four small notebooks and the study behind it.

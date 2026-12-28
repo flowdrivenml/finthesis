@@ -115,44 +115,6 @@
   align-items: flex-start;
   overflow-wrap: anywhere;
 }
-.ds-old {
-  padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-}
-.ds-add {
-  align-items: flex-start;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-width: 100%;
-}
-.ds-add select {
-  max-width: 100%;
-}
-.ds-drop {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 10px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
-}
-.ds-table {
-  overflow-x: auto;
-}
-.ds-table th,
-.ds-table td {
-  padding: 4px 12px 4px 0;
-  text-align: left;
-  white-space: nowrap;
-}
-.ds-table th small {
-  display: block;
-  font-weight: normal;
-}
-.ds-file {
-  overflow-wrap: anywhere;
-}
 
 .ds-page .ds-bars {
   display: grid;

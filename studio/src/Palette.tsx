@@ -106,17 +106,15 @@ export default function Palette({
           </CommandGroup>
         ))}
       <CommandGroup heading="Data sources">
-        {[{ id: "mine", name: "My data" }, ...sources, ...libraries].map(
-          (source) => (
-            <CommandItem
-              key={source.id}
-              value={"data source " + source.name}
-              onSelect={() => navigate("/data-sources/" + source.id)}
-            >
-              <Cable /> {source.name}
-            </CommandItem>
-          ),
-        )}
+        {[...sources, ...libraries].map((source) => (
+          <CommandItem
+            key={source.id}
+            value={"data source " + source.name}
+            onSelect={() => navigate("/data-sources/" + source.id)}
+          >
+            <Cable /> {source.name}
+          </CommandItem>
+        ))}
       </CommandGroup>
       <CommandGroup heading="Apps">
         {tools

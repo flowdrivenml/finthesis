@@ -16,6 +16,7 @@ import {
   HardDrive,
   History,
   House,
+  Layers,
   LayoutTemplate,
   Settings2,
   SlidersHorizontal,
@@ -212,6 +213,17 @@ export const tools: Tool[] = [
     defaultPinned: true,
   },
   {
+    id: "my-data",
+    name: "My data",
+    description: "What you have, for which days",
+    icon: Layers,
+    group: "data",
+    kind: "page",
+    path: "/my-data",
+    view: "MyData",
+    defaultPinned: true,
+  },
+  {
     id: "instruments",
     name: "Instruments",
     description: "Everything that can be traded, and its details",
@@ -365,6 +377,27 @@ export const subpages: Record<
 };
 
 export const tool = (id: string) => tools.find((item) => item.id === id);
+
+const MOVED = "/data-sources/mine";
+
+/** My data was a page under the sources. Its old addresses open the new one. */
+export function movedAddress(pathname: string) {
+  if (pathname !== MOVED && !pathname.startsWith(MOVED + "/")) return undefined;
+  const [kind, ...name] = pathname
+    .slice(MOVED.length + 1)
+    .split("/")
+    .filter(Boolean)
+    .map(decodeURIComponent);
+  return (kind === "raw" || kind === "canonical") && name.length
+    ? myDataPath({ open: [kind, ...name].join("/") })
+    : "/my-data";
+}
+
+/** My data with something chosen, such as one source or one dataset. */
+export function myDataPath(chosen: Record<string, string> = {}) {
+  const query = new URLSearchParams(chosen).toString().replaceAll("%2F", "/");
+  return "/my-data" + (query && "?" + query);
+}
 
 /** What the first segment of a URL shows, or undefined for an unknown page. */
 export function resolvePage(pathname: string) {

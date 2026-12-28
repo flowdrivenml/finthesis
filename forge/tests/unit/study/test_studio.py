@@ -19,7 +19,7 @@ def test_get_data_opens_with_the_choices_filled() -> None:
 
 def test_a_saved_sidebar_gets_study_once_beside_papers() -> None:
     saved = Layout(sections=[SidebarSection(id="mine", name="Mine", tools=["papers", "news"])])
-    seen = {"data-sources", "instruments"}
+    seen = {"data-sources", "my-data", "instruments"}
     assert offer(saved, seen).sections == [
         SidebarSection(id="mine", name="Mine", tools=["papers", "study", "news"])
     ]

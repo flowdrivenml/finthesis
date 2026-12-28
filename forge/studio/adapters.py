@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import threading
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Literal, cast
@@ -215,10 +216,42 @@ class Downloads:
             self.job = self.job.model_copy(update={"message": "; ".join(warnings[:5]) + more})
         return cast(dict[str, object], json.loads(output))
 
+    def convert(self, raw: Path, stopped: Callable[[], bool]) -> None:
+        """Make the standard format of an original that is here already."""
+        with self._lock:
+            if self.job.state == "running":
+                raise FinThesisError("A download is already running.")
+            self.job = AdapterJob(state="running", name=raw.name, step="Converting")
+            self._stopped = stopped()
+        watch = threading.Event()
+
+        def stop_it() -> None:
+            while not watch.wait(0.2):
+                if stopped():
+                    self.stop()
+
+        threading.Thread(target=stop_it, daemon=True).start()
+        try:
+            arguments = ["convert", str(raw), f"--out={self._out()}"]
+            made = str(self._step("Converting", arguments)["folder"])
+            self._step("Checking", ["check", made])
+            Store(self.context.paths).add(Path(made))
+            self.job = self.job.model_copy(update={"state": "done", "step": ""})
+        except Exception as error:
+            state = "stopped" if self._stopped else "failed"
+            message = "" if self._stopped else str(error)[:400]
+            self.job = self.job.model_copy(update={"state": state, "message": message})
+            raise
+        finally:
+            watch.set()
+
+    def _out(self) -> Path:
+        folder = "adapters-testing" if self.context.testing else "adapters"
+        return self.context.paths.data_root / folder
+
     def _run(self, body: Download) -> None:
         try:
-            folder = "adapters-testing" if self.context.testing else "adapters"
-            out = self.context.paths.data_root / folder
+            out = self._out()
             # The reader saw the size and said yes.
             raw = str(
                 self._step("Downloading", ["fetch", *_arguments(body), f"--out={out}", "--yes"])[
