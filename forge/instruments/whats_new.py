@@ -41,10 +41,14 @@ class Change:
     symbol: str
     name: str
     when: datetime
+    # The common column, or the exchange's own field.
     column: str
     label: str
     before: str | None
     after: str | None
+    # The same, as people read them.
+    was: str | None = None
+    now: str | None = None
 
 
 @dataclass
@@ -116,7 +120,7 @@ def whats_new(
     # Delisted and expired instruments are the point here.
     if wanted.status == "open":
         wanted = replace(wanted, status="any")
-    selected, _ = snapshot.select(wanted)
+    selected = snapshot.select(wanted).rows
     history = snapshot.history
     news = News()
     if not history.height:
@@ -160,15 +164,25 @@ def whats_new(
         leaving = row["status"] in GONE and old["status"] not in GONE
         if leaving:
             went.append(row | {"when": row["valid_from"]})
-        changes += [
-            Change(
-                row["exchange"], row["section"], row["symbol"], row["name"], row["valid_from"],
-                column, label, before, after,
-            )
-            for column, label, before, after in differences(old, row)
+        for item in differences(old, row):
             # Leaving has its own list.
-            if not (leaving and column == "status")
-        ]  # fmt: skip
+            if leaving and item.field == "status":
+                continue
+            changes.append(
+                Change(
+                    row["exchange"],
+                    row["section"],
+                    row["symbol"],
+                    row["name"],
+                    row["valid_from"],
+                    item.field,
+                    item.label,
+                    item.before,
+                    item.after,
+                    item.read(old, item.before),
+                    item.read(row, item.after),
+                )
+            )
     entries = _entries(snapshot, went)
     news.gone_total, news.gone = len(entries), entries[:_LIMIT]
     changes.sort(key=lambda c: (-c.when.timestamp(), c.name, c.label))

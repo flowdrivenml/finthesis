@@ -224,3 +224,55 @@ async def test_adding_and_removing_exchanges_through_ccxt(context: ApplicationCo
         # Added again, its saved list is there before anything is fetched.
         store.choose(context.paths.data_root, add=["kraken"])
         assert len((await api.get("/instruments")).json()["rows"]) == 1
+
+
+@pytest.mark.anyio
+async def test_plain_words_units_and_old_names(context: ApplicationContext) -> None:
+    await run(context.paths.data_root, "binance", "bybit", "okx", "bitget", "gateio")
+    async with client(context, page.Refreshes(context)) as api:
+        catalogue = (await api.get("/instruments/catalogue")).json()
+        words = {w["key"]: w for w in catalogue["fields"]}
+        assert words["max_leverage"]["label"] == "Maximum leverage"
+        assert words["max_leverage"]["originals"]
+        # A field with no explanation keeps its own name.
+        unexplained = [w for w in words.values() if w["topic"] == "Technical"]
+        assert unexplained and all(w["about"] == "Not explained yet" for w in unexplained)
+        assert all(":" in w["key"] for w in unexplained)
+
+        # Amounts in different units are not compared until one is chosen.
+        query = {"f": "smallest_order~le~1000000", "column": "smallest_order"}
+        found = (await api.get("/instruments", params=query)).json()
+        (need,) = found["needs_unit"]
+        assert need["key"] == "smallest_order" and {"BTC", "contracts"} <= set(need["units"])
+        coins = query | {"f": "smallest_order@BTC~le~1000000"}
+        found = (await api.get("/instruments", params=coins)).json()
+        assert not found["needs_unit"] and found["left_out"] > 0
+        single = [r for r in found["rows"] if not r["options"]]
+        assert single and all(r["shown"]["smallest_order"].endswith(" BTC") for r in single)
+
+        listed = await api.get("/instruments", params={"sort": "smallest_order"})
+        assert [n["key"] for n in listed.json()["needs_unit"]] == ["smallest_order"]
+
+        # A field the exchange starts sending later is kept, under its own name.
+        later = edited(
+            "bybit_linear",
+            lambda v: v["result"]["list"][0].update(brandNewRule="7"),  # type: ignore[index, union-attr]
+        )
+        await run(
+            context.paths.data_root,
+            "bybit",
+            now=NOW + DAY,
+            change=lambda name: later if name == "bybit_linear" else None,
+        )
+        catalogue = (await api.get("/instruments/catalogue")).json()
+        (new_field,) = [w for w in catalogue["fields"] if w["key"] == "bybit:brandNewRule"]
+        assert (new_field["topic"], new_field["example"]) == ("Technical", "7")
+
+        # The old name of a column still works.
+        old = (await api.get("/instruments", params={"f": "option~is~call"})).json()
+        new = (await api.get("/instruments", params={"f": "option_side~is~call"})).json()
+        assert old["total"] == new["total"] > 0
+
+        preview = (await api.get("/instruments/preview", params={"column": "price_step"})).json()
+        assert len({r["exchange"] for r in preview}) == 3
+        assert (await api.get("/instruments", params={"column": "nothing"})).status_code == 422

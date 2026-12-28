@@ -6,11 +6,22 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx
+import polars as pl
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.instruments import details as words
 from forge.instruments import store, through_ccxt
-from forge.instruments.browse import LABELS, Filter, Saved, Snapshot, Wanted, leaves, plain
+from forge.instruments.browse import (
+    LABELS,
+    Filter,
+    Saved,
+    Snapshot,
+    Wanted,
+    leaves,
+    plain,
+    read_key,
+)
 from forge.instruments.model import EXCHANGES
 from forge.instruments.refresh import ExchangeResult, names, refresh
 from forge.instruments.values import obj
@@ -53,6 +64,16 @@ class InstrumentRow(BaseModel):
     values: dict[str, str | None] = Field(default_factory=dict[str, str | None])
     # How many options a group holds.
     options: int | None = None
+    # The chosen columns as people read them, with their units.
+    shown: dict[str, str] = Field(default_factory=dict[str, str])
+
+
+class InstrumentUnits(BaseModel):
+    """Amounts counted in different units: one has to be chosen to compare them."""
+
+    key: str
+    label: str
+    units: list[str]
 
 
 class InstrumentList(BaseModel):
@@ -64,6 +85,54 @@ class InstrumentList(BaseModel):
     exchanges: list[InstrumentExchange]
     quotes: list[str]
     settles: list[str]
+    needs_unit: list[InstrumentUnits] = Field(default_factory=list[InstrumentUnits])
+
+
+class InstrumentOriginal(BaseModel):
+    exchange: str
+    label: str
+    names: list[str]
+
+
+class InstrumentWord(BaseModel):
+    """One detail in plain words, or one of an exchange's own without any."""
+
+    key: str
+    label: str
+    about: str
+    topic: str
+    kind: Literal["number", "date", "text"]
+    show: str
+    # The one exchange of a detail that has no explanation.
+    exchange: str = ""
+    coverage: str
+    originals: list[InstrumentOriginal]
+    example: str
+    # Which units an amount is counted in here.
+    units: list[str] = Field(default_factory=list[str])
+    ccxt: bool = False
+
+
+class InstrumentSet(BaseModel):
+    name: str
+    keys: list[str]
+
+
+class InstrumentCatalogue(BaseModel):
+    topics: list[str]
+    sets: list[InstrumentSet]
+    fields: list[InstrumentWord]
+
+
+class InstrumentFieldWords(BaseModel):
+    """One field of a record, in plain words where there are any."""
+
+    name: str
+    value: str
+    label: str
+    topic: str
+    about: str
+    text: str
 
 
 class InstrumentField(BaseModel):
@@ -116,6 +185,9 @@ class InstrumentDetails(BaseModel):
     also: list[InstrumentRef]
     # "ccxt <version>" when the record came through CCXT.
     through: str | None = None
+    # The main details as people read them, and every field with its words.
+    main_text: list[InstrumentDetail] = Field(default_factory=list[InstrumentDetail])
+    fields: list[InstrumentFieldWords] = Field(default_factory=list[InstrumentFieldWords])
 
 
 class InstrumentHistory(BaseModel):
@@ -372,6 +444,141 @@ def _reference(row: dict[str, object], labels: dict[str, str]) -> InstrumentRef:
     )
 
 
+def _text(snapshot: Snapshot, key: str, index: int, value: str | None) -> str:
+    """One cell as people read it."""
+    detail = read_key(key).detail
+    if detail and detail.column == "exchange" and value:
+        return snapshot.exchanges.get(value, value)
+    unit = snapshot.units(key)[index] if detail and detail.show in ("amount", "money") else None
+    return words.shown(detail, value, unit)
+
+
+def _column_name(snapshot: Snapshot, key: str) -> str:
+    found = read_key(key)
+    if found.detail:
+        return found.detail.name
+    matches = words.catalogue().by_field.get((found.exchange, found.name))
+    name = matches[0][1].name if matches else found.name
+    return f"{name} ({snapshot.exchanges.get(found.exchange, found.exchange)})"
+
+
+def _candidates(snapshot: Snapshot, selected: list[str]) -> list[int]:
+    """Rows to take examples from: the selected instrument, then well-known ones."""
+    rows = snapshot.rows
+    found: list[int] = []
+    if len(selected) == 3 and (row := snapshot.find(*selected)):
+        found.append(int(str(row["row"])))
+    bitcoin = rows.filter(
+        (pl.col("coin") == "BTC") & ~pl.col("status").is_in(["expired", "delisted"])
+    )
+    order = bitcoin.sort(
+        pl.col("type") != "perpetual", pl.col("quote") != "USDT", "type", "exchange", "symbol"
+    )
+    # One of each exchange and type first, so that examples come from different places.
+    first = order.unique(["exchange", "type"], keep="first", maintain_order=True)
+    found += first["row"].to_list()
+    return found
+
+
+def _example(snapshot: Snapshot, key: str, candidates: list[int]) -> str:
+    values = snapshot.values(key)
+    index = next((i for i in candidates if values[i] is not None), None)
+    if index is None:
+        present = values.is_not_null().arg_true()
+        index = int(present[0]) if present.len() else None
+    if index is None:
+        return "—"
+    return _text(snapshot, key, index, plain(values[index]))
+
+
+def _catalogue(snapshot: Snapshot, selected: list[str]) -> InstrumentCatalogue:
+    catalogue = words.catalogue()
+    explained, unexplained = snapshot.present
+    candidates = _candidates(snapshot, selected)
+    here = len(set(snapshot.rows["exchange"]))
+    fields: list[InstrumentWord] = []
+    for detail in catalogue.details.values():
+        exchanges = explained.get(detail.id)
+        if not exchanges:
+            continue
+        if len(exchanges) == here > 1:
+            coverage = "All exchanges"
+        elif len(exchanges) == 1:
+            coverage = f"Only {snapshot.exchanges[next(iter(exchanges))]}"
+        else:
+            coverage = (
+                "Most exchanges" if len(exchanges) > here / 2 else f"{len(exchanges)} exchanges"
+            )
+        units = snapshot.units(detail.id).drop_nulls().unique().to_list()
+        fields.append(
+            InstrumentWord(
+                key=detail.id,
+                label=detail.name,
+                about=detail.about,
+                topic=detail.topic,
+                kind=detail.kind,  # pyright: ignore[reportArgumentType]
+                show=detail.show,
+                coverage=coverage,
+                originals=[
+                    InstrumentOriginal(
+                        exchange=name,
+                        label=snapshot.exchanges[name],
+                        names=[n.field for n in found],
+                    )
+                    for name, found in detail.fields.items()
+                    if name in exchanges
+                ],
+                example=_example(snapshot, detail.id, candidates),
+                units=sorted(units),
+            )
+        )
+    for (exchange, name), numeric in sorted(unexplained.items()):
+        label = snapshot.exchanges[exchange]
+        records = snapshot.own(exchange)
+        example = next((records[i][name] for i in candidates if name in records[i]), None)
+        if example is None:
+            example = next((r[name] for r in records if name in r), "—")
+        fields.append(
+            InstrumentWord(
+                key=f"{exchange}:{name}",
+                label=name,
+                about=words.NOT_EXPLAINED,
+                topic=words.TECHNICAL,
+                kind="number" if numeric else "text",
+                show="text",
+                exchange=exchange,
+                coverage=f"Only {label}",
+                originals=[InstrumentOriginal(exchange=exchange, label=label, names=[name])],
+                example=example[:80],
+                ccxt=exchange not in EXCHANGES,
+            )
+        )
+    return InstrumentCatalogue(
+        topics=list(catalogue.topics),
+        sets=[InstrumentSet(name=n, keys=list(ids)) for n, ids in catalogue.sets.items()],
+        fields=fields,
+    )
+
+
+def _field_words(row: dict[str, object], name: str, value: str) -> InstrumentFieldWords:
+    exchange = str(row["exchange"])
+    detail = words.catalogue().of(exchange, str(row["section"]), name)
+    if detail is None:
+        return InstrumentFieldWords(
+            name=name, value=value, label=name, topic=words.TECHNICAL,
+            about=words.NOT_EXPLAINED, text=value,
+        )  # fmt: skip
+    common = words.raw_value(detail, exchange, name, value)
+    return InstrumentFieldWords(
+        name=name,
+        value=value,
+        label=detail.name,
+        topic=detail.topic,
+        about=detail.about,
+        text=words.shown(detail, common, words.unit(detail, row, name)),
+    )
+
+
 def _ccxt(context: ApplicationContext) -> InstrumentCcxt:
     """What can be added, read from files. Nothing is started or contacted."""
     paths, root = context.paths, context.paths.data_root
@@ -434,10 +641,11 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
         )
         snapshot = saved.snapshot()
         try:
-            ordered, total, left_out = snapshot.listing(wanted)
+            found = snapshot.listing(wanted)
             columns = {key: snapshot.values(key) for key in wanted.columns}
         except (ValueError, KeyError) as error:
             raise invalid(error) from None
+        ordered = found.rows
         pages = max(1, -(-ordered.height // _PAGE))
         page = min(page, pages)
         rows: list[InstrumentRow] = []
@@ -464,17 +672,25 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
                     type=row["type"],
                     status=row["status"],
                     values={k: plain(v[item["row"]]) for k, v in columns.items()},
+                    shown={
+                        k: _text(snapshot, k, item["row"], plain(v[item["row"]]))
+                        for k, v in columns.items()
+                    },
                 )
             )
         return InstrumentList(
             rows=rows,
-            total=total,
-            left_out=left_out,
+            total=found.total,
+            left_out=found.left_out,
             page=page,
             pages=pages,
             exchanges=_exchanges(snapshot),
             quotes=sorted(snapshot.rows["quote"].drop_nulls().unique()),
             settles=sorted(snapshot.rows["settle"].drop_nulls().unique()),
+            needs_unit=[
+                InstrumentUnits(key=key, label=_column_name(snapshot, key), units=units)
+                for key, units in found.needs.items()
+            ],
         )
 
     @api.get("/new")
@@ -537,6 +753,49 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
             changed_total=found.changed_total,
         )
 
+    @api.get("/catalogue")
+    def catalogue(show: Annotated[list[str] | None, Query()] = None) -> InstrumentCatalogue:
+        return _catalogue(saved.snapshot(), show or [])
+
+    @api.get("/preview")
+    def preview(
+        column: Annotated[list[str] | None, Query()] = None,
+        show: Annotated[list[str] | None, Query()] = None,
+    ) -> list[InstrumentRow]:
+        """Three real rows, from different exchanges when there are several."""
+        snapshot = saved.snapshot()
+        candidates = _candidates(snapshot, show or [])
+        seen: set[str] = set()
+        picked: list[int] = []
+        for index in candidates:
+            name = str(snapshot.rows["exchange"][index])
+            if name not in seen:
+                seen.add(name)
+                picked.append(index)
+        picked = list(dict.fromkeys(picked + candidates))[:3]
+        try:
+            columns = {key: snapshot.values(key) for key in (column or [])[:30]}
+        except (ValueError, KeyError) as error:
+            raise invalid(error) from None
+        rows: list[InstrumentRow] = []
+        for index in picked:
+            row = snapshot.rows.row(index, named=True)
+            rows.append(
+                InstrumentRow(
+                    exchange=row["exchange"],
+                    section=row["section"],
+                    symbol=row["symbol"],
+                    coin=row["coin"],
+                    name=row["name"] or row["symbol"],
+                    type=row["type"],
+                    status=row["status"],
+                    shown={
+                        k: _text(snapshot, k, index, plain(v[index])) for k, v in columns.items()
+                    },
+                )
+            )
+        return rows
+
     @api.get("/coins")
     def coins(search: str = "") -> list[str]:
         found = saved.snapshot().rows["coin"].drop_nulls()
@@ -564,7 +823,7 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
     ) -> list[InstrumentExpiry]:
         wanted = _wanted(search, exchange, "option", coin, quote, settle, status, f)
         try:
-            found, _ = saved.snapshot().select(wanted)
+            found = saved.snapshot().select(wanted).rows
         except (ValueError, KeyError) as error:
             raise invalid(error) from None
         expiries: dict[str | None, dict[tuple[object, ...], InstrumentStrike]] = {}
@@ -625,6 +884,18 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
             ],
             also=also,
             through=str(row["source"]) if str(row["source"]).startswith("ccxt ") else None,
+            main_text=[
+                InstrumentDetail(
+                    name=key,
+                    value=_text(snapshot, key, int(str(row["row"])), text),
+                )
+                for key in LABELS
+                if (text := plain(row[key])) is not None
+            ],
+            fields=[
+                _field_words(row, name, value)
+                for name, value in leaves(str(row["everything"])).items()
+            ],
         )
 
     @api.get("/ccxt")

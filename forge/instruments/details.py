@@ -232,7 +232,9 @@ _ORDERS = {
     "binance": {"spot": "base", "usdm": "base", "coinm": "contracts"},
     "bybit": {"spot": "base", "linear": "base", "option": "base"},
     "okx": {"SPOT": "base", "SWAP": "contracts", "FUTURES": "contracts", "OPTION": "contracts"},
-    "bitget": {"USDT-FUTURES": "base", "USDC-FUTURES": "base", "COIN-FUTURES": "base"},
+    # Its documentation says coins for coin-margined futures too, but the figures
+    # there (a smallest order of 1 BTCUSD) cannot be coins, so they get no unit.
+    "bitget": {"USDT-FUTURES": "base", "USDC-FUTURES": "base"},
     "gateio": {
         "spot": "base",
         "futures_usdt": "contracts",
@@ -282,3 +284,54 @@ def unit(detail: Detail, row: Mapping[str, object], name: str | None = None) -> 
         found = row.get(code)
         return str(found) if found else None
     return code
+
+
+def grouped(text: str) -> str:
+    """An exact number with thousands separators."""
+    sign = "-" if text.startswith("-") else ""
+    whole, dot, part = text.removeprefix("-").partition(".")
+    if not whole.isdigit():
+        return text
+    return f"{sign}{int(whole):,}{dot}{part}"
+
+
+def words(show: str, value: str | None, unit: str | None = None) -> str:
+    """A value in the common form as people read it. Nothing is rounded."""
+    if value is None or value == "":
+        return "—"
+    number = decimal(value)
+    if show == "date":
+        try:
+            return f"{datetime.fromisoformat(value):%-d %b %Y}"
+        except ValueError:
+            return value
+    if show == "percent" and number is not None:
+        return f"{_number(number * 100)}%"
+    if show == "times" and number is not None:
+        return f"{grouped(_number(number))}×"
+    if show == "hours" and number is not None:
+        return f"{_number(number)} {'hour' if number == 1 else 'hours'}"
+    if show in NUMBERS and number is not None:
+        text = grouped(value)
+        return f"{text} {unit}" if unit else text
+    if show == "yes/no":
+        return value[:1].upper() + value[1:]
+    if show == "list":
+        items = value.split("; ")
+        more = f", +{len(items) - 3} more" if len(items) > 3 else ""
+        # Items with several parts keep a stronger separator.
+        between = "; " if any(", " in item for item in items[:3]) else ", "
+        return between.join(items[:3]) + more
+    return value
+
+
+# Columns whose stored words are lower case.
+_CAPITAL = ("status", "type", "option")
+
+
+def shown(detail: Detail | None, value: str | None, unit: str | None = None) -> str:
+    """A common-form value of a detail as people read it. Without one, as it is."""
+    if detail is None:
+        return value or "—"
+    text = words(detail.show, value, unit)
+    return text[:1].upper() + text[1:] if detail.column in _CAPITAL else text

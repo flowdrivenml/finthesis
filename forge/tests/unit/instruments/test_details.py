@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from forge.instruments import details, query
-from forge.instruments.browse import leaves
+from forge.instruments.browse import differences, leaves
 
 from .exchange_answers import run
 
@@ -114,6 +114,7 @@ def row(exchange: str, section: str, **changes: object) -> dict[str, object]:
         ("largest_market_order", "maxMktSz", row("okx", "SWAP"), "contracts"),
         ("smallest_order", None, row("bitget", "SPOT", type="spot"), "BTC"),
         ("largest_order", None, row("bitget", "SPOT", type="spot"), None),
+        ("largest_order", None, row("bitget", "COIN-FUTURES", quote="USD"), None),
         ("largest_order", None, row("gateio", "futures_usdt"), "contracts"),
         ("largest_order", None, row("deribit", "future", settle="BTC", quote="USD"), "USD"),
         ("largest_order", None, row("deribit", "future", settle="USDC"), "BTC"),
@@ -127,3 +128,18 @@ def test_units(
     detail: str, name: str | None, instrument: dict[str, object], expected: str | None
 ) -> None:
     assert details.unit(details.catalogue().details[detail], instrument, name) == expected
+
+
+def test_a_change_is_told_in_the_same_words(tmp_path: Path) -> None:
+    asyncio.run(run(tmp_path, "bybit"))
+    found = query.table(tmp_path).filter(symbol="BTCUSDT", section="linear")
+    old: dict[str, object] = dict(found.row(0, named=True))
+    everything = str(old["everything"]).replace('"maxMktOrderQty":"', '"maxMktOrderQty":"9')
+    assert everything != old["everything"]
+    new: dict[str, object] = old | {"everything": everything}
+    (change,) = differences(old, new)
+    assert change.label == "Largest market order"
+    before = change.read(old, change.before)
+    after = change.read(new, change.after)
+    assert before and after and before.endswith(" BTC") and after.endswith(" BTC")
+    assert before != after

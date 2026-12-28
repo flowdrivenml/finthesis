@@ -195,6 +195,77 @@ test("find instruments and their details", { timeout: 180_000 }, async () => {
     await details.getByRole("button", { name: "Copy symbol" }).waitFor();
     await shot("options");
 
+    // The panel: search by meaning, a ready-made set and Undo, order by keyboard.
+    await page.goto(new URL("/instruments", page.url()).href);
+    await page.getByRole("button", { name: "Choose columns" }).click();
+    const panel = page.getByRole("dialog", { name: "Choose columns" });
+    const yours = panel.getByRole("region", { name: "Your columns" });
+    const chosen = () => yours.locator("li span").allInnerTexts();
+    const had = await chosen();
+    await panel.getByLabel("Find a detail").fill("stop order");
+    await panel.getByRole("checkbox", { name: "Trailing stop" }).waitFor();
+    await panel.getByLabel("Find a detail").fill("levrage");
+    await panel.getByRole("checkbox", { name: "Maximum leverage" }).waitFor();
+    await panel.getByLabel("Find a detail").fill("");
+    await panel
+      .getByRole("button", { name: "Leverage and fees" })
+      .first()
+      .click();
+    assert.deepEqual(await chosen(), [
+      "Exchange",
+      "Type",
+      "Maximum leverage",
+      "Hours between funding",
+      "Maker fee",
+      "Taker fee",
+    ]);
+    await panel.getByRole("button", { name: /^Undo/ }).click();
+    assert.deepEqual(await chosen(), had);
+    await yours.getByRole("button", { name: "Move Type up" }).focus();
+    await page.keyboard.press("Enter");
+    assert.equal((await chosen())[0], "Type");
+    await panel.getByLabel("Find a detail").fill("tick size");
+    assert.equal(await panel.getByText("priceFilter.tickSize").count(), 0);
+    await panel.getByLabel("Show the exchange’s own names").check();
+    await panel.getByText("priceFilter.tickSize").first().waitFor();
+    await panel.getByRole("table", { name: "Preview" }).waitFor();
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      await shot("columns-" + theme);
+    }
+    await page.setViewportSize({ width: 390, height: 800 });
+    assert.ok(
+      await panel.evaluate((e) => e.scrollWidth <= e.clientWidth),
+      "the panel fits a narrow screen",
+    );
+    await shot("columns-narrow");
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "detached" });
+    assert.equal(
+      await table.getByRole("columnheader").nth(1).innerText(),
+      "Type\n?",
+    );
+
+    // A list saved before the plain names keeps its columns.
+    await page.evaluate(() => {
+      localStorage.removeItem("instrument-table");
+      localStorage.setItem(
+        "instrument-columns",
+        JSON.stringify(["option", "bybit:leverageFilter.maxLeverage"]),
+      );
+    });
+    await page.reload();
+    for (const name of [
+      "Exchange",
+      "Status",
+      "Call or put",
+      "Maximum leverage (Bybit)",
+    ])
+      await table.getByRole("columnheader", { name }).waitFor();
+
     // More exchanges: nothing to choose from until CCXT is installed.
     await page.goto(new URL("/instruments", page.url()).href);
     await page.getByRole("button", { name: "Add exchanges" }).click();

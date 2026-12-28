@@ -15,9 +15,9 @@ topics = ["Basics", "Dates", "Order sizes", "Price rules", "Leverage and fees", 
 
 [sets]
 "Simple" = ["exchange", "type", "status", "price_step", "smallest_order"]
-"Before placing an order" = ["smallest_order", "smallest_order_value", "largest_market_order", "price_step", "size_step"]
-"Leverage and fees" = ["max_leverage", "funding_hours", "maker_fee", "taker_fee"]
-"Options" = ["expires", "strike", "option_side", "smallest_order"]
+"Before placing an order" = ["exchange", "type", "smallest_order", "largest_market_order", "price_step"]
+"Leverage and fees" = ["exchange", "type", "max_leverage", "funding_hours", "maker_fee", "taker_fee"]
+"Options" = ["exchange", "expires", "strike", "option_side", "smallest_order"]
 
 [[detail]]
 id = "exchange"
@@ -86,6 +86,14 @@ show = "text"
 column = "settle"
 fields = { binance = ["marginAsset"], bybit = ["settleCoin"], okx = ["settleCcy"], deribit = ["settlement_currency"] }
 checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument", "https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments", "https://docs.deribit.com/api-reference/market-data/public-get_instruments"]
+
+[[detail]]
+id = "section"
+name = "Exchange’s section"
+about = "Which part of the exchange’s own list it is in"
+topic = "Basics"
+show = "text"
+column = "section"
 
 [[detail]]
 id = "coin"
@@ -329,7 +337,7 @@ checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters
 
 [[detail]]
 id = "price_steps_by_price"
-name = "Higher price steps"
+name = "Steps at high prices"
 about = "The price step gets larger when the price is higher"
 topic = "Price rules"
 show = "list"
@@ -428,7 +436,7 @@ checked = ["https://github.com/binance/binance-spot-api-docs/blob/master/filters
 
 [[detail]]
 id = "mark_price_step"
-name = "Mark price step"
+name = "Mark price increment"
 about = "The smallest amount the mark price can move"
 topic = "Price rules"
 show = "number"
@@ -858,6 +866,7 @@ about = "Which accounts can trade this pair with borrowed money"
 topic = "Order types"
 show = "text"
 fields = { bybit = ["marginTrading"] }
+values = { bybit = { "none" = "None", "both" = "Both account types", "utaOnly" = "Unified account only", "normalSpotOnly" = "Classic account only" } }
 checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
 
 [[detail]]
@@ -867,6 +876,7 @@ about = "Whether it can be used in copy trading"
 topic = "Order types"
 show = "text"
 fields = { bybit = ["copyTrading"] }
+values = { bybit = { "none" = "No", "both" = "All account types", "utaOnly" = "Unified account only", "normalOnly" = "Classic account only" } }
 checked = ["https://bybit-exchange.github.io/docs/v5/market/instrument"]
 
 [[detail]]
@@ -885,6 +895,7 @@ about = "The way trading started for this pair"
 topic = "Order types"
 show = "text"
 fields = { okx = ["openType"] }
+values = { okx = { "fix_price" = "Fixed price", "pre_quote" = "Pre-quote", "call_auction" = "Call auction" } }
 checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
 
 [[detail]]
@@ -894,6 +905,7 @@ about = "Normal, early trading or a special kind of contract"
 topic = "Order types"
 show = "text"
 fields = { okx = ["ruleType"] }
+values = { okx = { "normal" = "Normal", "pre_market" = "Early trading", "rebase_contract" = "Rebase contract", "xperp" = "X-Perp" } }
 checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
 
 [[detail]]
@@ -1187,7 +1199,7 @@ checked = ["https://docs.deribit.com/api-reference/market-data/public-get_instru
 
 [[detail]]
 id = "block_price_step"
-name = "Block trade price step"
+name = "Block price increment"
 about = "The smallest price change for block trades"
 topic = "Price rules"
 show = "number"

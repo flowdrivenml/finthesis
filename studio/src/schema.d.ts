@@ -1446,6 +1446,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instruments/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalogue */
+        get: operations["catalogue_api_v1_instruments_catalogue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview
+         * @description Three real rows, from different exchanges when there are several.
+         */
+        get: operations["preview_api_v1_instruments_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instruments/coins": {
         parameters: {
             query?: never;
@@ -7450,6 +7487,15 @@ export interface components {
             /** Log */
             log: string[];
         };
+        /** InstrumentCatalogue */
+        InstrumentCatalogue: {
+            /** Topics */
+            topics: string[];
+            /** Sets */
+            sets: components["schemas"]["InstrumentSet"][];
+            /** Fields */
+            fields: components["schemas"]["InstrumentWord"][];
+        };
         /** InstrumentCcxt */
         InstrumentCcxt: {
             /** Environment */
@@ -7521,6 +7567,10 @@ export interface components {
             also: components["schemas"]["InstrumentRef"][];
             /** Through */
             through?: string | null;
+            /** Main Text */
+            main_text?: components["schemas"]["InstrumentDetail"][];
+            /** Fields */
+            fields?: components["schemas"]["InstrumentFieldWords"][];
         };
         /** InstrumentExchange */
         InstrumentExchange: {
@@ -7557,6 +7607,24 @@ export interface components {
              * @enum {string}
              */
             kind: "number" | "date" | "text";
+        };
+        /**
+         * InstrumentFieldWords
+         * @description One field of a record, in plain words where there are any.
+         */
+        InstrumentFieldWords: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+            /** Topic */
+            topic: string;
+            /** About */
+            about: string;
+            /** Text */
+            text: string;
         };
         /** InstrumentHistory */
         InstrumentHistory: {
@@ -7595,6 +7663,8 @@ export interface components {
             quotes: string[];
             /** Settles */
             settles: string[];
+            /** Needs Unit */
+            needs_unit?: components["schemas"]["InstrumentUnits"][];
         };
         /** InstrumentNews */
         InstrumentNews: {
@@ -7656,6 +7726,15 @@ export interface components {
             symbol?: string | null;
             /** Options */
             options?: number | null;
+        };
+        /** InstrumentOriginal */
+        InstrumentOriginal: {
+            /** Exchange */
+            exchange: string;
+            /** Label */
+            label: string;
+            /** Names */
+            names: string[];
         };
         /** InstrumentProgress */
         InstrumentProgress: {
@@ -7720,6 +7799,17 @@ export interface components {
             };
             /** Options */
             options?: number | null;
+            /** Shown */
+            shown?: {
+                [key: string]: string;
+            };
+        };
+        /** InstrumentSet */
+        InstrumentSet: {
+            /** Name */
+            name: string;
+            /** Keys */
+            keys: string[];
         };
         /** InstrumentStrike */
         InstrumentStrike: {
@@ -7742,6 +7832,57 @@ export interface components {
             instrument_type?: string | null;
             /** Data Types */
             data_types?: string[];
+        };
+        /**
+         * InstrumentUnits
+         * @description Amounts counted in different units: one has to be chosen to compare them.
+         */
+        InstrumentUnits: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Units */
+            units: string[];
+        };
+        /**
+         * InstrumentWord
+         * @description One detail in plain words, or one of an exchange's own without any.
+         */
+        InstrumentWord: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** About */
+            about: string;
+            /** Topic */
+            topic: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "number" | "date" | "text";
+            /** Show */
+            show: string;
+            /**
+             * Exchange
+             * @default
+             */
+            exchange: string;
+            /** Coverage */
+            coverage: string;
+            /** Originals */
+            originals: components["schemas"]["InstrumentOriginal"][];
+            /** Example */
+            example: string;
+            /** Units */
+            units?: string[];
+            /**
+             * Ccxt
+             * @default false
+             */
+            ccxt: boolean;
         };
         /** InventoryConfirmation */
         InventoryConfirmation: {
@@ -13809,6 +13950,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstrumentNews"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalogue_api_v1_instruments_catalogue_get: {
+        parameters: {
+            query?: {
+                show?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentCatalogue"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_api_v1_instruments_preview_get: {
+        parameters: {
+            query?: {
+                column?: string[] | null;
+                show?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentRow"][];
                 };
             };
             /** @description Validation Error */

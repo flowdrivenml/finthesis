@@ -9,9 +9,9 @@ import {
 import { X } from "lucide-react";
 import AddExchanges from "./AddExchanges";
 import { api, post, type Workspace } from "./api";
+import DetailPanel from "./DetailPanel";
 import InstrumentDetails from "./InstrumentDetails";
 import InstrumentOptions from "./InstrumentOptions";
-import InstrumentPicker from "./InstrumentPicker";
 import WhatsNew from "./WhatsNew";
 import {
   OPERATORS,
@@ -19,11 +19,17 @@ import {
   TYPES,
   address,
   ago,
+  base,
+  called,
+  canonical,
   chosen,
+  fromPercent,
   older,
   read,
-  say,
   title,
+  toPercent,
+  unitOf,
+  type Catalogue,
   type Field,
   type Job,
   type List,
@@ -32,18 +38,24 @@ import {
 } from "./instruments";
 import "./Instruments.css";
 
-const COLUMNS = "instrument-columns";
+// The table's columns after the instrument's name. The older list, kept under its
+// own name, held only what was added to these three.
+const COLUMNS = "instrument-table";
+const ADDED = "instrument-columns";
+const FIRST = ["exchange", "type", "status"];
 
-function remembered(): string[] {
+function list(name: string): string[] | null {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(COLUMNS) ?? "[]");
+    const saved: unknown = JSON.parse(localStorage.getItem(name) ?? "null");
     return Array.isArray(saved)
-      ? saved.filter((x) => typeof x === "string")
-      : [];
+      ? saved.filter((x) => typeof x === "string").map(canonical)
+      : null;
   } catch {
-    return [];
+    return null;
   }
 }
+const remembered = () =>
+  list(COLUMNS) ?? [...new Set([...FIRST, ...(list(ADDED) ?? [])])];
 
 /** A box that changes the page a moment after typing stops. */
 function Typed({
@@ -91,7 +103,7 @@ export default function Instruments({ navigate }: Workspace) {
 
   // Filtered details are shown as columns too.
   const shown = [
-    ...new Set([...columns, ...view.filters.map((filter) => filter.key)]),
+    ...new Set([...columns, ...view.filters.map((filter) => base(filter.key))]),
   ];
   const query = chosen(view);
   query.set("sort", view.sort);
@@ -105,6 +117,16 @@ export default function Instruments({ navigate }: Workspace) {
     queryFn: ({ signal }) => api<List>("/instruments?" + query, signal),
     placeholderData: keepPreviousData,
   });
+  const about = new URLSearchParams();
+  for (const part of view.selected ?? []) about.append("show", part);
+  // Asked for with the page, so that the panel opens at once.
+  const catalogue = useQuery({
+    queryKey: ["instrument-catalogue", about.toString()],
+    queryFn: ({ signal }) =>
+      api<Catalogue>("/instruments/catalogue?" + about, signal),
+    placeholderData: keepPreviousData,
+  });
+  const [tip, setTip] = useState<{ text: string; x: number; y: number }>();
   const fields = useQuery({
     queryKey: ["instrument-fields"],
     queryFn: ({ signal }) => api<Field[]>("/instruments/fields", signal),
@@ -153,7 +175,11 @@ export default function Instruments({ navigate }: Workspace) {
   const labels = Object.fromEntries(exchanges.map((e) => [e.name, e.label]));
   const saved = exchanges.filter((e) => e.count > 0);
   const running = !!job.data?.running;
-  const field = (key: string) => fields.data?.find((f) => f.key === key);
+  const words = catalogue.data?.fields ?? [];
+  const word = (key: string) => words.find((w) => w.key === base(key));
+  // An exchange's own field, saved by its name, is compared as it is written.
+  const field = (key: string) =>
+    key.includes(":") ? fields.data?.find((f) => f.key === key) : word(key);
   const refreshed = view.exchange
     ? saved.filter((e) => e.name === view.exchange)
     : saved;
@@ -196,33 +222,65 @@ export default function Instruments({ navigate }: Workspace) {
       </select>
     </label>
   );
-  const heading = (key: string, text: string) => (
-    <th
-      key={key}
-      aria-sort={
-        view.sort !== key
-          ? undefined
-          : view.descending
-            ? "descending"
-            : "ascending"
-      }
-    >
-      <button
-        onClick={() =>
-          go({ sort: key, descending: view.sort === key && !view.descending })
+  const explain = (event: React.SyntheticEvent<Element>, text: string) => {
+    const at = event.currentTarget.getBoundingClientRect();
+    setTip({ text, x: Math.min(at.left, innerWidth - 280), y: at.bottom + 4 });
+  };
+  const columnName = (key: string) =>
+    ({ name: "Instrument", exchange: "Exchange", type: "Type" })[key] ??
+    (key === "status"
+      ? "Status"
+      : words.length
+        ? called(key, words, labels)
+        : // Until the plain names arrive.
+          (fields.data?.find((f) => f.key === key)?.label ?? "…"));
+  const heading = (key: string) => {
+    const sorted = base(view.sort) === key;
+    const meaning = word(key)?.about;
+    const text = columnName(key);
+    return (
+      <th
+        key={key}
+        aria-sort={
+          !sorted ? undefined : view.descending ? "descending" : "ascending"
         }
+        onMouseEnter={(e) => meaning && explain(e, meaning)}
+        onMouseLeave={() => setTip(undefined)}
       >
-        {text}
-        {view.sort === key && (view.descending ? " ↓" : " ↑")}
-      </button>
-    </th>
-  );
-  const columnName = (key: string) => {
-    const found = field(key);
-    if (!found) return key;
-    return found.exchange
-      ? `${found.label} (${labels[found.exchange] ?? found.exchange})`
-      : found.label;
+        <span className="in-head">
+          <button
+            id={"in-head-" + key}
+            onFocus={(e) => meaning && explain(e, meaning)}
+            onBlur={() => setTip(undefined)}
+            onClick={() =>
+              go({ sort: key, descending: sorted && !view.descending })
+            }
+          >
+            {text}
+            {sorted && (view.descending ? " ↓" : " ↑")}
+          </button>
+          {meaning && key !== "name" && (
+            <button
+              className="in-what"
+              aria-label="Explain this column"
+              aria-describedby={"in-head-" + key}
+              onClick={(e) => (tip ? setTip(undefined) : explain(e, meaning))}
+              onBlur={() => setTip(undefined)}
+              onKeyDown={(e) => e.key === "Escape" && setTip(undefined)}
+            >
+              ?
+            </button>
+          )}
+        </span>
+      </th>
+    );
+  };
+  const cell = (row: Row, key: string) => {
+    if (key === "exchange") return labels[row.exchange];
+    if (key === "type") return row.options != null ? "Option" : title(row.type);
+    if (row.options != null) return "—";
+    if (key === "status") return row.status ? title(row.status) : "—";
+    return row.shown?.[key] ?? "—";
   };
 
   const rows = (row: Row) => {
@@ -255,16 +313,13 @@ export default function Instruments({ navigate }: Workspace) {
                 </span>
               </button>
             </td>
-            <td>{labels[row.exchange]}</td>
-            <td>Option</td>
-            <td>—</td>
             {shown.map((key) => (
-              <td key={key}>—</td>
+              <td key={key}>{cell(row, key)}</td>
             ))}
           </tr>
           {open && (
             <tr className="in-group">
-              <td colSpan={4 + shown.length}>
+              <td colSpan={1 + shown.length}>
                 <InstrumentOptions query={within.toString()} show={select} />
               </td>
             </tr>
@@ -287,11 +342,8 @@ export default function Instruments({ navigate }: Workspace) {
             <span className="muted mono">{row.symbol}</span>
           </button>
         </td>
-        <td>{labels[row.exchange]}</td>
-        <td>{title(row.type)}</td>
-        <td>{row.status ? title(row.status) : "—"}</td>
         {shown.map((key) => (
-          <td key={key}>{say(key, row.values?.[key])}</td>
+          <td key={key}>{cell(row, key)}</td>
         ))}
       </tr>
     );
@@ -435,7 +487,15 @@ export default function Instruments({ navigate }: Workspace) {
               {view.filters.map((filter, index) => {
                 const found = field(filter.key);
                 const kind = found?.kind ?? "text";
-                const name = columnName(filter.key);
+                const name = columnName(base(filter.key));
+                const meaning = filter.key.includes(":")
+                  ? undefined
+                  : word(filter.key);
+                const percent = meaning?.show === "percent";
+                const units = meaning?.units ?? [];
+                const asked = data.needs_unit?.some(
+                  (n) => n.key === filter.key,
+                );
                 return (
                   <div
                     className="row in-chip"
@@ -455,13 +515,56 @@ export default function Instruments({ navigate }: Workspace) {
                         </option>
                       ))}
                     </select>
-                    <Typed
-                      aria-label={"Value of " + name}
-                      type={kind === "date" ? "date" : "text"}
-                      inputMode={kind === "number" ? "decimal" : undefined}
-                      value={filter.value}
-                      change={(value) => setFilter(index, { value })}
-                    />
+                    {meaning?.show === "yes/no" ? (
+                      <select
+                        aria-label={"Value of " + name}
+                        value={filter.value}
+                        onChange={(e) =>
+                          setFilter(index, { value: e.target.value })
+                        }
+                      >
+                        <option value="">Choose</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                      </select>
+                    ) : (
+                      <span className="in-value">
+                        <Typed
+                          aria-label={"Value of " + name}
+                          type={kind === "date" ? "date" : "text"}
+                          inputMode={kind === "number" ? "decimal" : undefined}
+                          value={
+                            percent ? toPercent(filter.value) : filter.value
+                          }
+                          change={(value) =>
+                            setFilter(index, {
+                              value: percent ? fromPercent(value) : value,
+                            })
+                          }
+                        />
+                        {percent && "%"}
+                      </span>
+                    )}
+                    {(asked || unitOf(filter.key)) && (
+                      <select
+                        aria-label={"Unit of " + name}
+                        value={unitOf(filter.key)}
+                        onChange={(e) =>
+                          setFilter(index, {
+                            key: e.target.value
+                              ? `${base(filter.key)}@${e.target.value}`
+                              : base(filter.key),
+                          })
+                        }
+                      >
+                        <option value="">Which unit?</option>
+                        {units.map((unit) => (
+                          <option key={unit} value={unit}>
+                            {unit}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <button
                       className="icon"
                       aria-label={"Remove " + name}
@@ -513,26 +616,52 @@ export default function Instruments({ navigate }: Workspace) {
                 {data.total.toLocaleString()} instruments
               </span>
             </div>
+            {data.needs_unit?.map((need) => (
+              <p key={need.key} role="status" className="in-units">
+                {need.label} is counted in different units, which are not
+                compared.{" "}
+                {base(view.sort) === base(need.key) && !unitOf(view.sort) ? (
+                  <label>
+                    Sort by the amounts in{" "}
+                    <select
+                      value=""
+                      onChange={(e) =>
+                        go({ sort: `${need.key}@${e.target.value}` })
+                      }
+                    >
+                      <option value="">Which unit?</option>
+                      {need.units.map((unit) => (
+                        <option key={unit} value={unit}>
+                          {unit}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  "Choose one to use this filter."
+                )}
+              </p>
+            ))}
             {picker && (
-              <InstrumentPicker
+              <DetailPanel
                 label={picker === "filter" ? "Add a filter" : "Choose columns"}
-                fields={fields.data ?? []}
+                catalogue={catalogue.data}
+                failed={catalogue.error?.message}
                 exchanges={labels}
-                ticked={picker === "columns" ? columns : undefined}
+                show={about}
+                columns={picker === "columns" ? columns : undefined}
+                change={remember}
                 close={() => setPicker(null)}
-                pick={(key) => {
-                  if (picker === "columns")
-                    return remember(
-                      columns.includes(key)
-                        ? columns.filter((x) => x !== key)
-                        : [...columns, key],
-                    );
+                pick={({ key, kind, show }) => {
                   setPicker(null);
-                  const kind = field(key)?.kind ?? "text";
                   go({
                     filters: [
                       ...view.filters,
-                      { key, op: OPERATORS[kind][0][0], value: "" },
+                      {
+                        key,
+                        op: OPERATORS[kind][0][0],
+                        value: show === "yes/no" ? "yes" : "",
+                      },
                     ],
                   });
                 }}
@@ -554,11 +683,8 @@ export default function Instruments({ navigate }: Workspace) {
                   <table aria-label="Instruments">
                     <thead>
                       <tr>
-                        {heading("name", "Instrument")}
-                        {heading("exchange", "Exchange")}
-                        {heading("type", "Type")}
-                        {heading("status", "Status")}
-                        {shown.map((key) => heading(key, columnName(key)))}
+                        {heading("name")}
+                        {shown.map(heading)}
                       </tr>
                     </thead>
                     <tbody>{data.rows.map(rows)}</tbody>
@@ -570,7 +696,8 @@ export default function Instruments({ navigate }: Workspace) {
                 {data.left_out > 0 && (
                   <p className="muted">
                     {data.left_out.toLocaleString()} more left out, because the
-                    exchange does not give this detail.
+                    exchange does not give this detail, or counts it in a unit
+                    that cannot be compared.
                   </p>
                 )}
                 {data.pages > 1 && (
@@ -604,6 +731,15 @@ export default function Instruments({ navigate }: Workspace) {
             </div>
           </>
         )
+      )}
+      {tip && (
+        <div
+          role="tooltip"
+          className="in-tip"
+          style={{ left: tip.x, top: tip.y }}
+        >
+          {tip.text}
+        </div>
       )}
     </div>
   );
