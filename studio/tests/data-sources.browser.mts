@@ -158,8 +158,8 @@ test(
         route.fulfill({ json: { ready: true, build: "", source: true } }),
       );
       await list.getByRole("link", { name: /^Binance/ }).click();
-      await list.getByRole("link", { name: /^Kraken/ }).click();
-      await page.getByRole("heading", { name: "Kraken", level: 1 }).waitFor();
+      await list.getByRole("link", { name: /^Deribit/ }).click();
+      await page.getByRole("heading", { name: "Deribit", level: 1 }).waitFor();
       assert.equal(await data.getByRole("button").count(), 0);
       await page.goBack();
       await page.getByRole("heading", { name: "Binance", level: 1 }).waitFor();

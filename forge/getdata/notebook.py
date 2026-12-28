@@ -231,9 +231,7 @@ class _Cell:
 def _call(source: Source, number: int) -> _Cell:
     if isinstance(source.target, SourceTarget):
         return _Cell(
-            *more.cell(
-                source.target, source.data, source.folder, source.first, source.last, number
-            )
+            *more.cell(source.target, source.data, source.folder, source.first, source.last, number)
         )
     if source.target.source == "alpaca":
         return _alpaca(source, number)

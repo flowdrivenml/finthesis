@@ -9,8 +9,8 @@ from datetime import date
 from typing import Protocol
 
 from ..targets import SourceTarget
-from . import cryptohftdata, lighter
-from .base import Context, SourcePlan, SourceInfo, SourceMarket
+from . import cryptohftdata, kraken, lighter
+from .base import Context, SourceInfo, SourceMarket, SourcePlan
 
 
 class Source(Protocol):
@@ -27,4 +27,4 @@ class Source(Protocol):
     ) -> None: ...
 
 
-SOURCES: dict[str, Source] = {"cryptohftdata": cryptohftdata, "lighter": lighter}
+SOURCES: dict[str, Source] = {"cryptohftdata": cryptohftdata, "lighter": lighter, "kraken": kraken}

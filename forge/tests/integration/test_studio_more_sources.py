@@ -78,5 +78,7 @@ async def test_a_key_is_saved_only_once_accepted(tmp_path: Path) -> None:
         removed = (await client.post("/more/cryptohftdata/key/remove")).json()
         assert not removed["connected"]
     assert not any(
-        b"invented-key" in path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()
+        b"invented-key" in path.read_bytes()
+        for path in tmp_path.rglob("*")  # noqa: ASYNC240
+        if path.is_file()
     )

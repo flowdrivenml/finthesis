@@ -462,7 +462,8 @@ def make_notebook(
             )
             for part in job.parts
             # A source may have had nothing for these days, so there is no dataset.
-            if part.state == "done" and (data.folder("raw", part.dataset) / "dataset.json").is_file()
+            if part.state == "done"
+            and (data.folder("raw", part.dataset) / "dataset.json").is_file()
         ]
         if not sources:
             return ""

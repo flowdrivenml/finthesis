@@ -155,7 +155,10 @@ def test_two_markets_share_one_download_and_one_file(tmp_path: Path) -> None:
     assert shared == paths_of(ctx, eth)
     assert shared[0].read_bytes() == bucket.files[FIRST]
     held = engine.held_files(ctx.data, NAME)
-    assert str(held[0]["source_checksum"]) == "sha256:" + hashlib.sha256(bucket.files[FIRST]).hexdigest()
+    assert (
+        str(held[0]["source_checksum"])
+        == "sha256:" + hashlib.sha256(bucket.files[FIRST]).hexdigest()
+    )
     # Deleted only when no market uses it.
     ctx.data.delete(NAME, "raw", ctx.data_root)
     assert all(path.is_file() for path in shared)

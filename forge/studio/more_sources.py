@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from forge.getdata import engine, more
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
 from forge.getdata.more import cryptohftdata
-from forge.getdata.more.base import SourcePlan, SourceInfo, SourceMarket, Web
+from forge.getdata.more.base import SourceInfo, SourceMarket, SourcePlan, Web
 from forge.getdata.targets import SourceTarget
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
@@ -84,7 +84,9 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
         return more.SOURCES[id]
 
     def listed(id: str, venue: str, data: str) -> Path:
-        return downloads.data_root / downloads.folder / ".lists" / f"{id}.{venue or '_'}.{data}.json"
+        return (
+            downloads.data_root / downloads.folder / ".lists" / f"{id}.{venue or '_'}.{data}.json"
+        )
 
     def read(id: str, venue: str, data: str) -> tuple[date | None, list[SourceMarket]]:
         try:
@@ -137,9 +139,7 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
     @api.post("/{id}/markets")
     async def fetch(id: str, body: SourceList) -> SourceMarkets:
         try:
-            found = await source(id).markets(
-                downloads.context(source=id), body.venue, body.data
-            )
+            found = await source(id).markets(downloads.context(source=id), body.venue, body.data)
             if not found:
                 raise FinThesisError("The source sent an empty list.")
             path = listed(id, body.venue, body.data)
@@ -211,9 +211,7 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
             if not _KEY.fullmatch(key):
                 raise FinThesisError("That does not look like a key. Copy it again.")
             # Kept only once CryptoHFTData has accepted it.
-            async with Web(
-                downloads.context(source="cryptohftdata"), "CryptoHFTData", 1.0
-            ) as web:
+            async with Web(downloads.context(source="cryptohftdata"), "CryptoHFTData", 1.0) as web:
                 await cryptohftdata.token(web, key)
             downloads.keys.save("cryptohftdata", key)
         except _ERRORS as error:

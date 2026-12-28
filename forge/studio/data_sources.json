@@ -285,15 +285,16 @@
   {
    "id": "kraken",
    "name": "Kraken",
-   "about": "Trade history back to the first day of each pair.",
+   "about": "Every spot trade back to the first day of each pair.",
    "website": "https://www.kraken.com",
-   "terms": "Check its terms before sharing the data.",
+   "terms": "For your own use. Commercial use needs Kraken's permission.",
    "access": "free",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "bars",

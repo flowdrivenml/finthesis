@@ -26,7 +26,9 @@ def no_keys() -> Keys:
     return Keys(lambda source: None)
 
 
-def context(root: Path, transport: httpx.MockTransport | httpx.BaseTransport, **more_: object) -> Context:
+def context(
+    root: Path, transport: httpx.MockTransport | httpx.BaseTransport, **more_: object
+) -> Context:
     if (root / "forge").exists():
         data, data_root = Store(ProjectPaths(root, root / "data"), testing=True), root / "data"
     else:
@@ -35,9 +37,7 @@ def context(root: Path, transport: httpx.MockTransport | httpx.BaseTransport, **
     return Context(data, data_root, "downloads", transport=transport, **values)  # pyright: ignore[reportArgumentType]
 
 
-def run(
-    ctx: Context, target: SourceTarget, data: str, first: date, last: date
-) -> engine.Progress:
+def run(ctx: Context, target: SourceTarget, data: str, first: date, last: date) -> engine.Progress:
     ctx.progress = engine.Progress()
     asyncio.run(more.SOURCES[target.source].run(ctx, target, data, first, last))
     return ctx.progress
@@ -49,9 +49,8 @@ def queue(ctx: Context, **more_: object) -> Queue:
         lambda: ctx.data,
         transport=ctx.transport,
         keys=no_keys(),
-        today=TODAY,
         settings=FAST,
-        **more_,  # pyright: ignore[reportArgumentType]
+        **{"today": TODAY, **more_},  # pyright: ignore[reportArgumentType]
     )
 
 

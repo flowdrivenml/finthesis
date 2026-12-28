@@ -63,6 +63,7 @@ def test_works_means_the_downloader_accepts_it() -> None:
     assert {key: value for key, value in pages.items() if value} == {
         "cryptohftdata": {"trades", "order_book", "funding", "open_interest", "liquidations"},
         "lighter": {"trades", "open_interest", "mark_prices"},
+        "kraken": {"trades"},
     }
     assert all(
         item.status == "works"

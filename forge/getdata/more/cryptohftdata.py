@@ -23,7 +23,7 @@ from forge.shared.errors import FinThesisError
 from .. import engine
 from ..targets import SourceTarget
 from . import base
-from .base import SourceChoice, Context, SourcePlan, SourceInfo, SourceMarket, Web
+from .base import Context, SourceChoice, SourceInfo, SourceMarket, SourcePlan, Web
 
 API = "https://api.cryptohftdata.com/v1"
 GAPS = "https://www.cryptohftdata.com/docs/data-gaps-and-corrections"
@@ -177,7 +177,9 @@ def _needed(
     return hours, here, len(wanted)
 
 
-async def plan(ctx: Context, targets: list[SourceTarget], data: str, first: date, last: date) -> SourcePlan:
+async def plan(
+    ctx: Context, targets: list[SourceTarget], data: str, first: date, last: date
+) -> SourcePlan:
     first, last = base.over(ctx, first, last)
     exchange = venue(targets[0].venue, data)
     first, last, notes = _within(exchange, first, last)

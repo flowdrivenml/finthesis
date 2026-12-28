@@ -112,6 +112,13 @@ perpetual = "Since Jan 2025"
 detail = "Every market in one file a day"
 note = "Free public files. One day holds all markets, so it is large."
 
+[[market.source]]
+id = "kraken"
+page = true
+spot = "Since 2013"
+detail = "Only your pair is read from their ZIPs"
+note = "Free. Newest days come slowly, 1,000 trades a request."
+
 [[market]]
 id = "option-trades"
 group = "Trades"

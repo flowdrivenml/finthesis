@@ -35,7 +35,10 @@ APIS = {
     "robinhood": "https://api.rh.lighter.xyz/api/v1/orderBooks",
 }
 # The data here, its folder and its file in the bucket.
-_FILES = {"trades": ("trades", "trades.parquet"), "open-interest": ("open_interest_hourly", "oi.parquet")}
+_FILES = {
+    "trades": ("trades", "trades.parquet"),
+    "open-interest": ("open_interest_hourly", "oi.parquet"),
+}
 PACE = 4.0
 _S3 = "{http://s3.amazonaws.com/doc/2006-03-01/}"
 TERMS = (
@@ -205,9 +208,7 @@ def _within(exchange: str, first: date, last: date) -> tuple[date, date, list[st
 
 def _here(ctx: Context, name: str) -> set[date]:
     return {
-        date.fromisoformat(str(f["key"]))
-        for f in engine.held_files(ctx.data, name)
-        if f.get("key")
+        date.fromisoformat(str(f["key"])) for f in engine.held_files(ctx.data, name) if f.get("key")
     }
 
 
@@ -221,12 +222,7 @@ async def plan(
     held = [_here(ctx, t.dataset(data)) for t in targets]
     wanted = base.days(first, last)
     nothing = base.Nothing(ctx, f"lighter/{exchange}/{data}")
-    ask = [
-        d
-        for d in wanted
-        if ctx.refresh
-        or (not days.have(d) and d.isoformat() not in nothing)
-    ]
+    ask = [d for d in wanted if ctx.refresh or (not days.have(d) and d.isoformat() not in nothing)]
     listed: dict[date, tuple[str, int, str]] = {}
     if ask:
         async with Web(ctx, INFO.name, PACE) as web:
@@ -234,7 +230,9 @@ async def plan(
     fetch = [d for d in ask if d in listed and not (days.have(d) and days.etag(d) == listed[d][2])]
     if absent := [d for d in ask if d not in listed]:
         notes.append(f"{engine.said(absent)}: Lighter has published no file.")
-    if shared := [d for d in wanted if d not in fetch and days.have(d) and any(d not in h for h in held)]:
+    if shared := [
+        d for d in wanted if d not in fetch and days.have(d) and any(d not in h for h in held)
+    ]:
         notes.append(f"{len(shared)} day files are already here from another market.")
     notes.append(_SHARED)
     return SourcePlan(

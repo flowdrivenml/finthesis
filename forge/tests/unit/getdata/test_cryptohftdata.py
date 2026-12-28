@@ -52,7 +52,9 @@ class Source:
     """Serves hours of one day; every other hour is a 404, as the real one does."""
 
     def __init__(self, hours: tuple[int, ...] = (0, 5)) -> None:
-        self.files = {f"bybit/{DAY}/{h:02}/BTCUSDT_liquidations.parquet": hour_file(hour=h) for h in hours}
+        self.files = {
+            f"bybit/{DAY}/{h:02}/BTCUSDT_liquidations.parquet": hour_file(hour=h) for h in hours
+        }
         self.asked: list[str] = []
         self.headers: list[httpx.Headers] = []
         self.etag: str | None = None
@@ -278,7 +280,9 @@ def test_dates_the_exchange_does_not_have(tmp_path: Path) -> None:
 
 def test_odd_symbols_get_folders_of_their_own() -> None:
     names = {
-        SourceTarget(source="cryptohftdata", venue="hyperliquid_futures", type="perpetual", symbol=s).dataset("trades")
+        SourceTarget(
+            source="cryptohftdata", venue="hyperliquid_futures", type="perpetual", symbol=s
+        ).dataset("trades")
         for s in ("CASH:GOLD", "CASH-GOLD", "cash-gold", "kPEPE", "KPEPE", "../x")
     }
     assert len(names) == 6

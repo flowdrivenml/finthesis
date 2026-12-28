@@ -26,9 +26,10 @@ NAMES = {
 MORE_NAMES = {
     "cryptohftdata": "CryptoHFTData",
     "lighter": "Lighter",
+    "kraken": "Kraken",
 }
 ALL_NAMES = {**NAMES, **MORE_NAMES}
-type MoreId = Literal["cryptohftdata", "lighter"]
+type MoreId = Literal["cryptohftdata", "lighter", "kraken"]
 _SYMBOL = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$"
 _INVERSE_SECTIONS = ("coinm", "inverse", "COIN-FUTURES", "futures_btc")
 

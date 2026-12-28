@@ -27,11 +27,44 @@ _LIGHTER = '''def lighter_day(folder, day, column, value):
     (path,) = files_of(folder, day)
     return pl.scan_parquet(path).filter(pl.col(column) == value).collect()'''
 
+_KRAKEN = '''def kraken_trades(folder, day):
+    """One UTC day of trades: from Kraken's CSV, or from its saved Trades answers."""
+    text = ["price", "volume", "type", "order_type", "misc"]
+    columns = ["timestamp", *text, "trade_id"]
+    types = {c: pl.String for c in text} | {"timestamp": pl.Float64, "trade_id": pl.Int64}
+    start = datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()
+    frames = []
+    for path in files_of(folder, day):
+        if path.name.endswith(".jsonl"):
+            rows = [
+                [float(r[2]), r[0], r[1], r[3], r[4], r[5], r[6]]
+                for line in path.read_text().splitlines()
+                for key, found in json.loads(line)["result"].items()
+                if key != "last"
+                for r in found
+            ]
+            frame = pl.DataFrame(rows, schema={c: types[c] for c in columns}, orient="row").lazy()
+        else:
+            frame = pl.scan_csv(path, schema_overrides=types)
+        inside = pl.col("timestamp").is_between(start, start + 86_400, closed="left")
+        frames.append(frame.filter(inside).select(columns).collect())
+    return (
+        pl.concat(frames)
+        .unique("trade_id", keep="first")
+        .sort("trade_id")
+        .with_columns(
+            time=pl.from_epoch((pl.col("timestamp") * 1e6).cast(pl.Int64), time_unit="us")
+            .dt.replace_time_zone("UTC"),
+            price=pl.col("price").cast(pl.Float64),
+            volume=pl.col("volume").cast(pl.Float64),
+        )
+    )'''
+
 # The helpers, and the names each gives the other cells.
-GIVEN = {_HOURS: ["recorded_hours"], _LIGHTER: ["lighter_day"]}
+GIVEN = {_HOURS: ["recorded_hours"], _LIGHTER: ["lighter_day"], _KRAKEN: ["kraken_trades"]}
 
 _UNITS = (
-    "# Numbers are written as text to keep every digit: pl.col(\"price\").cast(pl.Float64).\n"
+    '# Numbers are written as text to keep every digit: pl.col("price").cast(pl.Float64).\n'
     "# Sizes are in the base coin on most exchanges; OKX counts contracts, BitMEX its own units.\n"
     "# received_time: nanoseconds, when CryptoHFTData received the row. time: added here, UTC."
 )
@@ -70,6 +103,8 @@ def cell(
 ) -> tuple[str, str, str, str, str]:
     day_name = f"day_{number}"
     variable = f"{data.replace('-', '_')}_{number}"
+    if target.source == "kraken":
+        return _kraken(target, folder, first, last, day_name, variable)
     if target.source == "lighter":
         return _lighter(target, data, folder, first, last, day_name, variable)
     time, columns = _COLUMNS[data]
@@ -131,3 +166,18 @@ def _lighter(
         f"{variable}.head()",
     ]
     return _LIGHTER, "lighter_day", variable, day_name, "\n".join(lines)
+
+
+def _kraken(
+    target: SourceTarget, folder: Path, first: date, last: date, day_name: str, variable: str
+) -> tuple[str, str, str, str, str]:
+    lines = [
+        f"# Kraken spot, {target.symbol}: every trade. For your own use.",
+        "# timestamp: seconds since 1970, UTC (time is the same). price: in the quote currency.",
+        "# volume: in the base asset. type: b buy, s sell. order_type: m market, l limit.",
+        f"# Downloaded {first} to {last}. Change the day to load another.",
+        f"{day_name} = date({first.year}, {first.month}, {first.day})",
+        f"{variable} = kraken_trades({str(folder)!r}, {day_name})",
+        f"{variable}.head()",
+    ]
+    return _KRAKEN, "kraken_trades", variable, day_name, "\n".join(lines)

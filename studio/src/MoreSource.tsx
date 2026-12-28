@@ -29,7 +29,7 @@ const amount = (bytes: number) =>
 
 const lasting = (seconds: number) =>
   seconds < 90
-    ? `about ${seconds} seconds`
+    ? `about ${seconds} ${seconds === 1 ? "second" : "seconds"}`
     : seconds < 5400
       ? `about ${Math.round(seconds / 60)} minutes`
       : `about ${(seconds / 3600).toFixed(1)} hours`;

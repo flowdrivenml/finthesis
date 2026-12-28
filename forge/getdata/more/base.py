@@ -10,7 +10,7 @@ import json
 import os
 import shutil
 import uuid
-from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -232,7 +232,7 @@ class Web:
         await self._open.__aexit__(None, None, None)
         await self.__aenter__()
 
-    async def _patiently[T](self, ask: Callable[[], Any]) -> T:
+    async def _patiently[T](self, ask: Callable[[], Awaitable[T]]) -> T:
         for attempt in range(6):
             try:
                 return await ask()
@@ -270,9 +270,10 @@ class Web:
 
         async def once() -> Arrived:
             sha, md5, size = hashlib.sha256(), hashlib.md5(usedforsecurity=False), 0
-            partial.unlink(missing_ok=True)
+            partial.unlink(missing_ok=True)  # noqa: ASYNC240 - a quick local call
             async with self.http.stream(url, headers=headers) as response:
-                if response.status_code != 200:
+                # A part of a file must be answered with that part, not the whole.
+                if response.status_code != (206 if headers and "Range" in headers else 200):
                     raise FinThesisError(f"{self.label} did not send the file.")
                 with partial.open("xb") as output:
                     async for chunk in response.aiter_raw(chunk_size=1024**2):
@@ -293,7 +294,7 @@ class Web:
         try:
             return await self._patiently(once)
         except BaseException:
-            partial.unlink(missing_ok=True)
+            partial.unlink(missing_ok=True)  # noqa: ASYNC240 - a quick local call
             raise
 
 
@@ -325,7 +326,9 @@ def fingerprint(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def entry(path: Path, key: str, start: int, end: int, url: str, **more: object) -> dict[str, object]:
+def entry(
+    path: Path, key: str, start: int, end: int, url: str, **more: object
+) -> dict[str, object]:
     """One file as ``dataset.json`` describes it."""
     return {
         "path": str(path),
@@ -349,9 +352,7 @@ def keep_files(
 ) -> None:
     """Add what arrived to the dataset."""
     if files:
-        engine.add_raw(
-            ctx.data, ctx.downloads, target, kind, name, files, ctx.keep, **said
-        )
+        engine.add_raw(ctx.data, ctx.downloads, target, kind, name, files, ctx.keep, **said)
 
 
 def ask_first(ctx: Context, size: int | None, *, unknown_is_big: bool = False) -> None:

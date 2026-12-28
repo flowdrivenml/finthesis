@@ -9352,8 +9352,8 @@ export interface components {
              */
             hold: boolean;
         };
-        /** @constant */
-        MoreId: "cryptohftdata";
+        /** @enum {string} */
+        MoreId: "cryptohftdata" | "lighter" | "kraken";
         /** MyAppend */
         MyAppend: {
             /**
@@ -11822,6 +11822,12 @@ export interface components {
             base?: string | null;
             /** Quote */
             quote?: string | null;
+            /** Number */
+            number?: number | null;
+            /** Price Step */
+            price_step?: string | null;
+            /** Size Step */
+            size_step?: string | null;
         };
         /** SourceMarkets */
         SourceMarkets: {
@@ -11958,6 +11964,12 @@ export interface components {
             base?: string | null;
             /** Quote */
             quote?: string | null;
+            /** Number */
+            number?: number | null;
+            /** Price Step */
+            price_step?: string | null;
+            /** Size Step */
+            size_step?: string | null;
         };
         /** Sources */
         Sources: {
