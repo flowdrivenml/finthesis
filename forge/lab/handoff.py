@@ -232,6 +232,9 @@ _COMMON = {
     "fingerprint",
 }
 
+# Inventory rows also carry display aggregates, which are not stream filters.
+_DISPLAY_ONLY = frozenset({"synthetic", "members"})
+
 
 async def choices(
     paths: ProjectPaths,
@@ -253,7 +256,7 @@ async def choices(
     base = dict(registry=registry, environment="testing" if testing else "production")
     result: list[tuple[Group, ...]] = []
     for row in rows:
-        item: dict[str, Any] = dict(row)
+        item: dict[str, Any] = {k: v for k, v in row.items() if k not in _DISPLAY_ONLY}
         if item.keys() - _COMMON - extras[view]:
             raise ValueError("Unsupported input filters.")
         if view == "Normalized":
