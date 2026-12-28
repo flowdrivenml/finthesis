@@ -5,13 +5,16 @@ export async function adminChecks(page: Page) {
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await page.goto(new URL("/configuration", page.url()).href);
-  await button("Edit http.max_concurrent").click();
-  await page.getByLabel("New value").fill("5");
-  await button("Stage and continue").click();
-  await button("Edit http.max_attempts").click();
-  await page.getByLabel("New value").fill("7");
-  await button("Review change").click();
-  await page.getByText("Effective settings").waitFor();
+  // Settings are edited in their own rows, then reviewed and saved together.
+  const table = page.locator(".settings-table");
+  await button("Edit Maximum concurrent requests").click();
+  await table.locator("input").fill("5");
+  await button("Confirm Maximum concurrent requests").click();
+  await button("Edit Maximum attempts").click();
+  await table.locator("input").fill("7");
+  await button("Confirm Maximum attempts").click();
+  await button("Review & save").click();
+  await page.getByRole("heading", { name: "Review changes" }).waitFor();
   await button("Apply change").click();
   await page
     .getByText("Application settings saved.", { exact: false })
