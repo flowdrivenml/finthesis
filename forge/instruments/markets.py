@@ -14,6 +14,21 @@ from forge.instruments import finance_database, places, store
 from forge.instruments.model import SCHEMA
 
 NOT_KNOWN = "Not known"
+# Shown first on the Indices tab, in this order.
+WELL_KNOWN = (
+    "^GSPC",  # S&P 500
+    "^NDX",  # NASDAQ-100
+    "^GDAXI",  # DAX
+    "^FTSE",  # FTSE 100
+    "^DJI",
+    "^IXIC",
+    "^STOXX50E",
+    "^FCHI",
+    "^N225",
+    "^HSI",
+    "^RUT",
+    "^VIX",
+)
 SIZES = ("Mega Cap", "Large Cap", "Mid Cap", "Small Cap", "Micro Cap", "Nano Cap")
 # Filters and columns of each tab, in their first order.
 FILTERS: dict[str, tuple[str, ...]] = {
@@ -178,6 +193,13 @@ class Snapshot:
 
             itself = (pl.col("base") == pl.col("quote")).fill_null(False)
             return found.sort(itself, place("base") + place("quote"), place("base"), name)
+        if self.market == "indices":
+            # The indices people know first; most names begin with digits.
+            order = {symbol: index for index, symbol in enumerate(WELL_KNOWN)}
+            known = pl.col("symbol").replace_strict(
+                order, default=len(order), return_dtype=pl.Int32
+            )
+            return found.sort(known, name, pl.col("rank"))
         return found.sort(name, pl.col("rank"))
 
     def facet(self, wanted: Wanted, key: str) -> list[tuple[str, int]]:
