@@ -1,13 +1,12 @@
-"""Apply the counting rules to one dated study.
+"""The rules of the study, applied to the dated CSV files.
 
-A study is a folder of CSV files. Everything here is worked out from those files,
-so anyone can repeat it without a network.
+A book is listed when at least three universities use it, counting only course
+lists that were found by searching for a topic. A person is listed when at least
+two independent sources name them. Whatever falls short, and is still shown, is
+marked as our own pick.
 """
 
-from __future__ import annotations
-
 import csv
-from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,59 +15,54 @@ SOURCES_NEEDED = 2
 STUDIES = Path(__file__).parent
 
 
-def latest() -> Path:
-    """The newest dated study. Older ones stay beside it."""
-    return max(STUDIES.glob("????-??-??"))
+def latest(root: Path = STUDIES) -> Path:
+    """The newest dated study. An older one stays beside it."""
+    return max(path for path in root.glob("????-??-??") if path.is_dir())
 
 
 def read(folder: Path, name: str) -> list[dict[str, str]]:
-    with (folder / f"{name}.csv").open(encoding="utf-8", newline="") as file:
-        return list(csv.DictReader(file))
+    with (folder / f"{name}.csv").open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def universities(folder: Path, *, fair: bool = True) -> dict[str, set[str]]:
+    """For each book, the universities that count. `fair=False` counts every list read."""
+    lists = {row["list_id"]: row for row in read(folder, "lists")}
+    found: dict[str, set[str]] = {row["book_id"]: set() for row in read(folder, "books")}
+    for use in read(folder, "uses"):
+        course = lists[use["list_id"]]
+        if use["own_author"] != "no" or course["status"] != "read":
+            continue
+        if fair and use["found_by"] != "topic":
+            continue
+        found[use["book_id"]].add(course["university"])
+    return found
+
+
+def passing(folder: Path, needed: int = UNIVERSITIES_NEEDED, *, fair: bool = True) -> set[str]:
+    return {book for book, names in universities(folder, fair=fair).items() if len(names) >= needed}
 
 
 @dataclass(frozen=True)
 class Person:
-    awards: tuple[str, ...]
-    books: tuple[str, ...]
-    givers: tuple[str, ...]
-
-    @property
-    def sources(self) -> int:
-        """Each giver of awards counts once; a book on the list counts once."""
-        return len(self.givers) + bool(self.books)
+    awards: list[dict[str, str]]
+    # A listed book counts once, however many there are.
+    book: str | None
+    sources: int
 
 
-def universities(folder: Path, *, only: Collection[str] | None = None) -> dict[str, list[str]]:
-    """The universities that use each book, without its authors' own courses.
-
-    ``only`` limits the count to those list ids.
-    """
-    lists = {row["list_id"]: row for row in read(folder, "lists")}
-    found: dict[str, set[str]] = {row["book_id"]: set() for row in read(folder, "books")}
-    for use in read(folder, "uses"):
-        source = lists[use["list_id"]]
-        if only is not None and use["list_id"] not in only:
-            continue
-        if use["own_author"] == "no" and source["status"] == "read":
-            found[use["book_id"]].add(source["university"])
-    return {book: sorted(names) for book, names in found.items()}
-
-
-def books(
-    folder: Path, *, needed: int = UNIVERSITIES_NEEDED, only: Collection[str] | None = None
-) -> set[str]:
-    return {book for book, names in universities(folder, only=only).items() if len(names) >= needed}
-
-
-def people(folder: Path, listed_books: Collection[str]) -> dict[str, Person]:
-    """What supports each person, given the books that are on the list."""
-    awards = [row for row in read(folder, "awards") if row["status"] == "confirmed"]
-    result = {}
+def people(folder: Path, listed_books: set[str]) -> dict[str, Person]:
+    awards = read(folder, "awards")
+    found: dict[str, Person] = {}
     for row in read(folder, "people"):
-        mine = [award for award in awards if award["person_id"] == row["person_id"]]
-        result[row["person_id"]] = Person(
-            awards=tuple(f"{award['award']} {award['year']}" for award in mine),
-            books=(row["book_id"],) if row["book_id"] in listed_books else (),
-            givers=tuple(sorted({award["giver"] for award in mine})),
-        )
-    return result
+        mine = [
+            award
+            for award in awards
+            if award["person_id"] == row["person_id"]
+            and award["status"] == "confirmed"
+            and award["source_kind"] != "winner's own page"
+        ]
+        book = row["book_id"] if row["book_id"] in listed_books else None
+        sources = len({award["giver"] for award in mine}) + bool(book)
+        found[row["person_id"]] = Person(mine, book, sources)
+    return found
