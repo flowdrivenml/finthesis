@@ -120,6 +120,15 @@ test("stocks and other markets", { timeout: 180_000 }, async () => {
     await page.getByText("Nothing matches these filters.").waitFor();
     await page.setViewportSize({ width: 390, height: 800 });
     await fits();
+    // Forex points at files people export themselves. Studio fetches none.
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await tabs.getByRole("button", { name: "Forex" }).click();
+    await page.getByRole("link", { name: /from Dukascopy\? Add it/ }).click();
+    await page
+      .getByRole("region", { name: "Files from Dukascopy" })
+      .getByText("cannot read these files yet")
+      .waitFor();
+    await shot("dukascopy");
     assert.equal(outside, 0);
     assert.deepEqual(failures, []);
   } finally {
