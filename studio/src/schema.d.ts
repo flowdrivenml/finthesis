@@ -1375,6 +1375,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-sources/ccxt/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remember
+         * @description The environment whose CCXT the Instruments list uses.
+         */
+        post: operations["remember_api_v1_data_sources_ccxt_environment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data-sources/ccxt/exchanges": {
         parameters: {
             query?: never;
@@ -5785,6 +5805,11 @@ export interface components {
             limited: number;
             /** Refreshed At */
             refreshed_at?: number | null;
+        };
+        /** CcxtEnvironment */
+        CcxtEnvironment: {
+            /** Environment */
+            environment: string;
         };
         /** @enum {string} */
         CellKind: "markdown" | "code" | "raw" | "unknown";
@@ -13477,6 +13502,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remember_api_v1_data_sources_ccxt_environment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CcxtEnvironment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CcxtEnvironment"];
                 };
             };
             /** @description Validation Error */

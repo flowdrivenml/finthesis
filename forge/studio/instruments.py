@@ -10,7 +10,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.instruments import store
 from forge.instruments.browse import LABELS, Filter, Saved, Snapshot, Wanted, leaves, plain
-from forge.instruments.model import EXCHANGES
 from forge.instruments.refresh import ExchangeResult, names, refresh
 from forge.instruments.values import obj
 from forge.shared.errors import FinThesisError
@@ -115,7 +114,7 @@ class InstrumentDetails(BaseModel):
 
 class InstrumentRefresh(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    exchanges: list[str] = Field(default_factory=list[str], max_length=len(EXCHANGES))
+    exchanges: list[str] = Field(default_factory=list[str], max_length=200)
 
 
 class InstrumentProgress(BaseModel):
@@ -138,8 +137,7 @@ def _reasons(failed: dict[str, str]) -> list[str]:
     return [f"{', '.join(names)}: {message}" for message, names in sections.items()]
 
 
-def _outcome(result: ExchangeResult) -> InstrumentProgress:
-    label = EXCHANGES[result.exchange]
+def _outcome(result: ExchangeResult, label: str) -> InstrumentProgress:
     failed = _reasons({s.section: s.message for s in result.sections if not s.ok})
     skipped = sum(s.skipped for s in result.sections)
     if result.message or failed:
@@ -170,13 +168,18 @@ class Refreshes:
         self.thread: threading.Thread | None = None
 
     def start(self, chosen: list[str]) -> InstrumentJob:
-        exchanges = names(chosen)
+        root = self.context.paths.data_root
+        exchanges = names(chosen, root, self.context.paths)
+        labels = store.shown(root)
         with self._lock:
             if self.job.running:
                 raise FinThesisError("A refresh is already running.")
             self.job = InstrumentJob(
                 running=True,
-                exchanges=[InstrumentProgress(exchange=n, label=EXCHANGES[n]) for n in exchanges],
+                exchanges=[
+                    InstrumentProgress(exchange=n, label=labels.get(n, n.title()))
+                    for n in exchanges
+                ],
             )
             started = threading.Event()
             self.thread = threading.Thread(target=self._run, args=(exchanges, started), daemon=True)
@@ -185,7 +188,8 @@ class Refreshes:
         return self.job.model_copy(deep=True)
 
     def _finished(self, result: ExchangeResult) -> None:
-        found = _outcome(result)
+        labels = store.shown(self.context.paths.data_root)
+        found = _outcome(result, labels.get(result.exchange, result.exchange.title()))
         with self._lock:
             self.job.exchanges = [
                 found if item.exchange == found.exchange else item for item in self.job.exchanges
@@ -203,6 +207,7 @@ class Refreshes:
                 settings=self.context.settings.http,
                 transport=self.transport,
                 done=self._finished,
+                paths=self.context.paths,
             )
 
         ending, why = "stopped", "Stopped. The older list is still there."
@@ -233,16 +238,15 @@ class Refreshes:
 
 def _exchanges(snapshot: Snapshot) -> list[InstrumentExchange]:
     counts = dict(snapshot.rows.group_by("exchange").len().iter_rows())
-    refreshable = set(names([]))
     found: list[InstrumentExchange] = []
-    for name, label in EXCHANGES.items():
+    for name, label in snapshot.exchanges.items():
         meta = store.read_meta(store.path_of(snapshot.data_root, name))
         failed = obj(meta.get("failed"))
         found.append(
             InstrumentExchange(
                 name=name,
                 label=label,
-                available=name in refreshable,
+                available=True,
                 count=counts.get(name, 0),
                 updated=str(meta["updated"]) if meta.get("updated") else None,
                 failed=_reasons({k: str(v) for k, v in failed.items()}),
@@ -276,12 +280,12 @@ def _wanted(
     )  # fmt: skip
 
 
-def _reference(row: dict[str, object]) -> InstrumentRef:
+def _reference(row: dict[str, object], labels: dict[str, str]) -> InstrumentRef:
     return InstrumentRef(
         exchange=str(row["exchange"]),
         section=str(row["section"]),
         symbol=str(row["symbol"]),
-        label=EXCHANGES[str(row["exchange"])],
+        label=labels[str(row["exchange"])],
         status=plain(row["status"]),
     )
 
@@ -394,7 +398,7 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
                 (row["strike"], row["quote"], row["settle"]),
                 InstrumentStrike(strike=plain(row["strike"])),
             )
-            reference = _reference(row)
+            reference = _reference(row, store.shown(context.paths.data_root))
             reference.label = str(row["symbol"])
             if row["option"] == "put":
                 strike.put = reference
@@ -420,7 +424,7 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
         others = others.filter(~others["status"].is_in(["expired", "delisted"]).fill_null(False))
         also: list[InstrumentRef] = []
         for other in others.sort("exchange", "symbol").head(30).iter_rows(named=True):
-            reference = _reference(other)
+            reference = _reference(other, snapshot.exchanges)
             reference.label = f"{reference.label} {reference.symbol}"
             also.append(reference)
         return InstrumentDetails(
@@ -428,7 +432,7 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
             section=section,
             symbol=symbol,
             name=str(row["name"] or symbol),
-            about=f"{EXCHANGES[exchange]} {_TYPE_NAMES.get(str(row['type']), 'instrument')}",
+            about=f"{snapshot.exchanges[exchange]} {_TYPE_NAMES.get(str(row['type']), 'instrument')}",
             main=[
                 InstrumentDetail(name=key, value=text)
                 for key in LABELS

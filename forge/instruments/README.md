@@ -27,3 +27,17 @@ Reading never contacts an exchange. Only public addresses are used.
   than 20% and more than 20 of its unexpired instruments are suddenly missing.
 
 Each exchange is one file in `exchanges/`: its requests and its field names.
+
+## More exchanges through CCXT
+
+CCXT stays optional. It runs from the environment chosen on the CCXT page, one
+process per exchange, and only `fetch_markets()` is called (`ccxt_worker.py`).
+These files are in `data/instruments/ccxt/`, with `source` `ccxt <version>`.
+
+    ft instruments refresh kraken
+
+- `symbol` is CCXT's `id`, the exchange's own name for it.
+- Fees and maximum leverage are filled only when the exchange's record states them.
+- Precision in significant digits is not a step, so both steps stay empty.
+- Only a common detail makes history; otherwise the newest record replaces the old one.
+- An instrument is delisted when missing from two good refreshes an hour apart.

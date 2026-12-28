@@ -46,6 +46,8 @@ COLUMNS: dict[str, Kind] = {
     "funding_hours": "exact",
     "maker_fee": "exact",
     "taker_fee": "exact",
+    # "exchange", or "ccxt <version>". Files written before this column are the former.
+    "source": "text",
     "everything": "text",
     "valid_from": "time",
     "valid_to": "time",

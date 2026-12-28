@@ -9,15 +9,17 @@ from pathlib import Path
 import httpx
 import polars as pl
 
-from forge.instruments import store
+from forge.instruments import store, through_ccxt
 from forge.instruments.exchanges import ADAPTERS
 from forge.instruments.exchanges.base import Api, Exchange, Fetch
 from forge.instruments.model import Item, Row
-from forge.instruments.values import dump, text
+from forge.instruments.values import dump, obj, text
+from forge.lab.environments import selection
 from forge.shared.config.models import HttpSettings
 from forge.shared.errors import FinThesisError
 from forge.shared.http.configured import open_configured_http_client
 from forge.shared.ownership import OwnershipConflictError, acquire_file_lock
+from forge.shared.paths import ProjectPaths
 
 
 @dataclass
@@ -45,14 +47,28 @@ class ExchangeResult:
         return not self.message and all(section.ok for section in self.sections)
 
 
-def names(exchanges: Sequence[str]) -> list[str]:
-    """The chosen exchanges, or every exchange."""
-    unknown = sorted(set(exchanges) - set(ADAPTERS))
+def names(
+    exchanges: Sequence[str], data_root: Path | None = None, paths: ProjectPaths | None = None
+) -> list[str]:
+    """The named exchanges, or every exchange on show. A new one must be one CCXT has."""
+    added = store.chosen(data_root).exchanges if data_root else []
+    chosen = list(dict.fromkeys(exchanges)) or [*ADAPTERS, *added]
+    unknown = sorted(set(chosen) - set(ADAPTERS) - set(added))
     if unknown:
-        raise FinThesisError(
-            f"Unknown exchange: {', '.join(unknown)}. Choose from {', '.join(ADAPTERS)}."
-        )
-    return list(dict.fromkeys(exchanges)) or list(ADAPTERS)
+        if data_root is None or paths is None:
+            raise FinThesisError(
+                f"Unknown exchange: {', '.join(unknown)}. Choose from {', '.join(ADAPTERS)}."
+            )
+        found = through_ccxt.installation(paths, store.chosen(data_root).environment)
+        if found is None:
+            raise FinThesisError(
+                f"Unknown exchange: {', '.join(unknown)}. More exchanges need CCXT, which "
+                "Studio installs from the CCXT page."
+            )
+        missing = sorted(set(unknown) - set(through_ccxt.listing(paths, found.environment)))
+        if missing:
+            raise FinThesisError(f"CCXT {found.version} does not offer {', '.join(missing)}.")
+    return chosen
 
 
 def _why(error: BaseException) -> str:
@@ -89,6 +105,7 @@ def _read(exchange: Exchange, section: str, found: list[Item]) -> store.Fetched:
                 "exchange": exchange.name,
                 "section": section,
                 "everything": dump(exchange.stable(section, item.raw)),
+                "source": "exchange",
             }
         except (ValueError, KeyError, TypeError, IndexError, ArithmeticError):
             found_names = (text(item.raw.get(key)) for key in exchange.keys)
@@ -143,24 +160,7 @@ async def _exchange(
                 result.sections.append(SectionResult(section, False, message=_why(answer)))
                 continue
             fetched = _read(exchange, section, answer)
-            merged = store.merge(rows, section, fetched, now)
-            skipped = len(fetched.unreadable) + fetched.unnamed
-            result.sections.append(
-                SectionResult(
-                    section,
-                    not merged.suspicious,
-                    count=len(fetched.rows),
-                    added=merged.added,
-                    changed=merged.changed,
-                    gone=merged.gone,
-                    skipped=skipped,
-                    message=merged.suspicious,
-                )
-            )
-            if not merged.suspicious:
-                for row in fetched.rows:
-                    kind = str(row["type"])
-                    result.types[kind] = result.types.get(kind, 0) + 1
+            _count(result, section, fetched, store.merge(rows, section, fetched, now))
         if rows:
             previous = store.read_meta(path)
             succeeded = any(section.ok for section in result.sections)
@@ -180,6 +180,90 @@ async def _exchange(
     return result
 
 
+async def _through_ccxt(
+    name: str,
+    paths: ProjectPaths | None,
+    data_root: Path,
+    clock: Callable[[], int],
+    limit: float,
+) -> ExchangeResult:
+    started = time.monotonic()
+    result = ExchangeResult(name)
+    path = store.path_of(data_root, name)
+    try:
+        lock = acquire_file_lock(path.with_name(f".{name}.lock"))
+    except OwnershipConflictError:
+        result.message = "This exchange is already being refreshed."
+        return result
+    try:
+        saved = store.chosen(data_root)
+        found = through_ccxt.installation(paths, saved.environment) if paths else None
+        if paths is None or found is None:
+            result.message = "CCXT is not installed."
+            return result
+        rows = store.read_rows(path)
+        previous = store.read_meta(path)
+        # The lease keeps package changes away while the worker runs.
+        with selection.lease(paths, found.environment) as (python, lease):
+            answered = await through_ccxt.run(python, lease, name, limit=limit)
+        now = clock()
+        answer = through_ccxt.read(name, answered, now)
+        waiting = {k: int(str(v)) for k, v in obj(previous.get("missing")).items()}
+        known = (str(row["section"]) for row in rows)
+        sections = dict.fromkeys((*answer.rows, *answer.unreadable, *known))
+        for section in sections:
+            fetched = store.Fetched(
+                [dict(row) for row in answer.rows.get(section, [])],
+                answer.unreadable.get(section, set()),
+                answer.unnamed,
+            )
+            merged = store.merge(rows, section, fetched, now, waiting=waiting)
+            _count(result, section, fetched, merged)
+        if rows:
+            succeeded = any(section.ok for section in result.sections)
+            store.write(
+                path,
+                rows,
+                {
+                    "updated": store.stamp(now) if succeeded else previous.get("updated"),
+                    "failed": {s.section: s.message for s in result.sections if not s.ok},
+                    "label": answer.label,
+                    "missing": waiting,
+                },
+            )
+        else:
+            result.message = "CCXT answered with no instruments."
+    except FinThesisError as error:
+        result.message = str(error)
+    except (OSError, ValueError, pl.exceptions.PolarsError) as error:
+        result.message = f"The list could not be saved or read: {error}"
+    finally:
+        lock.close()
+        result.seconds = time.monotonic() - started
+    return result
+
+
+def _count(
+    result: ExchangeResult, section: str, fetched: store.Fetched, merged: store.Merged
+) -> None:
+    result.sections.append(
+        SectionResult(
+            section,
+            not merged.suspicious,
+            count=len(fetched.rows),
+            added=merged.added,
+            changed=merged.changed,
+            gone=merged.gone,
+            skipped=len(fetched.unreadable) + fetched.unnamed,
+            message=merged.suspicious,
+        )
+    )
+    if not merged.suspicious:
+        for row in fetched.rows:
+            kind = str(row["type"])
+            result.types[kind] = result.types.get(kind, 0) + 1
+
+
 async def refresh(
     data_root: Path,
     exchanges: Sequence[str] = (),
@@ -189,18 +273,28 @@ async def refresh(
     done: Callable[[ExchangeResult], None] | None = None,
     clock: Callable[[], int] = time.time_ns,
     pace: float | None = None,
+    paths: ProjectPaths | None = None,
+    ccxt_timeout: float = through_ccxt.TIMEOUT,
 ) -> list[ExchangeResult]:
     """Refresh each chosen exchange, reporting each as it finishes."""
+    turn = asyncio.Semaphore(through_ccxt.AT_ONCE)
 
     async def one(name: str) -> ExchangeResult:
-        result = await _exchange(
-            ADAPTERS[name], data_root, settings or HttpSettings(), transport, clock, pace
-        )
+        if name in ADAPTERS:
+            result = await _exchange(
+                ADAPTERS[name], data_root, settings or HttpSettings(), transport, clock, pace
+            )
+        else:
+            async with turn:
+                result = await _through_ccxt(name, paths, data_root, clock, ccxt_timeout)
         if done:
             done(result)
         return result
 
-    chosen = names(exchanges)
+    chosen = names(exchanges, data_root, paths)
+    # Naming an exchange adds it to the list.
+    if added := [name for name in chosen if name not in ADAPTERS]:
+        store.choose(data_root, add=added)
     return list(await asyncio.gather(*(one(name) for name in chosen)))
 
 

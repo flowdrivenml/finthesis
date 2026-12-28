@@ -5,14 +5,14 @@ from pathlib import Path
 import polars as pl
 
 from forge.instruments import store
-from forge.instruments.model import EXCHANGES, SCHEMA
+from forge.instruments.model import SCHEMA
 
 
 def table(data_root: Path, exchange: str | None = None, *, history: bool = False) -> pl.DataFrame:
-    """The current rows, or every row, of one exchange or all."""
+    """The current rows, or every row, of one exchange or all that are on show."""
     frames = [
-        pl.read_parquet(path)
-        for name in ([exchange] if exchange else EXCHANGES)
+        store.load(path)
+        for name in ([exchange] if exchange else store.shown(data_root))
         if (path := store.path_of(data_root, name)).exists()
     ]
     if not frames:

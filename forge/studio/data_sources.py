@@ -17,6 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from forge.instruments import store
 from forge.lab import environments as env
 from forge.lab import projects
 from forge.lab.editors import Editor
@@ -130,6 +131,11 @@ class Exchanges(BaseModel):
     exchanges: list[str]
 
 
+class CcxtEnvironment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    environment: str = Field(min_length=1, max_length=36)
+
+
 def ccxt_exchanges(paths: ProjectPaths, environment: str) -> list[str]:
     """``ccxt.exchanges`` of that environment, read from its file, not imported."""
     with env.lease(paths, environment) as (python, _):
@@ -220,6 +226,12 @@ def router(context: ApplicationContext) -> APIRouter:
                 return LibraryStarted(notebook=create(context, library, body))
         except FinThesisError as error:
             raise HTTPException(409, str(error)) from None
+
+    @api.post("/ccxt/environment")
+    def remember(body: CcxtEnvironment) -> CcxtEnvironment:
+        """The environment whose CCXT the Instruments list uses."""
+        store.choose(context.paths.data_root, environment=body.environment)
+        return body
 
     @api.get("/ccxt/exchanges")
     def exchanges(environment: str) -> Exchanges:

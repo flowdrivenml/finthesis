@@ -14,7 +14,7 @@ from typing import cast
 import polars as pl
 
 from forge.instruments import query, store
-from forge.instruments.model import COLUMNS, EXCHANGES, GONE, HISTORY
+from forge.instruments.model import COLUMNS, GONE, HISTORY
 from forge.instruments.values import array, decimal, dump, obj, parse
 
 # The common details by the names people read. Identity and history are not offered.
@@ -125,6 +125,7 @@ class Snapshot:
         self.rows = rows.with_columns(
             name=pl.when(spot | pl.col("expires").is_null()).then(pair).otherwise(dated)
         ).with_row_index("row")
+        self.exchanges = store.shown(data_root)
         self._own: dict[str, list[dict[str, str]]] = {}
 
     def own(self, exchange: str) -> list[dict[str, str]]:
@@ -157,7 +158,7 @@ class Snapshot:
         if key in LABELS:
             return self.rows[key]
         exchange, _, name = key.partition(":")
-        if exchange not in EXCHANGES or not name:
+        if exchange not in self.exchanges or not name:
             raise ValueError(f"Unknown detail: {key}")
         return pl.Series(key, [r.get(name) for r in self.own(exchange)], pl.String)
 
@@ -285,8 +286,10 @@ class Snapshot:
                 for name in LABELS
                 if name not in HISTORY and old[name] != new[name]
             ]
-            before = leaves(cast("str", old["everything"]))
-            after = leaves(cast("str", new["everything"]))
+            # A record through CCXT is only the newest one, not the one of that time.
+            kept = not str(new["source"]).startswith("ccxt")
+            before = leaves(cast("str", old["everything"])) if kept else {}
+            after = leaves(cast("str", new["everything"])) if kept else {}
             seen = {(decimal_or(a), decimal_or(b)) for _, a, b in common}
             own = [
                 (name, before.get(name), after.get(name))
@@ -316,9 +319,9 @@ class Saved:
 
     def snapshot(self) -> Snapshot:
         stamp = tuple(
-            (name, path.stat().st_mtime_ns)
-            for name in EXCHANGES
-            if (path := store.path_of(self.data_root, name)).exists()
+            (name, path.stat().st_mtime_ns if path.exists() else 0)
+            for name in store.shown(self.data_root)
+            if (path := store.path_of(self.data_root, name))
         )
         with self._lock:
             if self._snapshot is None or stamp != self._stamp:

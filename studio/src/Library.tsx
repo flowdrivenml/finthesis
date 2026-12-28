@@ -176,7 +176,14 @@ export default function Library({
               Environment{" "}
               <select
                 value={environment.id}
-                onChange={(e) => choose(e.target.value)}
+                onChange={(e) => {
+                  choose(e.target.value);
+                  // The Instruments list reads CCXT from the same environment.
+                  if (library === "ccxt")
+                    void post("/data-sources/ccxt/environment", {
+                      environment: e.target.value,
+                    });
+                }}
               >
                 {own.map((e) => (
                   <option key={e.id} value={e.id}>

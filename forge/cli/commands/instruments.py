@@ -6,10 +6,12 @@ import json
 from dataclasses import asdict
 from datetime import datetime
 from decimal import Decimal
+from functools import partial
+from pathlib import Path
 
 import polars as pl
 
-from forge.instruments import query
+from forge.instruments import query, store
 from forge.instruments.model import COLUMNS, EXCHANGES, HISTORY, TYPES
 from forge.instruments.refresh import ExchangeResult, names, refresh
 from forge.instruments.values import parse
@@ -23,15 +25,17 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "refresh", help="Get the list from the exchanges. Free, no account."
     )
     update.add_argument(
-        "exchanges", nargs="*", help=f"Any of: {', '.join(EXCHANGES)}. Default: all."
+        "exchanges",
+        nargs="*",
+        help=f"Any of: {', '.join(EXCHANGES)}, or an exchange CCXT has. Default: all on the list.",
     )
     listing = commands.add_parser("list", help="Search the saved list.", allow_abbrev=False)
     listing.add_argument("--search", default="", help="A symbol, coin or exchange.")
-    listing.add_argument("--exchange", choices=EXCHANGES)
+    listing.add_argument("--exchange")
     listing.add_argument("--type", choices=TYPES)
     listing.add_argument("--limit", type=int, default=50)
     show = commands.add_parser("show", help="Every detail of one instrument.", allow_abbrev=False)
-    show.add_argument("exchange", choices=EXCHANGES)
+    show.add_argument("exchange")
     show.add_argument("section", help="The exchange's own part of its list, such as linear.")
     show.add_argument("symbol")
     parser.set_defaults(service_handler=run)
@@ -47,8 +51,13 @@ def _plain(value: object) -> str:
     return str(value)
 
 
-def _report(result: ExchangeResult) -> None:
-    label = EXCHANGES[result.exchange]
+def _known(root: Path, exchange: str | None) -> None:
+    if exchange and exchange not in (shown := store.shown(root)):
+        raise FinThesisError(f"Unknown exchange: {exchange}. Choose from {', '.join(shown)}.")
+
+
+def _report(root: Path, result: ExchangeResult) -> None:
+    label = store.shown(root).get(result.exchange, result.exchange)
     if result.message:
         print(f"{label}: {result.message}")
         return
@@ -74,18 +83,20 @@ def _report(result: ExchangeResult) -> None:
 def run(arguments: argparse.Namespace, context: ApplicationContext) -> int:
     root = context.paths.data_root
     if arguments.instruments_action == "refresh":
-        chosen = names(arguments.exchanges)
+        chosen = names(arguments.exchanges, root, context.paths)
         results = asyncio.run(
             refresh(
                 root,
                 chosen,
                 settings=context.settings.http,
-                done=None if arguments.as_json else _report,
+                done=None if arguments.as_json else partial(_report, root),
+                paths=context.paths,
             )
         )
         if arguments.as_json:
             print(json.dumps([asdict(result) for result in results]))
         return 0 if all(result.ok for result in results) else 1
+    _known(root, arguments.exchange)
     if arguments.instruments_action == "list":
         found = query.filtered(
             query.table(root, arguments.exchange), search=arguments.search, type=arguments.type
