@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api } from "./api";
 import CanGet, { cryptoData } from "./CanGet";
+import { DataPart, type Own } from "./InstrumentOwn";
 import { date, type Details, type Field } from "./instruments";
 
 const TOPICS = [
@@ -24,6 +25,7 @@ type Props = {
   fields: Field[];
   show: (selected: [string, string, string] | null) => void;
   navigate: (path: string) => void;
+  own: Own;
 };
 
 export default function InstrumentDetails({
@@ -31,6 +33,7 @@ export default function InstrumentDetails({
   fields,
   show,
   navigate,
+  own,
 }: Props) {
   const [exchange, section, symbol] = selected;
   const [tab, setTab] = useState<"main" | "everything">("main");
@@ -98,16 +101,25 @@ export default function InstrumentDetails({
           >
             {copied ? "Copied" : "Copy symbol"}
           </button>
-          <Crypto
-            data={{
-              ...cryptoData(exchange, data.about.includes(" option")),
-              ...(data.get_data && {
-                button: "Find data",
-                path: data.get_data,
-              }),
+          <DataPart
+            own={own}
+            one={{
+              exchange,
+              section,
+              symbol,
+              name: data.name,
+              where: data.about.split(" · ")[0].replace(/ \w+$/, ""),
+              type: data.main.find((item) => item.name === "type")?.value ?? "",
+              data: "none",
             }}
-            navigate={navigate}
           />
+          {!data.get_data && (
+            <Crypto
+              data={cryptoData(exchange, data.about.includes(" option"))}
+              navigate={navigate}
+            />
+          )}
+          <h3>All details</h3>
           <div role="group" aria-label="Which details" className="row">
             <button
               aria-pressed={tab === "main"}

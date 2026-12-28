@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.instruments import details as words
 from forge.instruments import store, through_ccxt
+from forge.instruments.bookmarks import Key
 from forge.instruments.browse import (
     LABELS,
     Filter,
@@ -30,7 +31,7 @@ from forge.instruments.whats_new import Entry, Period, whats_new
 from forge.lab.environments.management import all_managed
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
-from forge.studio import get_data, markets
+from forge.studio import get_data, markets, mine, order
 
 _PAGE = 100
 _TYPE_NAMES = {
@@ -68,6 +69,8 @@ class InstrumentRow(BaseModel):
     options: int | None = None
     # "a stock", when the exchange says the product follows one.
     follows: str | None = None
+    # How data of it can be had: ordered here, from the page of a source, or not yet.
+    data: Literal["order", "page", "none"] = "none"
     # The chosen columns as people read them, with their units.
     shown: dict[str, str] = Field(default_factory=dict[str, str])
 
@@ -427,6 +430,7 @@ def _wanted(
     column: Annotated[list[str] | None, Query()] = None,
     sort: str = "name",
     descending: bool = False,
+    only: frozenset[Key] | None = None,
 ) -> Wanted:
     filters: list[Filter] = []
     for item in f or []:
@@ -435,8 +439,10 @@ def _wanted(
         if value:
             filters.append(Filter(key, op, value))
     return Wanted(
-        search[:200], exchange, type, coin, quote, settle, status, filters[:20],
-        (column or [])[:30], sort, descending,
+        search[:200], exchange, type, coin, quote, settle,
+        # What someone chose themselves is shown also when it is no longer traded.
+        "any" if only is not None and status == "open" else status,
+        filters[:20], (column or [])[:30], sort, descending, only,
     )  # fmt: skip
 
 
@@ -630,7 +636,9 @@ def _ccxt(context: ApplicationContext) -> InstrumentCcxt:
 def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
     api = APIRouter(prefix="/instruments")
     saved = Saved(context.paths.data_root)
-    api.include_router(markets.router(context, saved))
+    own = mine.Mine(context, saved)
+    api.include_router(mine.router(own))
+    api.include_router(markets.router(context, saved, own))
 
     def invalid(error: Exception) -> HTTPException:
         return HTTPException(422, f"That filter cannot be used. {error}")
@@ -649,10 +657,12 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
         sort: str = "name",
         descending: bool = False,
         page: Annotated[int, Query(ge=1)] = 1,
+        view: mine.Only = "",
     ) -> InstrumentList:
         wanted = _wanted(
-            search, exchange, type, coin, quote, settle, status, f, column, sort, descending
-        )
+            search, exchange, type, coin, quote, settle, status, f, column, sort, descending,
+            own.only(view),
+        )  # fmt: skip
         snapshot = saved.snapshot()
         try:
             found = snapshot.listing(wanted)
@@ -685,6 +695,7 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
                     name=row["name"] or row["symbol"],
                     type=row["type"],
                     status=row["status"],
+                    data=order.offers(row),
                     values={k: plain(v[item["row"]]) for k, v in columns.items()},
                     shown={
                         k: _text(snapshot, k, item["row"], plain(v[item["row"]]))
@@ -839,8 +850,11 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
         settle: str = "",
         status: str = "open",
         f: Annotated[list[str] | None, Query()] = None,
+        view: mine.Only = "",
     ) -> list[InstrumentExpiry]:
-        wanted = _wanted(search, exchange, "option", coin, quote, settle, status, f)
+        wanted = _wanted(
+            search, exchange, "option", coin, quote, settle, status, f, only=own.only(view)
+        )
         try:
             found = saved.snapshot().select(wanted).rows
         except (ValueError, KeyError) as error:

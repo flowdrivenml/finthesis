@@ -10,19 +10,30 @@ import { X } from "lucide-react";
 import { api, post } from "./api";
 import DetailPanel from "./DetailPanel";
 import MarketDetailsPanel from "./MarketDetails";
+import {
+  NameCell,
+  NothingOrGone,
+  OwnPanel,
+  PickedBar,
+  Views,
+  keyOf,
+  type One,
+  type Own,
+} from "./InstrumentOwn";
 import MarketTabs, { Elsewhere } from "./MarketTabs";
 import MultiChoice from "./MultiChoice";
 import Typed from "./Typed";
 import {
   date,
   older,
+  ownPart,
   type Catalogue,
   type MarketList as List,
   type Row,
 } from "./instruments";
 import "./Instruments.css";
 
-type Props = { market: string; navigate: (path: string) => void };
+type Props = { market: string; own: Own };
 
 const NAMES: Record<string, string> = {
   stocks: "Stocks",
@@ -61,7 +72,8 @@ function remembered(market: string): string[] {
   return FIRST[market];
 }
 
-export default function MarketList({ market, navigate }: Props) {
+export default function MarketList({ market, own }: Props) {
+  const { navigate } = own.workspace;
   const client = useQueryClient();
   const params = new URLSearchParams(location.search);
   const [columns, setColumns] = useState(() => remembered(market));
@@ -101,12 +113,15 @@ export default function MarketList({ market, navigate }: Props) {
       for (const { key, op, value } of next)
         query.append("f", [key, op, value].join("~"));
     }, replace);
-  const show = (symbol: string) =>
+  const only = ownPart(params.get("view"));
+  const show = (symbol: string) => {
+    own.close();
     go((next) => {
       next.set("page", params.get("page") ?? "1");
       if (symbol) next.set("show", symbol);
       else next.delete("show");
     });
+  };
 
   const shown = [...new Set([...columns, ...filters.map((f) => f.key)])];
   const query = new URLSearchParams(location.search);
@@ -160,8 +175,19 @@ export default function MarketList({ market, navigate }: Props) {
     name: row.name,
     coin: null,
     type: market,
+    data: row.data,
     shown: row.shown,
   }));
+  const oneOf = (row: List["rows"][0]): One => ({
+    exchange: market,
+    section: "",
+    symbol: row.symbol,
+    name: row.name,
+    where: row.data === "order" ? "Alpaca" : NAMES[market],
+    type: market,
+    data: row.data,
+  });
+  const here = new Set(data?.rows.map((row) => keyOf(oneOf(row))));
   const save = (next: string[]) => {
     setColumns(next);
     localStorage.setItem("instrument-columns-" + market, JSON.stringify(next));
@@ -259,6 +285,7 @@ export default function MarketList({ market, navigate }: Props) {
       )}
       {data?.listed && (
         <>
+          <Views only={only} change={(value) => set("view", value)} />
           <div className="in-filters in-market-filters">
             <label>
               Search
@@ -390,6 +417,8 @@ export default function MarketList({ market, navigate }: Props) {
           )}
           <div className="in-columns">
             <div className="stack">
+              <PickedBar own={own} here={here} />
+              {own.error && <p role="alert">{own.error.message}</p>}
               <div className="panel table-wrap">
                 <table aria-label={NAMES[market]}>
                   <thead>
@@ -405,21 +434,24 @@ export default function MarketList({ market, navigate }: Props) {
                         className={selected === row.symbol ? "in-current" : ""}
                         onClick={() => show(row.symbol)}
                       >
-                        <td>
-                          <button
-                            className="in-name"
-                            aria-current={selected === row.symbol || undefined}
-                          >
-                            {row.name}
-                            <span className="muted mono">{row.symbol}</span>
-                            {!!row.others && (
-                              <span className="muted">
-                                +{row.others}{" "}
-                                {row.others === 1 ? "listing" : "listings"}
-                              </span>
-                            )}
-                          </button>
-                        </td>
+                        <NameCell
+                          own={own}
+                          one={oneOf(row)}
+                          current={selected === row.symbol}
+                          show={() => show(row.symbol)}
+                        >
+                          {row.name}
+                          <span className="muted mono">{row.symbol}</span>
+                          {only && row.status === "delisted" && (
+                            <span className="muted">Delisted</span>
+                          )}
+                          {!!row.others && (
+                            <span className="muted">
+                              +{row.others}{" "}
+                              {row.others === 1 ? "listing" : "listings"}
+                            </span>
+                          )}
+                        </NameCell>
                         {shown.map((key) => (
                           <td key={key}>{row.shown?.[key] ?? "—"}</td>
                         ))}
@@ -431,6 +463,12 @@ export default function MarketList({ market, navigate }: Props) {
                   <p className="pad muted">Nothing matches these filters.</p>
                 )}
               </div>
+              <NothingOrGone
+                only={only}
+                own={own}
+                here={(exchange) => exchange === market}
+                empty={!data.total}
+              />
               <Elsewhere market={market} search={search} navigate={navigate} />
               {data.pages > 1 && (
                 <div className="row">
@@ -452,8 +490,10 @@ export default function MarketList({ market, navigate }: Props) {
                 </div>
               )}
             </div>
-            {selected && (
+            <OwnPanel own={own} here={here} />
+            {selected && !own.panel && (
               <MarketDetailsPanel
+                own={own}
                 key={selected}
                 market={market}
                 symbol={selected}

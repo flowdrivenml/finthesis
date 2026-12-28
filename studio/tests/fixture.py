@@ -76,6 +76,10 @@ def run() -> None:
     keep_test_setup_on_restart()
     if build := os.environ.get("FINTHESIS_TEST_ASSETS"):
         use_assets(Path(build))
+    if os.environ.get("FINTHESIS_TEST_SOURCES") == "1":
+        import invented_sources
+
+        invented_sources.install()
     if not Path.home().name.startswith("finthesis-studio-"):
         raise RuntimeError("Run npm run test:browser in a temporary test home.")
     root = Path.home() / "empty checkout"

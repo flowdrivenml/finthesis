@@ -1412,6 +1412,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instruments/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything */
+        get: operations["everything_api_v1_instruments_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change */
+        post: operations["change_api_v1_instruments_saved_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instruments/markets": {
         parameters: {
             query?: never;
@@ -1953,6 +1987,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-data/inside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Look Inside */
+        get: operations["look_inside_api_v1_my_data_inside_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/inside/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files Inside */
+        get: operations["files_inside_api_v1_my_data_inside_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my-data/work/{action}": {
         parameters: {
             query?: never;
@@ -2168,6 +2236,128 @@ export interface paths {
         put?: never;
         /** Stop */
         post: operations["stop_api_v1_adapters_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan
+         * @description What this would be. Asks no source.
+         */
+        post: operations["plan_api_v1_get_data_order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_v1_get_data_order_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/check/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checked */
+        get: operations["checked_api_v1_get_data_order_check__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/check/{identity}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_get_data_order_check__identity__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_get_data_order_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notebook */
+        post: operations["notebook_api_v1_get_data_order_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item */
+        get: operations["item_api_v1_get_data_order_item_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2391,6 +2581,26 @@ export interface paths {
         };
         /** Offered */
         get: operations["offered_api_v1_get_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/inside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look Inside
+         * @description What the files of a source are. Our own words: the source is not asked.
+         */
+        get: operations["look_inside_api_v1_get_data_inside_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6232,6 +6442,38 @@ export interface components {
             /** Symbols */
             symbols: number;
         };
+        /**
+         * Amounts
+         * @description How much one download is, as far as that can be said.
+         */
+        Amounts: {
+            /** Package */
+            package: string;
+            /** Each */
+            each: string;
+            /** Files */
+            files: number | null;
+            /** Rows Each */
+            rows_each: number | null;
+            /** Row */
+            row: string;
+            opened: components["schemas"]["Between"] | null;
+            /** Grows */
+            grows: [
+                number,
+                number
+            ] | null;
+            rows: components["schemas"]["Between"] | null;
+            /** Columns */
+            columns: number;
+            /** Memory */
+            memory: string;
+            /**
+             * Warn
+             * @default false
+             */
+            warn: boolean;
+        };
         AppId: string;
         /** AppItem */
         AppItem: {
@@ -6515,6 +6757,16 @@ export interface components {
              * @default false
              */
             again: boolean;
+        };
+        /**
+         * Between
+         * @description A number, or the lowest and highest it can be.
+         */
+        Between: {
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
         };
         /** Bookmark */
         Bookmark: {
@@ -6963,15 +7215,6 @@ export interface components {
         };
         /** @enum {string} */
         Colours: "mint" | "blush" | "sage" | "mist" | "pine" | "stone" | "harbour" | "citrus" | "rose" | "forest" | "slate" | "dusk";
-        /** Column */
-        Column: {
-            /** Name */
-            name: string;
-            /** Type */
-            type: string;
-            /** Meaning */
-            meaning: string | null;
-        };
         /** Compatibility */
         Compatibility: {
             /** Environment */
@@ -8172,6 +8415,16 @@ export interface components {
              * @default
              */
             notebook: string;
+            /**
+             * Compare
+             * @default false
+             */
+            compare: boolean;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
         };
         /** @enum {string} */
         GetKind: "bars" | "mark-index" | "trades" | "option-trades" | "quotes" | "order-book" | "funding" | "open-interest" | "liquidations";
@@ -8383,6 +8636,27 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /**
+         * Holding
+         * @description One dataset of an instrument.
+         */
+        Holding: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Step
+             * @default
+             */
+            step: string;
+            /** Source */
+            source: string;
+            /** First */
+            first?: string | null;
+            /** Last */
+            last?: string | null;
         };
         Identifier: string;
         /** Import */
@@ -8762,6 +9036,42 @@ export interface components {
              */
             resolve_specifications: boolean;
         };
+        /**
+         * Inside
+         * @description One kind of file, in plain words.
+         */
+        Inside: {
+            /** Package */
+            package: string;
+            /** Holds */
+            holds: string;
+            /** Plain */
+            plain: string;
+            /**
+             * Each
+             * @enum {string}
+             */
+            each: "day" | "month" | "hour" | "answer" | "part";
+            /** Row */
+            row: string;
+            /** Rows */
+            rows: number | null;
+            /** Columns */
+            columns: components["schemas"]["forge__getdata__inside__Column"][];
+            /** Unit */
+            unit: string;
+            /**
+             * Checked
+             * @enum {string}
+             */
+            checked: "file" | "docs" | "none";
+            /** How */
+            how: string;
+            /** Looked */
+            looked: string;
+            /** Traps */
+            traps: string[];
+        };
         /** Inspect */
         Inspect: {
             file: components["schemas"]["FileRef"];
@@ -9116,6 +9426,12 @@ export interface components {
             options?: number | null;
             /** Follows */
             follows?: string | null;
+            /**
+             * Data
+             * @default none
+             * @enum {string}
+             */
+            data: "order" | "page" | "none";
             /** Shown */
             shown?: {
                 [key: string]: string;
@@ -9201,6 +9517,8 @@ export interface components {
              */
             ccxt: boolean;
         };
+        /** @enum {string} */
+        Interval: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
         /** InventoryConfirmation */
         InventoryConfirmation: {
             /** Token */
@@ -9269,6 +9587,74 @@ export interface components {
              * @default
              */
             changed_at: string;
+        };
+        /** ItemData */
+        ItemData: {
+            /** Label */
+            label: string;
+            /** Kinds */
+            kinds: components["schemas"]["ItemKind"][];
+            /** Here */
+            here: components["schemas"]["Holding"][];
+            /** Questions */
+            questions?: components["schemas"]["ItemQuestion"][];
+        };
+        /**
+         * ItemKind
+         * @description One kind of data an instrument has, on its details.
+         */
+        ItemKind: {
+            id: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+            /** Source Name */
+            source_name: string;
+            /** Price */
+            price: string;
+            /** Note */
+            note: string;
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+            /**
+             * Sure
+             * @default true
+             */
+            sure: boolean;
+        };
+        /**
+         * ItemQuestion
+         * @description A question to start from, and what it needs that is here already.
+         */
+        ItemQuestion: {
+            /** Id */
+            id: string;
+            /** Ask */
+            ask: string;
+            /** About */
+            about: string;
+            /** Needs */
+            needs: components["schemas"]["QuestionNeed"][];
+            interval: components["schemas"]["Interval"];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "some" | "get";
         };
         /** Job */
         Job: {
@@ -9351,6 +9737,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Months
+             * @default false
+             */
+            months: boolean;
+            /**
+             * Late
+             * @default 0
+             */
+            late: number;
             /**
              * Intervals
              * @default []
@@ -9704,6 +10100,14 @@ export interface components {
              * @default 0
              */
             others: number;
+            /**
+             * Data
+             * @default page
+             * @enum {string}
+             */
+            data: "order" | "page";
+            /** Status */
+            status?: string | null;
             /** Shown */
             shown?: {
                 [key: string]: string;
@@ -9762,6 +10166,63 @@ export interface components {
             digest: string;
             /** Applied */
             applied: boolean;
+        };
+        /** MineChange */
+        MineChange: {
+            /** Exchange */
+            exchange: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /** Symbol */
+            symbol: string;
+            /** Saved */
+            saved: boolean;
+        };
+        /** MineKey */
+        MineKey: {
+            /** Exchange */
+            exchange: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /** Symbol */
+            symbol: string;
+        };
+        /** MineOnPage */
+        MineOnPage: {
+            /** Saved */
+            saved: components["schemas"]["MineSaved"][];
+            /** Here */
+            here: components["schemas"]["MineKey"][];
+        };
+        /** MineSaved */
+        MineSaved: {
+            /** Exchange */
+            exchange: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /**
+             * Gone
+             * @default false
+             */
+            gone: boolean;
+            /**
+             * Listed
+             * @default true
+             */
+            listed: boolean;
         };
         /** MonitorPreferences */
         MonitorPreferences: {
@@ -9879,6 +10340,26 @@ export interface components {
             name: string;
             /** Type */
             type: string;
+            /**
+             * Means
+             * @default
+             */
+            means: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Main
+             * @default 0
+             */
+            main: number;
+            /**
+             * Known
+             * @default false
+             */
+            known: boolean;
         };
         /**
          * MyDays
@@ -9990,6 +10471,38 @@ export interface components {
             /** End */
             end: string | null;
         };
+        /** MyFileInside */
+        MyFileInside: {
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+            /** Bytes */
+            bytes: string;
+            /** Names */
+            names: string[];
+            /** Files */
+            files: number;
+            /** Opened */
+            opened: string | null;
+            /** Rows */
+            rows: string | null;
+            /** First */
+            first: string | null;
+            /** Last */
+            last: string | null;
+            /** Problem */
+            problem: string;
+        };
+        /** MyFiles */
+        MyFiles: {
+            /** Files */
+            files: components["schemas"]["MyFileInside"][];
+            /** Total */
+            total: number;
+            /** More */
+            more: number | null;
+        };
         /** MyFolder */
         MyFolder: {
             /** Path */
@@ -10003,6 +10516,16 @@ export interface components {
             /** Places */
             places: string[];
         };
+        /**
+         * MyGap
+         * @description The first and last row that is not there, as whole nanoseconds.
+         */
+        MyGap: {
+            /** First */
+            first: string;
+            /** Last */
+            last: string;
+        };
         /** MyGoing */
         MyGoing: {
             /**
@@ -10014,6 +10537,55 @@ export interface components {
             files: number;
             /** Days */
             days: components["schemas"]["MyDays"][];
+        };
+        /**
+         * MyInside
+         * @description The summary of one format of a dataset.
+         */
+        MyInside: {
+            /** Package */
+            package: string;
+            /** Holds */
+            holds: string;
+            /** Row */
+            row: string;
+            /** How */
+            how: string;
+            /** Traps */
+            traps: string[];
+            /** Known */
+            known: number;
+            /** Files */
+            files: number;
+            /** Counted */
+            counted: number;
+            /** Bytes */
+            bytes: string;
+            /** Opened */
+            opened: string | null;
+            /** Rows */
+            rows: string | null;
+            /** Rowless */
+            rowless: number;
+            /** Problems */
+            problems: string[];
+            /** Missing */
+            missing: number | null;
+            /** Gaps */
+            gaps: components["schemas"]["MyGap"][];
+            /** Missing Note */
+            missing_note: string;
+            /**
+             * Checked
+             * @enum {string}
+             */
+            checked: "source" | "opened" | "part" | "not";
+            /** Checked Text */
+            checked_text: string;
+            /** Memory */
+            memory: string;
+            /** Warn */
+            warn: boolean;
         };
         /** MyItem */
         MyItem: {
@@ -10702,6 +11274,309 @@ export interface components {
             project_id?: string | null;
             /** Study Id */
             study_id?: string | null;
+        };
+        /** OrderAsk */
+        OrderAsk: {
+            /** Items */
+            items: components["schemas"]["OrderItem"][];
+            /** Kinds */
+            kinds?: components["schemas"]["GetKind"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * One Day
+             * @default false
+             */
+            one_day: boolean;
+            /** @default 1m */
+            interval: components["schemas"]["Interval"];
+            /** Days */
+            days?: components["schemas"]["MyDays"][];
+        };
+        /** OrderCheck */
+        OrderCheck: {
+            /** Id */
+            id: string;
+            /**
+             * State
+             * @default running
+             * @enum {string}
+             */
+            state: "running" | "done" | "stopped";
+            /** Lines */
+            lines: components["schemas"]["OrderLine"][];
+            /**
+             * Inside
+             * @default []
+             */
+            inside: components["schemas"]["OrderInside"][];
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /**
+             * Exact
+             * @default true
+             */
+            exact: boolean;
+            /**
+             * Unknown
+             * @default 0
+             */
+            unknown: number;
+            /**
+             * Fits
+             * @default true
+             */
+            fits: boolean;
+            /**
+             * Free
+             * @default 0
+             */
+            free: number;
+        };
+        /** OrderChosen */
+        OrderChosen: {
+            /** Label */
+            label: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /**
+         * OrderInside
+         * @description What the files of one kind from one source are, for all lines that share it.
+         */
+        OrderInside: {
+            kind: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Source Name */
+            source_name: string;
+            about: components["schemas"]["Inside"];
+            amounts: components["schemas"]["Amounts"];
+        };
+        /**
+         * OrderItem
+         * @description An instrument as the list names it, or a dataset of My data.
+         */
+        OrderItem: {
+            /**
+             * Exchange
+             * @default
+             */
+            exchange: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /**
+             * Symbol
+             * @default
+             */
+            symbol: string;
+            /**
+             * Dataset
+             * @default
+             */
+            dataset: string;
+        };
+        /** OrderKind */
+        OrderKind: {
+            id: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+            /** About */
+            about: string;
+            /** Intervals */
+            intervals: string[];
+        };
+        /**
+         * OrderLine
+         * @description One kind of data of one instrument.
+         */
+        OrderLine: {
+            /** Item */
+            item: number;
+            /** Label */
+            label: string;
+            kind: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Source */
+            source: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "get" | "here" | "none" | "key";
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+            /**
+             * Wanted
+             * @default 0
+             */
+            wanted: number;
+            /**
+             * Here
+             * @default 0
+             */
+            here: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Size
+             * @default
+             * @enum {string}
+             */
+            size: "" | "asking" | "known" | "unknown" | "nothing";
+            /** Bytes */
+            bytes?: number | null;
+            /**
+             * Exact
+             * @default true
+             */
+            exact: boolean;
+            /** Files */
+            files?: number | null;
+            /** Days */
+            days?: number | null;
+            /** Newest */
+            newest?: string | null;
+            /**
+             * Said
+             * @default
+             */
+            said: string;
+        };
+        /** OrderNotebook */
+        OrderNotebook: {
+            /** Items */
+            items: components["schemas"]["OrderItem"][];
+            /** Kinds */
+            kinds?: components["schemas"]["GetKind"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * One Day
+             * @default false
+             */
+            one_day: boolean;
+            /** @default 1m */
+            interval: components["schemas"]["Interval"];
+            /** Days */
+            days?: components["schemas"]["MyDays"][];
+            /** Project */
+            project: string;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+            /**
+             * Compare
+             * @default false
+             */
+            compare: boolean;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
+        };
+        /** OrderOpened */
+        OrderOpened: {
+            /** Project */
+            project: string;
+            /** Notebook */
+            notebook: string;
+        };
+        /** OrderPlan */
+        OrderPlan: {
+            /** Items */
+            items: components["schemas"]["OrderChosen"][];
+            /** Without */
+            without: string[];
+            /** Kinds */
+            kinds: components["schemas"]["OrderKind"][];
+            /** Lines */
+            lines: components["schemas"]["OrderLine"][];
+            /** Inside */
+            inside: components["schemas"]["OrderInside"][];
+            /** Problem */
+            problem: string;
+            /** Days */
+            days: number;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Free */
+            free: number;
+            /** Reserve */
+            reserve: number;
+            /** Big */
+            big: number;
+            /** More */
+            more: string;
+        };
+        /** OrderStart */
+        OrderStart: {
+            /** Id */
+            id: string;
+            /**
+             * Then
+             * @default download
+             * @enum {string}
+             */
+            then: "notebook" | "download";
+            /** Project */
+            project?: string | null;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+            /**
+             * Compare
+             * @default false
+             */
+            compare: boolean;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
         };
         /** Overlap */
         Overlap: {
@@ -11463,7 +12338,7 @@ export interface components {
         /** Preview */
         Preview: {
             /** Schema */
-            schema: components["schemas"]["Column"][];
+            schema: components["schemas"]["forge__studio__datasets__Column"][];
             /** Rows */
             rows: {
                 [key: string]: string | null;
@@ -11784,6 +12659,16 @@ export interface components {
             versions?: components["schemas"]["PackageVersion"][];
             /** Error */
             error?: string | null;
+        };
+        /** QuestionNeed */
+        QuestionNeed: {
+            kind: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Days */
+            days: number;
+            /** Here */
+            here: number;
         };
         /** @enum {string} */
         Reading: "" | "read" | "reading" | "later";
@@ -13431,6 +14316,14 @@ export interface components {
             recent?: components["schemas"]["Identifier"][];
         };
         Text: string;
+        /**
+         * Told
+         * @description What one kind of file is, with the numbers that can be told now.
+         */
+        Told: {
+            about: components["schemas"]["Inside"];
+            amounts: components["schemas"]["Amounts"];
+        };
         ToolId: string;
         /** @enum {string} */
         Topic: "gaps" | "funding" | "basis" | "impact" | "spread" | "depth" | "tape";
@@ -13572,6 +14465,31 @@ export interface components {
             /** Registry */
             registry: string;
         };
+        /** Column */
+        forge__getdata__inside__Column: {
+            /** Name */
+            name: string;
+            /**
+             * Means
+             * @default
+             */
+            means: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Example
+             * @default
+             */
+            example: string;
+            /**
+             * Main
+             * @default 0
+             */
+            main: number;
+        };
         /** Wanted */
         forge__lab__discovery__osv__Wanted: {
             /** Distribution */
@@ -13642,6 +14560,15 @@ export interface components {
             key: string;
             file?: components["schemas"]["FileId"] | null;
         };
+        /** Column */
+        forge__studio__datasets__Column: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Meaning */
+            meaning: string | null;
+        };
         /** Following */
         forge__studio__discovery__Following: {
             /** Following */
@@ -13702,7 +14629,7 @@ export interface components {
         /** @enum {string} */
         forge__studio__markets__Market: "stocks" | "etfs" | "indices" | "forex";
         /** @enum {string} */
-        forge__studio__my_dataset__Action: "look" | "convert" | "find" | "check" | "add";
+        forge__studio__my_dataset__Action: "look" | "convert" | "find" | "check" | "add" | "count";
         /** Confirmation */
         forge__studio__operations__Confirmation: {
             /**
@@ -16543,6 +17470,59 @@ export interface operations {
             };
         };
     };
+    everything_api_v1_instruments_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MineOnPage"];
+                };
+            };
+        };
+    };
+    change_api_v1_instruments_saved_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MineChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MineSaved"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     tabs_api_v1_instruments_markets_get: {
         parameters: {
             query?: {
@@ -16689,6 +17669,7 @@ export interface operations {
                 sort?: string;
                 descending?: boolean;
                 page?: number;
+                view?: "" | "saved" | "mine";
             };
             header?: never;
             path?: never;
@@ -16879,6 +17860,7 @@ export interface operations {
                 settle?: string;
                 status?: string;
                 f?: string[] | null;
+                view?: "" | "saved" | "mine";
             };
             header?: never;
             path?: never;
@@ -17538,12 +18520,77 @@ export interface operations {
             };
         };
     };
+    look_inside_api_v1_my_data_inside_get: {
+        parameters: {
+            query: {
+                id: string;
+                format: "original" | "standard";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyInside"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    files_inside_api_v1_my_data_inside_files_get: {
+        parameters: {
+            query: {
+                id: string;
+                format: "original" | "standard";
+                start?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     begin_api_v1_my_data_work__action__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                action: "look" | "convert" | "check";
+                action: "look" | "convert" | "check" | "count";
             };
             cookie?: never;
         };
@@ -17922,6 +18969,233 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdapterJob"];
+                };
+            };
+        };
+    };
+    plan_api_v1_get_data_order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_v1_get_data_order_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checked_api_v1_get_data_order_check__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_get_data_order_check__identity__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_get_data_order_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notebook_api_v1_get_data_order_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderNotebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOpened"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_api_v1_get_data_order_item_get: {
+        parameters: {
+            query: {
+                exchange: string;
+                symbol: string;
+                section?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemData"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -18369,6 +19643,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetCatalogue"];
+                };
+            };
+        };
+    };
+    look_inside_api_v1_get_data_inside_get: {
+        parameters: {
+            query: {
+                source: string;
+                kind: string;
+                type?: string;
+                category?: string;
+                step?: string;
+                base?: string;
+                quote?: string;
+                files?: number | null;
+                size?: number | null;
+                sets?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Told"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

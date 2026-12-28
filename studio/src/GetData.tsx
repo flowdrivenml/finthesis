@@ -7,7 +7,9 @@ import { Line, useDownloads, type Job } from "./downloads";
 import { projectTitle } from "./names";
 import type { components } from "./schema";
 import { AllOpenbb, TopicPanel, type Topic } from "./GetTopic";
+import { useThen, type Then } from "./then";
 import Typed from "./Typed";
+import { InsideOf } from "./WhatsInside";
 import "./GetData.css";
 
 const DataSources = lazy(() => import("./DataSources"));
@@ -18,7 +20,6 @@ type Instrument = components["schemas"]["GetInstrument"];
 type Target = Instrument["targets"][string];
 type Type = Target["type"];
 
-const REMEMBERED = "get-data";
 const day = (back: number) =>
   new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
 const firstOfMonth = (date: string) => date.slice(0, 8) + "01";
@@ -34,19 +35,10 @@ function quick() {
   ];
 }
 
-type Then = {
-  then: "notebook" | "download";
-  project: string;
-  editor: "marimo" | "jupyter";
-};
-function remembered(): Then {
-  const usual: Then = { then: "notebook", project: "", editor: "marimo" };
-  try {
-    return { ...usual, ...JSON.parse(localStorage[REMEMBERED] ?? "{}") };
-  } catch {
-    return usual;
-  }
-}
+const typesOf = ["spot", "perpetual", "future", "option", "stock"] as const;
+/** The coin that all of them have, or none. */
+const same = (names: (string | null | undefined)[]) =>
+  new Set(names).size === 1 ? (names[0] ?? undefined) : undefined;
 
 /** Which markets of this kind there are, and where. */
 function close(kind: Catalogue["kinds"][number]) {
@@ -102,8 +94,9 @@ function Page(workspace: Workspace) {
   const to = params.get("to") ?? from;
   const [search, setSearch] = useState("");
   const [own, setOwn] = useState<Own>({ symbol: "", type: "spot" });
-  const [also, setAlso] = useState<string[]>([]);
-  const [then, setThen] = useState(remembered);
+  const also = (params.get("also") ?? "").split(",").filter(Boolean);
+  const setAlso = (kinds: string[]) => set({ also: kinds.join(",") });
+  const [then, remember] = useThen();
 
   function set(changes: Record<string, string>) {
     const next = new URLSearchParams(location.search);
@@ -111,11 +104,6 @@ function Page(workspace: Workspace) {
       if (value) next.set(name, value);
       else next.delete(name);
     navigate("/get-data" + (next.size ? "?" + next : ""));
-  }
-  function remember(changes: Partial<Then>) {
-    const next = { ...then, ...changes };
-    setThen(next);
-    localStorage[REMEMBERED] = JSON.stringify(next);
   }
 
   const offered = useQuery({
@@ -157,9 +145,8 @@ function Page(workspace: Workspace) {
   });
   // What was ticked or refused for one kind does not follow to the next.
   function choose(kind: string) {
-    setAlso([]);
     start.reset();
-    set({ kind });
+    set({ kind, also: "" });
   }
 
   const kinds = offered.data?.kinds ?? [];
@@ -606,6 +593,15 @@ function Page(workspace: Workspace) {
                             </span>
                             <span className="gd-price">{source.price}</span>
                             {source.note && <small>{source.note}</small>}
+                            {/* Kalshi's page has two kinds, and says it there. */}
+                            {source.id !== "kalshi" && (
+                              <InsideOf
+                                source={source.id}
+                                kind={kind.id}
+                                type={typesOf.find((type) => source[type])}
+                                step={interval}
+                              />
+                            )}
                           </div>
                           <button
                             type="button"
@@ -709,6 +705,18 @@ function Page(workspace: Workspace) {
                           {!targets.length && !nobody && (
                             <small>Not listed here.</small>
                           )}
+                          <InsideOf
+                            source={source.id}
+                            kind={kind.id}
+                            type={
+                              targets[0]?.type ??
+                              typesOf.find((type) => source[type])
+                            }
+                            category={targets[0]?.category}
+                            step={interval}
+                            base={same(targets.map((t) => t.base))}
+                            quote={same(targets.map((t) => t.quote))}
+                          />
                         </div>
                         <div className="row">
                           {source.id === "alpaca" &&

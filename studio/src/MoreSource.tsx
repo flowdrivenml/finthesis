@@ -9,6 +9,7 @@ import { projectTitle } from "./names";
 import { RulesText } from "./SourceRules";
 import type { components } from "./schema";
 import Typed from "./Typed";
+import { InsideOf } from "./WhatsInside";
 import "./GetData.css";
 import "./MoreSource.css";
 
@@ -102,7 +103,7 @@ function Page({
     venues.find((v) => v.id === params.get("venue"))?.id ?? venues[0]?.id ?? "";
   const from = params.get("from") ?? yesterday();
   const to = params.get("to") ?? from;
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(params.get("find") ?? "");
   const [chosen, setChosen] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(false);
   const [yes, setYes] = useState(false);
@@ -287,6 +288,13 @@ function Page({
             <p className="muted">
               <small>{kind.about}</small>
             </p>
+            <InsideOf
+              source={id}
+              kind={data}
+              files={shown?.files || undefined}
+              size={shown?.bytes || undefined}
+              sets={shown?.symbols.length}
+            />
           </div>
         </div>
         {!!venues.length && (

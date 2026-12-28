@@ -86,10 +86,20 @@ class GetJob(BaseModel):
     free: int = 0
     notebook: str = ""
 
+    # One notebook with the prices of every instrument beside each other.
+    compare: bool = False
+    # The question that the notebook asks, from ``questions.toml``.
+    question: str = ""
+
+    @property
+    def sources(self) -> list[str]:
+        """An order can hold instruments of several sources; ``source`` is the first."""
+        return list(dict.fromkeys([self.source, *(part.target.source for part in self.parts)]))
+
     @property
     def label(self) -> str:
         symbols = ", ".join(dict.fromkeys(part.target.symbol for part in self.parts))
-        return f"{ALL_NAMES[self.source]} {symbols}"
+        return f"{', '.join(ALL_NAMES[source] for source in self.sources)} {symbols}"
 
 
 # Makes the notebook of a finished job and returns its name.
@@ -119,6 +129,8 @@ class Queue:
         self.options = options
         # Told after each part, whatever came of it.
         self.used = used
+        # Told which datasets a finished job brought something to.
+        self.arrived: Callable[[list[str]], None] | None = None
         # Read when a download starts, so a removed key stops working at once.
         self.alpaca_key = alpaca_key
         self.keys = keys or Keys()
@@ -293,6 +305,9 @@ class Queue:
             part.days = progress.days
             before_files, before_done, before_bytes = job.files, job.done, job.bytes
         failed = [part for part in job.parts if part.state == "failed"]
+        done = [part.dataset for part in job.parts if part.state == "done" and part.dataset]
+        if self.arrived and done:
+            self.arrived(list(dict.fromkeys(done)))
         job.state = "failed" if failed else "done"
         job.message = " ".join(
             dict.fromkeys(f"{part.target.symbol}: {part.message}" for part in job.parts)
@@ -309,7 +324,7 @@ class Queue:
         self, job: GetJob, part: GetPart, progress: engine.Progress, stopped: Callable[[], bool]
     ) -> None:
         if isinstance(part.target, SourceTarget):
-            await more.SOURCES[job.source].run(
+            await more.SOURCES[part.target.source].run(
                 self.context(job, progress, stopped),
                 part.target,
                 part.data or part.kind,
@@ -317,7 +332,7 @@ class Queue:
                 job.last,
             )
             return
-        if job.source == "alpaca":
+        if part.target.source == "alpaca":
             settings = self.options.get("settings")
             await alpaca.run(
                 part.target,
@@ -334,6 +349,7 @@ class Queue:
                 folder=self.folder,
                 keep=job.then == "download",
                 only=job.only,
+                one_day=job.one_day,
             )
             return
         await engine.run(
@@ -385,7 +401,7 @@ class Queue:
     def idle(self, source: str) -> Generator[None]:
         """Hold the queue still; refuse while this source is being downloaded."""
         with self._lock:
-            if any(j.source == source and j.state in ("queued", "running") for j in self._load()):
+            if any(source in j.sources and j.state in ("queued", "running") for j in self._load()):
                 raise FinThesisError("Wait for the download to finish, or stop it first.")
             yield
 
@@ -394,7 +410,7 @@ class Queue:
             waiting = [
                 job.id
                 for job in self._load()
-                if job.source == source and job.state in ("queued", "running", "confirm")
+                if source in job.sources and job.state in ("queued", "running", "confirm")
             ]
         for job_id in waiting:
             self.stop(job_id)

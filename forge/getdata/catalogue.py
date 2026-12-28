@@ -26,6 +26,10 @@ class KindSource(BaseModel):
     # Levels, or what else sets this source's files apart.
     detail: str = ""
     note: str = ""
+    # Whole months, published after the month ends.
+    months: bool = False
+    # Futures files appear about this many days late. Spot files do not.
+    late: int = 0
     # For bars and prices: the sizes the source has files for.
     intervals: list[str] = []
     # It has its own page, with the source's own list of markets.

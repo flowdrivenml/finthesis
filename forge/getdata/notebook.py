@@ -219,6 +219,42 @@ def first_hour_book(folder, day, names):
     return frame.filter(pl.col("action") == "set")'''
 
 
+_EVERY_DAY = '''def every_day(read, first, last, time, **wanted):
+    """These columns of every row, by its UTC time. Days without a file are left out."""
+    parts = []
+    for number in range((last - first).days + 1):
+        try:
+            frame = read(first + timedelta(days=number))
+        except ValueError:
+            continue
+        if not frame.height:
+            continue
+        if frame[time].dtype == pl.String:
+            moment = pl.col(time).str.to_datetime(time_unit="us", time_zone="UTC")
+        else:
+            # Sources count in seconds, milliseconds or microseconds.
+            now = frame[time].max()
+            scale = 1_000_000 if now < 1e11 else 1_000 if now < 1e14 else 1
+            moment = pl.from_epoch(pl.col(time).cast(pl.Int64) * scale, time_unit="us")
+            moment = moment.dt.replace_time_zone("UTC")
+        columns = [pl.col(c).cast(pl.Float64, strict=False).alias(n) for n, c in wanted.items()]
+        parts.append(frame.select(moment.alias("time"), *columns))
+    if not parts:
+        raise ValueError(f"There is no data from {first} to {last}.")
+    return pl.concat(parts).unique("time").sort("time")'''
+
+_COMPARE = '''def side_by_side(prices):
+    """Only the moments that every one has a bar for, each price starting at 100."""
+    together = None
+    for name, frame in prices.items():
+        frame = frame.rename({"close": name})
+        together = frame if together is None else together.join(frame, on="time", how="inner")
+    if not together.height:
+        raise ValueError("These have no bar at the same moment, so they cannot be compared.")
+    together = together.sort("time")
+    return together.with_columns(pl.col(name) / pl.col(name).first() * 100 for name in prices)'''
+
+
 @dataclass(frozen=True)
 class Source:
     """One dataset the notebook opens."""
@@ -321,6 +357,10 @@ def _table(target: DataTarget, data: str, notes: list[str]) -> tuple[str, list[s
     return "timestamp", None
 
 
+def time_column(target: DataTarget, data: str) -> str:
+    return _table(target, data, [])[0]
+
+
 def columns(target: DataTarget, data: str) -> list[str]:
     """The names of a table without a heading row, or nothing."""
     if target.source == "alpaca":
@@ -348,13 +388,87 @@ def _alpaca(source: Source, number: int) -> _Cell:
     return _Cell(_ALPACA, "alpaca_bars", variable, day_name, "\n".join(lines), call)
 
 
-def content(editor: editors.Editor, sources: Sequence[Source]) -> str:
+# What a bar's time and closing price are called.
+_CLOSES = {
+    "binance": ("open_time", "close"),
+    "okx": ("open_time", "close"),
+    "alpaca": ("t", "c"),
+}
+
+
+def can_compare(source: Source) -> bool:
+    return source.target.source in _CLOSES and source.data.startswith("bars-")
+
+
+def _any_day(source: Source, cell: _Cell) -> str:
+    """The call that reads one day, with ``day`` as the name of its day."""
+    if source.target.source == "alpaca":
+        return f"alpaca_bars({str(source.folder)!r}, day, day)"
+    return re.sub(rf"\b{cell.day}\b", "day", cell.call)
+
+
+def _compare(sources: Sequence[Source], cells: Sequence[_Cell]) -> str:
+    """The prices of several instruments on one chart. The only cell that reads every day."""
+    entries: list[str] = []
+    for number, (source, cell) in enumerate(zip(sources, cells, strict=True), 1):
+        target = source.target
+        time, close = _CLOSES[target.source]
+        call = _any_day(source, cell)
+        first, last = source.first, source.last
+        name = f"{target.symbol} {target.type}, {NAMES[target.source]}"
+        if any(other.target == target for other in sources[: number - 1]):
+            name += f" ({number})"
+        entries.append(
+            f"    {json.dumps(name, ensure_ascii=False)}: every_day(\n"
+            f"        lambda day: {call},\n"
+            f"        date({first.year}, {first.month}, {first.day}),\n"
+            f"        date({last.year}, {last.month}, {last.day}),\n"
+            f"        {time!r},\n"
+            f"        close={close!r},\n"
+            "    ),"
+        )
+    return "\n".join(
+        [
+            "# Every price starts at 100, so 110 means 10 percent higher than at the start.",
+            "prices = {",
+            *entries,
+            "}",
+            "compared = side_by_side(prices)",
+            "for _name, _frame in prices.items():",
+            '    print(f"{_name}: {_frame.height:,} bars, {compared.height:,} of them compared")',
+            "if any(compared.height < 0.9 * _frame.height for _frame in prices.values()):",
+            "    print(",
+            '        "Some of these markets are closed, or have no bar, while others trade. "',
+            '        "Only moments that all of them have are drawn. A move while one was closed "',
+            '        "shows at its next bar."',
+            "    )",
+            "_figure, _axes = plt.subplots(figsize=(10, 5))",
+            "for _name in prices:",
+            '    _axes.plot(compared["time"], compared[_name], label=_name, linewidth=1.2)',
+            '_axes.axhline(100, color="grey", linewidth=0.8)',
+            '_axes.set_ylabel("Price, starting at 100")',
+            '_axes.set_xlabel("Time (UTC)")',
+            "_axes.legend()",
+            "_figure.autofmt_xdate()",
+            "_figure",
+        ]
+    )
+
+
+def content(editor: editors.Editor, sources: Sequence[Source], *, compare: bool = False) -> str:
     cells = [_call(source, number) for number, source in enumerate(sources, 1)]
+    both = [(s, c) for s, c in zip(sources, cells, strict=True) if can_compare(s)]
+    chart = _compare(*zip(*both, strict=True)) if compare and len(both) > 1 else ""
     # Each way of reading is written once, in a cell of its own.
     helpers = dict.fromkeys(cell.helper for cell in cells)
     if editor == "marimo":
-        return _marimo(list(helpers), cells)
+        return _marimo(list(helpers), cells, chart)
     texts = [_HEAD, *helpers, *(cell.code for cell in cells)]
+    if chart:
+        # The figure draws itself in Jupyter; showing it as well would draw it twice.
+        shown = chart.removesuffix("\n_figure")
+        helper = f"{_EVERY_DAY}\n\n\n{_COMPARE}"
+        texts += [f"import matplotlib.pyplot as plt\n\n\n{helper}", shown]
     notebook: dict[str, object] = {
         "nbformat": 4,
         "nbformat_minor": 5,
@@ -372,6 +486,15 @@ def content(editor: editors.Editor, sources: Sequence[Source]) -> str:
         ],
     }
     return json.dumps(notebook, indent=2) + "\n"
+
+
+def reading(sources: Sequence[Source]) -> tuple[list[str], list[str]]:
+    """For a notebook with cells of its own: the cells that read, and for each source
+    the call that gives any ``day`` of it."""
+    cells = [_call(source, number) for number, source in enumerate(sources, 1)]
+    helpers = dict.fromkeys(cell.helper for cell in cells)
+    calls = [_any_day(source, cell) for source, cell in zip(sources, cells, strict=True)]
+    return [_HEAD, *helpers, _EVERY_DAY], calls
 
 
 def loader(source: Source, text: str) -> tuple[str, str, str]:
@@ -459,7 +582,7 @@ _GIVEN = {
 }
 
 
-def _marimo(helpers: list[str], cells: list[_Cell]) -> str:
+def _marimo(helpers: list[str], cells: list[_Cell], chart: str = "") -> str:
     """Marimo allows a name in one cell only, so what a helper imports stays private."""
     parts = ["import marimo\n\napp = marimo.App()\n"]
     shared = ["UTC", "Path", "date", "datetime", "files_of", "json", "pl", "timedelta"]
@@ -478,5 +601,16 @@ def _marimo(helpers: list[str], cells: list[_Cell]) -> str:
         parts.append(
             f"\n@app.cell\ndef _(date, {cell.function}, pl, timedelta):\n{_indented(cell.code)}"
             f"    return ({cell.day}, {cell.variable})\n"
+        )
+    if chart:
+        parts.append(
+            "\n@app.cell\ndef _(pl, timedelta):\n    import matplotlib.pyplot as plt\n\n"
+            f"{_indented(_EVERY_DAY)}\n\n{_indented(_COMPARE)}"
+            "    return every_day, plt, side_by_side\n"
+        )
+        readers = ", ".join(sorted({cell.function for cell in cells if cell.function in chart}))
+        parts.append(
+            f"\n@app.cell\ndef _(date, every_day, plt, {readers}, side_by_side):\n"
+            f"{_indented(chart)}    return compared, prices\n"
         )
     return "\n".join(parts) + '\n\nif __name__ == "__main__":\n    app.run()\n'

@@ -29,6 +29,8 @@ export type View = Record<Choice, string> & {
   page: number;
   /** "new" shows What's new, over "last", "7" or "30" days. */
   tab: string;
+  /** "saved" or "mine": only the person's own part of the list. */
+  only: "" | "saved" | "mine";
   period: string;
   /** The instrument shown on the right: exchange, section and symbol. */
   selected: [string, string, string] | null;
@@ -53,6 +55,9 @@ export const base = (key: string) =>
 export const unitOf = (key: string) =>
   key.includes(":") ? "" : (key.split("@")[1] ?? "");
 
+export const ownPart = (value: string | null): View["only"] =>
+  value === "saved" || value === "mine" ? value : "";
+
 export function read(query: string): View {
   const params = new URLSearchParams(query);
   const selected = params.getAll("show");
@@ -69,6 +74,7 @@ export function read(query: string): View {
     descending: params.get("desc") === "1",
     page: Math.max(1, Number(params.get("page")) || 1),
     tab: params.get("tab") === "new" ? "new" : "",
+    only: ownPart(params.get("view")),
     period: params.get("period") || "7",
     selected:
       selected.length === 3 ? (selected as [string, string, string]) : null,
@@ -92,6 +98,7 @@ export function address(view: View) {
   if (view.descending) params.set("desc", "1");
   if (view.page > 1) params.set("page", String(view.page));
   if (view.tab) params.set("tab", view.tab);
+  if (view.only) params.set("view", view.only);
   if (view.tab && view.period !== "7") params.set("period", view.period);
   for (const part of view.selected ?? []) params.append("show", part);
   const query = params.toString();

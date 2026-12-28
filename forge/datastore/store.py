@@ -704,6 +704,16 @@ class Store:
             if extra != before:
                 _write(self.folder(kind, name) / MANIFEST, dataset.model_dump_json(indent=2))
 
+    def tell(self, name: str, kind: str, found: dict[str, dict[str, Any]]) -> None:
+        """Note beside each file what was seen inside it. ``found`` is by fingerprint."""
+        with self.writing():
+            dataset = self.load(name, kind)
+            for version in dataset.versions:
+                for file in version.files:
+                    if file.fingerprint in found and file.model_extra is not None:
+                        file.model_extra["inside"] = found[file.fingerprint]
+            _write(self.folder(kind, name) / MANIFEST, dataset.model_dump_json(indent=2))
+
     def relocate(self, name: str, kind: str, places: dict[str, Path]) -> int:
         """Remember where moved files are now. Nothing is moved or copied.
 
@@ -747,7 +757,13 @@ class Store:
             manifest = folder / MANIFEST
             if not manifest.is_file():
                 raise StoreError(f"{cut.name} is no longer on the list.")
-            digest.update(manifest.read_bytes())
+            # What was counted inside the files says nothing about what they are, and it
+            # is written in the background, also between looking and deleting.
+            read = self._read(manifest)
+            for version in read.versions:
+                for file in version.files:
+                    (file.model_extra or {}).pop("inside", None)
+            digest.update(read.model_dump_json().encode())
         chosen: list[tuple[Dataset, Version, File, Path]] = []
         # A dataset that was only taken off the list can come back, with its files.
         for folder, dataset in self._everything():

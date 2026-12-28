@@ -13,7 +13,22 @@ import DetailPanel from "./DetailPanel";
 import InstrumentDetails from "./InstrumentDetails";
 import InstrumentOptions from "./InstrumentOptions";
 import MarketList from "./MarketList";
-import MarketTabs, { Elsewhere, useRememberedMarket } from "./MarketTabs";
+import {
+  NameCell,
+  NothingOrGone,
+  OwnPanel,
+  PickedBar,
+  Views,
+  keyOf,
+  useOwn,
+  type One,
+  type Own,
+} from "./InstrumentOwn";
+import MarketTabs, {
+  Elsewhere,
+  MARKETS,
+  useRememberedMarket,
+} from "./MarketTabs";
 import Typed from "./Typed";
 import WhatsNew from "./WhatsNew";
 import {
@@ -60,16 +75,19 @@ function list(name: string): string[] | null {
 const remembered = () =>
   list(COLUMNS) ?? [...new Set([...FIRST, ...(list(ADDED) ?? [])])];
 
-export default function Instruments({ navigate }: Workspace) {
+export default function Instruments(workspace: Workspace) {
   const market = useRememberedMarket();
+  // Kept here, so that what is ticked stays through every page, filter and list.
+  const own = useOwn(workspace);
   return market === "crypto" ? (
-    <Crypto navigate={navigate} />
+    <Crypto own={own} />
   ) : (
-    <MarketList key={market} market={market} navigate={navigate} />
+    <MarketList key={market} market={market} own={own} />
   );
 }
 
-function Crypto({ navigate }: Pick<Workspace, "navigate">) {
+function Crypto({ own }: { own: Own }) {
+  const { navigate } = own.workspace;
   const view = read(location.search);
   const client = useQueryClient();
   const [columns, setColumns] = useState(remembered);
@@ -83,8 +101,10 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
     if (replace) history.replaceState(null, "", next);
     navigate(next);
   };
-  const select = (selected: View["selected"]) =>
+  const select = (selected: View["selected"]) => {
+    own.close();
     go({ selected, page: view.page });
+  };
 
   // Filtered details are shown as columns too.
   const shown = [
@@ -94,6 +114,7 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
   query.set("sort", view.sort);
   if (view.descending) query.set("descending", "true");
   query.set("page", String(view.page));
+  if (view.only) query.set("view", view.only);
   for (const key of shown) query.append("column", key);
 
   const news = view.tab === "new";
@@ -268,6 +289,18 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
     return row.shown?.[key] ?? "—";
   };
 
+  const oneOf = (row: Row): One => ({
+    exchange: row.exchange,
+    section: row.section ?? "",
+    symbol: row.symbol ?? "",
+    name: row.type === "spot" ? row.name : `${row.name} ${row.type}`,
+    where: labels[row.exchange] ?? row.exchange,
+    type: row.type,
+    data: row.data,
+  });
+  const here = new Set(
+    data?.rows.flatMap((row) => (row.symbol ? [keyOf(oneOf(row))] : [])),
+  );
   const rows = (row: Row) => {
     const group = `${row.exchange}~${row.coin}`;
     if (row.options != null) {
@@ -276,6 +309,7 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
       within.set("exchange", row.exchange);
       within.set("coin", row.coin ?? "");
       within.delete("type");
+      if (view.only) within.set("view", view.only);
       return (
         <Fragment key={group}>
           <tr>
@@ -321,15 +355,11 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
         className={current ? "in-current" : ""}
         onClick={open}
       >
-        <td>
-          <button className="in-name" aria-current={current || undefined}>
-            {row.name}
-            <span className="muted mono">{row.symbol}</span>
-            {row.follows && (
-              <span className="muted">Follows {row.follows}</span>
-            )}
-          </button>
-        </td>
+        <NameCell own={own} one={oneOf(row)} current={current} show={open}>
+          {row.name}
+          <span className="muted mono">{row.symbol}</span>
+          {row.follows && <span className="muted">Follows {row.follows}</span>}
+        </NameCell>
         {shown.map((key) => (
           <td key={key}>{cell(row, key)}</td>
         ))}
@@ -421,6 +451,9 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
               <button aria-pressed={news} onClick={() => go({ tab: "new" })}>
                 What’s new
               </button>
+              {!news && (
+                <Views only={view.only} change={(only) => go({ only })} />
+              )}
             </div>
             <Typed
               type="search"
@@ -463,7 +496,7 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
                 ...data.settles.map((q): [string, string] => [q, q]),
               ])}
               {choice("status", "Status", [
-                ...(news
+                ...(news || view.only
                   ? ([["open", "Any"]] as [string, string][])
                   : ([
                       ["open", "Not expired or delisted"],
@@ -668,6 +701,8 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
                 )}
               </div>
               <div className="stack" hidden={news}>
+                <PickedBar own={own} here={here} />
+                {own.error && <p role="alert">{own.error.message}</p>}
                 <div className="panel table-wrap">
                   <table aria-label="Instruments">
                     <thead>
@@ -682,6 +717,12 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
                     <p className="pad muted">Nothing matches these filters.</p>
                   )}
                 </div>
+                <NothingOrGone
+                  only={view.only}
+                  own={own}
+                  here={(exchange) => !MARKETS.includes(exchange)}
+                  empty={!data.total}
+                />
                 {data.left_out > 0 && (
                   <p className="muted">
                     {data.left_out.toLocaleString()} more left out, because the
@@ -714,8 +755,10 @@ function Crypto({ navigate }: Pick<Workspace, "navigate">) {
                   </div>
                 )}
               </div>
-              {view.selected && (
+              <OwnPanel own={own} here={here} />
+              {view.selected && !own.panel && (
                 <InstrumentDetails
+                  own={own}
                   key={view.selected.join()}
                   selected={view.selected}
                   fields={fields.data ?? []}

@@ -301,8 +301,12 @@ async def run(
     folder: str = engine.FOLDER,
     keep: bool = True,
     only: list[tuple[date, date]] | None = None,
+    one_day: bool = False,
 ) -> None:
-    """Get the missing days of one symbol. A chunk is added only when complete."""
+    """Get the missing days of one symbol. A chunk is added only when complete.
+
+    With ``one_day``, the newest day with trading in the week before ``last``.
+    """
     asked = _DATA.fullmatch(wanted)
     if not asked:
         raise FinThesisError("Alpaca has no such data.")
@@ -317,6 +321,15 @@ async def run(
         raise FinThesisError("Alpaca's bars start in 2016, and only finished days are offered.")
     name = target.dataset(wanted)
     progress.dataset = name
+    if one_day:
+        week = max(first, last - timedelta(days=6))
+        open_days = await look(
+            target, week, last, key=key, settings=settings, transport=transport,
+            stopped=stopped, now=now,
+        )  # fmt: skip
+        if not open_days:
+            raise FinThesisError("Alpaca has no bars in the last week of these dates.")
+        first = last = open_days[-1]
     held = engine.held_files(data, name)
     spans = (
         []

@@ -291,7 +291,7 @@ def _massive(
         ]
         lines += ["# One trading day at a time: a busy stock has millions of trades."]
     else:
-        adjusted = "adjusted for splits" if data.endswith("-split") else "as traded"
+        adjusted = "adjusted for splits" if "-split" in data else "as traded"
         lines += [
             f"# Bars {adjusted}. t: when the bar starts. o h l c: prices. v: volume.",
             "# A time without a trade has no bar. A trading day starts at 9 PM the evening",

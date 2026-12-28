@@ -60,11 +60,17 @@ export function Line({
     .map((id) => kinds.find((kind) => kind.id === id)?.name ?? id)
     .join(", ");
   const symbols = [...new Set(job.parts.map((part) => part.target.symbol))];
-  const source =
-    kinds.flatMap((kind) => kind.sources).find((s) => s.id === job.source)
-      ?.name ?? job.source;
-  const title = `${source} ${symbols.join(", ")} · ${names} · ${job.first}${
-    job.one_day ? " (one day)" : job.last === job.first ? "" : " to " + job.last
+  const sources = [...new Set(job.parts.map((part) => part.target.source))]
+    .map(
+      (id) =>
+        kinds.flatMap((kind) => kind.sources).find((s) => s.id === id)?.name ??
+        id,
+    )
+    .join(", ");
+  const title = `${sources} ${symbols.join(", ")} · ${names} · ${
+    job.one_day
+      ? `the newest day up to ${job.last}`
+      : job.first + (job.last === job.first ? "" : " to " + job.last)
   }`;
   const running = job.state === "running";
   const link = (path: string, label: string) => (

@@ -1,0 +1,141 @@
+.or {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding: 24px;
+}
+@media (min-width: 1101px) {
+  .or {
+    position: sticky;
+    top: 80px;
+    max-height: calc(100dvh - 96px);
+    overflow: auto;
+  }
+}
+.or h2:focus {
+  outline: none;
+}
+.or.or h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+.or p {
+  margin: 0;
+}
+.or header {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.or header p {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.or header > button {
+  flex: none;
+}
+.or-chips,
+.or-dates,
+.or-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.or-chips > button {
+  min-height: var(--target);
+  border-color: var(--line);
+  background: transparent;
+}
+.or-chips > button[aria-pressed="true"] {
+  border-color: var(--up);
+  background: color-mix(in srgb, var(--up) 12%, transparent);
+  box-shadow: none;
+}
+.or-dates {
+  gap: 8px;
+  margin-top: 10px;
+}
+.or-dates + p {
+  margin-top: 8px;
+}
+.or-every {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.or-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.or-lines li:not(:has(> details)),
+.or-lines summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.or-lines summary {
+  cursor: pointer;
+}
+.or-lines details > ul {
+  padding-left: 14px;
+}
+.or-lines :is(li, summary) > span:first-child {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.or-lines :is(li, summary) > span:last-child {
+  flex: none;
+  max-width: 45%;
+  font-weight: var(--weight-strong);
+  text-align: right;
+}
+.or-lines small {
+  font-size: 15px;
+}
+.or-have {
+  color: var(--up-text);
+}
+.or-warn {
+  color: var(--choice);
+}
+:root[data-theme="light"] .or-warn {
+  color: #8f5600;
+}
+.or-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+/* The next step stays in sight however long the list is. */
+.or-go {
+  position: sticky;
+  bottom: -24px;
+  margin: 0 -24px;
+  padding: 10px 24px;
+  background: var(--panel);
+}
+.or-go > .primary {
+  flex: 1;
+  min-height: 52px;
+  font-size: 18px;
+}
+.or-go > button:last-child:not(.primary) {
+  min-height: 52px;
+}
+.or-done {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--up) 12%, transparent);
+}

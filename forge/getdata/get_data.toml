@@ -17,6 +17,7 @@ spot = "Since Aug 2017"
 perpetual = "Since Dec 2019"
 future = "Since listing"
 note = "Futures files appear about two days late."
+late = 2
 intervals = ["1m", "5m", "15m", "1h", "4h", "1d"]
 
 [[market.source]]
@@ -57,6 +58,7 @@ id = "binance"
 perpetual = "Since Dec 2019"
 future = "Since listing"
 note = "Futures files appear about two days late."
+late = 2
 intervals = ["1m", "5m", "15m", "1h", "4h", "1d"]
 
 [[market.source]]
@@ -77,6 +79,7 @@ spot = "Since Aug 2017"
 perpetual = "Since Sep 2019"
 future = "Since listing"
 note = "Futures files appear about two days late."
+late = 2
 
 [[market.source]]
 id = "bybit"
@@ -102,6 +105,7 @@ id = "gateio"
 spot = "Since 2019 or earlier"
 perpetual = "Since 2019 or earlier"
 note = "Whole months only, published after the month ends."
+months = true
 
 [[market.source]]
 id = "cryptohftdata"
@@ -240,11 +244,13 @@ about = "What long and short traders pay each other to hold a perpetual."
 id = "binance"
 perpetual = "Since Jan 2020"
 note = "Whole months only."
+months = true
 
 [[market.source]]
 id = "okx"
 perpetual = "Since early 2022 or earlier"
 note = "Whole months only."
+months = true
 
 [[market.source]]
 id = "bybit"
@@ -277,6 +283,7 @@ id = "binance"
 perpetual = "Since Sep 2020"
 detail = "Every 5 minutes, with long and short ratios"
 note = "Futures files appear about two days late."
+late = 2
 
 [[market.source]]
 id = "bybit"
