@@ -86,3 +86,17 @@ def test_find_data_fills_in_get_data() -> None:
     # No download for these, so the older button stays.
     assert find_data({**okx, "exchange": "bybit"}) == ""
     assert find_data({**row, "exchange": "kucoin"}) == ""
+
+
+def test_a_new_installation_says_to_run_a_notebook_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets/reference.json").write_text('{"openbb": "core"}')
+
+    def site(paths: object, environment: str) -> Path:
+        return tmp_path
+
+    monkeypatch.setattr(openbb, "_site", site)
+    with pytest.raises(FinThesisError, match="Run one OpenBB notebook first"):
+        openbb.calls(None, "x")  # type: ignore[arg-type]

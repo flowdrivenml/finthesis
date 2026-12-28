@@ -182,11 +182,13 @@ def calls(paths: ProjectPaths, environment: str) -> tuple[OpenbbCall, ...]:
     """Every call of the installed OpenBB, read from its own file."""
     site = _site(paths, environment)
     file = site / "assets" / "reference.json" if site else None
-    if not file or not file.is_file():
+    found = _reference(file, file.stat().st_mtime_ns) if file and file.is_file() else ()
+    # A new installation holds an empty list until OpenBB has run once.
+    if not found:
         raise FinThesisError(
             "OpenBB has not written its list of calls yet. Run one OpenBB notebook first."
         )
-    return _reference(file, file.stat().st_mtime_ns)
+    return found
 
 
 def search(found: tuple[OpenbbCall, ...], text: str, limit: int = 30) -> list[OpenbbCall]:
