@@ -186,7 +186,7 @@ test("one dataset: notebook, days, format, files", { timeout: 110_000 }, () =>
         "The source had nothing for 3 November 2026 when we asked on 20 December 2026.",
       )
       .waitFor();
-    await panel.getByText("87421.10").waitFor();
+    await panel.getByLabel("First rows").getByText("87421.10").waitFor();
 
     // Moved files: look, see what was found, and only then save.
     await promisify(execFile)("mv", [

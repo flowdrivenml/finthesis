@@ -21,8 +21,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from forge.datastore.store import Store
-from forge.getdata import alpaca, catalogue, engine
+from forge.getdata import alpaca, catalogue, engine, inside
 from forge.getdata.catalogue import DataKind, KindSource
+from forge.getdata.inside import Amounts, Inside
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
 from forge.getdata.targets import MORE_NAMES, NAMES, DataTarget, category
 from forge.instruments import alpaca as brokerage
@@ -102,10 +103,22 @@ class OrderLine(BaseModel):
     size: Literal["", "asking", "known", "unknown", "nothing"] = ""
     bytes: int | None = None
     exact: bool = True
+    # How many files that is, when the source has files.
+    files: int | None = None
     # The days there are afterwards, and the newest of them.
     days: int | None = None
     newest: date | None = None
     said: str = ""
+
+
+class OrderInside(BaseModel):
+    """What the files of one kind from one source are, for all lines that share it."""
+
+    kind: GetKind
+    name: str
+    source_name: str
+    about: Inside
+    amounts: Amounts
 
 
 class OrderChosen(BaseModel):
@@ -119,6 +132,7 @@ class OrderPlan(BaseModel):
     without: list[str]
     kinds: list[OrderKind]
     lines: list[OrderLine]
+    inside: list[OrderInside]
     # What is wrong with the dates, or "".
     problem: str
     days: int
@@ -136,6 +150,7 @@ class OrderCheck(BaseModel):
     id: str
     state: Literal["running", "done", "stopped"] = "running"
     lines: list[OrderLine]
+    inside: list[OrderInside] = []
     bytes: int = 0
     exact: bool = True
     unknown: int = 0
@@ -221,6 +236,48 @@ def _note(source: KindSource, target: DataTarget) -> str:
         return f"Published about {source.late} days late."
     since = str(getattr(source, target.type))
     return f"{since}." if since.endswith("only") else ""
+
+
+def _inside(ask: OrderAsk, chosen: list[_Chosen], lines: list[OrderLine]) -> list[OrderInside]:
+    """What the files are, and after the check how much is in those still to be fetched."""
+    groups: dict[inside.Asked, list[OrderLine]] = {}
+    for line in lines:
+        if line.state == "none" or line.size == "nothing":
+            continue
+        target = chosen[line.item].target
+        (first, *_) = parts_of(target.source, [target], [line.kind], ask.interval)
+        one = inside.asked(first.target, first.data)._replace(base="", quote="")
+        groups.setdefault(one, []).append(line)
+    found: list[OrderInside] = []
+    for one, some in groups.items():
+        targets = [chosen[line.item].target for line in some]
+        bases, quotes = {t.base or "" for t in targets}, {t.quote or "" for t in targets}
+        one = one._replace(
+            base=bases.pop() if len(bases) == 1 else "",
+            quote=quotes.pop() if len(quotes) == 1 else "",
+        )
+        # A sum with an unknown part would be too small, so then nothing is said.
+        new = [line for line in some if line.state == "get"]
+        known = bool(new) and all(line.size == "known" and line.files for line in new)
+        about = inside.describe(one)
+        amounts = inside.amounts(
+            one,
+            sum(line.files or 0 for line in new) if known else None,
+            sum(line.bytes or 0 for line in new) if known else None,
+            sets=len(new) or 1,
+        )
+        if about and amounts:
+            head = some[0]
+            found.append(
+                OrderInside(
+                    kind=head.kind,
+                    name=head.name,
+                    source_name=head.source_name,
+                    about=about,
+                    amounts=amounts,
+                )
+            )
+    return found
 
 
 class Orders:
@@ -401,7 +458,8 @@ class Orders:
             ],
             without=[one.symbol for one in every if isinstance(one, OrderItem)],
             kinds=kinds,
-            lines=self._lines(ask, chosen, wanted),
+            lines=(lines := self._lines(ask, chosen, wanted)),
+            inside=_inside(ask, chosen, lines),
             problem=problem,
             days=len(wanted),
             last=self.yesterday(),
@@ -496,6 +554,7 @@ class Orders:
         known = [line for line in check.lines if line.size == "known"]
         check.bytes = sum(line.bytes or 0 for line in known)
         check.exact = all(line.exact for line in known)
+        check.inside = _inside(work.ask, work.chosen, check.lines)
         check.unknown = sum(line.size == "unknown" for line in check.lines)
         check.free = free_space(self.root)
         check.fits = not check.bytes or check.free - check.bytes >= engine.KEEP_FREE
@@ -527,6 +586,7 @@ class Orders:
                 line.days = len(found.days)
                 line.newest = found.days[-1] if found.days else None
                 line.bytes, line.exact = found.bytes, found.exact
+                line.files = found.files or None
                 line.size = "known" if found.bytes is not None else "unknown"
                 if not found.days and not found.files:
                     line.size, line.bytes = "nothing", 0

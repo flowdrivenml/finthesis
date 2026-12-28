@@ -354,6 +354,10 @@ def _table(target: DataTarget, data: str, notes: list[str]) -> tuple[str, list[s
     return "timestamp", None
 
 
+def time_column(target: DataTarget, data: str) -> str:
+    return _table(target, data, [])[0]
+
+
 def columns(target: DataTarget, data: str) -> list[str]:
     """The names of a table without a heading row, or nothing."""
     if target.source == "alpaca":

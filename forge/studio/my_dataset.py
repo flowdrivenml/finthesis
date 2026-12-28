@@ -7,6 +7,7 @@ in the background, and can be stopped.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import re
 import shutil
@@ -15,28 +16,30 @@ import threading
 from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Literal, cast, get_args
+from typing import Literal, cast
 from urllib.parse import urlencode
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from forge.datastore import coverage
 from forge.datastore.store import MANIFEST, PART, Dataset, File, Store, StoreError, fingerprint
 from forge.getdata import alpaca, engine, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart
-from forge.getdata.targets import ALL_NAMES, MORE_NAMES, DataTarget, SourceTarget
+from forge.getdata.targets import ALL_NAMES, DataTarget
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
-from forge.studio import adapters
+from forge.studio import adapters, my_inside
 from forge.studio.get_data import ProjectData
 from forge.studio.my_rows import MINE, Held, MyDays, Pair, Reader, find, kind_of, source_name
+from forge.studio.my_target import reads_as, target_of
 
-type Action = Literal["look", "convert", "find", "check", "add"]
+type Action = Literal["look", "convert", "find", "check", "add", "count"]
 
-_KINDS = cast("tuple[str, ...]", get_args(GetKind.__value__))
+__all__ = ["reads_as", "target_of"]
+
 _SHOWN = 100
 OWN = "own"
 
@@ -138,67 +141,6 @@ class MyFolder(BaseModel):
     places: list[str]
 
 
-def target_of(dataset: Dataset) -> tuple[DataTarget, GetKind, str] | None:
-    """What Get data was asked for when it made this dataset."""
-    parts = dataset.name.split("/")
-    if dataset.kind != "raw" or len(parts) != 4 or not dataset.markets:
-        return None
-    data = parts[3]
-    family = data.split("-")[0]
-    kind = "mark-index" if family in ("mark", "index") else "bars" if family == "bars" else data
-    if kind not in _KINDS:
-        return None
-    market = dataset.markets[0]
-    try:
-        target = DataTarget.model_validate(
-            {
-                "source": dataset.source,
-                "type": market.instrument,
-                "category": parts[1].removesuffix("-futures"),
-                "symbol": market.symbol,
-                "base": market.base,
-                "quote": market.quote,
-                "settle": market.settle,
-                "price_step": market.tick_size,
-                "size_step": market.size_step,
-                "contract_size": market.contract_size,
-            }
-        )
-        if target.dataset(data) != dataset.name:
-            return None
-    except (ValidationError, ValueError):
-        return None
-    return target, cast(GetKind, kind), data
-
-
-def reads_as(dataset: Dataset) -> tuple[DataTarget | SourceTarget, str] | None:
-    """What a notebook needs to know to read this original, wherever it came from."""
-    if asked := target_of(dataset):
-        return asked[0], asked[2]
-    if dataset.kind != "raw" or dataset.source not in MORE_NAMES or not dataset.markets:
-        return None
-    market = dataset.markets[0]
-    data = dataset.name.rsplit("/", 1)[-1]
-    parts = (market.id or "").split(":")
-    try:
-        target = SourceTarget.model_validate(
-            {
-                "source": dataset.source,
-                "venue": parts[1] if len(parts) > 2 else "",
-                "type": market.instrument,
-                "symbol": market.symbol,
-                "base": market.base,
-                "quote": market.quote,
-                "number": (market.model_extra or {}).get("source_number"),
-                "price_step": market.tick_size,
-                "size_step": market.size_step,
-            }
-        )
-    except (ValidationError, ValueError):
-        return None
-    return (target, data) if target.dataset(data) == dataset.name else None
-
-
 def _runs(days: list[MyDays]) -> list[coverage.Run]:
     return coverage.merged(coverage.run(d.first, d.last) for d in days if d.first <= d.last)
 
@@ -247,8 +189,10 @@ class Works:
             return [w.model_copy(deep=True) for w in self._works.values() if w.id == identity]
 
     def running(self) -> list[MyWork]:
+        """What others must wait for. Counting only reads, and can go on another time."""
         with self._lock:
-            return [w for w in self._works.values() if w.state == "running"]
+            works = self._works.values()
+            return [w for w in works if w.state == "running" and w.action != "count"]
 
     def start(
         self, identity: str, action: Action, work: Callable[[MyWork, Callable[[], bool]], None]
@@ -325,6 +269,7 @@ class One:
         self.works = Works(context.testing)
         # Found again, and waiting for the user to save it.
         self._places: dict[str, dict[tuple[str, str], dict[str, Path]]] = {}
+        data.downloads.arrived = self.arrived
 
     @property
     def root(self) -> Path:
@@ -546,6 +491,46 @@ class One:
             )
 
         return self.works.start(identity, "check", work)
+
+    def count(self, identity: str) -> MyWork:
+        """Read the files that were not read yet, for their rows and size."""
+        self.pair(identity)
+
+        def work(state: MyWork, stopped: Callable[[], bool]) -> None:
+            tried: set[str] = set()
+            # Files can arrive while others are being read.
+            while True:
+                store, both = self.reader.store(), self.pair(identity).both
+                left = {
+                    file.fingerprint
+                    for held in both
+                    for file in held.dataset.latest.files
+                    if my_inside.counted(store, held.dataset, file) is None
+                }
+                if left <= tried:
+                    return
+                tried |= left
+                for held in both:
+
+                    def shown(done: int, total: int) -> None:
+                        state.done, state.total = done, total
+
+                    my_inside.count(self.reader.store, held.dataset, stopped, shown)
+
+        return self.works.start(identity, "count", work)
+
+    def arrived(self, names: list[str]) -> None:
+        """New downloads are counted by themselves. Older data waits for a click."""
+        for name in names:
+            with contextlib.suppress(FinThesisError, OSError):
+                self.count(self.pair(f"raw/{name}").id)
+
+    def held(self, identity: str, format: Literal["original", "standard"]) -> Dataset:
+        pair = self.pair(identity)
+        found = pair.original if format == "original" else pair.standard
+        if not found:
+            raise FinThesisError("This format is not here.")
+        return found.dataset
 
     def open_folder(self, identity: str) -> None:
         held = self.pair(identity).main

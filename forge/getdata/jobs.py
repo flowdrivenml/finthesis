@@ -127,6 +127,8 @@ class Queue:
         self.options = options
         # Told after each part, whatever came of it.
         self.used = used
+        # Told which datasets a finished job brought something to.
+        self.arrived: Callable[[list[str]], None] | None = None
         # Read when a download starts, so a removed key stops working at once.
         self.alpaca_key = alpaca_key
         self.keys = keys or Keys()
@@ -301,6 +303,9 @@ class Queue:
             part.days = progress.days
             before_files, before_done, before_bytes = job.files, job.done, job.bytes
         failed = [part for part in job.parts if part.state == "failed"]
+        done = [part.dataset for part in job.parts if part.state == "done" and part.dataset]
+        if self.arrived and done:
+            self.arrived(list(dict.fromkeys(done)))
         job.state = "failed" if failed else "done"
         job.message = " ".join(
             dict.fromkeys(f"{part.target.symbol}: {part.message}" for part in job.parts)

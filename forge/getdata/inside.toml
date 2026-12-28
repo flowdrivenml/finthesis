@@ -1,0 +1,1198 @@
+# What is inside each source's files, in our own words.
+#
+# Only what is in the source's documentation or was seen in a real file is here.
+# Unclear things are left out, or said to be unclear. To add a source, describe its
+# files below; a test compares them with the code that reads them.
+#
+# [[file]]   one kind of file
+#   package    how it arrives: ZIP, GZ, TAR.GZ, Parquet, JSON or LZ4
+#   holds      what is in one package, and `plain` says that in plain words
+#   each       one package for each: day, month, hour, answer or part
+#   row        what one row means
+#   rows       rows in a day when that is certain; "bars" counts them from the bar's size
+#   opened     how much bigger it is when opened, lowest and highest of the files seen
+#   row_bytes  bytes of one opened row; packed_row, of one row still in the package
+#   unit       how the time column counts; spot_unit, where spot files differ
+#   reads      what the notebook holds in memory: day, month, stream (one row) or all
+#   gapless    a time without a trade still has a row, so a missing one is a real gap
+#   checked    file: against a real file. docs: only against the documentation
+#   how        how we know the numbers
+#   traps      what goes wrong most often
+# [columns.NAME]   name = [meaning, unit, example], "main" lists the important ones.
+#   {base}, {quote} and {settle} become the instrument's own coins.
+#   also     other names of the same column
+#   unclear  columns that the source does not explain
+
+checked = "28 December 2026"
+
+# Binance
+
+[[file]]
+source = "binance"
+kinds = ["bars"]
+not = ["inverse"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one bar"
+rows = "bars"
+opened = [2.6, 4.0]
+row_bytes = [90, 150]
+reads = "day"
+gapless = true
+unit = "milliseconds"
+spot_unit = "microseconds since 1 January 2025, milliseconds before"
+columns = "binance_bars"
+checked = "file"
+how = "Six real files from 2020 to 2026 and Binance's own description."
+source_checksum = true
+traps = [
+  "Older files, and all spot files, have no heading row. The notebook adds the names.",
+  "Binance may replace a file later when it finds a mistake.",
+]
+
+[[file]]
+source = "binance"
+kinds = ["bars"]
+only = ["inverse"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one bar"
+rows = "bars"
+opened = [2.6, 4.0]
+row_bytes = [75, 150]
+reads = "day"
+gapless = true
+unit = "milliseconds"
+columns = "binance_bars_inverse"
+checked = "file"
+how = "A real file from 2026 and Binance's own description."
+source_checksum = true
+traps = [
+  "volume counts contracts here, and quote_volume is in {base}, whatever its name says.",
+  "Binance may replace a file later when it finds a mistake.",
+]
+
+[[file]]
+source = "binance"
+kinds = ["mark-index"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one bar of the mark or index price"
+rows = "bars"
+opened = [3.3, 4.4]
+row_bytes = [80, 110]
+reads = "day"
+gapless = true
+unit = "milliseconds"
+columns = "binance_prices"
+checked = "file"
+how = "Two real files from 2026."
+source_checksum = true
+traps = ["Mark and index prices are two downloads, each with its own files."]
+
+[[file]]
+source = "binance"
+kinds = ["trades"]
+not = ["inverse"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one trade"
+opened = [4.2, 7.4]
+packed_row = [6.4, 17]
+reads = "day"
+unit = "milliseconds"
+spot_unit = "microseconds since 1 January 2025, milliseconds before"
+columns = "binance_trades"
+checked = "file"
+how = "Five real files from 2018 to 2026 and Binance's own description."
+source_checksum = true
+traps = [
+  "Older files, and all spot files, have no heading row. The notebook adds the names.",
+  "is_buyer_maker true means that the seller was in a hurry, not the buyer.",
+]
+
+[[file]]
+source = "binance"
+kinds = ["trades"]
+only = ["inverse"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one trade"
+opened = [4.2, 7.4]
+packed_row = [6.4, 17]
+reads = "day"
+unit = "milliseconds"
+columns = "binance_trades_inverse"
+checked = "file"
+how = "A real file from 2026 and Binance's own description."
+source_checksum = true
+traps = [
+  "qty counts contracts. base_qty is the size in {base}.",
+  "is_buyer_maker true means that the seller was in a hurry, not the buyer.",
+]
+
+[[file]]
+source = "binance"
+kinds = ["quotes"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one change of the best price or its size"
+opened = [6.5, 7.0]
+packed_row = [12, 14]
+reads = "day"
+unit = "milliseconds"
+columns = "binance_quotes"
+checked = "file"
+how = "Two real files from January 2024."
+source_checksum = true
+traps = ["Binance stopped publishing these files in 2024."]
+
+[[file]]
+source = "binance"
+kinds = ["funding"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "month"
+row = "one funding payment"
+opened = [2.5, 2.8]
+reads = "month"
+unit = "milliseconds"
+columns = "binance_funding"
+checked = "file"
+how = "Two real files, from 2021 and 2026."
+source_checksum = true
+traps = [
+  "The time can be a few milliseconds after the full hour, so round it before you join tables.",
+  "The time between payments differs between markets and can change.",
+]
+
+[[file]]
+source = "binance"
+kinds = ["open-interest"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one reading every 5 minutes"
+rows = 288
+opened = [3.2, 3.6]
+row_bytes = [105, 125]
+reads = "day"
+unit = "text such as 2026-12-20 00:05:00"
+columns = "binance_open_interest"
+checked = "file"
+how = "Two real files from December 2026."
+source_checksum = true
+traps = [
+  "Rows are not always in the order of time. Sort by create_time first.",
+  "The files are called metrics at Binance.",
+]
+
+# OKX
+
+[[file]]
+source = "okx"
+kinds = ["bars"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one bar"
+rows = "bars"
+opened = [3.6, 8.7]
+row_bytes = [65, 140]
+reads = "day"
+gapless = true
+unit = "milliseconds"
+columns = "okx_bars"
+checked = "file"
+how = "Three real files from 2022 and 2026 and OKX's own description."
+traps = [
+  "A file's day starts at 16:00 UTC the day before, so one UTC day needs two files.",
+  "For futures vol counts contracts. Use vol_ccy for {base}.",
+  "Files from 2022 have no vol_ccy and vol_quote.",
+]
+
+[[file]]
+source = "okx"
+kinds = ["trades"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one trade"
+opened = [5.2, 9.3]
+packed_row = [6.0, 10.5]
+reads = "day"
+unit = "milliseconds"
+columns = "okx_trades"
+checked = "file"
+how = "Four real files from 2022 and 2026 and OKX's own description."
+traps = [
+  "A file's day starts at 16:00 UTC the day before, so one UTC day needs two files.",
+  "For futures size counts contracts, not {base}.",
+  "Side is written BUY in older files and buy in newer ones.",
+]
+
+[[file]]
+source = "okx"
+kinds = ["option-trades"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text, with every option on the coin"
+each = "day"
+row = "one trade of any option on the coin"
+opened = [6.0, 6.3]
+packed_row = [9, 10]
+reads = "day"
+unit = "milliseconds"
+columns = "okx_trades"
+checked = "file"
+how = "A real file from December 2026."
+traps = [
+  "One file holds every option on the coin. The name says expiry, strike and call or put.",
+  "A file's day starts at 16:00 UTC the day before, so one UTC day needs two files.",
+  "size counts contracts, not {base}.",
+]
+
+[[file]]
+source = "okx"
+kinds = ["funding"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "month"
+row = "one funding payment"
+opened = [3.1, 3.5]
+reads = "month"
+unit = "milliseconds"
+columns = "okx_funding"
+checked = "file"
+how = "Two real files, from 2023 and 2026."
+traps = [
+  "The time can be a few seconds after the full hour, so round it before you join tables.",
+  "A file's month starts at 16:00 UTC on the day before.",
+]
+
+[[file]]
+source = "okx"
+kinds = ["order-book"]
+package = "TAR.GZ"
+holds = "1 text file"
+plain = "one JSON message on each line"
+each = "day"
+row = "one message: the whole book, or what changed"
+opened = [6.7, 9.0]
+packed_row = [23, 35]
+reads = "stream"
+unit = "milliseconds"
+columns = "okx_book"
+checked = "file"
+how = "Two real files from December 2026 and OKX's own description."
+traps = [
+  "An update only holds changed prices. Start from the snapshot and apply every update in order.",
+  "A size of 0 means that this price is gone.",
+  "For futures sizes count contracts, not {base}.",
+]
+
+# Bybit
+
+[[file]]
+source = "bybit"
+kinds = ["trades"]
+types = ["spot"]
+package = "GZ"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one trade"
+opened = [3.7, 4.4]
+packed_row = [8.5, 10]
+reads = "day"
+unit = "milliseconds"
+columns = "bybit_spot_trades"
+checked = "file"
+how = "Two real files, from 2023 and 2026."
+traps = ["id starts again at 1 every day."]
+
+[[file]]
+source = "bybit"
+kinds = ["trades"]
+types = ["perpetual", "future"]
+not = ["inverse"]
+package = "GZ"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one trade"
+opened = [3.1, 3.3]
+packed_row = [37, 39]
+reads = "day"
+unit = "seconds, with a fraction"
+columns = "bybit_trades"
+checked = "file"
+how = "Two real files, from 2023 and 2026, and Bybit's own words for the tick direction."
+traps = ["The time is in seconds here, and in milliseconds in Bybit's spot files."]
+
+[[file]]
+source = "bybit"
+kinds = ["trades"]
+types = ["perpetual", "future"]
+only = ["inverse"]
+package = "GZ"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one trade"
+opened = [2.7, 2.9]
+packed_row = [45, 48]
+reads = "day"
+unit = "seconds, with a fraction"
+columns = "bybit_trades_inverse"
+checked = "file"
+how = "Two real files, from 2023 and 2026, and Bybit's own words for the tick direction."
+traps = [
+  "size is in dollars. foreignNotional is the size in {base}, whatever its name says.",
+  "The time is in seconds here, and in milliseconds in Bybit's spot files.",
+]
+
+[[file]]
+source = "bybit"
+kinds = ["order-book"]
+package = "ZIP"
+holds = "1 text file"
+plain = "one JSON message on each line"
+each = "day"
+row = "one message: the whole book, or what changed"
+opened = [6.1, 8.1]
+packed_row = [26, 42]
+reads = "stream"
+unit = "milliseconds"
+columns = "bybit_book"
+checked = "file"
+how = "Three real files from 2024 and 2026 and Bybit's own description."
+traps = [
+  "A delta only holds changed prices. Start from the snapshot and apply every delta in order.",
+  "A size of 0 means that this price is gone.",
+  "A new snapshot can come at any time. Then begin again from it.",
+  "Newer files hold 200 prices on each side, older ones 500.",
+]
+
+# Bitget
+
+[[file]]
+source = "bitget"
+kinds = ["trades"]
+package = "ZIP"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "day"
+row = "one trade"
+opened = [2.7, 4.7]
+packed_row = [11, 23]
+reads = "day"
+unit = "milliseconds"
+columns = "bitget_trades"
+checked = "file"
+how = "Four real files from 2022 and 2026. Bitget does not describe them."
+traps = [
+  "A file's day starts at 16:00 UTC the day before, so one UTC day needs two files.",
+  "Newer files round the time to whole seconds. Trades of one second have the same time.",
+  "Bitget does not say whose side it is.",
+]
+
+[[file]]
+source = "bitget"
+kinds = ["order-book"]
+package = "ZIP"
+holds = "1 spreadsheet"
+plain = "an Excel file, itself a package"
+each = "day"
+row = "one whole order book, every 20 seconds"
+rows = 4320
+opened = [23, 27]
+reads = "stream"
+unit = "seconds"
+columns = "bitget_book"
+checked = "file"
+how = "Two real files from December 2026. Bitget does not describe them."
+traps = [
+  "A file's day starts at 16:00 UTC the day before, so one UTC day needs two files.",
+  "Between two rows you see nothing. This is not every change.",
+  "Do not open it in Excel: long cells are cut off there.",
+]
+
+# Gate.io
+
+[[file]]
+source = "gateio"
+kinds = ["trades"]
+types = ["spot"]
+package = "GZ"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "month"
+row = "one trade"
+opened = [3.1, 3.4]
+packed_row = [12, 17]
+reads = "month"
+unit = "seconds, with a fraction"
+columns = "gate_spot_trades"
+checked = "file"
+how = "Two real files, from 2020 and 2026, and Gate.io's own description."
+traps = [
+  "One file is a whole month, and the notebook opens all of it to show one day.",
+  "Older files have a space after each comma, so prices are read as text. Strip and convert them first.",
+  "Older files start with the newest trade.",
+]
+
+[[file]]
+source = "gateio"
+kinds = ["trades"]
+types = ["perpetual", "future"]
+package = "GZ"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "month"
+row = "one trade"
+opened = [4.0, 4.3]
+packed_row = [10, 11]
+reads = "month"
+unit = "seconds, with a fraction"
+columns = "gate_futures_trades"
+checked = "file"
+how = "A real file from 2022 and Gate.io's own description."
+traps = [
+  "One file is a whole month, and the notebook opens all of it to show one day.",
+  "Older files have a space after each comma, so prices are read as text. Strip and convert them first.",
+  "size counts contracts, not {base}.",
+]
+
+[[file]]
+source = "gateio"
+kinds = ["order-book"]
+types = ["spot"]
+package = "GZ"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "hour"
+row = "one price of the whole book, or one change"
+opened = [6.0, 6.5]
+packed_row = [7.2, 7.8]
+reads = "hour"
+unit = "seconds, with a fraction"
+columns = "gate_spot_book"
+checked = "file"
+how = "A real file from November 2026 and Gate.io's own description."
+traps = [
+  "Each hour starts with the whole book: the rows where action is set.",
+  "make and take are changes to a price, not its new size.",
+]
+
+[[file]]
+source = "gateio"
+kinds = ["order-book"]
+types = ["perpetual", "future"]
+package = "GZ"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "hour"
+row = "one price of the whole book, or one change"
+opened = [5.9, 6.4]
+packed_row = [7.2, 8.0]
+reads = "hour"
+unit = "seconds, with a fraction"
+columns = "gate_futures_book"
+checked = "file"
+how = "A real file from November 2026 and Gate.io's own description."
+traps = [
+  "Each hour starts with the whole book: the rows where action is set.",
+  "size counts contracts. Gate.io does not explain negative sizes in this file.",
+]
+
+# Alpaca and Massive: US stocks with the person's own key, so no file was opened here.
+
+[[file]]
+source = "alpaca"
+kinds = ["bars"]
+package = "JSON"
+holds = "1 answer"
+plain = "Alpaca's answer as it was sent"
+each = "answer"
+row = "one bar"
+opened = [1, 1]
+reads = "all"
+unit = "text such as 2026-12-21T14:30:00Z"
+columns = "alpaca_bars"
+checked = "docs"
+how = "Alpaca's own description. It needs your key, so we did not open a real file."
+traps = [
+  "Stocks trade only part of the day, so nights, weekends and holidays are empty.",
+  "Prices adjusted for splits change after every new split.",
+]
+
+[[file]]
+source = "massive"
+kinds = ["bars"]
+package = "JSON"
+holds = "1 answer"
+plain = "Massive's answer as it was sent"
+each = "answer"
+row = "one bar"
+opened = [1, 1]
+reads = "all"
+unit = "milliseconds"
+columns = "massive_bars"
+checked = "docs"
+how = "Massive's own description. It needs your key, so we did not open a real file."
+traps = [
+  "A time without a trade has no bar. That is not a mistake.",
+  "Days are New York days. From 7 December 2026 a daily bar starts at 9 PM the evening before.",
+]
+
+[[file]]
+source = "massive"
+kinds = ["trades"]
+package = "JSON"
+holds = "1 answer"
+plain = "Massive's answer as it was sent"
+each = "answer"
+row = "one trade"
+opened = [1, 1]
+reads = "day"
+unit = "nanoseconds"
+columns = "massive_trades"
+checked = "docs"
+how = "Massive's own description. It needs your key, so we did not open a real file."
+traps = [
+  "An id is only unique together with the stock and the exchange.",
+  "Some trades do not count for a chart. The condition codes say which.",
+]
+
+[[file]]
+source = "kalshi"
+kinds = ["bars"]
+package = "JSON"
+holds = "1 answer"
+plain = "Kalshi's answer as it was sent"
+each = "answer"
+row = "one period, by the time it ends"
+opened = [1, 1]
+reads = "all"
+unit = "seconds"
+columns = "kalshi_bars"
+checked = "docs"
+how = "Kalshi's own description. Its rules allow use only for your own trading there."
+traps = [
+  "The time is the end of the period, not its start.",
+  "price is empty when nobody traded in the period.",
+]
+
+[[file]]
+source = "kalshi"
+kinds = ["trades"]
+package = "JSON"
+holds = "1 answer"
+plain = "Kalshi's answer as it was sent"
+each = "answer"
+row = "one trade"
+opened = [1, 1]
+reads = "all"
+unit = "text such as 2026-12-21T14:30:00Z"
+columns = "kalshi_trades"
+checked = "docs"
+how = "Kalshi's own description. Its rules allow use only for your own trading there."
+traps = ["Kalshi plans to remove taker_side. taker_outcome_side takes its place."]
+
+# Kraken
+
+[[file]]
+source = "kraken"
+kinds = ["trades"]
+package = "GZ"
+holds = "1 CSV"
+plain = "a table in plain text"
+each = "part"
+row = "one trade"
+reads = "stream"
+unit = "seconds, with a fraction"
+columns = "kraken_trades"
+checked = "docs"
+how = "Kraken's own description of its files."
+traps = [
+  "One file holds the pair's whole history or a quarter of a year. The notebook picks one day.",
+  "The newest days come as Kraken's answers in JSON. The notebook reads both.",
+]
+
+# Lighter
+
+[[file]]
+source = "lighter"
+kinds = ["trades"]
+package = "Parquet"
+holds = "1 table"
+plain = "a packed table that opens fast"
+each = "day"
+row = "one trade of any market"
+opened = [2.7, 3.1]
+packed_row = [85, 100]
+reads = "part"
+unit = "milliseconds"
+columns = "lighter_trades"
+checked = "file"
+how = "Two real files from December 2026. Lighter does not describe the columns."
+traps = [
+  "One file holds every market of the day. market_id says which one a row is.",
+  "price and size are whole numbers. Divide by the decimals in Lighter's list of markets.",
+]
+
+[[file]]
+source = "lighter"
+kinds = ["open-interest"]
+package = "Parquet"
+holds = "1 table"
+plain = "a packed table that opens fast"
+each = "day"
+row = "one market in one hour"
+opened = [1.1, 1.3]
+packed_row = [21, 23]
+reads = "part"
+unit = "a date and time"
+columns = "lighter_open_interest"
+checked = "file"
+how = "A real file from December 2026 and Lighter's own description."
+traps = ["hour is the start of the hour, but the reading is taken at its end."]
+
+# Hyperliquid
+
+[[file]]
+source = "hyperliquid"
+kinds = ["order-book", "trades", "funding", "open-interest"]
+package = "LZ4"
+holds = "1 text file"
+plain = "a table or JSON messages"
+each = "part"
+row = "not described by Hyperliquid"
+reads = "day"
+unit = "not described by Hyperliquid"
+columns = "hyperliquid"
+checked = "none"
+how = "Hyperliquid does not describe its columns, and each file costs money, so we did not open one."
+traps = [
+  "Hyperliquid says that days can be missing and that files come late.",
+  "Trades, funding and open interest hold every coin together.",
+]
+
+# CryptoHFTData. Its known mistakes are from its own pages, one for each kind of data.
+
+[[file]]
+source = "cryptohftdata"
+kinds = ["trades"]
+package = "Parquet"
+holds = "1 table"
+plain = "a packed table that opens fast"
+each = "hour"
+row = "one trade"
+reads = "day"
+unit = "milliseconds; received_time in nanoseconds"
+columns = "hft_trades"
+checked = "file"
+how = "Thirteen real files, one from each of thirteen exchanges' lists, and CryptoHFTData's own notes."
+source_checksum = true
+traps = [
+  "Numbers are written as text, to keep every digit. Convert them before you calculate.",
+  "OKX futures count contracts, not coins.",
+  "On Binance spot order_type is always MARKET and means nothing.",
+  "Before October 2026 an OKX row can be several trades added together.",
+]
+
+[[file]]
+source = "cryptohftdata"
+kinds = ["order-book"]
+package = "Parquet"
+holds = "1 table"
+plain = "a packed table that opens fast"
+each = "hour"
+row = "one price of the whole book, or one change"
+reads = "day"
+unit = "milliseconds; received_time in nanoseconds"
+columns = "hft_book"
+checked = "file"
+how = "Three real files from December 2026 and CryptoHFTData's own notes."
+source_checksum = true
+traps = [
+  "Numbers are written as text, to keep every digit. Convert them before you calculate.",
+  "Keep the rows in their order. A quantity of 0 means that this price is gone.",
+  "Older Binance and Aster files can hold the same whole book twice.",
+  "OKX futures count contracts, not coins.",
+]
+
+[[file]]
+source = "cryptohftdata"
+kinds = ["liquidations"]
+package = "Parquet"
+holds = "1 table"
+plain = "a packed table that opens fast"
+each = "hour"
+row = "one forced closing"
+reads = "day"
+unit = "milliseconds; received_time in nanoseconds"
+columns = "hft_liquidations"
+checked = "file"
+how = "Three real files from December 2026 and CryptoHFTData's own notes."
+source_checksum = true
+traps = [
+  "Binance and Aster publish at most one a second for each market, so totals are too low.",
+  "On Bybit and OKX the price is where the money runs out, not the price of a trade.",
+  "OKX can send them hours late, and they are in the file of the hour they arrived.",
+  "BitMEX repeats most of them about 5 seconds later, with times in nanoseconds.",
+  "An hour without a file usually means that nobody was closed out.",
+]
+
+[[file]]
+source = "cryptohftdata"
+kinds = ["funding"]
+package = "Parquet"
+holds = "1 table"
+plain = "a packed table that opens fast"
+each = "hour"
+row = "one update of the mark price"
+reads = "day"
+unit = "milliseconds; received_time in nanoseconds"
+columns = "hft_funding"
+checked = "file"
+how = "Nine real files from 2026 and CryptoHFTData's own notes."
+source_checksum = true
+traps = [
+  "This is the rate as it moves, not only the rate that was paid.",
+  "On some exchanges many fields are empty in a row. Fill them from the row before.",
+  "OKX has no index price here.",
+]
+
+[[file]]
+source = "cryptohftdata"
+kinds = ["open-interest"]
+package = "Parquet"
+holds = "1 table"
+plain = "a packed table that opens fast"
+each = "hour"
+row = "one reading"
+reads = "day"
+unit = "milliseconds; received_time in nanoseconds"
+columns = "hft_open_interest"
+checked = "file"
+how = "Eight real files from 2026 and CryptoHFTData's own notes."
+source_checksum = true
+traps = [
+  "OKX counts contracts. Use sum_open_interest_value to compare exchanges.",
+  "Older Binance files can repeat a reading. Keep one for each symbol and timestamp.",
+  "Hyperliquid gives no value in dollars here.",
+]
+
+# The columns
+
+[columns.binance_bars]
+main = ["open_time", "open", "high", "low", "close", "volume", "count"]
+open_time = ["When the bar starts", "UTC", "1797724800000"]
+open = ["First price", "{quote}", "96.520"]
+high = ["Highest price", "{quote}", "96.530"]
+low = ["Lowest price", "{quote}", "96.440"]
+close = ["Last price", "{quote}", "96.480"]
+volume = ["How much was traded", "{base}", "382.3"]
+close_time = ["When the bar ends", "UTC", "1797724859999"]
+quote_volume = ["How much was traded, in money", "{quote}", "36882.5490"]
+count = ["Number of trades", "", "440"]
+taker_buy_volume = ["The part bought by people who did not wait", "{base}", "209.6"]
+taker_buy_quote_volume = ["The same part, in money", "{quote}", "20220.6830"]
+ignore = ["Always 0. Binance says to ignore it", "", "0"]
+
+[columns.binance_bars_inverse]
+main = ["open_time", "open", "high", "low", "close", "volume", "count"]
+open_time = ["When the bar starts", "UTC", "1797724800000"]
+open = ["First price", "{quote}", "43.77"]
+high = ["Highest price", "{quote}", "43.77"]
+low = ["Lowest price", "{quote}", "43.62"]
+close = ["Last price", "{quote}", "43.63"]
+volume = ["How much was traded", "contracts", "634"]
+close_time = ["When the bar ends", "UTC", "1797724919999"]
+quote_volume = ["How much was traded, in the coin, whatever the name says", "{base}", "145.10968356"]
+count = ["Number of trades", "", "23"]
+taker_buy_volume = ["The part bought by people who did not wait", "contracts", "49"]
+taker_buy_quote_volume = ["The same part, in the coin", "{base}", "11.22565865"]
+ignore = ["Always 0. Binance says to ignore it", "", "0"]
+
+[columns.binance_prices]
+main = ["open_time", "open", "high", "low", "close"]
+open_time = ["When the bar starts", "UTC", "1797724800000"]
+open = ["First mark or index price", "{quote}", "96.53772109"]
+high = ["Highest", "{quote}", "96.53772109"]
+low = ["Lowest", "{quote}", "96.45748786"]
+close = ["Last", "{quote}", "96.47000000"]
+volume = ["Always 0: nobody trades at this price", "", "0"]
+close_time = ["When the bar ends", "UTC", "1797724859999"]
+quote_volume = ["Always 0", "", "0"]
+count = ["Not a number of trades here", "", "60"]
+taker_buy_volume = ["Always 0", "", "0"]
+taker_buy_quote_volume = ["Always 0", "", "0"]
+ignore = ["Always 0", "", "0"]
+
+[columns.binance_trades]
+main = ["time", "price", "qty", "is_buyer_maker"]
+also = { id = "trade_id" }
+trade_id = ["The number of the trade", "", "1039292716"]
+price = ["Price", "{quote}", "96.52"]
+qty = ["How much", "{base}", "0.2"]
+quote_qty = ["How much, in money", "{quote}", "19.304"]
+time = ["When it happened", "UTC", "1797724800146"]
+is_buyer_maker = ["True: the seller did not wait. False: the buyer did not wait", "", "true"]
+is_best_match = ["True when it was at the best price", "", "True"]
+
+[columns.binance_trades_inverse]
+main = ["time", "price", "qty", "is_buyer_maker"]
+also = { id = "trade_id", quote_qty = "base_qty" }
+trade_id = ["The number of the trade", "", "163047586"]
+price = ["Price", "{quote}", "43.75"]
+qty = ["How much", "contracts", "1.0"]
+base_qty = ["How much, in the coin", "{base}", "0.22857142"]
+time = ["When it happened", "UTC", "1797724865135"]
+is_buyer_maker = ["True: the seller did not wait. False: the buyer did not wait", "", "true"]
+
+[columns.binance_quotes]
+main = ["transaction_time", "best_bid_price", "best_bid_qty", "best_ask_price", "best_ask_qty"]
+update_id = ["The number of the change", "", "3858218950094"]
+best_bid_price = ["The most someone would pay", "{quote}", "96.99"]
+best_bid_qty = ["How much they want", "{size}", "1.0"]
+best_ask_price = ["The least someone would sell for", "{quote}", "97.00"]
+best_ask_qty = ["How much they offer", "{size}", "3.4"]
+transaction_time = ["When it changed", "UTC", "1705708800123"]
+event_time = ["When Binance sent it", "UTC", "1705708800129"]
+
+[columns.binance_funding]
+main = ["calc_time", "last_funding_rate", "funding_interval_hours"]
+calc_time = ["When it was worked out", "UTC", "1793520000003"]
+funding_interval_hours = ["Hours between two payments", "hours", "8"]
+last_funding_rate = ["The rate. Above 0, buyers pay sellers. 0.0001 is 0.01%", "a fraction", "-0.00003205"]
+
+[columns.binance_open_interest]
+main = ["create_time", "sum_open_interest", "sum_open_interest_value", "count_long_short_ratio"]
+unclear = ["count_toptrader_long_short_ratio", "sum_toptrader_long_short_ratio", "sum_taker_long_short_vol_ratio"]
+create_time = ["When it was read", "UTC", "2026-12-20 00:45:00"]
+symbol = ["Binance's name of the market", "", "AAVEUSDT"]
+sum_open_interest = ["Open contracts in total", "{size}", "461167.1"]
+sum_open_interest_value = ["The same, as a value", "", "44562576.873"]
+count_long_short_ratio = ["Accounts that bet on a rise, for each one that bets on a fall", "", "1.41349605"]
+
+[columns.okx_bars]
+main = ["open_time", "open", "high", "low", "close", "vol", "vol_quote"]
+instrument_name = ["OKX's name of the market", "", "AAVE-USDT-SWAP"]
+open = ["First price", "{quote}", "95.68"]
+high = ["Highest price", "{quote}", "95.68"]
+low = ["Lowest price", "{quote}", "95.55"]
+close = ["Last price", "{quote}", "95.66"]
+vol = ["How much was traded", "{size}", "1828.2"]
+vol_ccy = ["The same: in the coin for futures, in money for spot", "{other}", "182.82"]
+vol_quote = ["How much was traded, in money", "{quote}", "17473.7127"]
+open_time = ["When the bar starts", "UTC", "1797696000000"]
+confirm = ["1 when the bar was finished", "", "1"]
+
+[columns.okx_trades]
+main = ["created_time", "side", "price", "size"]
+unclear = ["source"]
+instrument_name = ["OKX's name of the market", "", "AAVE-USDT-SWAP"]
+trade_id = ["The number of the trade", "", "446741269"]
+side = ["Whether the one who did not wait bought or sold", "", "buy"]
+price = ["Price", "{price}", "95.68"]
+size = ["How much", "{size}", "1.2"]
+created_time = ["When it happened", "UTC", "1797696000323"]
+
+[columns.okx_funding]
+main = ["funding_time", "funding_rate"]
+instrument_name = ["OKX's name of the market", "", "AAVE-USDT-SWAP"]
+funding_rate = ["The rate. 0.0001 is 0.01%", "a fraction", "-0.0001213930252376"]
+funding_time = ["When it was paid", "UTC", "1793462400000"]
+
+[columns.okx_book]
+main = ["ts", "action", "asks", "bids"]
+instId = ["OKX's name of the market", "", "ZRX-USDT-SWAP"]
+action = ["snapshot: the whole book. update: only what changed", "", "update"]
+ts = ["When it happened", "UTC", "1797724801006"]
+asks = ["People who sell: price, size, number of orders", "{size}", "[[\"0.06666\",\"80\",\"1\"]]"]
+bids = ["People who buy: price, size, number of orders", "{size}", "[[\"0.06661\",\"146\",\"2\"]]"]
+
+[columns.bybit_spot_trades]
+main = ["timestamp", "side", "price", "volume"]
+unclear = ["rpi"]
+id = ["A number that starts again every day", "", "1"]
+timestamp = ["When it happened", "UTC", "1797724806271"]
+price = ["Price", "{quote}", "96.53"]
+volume = ["How much", "{base}", "0.1131"]
+side = ["Whether the one who did not wait bought or sold", "", "sell"]
+
+[columns.bybit_trades]
+main = ["timestamp", "side", "price", "size"]
+unclear = ["RPI"]
+timestamp = ["When it happened", "UTC", "1797724800.924"]
+symbol = ["Bybit's name of the market", "", "AAVEUSDT"]
+side = ["Whether the one who did not wait bought or sold", "", "Sell"]
+size = ["How much", "{base}", "1.45"]
+price = ["Price", "{quote}", "96.48"]
+tickDirection = ["Whether the price rose or fell. Zero: the same as the trade before", "", "MinusTick"]
+trdMatchID = ["The name of the trade", "", "e102cca9-f7d3-5230-9ff9-946dc476dedd"]
+grossValue = ["The value, 100 million times larger", "{quote}", "1.39896e+10"]
+homeNotional = ["The size again", "{base}", "1.45"]
+foreignNotional = ["How much, in money", "{quote}", "139.896"]
+
+[columns.bybit_trades_inverse]
+main = ["timestamp", "side", "price", "size"]
+unclear = ["RPI"]
+timestamp = ["When it happened", "UTC", "1797724865.1353"]
+symbol = ["Bybit's name of the market", "", "LTCUSD"]
+side = ["Whether the one who did not wait bought or sold", "", "Sell"]
+size = ["How much", "USD", "94"]
+price = ["Price", "USD", "43.70"]
+tickDirection = ["Whether the price rose or fell. Zero: the same as the trade before", "", "MinusTick"]
+trdMatchID = ["The name of the trade", "", "8f9eb38e-ac1c-5405-8a7c-fee532766dd0"]
+grossValue = ["The size in the coin, 100 million times larger", "{base}", "2.1510e+08"]
+homeNotional = ["The size again", "USD", "94"]
+foreignNotional = ["How much, in the coin", "{base}", "2.15102975"]
+
+[columns.bybit_book]
+main = ["ts", "type", "data.b", "data.a"]
+topic = ["The name of the feed, with the number of prices on each side", "", "orderbook.200.ZRXUSDT"]
+type = ["snapshot: the whole book. delta: only what changed", "", "delta"]
+ts = ["When Bybit wrote it", "UTC", "1797724801412"]
+cts = ["When it happened inside Bybit", "UTC", "1797724801364"]
+"data.s" = ["Bybit's name of the market", "", "ZRXUSDT"]
+"data.b" = ["People who buy: price and size", "{base_or_usd}", "[[\"0.06655\",\"400\"]]"]
+"data.a" = ["People who sell: price and size", "{base_or_usd}", "[[\"0.06659\",\"160\"]]"]
+"data.u" = ["The number of the message", "", "322961"]
+"data.seq" = ["A number to compare messages: a smaller one came earlier", "", "365261211334"]
+
+[columns.bitget_trades]
+main = ["timestamp", "side", "price", "size(base)"]
+trade_id = ["The number of the trade", "", "1518212669179158528"]
+timestamp = ["When it happened", "UTC", "1797696028000"]
+price = ["Price", "{quote}", "95.6"]
+side = ["buy or sell. Bitget does not say whose side", "", "buy"]
+"volume(quote)" = ["How much, in money", "{quote}", "9.56"]
+"size(base)" = ["How much", "{base}", "0.1"]
+
+[columns.bitget_book]
+main = ["timestamp", "asks", "bids"]
+timestamp = ["When the book looked like this", "UTC", "1797697638"]
+asks = ["People who sell: price and size", "", "[[0.0671,15520.0]]"]
+bids = ["People who buy: price and size", "", "[[0.0670,8412.0]]"]
+
+[columns.gate_spot_trades]
+main = ["timestamp", "side", "price", "amount"]
+timestamp = ["When it happened", "UTC", "1793491203.379745"]
+dealid = ["The number of the trade", "", "22729414"]
+price = ["Price", "{quote}", "133.64"]
+amount = ["How much", "{base}", "0.026"]
+side = ["1 is a sell, 2 a buy", "", "2"]
+
+[columns.gate_futures_trades]
+main = ["timestamp", "price", "size"]
+timestamp = ["When it happened", "UTC", "1648771158.953800"]
+dealid = ["The number of the trade", "", "10576077"]
+price = ["Price", "{quote}", "123.87"]
+size = ["How much. Above 0 is long, below 0 short. Gate.io does not say whose", "contracts", "-42"]
+
+[columns.gate_spot_book]
+main = ["timestamp", "side", "action", "price", "amount"]
+unclear = ["begin_id", "merged"]
+timestamp = ["When it happened", "UTC", "1795136395.6"]
+side = ["1 is a sell, 2 a buy", "", "2"]
+action = ["set: part of the whole book. make and take: changes", "", "take"]
+price = ["Price", "{quote}", "0.07703"]
+amount = ["How much", "{base}", "702"]
+
+[columns.gate_futures_book]
+main = ["timestamp", "action", "price", "size"]
+unclear = ["begin_id", "merged"]
+timestamp = ["When it happened", "UTC", "1795136399.7"]
+action = ["set: part of the whole book. make and take: changes", "", "make"]
+price = ["Price", "{quote}", "0.07571"]
+size = ["How much", "contracts", "16517.0"]
+
+[columns.alpaca_bars]
+main = ["t", "o", "h", "l", "c", "v", "n"]
+t = ["The time of the bar", "UTC", "2026-12-21T14:30:00Z"]
+o = ["First price", "USD", ""]
+h = ["Highest price", "USD", ""]
+l = ["Lowest price", "USD", ""]
+c = ["Last price", "USD", ""]
+v = ["How much was traded", "shares", ""]
+n = ["Number of trades", "", ""]
+vw = ["Average price, where larger trades count more", "USD", ""]
+
+[columns.massive_bars]
+main = ["t", "o", "h", "l", "c", "v", "n"]
+t = ["When the bar starts", "UTC", "1797863400000"]
+o = ["First price", "USD", ""]
+h = ["Highest price", "USD", ""]
+l = ["Lowest price", "USD", ""]
+c = ["Last price", "USD", ""]
+v = ["How much was traded", "shares", ""]
+n = ["Number of trades", "", ""]
+vw = ["Average price, where larger trades count more", "USD", ""]
+otc = ["True when the stock is not on an exchange. Left out otherwise", "", ""]
+
+[columns.massive_trades]
+main = ["sip_timestamp", "price", "size", "conditions"]
+sip_timestamp = ["When the central feed got the trade", "UTC", ""]
+participant_timestamp = ["When the exchange made the trade", "UTC", ""]
+trf_timestamp = ["When a reporting office got the trade", "UTC", ""]
+price = ["Price of one share", "USD", ""]
+size = ["How much", "shares", ""]
+decimal_size = ["How much, with parts of a share, as text", "shares", ""]
+conditions = ["Codes that say what kind of trade it was", "", ""]
+correction = ["A mark for a corrected trade", "", ""]
+exchange = ["A number for the exchange", "", ""]
+id = ["The name of the trade at its exchange", "", ""]
+sequence_number = ["Grows with each trade of the stock, and starts again each day", "", ""]
+tape = ["Where the stock is listed: 1 New York, 2 its smaller sisters, 3 Nasdaq", "", ""]
+trf_id = ["A number for the reporting office", "", ""]
+
+[columns.kalshi_bars]
+main = ["end_period_ts", "price", "yes_bid", "yes_ask", "volume_fp"]
+also = { volume = "volume_fp", open_interest = "open_interest_fp" }
+end_period_ts = ["When the period ends", "UTC", ""]
+price = ["Prices of trades: first, lowest, highest, last and average", "dollars", ""]
+yes_bid = ["What people would pay for yes", "dollars", ""]
+yes_ask = ["What people would sell yes for", "dollars", ""]
+volume_fp = ["How much was traded", "contracts", ""]
+open_interest_fp = ["Open contracts at the end", "contracts", ""]
+
+[columns.kalshi_trades]
+main = ["created_time", "yes_price_dollars", "count_fp", "taker_side"]
+trade_id = ["The name of the trade", "", ""]
+ticker = ["Kalshi's name of the market", "", ""]
+created_time = ["When it happened", "UTC", ""]
+yes_price_dollars = ["Price of yes", "dollars", ""]
+no_price_dollars = ["Price of no", "dollars", ""]
+count_fp = ["How much", "contracts", ""]
+taker_side = ["Whether the one who did not wait took yes or no. Kalshi plans to remove it", "", ""]
+taker_outcome_side = ["The same, by its new name", "", ""]
+taker_book_side = ["bid means yes, ask means no", "", ""]
+is_block_trade = ["True for a large trade agreed in private", "", ""]
+
+[columns.kraken_trades]
+main = ["timestamp", "type", "price", "volume"]
+unclear = ["misc"]
+timestamp = ["When it happened", "UTC", "1688669597.8277369"]
+price = ["Price", "{quote}", ""]
+volume = ["How much", "{base}", ""]
+type = ["b is a buy, s a sell", "", "b"]
+order_type = ["m is a market order, l one with a fixed price", "", "m"]
+trade_id = ["The number of the trade", "", ""]
+
+[columns.lighter_trades]
+main = ["timestamp", "market_id", "price", "size", "is_maker_ask"]
+unclear = [
+  "is_maker_ask", "updated_at", "ask_id", "bid_id", "l2_block_height", "tx_hash", "trade_type",
+  "fee_account_id", "maker_fee", "taker_fee", "taker_position_size_before",
+  "taker_entry_quote_before", "taker_initial_margin_fraction_before",
+  "taker_position_sign_changed", "maker_position_size_before", "maker_entry_quote_before",
+  "maker_initial_margin_fraction_before", "maker_position_sign_changed", "ask_client_id",
+  "bid_client_id", "transaction_time", "ask_account_pnl", "bid_account_pnl",
+  "integrator_taker_fee", "integrator_taker_fee_collector_index", "integrator_maker_fee",
+  "integrator_maker_fee_collector_index", "taker_allocated_margin_usdc_before",
+  "taker_allocated_margin_usdc_after", "maker_allocated_margin_usdc_before",
+  "maker_allocated_margin_usdc_after", "ask_order_version", "bid_order_version",
+  "public_market_index", "ask_account_id", "bid_account_id",
+]
+id = ["The number of the trade", "", "5014169509"]
+created_at = ["The same moment as timestamp, as text", "UTC", "2026-12-20 00:00:00.033859+00"]
+timestamp = ["When it happened", "UTC", "1797724800001"]
+market_id = ["The number of the market in Lighter's list", "", "15"]
+price = ["Price, as a whole number without its decimals", "", "14066"]
+size = ["How much, as a whole number without its decimals", "", "1000"]
+usdc_amount = ["price times size, without its decimals", "", "14066000"]
+
+[columns.lighter_open_interest]
+main = ["hour", "symbol", "open_interest", "mark_price", "open_interest_usd"]
+hour = ["Start of the hour", "UTC", "2026-12-20 00:00:00+00:00"]
+symbol = ["Lighter's name of the market", "", "AAVE"]
+open_interest = ["Open contracts in total", "{base}", "5769.546"]
+mark_price = ["The exchange's fair price", "USD", "96.618"]
+open_interest_usd = ["The two multiplied", "USD", "557441.995428"]
+
+[columns.hyperliquid]
+main = []
+
+[columns.hft_trades]
+main = ["trade_time", "price", "quantity", "is_buyer_maker"]
+received_time = ["When CryptoHFTData got it", "UTC", "1797775200400749446"]
+event_time = ["When the exchange sent it", "UTC", "1797775200269"]
+symbol = ["The exchange's name of the market", "", "AAVEUSDT"]
+trade_id = ["The number of the trade", "", "1039454641"]
+price = ["Price", "{quote}", "96.860"]
+quantity = ["How much", "", "0.1"]
+trade_time = ["When it happened", "UTC", "1797775200269"]
+is_buyer_maker = ["True: the seller did not wait. False: the buyer did not wait", "", "True"]
+order_type = ["The kind of order, where the exchange says it", "", "MARKET"]
+
+[columns.hft_book]
+main = ["event_time", "event_type", "side", "price", "quantity"]
+unclear = ["transaction_time"]
+received_time = ["When CryptoHFTData got it", "UTC", "1797775200000000000"]
+event_time = ["When the exchange sent it", "UTC", "1797775199565"]
+symbol = ["The exchange's name of the market", "", "ZRXUSDT"]
+event_type = ["snapshot: part of the whole book. update: a change", "", "snapshot"]
+first_update_id = ["Number of the first change in the message", "", ""]
+final_update_id = ["Number of the last change in the message", "", "12498181751613"]
+prev_final_update_id = ["The last number of the message before, to find gaps", "", ""]
+last_update_id = ["Number that belongs to a whole book", "", "12498181751613"]
+side = ["bid: people who buy. ask: people who sell", "", "bid"]
+price = ["Price", "{quote}", "0.0051"]
+quantity = ["How much there is now. 0 means that the price is gone", "", "980392.1"]
+order_count = ["Number of orders, where the exchange says it", "", "1"]
+
+[columns.hft_liquidations]
+main = ["event_time", "side", "quantity", "price"]
+received_time = ["When CryptoHFTData got it", "UTC", "1797775208357529308"]
+event_time = ["When the exchange sent it", "UTC", "1797775208235"]
+symbol = ["The exchange's name of the market", "", "AAVEUSDT"]
+side = ["SELL: someone who bet on a rise was closed out. BUY: someone who bet on a fall", "", "SELL"]
+order_type = ["The kind of order, where the exchange says it", "", "LIMIT"]
+time_in_force = ["How long the order stays, where the exchange says it", "", "IOC"]
+quantity = ["How much", "", "0.1"]
+price = ["Price of the order", "{quote}", "95.710"]
+average_price = ["The average price it got, where the exchange says it", "{quote}", "96.500"]
+order_status = ["What became of the order, where the exchange says it", "", "FILLED"]
+last_filled_quantity = ["The last part that was filled", "", "0.1"]
+filled_quantity = ["How much was filled", "", "0.1"]
+trade_time = ["When it was filled", "UTC", "1797775207230"]
+
+[columns.hft_funding]
+main = ["event_time", "mark_price", "index_price", "funding_rate", "next_funding_time"]
+received_time = ["When CryptoHFTData got it", "UTC", "1797775200218413593"]
+event_time = ["When the exchange sent it", "UTC", "1797775200000"]
+symbol = ["The exchange's name of the market", "", "AAVEUSDT"]
+mark_price = ["The exchange's fair price", "{quote}", "96.88879209"]
+index_price = ["The average price on other exchanges", "{quote}", "96.98065664"]
+estimated_settle_price = ["The price expected at the end, where the exchange says it", "{quote}", "97.04778119"]
+funding_rate = ["The rate now. 0.0001 is 0.01%", "a fraction", "-0.00000881"]
+next_funding_time = ["When it is paid next", "UTC", "1797782400000"]
+
+[columns.hft_open_interest]
+main = ["timestamp", "sum_open_interest", "sum_open_interest_value"]
+received_time = ["When CryptoHFTData got it", "UTC", "1797775655044135491"]
+symbol = ["The exchange's name of the market", "", "AAVEUSDT"]
+sum_open_interest = ["Open contracts in total, in the exchange's unit", "", "450401.1"]
+sum_open_interest_value = ["The same as a value, where the exchange says it", "", "43686821.65"]
+timestamp = ["When it was read", "UTC", "1797774900000"]

@@ -8,33 +8,29 @@ Only an opened dataset shows its first rows, and only those rows are read.
 from __future__ import annotations
 
 import asyncio
-import csv
-import gzip
 import json
 import os
 import re
 import sqlite3
-import tarfile
-import zipfile
 from contextlib import ExitStack
 from importlib import import_module
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from forge.datastore import coverage
+from forge.datastore import coverage, packages
 from forge.datastore.store import MANIFEST, Dataset, Store, StoreError
 from forge.getdata import notebook, use
 from forge.getdata.jobs import GetJob
 from forge.getdata.targets import MORE_NAMES
-from forge.instruments.values import array, obj
 from forge.lab import editors, projects
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
+from forge.studio import my_inside
 from forge.studio.get_data import ProjectData, ignore_saved, publish_notebook, queue
 from forge.studio.my_dataset import (
     MyAbout,
@@ -47,15 +43,14 @@ from forge.studio.my_dataset import (
     MyWork,
     One,
     reads_as,
-    target_of,
 )
 from forge.studio.my_delete import Deleting, MyDelete, MyDeleteAsk, MyDeleted, MyDeletePlan
+from forge.studio.my_inside import MyFiles, MyInside
 from forge.studio.my_reads import MyChoice, MyRead, choose, readers
 from forge.studio.my_rows import MyRows, rows
 
 PAGE = 50
 PREVIEW = 20
-LARGEST_ANSWER = 20 * 1024**2
 OLD_STAGES = ("Merged", "Converted", "Normalized", "Raw")
 OLD_WAIT_SECONDS = 3.0
 IMPORT = "from forge.datastore import data"
@@ -90,6 +85,13 @@ class MyPage(BaseModel):
 class MyColumn(BaseModel):
     name: str
     type: str
+    # In plain words; empty when nobody explains it.
+    means: str = ""
+    unit: str = ""
+    # Its place among the important ones, from 1. 0 when it is not one of them.
+    main: int = 0
+    # Whether we know these files; then an empty ``means`` is the source's silence.
+    known: bool = False
 
 
 class MyFile(BaseModel):
@@ -262,73 +264,6 @@ async def older(context: ApplicationContext) -> bool:
         return False
 
 
-def _preview(path: Path, kind: str, names: list[str]) -> tuple[list[MyColumn], list[list[str]]]:
-    """The columns and first rows of one file, reading no more than that."""
-    if kind == "canonical":
-        parquet: Any = import_module("pyarrow.parquet").ParquetFile(path)
-        with parquet:
-            columns = [MyColumn(name=f.name, type=str(f.type)) for f in parquet.schema_arrow]
-            batch = next(parquet.iter_batches(batch_size=PREVIEW), None)
-            if batch is None:
-                return columns, []
-            # Times stay numbers of nanoseconds, which Python dates cannot hold.
-            pa: Any = import_module("pyarrow")
-            values = [
-                (c.cast(pa.int64()) if pa.types.is_timestamp(c.type) else c).to_pylist()
-                for c in batch.columns
-            ]
-        return columns, [
-            ["" if v is None else str(v) for v in row] for row in zip(*values, strict=True)
-        ]
-    return _original_rows(path, names)
-
-
-def _original_rows(path: Path, names: list[str]) -> tuple[list[MyColumn], list[list[str]]]:
-    """The first rows of an original file, also inside a zip or tar archive."""
-    with ExitStack() as stack:
-        name = path.name.lower()
-        handle: Any = stack.enter_context(path.open("rb"))
-        if name.endswith((".tar.gz", ".tgz")):
-            archive = stack.enter_context(tarfile.open(fileobj=handle, mode="r|gz"))
-            member = next((m for m in archive if m.isfile()), None)
-            if member is None:
-                return [], []
-            handle, name = archive.extractfile(member), member.name.lower()
-        elif name.endswith(".zip"):
-            files = stack.enter_context(zipfile.ZipFile(handle))
-            inner = files.infolist()[0]
-            handle, name = stack.enter_context(files.open(inner)), inner.filename.lower()
-        elif name.endswith(".gz"):
-            handle, name = stack.enter_context(gzip.open(handle)), name.removesuffix(".gz")
-        if name.endswith(".json") and path.stat().st_size < LARGEST_ANSWER:
-            return _bars(handle.read())
-        if not re.search(r"\.(csv|tsv|jsonl|ndjson|txt|data|log|json)$", name):
-            return [], []
-        # Never more than this many bytes of a line, however long it is.
-        lines = [handle.readline(4000).decode("utf-8", "replace") for _ in range(PREVIEW + 1)]
-    lines = [line.rstrip("\r\n") for line in lines if line.strip()]
-    if not lines or not name.endswith((".csv", ".tsv")):
-        return [MyColumn(name="line", type="text")], [[line] for line in lines[:PREVIEW]]
-    rows = list(csv.reader(lines, delimiter="\t" if name.endswith(".tsv") else ","))
-    if re.match(r"-?[0-9.]", rows[0][0]):
-        # Without a heading row the names come from the source's documentation.
-        wide = len(rows[0])
-        heads = names if len(names) == wide else [f"column {n + 1}" for n in range(wide)]
-    else:
-        heads, rows = rows[0], rows[1:]
-    whole = [(row + [""] * len(heads))[: len(heads)] for row in rows[:PREVIEW]]
-    return [MyColumn(name=head, type="text") for head in heads], whole
-
-
-def _bars(content: bytes) -> tuple[list[MyColumn], list[list[str]]]:
-    """Alpaca's answers hold a list of bars for each symbol."""
-    found = obj(obj(json.loads(content)).get("bars") or {}).values()
-    bars = [obj(bar) for some in found for bar in array(some or [])[:PREVIEW]]
-    heads = list(dict.fromkeys(str(key) for bar in bars for key in bar))
-    rows = [[str(bar.get(head, "")) for head in heads] for bar in bars[:PREVIEW]]
-    return [MyColumn(name=head, type="text") for head in heads], rows
-
-
 def column_names(path: Path) -> tuple[str, ...]:
     """The columns of one canonical file, read from its schema alone."""
     schema: Any = import_module("pyarrow.parquet").read_schema(path)
@@ -347,11 +282,26 @@ def detail(context: ApplicationContext, kind: str, name: str) -> MyDetail:
     first = store.location(dataset, latest.files[0])
     if first.is_file():
         try:
-            asked = target_of(dataset)
-            names = notebook.columns(asked[0], asked[2]) if asked else []
-            columns, rows = _preview(first, dataset.kind, names)
-        except (OSError, ValueError, ImportError, EOFError, zipfile.BadZipFile, tarfile.TarError):
-            pass  # The files and versions are still worth showing.
+            heads, rows = (
+                packages.parquet_rows(first, PREVIEW)
+                if dataset.kind == "canonical"
+                else packages.first_rows(first, my_inside.names_of(dataset), PREVIEW)
+            )
+        except packages.BROKEN:
+            heads = []  # The files and versions are still worth showing.
+        known = my_inside.meanings(dataset)
+        for head, type in heads:
+            said = known.get(head)
+            columns.append(
+                MyColumn(
+                    name=head,
+                    type=type,
+                    means=said.means if said else "",
+                    unit=said.unit if said else "",
+                    main=said.main if said else 0,
+                    known=said is not None,
+                )
+            )
     return MyDetail(
         item=MyItem(
             kind=dataset.kind,
@@ -711,12 +661,32 @@ def router(
             raise refuse(error) from None
         return body
 
-    @api.post("/work/{action}")
-    def begin(action: Literal["look", "convert", "check"], body: MyOne) -> MyWork:
+    @api.get("/inside")
+    def look_inside(id: str, format: Literal["original", "standard"]) -> MyInside:
         try:
-            return {"look": chosen.look, "convert": chosen.convert, "check": chosen.check}[action](
-                body.id
-            )
+            return my_inside.summary(chosen.reader.store(), chosen.held(id, format))
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.get("/inside/files")
+    def files_inside(
+        id: str, format: Literal["original", "standard"], start: int = Query(default=0, ge=0)
+    ) -> MyFiles:
+        try:
+            return my_inside.files(chosen.reader.store(), chosen.held(id, format), start)
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/work/{action}")
+    def begin(action: Literal["look", "convert", "check", "count"], body: MyOne) -> MyWork:
+        try:
+            work = {
+                "look": chosen.look,
+                "convert": chosen.convert,
+                "check": chosen.check,
+                "count": chosen.count,
+            }
+            return work[action](body.id)
         except (FinThesisError, OSError) as error:
             raise refuse(error) from None
 

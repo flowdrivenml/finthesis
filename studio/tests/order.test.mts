@@ -105,6 +105,7 @@ const check = (more: Partial<Check>): Check => ({
   id: "a",
   state: "done",
   lines: [line({ size: "known", bytes: 1e9 })],
+  inside: [],
   bytes: 1e9,
   exact: true,
   unknown: 0,

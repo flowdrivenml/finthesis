@@ -11,11 +11,11 @@ from datetime import date
 from typing import Literal
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 
 from forge.datastore.store import Store
-from forge.getdata import catalogue, notebook, openbb, use
+from forge.getdata import catalogue, inside, notebook, openbb, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
 from forge.getdata.targets import MORE_NAMES, NAMES, DataTarget, category
 from forge.instruments import alpaca, markets, places
@@ -653,6 +653,24 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
     @api.get("")
     def offered() -> catalogue.GetCatalogue:
         return catalogue.load()
+
+    @api.get("/inside")
+    def look_inside(
+        source: str,
+        kind: str,
+        type: str = "",
+        category: str = "",
+        step: str = "",
+        base: str = "",
+        quote: str = "",
+        files: int | None = Query(default=None, ge=1),
+        size: int | None = Query(default=None, ge=1),
+        sets: int = Query(default=1, ge=1),
+    ) -> inside.Told | None:
+        """What the files of a source are. Our own words: the source is not asked."""
+        one = inside.Asked(source, kind, type, category, step, base, quote)
+        about, amounts = inside.describe(one), inside.amounts(one, files, size, sets=sets)
+        return inside.Told(about=about, amounts=amounts) if about and amounts else None
 
     @api.get("/outputs")
     def outputs(project: str, file: str) -> SavedOutputs:

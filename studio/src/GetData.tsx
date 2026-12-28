@@ -9,6 +9,7 @@ import type { components } from "./schema";
 import { AllOpenbb, TopicPanel, type Topic } from "./GetTopic";
 import { useThen, type Then } from "./then";
 import Typed from "./Typed";
+import { InsideOf } from "./WhatsInside";
 import "./GetData.css";
 
 const DataSources = lazy(() => import("./DataSources"));
@@ -33,6 +34,11 @@ function quick() {
     { name: "Last month", from: firstOfMonth(end), to: end },
   ];
 }
+
+const typesOf = ["spot", "perpetual", "future", "option", "stock"] as const;
+/** The coin that all of them have, or none. */
+const same = (names: (string | null | undefined)[]) =>
+  new Set(names).size === 1 ? (names[0] ?? undefined) : undefined;
 
 /** Which markets of this kind there are, and where. */
 function close(kind: Catalogue["kinds"][number]) {
@@ -587,6 +593,15 @@ function Page(workspace: Workspace) {
                             </span>
                             <span className="gd-price">{source.price}</span>
                             {source.note && <small>{source.note}</small>}
+                            {/* Kalshi's page has two kinds, and says it there. */}
+                            {source.id !== "kalshi" && (
+                              <InsideOf
+                                source={source.id}
+                                kind={kind.id}
+                                type={typesOf.find((type) => source[type])}
+                                step={interval}
+                              />
+                            )}
                           </div>
                           <button
                             type="button"
@@ -690,6 +705,18 @@ function Page(workspace: Workspace) {
                           {!targets.length && !nobody && (
                             <small>Not listed here.</small>
                           )}
+                          <InsideOf
+                            source={source.id}
+                            kind={kind.id}
+                            type={
+                              targets[0]?.type ??
+                              typesOf.find((type) => source[type])
+                            }
+                            category={targets[0]?.category}
+                            step={interval}
+                            base={same(targets.map((t) => t.base))}
+                            quote={same(targets.map((t) => t.quote))}
+                          />
                         </div>
                         <div className="row">
                           {source.id === "alpaca" &&

@@ -35,6 +35,7 @@ import {
 } from "./order";
 import type { components } from "./schema";
 import { useThen } from "./then";
+import WhatsInside from "./WhatsInside";
 import "./OrderPanel.css";
 
 type Opened = components["schemas"]["OrderOpened"];
@@ -390,6 +391,22 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                 ))}
               </ul>
             )}
+            {!start.data &&
+              (checked?.state === "done" ? checked : plan)?.inside?.map(
+                (each, i, all) => (
+                  <WhatsInside
+                    key={each.kind + each.source_name + i}
+                    title={
+                      all.length > 1
+                        ? `What’s inside: ${each.name.toLowerCase()} from ${each.source_name}`
+                        : "What’s inside"
+                    }
+                    told={each}
+                    step={every}
+                    compare={compare}
+                  />
+                ),
+              )}
             {alone && (
               <p className="or-warn">
                 At least two of them need bars of this size.

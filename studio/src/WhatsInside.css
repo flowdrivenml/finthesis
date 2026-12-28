@@ -1,0 +1,170 @@
+.wi {
+  margin-top: 10px;
+}
+.wi > summary {
+  width: fit-content;
+  padding: 6px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wi-body {
+  display: grid;
+  gap: 14px;
+  padding-top: 6px;
+}
+.wi-body > * {
+  min-width: 0;
+  margin: 0;
+}
+.wi-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wi-body > button {
+  justify-self: start;
+}
+.wi-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+}
+.wi-body .wi-tiles > li {
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--panel-active);
+}
+.wi-tiles :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.wi-body .wi-facts > div,
+.mi-body .wi-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wi-facts dt {
+  color: var(--text-muted);
+}
+.wi-facts dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+  text-align: right;
+}
+.wi-says {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--up) 12%, transparent);
+}
+.wi-warn {
+  background: color-mix(in srgb, var(--choice) 16%, transparent);
+}
+.wi-body .wi-columns > li {
+  display: grid;
+  grid-template-columns: minmax(110px, 2fr) 3fr;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wi-columns code {
+  overflow-wrap: anywhere;
+}
+.wi-columns small {
+  grid-column: 2;
+}
+.wi-body h4 {
+  margin: 0;
+  font-size: 16px;
+}
+.wi-body .wi-traps {
+  display: grid;
+  gap: 6px;
+  padding-left: 18px;
+  list-style: disc;
+}
+/* On a source of Get data, the small text rules of that list do not reach in here. */
+.gd-sources .wi {
+  grid-column: 1 / -1;
+  max-width: 640px;
+}
+.mi-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.mi-tabs > button {
+  min-height: var(--target);
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+}
+.mi-tabs > button[aria-selected="true"] {
+  border-bottom-color: var(--up);
+}
+.mi {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.mi > * {
+  min-width: 0;
+}
+.mi-body {
+  display: grid;
+  gap: 14px;
+}
+.mi-body > * {
+  min-width: 0;
+  margin: 0;
+}
+.mi-body > button,
+.mi-body .row {
+  justify-self: start;
+}
+.mi-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mi-columns > li {
+  display: grid;
+  grid-template-columns: minmax(96px, 2fr) 3fr minmax(60px, 1.6fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mi-columns > li > :last-child {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mi-columns code {
+  overflow-wrap: anywhere;
+}
+.mi-files > li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mi-files :is(code, small, span) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .mi-columns > li {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mi-columns > li > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+.gd-sources li:has(.wi[open]) {
+  align-items: flex-start;
+}

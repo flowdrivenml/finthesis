@@ -9,6 +9,7 @@ import { projectTitle } from "./names";
 import { RulesText } from "./SourceRules";
 import type { components } from "./schema";
 import Typed from "./Typed";
+import { InsideOf } from "./WhatsInside";
 import "./GetData.css";
 import "./MoreSource.css";
 
@@ -287,6 +288,13 @@ function Page({
             <p className="muted">
               <small>{kind.about}</small>
             </p>
+            <InsideOf
+              source={id}
+              kind={data}
+              files={shown?.files || undefined}
+              size={shown?.bytes || undefined}
+              sets={shown?.symbols.length}
+            />
           </div>
         </div>
         {!!venues.length && (

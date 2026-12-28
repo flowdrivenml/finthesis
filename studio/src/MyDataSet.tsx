@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, post, type Workspace } from "./api";
-import { Line, useDownloads } from "./downloads";
+import { Line, useDownloads, type Job } from "./downloads";
 import FolderPicker from "./FolderPicker";
 import {
   amount,
@@ -19,14 +19,11 @@ import { displayName, notebookTitle, projectTitle } from "./names";
 import { askedWith } from "./order";
 import type { Order } from "./OrderPanel";
 import type { components } from "./schema";
-import { size, utc } from "./time";
+import MyInside, { useSetDetail, words, type Format } from "./MyInside";
 
 type Schema = components["schemas"];
 type About = Schema["MyAbout"];
 type Work = Schema["MyWork"];
-type Detail = Schema["MyDetail"];
-type Format = "original" | "standard";
-const words = { original: "Original", standard: "Standard format" };
 
 const about = (bytes: number | null | undefined) =>
   bytes == null
@@ -330,6 +327,25 @@ function Part({
   );
 }
 
+/** The download that ended while this was open, for a few seconds. */
+function useJustDone(jobs: Job[]) {
+  const going = useRef(new Set<string>());
+  const [done, say] = useState<Job>();
+  useEffect(() => {
+    for (const job of jobs) {
+      const id = job.id ?? "";
+      if (job.state !== "done") going.current.add(id);
+      else if (going.current.delete(id)) say(job);
+    }
+  }, [jobs]);
+  useEffect(() => {
+    if (!done) return;
+    const later = setTimeout(() => say(undefined), 8000);
+    return () => clearTimeout(later);
+  }, [done]);
+  return done;
+}
+
 /** The days that are here, those that are not, and what the source has more. */
 function WhatYouHave({
   row,
@@ -353,9 +369,12 @@ function WhatYouHave({
     queryFn: ({ signal }) => api<Schema["GetCatalogue"]>("/get-data", signal),
     staleTime: Infinity,
   });
-  const mine = jobs.filter((job) =>
+  const every = jobs.filter((job) =>
     job.parts.some((part) => part.dataset === a.original),
   );
+  // What is finished is in the dates above already, so it only says so for a moment.
+  const mine = every.filter((job) => job.state !== "done");
+  const done = useJustDone(every);
   const busy = mine.some((job) =>
     ["queued", "running", "confirm"].includes(job.state ?? ""),
   );
@@ -527,6 +546,25 @@ function WhatYouHave({
       </ul>
       <Problem set={set} path="get" />
       <Problem set={set} path="work/look" />
+      <div role="status">
+        {done && (
+          <p className="md-done">
+            Done.{" "}
+            {done.notebook && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigate(
+                    `/notebooks/${done.project}?show=${encodeURIComponent("notebooks/" + done.notebook)}`,
+                  )
+                }
+              >
+                Open notebook
+              </button>
+            )}
+          </p>
+        )}
+      </div>
       {mine.length > 0 && (
         <ul className="gd-jobs">
           {[...mine].reverse().map((job) => (
@@ -618,84 +656,13 @@ function FormatPart({
 }
 
 function useDetail(about: About, format: Format) {
-  const name = about[format];
-  const kind = format === "standard" ? "canonical" : "raw";
-  return useQuery({
-    queryKey: ["my-data", "dataset", kind, name],
-    enabled: !!name,
-    queryFn: ({ signal }) =>
-      api<Detail>(
-        "/my-data/dataset?" + new URLSearchParams({ kind, name: name! }),
-        signal,
-      ),
-  });
-}
-
-function FirstRows({ about }: { about: About }) {
-  const both = !!about.original && !!about.standard;
-  const [picked, pick] = useState<Format>("original");
-  const format = both ? picked : about.original ? "original" : "standard";
-  const { data: d, error } = useDetail(about, format);
-  return (
-    <section aria-label="First rows">
-      <div className="between">
-        <h3>First rows</h3>
-        {both && (
-          <div className="md-by" role="group" aria-label="Rows of">
-            {(["original", "standard"] as const).map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={format === id}
-                onClick={() => pick(id)}
-              >
-                {words[id]}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-      {error && <p role="alert">{error.message}</p>}
-      {d && !d.rows.length && (
-        <p className="muted">These files cannot be shown here.</p>
-      )}
-      {!!d?.rows.length && (
-        <div className="md-table" tabIndex={0} aria-label="First rows">
-          <table>
-            <thead>
-              <tr>
-                {d.columns.map((c, i) => (
-                  <th key={i} scope="col" title={c.type}>
-                    {c.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {d.rows.slice(0, 8).map((cells, i) => (
-                <tr key={i}>
-                  {cells.map((value, j) => (
-                    <td key={j}>
-                      {d.columns[j].type.startsWith("timestamp")
-                        ? utc(value || null, true)
-                        : value}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
-  );
+  return useSetDetail(about[format], format);
 }
 
 function FilesOf({ about, format }: { about: About; format: Format }) {
   const { data: d, error } = useDetail(about, format);
   if (error) return <p role="alert">{error.message}</p>;
   if (!d) return <p role="status">Reading…</p>;
-  const newest = d.versions.at(-1);
   return (
     <div className="md-files">
       <h4>{words[format]}</h4>
@@ -715,17 +682,6 @@ function FilesOf({ about, format }: { about: About; format: Format }) {
             {v.state === "changed" && ", some files have changed"}
           </li>
         ))}
-      </ul>
-      <ul className="md-paths">
-        {d.files.map((f) => (
-          <li key={f.path}>
-            <code>{f.path}</code>
-            <small className="muted">{size(f.bytes)}</small>
-          </li>
-        ))}
-        {newest && newest.files > d.files.length && (
-          <li className="muted">and {newest.files - d.files.length} more</li>
-        )}
       </ul>
     </div>
   );
@@ -955,7 +911,13 @@ export default function MyDataSet({
             order={order}
           />
           <FormatPart row={row} set={set} about={a} />
-          <FirstRows about={a} />
+          <MyInside
+            about={a}
+            source={row.source_name}
+            work={set.work("count")}
+            act={set.act.mutate}
+          />
+          <Problem set={set} path="work/count" />
           <section aria-label="Used in">
             <h3>Used in</h3>
             <p>

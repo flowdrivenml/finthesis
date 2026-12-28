@@ -1987,6 +1987,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-data/inside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Look Inside */
+        get: operations["look_inside_api_v1_my_data_inside_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/inside/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files Inside */
+        get: operations["files_inside_api_v1_my_data_inside_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my-data/work/{action}": {
         parameters: {
             query?: never;
@@ -2547,6 +2581,26 @@ export interface paths {
         };
         /** Offered */
         get: operations["offered_api_v1_get_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/inside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Look Inside
+         * @description What the files of a source are. Our own words: the source is not asked.
+         */
+        get: operations["look_inside_api_v1_get_data_inside_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6388,6 +6442,38 @@ export interface components {
             /** Symbols */
             symbols: number;
         };
+        /**
+         * Amounts
+         * @description How much one download is, as far as that can be said.
+         */
+        Amounts: {
+            /** Package */
+            package: string;
+            /** Each */
+            each: string;
+            /** Files */
+            files: number | null;
+            /** Rows Each */
+            rows_each: number | null;
+            /** Row */
+            row: string;
+            opened: components["schemas"]["Between"] | null;
+            /** Grows */
+            grows: [
+                number,
+                number
+            ] | null;
+            rows: components["schemas"]["Between"] | null;
+            /** Columns */
+            columns: number;
+            /** Memory */
+            memory: string;
+            /**
+             * Warn
+             * @default false
+             */
+            warn: boolean;
+        };
         AppId: string;
         /** AppItem */
         AppItem: {
@@ -6671,6 +6757,16 @@ export interface components {
              * @default false
              */
             again: boolean;
+        };
+        /**
+         * Between
+         * @description A number, or the lowest and highest it can be.
+         */
+        Between: {
+            /** Low */
+            low: number;
+            /** High */
+            high: number;
         };
         /** Bookmark */
         Bookmark: {
@@ -7119,15 +7215,6 @@ export interface components {
         };
         /** @enum {string} */
         Colours: "mint" | "blush" | "sage" | "mist" | "pine" | "stone" | "harbour" | "citrus" | "rose" | "forest" | "slate" | "dusk";
-        /** Column */
-        Column: {
-            /** Name */
-            name: string;
-            /** Type */
-            type: string;
-            /** Meaning */
-            meaning: string | null;
-        };
         /** Compatibility */
         Compatibility: {
             /** Environment */
@@ -8944,6 +9031,42 @@ export interface components {
              */
             resolve_specifications: boolean;
         };
+        /**
+         * Inside
+         * @description One kind of file, in plain words.
+         */
+        Inside: {
+            /** Package */
+            package: string;
+            /** Holds */
+            holds: string;
+            /** Plain */
+            plain: string;
+            /**
+             * Each
+             * @enum {string}
+             */
+            each: "day" | "month" | "hour" | "answer" | "part";
+            /** Row */
+            row: string;
+            /** Rows */
+            rows: number | null;
+            /** Columns */
+            columns: components["schemas"]["forge__getdata__inside__Column"][];
+            /** Unit */
+            unit: string;
+            /**
+             * Checked
+             * @enum {string}
+             */
+            checked: "file" | "docs" | "none";
+            /** How */
+            how: string;
+            /** Looked */
+            looked: string;
+            /** Traps */
+            traps: string[];
+        };
         /** Inspect */
         Inspect: {
             file: components["schemas"]["FileRef"];
@@ -10180,6 +10303,26 @@ export interface components {
             name: string;
             /** Type */
             type: string;
+            /**
+             * Means
+             * @default
+             */
+            means: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Main
+             * @default 0
+             */
+            main: number;
+            /**
+             * Known
+             * @default false
+             */
+            known: boolean;
         };
         /**
          * MyDays
@@ -10291,6 +10434,38 @@ export interface components {
             /** End */
             end: string | null;
         };
+        /** MyFileInside */
+        MyFileInside: {
+            /** Path */
+            path: string;
+            /** Name */
+            name: string;
+            /** Bytes */
+            bytes: string;
+            /** Names */
+            names: string[];
+            /** Files */
+            files: number;
+            /** Opened */
+            opened: string | null;
+            /** Rows */
+            rows: string | null;
+            /** First */
+            first: string | null;
+            /** Last */
+            last: string | null;
+            /** Problem */
+            problem: string;
+        };
+        /** MyFiles */
+        MyFiles: {
+            /** Files */
+            files: components["schemas"]["MyFileInside"][];
+            /** Total */
+            total: number;
+            /** More */
+            more: number | null;
+        };
         /** MyFolder */
         MyFolder: {
             /** Path */
@@ -10304,6 +10479,16 @@ export interface components {
             /** Places */
             places: string[];
         };
+        /**
+         * MyGap
+         * @description The first and last row that is not there, as whole nanoseconds.
+         */
+        MyGap: {
+            /** First */
+            first: string;
+            /** Last */
+            last: string;
+        };
         /** MyGoing */
         MyGoing: {
             /**
@@ -10315,6 +10500,55 @@ export interface components {
             files: number;
             /** Days */
             days: components["schemas"]["MyDays"][];
+        };
+        /**
+         * MyInside
+         * @description The summary of one format of a dataset.
+         */
+        MyInside: {
+            /** Package */
+            package: string;
+            /** Holds */
+            holds: string;
+            /** Row */
+            row: string;
+            /** How */
+            how: string;
+            /** Traps */
+            traps: string[];
+            /** Known */
+            known: number;
+            /** Files */
+            files: number;
+            /** Counted */
+            counted: number;
+            /** Bytes */
+            bytes: string;
+            /** Opened */
+            opened: string | null;
+            /** Rows */
+            rows: string | null;
+            /** Rowless */
+            rowless: number;
+            /** Problems */
+            problems: string[];
+            /** Missing */
+            missing: number | null;
+            /** Gaps */
+            gaps: components["schemas"]["MyGap"][];
+            /** Missing Note */
+            missing_note: string;
+            /**
+             * Checked
+             * @enum {string}
+             */
+            checked: "source" | "opened" | "part" | "not";
+            /** Checked Text */
+            checked_text: string;
+            /** Memory */
+            memory: string;
+            /** Warn */
+            warn: boolean;
         };
         /** MyItem */
         MyItem: {
@@ -11033,6 +11267,11 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["OrderLine"][];
             /**
+             * Inside
+             * @default []
+             */
+            inside: components["schemas"]["OrderInside"][];
+            /**
              * Bytes
              * @default 0
              */
@@ -11064,6 +11303,19 @@ export interface components {
             label: string;
             /** Source Name */
             source_name: string;
+        };
+        /**
+         * OrderInside
+         * @description What the files of one kind from one source are, for all lines that share it.
+         */
+        OrderInside: {
+            kind: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Source Name */
+            source_name: string;
+            about: components["schemas"]["Inside"];
+            amounts: components["schemas"]["Amounts"];
         };
         /**
          * OrderItem
@@ -11157,6 +11409,8 @@ export interface components {
              * @default true
              */
             exact: boolean;
+            /** Files */
+            files?: number | null;
             /** Days */
             days?: number | null;
             /** Newest */
@@ -11223,6 +11477,8 @@ export interface components {
             kinds: components["schemas"]["OrderKind"][];
             /** Lines */
             lines: components["schemas"]["OrderLine"][];
+            /** Inside */
+            inside: components["schemas"]["OrderInside"][];
             /** Problem */
             problem: string;
             /** Days */
@@ -12025,7 +12281,7 @@ export interface components {
         /** Preview */
         Preview: {
             /** Schema */
-            schema: components["schemas"]["Column"][];
+            schema: components["schemas"]["forge__studio__datasets__Column"][];
             /** Rows */
             rows: {
                 [key: string]: string | null;
@@ -13993,6 +14249,14 @@ export interface components {
             recent?: components["schemas"]["Identifier"][];
         };
         Text: string;
+        /**
+         * Told
+         * @description What one kind of file is, with the numbers that can be told now.
+         */
+        Told: {
+            about: components["schemas"]["Inside"];
+            amounts: components["schemas"]["Amounts"];
+        };
         ToolId: string;
         /** @enum {string} */
         Topic: "gaps" | "funding" | "basis" | "impact" | "spread" | "depth" | "tape";
@@ -14134,6 +14398,31 @@ export interface components {
             /** Registry */
             registry: string;
         };
+        /** Column */
+        forge__getdata__inside__Column: {
+            /** Name */
+            name: string;
+            /**
+             * Means
+             * @default
+             */
+            means: string;
+            /**
+             * Unit
+             * @default
+             */
+            unit: string;
+            /**
+             * Example
+             * @default
+             */
+            example: string;
+            /**
+             * Main
+             * @default 0
+             */
+            main: number;
+        };
         /** Wanted */
         forge__lab__discovery__osv__Wanted: {
             /** Distribution */
@@ -14204,6 +14493,15 @@ export interface components {
             key: string;
             file?: components["schemas"]["FileId"] | null;
         };
+        /** Column */
+        forge__studio__datasets__Column: {
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** Meaning */
+            meaning: string | null;
+        };
         /** Following */
         forge__studio__discovery__Following: {
             /** Following */
@@ -14264,7 +14562,7 @@ export interface components {
         /** @enum {string} */
         forge__studio__markets__Market: "stocks" | "etfs" | "indices" | "forex";
         /** @enum {string} */
-        forge__studio__my_dataset__Action: "look" | "convert" | "find" | "check" | "add";
+        forge__studio__my_dataset__Action: "look" | "convert" | "find" | "check" | "add" | "count";
         /** Confirmation */
         forge__studio__operations__Confirmation: {
             /**
@@ -18155,12 +18453,77 @@ export interface operations {
             };
         };
     };
+    look_inside_api_v1_my_data_inside_get: {
+        parameters: {
+            query: {
+                id: string;
+                format: "original" | "standard";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyInside"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    files_inside_api_v1_my_data_inside_files_get: {
+        parameters: {
+            query: {
+                id: string;
+                format: "original" | "standard";
+                start?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyFiles"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     begin_api_v1_my_data_work__action__post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                action: "look" | "convert" | "check";
+                action: "look" | "convert" | "check" | "count";
             };
             cookie?: never;
         };
@@ -19213,6 +19576,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetCatalogue"];
+                };
+            };
+        };
+    };
+    look_inside_api_v1_get_data_inside_get: {
+        parameters: {
+            query: {
+                source: string;
+                kind: string;
+                type?: string;
+                category?: string;
+                step?: string;
+                base?: string;
+                quote?: string;
+                files?: number | null;
+                size?: number | null;
+                sets?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Told"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
