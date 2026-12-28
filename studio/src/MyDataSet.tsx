@@ -16,6 +16,8 @@ import {
 } from "./myData";
 import MyDelete, { type Deleted } from "./MyDelete";
 import { displayName, notebookTitle, projectTitle } from "./names";
+import { askedWith } from "./order";
+import type { Order } from "./OrderPanel";
 import type { components } from "./schema";
 import { size, utc } from "./time";
 
@@ -335,12 +337,14 @@ function WhatYouHave({
   about: a,
   free,
   workspace: { navigate },
+  order,
 }: {
   row: Row;
   set: Set;
   about: About;
   free: number;
   workspace: Workspace;
+  order: (order: Order) => void;
 }) {
   const client = useQueryClient();
   const { jobs, act: queue } = useDownloads();
@@ -376,6 +380,31 @@ function WhatYouHave({
       Get
     </button>
   );
+  // Days whose size was not seen yet go through the panel, which asks for it.
+  // It has no name for prices adjusted for splits, so those keep their own way.
+  const panel = !!a.get_data && !!a.original && !a.original.includes("-split-");
+  const choose = (more: Partial<Order>) => {
+    const { kind, interval } = askedWith(a.get_data);
+    order({
+      items: [{ dataset: a.original! }],
+      kinds: [kind],
+      interval,
+      ...more,
+    });
+  };
+  const some = (runs: Days[], name: string, label: string) =>
+    panel ? (
+      <button
+        type="button"
+        aria-label={label}
+        disabled={busy}
+        onClick={() => choose({ days: { name, runs } })}
+      >
+        Get
+      </button>
+    ) : (
+      get(runs, label)
+    );
   const last = row.original?.at(-1)?.last;
   return (
     <section aria-label="What you have">
@@ -392,7 +421,8 @@ function WhatYouHave({
             warn
             text={`${manyDates(row.missing)}, ${about(a.missing_bytes)}. ${space}`}
           >
-            {a.can_get && get(row.missing, "Get the missing days")}
+            {a.can_get &&
+              some(row.missing, "Missing days", "Get the missing days")}
           </Part>
         )}
         {row.nothing.length > 0 && (
@@ -412,7 +442,8 @@ function WhatYouHave({
             title={`${days(total(row.deleted))} deleted by you`}
             text={`${manyDates(row.deleted)}.`}
           >
-            {a.can_get && get(row.deleted, "Get the deleted days again")}
+            {a.can_get &&
+              some(row.deleted, "Deleted days", "Get the deleted days again")}
           </Part>
         )}
         {a.can_get && last && (
@@ -465,7 +496,18 @@ function WhatYouHave({
                 : a.why
             }
           >
-            <button type="button" onClick={() => navigate(a.get_data)}>
+            <button
+              type="button"
+              onClick={() => {
+                const from = new URLSearchParams(a.get_data.split("?")[1]);
+                if (panel && a.can_get)
+                  choose({
+                    first: from.get("from") ?? undefined,
+                    last: from.get("to") ?? undefined,
+                  });
+                else navigate(a.get_data);
+              }}
+            >
               Choose days
             </button>
           </Part>
@@ -834,11 +876,14 @@ export default function MyDataSet({
   row,
   free,
   workspace,
+  order,
   deleted,
 }: {
   row: Row;
   free: number;
   workspace: Workspace;
+  /** Opens the panel that orders data, in place of this one. */
+  order: (order: Order) => void;
   deleted: (results: Deleted[]) => void;
 }) {
   const client = useQueryClient();
@@ -907,6 +952,7 @@ export default function MyDataSet({
             about={a}
             free={free}
             workspace={workspace}
+            order={order}
           />
           <FormatPart row={row} set={set} about={a} />
           <FirstRows about={a} />

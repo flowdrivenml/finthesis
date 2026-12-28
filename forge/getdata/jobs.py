@@ -85,10 +85,18 @@ class GetJob(BaseModel):
     free: int = 0
     notebook: str = ""
 
+    # One notebook with the prices of every instrument beside each other.
+    compare: bool = False
+
+    @property
+    def sources(self) -> list[str]:
+        """An order can hold instruments of several sources; ``source`` is the first."""
+        return list(dict.fromkeys([self.source, *(part.target.source for part in self.parts)]))
+
     @property
     def label(self) -> str:
         symbols = ", ".join(dict.fromkeys(part.target.symbol for part in self.parts))
-        return f"{ALL_NAMES[self.source]} {symbols}"
+        return f"{', '.join(ALL_NAMES[source] for source in self.sources)} {symbols}"
 
 
 # Makes the notebook of a finished job and returns its name.
@@ -308,7 +316,7 @@ class Queue:
         self, job: GetJob, part: GetPart, progress: engine.Progress, stopped: Callable[[], bool]
     ) -> None:
         if isinstance(part.target, SourceTarget):
-            await more.SOURCES[job.source].run(
+            await more.SOURCES[part.target.source].run(
                 self.context(job, progress, stopped),
                 part.target,
                 part.kind,
@@ -316,7 +324,7 @@ class Queue:
                 job.last,
             )
             return
-        if job.source == "alpaca":
+        if part.target.source == "alpaca":
             settings = self.options.get("settings")
             await alpaca.run(
                 part.target,
@@ -333,6 +341,7 @@ class Queue:
                 folder=self.folder,
                 keep=job.then == "download",
                 only=job.only,
+                one_day=job.one_day,
             )
             return
         await engine.run(
@@ -385,7 +394,7 @@ class Queue:
             waiting = [
                 job.id
                 for job in self._load()
-                if job.source == source and job.state in ("queued", "running", "confirm")
+                if source in job.sources and job.state in ("queued", "running", "confirm")
             ]
         for job_id in waiting:
             self.stop(job_id)

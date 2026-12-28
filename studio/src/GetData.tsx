@@ -7,6 +7,7 @@ import { Line, useDownloads, type Job } from "./downloads";
 import { projectTitle } from "./names";
 import type { components } from "./schema";
 import { AllOpenbb, TopicPanel, type Topic } from "./GetTopic";
+import { useThen, type Then } from "./then";
 import Typed from "./Typed";
 import "./GetData.css";
 
@@ -18,7 +19,6 @@ type Instrument = components["schemas"]["GetInstrument"];
 type Target = Instrument["targets"][string];
 type Type = Target["type"];
 
-const REMEMBERED = "get-data";
 const day = (back: number) =>
   new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
 const firstOfMonth = (date: string) => date.slice(0, 8) + "01";
@@ -32,20 +32,6 @@ function quick() {
     { name: "Last 7 days", from: day(7), to: day(1) },
     { name: "Last month", from: firstOfMonth(end), to: end },
   ];
-}
-
-type Then = {
-  then: "notebook" | "download";
-  project: string;
-  editor: "marimo" | "jupyter";
-};
-function remembered(): Then {
-  const usual: Then = { then: "notebook", project: "", editor: "marimo" };
-  try {
-    return { ...usual, ...JSON.parse(localStorage[REMEMBERED] ?? "{}") };
-  } catch {
-    return usual;
-  }
 }
 
 /** Which markets of this kind there are, and where. */
@@ -102,8 +88,9 @@ function Page(workspace: Workspace) {
   const to = params.get("to") ?? from;
   const [search, setSearch] = useState("");
   const [own, setOwn] = useState<Own>({ symbol: "", type: "spot" });
-  const [also, setAlso] = useState<string[]>([]);
-  const [then, setThen] = useState(remembered);
+  const also = (params.get("also") ?? "").split(",").filter(Boolean);
+  const setAlso = (kinds: string[]) => set({ also: kinds.join(",") });
+  const [then, remember] = useThen();
 
   function set(changes: Record<string, string>) {
     const next = new URLSearchParams(location.search);
@@ -111,11 +98,6 @@ function Page(workspace: Workspace) {
       if (value) next.set(name, value);
       else next.delete(name);
     navigate("/get-data" + (next.size ? "?" + next : ""));
-  }
-  function remember(changes: Partial<Then>) {
-    const next = { ...then, ...changes };
-    setThen(next);
-    localStorage[REMEMBERED] = JSON.stringify(next);
   }
 
   const offered = useQuery({
@@ -157,9 +139,8 @@ function Page(workspace: Workspace) {
   });
   // What was ticked or refused for one kind does not follow to the next.
   function choose(kind: string) {
-    setAlso([]);
     start.reset();
-    set({ kind });
+    set({ kind, also: "" });
   }
 
   const kinds = offered.data?.kinds ?? [];

@@ -163,6 +163,16 @@ def _current(item: DiscoveredArchive, held: list[dict[str, object]]) -> bool:
     )
 
 
+def _monthly(target: DataTarget, kind: str) -> bool:
+    """Whole months are published after the month ends."""
+    return target.source == "gateio" or kind == "funding"
+
+
+def _back(target: DataTarget, kind: str) -> int:
+    """How many days before the last one the newest complete day is looked for."""
+    return 62 if _monthly(target, kind) else 6
+
+
 async def run(
     target: DataTarget,
     kind: str,
@@ -197,7 +207,7 @@ async def run(
     if last < first:
         raise FinThesisError("Choose days that are already over.")
     if one_day:
-        first = max(first, last - timedelta(days=6))
+        first = max(first, last - timedelta(days=_back(target, kind)))
     interval = AcquisitionInterval(start=moment(first), end=moment(last + timedelta(days=1)))
     held = held_files(data, name)
 
@@ -232,18 +242,13 @@ async def run(
                 )
             first = last = have[-1]
             have = [first]
-            window = (
-                nanoseconds(moment(first)),
-                nanoseconds(moment(first + timedelta(days=1))) - 1,
-            )
-            found = [i for i in found if _span(i)[0] <= window[1] and _span(i)[1] >= window[0]]
+            found = [item for item in found if _wanted(item, [(first, last)])]
         wanted = days_between(first, last, only)
         have = [day for day in have if day in set(wanted)]
         progress.days, progress.days_wanted = len(have), len(wanted)
         missing = [day for day in wanted if day not in have]
         needed = [item for item in found if not _current(item, held)]
-        # Whole months are published after the month ends.
-        late = 45 if target.source == "gateio" or kind == "funding" else 7
+        late = 45 if _monthly(target, kind) else 7
         if not found:
             remember_nothing(data, name, missing, today, late=late)
             raise FinThesisError(f"{label} has no files for these days.")
@@ -324,7 +329,7 @@ async def _size_check(
     ask_when_unknown: bool,
 ) -> None:
     """Ask first when it is large, or when the disk would be nearly full."""
-    size = await _sizes(http, needed)
+    size, _ = await _sizes(http, needed)
     if size is None and not ask_when_unknown:
         return
     data_root.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - a thread of its own
@@ -333,8 +338,8 @@ async def _size_check(
         raise TooBig(size or 0, free)
 
 
-async def _sizes(http: HttpClient, needed: list[DiscoveredArchive]) -> int | None:
-    """Judge the size from a few files; a source may not say."""
+async def _sizes(http: HttpClient, needed: list[DiscoveredArchive]) -> tuple[int | None, bool]:
+    """Judge the size from a few files, and say whether it is exact. A source may not say."""
     sizes: list[int] = []
     for item in needed[:: max(1, len(needed) // 5)][:5]:
         try:
@@ -344,7 +349,9 @@ async def _sizes(http: HttpClient, needed: list[DiscoveredArchive]) -> int | Non
         length = response.headers.get("content-length", "")
         if length.isdigit():
             sizes.append(int(length))
-    return sum(sizes) // len(sizes) * len(needed) if sizes else None
+    if len(sizes) == len(needed):
+        return sum(sizes), True
+    return (sum(sizes) // len(sizes) * len(needed) if sizes else None), False
 
 
 @dataclass(frozen=True)
@@ -353,6 +360,9 @@ class Newer:
 
     days: list[date]
     bytes: int | None
+    # False when the size was judged from a few files.
+    exact: bool = True
+    files: int = 0
 
 
 async def look(
@@ -364,10 +374,19 @@ async def look(
     settings: HttpSettings | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     stopped: Callable[[], bool] = lambda: False,
+    held: list[dict[str, object]] | None = None,
+    only: list[tuple[date, date]] | None = None,
+    one_day: bool = False,
 ) -> Newer:
-    """Ask which of these days the source has. Nothing is downloaded or saved."""
+    """Ask which of these days the source has. Nothing is downloaded or saved.
+
+    With the files that are here, ``held``, the size is that of the others alone, as
+    ``run`` would fetch them; ``only`` and ``one_day`` mean what they mean there.
+    """
     if last < first:
         return Newer([], 0)
+    if one_day:
+        first = max(first, last - timedelta(days=_back(target, kind)))
     settings = settings or HttpSettings()
     cap = RATE_CAPS.get(target.source, 2.0)
     async with open_configured_http_client(
@@ -381,9 +400,22 @@ async def look(
         async for item in find(source, target, kind, interval):
             if stopped():
                 raise Stopped
-            found.append(item)
-        days = covered([_span(item) for item in found], first, last)
-        return Newer(days, await _sizes(http, found) if found else 0)
+            if only is None or _wanted(item, only):
+                found.append(item)
+        spans = [_span(item) for item in found]
+        spans += [
+            (int(str(f["start_time"])), int(str(f["end_time"])))
+            for f in held or []
+            if f.get("start_time") is not None and f.get("end_time") is not None
+        ]
+        wanted = set(days_between(first, last, only))
+        days = [day for day in covered(spans, first, last) if day in wanted]
+        if one_day:
+            days = days[-1:]
+            found = [item for item in found if days and _wanted(item, [(days[0], days[0])])]
+        needed = [item for item in found if not _current(item, held or [])]
+        size, exact = await _sizes(http, needed) if needed else (0, True)
+        return Newer(days, size, exact, len(needed))
 
 
 async def _checksum(http: HttpClient, item: DiscoveredArchive) -> str | None:

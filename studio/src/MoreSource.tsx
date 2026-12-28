@@ -99,7 +99,7 @@ function Page({
     venues.find((v) => v.id === params.get("venue"))?.id ?? venues[0]?.id ?? "";
   const from = params.get("from") ?? yesterday();
   const to = params.get("to") ?? from;
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(params.get("find") ?? "");
   const [chosen, setChosen] = useState<string[]>([]);
   const [refresh, setRefresh] = useState(false);
   const [yes, setYes] = useState(false);

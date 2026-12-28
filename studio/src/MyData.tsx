@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, type Workspace } from "./api";
 import AddOwn from "./AddOwn";
 import MyDataSet from "./MyDataSet";
+import OrderPanel, { type Order } from "./OrderPanel";
 import MyDelete, { Leftovers, Results, type Deleted } from "./MyDelete";
 import {
   amount,
@@ -187,6 +188,7 @@ export default function MyData(workspace: Workspace) {
   const [pick] = useState(() => (id: string) => set({ open: id }));
 
   const [adding, add] = useState(false);
+  const [ordering, setOrdering] = useState<{ id: string; order: Order }>();
   const [several, selecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [toggle] = useState(
@@ -489,7 +491,14 @@ export default function MyData(workspace: Workspace) {
                 )}
               </aside>
             )}
-            {!several && chosen && (
+            {!several && chosen && ordering?.id === chosen.id && (
+              <OrderPanel
+                order={ordering.order}
+                workspace={workspace}
+                close={() => setOrdering(undefined)}
+              />
+            )}
+            {!several && chosen && ordering?.id !== chosen.id && (
               <aside className="panel md-panel" aria-label="Chosen data">
                 <button
                   type="button"
@@ -503,6 +512,7 @@ export default function MyData(workspace: Workspace) {
                   row={chosen}
                   free={found.data?.free ?? 0}
                   workspace={workspace}
+                  order={(order) => setOrdering({ id: chosen.id, order })}
                   deleted={(found) => {
                     setResults(found);
                     if (every.length) set({ open: "" });

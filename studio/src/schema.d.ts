@@ -2174,6 +2174,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/get-data/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan
+         * @description What this would be. Asks no source.
+         */
+        post: operations["plan_api_v1_get_data_order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_v1_get_data_order_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/check/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Checked */
+        get: operations["checked_api_v1_get_data_order_check__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/check/{identity}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_v1_get_data_order_check__identity__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_v1_get_data_order_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notebook */
+        post: operations["notebook_api_v1_get_data_order_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/order/item": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Item */
+        get: operations["item_api_v1_get_data_order_item_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/get-data/more/{id}": {
         parameters: {
             query?: never;
@@ -8075,6 +8197,11 @@ export interface components {
              * @default
              */
             notebook: string;
+            /**
+             * Compare
+             * @default false
+             */
+            compare: boolean;
         };
         /** @enum {string} */
         GetKind: "bars" | "mark-index" | "trades" | "option-trades" | "quotes" | "order-book" | "funding" | "open-interest" | "liquidations";
@@ -8286,6 +8413,27 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /**
+         * Holding
+         * @description One dataset of an instrument.
+         */
+        Holding: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Step
+             * @default
+             */
+            step: string;
+            /** Source */
+            source: string;
+            /** First */
+            first?: string | null;
+            /** Last */
+            last?: string | null;
         };
         Identifier: string;
         /** Import */
@@ -9104,6 +9252,8 @@ export interface components {
              */
             ccxt: boolean;
         };
+        /** @enum {string} */
+        Interval: "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
         /** InventoryConfirmation */
         InventoryConfirmation: {
             /** Token */
@@ -9172,6 +9322,42 @@ export interface components {
              * @default
              */
             changed_at: string;
+        };
+        /** ItemData */
+        ItemData: {
+            /** Label */
+            label: string;
+            /** Kinds */
+            kinds: components["schemas"]["ItemKind"][];
+            /** Here */
+            here: components["schemas"]["Holding"][];
+        };
+        /**
+         * ItemKind
+         * @description One kind of data an instrument has, on its details.
+         */
+        ItemKind: {
+            id: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+            /** Source Name */
+            source_name: string;
+            /** Price */
+            price: string;
+            /** Note */
+            note: string;
+            /**
+             * Path
+             * @default
+             */
+            path: string;
+            /**
+             * Sure
+             * @default true
+             */
+            sure: boolean;
         };
         /** Job */
         Job: {
@@ -9254,6 +9440,16 @@ export interface components {
              * @default
              */
             note: string;
+            /**
+             * Months
+             * @default false
+             */
+            months: boolean;
+            /**
+             * Late
+             * @default 0
+             */
+            late: number;
             /**
              * Intervals
              * @default []
@@ -10595,6 +10791,277 @@ export interface components {
             project_id?: string | null;
             /** Study Id */
             study_id?: string | null;
+        };
+        /** OrderAsk */
+        OrderAsk: {
+            /** Items */
+            items: components["schemas"]["OrderItem"][];
+            /** Kinds */
+            kinds?: components["schemas"]["GetKind"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * One Day
+             * @default false
+             */
+            one_day: boolean;
+            /** @default 1m */
+            interval: components["schemas"]["Interval"];
+            /** Days */
+            days?: components["schemas"]["MyDays"][];
+        };
+        /** OrderCheck */
+        OrderCheck: {
+            /** Id */
+            id: string;
+            /**
+             * State
+             * @default running
+             * @enum {string}
+             */
+            state: "running" | "done" | "stopped";
+            /** Lines */
+            lines: components["schemas"]["OrderLine"][];
+            /**
+             * Bytes
+             * @default 0
+             */
+            bytes: number;
+            /**
+             * Exact
+             * @default true
+             */
+            exact: boolean;
+            /**
+             * Unknown
+             * @default 0
+             */
+            unknown: number;
+            /**
+             * Fits
+             * @default true
+             */
+            fits: boolean;
+            /**
+             * Free
+             * @default 0
+             */
+            free: number;
+        };
+        /** OrderChosen */
+        OrderChosen: {
+            /** Label */
+            label: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /**
+         * OrderItem
+         * @description An instrument as the list names it, or a dataset of My data.
+         */
+        OrderItem: {
+            /**
+             * Exchange
+             * @default
+             */
+            exchange: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /**
+             * Symbol
+             * @default
+             */
+            symbol: string;
+            /**
+             * Dataset
+             * @default
+             */
+            dataset: string;
+        };
+        /** OrderKind */
+        OrderKind: {
+            id: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+            /** About */
+            about: string;
+            /** Intervals */
+            intervals: string[];
+        };
+        /**
+         * OrderLine
+         * @description One kind of data of one instrument.
+         */
+        OrderLine: {
+            /** Item */
+            item: number;
+            /** Label */
+            label: string;
+            kind: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Source */
+            source: string;
+            /** Source Name */
+            source_name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "get" | "here" | "none" | "key";
+            /**
+             * Why
+             * @default
+             */
+            why: string;
+            /**
+             * Wanted
+             * @default 0
+             */
+            wanted: number;
+            /**
+             * Here
+             * @default 0
+             */
+            here: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Size
+             * @default
+             * @enum {string}
+             */
+            size: "" | "asking" | "known" | "unknown" | "nothing";
+            /** Bytes */
+            bytes?: number | null;
+            /**
+             * Exact
+             * @default true
+             */
+            exact: boolean;
+            /** Days */
+            days?: number | null;
+            /** Newest */
+            newest?: string | null;
+            /**
+             * Said
+             * @default
+             */
+            said: string;
+        };
+        /** OrderNotebook */
+        OrderNotebook: {
+            /** Items */
+            items: components["schemas"]["OrderItem"][];
+            /** Kinds */
+            kinds?: components["schemas"]["GetKind"][];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * One Day
+             * @default false
+             */
+            one_day: boolean;
+            /** @default 1m */
+            interval: components["schemas"]["Interval"];
+            /** Days */
+            days?: components["schemas"]["MyDays"][];
+            /** Project */
+            project: string;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+            /**
+             * Compare
+             * @default false
+             */
+            compare: boolean;
+        };
+        /** OrderOpened */
+        OrderOpened: {
+            /** Project */
+            project: string;
+            /** Notebook */
+            notebook: string;
+        };
+        /** OrderPlan */
+        OrderPlan: {
+            /** Items */
+            items: components["schemas"]["OrderChosen"][];
+            /** Without */
+            without: string[];
+            /** Kinds */
+            kinds: components["schemas"]["OrderKind"][];
+            /** Lines */
+            lines: components["schemas"]["OrderLine"][];
+            /** Problem */
+            problem: string;
+            /** Days */
+            days: number;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Free */
+            free: number;
+            /** Reserve */
+            reserve: number;
+            /** Big */
+            big: number;
+            /** More */
+            more: string;
+        };
+        /** OrderStart */
+        OrderStart: {
+            /** Id */
+            id: string;
+            /**
+             * Then
+             * @default download
+             * @enum {string}
+             */
+            then: "notebook" | "download";
+            /** Project */
+            project?: string | null;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+            /**
+             * Compare
+             * @default false
+             */
+            compare: boolean;
         };
         /** Overlap */
         Overlap: {
@@ -17742,6 +18209,233 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdapterJob"];
+                };
+            };
+        };
+    };
+    plan_api_v1_get_data_order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_v1_get_data_order_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    checked_api_v1_get_data_order_check__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_v1_get_data_order_check__identity__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_api_v1_get_data_order_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notebook_api_v1_get_data_order_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderNotebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOpened"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    item_api_v1_get_data_order_item_get: {
+        parameters: {
+            query: {
+                exchange: string;
+                symbol: string;
+                section?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemData"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -5,14 +5,14 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack, suppress
 from datetime import date
 from typing import Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from forge.datastore.store import Store
 from forge.getdata import catalogue, notebook, openbb, use
@@ -79,6 +79,45 @@ def _label(row: dict[str, object]) -> str:
     return f"{pair} {kind}{dated}{settled}"
 
 
+def target_of_row(row: dict[str, object]) -> DataTarget | None:
+    """What a row of the Instruments list is called at its own exchange, if data can
+    be had there."""
+    source = str(row["exchange"])
+    if source not in _SOURCES or row["type"] not in ("spot", "perpetual", "future", "option"):
+        return None
+    steps = ("base", "quote", "settle", "price_step", "size_step", "contract_size")
+    try:
+        return DataTarget.model_validate(
+            {
+                "source": source,
+                "type": row["type"],
+                "category": category(str(row["type"]), str(row["section"])),
+                "symbol": row["symbol"],
+                **{key: _text(row[key]) for key in steps},
+            }
+        )
+    except ValidationError:
+        return None
+
+
+def pair_id(row: dict[str, object]) -> str:
+    """How Get data names a coin and type in its address, whatever the exchange."""
+    expires = row["expires"]
+    return "|".join(
+        [
+            str(row["base"]),
+            str(row["quote"] or ""),
+            str(row["type"]),
+            str(row["settle"] or ""),
+            expires.strftime("%Y%m%d") if isinstance(expires, date) else "",
+        ]
+    )
+
+
+def label_of(row: dict[str, object]) -> str:
+    return _label(row)
+
+
 def find_data(row: dict[str, object]) -> str:
     """Get data with this row of the Instruments list filled in, when it can be."""
     source, kind, base = row["exchange"], row["type"], row["base"]
@@ -91,18 +130,8 @@ def find_data(row: dict[str, object]) -> str:
         return ""
     if kind == "option" and source != "okx":
         return ""
-    expires = row["expires"]
-    pair = "|".join(
-        [
-            str(base),
-            str(row["quote"] or ""),
-            str(kind),
-            str(row["settle"] or ""),
-            expires.strftime("%Y%m%d") if isinstance(expires, date) else "",
-        ]
-    )
     wanted = "option-trades" if kind == "option" else "trades"
-    return "/get-data?" + urlencode({"kind": wanted, "i": pair})
+    return "/get-data?" + urlencode({"kind": wanted, "i": pair_id(row)})
 
 
 def instruments(snapshot: Snapshot, search: str, chosen: list[str]) -> list[GetInstrument]:
@@ -162,27 +191,9 @@ def instruments(snapshot: Snapshot, search: str, chosen: list[str]) -> list[GetI
         item = found.setdefault(
             row["pair"], GetInstrument(id=row["pair"], label=_label(row), targets={})
         )
-        source = str(row["exchange"])
         # "trading" sorts after "delisted" and "expired", so it wins.
-        item.targets[source] = DataTarget.model_validate(
-            {
-                "source": source,
-                "type": row["type"],
-                "category": category(row["type"], str(row["section"])),
-                "symbol": row["symbol"],
-                **{
-                    key: _text(row[key])
-                    for key in (
-                        "base",
-                        "quote",
-                        "settle",
-                        "price_step",
-                        "size_step",
-                        "contract_size",
-                    )
-                },
-            }
-        )
+        if target := target_of_row(row):
+            item.targets[target.source] = target
     return [found[key] for key in keys if key in found]
 
 
@@ -231,14 +242,14 @@ def stocks(saved: markets.Saved, search: str, chosen: list[str]) -> list[GetInst
         GetInstrument(
             id=f"stock|{symbol}",
             label=found[symbol],
-            targets={"alpaca": _stock(symbol)},
+            targets={"alpaca": stock(symbol)},
         )
         for symbol in list(ordered)[: _FOUND + len(wanted)]
         if symbol in found and re.fullmatch(r"[A-Z0-9.-]{1,20}", symbol)
     ]
 
 
-def _stock(symbol: str) -> DataTarget:
+def stock(symbol: str) -> DataTarget:
     return DataTarget(
         source="alpaca", type="stock", category="stock", symbol=symbol, base=symbol, quote="USD"
     )
@@ -250,6 +261,41 @@ def _sets(kind: GetKind, interval: str) -> list[str]:
     if kind == "mark-index":
         return [f"mark-{interval}", f"index-{interval}"]
     return [kind]
+
+
+def parts_of(
+    source_id: str,
+    targets: Sequence[DataTarget],
+    kinds: Sequence[GetKind],
+    interval: str,
+    *,
+    split: str = "",
+) -> list[GetPart]:
+    """What one source is asked for: what it does not have is left out.
+
+    Every order is made here, from this page and from the panel on others.
+    """
+    sources = {
+        kind.id: source
+        for kind in catalogue.load().kinds
+        for source in kind.sources
+        if source.id == source_id
+    }
+    parts: list[GetPart] = []
+    for kind in kinds:
+        source = sources.get(kind)
+        if source is None or (source.intervals and interval not in source.intervals):
+            continue
+        for target in targets:
+            if kind == "option-trades" and target.base:
+                target = _options(target)
+            if getattr(source, target.type) is None:
+                continue
+            for data in _sets(kind, interval):
+                part = GetPart(target=target, kind=kind, data=data + split)
+                if part not in parts:
+                    parts.append(part)
+    return parts
 
 
 def _options(chosen: DataTarget) -> DataTarget:
@@ -458,40 +504,31 @@ def make_notebook(
             raise FinThesisError("Choose a project.")
         project = projects.resolve(paths, job.project)
         data = store()
-        sources = [
-            notebook.Source(
-                part.target, data.folder("raw", part.dataset), job.first, job.last, part.data
-            )
-            for part in job.parts
+        sources: list[notebook.Source] = []
+        for part in job.parts:
+            folder = data.folder("raw", part.dataset)
             # A source may have had nothing for these days, so there is no dataset.
-            if part.state == "done"
-            and (data.folder("raw", part.dataset) / "dataset.json").is_file()
-        ]
+            if part.state != "done" or not (folder / "dataset.json").is_file():
+                continue
+            first, last = job.first, job.last
+            if job.one_day:
+                first = last = _latest(data, part.dataset, job.last)
+            sources.append(notebook.Source(part.target, folder, first, last, part.data))
         if not sources:
             return ""
-        if job.one_day and job.source != "alpaca":
-            sources = [
-                notebook.Source(s.target, s.folder, latest, latest, s.data)
-                for s, latest in zip(sources, _latest(data, job), strict=True)
-            ]
         content = notebook.content(job.editor, sources)
-        if job.source == "alpaca" or job.source in MORE_NAMES:
+        if any(source == "alpaca" or source in MORE_NAMES for source in job.sources):
             ignore_saved(paths, project)
         symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
         base = f"{job.parts[0].data}-{job.source}-{symbol}"
         suffix = ".py" if job.editor == "marimo" else ".ipynb"
         return publish_notebook(paths, project, base, suffix, content)
 
-    def _latest(data: Store, job: GetJob) -> list[date]:
+    def _latest(data: Store, name: str, until: date) -> date:
         """For one day: the day that was fetched."""
-        days: list[date] = []
-        for part in job.parts:
-            if part.state != "done":
-                continue
-            files = data.load(part.dataset, "raw").latest.files
-            last = max((f.end_time for f in files if f.end_time is not None), default=None)
-            days.append(job.last if last is None else min(job.last, _day(last)))
-        return days
+        files = data.load(name, "raw").latest.files
+        last = max((f.end_time for f in files if f.end_time is not None), default=None)
+        return until if last is None else min(until, _day(last))
 
     return make
 
@@ -682,29 +719,14 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
             raise refuse(FinThesisError("The last day is before the first."))
         if body.then == "notebook" and not body.project:
             raise refuse(FinThesisError("Choose a project for the notebook."))
-        sources = {
-            kind.id: source
-            for kind in catalogue.load().kinds
-            for source in kind.sources
-            if source.id == body.source
-        }
-        parts: list[GetPart] = []
-        for kind in body.kinds:
-            source = sources.get(kind)
-            if source is None or (source.intervals and body.interval not in source.intervals):
-                continue
-            for target in body.targets:
-                if kind == "option-trades" and target.base:
-                    target = _options(target)
-                if getattr(source, target.type) is None:
-                    continue
-                sets = _sets(kind, body.interval)
-                if body.source == "alpaca" and body.adjustment == "split":
-                    sets = [f"{data}-split-{body.first}-{body.last}" for data in sets]
-                for data in sets:
-                    part = GetPart(target=target, kind=kind, data=data)
-                    if part not in parts:
-                        parts.append(part)
+        split = body.source == "alpaca" and body.adjustment == "split"
+        parts = parts_of(
+            body.source,
+            body.targets,
+            body.kinds,
+            body.interval,
+            split=f"-split-{body.first}-{body.last}" if split else "",
+        )
         if not parts:
             raise refuse(FinThesisError(f"{NAMES[body.source]} does not have this."))
         job = GetJob(

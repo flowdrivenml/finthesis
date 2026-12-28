@@ -42,6 +42,7 @@ from forge.studio import (
     my_data,
     my_dataset,
     operations,
+    order,
     profile_routes,
     project_import,
     recovery,
@@ -123,6 +124,7 @@ def create_app(
     fetching = get_data.queue(context, brokerage.key)
     project_data = get_data.ProjectData(context, fetching, lambda: downloads.job.state == "running")
     mine = my_dataset.One(context, project_data, downloads)
+    orders = order.Orders(context, fetching)
     brokerage.removed = lambda: fetching.stop_source("alpaca")
     # "For you" follows the specializations chosen in Discover.
     papers = Papers(
@@ -151,6 +153,7 @@ def create_app(
             await asyncio.to_thread(papers.shutdown)
             await asyncio.to_thread(apps.shutdown)
             await asyncio.to_thread(downloads.shutdown)
+            await asyncio.to_thread(orders.shutdown)
             await asyncio.to_thread(fetching.shutdown)
             await asyncio.to_thread(mine.works.shutdown)
             try:
@@ -341,6 +344,7 @@ def create_app(
     app.include_router(instruments.router(context, refreshes), prefix=API)
     app.include_router(my_data.router(context, project_data, mine), prefix=API)
     app.include_router(adapters.router(downloads), prefix=API)
+    app.include_router(order.router(orders), prefix=API)
     app.include_router(get_data.router(context, fetching), prefix=API)
     app.include_router(alpaca.router(brokerage), prefix=API)
     app.include_router(research.router(context), prefix=API)
