@@ -44,6 +44,7 @@
 }
 .gd-kinds small {
   opacity: 0.7;
+  white-space: nowrap;
 }
 .gd-what {
   display: grid;
@@ -156,4 +157,13 @@
 }
 .gd .panel {
   padding: 16px;
+}
+.gd-note {
+  border-left: 3px solid var(--text);
+  padding-left: 12px;
+}
+.gd-what label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

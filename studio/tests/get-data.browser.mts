@@ -56,6 +56,7 @@ test("choose trades and get them", { timeout: 180_000 }, async () => {
     const failures: string[] = [];
     page.on("pageerror", (error) => failures.push(error.message));
     const shot = async (name: string) => {
+      await page.evaluate(() => scrollTo(0, 0));
       if (process.env.CAPTURE_DIR)
         await page.screenshot({
           path: join(process.env.CAPTURE_DIR, name + ".png"),
@@ -123,7 +124,32 @@ test("choose trades and get them", { timeout: 180_000 }, async () => {
     );
     await shot("get-data-light");
 
-    // Old links still open the source pages.
+    // Every kind and topic opens, and the choice is in the address.
+    const buttons = kinds.getByRole("button");
+    const total = await buttons.count();
+    assert.ok(total >= 19);
+    for (let index = 0; index < total; index++) {
+      await buttons.nth(index).click();
+      await page.getByRole("region", { name: "What and when" }).waitFor();
+    }
+    for (const name of ["Price levels", "Financial statements", "Inflation"]) {
+      await kinds.getByRole("button", { name: new RegExp("^" + name) }).click();
+      await page.getByRole("region", { name: "Sources" }).waitFor();
+      await page.getByText("Looking for OpenBB").waitFor({ state: "detached" });
+      const slug = name.toLowerCase().replaceAll(" ", "-");
+      await page.evaluate(
+        () => (document.documentElement.dataset.theme = "dark"),
+      );
+      await shot(slug + "-dark");
+      await page.evaluate(
+        () => (document.documentElement.dataset.theme = "light"),
+      );
+      await shot(slug + "-light");
+    }
+    await page.reload();
+    await page.getByText("These numbers are often corrected later.").waitFor();
+    await page.getByRole("button", { name: "Install OpenBB" }).waitFor();
+
     await page.goto(new URL("/data-sources/mine", page.url()).href);
     await page.getByRole("heading", { name: "My data" }).first().waitFor();
     await page.goto(new URL("/data-sources", page.url()).href);

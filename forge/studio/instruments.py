@@ -30,7 +30,7 @@ from forge.instruments.whats_new import Entry, Period, whats_new
 from forge.lab.environments.management import all_managed
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
-from forge.studio import markets
+from forge.studio import get_data, markets
 
 _PAGE = 100
 _TYPE_NAMES = {
@@ -189,6 +189,8 @@ class InstrumentDetails(BaseModel):
     also: list[InstrumentRef]
     # "ccxt <version>" when the record came through CCXT.
     through: str | None = None
+    # Get data with this instrument filled in, or "".
+    get_data: str = ""
     # The main details as people read them, and every field with its words.
     main_text: list[InstrumentDetail] = Field(default_factory=list[InstrumentDetail])
     fields: list[InstrumentFieldWords] = Field(default_factory=list[InstrumentFieldWords])
@@ -902,6 +904,7 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
                 )
             ],
             also=also,
+            get_data=get_data.find_data(row),
             through=str(row["source"]) if str(row["source"]).startswith("ccxt ") else None,
             main_text=[
                 InstrumentDetail(

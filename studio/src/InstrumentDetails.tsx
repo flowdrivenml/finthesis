@@ -99,7 +99,13 @@ export default function InstrumentDetails({
             {copied ? "Copied" : "Copy symbol"}
           </button>
           <Crypto
-            data={cryptoData(exchange, data.about.includes(" option"))}
+            data={{
+              ...cryptoData(exchange, data.about.includes(" option")),
+              ...(data.get_data && {
+                button: "Find data",
+                path: data.get_data,
+              }),
+            }}
             navigate={navigate}
           />
           <div role="group" aria-label="Which details" className="row">

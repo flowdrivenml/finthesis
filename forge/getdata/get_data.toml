@@ -190,3 +190,240 @@ note = "Futures files appear about two days late."
 [[market.source]]
 id = "bybit"
 adapter = "open_interest"
+
+# Companies, economy and options, through OpenBB 5. Each call was run once.
+# FRED's two need the user's own free key and could not be run here.
+
+[[topic]]
+id = "statements"
+group = "Companies"
+name = "Financial statements"
+tag = ""
+about = "Income, balance sheet and cash flow, from official reports."
+ask = "company"
+note = "Results are published weeks after the period ends. In a backtest use the date they were published, not the end of the period."
+[[topic.source]]
+name = "SEC, income"
+about = "US companies, from their own filings"
+call = "sec.income_statement"
+args = ["symbol", "period", "pit_mode"]
+[[topic.source]]
+name = "SEC, balance sheet"
+about = "US companies, from their own filings"
+call = "sec.balance_sheet"
+args = ["symbol", "period", "pit_mode"]
+[[topic.source]]
+name = "SEC, cash flow"
+about = "US companies, from their own filings"
+call = "sec.cash_flow"
+args = ["symbol", "period", "pit_mode"]
+[[topic.source]]
+name = "Nasdaq, ratios"
+about = "US companies"
+call = "nasdaq.equity.fundamental.ratios"
+args = ["symbol"]
+[[topic.source]]
+name = "TMX, income"
+about = "Canadian companies"
+call = "tmx.equity.fundamental.income"
+args = ["symbol"]
+
+[[topic]]
+id = "earnings"
+group = "Companies"
+name = "Earnings and dividends"
+tag = ""
+about = "When companies report, and what they pay to shareholders."
+ask = "company"
+[[topic.source]]
+name = "Nasdaq, earnings history"
+about = "Expected and real earnings per share"
+call = "nasdaq.equity.fundamental.historical_eps"
+args = ["symbol"]
+[[topic.source]]
+name = "Nasdaq, dividends"
+about = "All payments"
+call = "nasdaq.equity.fundamental.dividends"
+args = ["symbol", "start_date", "end_date"]
+published = "declaration_date"
+[[topic.source]]
+name = "Nasdaq, earnings calendar"
+about = "All companies. Choose weekdays: a weekend in the dates makes it fail"
+call = "nasdaq.equity.calendar.earnings"
+args = ["start_date", "end_date"]
+
+[[topic]]
+id = "owners"
+group = "Companies"
+name = "Who owns it"
+tag = "13F"
+about = "What large funds hold, and what the company's own managers buy and sell."
+ask = "company"
+note = "Fund holdings are published up to 45 days after the quarter ends."
+[[topic.source]]
+name = "SEC, insiders"
+about = "Managers and directors"
+call = "sec.insider_trading"
+args = ["symbol", "start_date", "end_date"]
+published = "filing_date"
+[[topic.source]]
+name = "SEC, fund holdings"
+about = "Enter a fund, not a company: BRK-A shows what Berkshire holds"
+call = "sec.form_13f"
+args = ["symbol", "date"]
+[[topic.source]]
+name = "Nasdaq, institutions"
+about = "Large holders of this company"
+call = "nasdaq.equity.ownership.institutional"
+args = ["symbol"]
+
+[[topic]]
+id = "short"
+group = "Companies"
+name = "Short interest"
+tag = ""
+about = "How many shares are sold by people who expect the price to fall."
+ask = "company"
+note = "Published some days after the date in the table."
+[[topic.source]]
+name = "FINRA"
+about = "US stocks"
+call = "finra.equity.shorts.short_interest"
+args = ["symbol"]
+
+[[topic]]
+id = "inflation"
+group = "Economy"
+name = "Inflation"
+tag = "CPI"
+about = "How fast prices rise, by country."
+ask = "country"
+note = "These numbers are often corrected later. In a backtest, remember that people first saw a different number, and saw it later than its date."
+[[topic.source]]
+name = "OECD"
+about = "Many countries"
+call = "oecd.cpi"
+args = ["country", "start_date", "end_date"]
+[[topic.source]]
+name = "IMF"
+about = "Most of the world"
+call = "imf.cpi"
+args = ["country", "start_date", "end_date"]
+[[topic.source]]
+name = "FRED"
+about = "Many countries"
+call = "fred.economy.cpi"
+args = ["country", "start_date", "end_date"]
+key = true
+
+[[topic]]
+id = "rates"
+group = "Economy"
+name = "Interest rates"
+tag = ""
+about = "What central banks and governments pay to borrow."
+ask = "country"
+[[topic.source]]
+name = "Federal Reserve"
+about = "US government rates"
+call = "federal_reserve.treasury_rates"
+args = ["start_date", "end_date"]
+[[topic.source]]
+name = "ECB, key rates"
+about = "Euro area"
+call = "ecb.key_interest_rates"
+args = ["start_date", "end_date"]
+[[topic.source]]
+name = "ECB, yield curve"
+about = "Euro area"
+call = "ecb.yield_curve"
+args = ["date"]
+[[topic.source]]
+name = "OECD"
+about = "Many countries"
+call = "oecd.country_interest_rates"
+args = ["country", "start_date", "end_date"]
+
+[[topic]]
+id = "growth"
+group = "Economy"
+name = "Growth and jobs"
+tag = "GDP"
+about = "How economies grow, and how many people have work."
+ask = "country"
+note = "These numbers are often corrected later. In a backtest, remember that people first saw a different number, and saw it later than its date."
+[[topic.source]]
+name = "OECD, growth"
+about = "GDP by country"
+call = "oecd.gdp_real"
+args = ["country", "start_date", "end_date"]
+[[topic.source]]
+name = "OECD, unemployment"
+about = "By country"
+call = "oecd.unemployment"
+args = ["country", "start_date", "end_date"]
+[[topic.source]]
+name = "BLS, unemployment"
+about = "United States"
+call = "bls.employment_situation.civilian_unemployment_rate"
+args = ["start_date", "end_date"]
+
+[[topic]]
+id = "commodities"
+group = "Economy"
+name = "Oil, gas and commodities"
+tag = ""
+about = "Prices, production and stocks of energy."
+ask = "country"
+note = "These numbers are often corrected later. In a backtest, remember that people first saw a different number, and saw it later than its date."
+[[topic.source]]
+name = "JODI, oil production"
+about = "By country"
+call = "jodi.oil.production"
+args = ["country", "start_date", "end_date"]
+[[topic.source]]
+name = "FRED, prices"
+about = "Commodity prices"
+call = "fred.commodity.price.spot"
+args = ["start_date", "end_date"]
+key = true
+
+[[topic]]
+id = "cot"
+group = "Economy"
+name = "Positions of large traders"
+tag = "COT"
+about = "What funds and companies hold in US futures, each week."
+ask = "market"
+note = "The report shows Tuesday's positions but is published on Friday. In a backtest use Friday."
+[[topic.source]]
+name = "CFTC"
+about = "Official weekly report"
+call = "cftc.cot"
+args = ["code", "start_date", "end_date"]
+
+[[topic]]
+id = "factors"
+group = "Economy"
+name = "Market factors"
+tag = "Fama-French"
+about = "How groups of stocks performed, such as small, cheap or fast-rising ones."
+ask = "region"
+[[topic.source]]
+name = "Fama-French"
+about = "Research data by region"
+call = "famafrench.factors"
+args = ["region", "factor", "frequency", "start_date", "end_date"]
+
+[[topic]]
+id = "option-chain"
+group = "Futures and options"
+name = "Option chain"
+tag = ""
+about = "Every option on a coin, with its price and strike. Today only, no history."
+ask = "coin"
+[[topic.source]]
+name = "Deribit"
+about = "Bitcoin and Ether options"
+call = "deribit.options.chains"
+args = ["symbol"]

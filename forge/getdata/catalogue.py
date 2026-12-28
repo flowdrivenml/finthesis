@@ -41,9 +41,32 @@ class DataKind(BaseModel):
     sources: list[KindSource] = Field(default=[], validation_alias="source")
 
 
+class DataTopicSource(BaseModel):
+    name: str
+    about: str
+    call: str
+    args: list[str]
+    # Needs the user's own free key.
+    key: bool = False
+    # The column that says when the row could be known.
+    published: str = ""
+
+
+class DataTopic(BaseModel):
+    id: str
+    group: str
+    name: str
+    tag: str
+    about: str
+    ask: str
+    note: str = ""
+    sources: list[DataTopicSource] = Field(validation_alias="source")
+
+
 class GetCatalogue(BaseModel):
     checked: str
     kinds: list[DataKind] = Field(validation_alias="market")
+    topics: list[DataTopic] = Field(validation_alias="topic")
 
 
 @lru_cache(maxsize=1)

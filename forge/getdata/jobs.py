@@ -24,7 +24,7 @@ from forge.datastore.store import Store
 from forge.shared.errors import FinThesisError
 
 from . import engine
-from .targets import NAMES, Target
+from .targets import NAMES, DataTarget
 
 type GetState = Literal["queued", "running", "done", "failed", "stopped", "confirm"]
 type GetKind = Literal[
@@ -43,7 +43,7 @@ _KEPT = 30
 class GetPart(BaseModel):
     """One instrument's one kind of data."""
 
-    target: Target
+    target: DataTarget
     kind: GetKind
     # The set of files, such as ``bars-1h``; the kind itself when left empty.
     data: str = ""

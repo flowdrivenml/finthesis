@@ -30,7 +30,7 @@ from forge.shared.http.client import HttpClient
 from forge.shared.http.configured import open_configured_http_client
 
 from .files import find
-from .targets import NAMES, Target
+from .targets import NAMES, DataTarget
 
 FOLDER = "downloads"
 BIG = 5 * 1000**3
@@ -129,7 +129,7 @@ def _current(item: DiscoveredArchive, held: list[dict[str, object]]) -> bool:
 
 
 async def run(
-    target: Target,
+    target: DataTarget,
     kind: str,
     first: date,
     last: date,
@@ -372,7 +372,7 @@ async def _fetch(
 def _add(
     data: Store,
     downloads: Path,
-    target: Target,
+    target: DataTarget,
     kind: str,
     name: str,
     files: list[dict[str, object]],

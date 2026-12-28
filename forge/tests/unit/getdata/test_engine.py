@@ -13,7 +13,7 @@ import pytest
 
 from forge.datastore.store import Store
 from forge.getdata import engine, notebook
-from forge.getdata.targets import Target, category
+from forge.getdata.targets import DataTarget, category
 from forge.shared.config.models import HttpSettings
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -27,7 +27,7 @@ def no_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(engine.RATE_CAPS, "binance", 1000)
 
 
-SPOT = Target(source="binance", type="spot", category="spot", symbol="ABCUSDT", base="ABC")
+SPOT = DataTarget(source="binance", type="spot", category="spot", symbol="ABCUSDT", base="ABC")
 
 
 def zipped(name: str, text: str) -> bytes:
@@ -195,16 +195,18 @@ def test_a_big_download_asks_first(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 def test_names_say_which_market_and_which_files_hold_more(tmp_path: Path) -> None:
-    perp = Target(source="bybit", type="perpetual", category="linear", symbol="BTCUSDT")
-    spot = Target(source="bybit", type="spot", category="spot", symbol="BTCUSDT")
+    perp = DataTarget(source="bybit", type="perpetual", category="linear", symbol="BTCUSDT")
+    spot = DataTarget(source="bybit", type="spot", category="spot", symbol="BTCUSDT")
     assert spot.dataset("trades") != perp.dataset("trades")
     assert category("perpetual", "coinm") == category("future", "futures_btc") == "inverse"
-    swap = Target(source="okx", type="perpetual", category="linear", symbol="BTC-USDT-SWAP")
+    swap = DataTarget(source="okx", type="perpetual", category="linear", symbol="BTC-USDT-SWAP")
     assert swap.scope.identifier == "BTC-USDT" and swap.family is None
-    future = Target(source="okx", type="future", category="linear", symbol="BTC-USDT-261225")
+    future = DataTarget(source="okx", type="future", category="linear", symbol="BTC-USDT-261225")
     assert "whole BTC-USDT family" in str(future.family)
     assert future.dataset("trades") != swap.dataset("trades")
-    option = Target(source="bybit", type="option", category="option", symbol="BTC-1", base="BTC")
+    option = DataTarget(
+        source="bybit", type="option", category="option", symbol="BTC-1", base="BTC"
+    )
     assert "per coin" in str(option.family) and option.scope.kind == "base_coin"
 
 

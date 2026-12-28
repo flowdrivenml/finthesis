@@ -1915,6 +1915,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/get-data/openbb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Installed */
+        get: operations["installed_api_v1_get_data_openbb_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/openbb/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calls */
+        get: operations["calls_api_v1_get_data_openbb_calls_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/openbb/markets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Markets */
+        post: operations["markets_api_v1_get_data_openbb_markets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/openbb/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Topic Notebook */
+        post: operations["topic_notebook_api_v1_get_data_openbb_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/get-data/instruments": {
         parameters: {
             query?: never;
@@ -6129,6 +6197,20 @@ export interface components {
         };
         /** @enum {string} */
         CellKind: "markdown" | "code" | "raw" | "unknown";
+        /** CftcMarket */
+        CftcMarket: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** CftcSearch */
+        CftcSearch: {
+            /** Environment */
+            environment: string;
+            /** Query */
+            query: string;
+        };
         /** Checked */
         Checked: {
             /** Distribution */
@@ -6419,6 +6501,76 @@ export interface components {
              * @default []
              */
             sources: components["schemas"]["KindSource"][];
+        };
+        /**
+         * DataTarget
+         * @description One instrument as one source's archive knows it.
+         */
+        DataTarget: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "binance" | "bybit" | "okx" | "bitget" | "gateio";
+            type: components["schemas"]["GetType"];
+            category: components["schemas"]["GetCategory"];
+            /** Symbol */
+            symbol: string;
+            /** Base */
+            base?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Settle */
+            settle?: string | null;
+            /** Price Step */
+            price_step?: string | null;
+            /** Size Step */
+            size_step?: string | null;
+            /** Contract Size */
+            contract_size?: string | null;
+        };
+        /** DataTopic */
+        DataTopic: {
+            /** Id */
+            id: string;
+            /** Group */
+            group: string;
+            /** Name */
+            name: string;
+            /** Tag */
+            tag: string;
+            /** About */
+            about: string;
+            /** Ask */
+            ask: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Sources */
+            sources: components["schemas"]["DataTopicSource"][];
+        };
+        /** DataTopicSource */
+        DataTopicSource: {
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Call */
+            call: string;
+            /** Args */
+            args: string[];
+            /**
+             * Key
+             * @default false
+             */
+            key: boolean;
+            /**
+             * Published
+             * @default
+             */
+            published: string;
         };
         /** DatabaseHealth */
         DatabaseHealth: {
@@ -7216,6 +7368,8 @@ export interface components {
             checked: string;
             /** Kinds */
             kinds: components["schemas"]["DataKind"][];
+            /** Topics */
+            topics: components["schemas"]["DataTopic"][];
         };
         /** @enum {string} */
         GetCategory: "spot" | "linear" | "inverse" | "option";
@@ -7230,7 +7384,7 @@ export interface components {
             label: string;
             /** Targets */
             targets: {
-                [key: string]: components["schemas"]["Target-Output"];
+                [key: string]: components["schemas"]["DataTarget"];
             };
         };
         /** GetJob */
@@ -7320,7 +7474,7 @@ export interface components {
          * @description One instrument's one kind of data.
          */
         GetPart: {
-            target: components["schemas"]["Target-Output"];
+            target: components["schemas"]["DataTarget"];
             kind: components["schemas"]["GetKind"];
             /**
              * Data
@@ -7355,7 +7509,7 @@ export interface components {
             /** Source */
             source: string;
             /** Targets */
-            targets: components["schemas"]["forge__getdata__targets__Target"][];
+            targets: components["schemas"]["DataTarget"][];
             /** Kinds */
             kinds: components["schemas"]["GetKind"][];
             /**
@@ -8010,6 +8164,11 @@ export interface components {
             also: components["schemas"]["InstrumentRef"][];
             /** Through */
             through?: string | null;
+            /**
+             * Get Data
+             * @default
+             */
+            get_data: string;
             /** Main Text */
             main_text?: components["schemas"]["InstrumentDetail"][];
             /** Fields */
@@ -9296,6 +9455,55 @@ export interface components {
             state: "ready" | "starting" | "unavailable";
             /** Url */
             url: string;
+        };
+        /** OpenbbCall */
+        OpenbbCall: {
+            /** Call */
+            call: string;
+            /** About */
+            about: string;
+            /**
+             * Required
+             * @default []
+             */
+            required: string[];
+        };
+        /** OpenbbNotebook */
+        OpenbbNotebook: {
+            /** Project */
+            project: string;
+            /** Environment */
+            environment: string;
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
+            /**
+             * Source
+             * @default 0
+             */
+            source: number;
+            /**
+             * Call
+             * @default
+             */
+            call: string;
+            values?: components["schemas"]["TopicValues"];
+        };
+        /** OpenbbStarted */
+        OpenbbStarted: {
+            /** Project */
+            project: string;
+            /** Notebook */
+            notebook: string;
+        };
+        /** OpenbbVersion */
+        OpenbbVersion: {
+            /** Version */
+            version: string | null;
         };
         /** @enum {string} */
         Opens: "editor" | "terminal" | "default_terminal" | "console" | "shell" | "desktop" | "service" | "notebook" | "container" | "none";
@@ -11456,33 +11664,6 @@ export interface components {
              */
             queued: number;
         };
-        /**
-         * Target
-         * @description One instrument as one source's archive knows it.
-         */
-        "Target-Output": {
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "binance" | "bybit" | "okx" | "bitget" | "gateio";
-            type: components["schemas"]["GetType"];
-            category: components["schemas"]["GetCategory"];
-            /** Symbol */
-            symbol: string;
-            /** Base */
-            base?: string | null;
-            /** Quote */
-            quote?: string | null;
-            /** Settle */
-            settle?: string | null;
-            /** Price Step */
-            price_step?: string | null;
-            /** Size Step */
-            size_step?: string | null;
-            /** Contract Size */
-            contract_size?: string | null;
-        };
         /** Template */
         Template: {
             /** Reference */
@@ -11521,6 +11702,57 @@ export interface components {
         ToolId: string;
         /** @enum {string} */
         Topic: "gaps" | "funding" | "basis" | "impact" | "spread" | "depth" | "tape";
+        /**
+         * TopicValues
+         * @description What the person filled in. Each value is safe to write into code.
+         */
+        TopicValues: {
+            /**
+             * Symbol
+             * @default
+             */
+            symbol: string;
+            /**
+             * Country
+             * @default united_states
+             */
+            country: string;
+            /**
+             * Code
+             * @default
+             */
+            code: string;
+            /**
+             * Region
+             * @default america
+             * @enum {string}
+             */
+            region: "america" | "north_america" | "europe" | "japan" | "asia_pacific_ex_japan" | "developed" | "developed_ex_us" | "emerging";
+            /**
+             * Factor
+             * @default 5_factors
+             * @enum {string}
+             */
+            factor: "5_factors" | "3_factors" | "momentum" | "st_reversal" | "lt_reversal";
+            /**
+             * Frequency
+             * @default monthly
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly" | "monthly" | "annual";
+            /**
+             * Period
+             * @default quarterly
+             * @enum {string}
+             */
+            period: "annual" | "quarterly" | "ttm";
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Date */
+            date?: string | null;
+        };
         /** TrackingStatus */
         TrackingStatus: {
             /**
@@ -11605,33 +11837,6 @@ export interface components {
             notebook: components["schemas"]["forge__studio__workflow_library__Name"];
             /** Registry */
             registry: string;
-        };
-        /**
-         * Target
-         * @description One instrument as one source's archive knows it.
-         */
-        forge__getdata__targets__Target: {
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "binance" | "bybit" | "okx" | "bitget" | "gateio";
-            type: components["schemas"]["GetType"];
-            category: components["schemas"]["GetCategory"];
-            /** Symbol */
-            symbol: string;
-            /** Base */
-            base?: string | null;
-            /** Quote */
-            quote?: string | null;
-            /** Settle */
-            settle?: string | null;
-            /** Price Step */
-            price_step?: string | null;
-            /** Size Step */
-            size_step?: string | null;
-            /** Contract Size */
-            contract_size?: string | null;
         };
         /** Wanted */
         forge__lab__discovery__osv__Wanted: {
@@ -15494,6 +15699,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetCatalogue"];
+                };
+            };
+        };
+    };
+    installed_api_v1_get_data_openbb_get: {
+        parameters: {
+            query: {
+                environment: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenbbVersion"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calls_api_v1_get_data_openbb_calls_get: {
+        parameters: {
+            query: {
+                environment: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenbbCall"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    markets_api_v1_get_data_openbb_markets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CftcSearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CftcMarket"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    topic_notebook_api_v1_get_data_openbb_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenbbNotebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenbbStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

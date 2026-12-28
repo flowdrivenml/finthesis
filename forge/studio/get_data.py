@@ -8,20 +8,23 @@ from collections.abc import Callable
 from contextlib import ExitStack, suppress
 from datetime import date
 from typing import Literal
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from forge.datastore.store import Store
-from forge.getdata import catalogue, notebook, use
+from forge.getdata import catalogue, notebook, openbb, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
-from forge.getdata.targets import NAMES, Target, category
+from forge.getdata.targets import NAMES, DataTarget, category
 from forge.instruments.browse import Saved, Snapshot
-from forge.lab import projects
+from forge.lab import editors, projects
+from forge.lab import environments as env
 from forge.lab.projects import imported
 from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
+from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
 
 _SOURCES = tuple(NAMES)
@@ -33,12 +36,12 @@ class GetInstrument(BaseModel):
 
     id: str
     label: str
-    targets: dict[str, Target]
+    targets: dict[str, DataTarget]
 
 
 class GetRequest(BaseModel):
     source: str
-    targets: list[Target] = Field(min_length=1, max_length=20)
+    targets: list[DataTarget] = Field(min_length=1, max_length=20)
     kinds: list[GetKind] = Field(min_length=1)
     first: date
     last: date
@@ -68,6 +71,27 @@ def _label(row: dict[str, object]) -> str:
     if kind != "spot" and row["settle"] not in (None, row["quote"]):
         settled = f", paid in {row['settle']}"
     return f"{pair} {kind}{dated}{settled}"
+
+
+def find_data(row: dict[str, object]) -> str:
+    """Get data with this row of the Instruments list filled in, when it can be."""
+    source, kind, base = row["exchange"], row["type"], row["base"]
+    if source not in _SOURCES or not base or kind not in ("spot", "perpetual", "future", "option"):
+        return ""
+    if kind == "option" and source != "okx":
+        return ""
+    expires = row["expires"]
+    pair = "|".join(
+        [
+            str(base),
+            str(row["quote"] or ""),
+            str(kind),
+            str(row["settle"] or ""),
+            expires.strftime("%Y%m%d") if isinstance(expires, date) else "",
+        ]
+    )
+    wanted = "option-trades" if kind == "option" else "trades"
+    return "/get-data?" + urlencode({"kind": wanted, "i": pair})
 
 
 def instruments(snapshot: Snapshot, search: str, chosen: list[str]) -> list[GetInstrument]:
@@ -129,7 +153,7 @@ def instruments(snapshot: Snapshot, search: str, chosen: list[str]) -> list[GetI
         )
         source = str(row["exchange"])
         # "trading" sorts after "delisted" and "expired", so it wins.
-        item.targets[source] = Target.model_validate(
+        item.targets[source] = DataTarget.model_validate(
             {
                 "source": source,
                 "type": row["type"],
@@ -159,9 +183,9 @@ def _sets(kind: GetKind, interval: str) -> list[str]:
     return [kind]
 
 
-def _options(chosen: Target) -> Target:
+def _options(chosen: DataTarget) -> DataTarget:
     """OKX gives option trades for a whole coin, priced in USD."""
-    return Target(
+    return DataTarget(
         source=chosen.source,
         type="option",
         category="option",
@@ -169,6 +193,87 @@ def _options(chosen: Target) -> Target:
         base=chosen.base,
         quote="USD",
     )
+
+
+def _publish(
+    paths: ProjectPaths, project: projects.Project, base: str, suffix: str, content: str
+) -> str:
+    """Write a new notebook under a name that is free."""
+    with WorkspaceOwnership(paths), ExitStack() as stack:
+        folder = projects.checked_directory(stack, project)
+        with suppress(FileExistsError):
+            os.mkdir("notebooks", dir_fd=folder)
+        inside = os.open("notebooks", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=folder)
+        stack.callback(os.close, inside)
+        for number in range(1, 100):
+            name = f"{base}{'' if number == 1 else f'-{number}'}{suffix}"
+            try:
+                projects.publish_exclusive(inside, name, content)
+            except FileExistsError:
+                continue
+            return name
+    raise FinThesisError("There are too many notebooks with this name.")
+
+
+class OpenbbNotebook(BaseModel):
+    project: str
+    environment: str = Field(max_length=36)
+    editor: editors.Editor = "marimo"
+    # A topic and its source, or any call found by searching.
+    topic: str = ""
+    source: int = Field(default=0, ge=0)
+    call: str = Field(default="", max_length=200)
+    values: openbb.TopicValues = Field(default_factory=openbb.TopicValues)
+
+
+class OpenbbStarted(BaseModel):
+    project: str
+    notebook: str
+
+
+class CftcSearch(BaseModel):
+    environment: str = Field(max_length=36)
+    query: str = Field(min_length=1, max_length=64)
+
+
+class OpenbbVersion(BaseModel):
+    # None when the environment has no OpenBB.
+    version: str | None
+
+
+def _version(paths: ProjectPaths, environment: str) -> str | None:
+    packages = env.details(paths, environment).packages
+    return next((p.version for p in packages if p.name.lower() == "openbb"), None)
+
+
+def openbb_notebook(context: ApplicationContext, body: OpenbbNotebook) -> OpenbbStarted:
+    """A notebook that loads the table itself, in the environment that has OpenBB."""
+    paths = context.paths
+    project = projects.resolve(paths, body.project)
+    version = _version(paths, body.environment)
+    if not version:
+        raise FinThesisError("Install OpenBB in that environment first.")
+    if int(version.split(".")[0]) < openbb.NEEDS:
+        raise FinThesisError(f"These calls need OpenBB {openbb.NEEDS}.0 or later, not {version}.")
+    if body.call:
+        found = next(
+            (c for c in openbb.calls(paths, body.environment) if c.call == body.call), None
+        )
+        if not found:
+            raise FinThesisError("Your OpenBB has no such call.")
+        text = openbb.any_code(found.call, found.required)
+        base = found.call.replace(".", "-")
+    else:
+        topic = next((t for t in catalogue.load().topics if t.id == body.topic), None)
+        if not topic or body.source >= len(topic.sources):
+            raise FinThesisError("There is no such topic.")
+        source = topic.sources[body.source]
+        text = openbb.code(topic, source, body.values)
+        base = f"{topic.id}-{source.call.split('.')[0]}"
+    content = notebook.single(body.editor, text, "obb, table")
+    name = _publish(paths, project, base, ".py" if body.editor == "marimo" else ".ipynb", content)
+    env.assign(paths, project, body.environment, name)
+    return OpenbbStarted(project=project.id, notebook=name)
 
 
 def make_notebook(
@@ -196,22 +301,7 @@ def make_notebook(
         symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
         base = f"{job.parts[0].data}-{job.source}-{symbol}"
         suffix = ".py" if job.editor == "marimo" else ".ipynb"
-        with WorkspaceOwnership(paths), ExitStack() as stack:
-            folder = projects.checked_directory(stack, project)
-            with suppress(FileExistsError):
-                os.mkdir("notebooks", dir_fd=folder)
-            inside = os.open(
-                "notebooks", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=folder
-            )
-            stack.callback(os.close, inside)
-            for number in range(1, 100):
-                name = f"{base}{'' if number == 1 else f'-{number}'}{suffix}"
-                try:
-                    projects.publish_exclusive(inside, name, content)
-                except FileExistsError:
-                    continue
-                return name
-        raise FinThesisError("There are too many notebooks with this name.")
+        return _publish(paths, project, base, suffix, content)
 
     def _latest(data: Store, job: GetJob) -> list[date]:
         """For one day: the day that was fetched."""
@@ -335,6 +425,34 @@ def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
     @api.get("")
     def offered() -> catalogue.GetCatalogue:
         return catalogue.load()
+
+    @api.get("/openbb")
+    def installed(environment: str) -> OpenbbVersion:
+        try:
+            return OpenbbVersion(version=_version(context.paths, environment))
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.get("/openbb/calls")
+    def calls(environment: str, search: str = "") -> list[openbb.OpenbbCall]:
+        try:
+            return openbb.search(openbb.calls(context.paths, environment), search[:100])
+        except (FinThesisError, OSError, ValueError) as error:
+            raise refuse(error) from None
+
+    @api.post("/openbb/markets")
+    def markets(body: CftcSearch) -> list[openbb.CftcMarket]:
+        try:
+            return openbb.cftc_markets(context.paths, body.environment, body.query)
+        except (FinThesisError, OSError, ValueError) as error:
+            raise refuse(error) from None
+
+    @api.post("/openbb/notebook")
+    def topic_notebook(body: OpenbbNotebook) -> OpenbbStarted:
+        try:
+            return openbb_notebook(context, body)
+        except (FinThesisError, OSError, ValueError) as error:
+            raise refuse(error) from None
 
     @api.get("/instruments")
     def found(search: str = "", id: str = "") -> list[GetInstrument]:

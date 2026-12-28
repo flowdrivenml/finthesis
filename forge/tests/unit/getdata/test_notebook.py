@@ -13,14 +13,14 @@ from typing import Any
 import pytest
 
 from forge.getdata import engine, notebook
-from forge.getdata.targets import Target
+from forge.getdata.targets import DataTarget
 
 DAY = date(2026, 3, 1)
 SECOND = 1772323200  # Its first second.
 
 
-def target(source: str, symbol: str = "ABCUSDT", type: str = "perpetual") -> Target:
-    return Target.model_validate(
+def target(source: str, symbol: str = "ABCUSDT", type: str = "perpetual") -> DataTarget:
+    return DataTarget.model_validate(
         {
             "source": source,
             "type": type,
@@ -71,7 +71,7 @@ OKX = json.dumps(
 ).encode()
 BOOK = [["timestamp", "asks", "bids"], [str(SECOND), "[[2,3]]", "[[1,4]]"]]
 
-CASES: list[tuple[Target, str, str, bytes, int]] = [
+CASES: list[tuple[DataTarget, str, str, bytes, int]] = [
     (target("binance", type="spot"), "bars-1m", "a.zip",
      zipped("a.csv", f"{MS * 1000},1,2,1,2,5,{MS},9,1,1,1,0\n".encode()), 1),
     (target("binance"), "funding", "a.zip",

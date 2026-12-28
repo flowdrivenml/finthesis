@@ -24,7 +24,7 @@ _SYMBOL = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$"
 _INVERSE_SECTIONS = ("coinm", "inverse", "COIN-FUTURES", "futures_btc")
 
 
-class Target(BaseModel):
+class DataTarget(BaseModel):
     """One instrument as one source's archive knows it."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)

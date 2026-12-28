@@ -16,7 +16,7 @@ from pathlib import Path
 
 from forge.lab import editors, projects
 
-from .targets import NAMES, Target
+from .targets import NAMES, DataTarget
 
 # https://github.com/binance/binance-public-data
 _BINANCE_FUTURES = ["trade_id", "price", "qty", "quote_qty", "time", "is_buyer_maker"]
@@ -195,7 +195,7 @@ def first_hour_book(folder, day, names):
 class Source:
     """One dataset the notebook opens."""
 
-    target: Target
+    target: DataTarget
     folder: Path
     first: date
     last: date
@@ -257,7 +257,7 @@ def _call(source: Source, number: int) -> _Cell:
     return _Cell(helper, function, variable, day_name, "\n".join(lines))
 
 
-def _table(target: Target, data: str, notes: list[str]) -> tuple[str, list[str] | None]:
+def _table(target: DataTarget, data: str, notes: list[str]) -> tuple[str, list[str] | None]:
     """The time column of a table, and the names to add when it has no heading row."""
     family = data.partition("-")[0]
     spot = target.category == "spot"
@@ -307,6 +307,33 @@ def content(editor: editors.Editor, sources: Sequence[Source]) -> str:
             }
             for index, text in enumerate(texts)
         ],
+    }
+    return json.dumps(notebook, indent=2) + "\n"
+
+
+def single(editor: editors.Editor, code: str, names: str) -> str:
+    """A notebook of one cell."""
+    if editor == "marimo":
+        *lines, shown = code.splitlines()
+        body = _indented("\n".join([*lines, shown]))
+        return (
+            "import marimo\n\napp = marimo.App()\n\n\n"
+            f"@app.cell\ndef _():\n{body}    return ({names})\n\n\n"
+            'if __name__ == "__main__":\n    app.run()\n'
+        )
+    cell: dict[str, object] = {
+        "id": "source",
+        "cell_type": "code",
+        "metadata": {},
+        "source": code,
+        "execution_count": None,
+        "outputs": [],
+    }
+    notebook: dict[str, object] = {
+        "nbformat": 4,
+        "nbformat_minor": 5,
+        "metadata": {"kernelspec": projects.RESEARCH_KERNEL},
+        "cells": [cell],
     }
     return json.dumps(notebook, indent=2) + "\n"
 

@@ -10,6 +10,7 @@ import { X } from "lucide-react";
 import { api, post, type Workspace } from "./api";
 import { projectTitle } from "./names";
 import type { components } from "./schema";
+import { AllOpenbb, TopicPanel, type Topic } from "./GetTopic";
 import Typed from "./Typed";
 import "./GetData.css";
 
@@ -72,7 +73,8 @@ function ownTarget(source: string, { symbol, type }: Own): Target {
   };
 }
 
-function Page({ navigate, projects, project }: Workspace) {
+function Page(workspace: Workspace) {
+  const { navigate, projects, project } = workspace;
   const params = new URLSearchParams(location.search);
   const kindId = params.get("kind") ?? "trades";
   const chosen = (params.get("i") ?? "").split(",").filter(Boolean);
@@ -208,7 +210,11 @@ function Page({ navigate, projects, project }: Workspace) {
     );
   if (!kind) return <p role="status">Opening Get data…</p>;
 
-  const groups = [...new Set(kinds.map((item) => item.group))];
+  const topics: Topic[] = offered.data?.topics ?? [];
+  const topic = topics.find((item) => item.id === kindId);
+  const every = kindId === "all-openbb";
+  const groups = [...new Set([...kinds, ...topics].map((item) => item.group))];
+  const current = topic?.id ?? (every ? "all-openbb" : kind.id);
   const nobody = !picked.length && !typing;
   return (
     <>
@@ -232,13 +238,13 @@ function Page({ navigate, projects, project }: Workspace) {
           {groups.map((group) => (
             <div key={group} role="group" aria-label={group}>
               <div className="eyebrow">{group}</div>
-              {kinds
+              {[...kinds, ...topics]
                 .filter((item) => item.group === group)
                 .map((item) => (
                   <button
                     key={item.id}
                     type="button"
-                    aria-pressed={item.id === kind.id}
+                    aria-pressed={item.id === current}
                     onClick={() => set({ kind: item.id })}
                   >
                     <span>{item.name}</span>
@@ -247,407 +253,435 @@ function Page({ navigate, projects, project }: Workspace) {
                 ))}
             </div>
           ))}
+          <div role="group" aria-label="Everything else">
+            <button
+              type="button"
+              aria-pressed={every}
+              onClick={() => set({ kind: "all-openbb" })}
+            >
+              <span>All OpenBB data</span>
+            </button>
+          </div>
         </nav>
         <div className="gd-main">
-          <section className="panel gd-what" aria-label="What and when">
-            <p className="muted">{kind.about}</p>
-            <div className="gd-field">
-              <span id="gd-instruments">Instruments</span>
-              <div>
-                {!!picked.length && (
-                  <ul className="gd-chosen" aria-label="Chosen instruments">
-                    {picked.map((item) => (
-                      <li key={item.id}>
-                        {item.label}
-                        <button
-                          type="button"
-                          aria-label={"Remove " + item.label}
-                          onClick={() =>
-                            set({
-                              i: chosen
-                                .filter((id) => id !== item.id)
-                                .join(","),
-                            })
-                          }
-                        >
-                          <X aria-hidden />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <Typed
-                  type="search"
-                  aria-labelledby="gd-instruments"
-                  placeholder="Search, for example BTC/USDT perpetual"
-                  value={search}
-                  change={setSearch}
-                />
-                {!!search.trim() && (
-                  <ul className="gd-found" aria-label="Matching instruments">
-                    {others.map((item) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            set({ i: [...chosen, item.id].join(",") });
-                            setSearch("");
-                          }}
-                        >
-                          <span>{item.label}</span>
-                          <small>
-                            {Object.keys(item.targets).length} sources
-                          </small>
-                        </button>
-                      </li>
-                    ))}
-                    {found.isSuccess &&
-                      !found.isPlaceholderData &&
-                      !others.length && (
-                        <li className="muted">
-                          Nothing in your Instruments list matches.
-                        </li>
-                      )}
-                  </ul>
-                )}
-                {found.isSuccess && !picked.length && (
-                  <details className="gd-own">
-                    <summary>Not in the list?</summary>
-                    <p className="muted">
-                      <a
-                        href="/instruments"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          navigate("/instruments");
-                        }}
+          {topic ? (
+            <TopicPanel key={topic.id} topic={topic} workspace={workspace} />
+          ) : every ? (
+            <AllOpenbb workspace={workspace} />
+          ) : (
+            <>
+              <section className="panel gd-what" aria-label="What and when">
+                <p className="muted">{kind.about}</p>
+                <div className="gd-field">
+                  <span id="gd-instruments">Instruments</span>
+                  <div>
+                    {!!picked.length && (
+                      <ul className="gd-chosen" aria-label="Chosen instruments">
+                        {picked.map((item) => (
+                          <li key={item.id}>
+                            {item.label}
+                            <button
+                              type="button"
+                              aria-label={"Remove " + item.label}
+                              onClick={() =>
+                                set({
+                                  i: chosen
+                                    .filter((id) => id !== item.id)
+                                    .join(","),
+                                })
+                              }
+                            >
+                              <X aria-hidden />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <Typed
+                      type="search"
+                      aria-labelledby="gd-instruments"
+                      placeholder="Search, for example BTC/USDT perpetual"
+                      value={search}
+                      change={setSearch}
+                    />
+                    {!!search.trim() && (
+                      <ul
+                        className="gd-found"
+                        aria-label="Matching instruments"
                       >
-                        Get the list on Instruments
-                      </a>
-                      , or type the exchange&apos;s own symbol.
-                    </p>
-                    <div className="row">
+                        {others.map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                set({ i: [...chosen, item.id].join(",") });
+                                setSearch("");
+                              }}
+                            >
+                              <span>{item.label}</span>
+                              <small>
+                                {Object.keys(item.targets).length} sources
+                              </small>
+                            </button>
+                          </li>
+                        ))}
+                        {found.isSuccess &&
+                          !found.isPlaceholderData &&
+                          !others.length && (
+                            <li className="muted">
+                              Nothing in your Instruments list matches.
+                            </li>
+                          )}
+                      </ul>
+                    )}
+                    {found.isSuccess && !picked.length && (
+                      <details className="gd-own">
+                        <summary>Not in the list?</summary>
+                        <p className="muted">
+                          <a
+                            href="/instruments"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              navigate("/instruments");
+                            }}
+                          >
+                            Get the list on Instruments
+                          </a>
+                          , or type the exchange&apos;s own symbol.
+                        </p>
+                        <div className="row">
+                          <input
+                            aria-label="The exchange's own symbol"
+                            placeholder="BTCUSDT"
+                            value={own.symbol}
+                            onChange={(e) =>
+                              setOwn({ ...own, symbol: e.target.value })
+                            }
+                          />
+                          <select
+                            aria-label="Type of the typed symbol"
+                            value={own.type}
+                            onChange={(e) =>
+                              setOwn({
+                                ...own,
+                                type: e.target.value as Own["type"],
+                              })
+                            }
+                          >
+                            <option value="spot">Spot</option>
+                            <option value="perpetual">Perpetual</option>
+                          </select>
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                </div>
+                <div className="gd-field">
+                  <span>Days</span>
+                  <div className="row">
+                    <label>
+                      From
                       <input
-                        aria-label="The exchange's own symbol"
-                        placeholder="BTCUSDT"
-                        value={own.symbol}
+                        type="date"
+                        value={from}
+                        max={day(1)}
                         onChange={(e) =>
-                          setOwn({ ...own, symbol: e.target.value })
-                        }
-                      />
-                      <select
-                        aria-label="Type of the typed symbol"
-                        value={own.type}
-                        onChange={(e) =>
-                          setOwn({
-                            ...own,
-                            type: e.target.value as Own["type"],
+                          e.target.value &&
+                          set({
+                            from: e.target.value,
+                            to: e.target.value > to ? e.target.value : to,
                           })
                         }
-                      >
-                        <option value="spot">Spot</option>
-                        <option value="perpetual">Perpetual</option>
-                      </select>
-                    </div>
-                  </details>
-                )}
-              </div>
-            </div>
-            <div className="gd-field">
-              <span>Days</span>
-              <div className="row">
-                <label>
-                  From
-                  <input
-                    type="date"
-                    value={from}
-                    max={day(1)}
-                    onChange={(e) =>
-                      e.target.value &&
-                      set({
-                        from: e.target.value,
-                        to: e.target.value > to ? e.target.value : to,
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  To
-                  <input
-                    type="date"
-                    value={to}
-                    min={from}
-                    max={day(1)}
-                    onChange={(e) =>
-                      e.target.value && set({ from, to: e.target.value })
-                    }
-                  />
-                </label>
-                <div className="row" role="group" aria-label="Quick choices">
-                  {quick().map((item) => (
-                    <button
-                      key={item.name}
-                      type="button"
-                      aria-pressed={from === item.from && to === item.to}
-                      onClick={() => set({ from: item.from, to: item.to })}
-                    >
-                      {item.name}
-                    </button>
-                  ))}
-                </div>
-                <small className="muted">Whole days, UTC</small>
-              </div>
-            </div>
-            {["bars", "mark-index"].includes(kind.id) && (
-              <div className="gd-field">
-                <span id="gd-every">Every</span>
-                <div className="row">
-                  <select
-                    aria-labelledby="gd-every"
-                    value={interval}
-                    onChange={(e) => set({ every: e.target.value })}
-                  >
-                    {["1m", "5m", "15m", "1h", "4h", "1d"].map((value) => (
-                      <option key={value}>{value}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
-            {!!extra.length && (
-              <div className="gd-field">
-                <span>Also get</span>
-                <div className="row">
-                  {extra.map((item) => (
-                    <label key={item.id}>
+                      />
+                    </label>
+                    <label>
+                      To
                       <input
-                        type="checkbox"
-                        checked={also.includes(item.id)}
+                        type="date"
+                        value={to}
+                        min={from}
+                        max={day(1)}
                         onChange={(e) =>
-                          setAlso(
-                            e.target.checked
-                              ? [...also, item.id]
-                              : also.filter((id) => id !== item.id),
-                          )
+                          e.target.value && set({ from, to: e.target.value })
                         }
                       />
-                      {item.name}
                     </label>
-                  ))}
+                    <div
+                      className="row"
+                      role="group"
+                      aria-label="Quick choices"
+                    >
+                      {quick().map((item) => (
+                        <button
+                          key={item.name}
+                          type="button"
+                          aria-pressed={from === item.from && to === item.to}
+                          onClick={() => set({ from: item.from, to: item.to })}
+                        >
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                    <small className="muted">Whole days, UTC</small>
+                  </div>
                 </div>
-              </div>
-            )}
-            <div className="gd-field">
-              <span>Then</span>
-              <div className="row">
-                {(
-                  [
-                    ["notebook", "Use in a notebook"],
-                    ["download", "Just download"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <label key={value}>
-                    <input
-                      type="radio"
-                      name="then"
-                      checked={then.then === value}
-                      onChange={() => remember({ then: value })}
-                    />
-                    {label}
-                  </label>
-                ))}
-                {then.then === "notebook" &&
-                  (projects.length ? (
-                    <>
+                {["bars", "mark-index"].includes(kind.id) && (
+                  <div className="gd-field">
+                    <span id="gd-every">Every</span>
+                    <div className="row">
                       <select
-                        aria-label="Project"
-                        value={inProject}
-                        onChange={(e) => remember({ project: e.target.value })}
+                        aria-labelledby="gd-every"
+                        value={interval}
+                        onChange={(e) => set({ every: e.target.value })}
                       >
-                        {projects.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {projectTitle(item, projects)}
-                          </option>
+                        {["1m", "5m", "15m", "1h", "4h", "1d"].map((value) => (
+                          <option key={value}>{value}</option>
                         ))}
                       </select>
-                      <select
-                        aria-label="Notebook type"
-                        value={then.editor}
-                        onChange={(e) =>
-                          remember({
-                            editor: e.target.value as Then["editor"],
-                          })
-                        }
-                      >
-                        <option value="marimo">Marimo</option>
-                        <option value="jupyter">Jupyter</option>
-                      </select>
-                    </>
-                  ) : (
-                    <span className="muted">
-                      You have no project yet. Create one, or choose Just
-                      download.
-                    </span>
-                  ))}
-              </div>
-            </div>
-            {then.then === "notebook" && !!projects.length && (
-              <p className="muted">
-                <small>
-                  New data belongs to this project. If you delete the project,
-                  FinThesis asks whether to delete the data too.
-                </small>
-              </p>
-            )}
-          </section>
-
-          <section className="panel" aria-label="Sources">
-            {nobody && !kind.own_files && (
-              <p className="muted">Choose an instrument to get its data.</p>
-            )}
-            {!nobody &&
-              !kind.own_files &&
-              kind.sources.every((s) => !at(s.id, kind).targets.length) && (
-                <p>
-                  No source here has {kind.name.toLowerCase()} for{" "}
-                  {typing ? own.symbol : picked.map((i) => i.label).join(", ")}.
-                  Try the spot or perpetual market of the same coin.
-                </p>
-              )}
-            <ul className="gd-sources">
-              {kind.sources.map((source) => {
-                if (source.adapter)
-                  return adapters.data?.ready ? (
-                    <li key={source.id} aria-label={source.name}>
-                      <div>
-                        <strong>{source.name}</strong>
-                        <span className="muted">
-                          Through finthesis-adapters
-                        </span>
-                        <span className="gd-price">Free</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate(
-                            `/data-sources/${source.id}/${source.adapter}`,
-                          )
-                        }
-                      >
-                        Open
-                      </button>
-                    </li>
-                  ) : null;
-                if (
-                  source.intervals?.length &&
-                  !source.intervals.includes(interval)
-                )
-                  return (
-                    <li key={source.id} aria-label={source.name}>
-                      <div>
-                        <strong>{source.name}</strong>
-                        <span className="muted">
-                          Only {source.intervals.join(", ")} bars.
-                        </span>
-                      </div>
-                    </li>
-                  );
-                const { targets, missing } = at(source.id, kind);
-                const types = [
-                  ...new Set(targets.map((t) => t.type as Type)),
-                ] as const;
-                const since = (
-                  kind.id === "option-trades"
-                    ? [source.option]
-                    : types.length
-                      ? types.map((type) => source[type])
-                      : [source.spot, source.perpetual, source.option]
-                ).find(Boolean);
-                const families = targets.some(
-                  (t) => source.id === "okx" && t.type !== "spot",
-                );
-                return (
-                  <li key={source.id} aria-label={source.name}>
-                    <div>
-                      <strong>{source.name}</strong>
-                      <span className="muted">
-                        {since}
-                        {source.detail && `, ${source.detail}`}
-                      </span>
-                      <span className="gd-price">Free</span>
-                      {source.note && <small>{source.note}</small>}
-                      {families && (
-                        <small>
-                          {kind.id === "option-trades"
-                            ? "One file holds every option on the coin."
-                            : "OKX gives files by family, such as BTC-USDT. A file can hold more than the chosen instrument; the notebook keeps only that one."}
-                        </small>
-                      )}
-                      {!!missing.length && !!targets.length && (
-                        <small>Not here: {missing.join(", ")}.</small>
-                      )}
-                      {!!targets.length &&
-                        extra
-                          .filter(
-                            (item) =>
-                              also.includes(item.id) &&
-                              !at(source.id, item).targets.length,
-                          )
-                          .map((item) => (
-                            <small key={item.id}>
-                              No {item.name.toLowerCase()} here.
-                            </small>
-                          ))}
-                      {!targets.length && !nobody && (
-                        <small>Not listed here.</small>
-                      )}
                     </div>
+                  </div>
+                )}
+                {!!extra.length && (
+                  <div className="gd-field">
+                    <span>Also get</span>
                     <div className="row">
-                      {kind.try_day && (
-                        <button
-                          type="button"
-                          disabled={!targets.length}
-                          onClick={() => get(source.id, targets, true)}
-                        >
-                          Try one day
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="primary"
-                        disabled={
-                          !targets.length ||
-                          start.isPending ||
-                          (then.then === "notebook" && !inProject)
-                        }
-                        onClick={() => get(source.id, targets, false)}
-                      >
-                        Get
-                      </button>
+                      {extra.map((item) => (
+                        <label key={item.id}>
+                          <input
+                            type="checkbox"
+                            checked={also.includes(item.id)}
+                            onChange={(e) =>
+                              setAlso(
+                                e.target.checked
+                                  ? [...also, item.id]
+                                  : also.filter((id) => id !== item.id),
+                              )
+                            }
+                          />
+                          {item.name}
+                        </label>
+                      ))}
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
-            {kind.own_files && (
-              <p>
-                No exchange here publishes these files.{" "}
-                <a
-                  href="/add-data"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate("/add-data");
-                  }}
-                >
-                  Add your own files
-                </a>
-                .
-              </p>
-            )}
-            <p className="muted">
-              <small>Dates checked {offered.data?.checked}.</small>
-            </p>
-            {start.error && <p role="alert">{start.error.message}</p>}
-          </section>
+                  </div>
+                )}
+                <div className="gd-field">
+                  <span>Then</span>
+                  <div className="row">
+                    {(
+                      [
+                        ["notebook", "Use in a notebook"],
+                        ["download", "Just download"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <label key={value}>
+                        <input
+                          type="radio"
+                          name="then"
+                          checked={then.then === value}
+                          onChange={() => remember({ then: value })}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                    {then.then === "notebook" &&
+                      (projects.length ? (
+                        <>
+                          <select
+                            aria-label="Project"
+                            value={inProject}
+                            onChange={(e) =>
+                              remember({ project: e.target.value })
+                            }
+                          >
+                            {projects.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {projectTitle(item, projects)}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="Notebook type"
+                            value={then.editor}
+                            onChange={(e) =>
+                              remember({
+                                editor: e.target.value as Then["editor"],
+                              })
+                            }
+                          >
+                            <option value="marimo">Marimo</option>
+                            <option value="jupyter">Jupyter</option>
+                          </select>
+                        </>
+                      ) : (
+                        <span className="muted">
+                          You have no project yet. Create one, or choose Just
+                          download.
+                        </span>
+                      ))}
+                  </div>
+                </div>
+                {then.then === "notebook" && !!projects.length && (
+                  <p className="muted">
+                    <small>
+                      New data belongs to this project. If you delete the
+                      project, FinThesis asks whether to delete the data too.
+                    </small>
+                  </p>
+                )}
+              </section>
+
+              <section className="panel" aria-label="Sources">
+                {nobody && !kind.own_files && (
+                  <p className="muted">Choose an instrument to get its data.</p>
+                )}
+                {!nobody &&
+                  !kind.own_files &&
+                  kind.sources.every((s) => !at(s.id, kind).targets.length) && (
+                    <p>
+                      No source here has {kind.name.toLowerCase()} for{" "}
+                      {typing
+                        ? own.symbol
+                        : picked.map((i) => i.label).join(", ")}
+                      . Try the spot or perpetual market of the same coin.
+                    </p>
+                  )}
+                <ul className="gd-sources">
+                  {kind.sources.map((source) => {
+                    if (source.adapter)
+                      return adapters.data?.ready ? (
+                        <li key={source.id} aria-label={source.name}>
+                          <div>
+                            <strong>{source.name}</strong>
+                            <span className="muted">
+                              Through finthesis-adapters
+                            </span>
+                            <span className="gd-price">Free</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(
+                                `/data-sources/${source.id}/${source.adapter}`,
+                              )
+                            }
+                          >
+                            Open
+                          </button>
+                        </li>
+                      ) : null;
+                    if (
+                      source.intervals?.length &&
+                      !source.intervals.includes(interval)
+                    )
+                      return (
+                        <li key={source.id} aria-label={source.name}>
+                          <div>
+                            <strong>{source.name}</strong>
+                            <span className="muted">
+                              Only {source.intervals.join(", ")} bars.
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    const { targets, missing } = at(source.id, kind);
+                    const types = [
+                      ...new Set(targets.map((t) => t.type as Type)),
+                    ] as const;
+                    const since = (
+                      kind.id === "option-trades"
+                        ? [source.option]
+                        : types.length
+                          ? types.map((type) => source[type])
+                          : [source.spot, source.perpetual, source.option]
+                    ).find(Boolean);
+                    const families = targets.some(
+                      (t) => source.id === "okx" && t.type !== "spot",
+                    );
+                    return (
+                      <li key={source.id} aria-label={source.name}>
+                        <div>
+                          <strong>{source.name}</strong>
+                          <span className="muted">
+                            {since}
+                            {source.detail && `, ${source.detail}`}
+                          </span>
+                          <span className="gd-price">Free</span>
+                          {source.note && <small>{source.note}</small>}
+                          {families && (
+                            <small>
+                              {kind.id === "option-trades"
+                                ? "One file holds every option on the coin."
+                                : "OKX gives files by family, such as BTC-USDT. A file can hold more than the chosen instrument; the notebook keeps only that one."}
+                            </small>
+                          )}
+                          {!!missing.length && !!targets.length && (
+                            <small>Not here: {missing.join(", ")}.</small>
+                          )}
+                          {!!targets.length &&
+                            extra
+                              .filter(
+                                (item) =>
+                                  also.includes(item.id) &&
+                                  !at(source.id, item).targets.length,
+                              )
+                              .map((item) => (
+                                <small key={item.id}>
+                                  No {item.name.toLowerCase()} here.
+                                </small>
+                              ))}
+                          {!targets.length && !nobody && (
+                            <small>Not listed here.</small>
+                          )}
+                        </div>
+                        <div className="row">
+                          {kind.try_day && (
+                            <button
+                              type="button"
+                              disabled={!targets.length}
+                              onClick={() => get(source.id, targets, true)}
+                            >
+                              Try one day
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="primary"
+                            disabled={
+                              !targets.length ||
+                              start.isPending ||
+                              (then.then === "notebook" && !inProject)
+                            }
+                            onClick={() => get(source.id, targets, false)}
+                          >
+                            Get
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {kind.own_files && (
+                  <p>
+                    No exchange here publishes these files.{" "}
+                    <a
+                      href="/add-data"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigate("/add-data");
+                      }}
+                    >
+                      Add your own files
+                    </a>
+                    .
+                  </p>
+                )}
+                <p className="muted">
+                  <small>Dates checked {offered.data?.checked}.</small>
+                </p>
+                {start.error && <p role="alert">{start.error.message}</p>}
+              </section>
+            </>
+          )}
 
           {!!jobs.length && (
             <section className="panel" aria-label="Downloads">

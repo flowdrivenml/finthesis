@@ -15,7 +15,7 @@ from forge.historical.archives.sources.base import daily, overlaps
 from forge.historical.archives.sources.exchanges import ExchangeSource
 from forge.shared.errors import FinThesisError
 
-from .targets import Target
+from .targets import DataTarget
 
 
 def _month(filename: str) -> tuple[datetime, datetime]:
@@ -28,7 +28,9 @@ def _day(filename: str) -> tuple[datetime, None]:
     return daily(filename), None
 
 
-def _binance(source: ExchangeSource, target: Target, data: str) -> AsyncIterator[DiscoveredArchive]:
+def _binance(
+    source: ExchangeSource, target: DataTarget, data: str
+) -> AsyncIterator[DiscoveredArchive]:
     family, _, step = data.partition("-")
     symbol = target.symbol
     root = {"spot": "data/spot/", "linear": "data/futures/um/", "inverse": "data/futures/cm/"}[
@@ -49,7 +51,7 @@ def _binance(source: ExchangeSource, target: Target, data: str) -> AsyncIterator
 
 
 async def find(
-    source: ExchangeSource, target: Target, data: str, interval: AcquisitionInterval
+    source: ExchangeSource, target: DataTarget, data: str, interval: AcquisitionInterval
 ) -> AsyncIterator[DiscoveredArchive]:
     if data in ("trades", "option-trades"):
         found = source.discover(target.request(), interval)
