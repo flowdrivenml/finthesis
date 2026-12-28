@@ -1,5 +1,5 @@
 /** Everything that can be traded, searched and filtered on the server. */
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   keepPreviousData,
   useMutation,
@@ -12,6 +12,9 @@ import { api, post, type Workspace } from "./api";
 import DetailPanel from "./DetailPanel";
 import InstrumentDetails from "./InstrumentDetails";
 import InstrumentOptions from "./InstrumentOptions";
+import MarketList from "./MarketList";
+import MarketTabs, { Elsewhere, useRememberedMarket } from "./MarketTabs";
+import Typed from "./Typed";
 import WhatsNew from "./WhatsNew";
 import {
   OPERATORS,
@@ -57,34 +60,16 @@ function list(name: string): string[] | null {
 const remembered = () =>
   list(COLUMNS) ?? [...new Set([...FIRST, ...(list(ADDED) ?? [])])];
 
-/** A box that changes the page a moment after typing stops. */
-function Typed({
-  value,
-  change,
-  ...props
-}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> & {
-  value: string;
-  change: (value: string) => void;
-}) {
-  const [text, setText] = useState(value);
-  const sent = useRef(value);
-  const later = useRef(change);
-  later.current = change;
-  // Back, Forward and Clear all change the box from outside.
-  useEffect(() => {
-    if (value !== sent.current) setText((sent.current = value));
-  }, [value]);
-  useEffect(() => {
-    if (text === sent.current) return;
-    const timer = setTimeout(() => later.current((sent.current = text)), 300);
-    return () => clearTimeout(timer);
-  }, [text]);
-  return (
-    <input {...props} value={text} onChange={(e) => setText(e.target.value)} />
+export default function Instruments({ navigate }: Workspace) {
+  const market = useRememberedMarket();
+  return market === "crypto" ? (
+    <Crypto navigate={navigate} />
+  ) : (
+    <MarketList key={market} market={market} navigate={navigate} />
   );
 }
 
-export default function Instruments({ navigate }: Workspace) {
+function Crypto({ navigate }: Pick<Workspace, "navigate">) {
   const view = read(location.search);
   const client = useQueryClient();
   const [columns, setColumns] = useState(remembered);
@@ -374,6 +359,7 @@ export default function Instruments({ navigate }: Workspace) {
           )}
         </div>
       </div>
+      <MarketTabs market="crypto" search={view.search} navigate={navigate} />
       {updated && older(updated) && (
         <p className="muted in-stale">This list is more than a day old.</p>
       )}
@@ -703,6 +689,11 @@ export default function Instruments({ navigate }: Workspace) {
                     that cannot be compared.
                   </p>
                 )}
+                <Elsewhere
+                  market="crypto"
+                  search={view.search}
+                  navigate={navigate}
+                />
                 {data.pages > 1 && (
                   <div className="row">
                     <button
@@ -729,6 +720,7 @@ export default function Instruments({ navigate }: Workspace) {
                   selected={view.selected}
                   fields={fields.data ?? []}
                   show={select}
+                  navigate={navigate}
                 />
               )}
             </div>

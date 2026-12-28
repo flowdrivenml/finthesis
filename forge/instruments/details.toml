@@ -1214,3 +1214,112 @@ topic = "Leverage and fees"
 show = "yes/no"
 fields = { okx = ["futureSettlement"] }
 checked = ["https://www.okx.com/docs-v5/en/#public-data-rest-api-get-instruments"]
+
+# Details of the stock, ETF, index and forex lists, by the tab that has them.
+[[list_detail]]
+id = "country"
+markets = ["stocks"]
+name = "Country"
+about = "Where the company is, not where it is traded"
+
+[[list_detail]]
+id = "listed_in_country"
+markets = ["stocks", "etfs", "indices"]
+name = "Listed in"
+about = "The country of the exchange where it is traded"
+
+[[list_detail]]
+id = "sector"
+markets = ["stocks"]
+name = "Sector"
+about = "The broad kind of business the company is in"
+
+[[list_detail]]
+id = "currency"
+markets = ["stocks", "etfs", "indices"]
+name = "Currency"
+about = "The money its price is shown in"
+
+[[list_detail]]
+id = "industry"
+markets = ["stocks"]
+name = "Industry"
+about = "The narrower kind of business the company is in"
+
+[[list_detail]]
+id = "company_size"
+markets = ["stocks"]
+name = "Company size"
+about = "A rough size by market value. It can be old"
+
+[[list_detail]]
+id = "category"
+markets = ["etfs"]
+name = "Invests in"
+about = "What the fund puts its money into"
+
+[[list_detail]]
+id = "category"
+markets = ["indices"]
+name = "Follows"
+about = "What the index measures"
+
+[[list_detail]]
+id = "subcategory"
+markets = ["etfs", "indices"]
+name = "Narrower group"
+about = "A closer description within the broad group"
+
+[[list_detail]]
+id = "family"
+markets = ["etfs"]
+name = "Company"
+about = "The company that runs the fund"
+
+[[list_detail]]
+id = "exchange_name"
+markets = ["stocks", "etfs", "indices"]
+name = "Exchange"
+about = "Where it is traded"
+
+[[list_detail]]
+id = "mic"
+markets = ["stocks", "etfs", "indices"]
+name = "Exchange code"
+about = "The official four-letter code of the exchange"
+
+[[list_detail]]
+id = "isin"
+markets = ["stocks", "etfs"]
+name = "ISIN"
+about = "The international number of a share or fund"
+
+[[list_detail]]
+id = "figi"
+markets = ["stocks"]
+name = "FIGI"
+about = "A public identifier for this one listing"
+
+[[list_detail]]
+id = "base"
+markets = ["forex"]
+name = "Base"
+about = "The currency being priced"
+
+[[list_detail]]
+id = "quote"
+markets = ["forex"]
+name = "Quoted in"
+about = "The currency the price is shown in"
+
+[[list_detail]]
+id = "symbol"
+markets = ["stocks", "etfs", "indices", "forex"]
+name = "Symbol"
+about = "The name Yahoo and the list use for it"
+
+[[list_detail]]
+id = "status"
+markets = ["stocks", "etfs", "indices", "forex"]
+name = "Status"
+about = "Listed, delisted, or no longer in the list"

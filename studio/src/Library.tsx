@@ -45,6 +45,13 @@ function Link({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+const KINDS = {
+  equity: "stock",
+  etf: "ETF",
+  index: "index",
+  currency: "currency pair",
+};
+
 export default function Library({
   library,
   project,
@@ -60,6 +67,19 @@ export default function Library({
   const [exchange, setExchange] = useState(
     () => new URLSearchParams(location.search).get("exchange") || "kucoin",
   );
+  const [wanted] = useState(() => {
+    const params = new URLSearchParams(location.search);
+    const call = params.get("call");
+    const symbol = params.get("symbol") ?? "";
+    return library === "openbb" &&
+      symbol &&
+      (call === "equity" ||
+        call === "etf" ||
+        call === "index" ||
+        call === "currency")
+      ? { call, symbol }
+      : null;
+  });
   const environments = useQuery({
     queryKey: ["environments"],
     queryFn: ({ signal }) =>
@@ -97,6 +117,7 @@ export default function Library({
         editor,
         environment: environment!.id,
         exchange,
+        ...wanted,
       }),
   });
   const q = search.trim().toLowerCase();
@@ -140,6 +161,17 @@ export default function Library({
         </div>
       </section>
 
+      {wanted && (
+        <section className="panel pad stack" aria-label="Price history">
+          <h2>Price history of {wanted.symbol}</h2>
+          <p>
+            The new notebook asks for daily prices of the{" "}
+            {KINDS[wanted.call as keyof typeof KINDS]}{" "}
+            <code>{wanted.symbol}</code> from Yahoo, when you run it. This data
+            is meant for personal use. Check Yahoo’s terms.
+          </p>
+        </section>
+      )}
       <section className="panel pad stack" aria-label="Install">
         {library === "ccxt" && (
           <label>

@@ -28,6 +28,8 @@ type Props = {
   /** Take one detail, when a filter is being added. */
   pick?: (word: Word) => void;
   close: () => void;
+  /** Rows to preview, when the page already has them. */
+  preview?: Row[];
 };
 
 export default function DetailPanel(props: Props) {
@@ -306,7 +308,10 @@ export default function DetailPanel(props: Props) {
           )}
         </div>
       )}
-      <label className="row in-own">
+      <label
+        className="row in-own"
+        hidden={!words.some((word) => word.originals.length)}
+      >
         <input
           type="checkbox"
           checked={own}
@@ -317,7 +322,14 @@ export default function DetailPanel(props: Props) {
         />
         Show the exchange’s own names
       </label>
-      {columns && <Preview columns={columns} show={props.show} label={label} />}
+      {columns && (
+        <Preview
+          columns={columns}
+          show={props.show}
+          label={label}
+          given={props.preview}
+        />
+      )}
     </dialog>
   );
 }
@@ -345,10 +357,12 @@ function Preview({
   columns,
   show,
   label,
+  given,
 }: {
   columns: string[];
   show: URLSearchParams;
   label: (key: string) => string;
+  given?: Row[];
 }) {
   const params = new URLSearchParams(show);
   for (const key of columns) params.append("column", key);
@@ -357,6 +371,7 @@ function Preview({
     queryFn: ({ signal }) =>
       api<Row[]>("/instruments/preview?" + params, signal),
     placeholderData: keepPreviousData,
+    enabled: !given,
   });
   return (
     <div className="panel table-wrap in-preview">
@@ -370,8 +385,8 @@ function Preview({
           </tr>
         </thead>
         <tbody>
-          {rows.data?.map((row) => (
-            <tr key={row.exchange + row.section + row.symbol}>
+          {(given ?? rows.data)?.map((row) => (
+            <tr key={row.exchange + row.section + row.symbol + row.name}>
               <td>{row.name}</td>
               {columns.map((key) => (
                 <td key={key}>{row.shown?.[key] ?? "—"}</td>

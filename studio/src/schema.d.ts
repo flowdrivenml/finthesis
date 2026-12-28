@@ -1412,6 +1412,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instruments/markets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tabs */
+        get: operations["tabs_api_v1_instruments_markets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/markets/get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get
+         * @description Only when the user presses the button.
+         */
+        post: operations["get_api_v1_instruments_markets_get_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/markets/{market}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listing */
+        get: operations["listing_api_v1_instruments_markets__market__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/markets/{market}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Details */
+        get: operations["details_api_v1_instruments_markets__market__details_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instruments": {
         parameters: {
             query?: never;
@@ -6355,7 +6426,7 @@ export interface components {
         /** Download */
         Download: {
             source: components["schemas"]["Source"];
-            market: components["schemas"]["Market"];
+            market: components["schemas"]["forge__studio__adapters__Market"];
             /** Symbol */
             symbol: string;
             /** Data */
@@ -8060,6 +8131,13 @@ export interface components {
              * @default kucoin
              */
             exchange: string;
+            /** Call */
+            call?: ("equity" | "etf" | "index" | "currency") | null;
+            /**
+             * Symbol
+             * @default
+             */
+            symbol: string;
         };
         /** LibraryStarted */
         LibraryStarted: {
@@ -8165,8 +8243,54 @@ export interface components {
             /** Has Storage */
             has_storage: boolean;
         };
-        /** @enum {string} */
-        Market: "spot" | "um" | "linear" | "inverse" | "option" | "swap";
+        /** MarketColumn */
+        MarketColumn: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** About */
+            about: string;
+            /** Example */
+            example: string;
+        };
+        /** MarketDetail */
+        MarketDetail: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+        };
+        /** MarketDetails */
+        MarketDetails: {
+            /** Name */
+            name: string;
+            /** Symbol */
+            symbol: string;
+            get: components["schemas"]["MarketGet"];
+            /** Details */
+            details: components["schemas"]["MarketDetail"][];
+            /** Listings */
+            listings: components["schemas"]["MarketListing"][];
+            /** List Date */
+            list_date: string | null;
+        };
+        /** MarketFacet */
+        MarketFacet: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Values */
+            values: components["schemas"]["MarketFacetValue"][];
+        };
+        /** MarketFacetValue */
+        MarketFacetValue: {
+            /** Value */
+            value: string;
+            /** Count */
+            count: number;
+        };
         /** MarketFollow */
         MarketFollow: {
             /**
@@ -8178,6 +8302,71 @@ export interface components {
             market: string;
             /** Following */
             following: boolean;
+        };
+        /** MarketGet */
+        MarketGet: {
+            /** Text */
+            text: string;
+            /**
+             * Call
+             * @enum {string}
+             */
+            call: "equity" | "etf" | "index" | "currency";
+            /** Symbol */
+            symbol: string;
+            /** Notes */
+            notes: string[];
+        };
+        /** MarketGetRequest */
+        MarketGetRequest: {
+            market: components["schemas"]["forge__studio__markets__Market"];
+        };
+        /** MarketGetResult */
+        MarketGetResult: {
+            /** Market */
+            market: string;
+            /** Ok */
+            ok: boolean;
+            /** Count */
+            count: number;
+            /** Message */
+            message: string;
+        };
+        /** MarketList */
+        MarketList: {
+            /** Market */
+            market: string;
+            /** Listed */
+            listed: boolean;
+            /** Get */
+            get: string;
+            /** Updated */
+            updated: string | null;
+            /** Rows */
+            rows: components["schemas"]["MarketRow"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Pages */
+            pages: number;
+            /** Columns */
+            columns: components["schemas"]["MarketColumn"][];
+            /** Facets */
+            facets: components["schemas"]["MarketFacet"][];
+            /** Continents */
+            continents: {
+                [key: string]: string[];
+            };
+        };
+        /** MarketListing */
+        MarketListing: {
+            /** Symbol */
+            symbol: string;
+            /** Label */
+            label: string;
+            /** Delisted */
+            delisted: boolean;
         };
         /** MarketQuery */
         MarketQuery: {
@@ -8207,6 +8396,33 @@ export interface components {
             market: ("spot" | "linear" | "inverse") | ("spot" | "linear" | "inverse")[];
             /** Instrument */
             instrument?: string | null;
+        };
+        /** MarketRow */
+        MarketRow: {
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /**
+             * Others
+             * @default 0
+             */
+            others: number;
+            /** Shown */
+            shown?: {
+                [key: string]: string;
+            };
+        };
+        /** MarketTab */
+        MarketTab: {
+            /** Market */
+            market: string;
+            /** Label */
+            label: string;
+            /** Count */
+            count?: number | null;
+            /** Matching */
+            matching?: number | null;
         };
         /** Match */
         Match: {
@@ -10930,10 +11146,12 @@ export interface components {
             /** Version */
             version?: string | null;
         };
+        /** @enum {string} */
+        forge__studio__adapters__Market: "spot" | "um" | "linear" | "inverse" | "option" | "swap";
         /** Wanted */
         forge__studio__adapters__Wanted: {
             source: components["schemas"]["Source"];
-            market: components["schemas"]["Market"];
+            market: components["schemas"]["forge__studio__adapters__Market"];
             /** Symbol */
             symbol: string;
             /** Data */
@@ -11044,6 +11262,8 @@ export interface components {
             digest: components["schemas"]["Digest"];
         };
         forge__studio__market_policies__Name: string;
+        /** @enum {string} */
+        forge__studio__markets__Market: "stocks" | "etfs" | "indices" | "forex";
         /** Confirmation */
         forge__studio__operations__Confirmation: {
             /**
@@ -13871,6 +14091,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Exchanges"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tabs_api_v1_instruments_markets_get: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketTab"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_v1_instruments_markets_get_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarketGetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketGetResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_api_v1_instruments_markets__market__get: {
+        parameters: {
+            query?: {
+                column?: string[] | null;
+                page?: number;
+            };
+            header?: never;
+            path: {
+                market: "stocks" | "etfs" | "indices" | "forex";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    details_api_v1_instruments_markets__market__details_get: {
+        parameters: {
+            query: {
+                symbol: string;
+            };
+            header?: never;
+            path: {
+                market: "stocks" | "etfs" | "indices" | "forex";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketDetails"];
                 };
             };
             /** @description Validation Error */

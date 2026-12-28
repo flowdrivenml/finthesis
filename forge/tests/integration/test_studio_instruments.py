@@ -6,14 +6,17 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi import FastAPI
+from pydantic import ValidationError
 
-from forge.instruments import store
+from forge.instruments import finance_database, store
 from forge.startup.context import ApplicationContext, build_context
 from forge.studio import app as studio
+from forge.studio import data_sources
 from forge.studio import instruments as page
 from forge.studio.session import Session
 from forge.tests.unit.instruments.exchange_answers import NOW, edited, run, sample
 from forge.tests.unit.instruments.fake_ccxt import VERSION, FakeCcxt, market, saved_root
+from forge.tests.unit.instruments.list_samples import SEVEN, parquet, serve
 
 DAY = 86_400 * 10**9
 
@@ -296,3 +299,54 @@ async def test_a_product_on_a_crypto_exchange_stays_crypto(context: ApplicationC
         params = {key: row[key] for key in ("exchange", "section", "symbol")}
         details = (await api.get("/instruments/details", params=params)).json()
         assert details["about"].endswith("Follows a stock")
+
+
+@pytest.mark.anyio
+async def test_market_tabs(context: ApplicationContext, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = context.paths.data_root
+    await run(root, "bybit")
+    transport, asked = serve({"stocks": parquet(SEVEN)})
+    plain = finance_database.fetch
+
+    async def fetch(data_root: Path, chosen: list[str], **kwargs: object) -> object:
+        return await plain(data_root, chosen, transport=transport)
+
+    monkeypatch.setattr(finance_database, "fetch", fetch)
+    async with client(context, page.Refreshes(context)) as api:
+        # Opening the page and its tabs asks nobody.
+        tabs = (await api.get("/instruments/markets")).json()
+        assert [t["market"] for t in tabs] == ["crypto", "stocks", "etfs", "indices", "forex"]
+        empty = (await api.get("/instruments/markets/stocks")).json()
+        assert not empty["listed"] and empty["rows"] == [] and not asked
+
+        got = (await api.post("/instruments/markets/get", json={"market": "stocks"})).json()
+        assert got["ok"] and len(asked) == 1
+        params = httpx.QueryParams("country=Japan&country=Germany&search=a")
+        found = (await api.get("/instruments/markets/stocks", params=params)).json()
+        assert {r["symbol"] for r in found["rows"]} == {"SIE.DE", "SAP", "SAP.DE", "7203.T"}
+        (country,) = [f for f in found["facets"] if f["key"] == "country"]
+        assert country["label"] == "Country"
+        (row,) = [r for r in found["rows"] if r["symbol"] == "SIE.DE"]
+        assert row["others"] == 2 and row["shown"]["listed_in_country"] == "XETRA, Germany"
+
+        # A search also says what other tabs have.
+        tabs = (await api.get("/instruments/markets", params={"search": "btc"})).json()
+        assert tabs[0]["matching"] > 0 and tabs[1]["matching"] == 0
+        details = (
+            await api.get("/instruments/markets/stocks/details", params={"symbol": "AAPL"})
+        ).json()
+        assert (details["get"]["call"], details["get"]["symbol"]) == ("equity", "AAPL")
+        assert [other["symbol"] for other in details["listings"]] == ["APC.DE", "AAPL.MX"]
+        assert (await api.get("/instruments/markets/crypto")).status_code == 422
+        bad = await api.get("/instruments/markets/stocks", params={"f": "leverage~is~1"})
+        assert bad.status_code == 422
+
+
+def test_the_openbb_notebook_cannot_be_given_code(context: ApplicationContext) -> None:
+    body = {"project": "0" * 32, "name": "a", "environment": "e", "call": "equity"}
+    for symbol in ('A"); import os #', "A\nB", "x" * 40):
+        with pytest.raises(ValidationError):
+            data_sources.LibraryNotebook.model_validate(body | {"symbol": symbol})
+    code = data_sources.openbb_code(context.paths, "currency", "EURUSD")
+    compile(code, "notebook", "exec")
+    assert "symbol = 'EURUSD'" in code and "obb.yfinance.currency.price.historical" in code

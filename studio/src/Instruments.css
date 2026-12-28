@@ -140,6 +140,8 @@
   border-bottom: 1px solid var(--line);
 }
 .in-details dt {
+  flex-shrink: 0;
+  max-width: 55%;
   color: var(--text-muted);
 }
 .in-details dd {
@@ -443,4 +445,128 @@ button.in-word:hover {
 .in-raw {
   display: block;
   font-size: 12px;
+}
+.in-markets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.in-page .in-markets button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+}
+.in-page .in-markets button[aria-current="page"] {
+  border-bottom-color: var(--up);
+}
+.in-markets span {
+  font-size: 13px;
+  font-weight: 400;
+}
+.in-market-filters > label:first-child {
+  grid-column: span 2;
+}
+.in-multi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 14px;
+}
+.in-multi details {
+  position: relative;
+}
+.in-multi summary {
+  overflow: hidden;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  cursor: pointer;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.in-multi-list {
+  position: absolute;
+  z-index: 15;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  max-width: 80vw;
+  max-height: 420px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.in-multi-list .row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.in-multi-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.in-multi-list label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--text);
+}
+.in-multi-list label span:nth-of-type(1) {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.in-get {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: stretch;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--panel-active);
+}
+.in-get h3 {
+  font-size: 15px;
+}
+.in-details > .in-listings {
+  align-self: stretch;
+}
+.in-listings ul {
+  max-height: 240px;
+  overflow: auto;
+  list-style: none;
+  padding-left: 0;
+}
+.in-listings button {
+  width: 100%;
+  text-align: left;
+}
+.in-dukascopy {
+  margin: 0;
+}
+.in-elsewhere {
+  flex-wrap: wrap;
+  margin: 0;
+}
+@media (max-width: 700px) {
+  .in-market-filters > label:first-child {
+    grid-column: auto;
+  }
+  .in-multi-list {
+    left: 0;
+    right: auto;
+  }
 }

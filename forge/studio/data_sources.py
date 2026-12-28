@@ -38,6 +38,34 @@ cost = exchange.calculate_rate_limiter_cost
 exchange.calculate_rate_limiter_cost = lambda *args: float(cost(*args))
 bars = exchange.fetch_ohlcv("{symbol}", "1m", limit=1000)"""
 
+# OpenBB 5 has Yahoo's calls under obb.yfinance; earlier versions name it as a
+# provider. When Yahoo has nothing, that is written down for the Instruments page.
+_OPENBB = """from datetime import date
+from pathlib import Path
+
+from openbb import obb
+from openbb_core.provider.utils.errors import EmptyDataError
+
+# This data comes from Yahoo. It is meant for personal use: check its terms.
+symbol = {symbol!r}
+try:
+    if hasattr(obb, "yfinance"):
+        answer = obb.yfinance.{path}(symbol)
+    else:
+        answer = obb.{path}(symbol, provider="yfinance")
+    prices = answer.to_df()
+except EmptyDataError:
+    with Path({log!r}).open("a") as log:
+        log.write(f"{{date.today().isoformat()}} {call} {{symbol}}\\n")
+    raise
+prices"""
+_OPENBB_PATHS = {
+    "equity": "equity.price.historical",
+    "etf": "etf.historical",
+    "index": "index.price.historical",
+    "currency": "currency.price.historical",
+}
+
 type Library = Literal["openbb", "ccxt"]
 
 
@@ -121,6 +149,10 @@ class LibraryNotebook(Strict):
     editor: Editor = "marimo"
     environment: str = Field(min_length=1, max_length=36)
     exchange: str = Field(default="kucoin", pattern=r"^[a-z0-9]+$")
+    # OpenBB only: the price history to start the notebook with.
+    call: Literal["equity", "etf", "index", "currency"] | None = None
+    # Nothing that could end the text it is written into.
+    symbol: str = Field(default="", pattern=r"^[A-Za-z0-9.^=&-]{0,32}$")
 
 
 class LibraryStarted(BaseModel):
@@ -151,9 +183,22 @@ def ccxt_exchanges(paths: ProjectPaths, environment: str) -> list[str]:
     return []
 
 
+def no_data_file(data_root: Path) -> Path:
+    """What the notebooks found nothing for: a date, a call and a symbol a line."""
+    return store.folder(data_root) / "lists" / "no-data.txt"
+
+
+def openbb_code(paths: ProjectPaths, call: str, symbol: str) -> str:
+    log = no_data_file(paths.data_root)
+    log.parent.mkdir(parents=True, exist_ok=True)
+    return _OPENBB.format(symbol=symbol, path=_OPENBB_PATHS[call], call=call, log=str(log))
+
+
 def _code(paths: ProjectPaths, library: Library, body: LibraryNotebook) -> str:
     if library == "openbb":
-        return IMPORT
+        if body.call is None or not body.symbol:
+            return IMPORT
+        return openbb_code(paths, body.call, body.symbol)
     value = catalogue()
     symbols = {item.id: item.symbol for item in value.ccxt.exchanges}
     symbols |= {s.ccxt.id: s.ccxt.symbol for s in value.sources if s.ccxt}
@@ -201,6 +246,8 @@ def create(context: ApplicationContext, library: Library, body: LibraryNotebook)
         raise FinThesisError(f"Install {label} in that environment first.")
     code = _code(paths, library, body)
     names = "obb," if library == "openbb" else "bars, exchange"
+    if library == "openbb" and body.call and body.symbol:
+        names = "obb, prices, symbol"
     name = body.name + (".py" if body.editor == "marimo" else ".ipynb")
     with ExitStack() as stack:
         folder = projects.checked_directory(stack, project)

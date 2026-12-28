@@ -1,0 +1,469 @@
+/** The stocks, ETFs, indices or forex tab. Filtering and paging are the server's. */
+import { useState } from "react";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { X } from "lucide-react";
+import { api, post } from "./api";
+import DetailPanel from "./DetailPanel";
+import MarketDetailsPanel from "./MarketDetails";
+import MarketTabs, { Elsewhere } from "./MarketTabs";
+import MultiChoice from "./MultiChoice";
+import Typed from "./Typed";
+import {
+  date,
+  older,
+  type Catalogue,
+  type MarketList as List,
+  type Row,
+} from "./instruments";
+import "./Instruments.css";
+
+type Props = { market: string; navigate: (path: string) => void };
+
+const NAMES: Record<string, string> = {
+  stocks: "Stocks",
+  etfs: "ETFs",
+  indices: "Indices",
+  forex: "Forex",
+};
+const HINTS: Record<string, string> = {
+  stocks: "Apple, ASML, 7203.T…",
+  etfs: "S&P 500, SPY…",
+  indices: "Nasdaq, ^GSPC…",
+  forex: "EUR/USD…",
+};
+const FIRST: Record<string, string[]> = {
+  stocks: ["country", "listed_in_country", "sector", "currency"],
+  etfs: ["category", "listed_in_country", "family", "currency"],
+  indices: ["category", "currency"],
+  forex: ["base", "quote"],
+};
+const CHOSEN = ["country", "listed_in_country", "sector", "category"].concat([
+  "family",
+  "currency",
+  "base",
+  "quote",
+]);
+
+function remembered(market: string): string[] {
+  try {
+    const saved: unknown = JSON.parse(
+      localStorage.getItem("instrument-columns-" + market) ?? "null",
+    );
+    if (Array.isArray(saved)) return saved.filter((x) => typeof x === "string");
+  } catch {
+    // An unreadable choice is as if nothing was chosen.
+  }
+  return FIRST[market];
+}
+
+export default function MarketList({ market, navigate }: Props) {
+  const client = useQueryClient();
+  const params = new URLSearchParams(location.search);
+  const [columns, setColumns] = useState(() => remembered(market));
+  const [picker, setPicker] = useState<"filter" | "columns" | null>(null);
+  const search = params.get("search") ?? "";
+  const sort = params.get("sort") ?? "";
+  const descending = params.get("desc") === "1";
+  const filters = params.getAll("f").map((item) => {
+    const [key, op, ...value] = item.split("~");
+    return { key, op, value: value.join("~") };
+  });
+  const selected = params.get("show") ?? "";
+
+  const go = (change: (next: URLSearchParams) => void, replace = false) => {
+    const next = new URLSearchParams(location.search);
+    next.set("market", market);
+    // Any change to what is chosen starts again at the first page.
+    next.delete("page");
+    change(next);
+    const path = "/instruments?" + next;
+    if (replace) history.replaceState(null, "", path);
+    navigate(path);
+  };
+  const set = (name: string, value: string, replace = false) =>
+    go((next) => {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }, replace);
+  const setAll = (name: string, values: string[]) =>
+    go((next) => {
+      next.delete(name);
+      for (const value of values) next.append(name, value);
+    });
+  const setFilters = (next: typeof filters, replace = false) =>
+    go((query) => {
+      query.delete("f");
+      for (const { key, op, value } of next)
+        query.append("f", [key, op, value].join("~"));
+    }, replace);
+  const show = (symbol: string) =>
+    go((next) => {
+      next.set("page", params.get("page") ?? "1");
+      if (symbol) next.set("show", symbol);
+      else next.delete("show");
+    });
+
+  const shown = [...new Set([...columns, ...filters.map((f) => f.key)])];
+  const query = new URLSearchParams(location.search);
+  query.delete("market");
+  query.delete("show");
+  for (const key of shown) query.append("column", key);
+  const list = useQuery({
+    queryKey: ["instrument-market", market, query.toString()],
+    queryFn: ({ signal }) =>
+      api<List>(`/instruments/markets/${market}?${query}`, signal),
+    placeholderData: keepPreviousData,
+  });
+  const get = useMutation({
+    mutationFn: () =>
+      post<{ ok: boolean; message: string }>("/instruments/markets/get", {
+        market,
+      }),
+    onSuccess: () =>
+      client.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          String(queryKey[0]).startsWith("instrument"),
+      }),
+  });
+
+  const data = list.data;
+  const failed = get.data && !get.data.ok ? get.data.message : "";
+  const words = data?.columns ?? [];
+  const label = (key: string) => words.find((c) => c.key === key)?.label ?? key;
+  const catalogue: Catalogue = {
+    topics: ["Basics"],
+    sets: [],
+    fields: words.map((column) => ({
+      key: column.key,
+      label: column.label,
+      about: column.about,
+      topic: "Basics",
+      kind: "text",
+      show: "text",
+      exchange: "",
+      coverage: "",
+      originals: [],
+      example: column.example,
+      units: [],
+      ccxt: false,
+    })),
+  };
+  const preview: Row[] = (data?.rows ?? []).slice(0, 3).map((row) => ({
+    exchange: market,
+    section: "",
+    symbol: row.symbol,
+    name: row.name,
+    coin: null,
+    type: market,
+    shown: row.shown,
+  }));
+  const save = (next: string[]) => {
+    setColumns(next);
+    localStorage.setItem("instrument-columns-" + market, JSON.stringify(next));
+  };
+  const heading = (key: string, text: string) => {
+    const sorted = sort === key;
+    return (
+      <th
+        key={key}
+        title={words.find((c) => c.key === key)?.about}
+        aria-sort={
+          !sorted ? undefined : descending ? "descending" : "ascending"
+        }
+      >
+        <button
+          onClick={() =>
+            go((next) => {
+              next.set("sort", key);
+              if (sorted && !descending) next.set("desc", "1");
+              else next.delete("desc");
+            })
+          }
+        >
+          {text}
+          {sorted && (descending ? " ↓" : " ↑")}
+        </button>
+      </th>
+    );
+  };
+
+  return (
+    <div className="stack in-page">
+      <div className="between">
+        <h1>Instruments</h1>
+        <div className="row">
+          {data?.updated && (
+            <span className="muted">List from {date(data.updated)}</span>
+          )}
+          {data?.listed && (
+            <button
+              className="primary"
+              disabled={get.isPending}
+              onClick={() => get.mutate()}
+            >
+              {get.isPending ? "Refreshing…" : "Refresh"}
+            </button>
+          )}
+        </div>
+      </div>
+      <MarketTabs market={market} search={search} navigate={navigate} />
+      {data?.updated && older(data.updated) && (
+        <p className="muted in-stale">This list is more than a day old.</p>
+      )}
+      {(list.error ?? get.error) && (
+        <p role="alert">{(list.error ?? get.error)!.message}</p>
+      )}
+      {failed && <p role="alert">{failed} The older list is kept.</p>}
+      {data && !data.listed && (
+        <section className="panel pad stack in-first">
+          <p>{data.get}</p>
+          <button
+            className="primary"
+            disabled={get.isPending}
+            onClick={() => get.mutate()}
+          >
+            {get.isPending ? "Getting the list…" : "Get the list"}
+          </button>
+        </section>
+      )}
+      {market === "forex" && (
+        <p className="in-dukascopy">
+          <a
+            href="/add-data?from=dukascopy"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate("/add-data?from=dukascopy");
+            }}
+          >
+            Have a file from Dukascopy? Add it
+          </a>
+          <br />
+          <a
+            className="muted"
+            href="https://www.dukascopy.com/swiss/english/marketwatch/historical/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Dukascopy’s historical data page
+          </a>
+          <span className="muted">
+            {" "}
+            · Dukascopy’s data is for your own, non-commercial use
+          </span>
+        </p>
+      )}
+      {data?.listed && (
+        <>
+          <div className="in-filters in-market-filters">
+            <label>
+              Search
+              <Typed
+                type="search"
+                aria-label="Search a name, symbol or ISIN"
+                placeholder={HINTS[market]}
+                value={search}
+                change={(value) => set("search", value, true)}
+              />
+            </label>
+            {data.facets.map((facet) => (
+              <MultiChoice
+                key={facet.key}
+                label={facet.label}
+                values={facet.values}
+                chosen={params.getAll(facet.key)}
+                change={(values) => setAll(facet.key, values)}
+                groups={
+                  facet.key === "country" || facet.key === "listed_in_country"
+                    ? data.continents
+                    : undefined
+                }
+              />
+            ))}
+          </div>
+          {(market === "stocks" || market === "etfs") && (
+            <div>
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={params.get("delisted") === "1"}
+                  onChange={(e) => set("delisted", e.target.checked ? "1" : "")}
+                />
+                Include delisted {market === "stocks" ? "companies" : "funds"}
+              </label>
+              <p className="muted in-stale">
+                Testing only on {market === "stocks" ? "companies" : "funds"}{" "}
+                that still exist can make results look too good.
+              </p>
+            </div>
+          )}
+          <div className="row">
+            {filters.map((filter, index) => (
+              <div
+                className="row in-chip"
+                role="group"
+                aria-label={label(filter.key)}
+                key={index + filter.key}
+              >
+                <span>{label(filter.key)}</span>
+                <select
+                  aria-label={"Compare " + label(filter.key)}
+                  value={filter.op}
+                  onChange={(e) =>
+                    setFilters(
+                      filters.map((f, i) =>
+                        i === index ? { ...f, op: e.target.value } : f,
+                      ),
+                    )
+                  }
+                >
+                  <option value="is">is</option>
+                  <option value="contains">contains</option>
+                </select>
+                <Typed
+                  aria-label={"Value of " + label(filter.key)}
+                  value={filter.value}
+                  change={(value) =>
+                    setFilters(
+                      filters.map((f, i) =>
+                        i === index ? { ...f, value } : f,
+                      ),
+                      true,
+                    )
+                  }
+                />
+                <button
+                  className="icon"
+                  aria-label={"Remove " + label(filter.key)}
+                  onClick={() =>
+                    setFilters(filters.filter((_, i) => i !== index))
+                  }
+                >
+                  <X />
+                </button>
+              </div>
+            ))}
+            <button onClick={() => setPicker("filter")}>Add a filter</button>
+            <button onClick={() => setPicker("columns")}>Choose columns</button>
+            {(search ||
+              filters.length > 0 ||
+              CHOSEN.some((key) => params.has(key))) && (
+              <button
+                onClick={() =>
+                  go((next) => {
+                    for (const key of [...CHOSEN, "search", "f"])
+                      next.delete(key);
+                  })
+                }
+              >
+                Clear all
+              </button>
+            )}
+            <span className="muted in-count" role="status">
+              {data.total.toLocaleString()}{" "}
+              {
+                (market === "stocks"
+                  ? ["company", "companies"]
+                  : ["instrument", "instruments"])[data.total === 1 ? 0 : 1]
+              }
+            </span>
+          </div>
+          {picker && (
+            <DetailPanel
+              label={picker === "filter" ? "Add a filter" : "Choose columns"}
+              catalogue={catalogue}
+              exchanges={{}}
+              show={new URLSearchParams()}
+              columns={picker === "columns" ? columns : undefined}
+              change={save}
+              preview={preview}
+              close={() => setPicker(null)}
+              pick={({ key }) => {
+                setPicker(null);
+                setFilters([...filters, { key, op: "contains", value: "" }]);
+              }}
+            />
+          )}
+          <div className="in-columns">
+            <div className="stack">
+              <div className="panel table-wrap">
+                <table aria-label={NAMES[market]}>
+                  <thead>
+                    <tr>
+                      {heading("name", "Instrument")}
+                      {shown.map((key) => heading(key, label(key)))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.rows.map((row) => (
+                      <tr
+                        key={row.symbol}
+                        className={selected === row.symbol ? "in-current" : ""}
+                        onClick={() => show(row.symbol)}
+                      >
+                        <td>
+                          <button
+                            className="in-name"
+                            aria-current={selected === row.symbol || undefined}
+                          >
+                            {row.name}
+                            <span className="muted mono">{row.symbol}</span>
+                            {!!row.others && (
+                              <span className="muted">
+                                +{row.others}{" "}
+                                {row.others === 1 ? "listing" : "listings"}
+                              </span>
+                            )}
+                          </button>
+                        </td>
+                        {shown.map((key) => (
+                          <td key={key}>{row.shown?.[key] ?? "—"}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!data.rows.length && (
+                  <p className="pad muted">Nothing matches these filters.</p>
+                )}
+              </div>
+              <Elsewhere market={market} search={search} navigate={navigate} />
+              {data.pages > 1 && (
+                <div className="row">
+                  <button
+                    disabled={data.page <= 1}
+                    onClick={() => set("page", String(data.page - 1))}
+                  >
+                    Previous
+                  </button>
+                  <span className="muted">
+                    Page {data.page} of {data.pages.toLocaleString()}
+                  </span>
+                  <button
+                    disabled={data.page >= data.pages}
+                    onClick={() => set("page", String(data.page + 1))}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
+            {selected && (
+              <MarketDetailsPanel
+                key={selected}
+                market={market}
+                symbol={selected}
+                show={show}
+                navigate={navigate}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

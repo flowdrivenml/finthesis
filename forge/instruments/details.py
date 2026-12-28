@@ -64,6 +64,10 @@ class Catalogue:
     # exchange and raw name to the details that use it.
     by_field: Mapping[tuple[str, str], tuple[tuple[Name, Detail], ...]]
     by_column: Mapping[str, Detail]
+    # Market and column of a stock, ETF, index or forex list to name and explanation.
+    lists: Mapping[tuple[str, str], tuple[str, str]] = field(
+        default_factory=dict[tuple[str, str], tuple[str, str]]
+    )
 
     def of(self, exchange: str, section: str, name: str) -> Detail | None:
         """The detail a raw field of this section belongs to."""
@@ -129,6 +133,11 @@ def load(path: Path = FILE) -> Catalogue:
         details,
         {key: tuple(found) for key, found in by_field.items()},
         {detail.column: detail for detail in details.values() if detail.column},
+        {
+            (str(market), str(item["id"])): (str(item["name"]), str(item["about"]))
+            for item in map(obj, array(content.get("list_detail")))
+            for market in array(item["markets"])
+        },
     )
 
 

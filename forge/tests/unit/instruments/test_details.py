@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from forge.instruments import details, query
+from forge.instruments import details, markets, query
 from forge.instruments.browse import differences, leaves
 
 from .exchange_answers import run
@@ -143,3 +143,10 @@ def test_a_change_is_told_in_the_same_words(tmp_path: Path) -> None:
     after = change.read(new, change.after)
     assert before and after and before.endswith(" BTC") and after.endswith(" BTC")
     assert before != after
+
+
+def test_every_list_detail_has_plain_words() -> None:
+    lists = details.load().lists
+    assert set(lists) == {(market, key) for market, keys in markets.COLUMNS.items() for key in keys}
+    for name, about in lists.values():
+        assert len(name.split()) <= 4 and len(about.split()) <= 15, name

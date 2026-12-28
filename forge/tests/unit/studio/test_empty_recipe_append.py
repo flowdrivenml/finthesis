@@ -1,7 +1,7 @@
 """Regression: appending the first request to an empty recipe draft."""
 
-import tomlkit
 import pytest
+import tomlkit
 from fastapi import HTTPException
 
 from forge.studio.operation_recipes import _append_request, form

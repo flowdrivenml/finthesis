@@ -15,6 +15,9 @@ export type Entry = Schema["InstrumentNewsEntry"];
 export type Catalogue = Schema["InstrumentCatalogue"];
 export type Word = Schema["InstrumentWord"];
 export type NeedsUnit = Schema["InstrumentUnits"];
+export type MarketTab = Schema["MarketTab"];
+export type MarketList = Schema["MarketList"];
+export type MarketDetails = Schema["MarketDetails"];
 
 export type Filter = { key: string; op: string; value: string };
 export type Choice =

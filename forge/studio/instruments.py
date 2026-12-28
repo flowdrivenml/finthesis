@@ -30,6 +30,7 @@ from forge.instruments.whats_new import Entry, Period, whats_new
 from forge.lab.environments.management import all_managed
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
+from forge.studio import markets
 
 _PAGE = 100
 _TYPE_NAMES = {
@@ -627,6 +628,7 @@ def _ccxt(context: ApplicationContext) -> InstrumentCcxt:
 def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
     api = APIRouter(prefix="/instruments")
     saved = Saved(context.paths.data_root)
+    api.include_router(markets.router(context, saved))
 
     def invalid(error: Exception) -> HTTPException:
         return HTTPException(422, f"That filter cannot be used. {error}")

@@ -3,6 +3,7 @@ import { Fragment, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api } from "./api";
+import CanGet, { cryptoData } from "./CanGet";
 import { date, type Details, type Field } from "./instruments";
 
 const TOPICS = [
@@ -22,9 +23,15 @@ type Props = {
   selected: [string, string, string];
   fields: Field[];
   show: (selected: [string, string, string] | null) => void;
+  navigate: (path: string) => void;
 };
 
-export default function InstrumentDetails({ selected, fields, show }: Props) {
+export default function InstrumentDetails({
+  selected,
+  fields,
+  show,
+  navigate,
+}: Props) {
   const [exchange, section, symbol] = selected;
   const [tab, setTab] = useState<"main" | "everything">("main");
   const [find, setFind] = useState("");
@@ -91,6 +98,10 @@ export default function InstrumentDetails({ selected, fields, show }: Props) {
           >
             {copied ? "Copied" : "Copy symbol"}
           </button>
+          <Crypto
+            data={cryptoData(exchange, data.about.includes(" option"))}
+            navigate={navigate}
+          />
           <div role="group" aria-label="Which details" className="row">
             <button
               aria-pressed={tab === "main"}
@@ -184,5 +195,21 @@ export default function InstrumentDetails({ selected, fields, show }: Props) {
         </>
       )}
     </aside>
+  );
+}
+
+function Crypto({
+  data,
+  navigate,
+}: {
+  data: ReturnType<typeof cryptoData>;
+  navigate: (path: string) => void;
+}) {
+  return (
+    <CanGet text={data.text}>
+      {data.path && (
+        <button onClick={() => navigate(data.path!)}>{data.button}</button>
+      )}
+    </CanGet>
   );
 }
