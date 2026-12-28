@@ -42,7 +42,7 @@ import { HelpMenu } from "./HelpMenu";
 import { Report } from "./Report";
 
 const modules = import.meta.glob<{ default: ComponentType<Workspace> }>(
-  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,GetData,Instruments}.tsx",
+  "./{AddData,Datasets,Projects,Notebooks,Inventory,Operations,System,History,Templates,Environments,Tracking,Discover,Apps,Papers,News,DataSources,GetData,Instruments,Study}.tsx",
 );
 const views = Object.fromEntries(
   Object.entries(modules).map(([key, load]) => [key, lazy(load)]),
@@ -377,6 +377,7 @@ function Studio({ context }: { context: Context }) {
                       "papers",
                       "news",
                       "instruments",
+                      "study",
                     ].includes(page)
                       ? page
                       : // Get data keeps its choices in the address. Rebuilding

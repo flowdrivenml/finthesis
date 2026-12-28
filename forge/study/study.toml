@@ -1,0 +1,299 @@
+# What the Study page says in its own words. Everything here is FinThesis's opinion.
+# The facts (universities, awards, papers and their links) are in the dated study
+# folder beside this file, and the page counts them from there.
+
+study = "2026-12-28"
+
+# A book: what to learn, and what to keep in mind. start_here is our opinion.
+
+[[book]]
+id = "pedersen"
+year = 2015
+topic = "Strategies"
+level = "Readable"
+start_here = true
+learn = "How the main hedge fund strategies make money, and what they cost to run."
+mind = "Written for large funds. Costs and limits are different for a small trader."
+notebook = "momentum"
+
+[[book]]
+id = "hasbrouck"
+year = 2007
+topic = "How markets work"
+level = "Some maths"
+start_here = true
+learn = "How to measure spreads, price impact and information in real trades."
+mind = "Older than today's fast markets. The methods still work, the numbers do not."
+notebook = "spread"
+
+[[book]]
+id = "lopez-de-prado"
+year = 2018
+topic = "Machine learning"
+level = "Some maths"
+start_here = true
+learn = "Why most backtests are wrong, and how to test without fooling yourself."
+mind = "Dense, and some code is old. Read the parts about testing first."
+notebook = "random"
+
+[[book]]
+id = "jansen"
+year = 2020
+topic = "Machine learning"
+level = "Hands-on"
+start_here = true
+learn = "Complete worked examples from data to a tested strategy, with free code."
+mind = "Long. Choose one chapter, and expect old package versions."
+repository = "https://github.com/stefan-jansen/machine-learning-for-trading"
+
+[[book]]
+id = "cartea"
+year = 2015
+topic = "Algorithmic trading"
+level = "Hard maths"
+start_here = true
+learn = "How to place orders and make markets when every trade moves the price."
+mind = "Needs stochastic calculus. The models are simpler than real order books."
+
+[[book]]
+id = "harris"
+year = 2002
+topic = "How markets work"
+level = "Readable"
+learn = "Who trades, why they trade, and who usually pays whom."
+mind = "The principles last, but many markets in it have changed."
+
+[[book]]
+id = "ohara"
+year = 1995
+topic = "How markets work"
+level = "Hard maths"
+learn = "The classic models of how information gets into prices."
+mind = "Theory only. No data and no code."
+
+[[book]]
+id = "de-jong-rindi"
+year = 2009
+topic = "How markets work"
+level = "Some maths"
+learn = "A shorter way into models and measurement."
+mind = "Similar to other books here. One is enough."
+
+[[book]]
+id = "ang"
+year = 2014
+topic = "Strategies"
+level = "Readable"
+learn = "Why different investments pay a reward, and which risks you carry for it."
+mind = "For long-term investing, not for trading."
+
+[[book]]
+id = "dixon"
+year = 2020
+topic = "Machine learning"
+level = "Hard maths"
+learn = "The theory behind neural networks and reinforcement learning in finance."
+mind = "More mathematics than practice."
+
+[[book]]
+id = "hull"
+year = 2021
+topic = "Options"
+level = "Some maths"
+learn = "The common language of options and futures."
+mind = "Very long. Use it to look things up."
+
+[[book]]
+id = "campbell-lo-mackinlay"
+year = 1997
+topic = "Testing ideas"
+level = "Hard maths"
+learn = "How to test if prices can be predicted at all."
+mind = "From 1997. Check newer papers for each method."
+
+[[book]]
+id = "cochrane"
+year = 2005
+topic = "Testing ideas"
+level = "Hard maths"
+learn = "One theory that connects almost all prices."
+mind = "PhD level. Most people can skip it."
+
+[[book]]
+id = "hull-risk"
+year = 2023
+topic = "Risk"
+level = "Some maths"
+learn = "The kinds of risk, how they are measured, and how institutions fail at it."
+mind = "Much of it is about banks and their rules."
+
+[[book]]
+id = "foucault"
+year = 2013
+topic = "How markets work"
+level = "Some maths"
+learn = "Where liquidity comes from, what it costs, and how market rules change it."
+mind = "Academic. Newer editions and newer markets differ."
+
+[[book]]
+id = "grinold-kahn"
+year = 1999
+topic = "Strategies"
+level = "Some maths"
+learn = "How forecasts, risk and costs fit together in a portfolio."
+mind = "Written for large managers measured against an index."
+
+[[book]]
+id = "johnson"
+year = 2010
+topic = "Algorithmic trading"
+level = "Readable"
+learn = "Order types and execution algorithms, and why large orders are split."
+mind = "Venues and order types have changed since 2010."
+
+[[book]]
+id = "chan-algo"
+year = 2013
+topic = "Strategies"
+level = "Hands-on"
+learn = "How mean reversion and momentum strategies are built and tested."
+mind = "Examples are old, and costs can erase their results. Test them yourself."
+
+# A person. notebook names a notebook of ours that shows one idea of theirs.
+
+[[person]]
+id = "marcos-lopez-de-prado"
+topic = "Testing ideas"
+known_for = "Testing strategies without fooling yourself"
+learn = "Count every idea you tried. The best of many random strategies always looks good."
+mind = "His methods need a lot of data. Start with the idea, not with the tools."
+notebook = "random"
+
+[[person]]
+id = "jean-philippe-bouchaud"
+topic = "How markets work"
+known_for = "How trades move prices"
+learn = "A physicist's view: start from the data, then build the theory."
+mind = "His work is about large traders. A small order hardly moves the price."
+
+[[person]]
+id = "maureen-ohara"
+topic = "How markets work"
+known_for = "How information gets into prices"
+learn = "The person on the other side may know more than you."
+mind = "Much of the early work describes older markets."
+
+[[person]]
+id = "andrew-lo"
+topic = "Testing ideas"
+known_for = "Whether markets can be predicted"
+learn = "Markets change, so a strategy that worked can stop working."
+mind = "Broad ideas. Go to the papers for the methods."
+
+[[person]]
+id = "petter-kolm"
+topic = "Algorithmic trading"
+known_for = "Portfolios and order book signals"
+learn = "How to turn a weak signal into a portfolio, with costs included."
+mind = "The order book work needs detailed data."
+
+[[person]]
+id = "robert-engle"
+topic = "Testing ideas"
+known_for = "Volatility comes in waves"
+learn = "Calm days follow calm days, and wild days follow wild days. You can measure and use that."
+mind = "It predicts how much prices move, not in which direction."
+notebook = "volatility"
+
+[[person]]
+id = "matthew-dixon"
+topic = "Machine learning"
+known_for = "Neural networks in finance"
+learn = "What the mathematics says before you trust a model."
+mind = "Theory first, trading second."
+
+[[person]]
+id = "igor-halperin"
+topic = "Machine learning"
+known_for = "Reinforcement learning in finance"
+learn = "How a model can learn to act, not only to predict."
+mind = "Advanced. Not a first topic."
+
+[[person]]
+id = "john-hull"
+topic = "Options"
+known_for = "Teaching options to the world"
+learn = "The clearest shared language for options."
+mind = "The simple models need care in real markets."
+
+[[person]]
+id = "robert-merton"
+topic = "Options"
+known_for = "Option pricing"
+learn = "Why hedging and pricing are the same question."
+mind = "The theory assumes trading without costs or gaps."
+
+[[person]]
+id = "myron-scholes"
+topic = "Options"
+known_for = "The Black-Scholes model"
+learn = "One formula that changed how options are traded."
+mind = "Real option prices do not follow the formula exactly. That difference is worth studying."
+
+[[person]]
+id = "leif-andersen"
+topic = "Options"
+known_for = "Making option models work in practice"
+learn = "How to compute hard models quickly and correctly."
+mind = "For people who already know options."
+
+[[person]]
+id = "bruno-dupire"
+topic = "Options"
+known_for = "Local volatility"
+learn = "How one model can agree with all the option prices seen today."
+mind = "It fits today well. That does not mean it says how prices will move."
+
+[[person]]
+id = "robert-jarrow"
+topic = "Options"
+known_for = "Models for interest rates and credit"
+learn = "How to price things that depend on a whole curve, or on someone not paying."
+mind = "Hard mathematics, mostly for rates and credit."
+
+[[person]]
+id = "ed-thorp"
+topic = "Strategies"
+known_for = "Finding an edge, and sizing the bet"
+learn = "Prove the edge first. Then decide how much to risk."
+mind = "His early opportunities are gone. The way of thinking is not."
+
+[[person]]
+id = "jim-simons"
+topic = "Strategies"
+known_for = "Building Renaissance Technologies"
+learn = "Hire scientists, trust data, keep improving."
+mind = "Nobody outside knows how the fund really made its money. Be careful with anyone who says they do."
+
+[[person]]
+id = "cliff-asness"
+topic = "Strategies"
+known_for = "Value and momentum"
+learn = "Good effects can lose for years. Decide before you start if you can wait."
+mind = "He runs a company that sells such strategies, so read other views too."
+notebook = "momentum"
+
+[[person]]
+id = "albert-kyle"
+topic = "How markets work"
+known_for = "Why large orders move prices"
+learn = "A simple model that explains price impact."
+mind = "The model is simple on purpose."
+notebook = "spread"
+
+[[person]]
+id = "rob-carver"
+topic = "Strategies"
+known_for = "Simple trading systems you can build"
+learn = "Small, clear rules with careful risk, explained step by step."
+mind = "He writes for private traders with futures accounts."

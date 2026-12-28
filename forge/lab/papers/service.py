@@ -581,6 +581,20 @@ class Papers:
     def unfollow(self, identity: int) -> None:
         self.library.remove_follow(identity)
 
+    def locate(self, wanted: list[tuple[str, str]]) -> list[str]:
+        """The identity of each (DOI, title) already here, or "". Reads only local files."""
+        by_doi: dict[str, str] = {}
+        by_title: dict[str, str] = {}
+        for row, _ in self._all():
+            paper = row.entry.paper
+            if paper.doi:
+                by_doi.setdefault(paper.doi.casefold(), row.names[0])
+            by_title.setdefault(paper.title.casefold(), row.names[0])
+        return [
+            by_doi.get(doi.casefold()) or by_title.get(title.casefold(), "")
+            for doi, title in wanted
+        ]
+
     def paper(self, identity: str) -> Paper:
         return self._find(identity)[0].entry.paper
 

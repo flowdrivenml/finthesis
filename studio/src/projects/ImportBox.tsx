@@ -24,7 +24,10 @@ type State =
 /** Paste a link or drop anything. Nothing in it is run. */
 export function ImportBox({ navigate }: { navigate: (path: string) => void }) {
   const client = useQueryClient();
-  const [text, type] = useState("");
+  // A link handed over by another page is only filled in; nothing starts.
+  const [text, type] = useState(
+    () => new URLSearchParams(location.search).get("link") ?? "",
+  );
   const [state, set] = useState<State>({ at: "idle" });
   const [over, hover] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);

@@ -3806,6 +3806,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_study_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notes */
+        get: operations["notes_api_v1_study_notes_get"];
+        put?: never;
+        /** Note */
+        post: operations["note_api_v1_study_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study/notebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Notebook */
+        post: operations["notebook_api_v1_study_notebook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments": {
         parameters: {
             query?: never;
@@ -10739,6 +10791,8 @@ export interface components {
             /** Error */
             error?: string | null;
         };
+        /** @enum {string} */
+        Reading: "" | "read" | "reading" | "later";
         /** Readme */
         Readme: {
             /** Html */
@@ -11684,6 +11738,189 @@ export interface components {
              * @default false
              */
             automatic: boolean;
+        };
+        /** StudyAward */
+        StudyAward: {
+            /** Award */
+            award: string;
+            /** Year */
+            year: string;
+            /** Giver */
+            giver: string;
+            /** Url */
+            url: string;
+            /** Source Kind */
+            source_kind: string;
+            /** Note */
+            note: string;
+        };
+        /** StudyBook */
+        StudyBook: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Year */
+            year: number;
+            /** Topic */
+            topic: string;
+            /** Level */
+            level: string;
+            /** Start Here */
+            start_here: boolean;
+            /** Pick */
+            pick: string;
+            /** Learn */
+            learn: string;
+            /** Mind */
+            mind: string;
+            /** Universities */
+            universities: number;
+            /** Courses */
+            courses: components["schemas"]["StudyCourse"][];
+            /** Not Counted */
+            not_counted: components["schemas"]["StudyCourse"][];
+            /** Repository */
+            repository: string;
+            /** Notebook */
+            notebook: string;
+        };
+        /** StudyCourse */
+        StudyCourse: {
+            /** University */
+            university: string;
+            /** Course */
+            course: string;
+            /** Year */
+            year: string;
+            /** Url */
+            url: string;
+            /**
+             * Why Not
+             * @default
+             */
+            why_not: string;
+        };
+        /** StudyNote */
+        StudyNote: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** @default  */
+            status: components["schemas"]["Reading"];
+        };
+        /** StudyNoteChange */
+        StudyNoteChange: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** @default  */
+            status: components["schemas"]["Reading"];
+            /** Id */
+            id: string;
+        };
+        /** StudyNotebook */
+        StudyNotebook: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "random" | "spread" | "volatility" | "momentum" | "study";
+            /**
+             * Project
+             * Format: uuid
+             */
+            project: string;
+            /** @default marimo */
+            editor: components["schemas"]["Editor"];
+        };
+        /** StudyNotebookMade */
+        StudyNotebookMade: {
+            /**
+             * Notebook
+             * @default
+             */
+            notebook: string;
+            /**
+             * Get Data
+             * @default
+             */
+            get_data: string;
+        };
+        /** StudyNotes */
+        StudyNotes: {
+            /** Entries */
+            entries?: {
+                [key: string]: components["schemas"]["StudyNote"];
+            };
+        };
+        /** StudyPage */
+        StudyPage: {
+            /** Study */
+            study: string;
+            /** Lists */
+            lists: number;
+            /** Lists Read */
+            lists_read: number;
+            /** Universities */
+            universities: number;
+            /** Countries */
+            countries: number;
+            /** Books */
+            books: components["schemas"]["StudyBook"][];
+            /** People */
+            people: components["schemas"]["StudyPerson"][];
+        };
+        /** StudyPaper */
+        StudyPaper: {
+            /** Title */
+            title: string;
+            /** Authors */
+            authors: string[];
+            /** Year */
+            year: string;
+            /** Doi */
+            doi: string;
+            /** Url */
+            url: string;
+            /**
+             * Local
+             * @default
+             */
+            local: string;
+        };
+        /** StudyPerson */
+        StudyPerson: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Topic */
+            topic: string;
+            /** Known For */
+            known_for: string;
+            /** Learn */
+            learn: string;
+            /** Mind */
+            mind: string;
+            /** Pick */
+            pick: string;
+            /** Sources */
+            sources: number;
+            /** Awards */
+            awards: components["schemas"]["StudyAward"][];
+            /** Book */
+            book: string;
+            /** Papers */
+            papers: components["schemas"]["StudyPaper"][];
+            /** Notebook */
+            notebook: string;
         };
         /** @enum {string} */
         Style: "prints" | "landscape" | "tiles" | "rings" | "charts";
@@ -19460,6 +19697,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Researched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_study_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyPage"];
+                };
+            };
+        };
+    };
+    notes_api_v1_study_notes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyNotes"];
+                };
+            };
+        };
+    };
+    note_api_v1_study_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyNoteChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    notebook_api_v1_study_notebook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudyNotebook"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyNotebookMade"];
                 };
             };
             /** @description Validation Error */

@@ -164,6 +164,8 @@ handoff.md
 # Small documented input examples.
 !docs/content/examples/catalogue/synthetic-depth.jsonl
 !docs/content/examples/catalogue/synthetic-trades.csv
+# The study behind the Study page is kept as CSV files.
+!forge/study/*/*.csv
 
 # Source-controlled configuration definitions and workflow example.
 !/data/.config/engine/

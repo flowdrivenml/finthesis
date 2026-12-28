@@ -45,6 +45,7 @@ from forge.studio import (
     project_import,
     recovery,
     research,
+    study,
     system,
     template_preferences,
     templates,
@@ -339,6 +340,7 @@ def create_app(
     app.include_router(discovery.router(catalogue), prefix=API)
     app.include_router(news_routes.router(news, context), prefix=API)
     app.include_router(paper_routes.router(papers, context), prefix=API)
+    app.include_router(study.router(papers, context), prefix=API)
     app.include_router(environments.router(context), prefix=API)
     app.include_router(templates.router(context), prefix=API)
     app.include_router(template_preferences.router(context), prefix=API)

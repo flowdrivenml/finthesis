@@ -23,7 +23,7 @@ _FILE = "layout.json"
 # Apart from the sidebar, so an older Studio still reads the sidebar itself.
 _OFFERED = "layout-offered.json"
 # Default tools that a sidebar saved before they existed is given once.
-_NEW = ("data-sources", "instruments")
+_NEW = ("data-sources", "instruments", "study")
 _LIMIT = 256 * 1024
 _PINS = 100
 _writing = threading.Lock()
@@ -110,7 +110,7 @@ def _remember(context: ApplicationContext) -> None:
 
 
 def offer(value: Layout, seen: set[str]) -> Layout:
-    """A copy of a saved sidebar with new tools in Data. The file is not touched."""
+    """A copy of a saved sidebar with new tools in it. The file is not touched."""
     if value.sections is None:
         return value
     pinned = {tool for section in value.sections for tool in section.tools}
@@ -118,6 +118,16 @@ def offer(value: Layout, seen: set[str]) -> Layout:
     if not missing:
         return value
     sections = [section.model_copy(deep=True) for section in value.sections]
+    # Study belongs right after Papers, wherever the user keeps that.
+    reading = next((section for section in sections if "papers" in section.tools), None)
+    if "study" in missing:
+        missing.remove("study")
+        if reading:
+            reading.tools.insert(reading.tools.index("papers") + 1, "study")
+        elif research := next((s for s in sections if s.id == "research"), None):
+            research.tools.append("study")
+        elif len(sections) < 12:
+            sections.append(SidebarSection(id="research", name="Research", tools=["study"]))
     data = next((section for section in sections if section.id == "data"), None)
     # Instruments belongs right after Data sources, wherever the user keeps that.
     beside = next((section for section in sections if "data-sources" in section.tools), None)

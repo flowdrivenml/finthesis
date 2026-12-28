@@ -1,0 +1,21 @@
+person_id,title,authors,year,doi,checked_on,url
+marcos-lopez-de-prado,"The Deflated Sharpe Ratio: Correcting for Selection Bias, Backtest Overfitting and Non-Normality",David H. Bailey; Marcos López de Prado,2014,10.3905/jpm.2014.40.5.094,2026-12-28,https://doi.org/10.3905/jpm.2014.40.5.094
+marcos-lopez-de-prado,The Probability of Backtest Overfitting,David H. Bailey; Jonathan M. Borwein; Marcos López de Prado; Qiji Jim Zhu,2016,10.21314/jcf.2016.322,2026-12-28,https://doi.org/10.21314/jcf.2016.322
+jean-philippe-bouchaud,How Markets Slowly Digest Changes in Supply and Demand,Jean-Philippe Bouchaud; J. Doyne Farmer; Fabrizio Lillo,2009,10.1016/b978-012374258-2.50006-3,2026-12-28,https://doi.org/10.1016/b978-012374258-2.50006-3
+maureen-ohara,High frequency market microstructure,Maureen O'Hara,2015,10.1016/j.jfineco.2015.01.003,2026-12-28,https://doi.org/10.1016/j.jfineco.2015.01.003
+maureen-ohara,Flow Toxicity and Liquidity in a High-frequency World,David Easley; Marcos López de Prado; Maureen O'Hara,2012,10.1093/rfs/hhs053,2026-12-28,https://doi.org/10.1093/rfs/hhs053
+andrew-lo,The Statistics of Sharpe Ratios,Andrew W. Lo,2002,10.2469/faj.v58.n4.2453,2026-12-28,https://doi.org/10.2469/faj.v58.n4.2453
+andrew-lo,The Adaptive Markets Hypothesis,Andrew W. Lo,2004,10.3905/jpm.2004.442611,2026-12-28,https://doi.org/10.3905/jpm.2004.442611
+petter-kolm,Deep order flow imbalance: Extracting alpha at multiple horizons from the limit order book,Petter N. Kolm; Jeremy Turiel; Nicholas Westray,2023,10.1111/mafi.12413,2026-12-28,https://doi.org/10.1111/mafi.12413
+robert-engle,Autoregressive Conditional Heteroscedasticity with Estimates of the Variance of United Kingdom Inflation,Robert F. Engle,1982,10.2307/1912773,2026-12-28,https://doi.org/10.2307/1912773
+matthew-dixon,Sequence classification of the limit order book using recurrent neural networks,Matthew Dixon,2018,10.1016/j.jocs.2017.08.018,2026-12-28,https://doi.org/10.1016/j.jocs.2017.08.018
+igor-halperin,QLBS: Q-Learner in the Black-Scholes(-Merton) Worlds,Igor Halperin,2017,10.2139/ssrn.3087076,2026-12-28,https://doi.org/10.2139/ssrn.3087076
+john-hull,The Pricing of Options on Assets with Stochastic Volatilities,John Hull; Alan White,1987,10.1111/j.1540-6261.1987.tb02568.x,2026-12-28,https://doi.org/10.1111/j.1540-6261.1987.tb02568.x
+robert-merton,Theory of Rational Option Pricing,Robert C. Merton,1973,10.2307/3003143,2026-12-28,https://doi.org/10.2307/3003143
+myron-scholes,The Pricing of Options and Corporate Liabilities,Fischer Black; Myron Scholes,1973,10.1086/260062,2026-12-28,https://doi.org/10.1086/260062
+leif-andersen,Simple and efficient simulation of the Heston stochastic volatility model,Leif Andersen,2008,10.21314/jcf.2008.189,2026-12-28,https://doi.org/10.21314/jcf.2008.189
+ed-thorp,"The Kelly Criterion in Blackjack, Sports Betting, and the Stock Market",Edward O. Thorp,2008,10.1016/b978-044453248-0.50015-0,2026-12-28,https://doi.org/10.1016/b978-044453248-0.50015-0
+cliff-asness,Value and Momentum Everywhere,Clifford S. Asness; Tobias J. Moskowitz; Lasse Heje Pedersen,2013,10.1111/jofi.12021,2026-12-28,https://doi.org/10.1111/jofi.12021
+albert-kyle,Continuous Auctions and Insider Trading,Albert S. Kyle,1985,10.2307/1913210,2026-12-28,https://doi.org/10.2307/1913210
+bruno-dupire,Pricing with a Smile,Bruno Dupire,1994,,2026-12-28,https://www.risk.net/derivatives/equity-derivatives/1500211/pricing-with-a-smile
+robert-jarrow,Bond Pricing and the Term Structure of Interest Rates,David Heath; Robert Jarrow; Andrew Morton,1992,10.2307/2951677,2026-12-28,https://doi.org/10.2307/2951677

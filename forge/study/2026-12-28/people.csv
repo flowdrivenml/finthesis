@@ -1,0 +1,22 @@
+person_id,name,topic,book_id,in_draft,pick_reason_opinion,on_page,decision_note
+marcos-lopez-de-prado,Marcos López de Prado,Testing ideas,lopez-de-prado,yes,,yes,
+jean-philippe-bouchaud,Jean-Philippe Bouchaud,How markets work,,yes,,yes,
+maureen-ohara,Maureen O'Hara,How markets work,ohara,yes,,yes,
+andrew-lo,Andrew W. Lo,Testing ideas,campbell-lo-mackinlay,yes,,yes,
+petter-kolm,Petter Kolm,Algorithmic trading,,yes,,yes,
+robert-engle,Robert F. Engle,Testing ideas,,yes,,yes,
+matthew-dixon,Matthew F. Dixon,Machine learning,dixon,yes,,yes,
+igor-halperin,Igor Halperin,Machine learning,dixon,yes,,yes,
+john-hull,John C. Hull,Options,hull,yes,,yes,
+robert-merton,Robert C. Merton,Options,,yes,,yes,
+myron-scholes,Myron S. Scholes,Options,,yes,,yes,
+leif-andersen,Leif B. G. Andersen,Options,,yes,,yes,
+ed-thorp,Edward O. Thorp,Strategies,,yes,"He proved an edge with mathematics in public, first at blackjack and then in markets.",yes,
+jim-simons,James H. Simons,Strategies,,yes,"One award only, but his firm is the best-known example of systematic trading.",yes,
+cliff-asness,Cliff Asness,Strategies,,yes,"One award only, but he publishes the research behind real strategies.",yes,
+albert-kyle,Albert S. Kyle,How markets work,,yes,Ten of the course lists we read teach his 1985 model.,yes,
+rob-carver,Robert Carver,Strategies,,yes,"Worked at a systematic hedge fund, now trades independently, and publishes testable rules and open code.",yes,
+bruno-dupire,Bruno Dupire,Options,,no,,yes,Added by the project owner
+robert-jarrow,Robert A. Jarrow,Options,,no,,yes,Added by the project owner
+martin-lueck,Martin Lueck,Strategies,,no,,no,"Passes with two sources. Left out by the project owner: industry awards, and no paper to read first"
+ken-tropin,Kenneth Tropin,Strategies,,no,,no,"Passes with two sources. Left out by the project owner: industry awards, and no paper to read first"
