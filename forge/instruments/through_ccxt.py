@@ -103,7 +103,7 @@ def installations(paths: ProjectPaths) -> list[Installation]:
         versions = [p.name[5:-10] for p in site.glob("ccxt-*.dist-info")]
         if versions:
             found.append(Installation(env.id, env.name, versions[0]))
-    return found
+    return sorted(found, key=lambda item: (item.name.casefold(), item.environment))
 
 
 def installation(paths: ProjectPaths, chosen: str | None = None) -> Installation | None:

@@ -1429,6 +1429,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instruments/new": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** News */
+        get: operations["news_api_v1_instruments_new_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instruments/coins": {
         parameters: {
             query?: never;
@@ -7541,6 +7558,15 @@ export interface components {
              */
             kind: "number" | "date" | "text";
         };
+        /** InstrumentHistory */
+        InstrumentHistory: {
+            /** Exchange */
+            exchange: string;
+            /** Label */
+            label: string;
+            /** Since */
+            since: string;
+        };
         /** InstrumentJob */
         InstrumentJob: {
             /**
@@ -7569,6 +7595,67 @@ export interface components {
             quotes: string[];
             /** Settles */
             settles: string[];
+        };
+        /** InstrumentNews */
+        InstrumentNews: {
+            /** History */
+            history: components["schemas"]["InstrumentHistory"][];
+            /** New */
+            new: components["schemas"]["InstrumentNewsEntry"][];
+            /** New Total */
+            new_total: number;
+            /** Gone */
+            gone: components["schemas"]["InstrumentNewsEntry"][];
+            /** Gone Total */
+            gone_total: number;
+            /** Changed */
+            changed: components["schemas"]["InstrumentNewsChange"][];
+            /** Changed Total */
+            changed_total: number;
+        };
+        /** InstrumentNewsChange */
+        InstrumentNewsChange: {
+            /** Exchange */
+            exchange: string;
+            /** Label */
+            label: string;
+            /** Section */
+            section: string;
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /** When */
+            when: string;
+            /** Column */
+            column: string;
+            /** Detail */
+            detail: string;
+            /** Before */
+            before: string | null;
+            /** After */
+            after: string | null;
+        };
+        /** InstrumentNewsEntry */
+        InstrumentNewsEntry: {
+            /** Exchange */
+            exchange: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Type */
+            type: string;
+            /** When */
+            when: string;
+            /** Status */
+            status?: string | null;
+            /** Section */
+            section?: string | null;
+            /** Symbol */
+            symbol?: string | null;
+            /** Options */
+            options?: number | null;
         };
         /** InstrumentProgress */
         InstrumentProgress: {
@@ -13683,6 +13770,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstrumentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    news_api_v1_instruments_new_get: {
+        parameters: {
+            query?: {
+                period?: "last" | "7" | "30";
+                search?: string;
+                exchange?: string;
+                type?: string;
+                coin?: string;
+                quote?: string;
+                settle?: string;
+                status?: string;
+                f?: string[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentNews"];
                 };
             };
             /** @description Validation Error */

@@ -41,3 +41,8 @@ These files are in `data/instruments/ccxt/`, with `source` `ccxt <version>`.
 - Precision in significant digits is not a step, so both steps stay empty.
 - Only a common detail makes history; otherwise the newest record replaces the old one.
 - An instrument is delisted when missing from two good refreshes an hour apart.
+
+## What's new
+
+`whats_new.py` reads only the saved history. The first refresh of each part of an
+exchange is the starting point. Options of one coin with one expiry share a line.

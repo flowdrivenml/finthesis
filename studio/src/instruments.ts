@@ -10,6 +10,8 @@ export type Expiry = Schema["InstrumentExpiry"];
 export type Ref = Schema["InstrumentRef"];
 export type Job = Schema["InstrumentJob"];
 export type Ccxt = Schema["InstrumentCcxt"];
+export type News = Schema["InstrumentNews"];
+export type Entry = Schema["InstrumentNewsEntry"];
 
 export type Filter = { key: string; op: string; value: string };
 export type Choice =
@@ -19,6 +21,9 @@ export type View = Record<Choice, string> & {
   sort: string;
   descending: boolean;
   page: number;
+  /** "new" shows What's new, over "last", "7" or "30" days. */
+  tab: string;
+  period: string;
   /** The instrument shown on the right: exchange, section and symbol. */
   selected: [string, string, string] | null;
 };
@@ -48,6 +53,8 @@ export function read(query: string): View {
     sort: params.get("sort") || "name",
     descending: params.get("desc") === "1",
     page: Math.max(1, Number(params.get("page")) || 1),
+    tab: params.get("tab") === "new" ? "new" : "",
+    period: params.get("period") || "7",
     selected:
       selected.length === 3 ? (selected as [string, string, string]) : null,
   };
@@ -69,6 +76,8 @@ export function address(view: View) {
   if (view.sort !== "name") params.set("sort", view.sort);
   if (view.descending) params.set("desc", "1");
   if (view.page > 1) params.set("page", String(view.page));
+  if (view.tab) params.set("tab", view.tab);
+  if (view.tab && view.period !== "7") params.set("period", view.period);
   for (const part of view.selected ?? []) params.append("show", part);
   const query = params.toString();
   return "/instruments" + (query ? "?" + query : "");

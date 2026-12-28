@@ -128,6 +128,11 @@ class Snapshot:
         self.exchanges = store.shown(data_root)
         self._own: dict[str, list[dict[str, str]]] = {}
 
+    @cached_property
+    def history(self) -> pl.DataFrame:
+        """Every version of every instrument on show."""
+        return query.table(self.data_root, history=True)
+
     def own(self, exchange: str) -> list[dict[str, str]]:
         """Each row's own fields, read once. Other exchanges' rows are empty."""
         if exchange not in self._own:
@@ -281,26 +286,36 @@ class Snapshot:
         found: list[tuple[str, str, str, str]] = []
         for old, new in zip(versions, versions[1:], strict=False):
             until = plain(new["valid_from"]) or ""
-            common = [
-                (LABELS[name], plain(old[name]), plain(new[name]))
-                for name in LABELS
-                if name not in HISTORY and old[name] != new[name]
-            ]
-            # A record through CCXT is only the newest one, not the one of that time.
-            kept = not str(new["source"]).startswith("ccxt")
-            before = leaves(cast("str", old["everything"])) if kept else {}
-            after = leaves(cast("str", new["everything"])) if kept else {}
-            seen = {(decimal_or(a), decimal_or(b)) for _, a, b in common}
-            own = [
-                (name, before.get(name), after.get(name))
-                for name in sorted(before.keys() | after.keys())
-                if decimal_or(before.get(name)) != decimal_or(after.get(name))
-                and (decimal_or(before.get(name)), decimal_or(after.get(name))) not in seen
-            ]
             found += [
-                (until, label, a or "nothing", b or "nothing") for label, a, b in common + own
+                (until, label, before or "nothing", after or "nothing")
+                for _, label, before, after in differences(old, new)
             ]
         return found[::-1]
+
+
+def differences(
+    old: dict[str, object], new: dict[str, object]
+) -> list[tuple[str, str, str | None, str | None]]:
+    """What differs between two versions: the column (empty for an exchange's own
+    field), its name, before and after."""
+    common = [
+        (name, LABELS[name], plain(old[name]), plain(new[name]))
+        for name in LABELS
+        if name not in HISTORY and old[name] != new[name]
+    ]
+    # A record through CCXT is only the newest one, not the one of that time.
+    if str(new["source"]).startswith("ccxt"):
+        return common
+    before = leaves(cast("str", old["everything"]))
+    after = leaves(cast("str", new["everything"]))
+    seen = {(decimal_or(a), decimal_or(b)) for _, _, a, b in common}
+    own = [
+        ("", name, before.get(name), after.get(name))
+        for name in sorted(before.keys() | after.keys())
+        if decimal_or(before.get(name)) != decimal_or(after.get(name))
+        and (decimal_or(before.get(name)), decimal_or(after.get(name))) not in seen
+    ]
+    return common + own
 
 
 def decimal_or(value: str | None) -> object:

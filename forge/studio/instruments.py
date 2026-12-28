@@ -14,6 +14,7 @@ from forge.instruments.browse import LABELS, Filter, Saved, Snapshot, Wanted, le
 from forge.instruments.model import EXCHANGES
 from forge.instruments.refresh import ExchangeResult, names, refresh
 from forge.instruments.values import obj
+from forge.instruments.whats_new import Entry, Period, whats_new
 from forge.lab.environments.management import all_managed
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
@@ -115,6 +116,49 @@ class InstrumentDetails(BaseModel):
     also: list[InstrumentRef]
     # "ccxt <version>" when the record came through CCXT.
     through: str | None = None
+
+
+class InstrumentHistory(BaseModel):
+    exchange: str
+    label: str
+    since: str
+
+
+class InstrumentNewsEntry(BaseModel):
+    exchange: str
+    label: str
+    name: str
+    type: str
+    when: str
+    status: str | None = None
+    # Empty for a group of options.
+    section: str | None = None
+    symbol: str | None = None
+    options: int | None = None
+
+
+class InstrumentNewsChange(BaseModel):
+    exchange: str
+    label: str
+    section: str
+    symbol: str
+    name: str
+    when: str
+    # The common column, or empty for one of the exchange's own fields.
+    column: str
+    detail: str
+    before: str | None
+    after: str | None
+
+
+class InstrumentNews(BaseModel):
+    history: list[InstrumentHistory]
+    new: list[InstrumentNewsEntry]
+    new_total: int
+    gone: list[InstrumentNewsEntry]
+    gone_total: int
+    changed: list[InstrumentNewsChange]
+    changed_total: int
 
 
 class InstrumentCcxtEnvironment(BaseModel):
@@ -431,6 +475,66 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
             exchanges=_exchanges(snapshot),
             quotes=sorted(snapshot.rows["quote"].drop_nulls().unique()),
             settles=sorted(snapshot.rows["settle"].drop_nulls().unique()),
+        )
+
+    @api.get("/new")
+    def news(
+        period: Period = "7",
+        search: str = "",
+        exchange: str = "",
+        type: str = "",
+        coin: str = "",
+        quote: str = "",
+        settle: str = "",
+        status: str = "open",
+        f: Annotated[list[str] | None, Query()] = None,
+    ) -> InstrumentNews:
+        wanted = _wanted(search, exchange, type, coin, quote, settle, status, f)
+        snapshot = saved.snapshot()
+        try:
+            found = whats_new(snapshot, wanted, period)
+        except (ValueError, KeyError) as error:
+            raise invalid(error) from None
+        labels = snapshot.exchanges
+
+        def entry(item: Entry) -> InstrumentNewsEntry:
+            return InstrumentNewsEntry(
+                exchange=item.exchange,
+                label=labels[item.exchange],
+                name=item.name,
+                type=item.type,
+                when=item.when.isoformat(),
+                status=item.status,
+                section=item.section,
+                symbol=item.symbol,
+                options=item.options,
+            )
+
+        return InstrumentNews(
+            history=[
+                InstrumentHistory(exchange=name, label=labels[name], since=since.isoformat())
+                for name, since in found.since.items()
+            ],
+            new=[entry(item) for item in found.new],
+            new_total=found.new_total,
+            gone=[entry(item) for item in found.gone],
+            gone_total=found.gone_total,
+            changed=[
+                InstrumentNewsChange(
+                    exchange=c.exchange,
+                    label=labels[c.exchange],
+                    section=c.section,
+                    symbol=c.symbol,
+                    name=c.name,
+                    when=c.when.isoformat(),
+                    column=c.column,
+                    detail=c.label,
+                    before=c.before,
+                    after=c.after,
+                )
+                for c in found.changed
+            ],
+            changed_total=found.changed_total,
         )
 
     @api.get("/coins")

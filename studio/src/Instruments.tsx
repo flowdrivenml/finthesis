@@ -12,6 +12,7 @@ import { api, post, type Workspace } from "./api";
 import InstrumentDetails from "./InstrumentDetails";
 import InstrumentOptions from "./InstrumentOptions";
 import InstrumentPicker from "./InstrumentPicker";
+import WhatsNew from "./WhatsNew";
 import {
   OPERATORS,
   STATUSES,
@@ -98,6 +99,7 @@ export default function Instruments({ navigate }: Workspace) {
   query.set("page", String(view.page));
   for (const key of shown) query.append("column", key);
 
+  const news = view.tab === "new";
   const list = useQuery({
     queryKey: ["instruments", query.toString()],
     queryFn: ({ signal }) => api<List>("/instruments?" + query, signal),
@@ -371,6 +373,14 @@ export default function Instruments({ navigate }: Workspace) {
       ) : (
         data && (
           <>
+            <div role="group" aria-label="View" className="row">
+              <button aria-pressed={!news} onClick={() => go({ tab: "" })}>
+                All instruments
+              </button>
+              <button aria-pressed={news} onClick={() => go({ tab: "new" })}>
+                What’s new
+              </button>
+            </div>
             <Typed
               type="search"
               aria-label="Search a coin or symbol"
@@ -412,8 +422,12 @@ export default function Instruments({ navigate }: Workspace) {
                 ...data.settles.map((q): [string, string] => [q, q]),
               ])}
               {choice("status", "Status", [
-                ["open", "Not expired or delisted"],
-                ["any", "Any"],
+                ...(news
+                  ? ([["open", "Any"]] as [string, string][])
+                  : ([
+                      ["open", "Not expired or delisted"],
+                      ["any", "Any"],
+                    ] as [string, string][])),
                 ...STATUSES.map((s): [string, string] => [s, title(s)]),
               ])}
             </div>
@@ -469,6 +483,7 @@ export default function Instruments({ navigate }: Workspace) {
                 Add a filter
               </button>
               <button
+                hidden={news}
                 aria-expanded={picker === "columns"}
                 onClick={() =>
                   setPicker(picker === "columns" ? null : "columns")
@@ -494,7 +509,7 @@ export default function Instruments({ navigate }: Workspace) {
                   Clear all
                 </button>
               )}
-              <span className="muted in-count" role="status">
+              <span className="muted in-count" role="status" hidden={news}>
                 {data.total.toLocaleString()} instruments
               </span>
             </div>
@@ -524,7 +539,17 @@ export default function Instruments({ navigate }: Workspace) {
               />
             )}
             <div className="in-columns">
-              <div className="stack">
+              <div className="stack" hidden={!news}>
+                {news && (
+                  <WhatsNew
+                    query={chosen(view).toString()}
+                    period={view.period}
+                    change={(period) => go({ period, page: view.page })}
+                    show={select}
+                  />
+                )}
+              </div>
+              <div className="stack" hidden={news}>
                 <div className="panel table-wrap">
                   <table aria-label="Instruments">
                     <thead>

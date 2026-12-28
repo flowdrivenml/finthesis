@@ -235,6 +235,25 @@ test("find instruments and their details", { timeout: 180_000 }, async () => {
       .getByRole("checkbox", { name: "Kraken", exact: true })
       .waitFor();
 
+    // What's new, from the saved history: the change the earlier refresh found.
+    await page.goto(new URL("/instruments?status=any", page.url()).href);
+    await page.getByRole("button", { name: "What’s new" }).click();
+    await page.waitForURL(/tab=new/);
+    await page.getByText("History starts with the first refresh").waitFor();
+    await page.getByRole("button", { name: "30 days" }).click();
+    const changed = page.getByRole("region", { name: "Changed" });
+    await page.getByRole("region", { name: "New", exact: true }).waitFor();
+    await shot("whats-new");
+    await changed
+      .getByRole("button", { name: /BTCUSDT/ })
+      .first()
+      .click();
+    await details.getByText("What changed").waitFor();
+    await page.getByRole("button", { name: "Since the last refresh" }).click();
+    await page.waitForURL(/period=last/);
+    await page.getByRole("button", { name: "All instruments" }).click();
+    await table.waitFor();
+
     // Nothing went out while looking around.
     assert.equal(outside, 0);
     await page.setViewportSize({ width: 390, height: 800 });
