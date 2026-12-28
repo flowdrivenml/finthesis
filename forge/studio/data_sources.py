@@ -81,8 +81,9 @@ class DataType(Strict):
 class Offered(Strict):
     type: str
     status: Literal["works", "later"]
-    # Downloaded by finthesis-adapters instead of the historical downloader.
-    via: Literal["adapter"] | None = None
+    # Downloaded by finthesis-adapters, or on the source's own Get data page,
+    # instead of the historical downloader.
+    via: Literal["adapter", "get-data"] | None = None
 
 
 class Pair(Strict):

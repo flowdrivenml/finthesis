@@ -59,7 +59,7 @@ function close(kind: Catalogue["kinds"][number]) {
   const types = ["spot", "perpetual", "future", "stock"] as const;
   const found = types.flatMap((type) => {
     const sources = kind.sources
-      .filter((source) => source[type] && !source.adapter)
+      .filter((source) => source[type] && !source.adapter && !source.page)
       .map((source) => source.name);
     return sources.length
       ? [`${sources.join(", ")} for ${names[type]} markets`]
@@ -75,6 +75,9 @@ export default function GetData(workspace: Workspace) {
     <Page {...workspace} />
   );
 }
+
+/** Fetched here for an instrument chosen above, not on a page of its own. */
+const picks = (source: Kind["sources"][number]) => !source.page;
 
 /** The exchange's own name, typed when the list cannot help. */
 type Own = { symbol: string; type: "spot" | "perpetual" | "stock" };
@@ -567,11 +570,12 @@ function Page(workspace: Workspace) {
               </section>
 
               <section className="panel" aria-label="Sources">
-                {nobody && !kind.own_files && (
+                {nobody && !kind.own_files && kind.sources.some(picks) && (
                   <p className="muted">Choose an instrument to get its data.</p>
                 )}
                 {!nobody &&
                   !kind.own_files &&
+                  kind.sources.some(picks) &&
                   kind.sources.every((s) => !at(s.id, kind).targets.length) && (
                     <p>
                       No source here has {kind.name.toLowerCase()} for{" "}
@@ -583,6 +587,35 @@ function Page(workspace: Workspace) {
                   )}
                 <ul className="gd-sources">
                   {kind.sources.map((source) => {
+                    if (source.page)
+                      return (
+                        <li key={source.id} aria-label={source.name}>
+                          <div>
+                            <strong>{source.name}</strong>
+                            <span className="muted">
+                              {source.spot ?? source.perpetual ?? source.option}
+                              {source.detail && `, ${source.detail}`}
+                            </span>
+                            <span className="gd-price">{source.price}</span>
+                            {source.note && <small>{source.note}</small>}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate(
+                                `/data-sources/${source.id}?` +
+                                  new URLSearchParams({
+                                    data: kind.id,
+                                    from,
+                                    to,
+                                  }),
+                              )
+                            }
+                          >
+                            Choose markets
+                          </button>
+                        </li>
+                      );
                     if (source.adapter)
                       return adapters.data?.ready ? (
                         <li key={source.id} aria-label={source.name}>

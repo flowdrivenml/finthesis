@@ -24,8 +24,10 @@ from forge.datastore.store import Store
 from forge.instruments.alpaca import Key
 from forge.shared.errors import FinThesisError
 
-from . import alpaca, engine
-from .targets import NAMES, DataTarget
+from . import alpaca, engine, more
+from .more.base import Context
+from .more.keys import Keys
+from .targets import ALL_NAMES, DataTarget, SourceTarget
 
 type GetState = Literal["queued", "running", "done", "failed", "stopped", "confirm"]
 type GetKind = Literal[
@@ -37,6 +39,7 @@ type GetKind = Literal[
     "order-book",
     "funding",
     "open-interest",
+    "liquidations",
 ]
 _KEPT = 30
 
@@ -44,7 +47,7 @@ _KEPT = 30
 class GetPart(BaseModel):
     """One instrument's one kind of data."""
 
-    target: DataTarget
+    target: DataTarget | SourceTarget
     kind: GetKind
     # The set of files, such as ``bars-1h``; the kind itself when left empty.
     data: str = ""
@@ -64,6 +67,10 @@ class GetJob(BaseModel):
     # Only these days, both ends included, when they are not all of them.
     only: list[tuple[date, date]] | None = None
     one_day: bool = False
+    # Ask a source again for days that are here or were empty.
+    refresh: bool = False
+    # The name of a login already set up on this computer; never a key.
+    login: str = ""
     confirmed: bool = False
     then: Literal["notebook", "download"] = "download"
     project: str | None = None
@@ -81,7 +88,7 @@ class GetJob(BaseModel):
     @property
     def label(self) -> str:
         symbols = ", ".join(dict.fromkeys(part.target.symbol for part in self.parts))
-        return f"{NAMES[self.source]} {symbols}"
+        return f"{ALL_NAMES[self.source]} {symbols}"
 
 
 # Makes the notebook of a finished job and returns its name.
@@ -99,6 +106,7 @@ class Queue:
         transport: httpx.AsyncBaseTransport | None = None,
         used: Callable[[GetJob, GetPart], None] | None = None,
         alpaca_key: Callable[[], Key | None] = lambda: None,
+        keys: Keys | None = None,
         **options: object,
     ) -> None:
         self.data_root = data_root
@@ -112,6 +120,7 @@ class Queue:
         self.used = used
         # Read when a download starts, so a removed key stops working at once.
         self.alpaca_key = alpaca_key
+        self.keys = keys or Keys()
         self._jobs: list[GetJob] | None = None
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
@@ -176,6 +185,17 @@ class Queue:
             job = self._find(job_id)
             if job.state in ("queued", "running"):
                 return job.model_copy(deep=True)
+            if more.costs(job.source):
+                # One yes is for one run: going on again costs money again.
+                job.refresh = False
+                if not confirmed:
+                    job.state = "confirm"
+                    job.message = (
+                        "Going on asks Amazon again, and Amazon charges you for it. Only "
+                        "files that are not here yet are downloaded."
+                    )
+                    self._save()
+                    return job.model_copy(deep=True)
             job.state, job.message = "queued", ""
             job.confirmed = job.confirmed or confirmed
             self._stop.discard(job.id)
@@ -223,6 +243,8 @@ class Queue:
             except Exception as error:  # Whatever happens, the page must hear of it.
                 job.state, job.message = "failed", f"The download failed ({type(error).__name__})."
             with self._lock:
+                if more.costs(job.source):
+                    job.confirmed = False
                 self._save()
 
     def _run(self, job: GetJob) -> None:
@@ -285,6 +307,15 @@ class Queue:
     async def _fetch(
         self, job: GetJob, part: GetPart, progress: engine.Progress, stopped: Callable[[], bool]
     ) -> None:
+        if isinstance(part.target, SourceTarget):
+            await more.SOURCES[job.source].run(
+                self.context(job, progress, stopped),
+                part.target,
+                part.kind,
+                job.first,
+                job.last,
+            )
+            return
         if job.source == "alpaca":
             settings = self.options.get("settings")
             await alpaca.run(
@@ -321,6 +352,33 @@ class Queue:
             only=job.only,
             **self.options,  # pyright: ignore[reportArgumentType]
         )
+
+    def context(
+        self,
+        job: GetJob | None = None,
+        progress: engine.Progress | None = None,
+        stopped: Callable[[], bool] = lambda: False,
+        *,
+        source: str = "",
+    ) -> Context:
+        """What a source with its own page works with."""
+        source = job.source if job else source
+        context = Context(
+            self.store(),
+            self.data_root,
+            self.folder,
+            progress or engine.Progress(),
+            transport=self.transport,
+            stopped=stopped,
+            today=self.options.get("today"),  # pyright: ignore[reportArgumentType]
+            key=self.keys.get(source) if more.SOURCES[source].INFO.takes_key else None,
+        )
+        if settings := self.options.get("settings"):
+            context.settings = settings  # pyright: ignore[reportAttributeAccessIssue]
+        if job:
+            context.confirmed, context.refresh = job.confirmed, job.refresh
+            context.keep, context.login = job.then == "download", job.login
+        return context
 
     def stop_source(self, source: str) -> None:
         with self._lock:

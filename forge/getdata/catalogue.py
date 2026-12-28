@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from .targets import NAMES
+from .targets import ALL_NAMES
 
 
 class KindSource(BaseModel):
@@ -28,6 +28,8 @@ class KindSource(BaseModel):
     note: str = ""
     # For bars and prices: the sizes the source has files for.
     intervals: list[str] = []
+    # It has its own page, with the source's own list of markets.
+    page: bool = False
     # Only through finthesis-adapters: the page of the source that offers it.
     adapter: str = ""
 
@@ -79,5 +81,5 @@ def load() -> GetCatalogue:
     found = GetCatalogue.model_validate(tomllib.loads(text))
     for kind in found.kinds:
         for source in kind.sources:
-            source.name = NAMES[source.id]
+            source.name = ALL_NAMES[source.id]
     return found

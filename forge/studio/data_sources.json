@@ -285,15 +285,16 @@
   {
    "id": "kraken",
    "name": "Kraken",
-   "about": "Trade history back to the first day of each pair.",
+   "about": "Every spot trade back to the first day of each pair.",
    "website": "https://www.kraken.com",
-   "terms": "Check its terms before sharing the data.",
+   "terms": "For your own use. Commercial use needs Kraken's permission.",
    "access": "free",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "bars",
@@ -310,21 +311,24 @@
    "name": "Lighter",
    "about": "Free daily files from a public AWS bucket.",
    "website": "https://lighter.xyz",
-   "terms": "Check its terms before sharing the data.",
+   "terms": "For your own research. Lighter's services are not offered in some countries: see its terms.",
    "access": "free",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "open_interest",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "mark_prices",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ],
    "ccxt": {
@@ -335,27 +339,31 @@
   {
    "id": "hyperliquid",
    "name": "Hyperliquid",
-   "about": "Order book snapshots and trades. The user pays AWS for the download.",
+   "about": "Its own order book, funding and trade files. You pay Amazon for the transfer.",
    "website": "https://hyperliquid.xyz",
-   "terms": "Check its terms before sharing the data.",
+   "terms": "Amazon charges you for the download. Its website terms exclude some countries, the US too.",
    "access": "paid",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "snapshots",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "funding",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "open_interest",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ],
    "ccxt": {
@@ -389,27 +397,32 @@
    "website": "https://www.cryptohftdata.com",
    "terms": "You can use it for your own research, but you cannot share or resell it.",
    "access": "free",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "order_book",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "funding",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "open_interest",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "liquidations",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ]
   },

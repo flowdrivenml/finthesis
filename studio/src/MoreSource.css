@@ -1,0 +1,34 @@
+/* The layout is Get data's, in one column. */
+.ms.gd {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ms-found {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 160px;
+  overflow: auto;
+  margin: 4px 0 8px;
+}
+.ms-found button {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.ms-plan,
+.ms-cost {
+  display: grid;
+  gap: 6px;
+  border-left: 3px solid var(--text);
+  padding-left: 12px;
+}
+.ms p a,
+.ms-plan a {
+  text-decoration: underline;
+}
+.ms-key > summary {
+  cursor: pointer;
+}
+.ms-key[open] > summary {
+  margin-bottom: 12px;
+}

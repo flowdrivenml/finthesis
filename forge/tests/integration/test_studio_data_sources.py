@@ -10,6 +10,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from forge.getdata import more
 from forge.historical.archives.sources.capabilities import source_capabilities
 from forge.historical.archives.sources.exchanges import HISTORICAL_EXCHANGES
 from forge.lab import environments as env
@@ -40,7 +41,7 @@ def test_works_means_the_downloader_accepts_it() -> None:
         (source.id, item.type, item.status)
         for source in catalogue.sources
         for item in source.data
-        if item.via
+        if item.via == "adapter"
     ]
     assert [(source, data) for source, data, status in adapted if status == "works"] == [
         ("binance", "bars"),
@@ -54,11 +55,29 @@ def test_works_means_the_downloader_accepts_it() -> None:
         ("okx", "bars"),
         ("okx", "funding"),
     ]
+    # Sources with their own Get data page: exactly what is built.
+    pages = {
+        source.id: {item.type for item in source.data if item.via == "get-data"}
+        for source in catalogue.sources
+    }
+    assert {key: value for key, value in pages.items() if value} == {
+        "cryptohftdata": {"trades", "order_book", "funding", "open_interest", "liquidations"},
+        "lighter": {"trades", "open_interest", "mark_prices"},
+        "kraken": {"trades"},
+        "hyperliquid": {"trades", "snapshots", "funding", "open_interest"},
+    }
+    assert all(
+        item.status == "works"
+        for source in catalogue.sources
+        for item in source.data
+        if item.via == "get-data"
+    )
+    assert set(more.SOURCES) == {key for key, value in pages.items() if value}
     assert {key: value for key, value in listed.items() if value} == supported
     assert set(supported) == set(HISTORICAL_EXCHANGES)
     for source in catalogue.sources:
         assert all(item.type in catalogue.types for item in source.data)
-        assert bool(source.tag) == (not listed[source.id])
+        assert bool(source.tag) == (not listed[source.id] and not pages[source.id])
     assert sum(len(group.sources) for group in catalogue.openbb) == 17
     # CCXT's own names; "gate" is its name for Gate.io.
     assert {s.id: s.ccxt.id for s in catalogue.sources if s.ccxt} == {

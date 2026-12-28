@@ -29,6 +29,7 @@ from forge.datastore import coverage
 from forge.datastore.store import MANIFEST, Dataset, Store, StoreError
 from forge.getdata import notebook, use
 from forge.getdata.jobs import GetJob
+from forge.getdata.targets import MORE_NAMES
 from forge.instruments.values import array, obj
 from forge.lab import editors, projects
 from forge.shared.errors import FinThesisError
@@ -45,6 +46,7 @@ from forge.studio.my_dataset import (
     MyWanted,
     MyWork,
     One,
+    reads_as,
     target_of,
 )
 from forge.studio.my_delete import Deleting, MyDelete, MyDeleteAsk, MyDeleted, MyDeletePlan
@@ -450,12 +452,12 @@ def _with_cell(text: str, python: bool, code: str, names: list[str], needs: str 
 
 def _source(store: Store, dataset: Dataset) -> notebook.Source | None:
     """What Get data's own notebooks say about an original, when it came from there."""
-    asked = target_of(dataset)
+    asked = reads_as(dataset)
     days = coverage.dates(coverage.coverage(dataset).days)
     if not asked or not days:
         return None
     folder = store.folder("raw", dataset.name)
-    return notebook.Source(asked[0], folder, days[0][0], days[-1][1], asked[2])
+    return notebook.Source(asked[0], folder, days[0][0], days[-1][1], asked[1])
 
 
 def _call(dataset: Dataset) -> tuple[str, str]:
@@ -502,7 +504,7 @@ def new_notebook(context: ApplicationContext, body: MyAppend) -> MyAppended:
     else:
         code = f"{IMPORT}\n\n{variable} = {call}\n{variable}"
         content = notebook.single(body.editor, code, f"data, {variable}")
-    if dataset.source == "alpaca":
+    if dataset.source == "alpaca" or dataset.source in MORE_NAMES:
         ignore_saved(paths, project)
     base = re.sub(r"[^a-z0-9]+", "-", dataset.name.lower()).strip("-")
     suffix = ".py" if body.editor == "marimo" else ".ipynb"
@@ -548,7 +550,7 @@ def append(context: ApplicationContext, body: MyAppend) -> MyAppended:
         # Its own next save could undo what is written here.
         raise FinThesisError("Close that notebook first.")
     dataset = Store(paths).load(body.name, body.kind)
-    if dataset.source == "alpaca":
+    if dataset.source == "alpaca" or dataset.source in MORE_NAMES:
         ignore_saved(paths, project)
     with ExitStack() as stack:
         folder = projects.checked_directory(stack, project)

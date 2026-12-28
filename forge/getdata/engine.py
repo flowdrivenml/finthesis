@@ -31,7 +31,7 @@ from forge.shared.http.client import HttpClient
 from forge.shared.http.configured import open_configured_http_client
 
 from .files import find
-from .targets import NAMES, DataTarget
+from .targets import ALL_NAMES, NAMES, DataTarget, SourceTarget
 
 FOLDER = "downloads"
 BIG = 5 * 1000**3
@@ -464,7 +464,7 @@ async def _fetch(
 def add_raw(
     data: Store,
     downloads: Path,
-    target: DataTarget,
+    target: DataTarget | SourceTarget,
     kind: str,
     name: str,
     files: list[dict[str, object]],
@@ -482,7 +482,7 @@ def add_raw(
         "type": kind,
         "format": "csv.gz" if suffix.endswith("csv.gz") else suffix.rsplit(".", 1)[-1],
         "source": target.source,
-        "terms": f"The original files of {NAMES[target.source]}, unchanged. Their terms apply.",
+        "terms": f"The original files of {ALL_NAMES[target.source]}, unchanged. Their terms apply.",
         "markets": [target.market()],
         "versions": [{"version": 1, "created_at": datetime.now(UTC).isoformat(), "files": files}],
         # What a source says about itself replaces the general words.

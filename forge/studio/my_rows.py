@@ -19,7 +19,7 @@ from forge.datastore import coverage
 from forge.datastore.coverage import Coverage, Run
 from forge.datastore.store import MANIFEST, Dataset, File, Store, StoreError
 from forge.getdata import use
-from forge.getdata.targets import NAMES
+from forge.getdata.targets import ALL_NAMES
 from forge.lab import projects
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
@@ -48,12 +48,11 @@ _KINDS: tuple[tuple[str, str, bool], ...] = (
 _STEP = re.compile(r"(?:^|-)(\d{1,3})(s|m|h|d|w)(?:-|$)")
 _UNITS = {"s": "second", "m": "minute", "h": "hour", "d": "day", "w": "week"}
 _PLACES = {
-    **NAMES,
+    **ALL_NAMES,
     MINE: "My files",
     "openbb": "OpenBB",
     "ccxt": "CCXT",
     "deribit": "Deribit",
-    "kraken": "Kraken",
     "dukascopy": "Dukascopy",
     "databento": "Databento",
 }

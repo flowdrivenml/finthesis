@@ -2174,6 +2174,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/get-data/more/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** State */
+        get: operations["state_api_v1_get_data_more__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/{id}/markets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Markets */
+        get: operations["markets_api_v1_get_data_more__id__markets_get"];
+        put?: never;
+        /** Fetch */
+        post: operations["fetch_api_v1_get_data_more__id__markets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/{id}/logins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Logins */
+        get: operations["logins_api_v1_get_data_more__id__logins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan */
+        post: operations["plan_api_v1_get_data_more__id__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/{id}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get */
+        post: operations["get_api_v1_get_data_more__id__queue_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/cryptohftdata/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save */
+        post: operations["save_api_v1_get_data_more_cryptohftdata_key_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/get-data/more/cryptohftdata/key/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove */
+        post: operations["remove_api_v1_get_data_more_cryptohftdata_key_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/get-data": {
         parameters: {
             query?: never;
@@ -7890,6 +8010,16 @@ export interface components {
              */
             one_day: boolean;
             /**
+             * Refresh
+             * @default false
+             */
+            refresh: boolean;
+            /**
+             * Login
+             * @default
+             */
+            login: string;
+            /**
              * Confirmed
              * @default false
              */
@@ -7947,13 +8077,14 @@ export interface components {
             notebook: string;
         };
         /** @enum {string} */
-        GetKind: "bars" | "mark-index" | "trades" | "option-trades" | "quotes" | "order-book" | "funding" | "open-interest";
+        GetKind: "bars" | "mark-index" | "trades" | "option-trades" | "quotes" | "order-book" | "funding" | "open-interest" | "liquidations";
         /**
          * GetPart
          * @description One instrument's one kind of data.
          */
         GetPart: {
-            target: components["schemas"]["DataTarget"];
+            /** Target */
+            target: components["schemas"]["DataTarget"] | components["schemas"]["SourceTarget"];
             kind: components["schemas"]["GetKind"];
             /**
              * Data
@@ -9129,6 +9260,11 @@ export interface components {
              */
             intervals: string[];
             /**
+             * Page
+             * @default false
+             */
+            page: boolean;
+            /**
              * Adapter
              * @default
              */
@@ -9549,6 +9685,8 @@ export interface components {
              */
             hold: boolean;
         };
+        /** @enum {string} */
+        MoreId: "cryptohftdata" | "lighter" | "kraken" | "hyperliquid";
         /**
          * MyAbout
          * @description What the panel says besides the row and the files.
@@ -11950,6 +12088,11 @@ export interface components {
             inside: boolean;
             /** Beside */
             beside: boolean;
+            /**
+             * Source
+             * @default Alpaca
+             */
+            source: string;
         };
         Scalar: string | number | boolean;
         /** @enum {string} */
@@ -12267,6 +12410,266 @@ export interface components {
         };
         /** @enum {string} */
         Source: "binance" | "bybit" | "okx";
+        /** SourceChoice */
+        SourceChoice: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * About
+             * @default
+             */
+            about: string;
+            /** Data */
+            data?: string[];
+            /**
+             * Since
+             * @default
+             */
+            since: string;
+            /**
+             * Until
+             * @default
+             */
+            until: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** SourceGet */
+        SourceGet: {
+            /**
+             * Venue
+             * @default
+             */
+            venue: string;
+            /** Data */
+            data: string;
+            /** Symbols */
+            symbols: string[];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * Refresh
+             * @default false
+             */
+            refresh: boolean;
+            /**
+             * Login
+             * @default
+             */
+            login: string;
+            /**
+             * Yes
+             * @default false
+             */
+            yes: boolean;
+            /**
+             * Then
+             * @default download
+             * @enum {string}
+             */
+            then: "notebook" | "download";
+            /** Project */
+            project?: string | null;
+            /**
+             * Editor
+             * @default marimo
+             * @enum {string}
+             */
+            editor: "marimo" | "jupyter";
+        };
+        /**
+         * SourceInfo
+         * @description What a source's page says before anything is asked of the source.
+         */
+        SourceInfo: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Terms */
+            terms: string;
+            /** Terms Url */
+            terms_url: string;
+            /** Docs Url */
+            docs_url: string;
+            /** Data */
+            data: components["schemas"]["SourceChoice"][];
+            /** Venues */
+            venues?: components["schemas"]["SourceChoice"][];
+            /** Notes */
+            notes?: string[];
+            /**
+             * Cost
+             * @default
+             */
+            cost: string;
+            /**
+             * Cost Url
+             * @default
+             */
+            cost_url: string;
+            /**
+             * Takes Key
+             * @default false
+             */
+            takes_key: boolean;
+            /**
+             * Takes Login
+             * @default false
+             */
+            takes_login: boolean;
+        };
+        /** SourceKey */
+        SourceKey: {
+            /** Key */
+            key: string;
+        };
+        /** SourceList */
+        SourceList: {
+            /**
+             * Venue
+             * @default
+             */
+            venue: string;
+            /** Data */
+            data: string;
+        };
+        /**
+         * SourceMarket
+         * @description One line of a source's own list.
+         */
+        SourceMarket: {
+            /** Symbol */
+            symbol: string;
+            /** Label */
+            label: string;
+            /** Type */
+            type: string;
+            /** Base */
+            base?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Number */
+            number?: number | null;
+            /** Price Step */
+            price_step?: string | null;
+            /** Size Step */
+            size_step?: string | null;
+        };
+        /** SourceMarkets */
+        SourceMarkets: {
+            /** Read */
+            read?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Found */
+            found?: components["schemas"]["SourceMarket"][];
+        };
+        /**
+         * SourcePlan
+         * @description What a download would be, said before it starts.
+         */
+        SourcePlan: {
+            /** Symbols */
+            symbols: string[];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /** Files */
+            files: number;
+            /** Bytes */
+            bytes?: number | null;
+            /** Seconds */
+            seconds?: number | null;
+            /**
+             * Days Here
+             * @default 0
+             */
+            days_here: number;
+            /**
+             * Days Wanted
+             * @default 0
+             */
+            days_wanted: number;
+            /** Notes */
+            notes?: string[];
+        };
+        /** SourceRequest */
+        SourceRequest: {
+            /**
+             * Venue
+             * @default
+             */
+            venue: string;
+            /** Data */
+            data: string;
+            /** Symbols */
+            symbols: string[];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * Refresh
+             * @default false
+             */
+            refresh: boolean;
+            /**
+             * Login
+             * @default
+             */
+            login: string;
+            /**
+             * Yes
+             * @default false
+             */
+            yes: boolean;
+        };
+        /** SourceState */
+        SourceState: {
+            info: components["schemas"]["SourceInfo"];
+            /**
+             * Connected
+             * @default false
+             */
+            connected: boolean;
+            /**
+             * Kept
+             * @default true
+             */
+            kept: boolean;
+        };
         /** SourceStatus */
         SourceStatus: {
             /** Id */
@@ -12294,6 +12697,31 @@ export interface components {
             source: string;
             /** Enabled */
             enabled: boolean;
+        };
+        /**
+         * SourceTarget
+         * @description One market as a source's own list names it.
+         */
+        SourceTarget: {
+            source: components["schemas"]["MoreId"];
+            /**
+             * Venue
+             * @default
+             */
+            venue: string;
+            type: components["schemas"]["GetType"];
+            /** Symbol */
+            symbol: string;
+            /** Base */
+            base?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Number */
+            number?: number | null;
+            /** Price Step */
+            price_step?: string | null;
+            /** Size Step */
+            size_step?: string | null;
         };
         /** Sources */
         Sources: {
@@ -17314,6 +17742,261 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdapterJob"];
+                };
+            };
+        };
+    };
+    state_api_v1_get_data_more__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    markets_api_v1_get_data_more__id__markets_get: {
+        parameters: {
+            query: {
+                data: string;
+                venue?: string;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceMarkets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fetch_api_v1_get_data_more__id__markets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceList"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceMarkets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logins_api_v1_get_data_more__id__logins_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_api_v1_get_data_more__id__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_v1_get_data_more__id__queue_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceGet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetJob"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_api_v1_get_data_more_cryptohftdata_key_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceKey"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_v1_get_data_more_cryptohftdata_key_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceState"];
                 };
             };
         };

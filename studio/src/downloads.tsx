@@ -89,7 +89,7 @@ export function Line({
             ? `Getting ${job.done} of ${job.files || "?"} files · ${gigabytes(job.bytes ?? 0)}`
             : job.state === "queued"
               ? "Waiting for the download before it."
-              : job.state === "confirm"
+              : job.state === "confirm" && !job.message
                 ? `This is ${job.size ? gigabytes(job.size) : "of unknown size"}. ${gigabytes(job.free ?? 0)} are free on this computer.`
                 : job.message}
         </span>
@@ -112,7 +112,7 @@ export function Line({
             className="primary"
             onClick={() => act("continue?confirmed=true")}
           >
-            Download anyway
+            {job.message ? "Yes, go on and charge me" : "Download anyway"}
           </button>
         )}
         {(job.state === "stopped" || job.state === "failed") && (

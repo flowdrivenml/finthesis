@@ -16,7 +16,8 @@ from pathlib import Path
 
 from forge.lab import editors, projects
 
-from .targets import NAMES, DataTarget
+from .more import notebooks as more
+from .targets import NAMES, DataTarget, SourceTarget
 
 # https://github.com/binance/binance-public-data
 _BINANCE_FUTURES = ["trade_id", "price", "qty", "quote_qty", "time", "is_buyer_maker"]
@@ -219,7 +220,7 @@ def first_hour_book(folder, day, names):
 class Source:
     """One dataset the notebook opens."""
 
-    target: DataTarget
+    target: DataTarget | SourceTarget
     folder: Path
     first: date
     last: date
@@ -238,6 +239,10 @@ class _Cell:
 
 
 def _call(source: Source, number: int) -> _Cell:
+    if isinstance(source.target, SourceTarget):
+        return _Cell(
+            *more.cell(source.target, source.data, source.folder, source.first, source.last, number)
+        )
     if source.target.source == "alpaca":
         return _alpaca(source, number)
     target, data = source.target, source.data
@@ -436,6 +441,7 @@ _GIVEN = {
     _SHEET_BOOK: ["first_sheet_book", "rows"],
     _HOUR_BOOK: ["first_hour_book"],
     _ALPACA: ["alpaca_bars"],
+    **more.GIVEN,
 }
 
 

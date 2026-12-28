@@ -241,7 +241,9 @@ class HttpClient:
             return response
 
     @asynccontextmanager
-    async def stream(self, url: str) -> AsyncGenerator[httpx.Response, None]:
+    async def stream(
+        self, url: str, *, headers: Mapping[str, str] | None = None
+    ) -> AsyncGenerator[httpx.Response, None]:
         """Stream GET while holding a slot; body failures propagate without replay.
 
         Only response acquisition is retried. A consumer must discard partial
@@ -250,7 +252,7 @@ class HttpClient:
         async with self._response(
             "GET",
             url,
-            headers={"Accept-Encoding": "identity"},
+            headers={"Accept-Encoding": "identity", **(headers or {})},
             streaming=True,
             follow_redirects=True,
         ) as response:

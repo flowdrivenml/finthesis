@@ -25,7 +25,7 @@ from forge.datastore import coverage
 from forge.datastore.store import MANIFEST, PART, Dataset, File, Store, StoreError, fingerprint
 from forge.getdata import alpaca, engine, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart
-from forge.getdata.targets import NAMES, DataTarget
+from forge.getdata.targets import ALL_NAMES, MORE_NAMES, DataTarget, SourceTarget
 from forge.shared.config.models import HttpSettings
 from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
@@ -169,6 +169,34 @@ def target_of(dataset: Dataset) -> tuple[DataTarget, GetKind, str] | None:
     except (ValidationError, ValueError):
         return None
     return target, cast(GetKind, kind), data
+
+
+def reads_as(dataset: Dataset) -> tuple[DataTarget | SourceTarget, str] | None:
+    """What a notebook needs to know to read this original, wherever it came from."""
+    if asked := target_of(dataset):
+        return asked[0], asked[2]
+    if dataset.kind != "raw" or dataset.source not in MORE_NAMES or not dataset.markets:
+        return None
+    market = dataset.markets[0]
+    data = dataset.name.rsplit("/", 1)[-1]
+    parts = (market.id or "").split(":")
+    try:
+        target = SourceTarget.model_validate(
+            {
+                "source": dataset.source,
+                "venue": parts[1] if len(parts) > 2 else "",
+                "type": market.instrument,
+                "symbol": market.symbol,
+                "base": market.base,
+                "quote": market.quote,
+                "number": (market.model_extra or {}).get("source_number"),
+                "price_step": market.tick_size,
+                "size_step": market.size_step,
+            }
+        )
+    except (ValidationError, ValueError):
+        return None
+    return (target, data) if target.dataset(data) == dataset.name else None
 
 
 def _runs(days: list[MyDays]) -> list[coverage.Run]:
@@ -344,7 +372,7 @@ class One:
             can_get=not why,
             why=why,
             get_data="" if own or not asked or elsewhere else self._prefilled(main, asked),
-            source_page="" if own or dataset.source not in NAMES else dataset.source,
+            source_page="" if own or dataset.source not in ALL_NAMES else dataset.source,
             day_bytes=each,
             missing_bytes=each * coverage.count(days.missing),
             converter=self.converter(pair),
