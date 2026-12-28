@@ -1,0 +1,151 @@
+.study {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+}
+.study p {
+  margin: 0;
+}
+.study h4 {
+  margin: 0 0 4px;
+  font-weight: var(--weight-strong);
+}
+.st-tabs,
+.st-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.st-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.st-list h3 {
+  margin: 0 0 8px;
+}
+.st-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.study .st-row {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  text-align: left;
+  background: var(--panel);
+  border-left: 3px solid transparent;
+}
+.study .st-row[aria-current="true"] {
+  background: var(--panel-active);
+  border-left-color: var(--up);
+}
+.st-row > span:first-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.st-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.st-start {
+  color: var(--text);
+}
+.st-detail {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 100px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.st-detail ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.st-detail .st-links {
+  list-style: none;
+  padding: 0;
+}
+.st-links li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.st-detail a:not(.button) {
+  text-decoration: underline;
+}
+.st-detail a svg {
+  display: inline;
+  width: 14px;
+  height: 14px;
+}
+.study .st-link {
+  display: inline;
+  min-height: 24px;
+  padding: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  font-weight: inherit;
+}
+.st-learn {
+  color: var(--up);
+}
+.st-mind {
+  color: color-mix(in srgb, #f59e0b 75%, var(--text));
+}
+.st-why {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.st-notes label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.st-how {
+  max-width: 760px;
+}
+.study .st-back {
+  display: none;
+  align-self: start;
+}
+@media (max-width: 900px) {
+  .st-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* One at a time: the list, or the entry with a way back. */
+  .study:not(.st-open) .st-detail,
+  .study.st-open .st-list {
+    display: none;
+  }
+  .study .st-back {
+    display: inline-flex;
+  }
+  .st-detail {
+    position: static;
+    max-height: none;
+  }
+}
