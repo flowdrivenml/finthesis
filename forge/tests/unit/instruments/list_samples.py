@@ -25,7 +25,7 @@ def stock(
     size: str | None = None,
     delisted: bool = False,
 ) -> dict[str, object]:
-    row: dict[str, object] = dict.fromkeys(_STOCK)
+    row: dict[str, object] = {column: None for column in _STOCK}
     row |= {"symbol": symbol, "name": name or f"{share or symbol} Company", "mic": mic}
     row |= {"country": country, "shareclass_figi": share, "isin": isin, "market_cap": size}
     return row | {"currency": "USD", "summary": "A long text.", "delisted": delisted}
