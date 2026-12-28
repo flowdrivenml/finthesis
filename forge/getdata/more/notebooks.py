@@ -73,26 +73,20 @@ _HYPERLIQUID = '''def hyperliquid_bytes(folder, day, number=0):
 
 _MASSIVE = '''def massive_rows(folder, day=None):
     """Massive's saved answers. day, for trades, picks the answers of one trading day."""
-    folder = Path(folder)
-    dataset = json.loads((folder / "dataset.json").read_text())
-    latest = max(dataset["versions"], key=lambda version: version["version"])
     rows = []
-    for file in sorted(latest["files"], key=lambda file: file.get("key") or file["path"]):
-        if day is None or (file.get("key") or "").startswith(f"{day}_"):
-            rows += json.loads((folder / file["path"]).read_text()).get("results") or []
+    # A file of trades is named and dated by its trading day.
+    for path in files_of(folder, day):
+        rows += json.loads(path.read_text()).get("results") or []
     if not rows:
         raise ValueError(f"There is nothing from Massive for these days in {folder}.")
     return pl.from_dicts(rows, infer_schema_length=None)'''
 
 _KALSHI = '''def kalshi_files(folder):
     """The answers Kalshi sent for one market: its own description, and the rest."""
-    folder = Path(folder)
-    dataset = json.loads((folder / "dataset.json").read_text())
-    latest = max(dataset["versions"], key=lambda version: version["version"])
     market, answers = {}, []
-    for file in sorted(latest["files"], key=lambda file: file.get("key") or file["path"]):
-        answer = json.loads((folder / file["path"]).read_text())
-        if (file.get("key") or "").endswith("market"):
+    for path in files_of(folder):
+        answer = json.loads(path.read_text())
+        if path.name.startswith("market."):
             # The one with a result is the newest.
             if not market.get("result"):
                 market = answer["market"]

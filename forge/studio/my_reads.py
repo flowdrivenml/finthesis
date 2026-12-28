@@ -31,6 +31,10 @@ class MyRead(BaseModel):
     different: str
     # Files that are gone, and whether they can be had again.
     lost: str
+    # Its cell reads the files without noting them. Only a new cell changes that.
+    needs_cell: bool = False
+    # Which dataset that cell would load.
+    dataset: str = ""
 
 
 class MyChoice(BaseModel):

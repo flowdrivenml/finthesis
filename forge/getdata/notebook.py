@@ -41,8 +41,8 @@ from pathlib import Path
 import polars as pl
 
 
-def files_of(folder, day):
-    \"\"\"The original files of a dataset that hold one UTC day, oldest first.\"\"\"
+def files_of(folder, day=None):
+    \"\"\"The original files of one UTC day, or of the whole dataset, oldest first.\"\"\"
     folder = Path(folder)
     try:
         # FinThesis notes which files were read, so a later run can say what changed.
@@ -54,15 +54,18 @@ def files_of(folder, day):
             return same
     dataset = json.loads((folder / "dataset.json").read_text())
     latest = max(dataset["versions"], key=lambda version: version["version"])
-    start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 10**9
-    end = start + 86_400 * 10**9
-    found = [
-        file
-        for file in latest["files"]
-        if file.get("start_time") is None or (file["start_time"] < end and file["end_time"] >= start)
-    ]
+    found = [file for file in latest["files"] if not file.get("deleted")]
+    if day is not None:
+        start = int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp()) * 10**9
+        end = start + 86_400 * 10**9
+        found = [
+            file
+            for file in found
+            if file.get("start_time") is None
+            or (file["start_time"] < end and file["end_time"] >= start)
+        ]
     if not found:
-        raise ValueError(f"There is no file for {day} in {folder}.")
+        raise ValueError(f"There is no file for {day or 'this dataset'} in {folder}.")
     found.sort(key=lambda file: (file.get("start_time") or 0, file["path"]))
     return [folder / file["path"] for file in found]"""
 

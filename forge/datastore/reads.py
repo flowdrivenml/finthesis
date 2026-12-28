@@ -445,14 +445,15 @@ def noted(dataset: Dataset, asked: Read, files: Iterable[File]) -> None:
         _say(f"What this notebook reads could not be noted: {error}")
 
 
-def day_files(folder: str | Path, day: date) -> list[Path] | None:
-    """For notebooks from Get data: the files of one day, or None to look yourself."""
+def day_files(folder: str | Path, day: date | None) -> list[Path] | None:
+    """For notebooks from Get data: the files of one day, or of the whole dataset when
+    ``day`` is None. None back means: look yourself."""
     folder = Path(folder)
     try:
         dataset = Dataset.model_validate_json((folder / MANIFEST).read_bytes())
     except (OSError, ValidationError):
         return None
-    asked = Read(kind=dataset.kind, name=dataset.name, days=[day])
+    asked = Read(kind=dataset.kind, name=dataset.name, days=None if day is None else [day])
     if (paths := chosen(folder, dataset, asked)) is not None:
         return paths
     if files := current(dataset, asked):

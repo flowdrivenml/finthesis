@@ -10168,6 +10168,16 @@ export interface components {
             different: string;
             /** Lost */
             lost: string;
+            /**
+             * Needs Cell
+             * @default false
+             */
+            needs_cell: boolean;
+            /**
+             * Dataset
+             * @default
+             */
+            dataset: string;
         };
         /** MyRow */
         MyRow: {

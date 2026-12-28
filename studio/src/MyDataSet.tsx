@@ -98,66 +98,131 @@ function Readers({ row }: { row: Row }) {
     onSettled: () =>
       client.invalidateQueries({ queryKey: ["my-data", "readers"] }),
   });
+  const add = useMutation({
+    mutationFn: (body: Schema["MyAppend"]) =>
+      post<Schema["MyAppended"]>("/my-data/notebook", body),
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: ["my-data", "readers"] }),
+  });
   if (query.error) return <p role="alert">{query.error.message}</p>;
   const shown = query.data?.filter(
-    (read) => read.different || read.use === "same",
+    (read) => !read.needs_cell && (read.different || read.use === "same"),
   );
-  if (!shown?.length) return null;
+  const old = query.data?.filter((read) => read.needs_cell) ?? [];
+  const added = add.data && (
+    <p role="status">
+      Added a cell to {notebookTitle(add.data.notebook)}. It gives{" "}
+      <code>{add.data.variable}</code>: use that from now on.
+    </p>
+  );
+  const cells = old.length > 0 && (
+    <section aria-label="Notebooks that need a new cell">
+      <h3>These notebooks need a new cell</h3>
+      <p className="muted">
+        They do not note which files they read, so they cannot tell you when the
+        files change. A new cell at the end does. Your cells stay as they are.
+      </p>
+      {old.map((read) => (
+        <div
+          key={read.project + read.notebook + read.dataset}
+          className="md-reader"
+        >
+          <p>
+            <strong>{notebookTitle(read.notebook)}</strong>
+            <span className="muted"> in {displayName(read.project_name)}</span>
+          </p>
+          <div className="row">
+            <button
+              type="button"
+              disabled={add.isPending}
+              onClick={() =>
+                add.mutate({
+                  kind: "raw",
+                  name: read.dataset ?? "",
+                  project: read.project,
+                  notebook: read.notebook,
+                  editor: "marimo",
+                })
+              }
+            >
+              Add the new cell
+            </button>
+          </div>
+          {add.error &&
+            add.variables.notebook === read.notebook &&
+            add.variables.name === read.dataset && (
+              <p role="alert">{add.error.message}</p>
+            )}
+        </div>
+      ))}
+    </section>
+  );
+  if (!shown?.length)
+    return (
+      <>
+        {added}
+        {cells}
+      </>
+    );
   return (
-    <section aria-label="Notebooks that read other files now">
-      <h3>Same files or new ones</h3>
-      {shown.map((read) => {
-        const key = read.project + read.notebook + read.id;
-        const say = (use: "same" | "new") => () =>
-          choose.mutate({
-            id: read.id,
-            project: read.project,
-            notebook: read.notebook,
-            use,
-          });
-        return (
-          <div key={key} className="md-reader">
-            <p>
-              <strong>{notebookTitle(read.notebook)}</strong>
-              <span className="muted">
-                {" "}
-                in {displayName(read.project_name)}
-              </span>
-            </p>
-            <p>
-              {read.use === "same"
-                ? `Reads the same files as ${read.result ? "the saved result" : "before"}.`
-                : read.different}
-            </p>
-            {read.lost && <p className="muted">{read.lost}</p>}
-            <div className="row">
-              {read.use === "new" && (
+    <>
+      {added}
+      {cells}
+      <section aria-label="Notebooks that read other files now">
+        <h3>Same files or new ones</h3>
+        {shown.map((read) => {
+          const key = read.project + read.notebook + read.id;
+          const say = (use: "same" | "new") => () =>
+            choose.mutate({
+              id: read.id,
+              project: read.project,
+              notebook: read.notebook,
+              use,
+            });
+          return (
+            <div key={key} className="md-reader">
+              <p>
+                <strong>{notebookTitle(read.notebook)}</strong>
+                <span className="muted">
+                  {" "}
+                  in {displayName(read.project_name)}
+                </span>
+              </p>
+              <p>
+                {read.use === "same"
+                  ? `Reads the same files as ${read.result ? "the saved result" : "before"}.`
+                  : read.different}
+              </p>
+              {read.lost && <p className="muted">{read.lost}</p>}
+              <div className="row">
+                {read.use === "new" && (
+                  <button
+                    type="button"
+                    disabled={!!read.lost || choose.isPending}
+                    onClick={say("same")}
+                  >
+                    Same files as before
+                  </button>
+                )}
                 <button
                   type="button"
-                  disabled={!!read.lost || choose.isPending}
-                  onClick={say("same")}
+                  disabled={choose.isPending}
+                  onClick={say("new")}
                 >
-                  Same files as before
+                  Use the new files
                 </button>
-              )}
-              <button
-                type="button"
-                disabled={choose.isPending}
-                onClick={say("new")}
-              >
-                Use the new files
-              </button>
+              </div>
+              {choose.error &&
+                choose.variables.id === read.id &&
+                choose.variables.notebook === read.notebook && (
+                  <p role="alert">{choose.error.message}</p>
+                )}
             </div>
-            {choose.error &&
-              choose.variables.id === read.id &&
-              choose.variables.notebook === read.notebook && (
-                <p role="alert">{choose.error.message}</p>
-              )}
-          </div>
-        );
-      })}
-      <p className="muted">Run the notebook again after you choose.</p>
-    </section>
+          );
+        })}
+        <p className="muted">Run the notebook again after you choose.</p>
+      </section>
+    </>
   );
 }
 

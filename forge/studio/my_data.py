@@ -50,7 +50,12 @@ from forge.studio.my_dataset import (
     target_of,
 )
 from forge.studio.my_delete import Deleting, MyDelete, MyDeleteAsk, MyDeleted, MyDeletePlan
-from forge.studio.my_reads import MyChoice, MyRead, choose, readers
+from forge.studio.my_reads import (
+    MyChoice,
+    MyRead,
+    choose,
+    readers,
+)
 from forge.studio.my_rows import MyRows, rows
 
 PAGE = 50
@@ -469,16 +474,78 @@ def _call(dataset: Dataset) -> tuple[str, str]:
     return f'data("{dataset.name}", kind="raw")', variable + "_files"
 
 
+# How a reader that noted nothing listed a dataset's files.
+_UNNOTED = 'sorted(latest["files"], key='
+_LARGEST_NOTEBOOK = 20_000_000
+
+
 def _follows(text: str, folder: str) -> bool:
     """Whether the notebook opens the folder with a reader that notes what it read.
 
     Notebooks made before that was noted get a new cell when the user asks for one.
     """
-    cells = re.split(r'(?m)^@app\.cell|"cell_type"', text.replace('\\"', '"'))
+    text = text.replace('\\"', '"')
+    cells = re.split(r'(?m)^@app\.cell|"cell_type"', text)
     noting = [cell for cell in cells if "forge.datastore.reads" in cell]
     # Get data's own notebooks have the reader in a cell that the others share.
     shared = any("def read_" not in cell for cell in noting)
-    return any(folder in cell and (shared or cell in noting) for cell in cells)
+    # Massive's and Kalshi's first readers noted nothing, beside a shared cell that does.
+    stale = _UNNOTED in text
+    return any(
+        folder in cell
+        and (
+            (cell in noting and _UNNOTED not in cell)
+            or (shared and not (stale and re.search(r"\b(massive_rows|kalshi_\w+)\(", cell)))
+        )
+        for cell in cells
+    )
+
+
+def behind(context: ApplicationContext, wanted: list[tuple[str, str]]) -> list[MyRead]:
+    """Notebooks from Get data that open these files without noting which ones."""
+    store = Store(context.paths)
+    folders: dict[str, str] = {}
+    for kind, name in wanted:
+        if kind != "raw":
+            continue
+        try:
+            if source := _source(store, store.load(name, "raw")):
+                folders[repr(str(source.folder))] = name
+        except StoreError:
+            continue
+    found: list[MyRead] = []
+    if not folders:
+        return found
+    for project in projects.discover(context.paths, limit=512).projects:
+        for file in editors.notebooks(project):
+            path = project.directory / "notebooks" / file
+            try:
+                if path.stat().st_size > _LARGEST_NOTEBOOK:
+                    continue
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            plain = text.replace('\\"', '"')
+            for folder, name in folders.items():
+                if folder not in plain or _follows(text, folder):
+                    continue
+                found.append(
+                    MyRead(
+                        id="",
+                        project=project.id,
+                        project_name=project.name,
+                        notebook="notebooks/" + file,
+                        format="original",
+                        files=0,
+                        result=None,
+                        use="new",
+                        different="",
+                        lost="",
+                        needs_cell=True,
+                        dataset=name,
+                    )
+                )
+    return found
 
 
 def with_dataset(store: Store, text: str, python: bool, dataset: Dataset) -> tuple[str, str, bool]:
@@ -699,7 +766,8 @@ def router(
     def who_reads(id: str) -> list[MyRead]:
         try:
             both = chosen.pair(id).both
-            return readers(context, [(held.dataset.kind, held.dataset.name) for held in both])
+            wanted = [(held.dataset.kind, held.dataset.name) for held in both]
+            return readers(context, wanted) + behind(context, wanted)
         except (FinThesisError, OSError) as error:
             raise refuse(error) from None
 
