@@ -1762,6 +1762,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/my-data/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep */
+        post: operations["keep_api_v1_my_data_keep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data/delete-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Files */
+        post: operations["delete_files_api_v1_my_data_delete_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/my-data/notebook": {
         parameters: {
             query?: never;
@@ -2413,6 +2447,23 @@ export interface paths {
         put?: never;
         /** Delete */
         post: operations["delete_api_v1_projects__project_id__import_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/import/only-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Only Data */
+        get: operations["only_data_api_v1_projects__project_id__import_only_data_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7533,6 +7584,8 @@ export interface components {
              * @default false
              */
             environment: boolean;
+            /** Data */
+            data?: string[];
         };
         /** ImportDownload */
         ImportDownload: {
@@ -8936,6 +8989,26 @@ export interface components {
             stage?: string | null;
             /** Instrument Type */
             instrument_type?: string | null;
+            /**
+             * Keep
+             * @default true
+             */
+            keep: boolean;
+            /**
+             * Used By
+             * @default []
+             */
+            used_by: string[];
+            /**
+             * Gone
+             * @default []
+             */
+            gone: string[];
+            /**
+             * Downloaded
+             * @default false
+             */
+            downloaded: boolean;
         };
         /** MyName */
         MyName: {
@@ -9198,6 +9271,16 @@ export interface components {
             version: string;
             /** Reviewed */
             reviewed: boolean;
+        };
+        /**
+         * OnlyDataset
+         * @description A dataset that only the project being deleted uses.
+         */
+        OnlyDataset: {
+            /** Name */
+            name: string;
+            /** Bytes */
+            bytes: string;
         };
         /** Open */
         Open: {
@@ -15170,6 +15253,72 @@ export interface operations {
             };
         };
     };
+    keep_api_v1_my_data_keep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyName"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_files_api_v1_my_data_delete_files_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyName"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     notebook_api_v1_my_data_notebook_post: {
         parameters: {
             query?: never;
@@ -16477,6 +16626,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    only_data_api_v1_projects__project_id__import_only_data_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlyDataset"][];
                 };
             };
             /** @description Validation Error */

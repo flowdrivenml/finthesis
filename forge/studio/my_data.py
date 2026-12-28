@@ -22,12 +22,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from forge.datasets import workspace_inventory
 from forge.datastore.store import Dataset, Store, StoreError
+from forge.getdata import use
 from forge.lab import editors, projects
 from forge.shared.database.connection import selected_registry_id
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
 from forge.startup.context import ApplicationContext
 from forge.studio import datasets
+from forge.studio.get_data import ProjectData
 
 PAGE = 50
 PREVIEW = 20
@@ -49,6 +51,13 @@ class MyItem(BaseModel):
     key: str | None = None  # an old dataset's key on the Datasets page
     stage: str | None = None
     instrument_type: str | None = None
+    # False only for data fetched for a project that nobody said to keep.
+    keep: bool = True
+    used_by: list[str] = []
+    # Projects that used it and are no longer there.
+    gone: list[str] = []
+    # Fetched by Get data, so its files can be fetched again and may be deleted.
+    downloaded: bool = False
 
 
 class MyPage(BaseModel):
@@ -138,6 +147,39 @@ def _new_items(store: Store) -> list[MyItem]:
     ]
 
 
+def _uses(context: ApplicationContext) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """The projects there are, and which datasets each one lists."""
+    found = projects.discover(context.paths).projects
+    named: dict[str, list[str]] = {}
+    for project in found:
+        try:
+            for name in use.listed(project):
+                named.setdefault(name, []).append(project.id)
+        except FinThesisError:
+            continue
+    return {project.id: project.name for project in found}, named
+
+
+def _describe(
+    item: MyItem,
+    store: Store,
+    dataset: Dataset,
+    data_root: Path,
+    there: dict[str, str],
+    named: dict[str, list[str]],
+) -> None:
+    """Fill in who uses a dataset and what may be done with it."""
+    noted = use.recorded(dataset.model_extra)
+    ids = dict.fromkeys([p["id"] for p in noted] + named.get(item.name, []))
+    item.keep = use.keeps(dataset.model_extra)
+    item.used_by = [there[i] for i in ids if i in there]
+    item.gone = [p["name"] for p in noted if p["id"] not in there]
+    files = [file for version in dataset.versions for file in version.files]
+    item.downloaded = all((file.model_extra or {}).get("url") for file in files) and use.inside(
+        store, data_root, item.name, item.kind
+    )
+
+
 def _old_item(row: datasets.Row) -> MyItem:
     number = f"publication {row.publication}" if row.publication else None
     parts = (row.exchange, row.symbol or number, row.data_type)
@@ -178,12 +220,14 @@ async def page(
     if stage == "new":
         found = [item for item in every if _wanted(item, source, type, state, search)]
         items = found[offset : offset + PAGE]
+        there, named = _uses(context)
         for item in items:
             # Sizes and times only: say at once when a file has gone or changed.
             try:
                 dataset = store.load(item.name, item.kind)
                 item.state = store.state(dataset, dataset.latest)
-            except StoreError:
+                _describe(item, store, dataset, context.paths.data_root, there, named)
+            except (StoreError, OSError):
                 item.state = "missing"
         if offset + PAGE < len(found):
             following = f"new:{offset + PAGE}"
@@ -368,6 +412,8 @@ def append(context: ApplicationContext, body: MyAppend) -> MyAppended:
         with os.fdopen(descriptor, encoding="utf-8") as handle:
             text, mode = handle.read(), os.fstat(handle.fileno()).st_mode
         updated, variable, added = with_line(text, file.endswith(".py"), dataset.name, variable)
+        # A second project using it is noted too.
+        use.record(Store(paths), project, dataset.name, dataset.kind)
         if added:
             temporary = f".{file}.{uuid4().hex}.tmp"
             out = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode, dir_fd=inside)
@@ -379,7 +425,7 @@ def append(context: ApplicationContext, body: MyAppend) -> MyAppended:
     return MyAppended(notebook=body.notebook, variable=variable, added=added)
 
 
-def router(context: ApplicationContext) -> APIRouter:
+def router(context: ApplicationContext, data: ProjectData | None = None) -> APIRouter:
     api = APIRouter(prefix="/my-data")
 
     def refuse(error: Exception) -> HTTPException:
@@ -426,6 +472,41 @@ def router(context: ApplicationContext) -> APIRouter:
     def remove(body: MyName) -> MyName:
         try:
             Store(context.paths).remove(body.name, body.kind)
+            return body
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/keep")
+    def keep(body: MyName) -> MyName:
+        try:
+            Store(context.paths).mark(body.name, body.kind, keep=True)
+            return body
+        except (FinThesisError, OSError) as error:
+            raise refuse(error) from None
+
+    @api.post("/delete-files")
+    def delete_files(body: MyName) -> MyName:
+        try:
+            store = Store(context.paths)
+            dataset = store.load(body.name, body.kind)
+            item = MyItem(
+                origin="new",
+                kind=dataset.kind,
+                name=dataset.name,
+                type=dataset.type,
+                source=dataset.source,
+                start=None,
+                end=None,
+                bytes=None,
+                state="",
+            )
+            _describe(item, store, dataset, context.paths.data_root, {}, {})
+            if not item.downloaded:
+                raise FinThesisError("Only downloaded data can be deleted here.")
+            busy = data.busy() if data else set[str]()
+            if busy is None or body.name in busy:
+                raise FinThesisError("A download is using it. Stop it first.")
+            store.delete(body.name, body.kind, context.paths.data_root)
             return body
         except (FinThesisError, OSError) as error:
             raise refuse(error) from None

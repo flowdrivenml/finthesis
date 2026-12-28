@@ -517,7 +517,10 @@ class Store:
                     markets = {m.id: m for m in (current.markets if current else [])}
                     markets |= {m.id: m for m in (described.markets if described else [])}
                     suffix = "".join(paths[0].suffixes[-2:]).lstrip(".") or "unknown"
+                    # What is noted about a dataset that exists stays as it is.
+                    said_about = current or described
                     dataset = Dataset(
+                        **((said_about.model_extra or {}) if said_about else {}),
                         kind=kind,
                         name=name,
                         type=type,
@@ -610,6 +613,63 @@ class Store:
                 self.folder(dataset.kind, dataset.name) / MANIFEST,
                 dataset.model_dump_json(indent=2),
             )
+
+    def mark(
+        self,
+        name: str,
+        kind: str,
+        *,
+        keep: bool | None = None,
+        project: dict[str, str] | None = None,
+    ) -> None:
+        """Note in dataset.json that the user keeps it, or that a project uses it."""
+        with self.writing():
+            dataset = self.load(name, kind)
+            extra = dataset.model_extra
+            assert extra is not None
+            before = dict(extra)
+            if keep is not None:
+                extra["keep"] = keep
+            if project:
+                others = [p for p in extra.get("projects", []) if p.get("id") != project["id"]]
+                extra["projects"] = [*others, project]
+            if extra != before:
+                _write(self.folder(kind, name) / MANIFEST, dataset.model_dump_json(indent=2))
+
+    def delete(self, name: str, kind: str, inside: Path) -> int:
+        """Delete a dataset and its files under ``inside``. Returns the bytes freed.
+
+        A file that another dataset also names, or that lies elsewhere, stays.
+        """
+        with self.writing():
+            dataset = self.load(name, kind)
+            folder = self.folder(kind, name)
+            own = {
+                self.location(dataset, file).resolve()
+                for version in dataset.versions
+                for file in version.files
+            }
+            for other_kind, manifest in self._manifests():
+                if manifest != folder / MANIFEST:
+                    other = self._read(manifest)
+                    own -= {
+                        self.location(other, file).resolve()
+                        for version in other.versions
+                        for file in version.files
+                        if other.kind == other_kind
+                    }
+            # The list first: a stop halfway leaves stray files, never a broken dataset.
+            (folder / MANIFEST).unlink()
+            _sync_directory(folder)
+            with self._connect() as connection:
+                connection.execute("DELETE FROM datasets WHERE kind=? AND name=?", (kind, name))
+                self._index_markets(connection)
+            freed = 0
+            for path in own:
+                if path.is_relative_to(inside.resolve()) and path.is_file():
+                    freed += path.stat().st_size
+                    path.unlink()
+        return freed
 
     def remove(self, name: str, kind: str | None = None) -> Kind:
         """Take a dataset out of the list. Its files stay where they are."""

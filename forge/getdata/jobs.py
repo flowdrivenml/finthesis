@@ -94,7 +94,7 @@ class Queue:
         folder: str = "downloads",
         notebook: MakeNotebook | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
-        running: Callable[[], object] | None = None,
+        used: Callable[[GetJob, GetPart], None] | None = None,
         **options: object,
     ) -> None:
         self.data_root = data_root
@@ -104,7 +104,8 @@ class Queue:
         self.notebook = notebook
         self.transport = transport
         self.options = options
-        self._around = running
+        # Told after each part, whatever came of it.
+        self.used = used
         self._jobs: list[GetJob] | None = None
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
@@ -254,12 +255,14 @@ class Queue:
                         transport=self.transport,
                         stopped=show,
                         folder=self.folder,
+                        keep=job.then == "download",
                         **self.options,  # pyright: ignore[reportArgumentType]
                     )
                 )
                 part.state, part.message = "done", progress.message
             except engine.Stopped:
                 show()
+                self._used(job, part)
                 part.state = "queued"
                 job.state = "stopped"
                 job.message = "Stopped. Complete files are kept."
@@ -274,6 +277,7 @@ class Queue:
             except (httpx.HTTPError, OSError) as error:
                 part.state, part.message = "failed", engine.why(error)
             show()
+            self._used(job, part)
             part.days = progress.days
             before_files, before_done, before_bytes = job.files, job.done, job.bytes
         failed = [part for part in job.parts if part.state == "failed"]
@@ -288,6 +292,24 @@ class Queue:
                 job.notebook = self.notebook(job)
             except FinThesisError as error:
                 job.message += f" The notebook could not be made: {error}"
+
+    def _used(self, job: GetJob, part: GetPart) -> None:
+        if not self.used or not part.dataset:
+            return
+        try:
+            self.used(job, part)
+        except (FinThesisError, OSError) as error:
+            part.state, part.message = "failed", str(error)
+
+    def busy_datasets(self) -> set[str]:
+        """What the queue is about to write."""
+        with self._lock:
+            return {
+                part.target.dataset(part.data or part.kind)
+                for job in self._load()
+                if job.state in ("queued", "running", "confirm")
+                for part in job.parts
+            }
 
     def wait(self) -> None:
         if thread := self._thread:

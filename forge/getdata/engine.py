@@ -144,6 +144,7 @@ async def run(
     stopped: Callable[[], bool] = lambda: False,
     today: date | None = None,
     folder: str = FOLDER,
+    keep: bool = True,
 ) -> None:
     """Get the missing files of one instrument from one source."""
     settings = settings or HttpSettings()
@@ -242,7 +243,7 @@ async def run(
         finally:
             # What arrived complete is kept, also after Stop.
             if added:
-                _add(data, data_root / folder, target, kind, name, added)
+                _add(data, data_root / folder, target, kind, name, added, keep)
         if progress.failed:
             raise FinThesisError(
                 f"{len(progress.failed)} of {len(needed)} files did not arrive. "
@@ -375,13 +376,15 @@ def _add(
     kind: str,
     name: str,
     files: list[dict[str, object]],
+    keep: bool,
 ) -> None:
     staging = downloads / ".adding" / uuid.uuid4().hex
     staging.mkdir(parents=True)
     suffix = "".join(Path(str(files[0]["path"])).suffixes[-2:]).lstrip(".")
-    manifest = {
+    manifest: dict[str, object] = {
         "finthesis": 1,
         "kind": "raw",
+        "keep": keep,
         "name": name,
         "type": kind,
         "format": "csv.gz" if suffix.endswith("csv.gz") else suffix.rsplit(".", 1)[-1],

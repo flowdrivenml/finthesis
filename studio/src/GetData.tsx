@@ -490,6 +490,14 @@ function Page({ navigate, projects, project }: Workspace) {
                   ))}
               </div>
             </div>
+            {then.then === "notebook" && !!projects.length && (
+              <p className="muted">
+                <small>
+                  New data belongs to this project. If you delete the project,
+                  FinThesis asks whether to delete the data too.
+                </small>
+              </p>
+            )}
           </section>
 
           <section className="panel" aria-label="Sources">

@@ -20,6 +20,7 @@ from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 from forge.startup.context import ApplicationContext
 from forge.studio import links, my_data
+from forge.studio.get_data import OnlyDataset, ProjectData
 
 UPLOAD_LIMIT = fetch.MAX_BYTES
 _RUNNING = 4
@@ -60,6 +61,8 @@ class ImportDeletion(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirm: str = Field(max_length=256)
     environment: bool = False
+    # The datasets the person ticked; only those still safe to delete are deleted.
+    data: list[str] = Field(default_factory=list[str], max_length=1000)
 
 
 class ImportChange(BaseModel):
@@ -175,7 +178,9 @@ def _candidates(paths: ProjectPaths) -> list[own_data.Candidate]:
     return found
 
 
-def router(context: ApplicationContext, jobs: Jobs | None = None) -> APIRouter:
+def router(
+    context: ApplicationContext, jobs: Jobs | None = None, only: ProjectData | None = None
+) -> APIRouter:
     api = APIRouter()
     paths = context.paths
     jobs = jobs or Jobs()
@@ -267,7 +272,16 @@ def router(context: ApplicationContext, jobs: Jobs | None = None) -> APIRouter:
 
     @api.post("/projects/{project_id}/import/delete")
     def delete(project_id: UUID, body: ImportDeletion) -> str:
-        return runnable.delete(paths, project(project_id), body.confirm, body.environment)
+        item = project(project_id)
+        # Checked now, while the project's own list is still there.
+        chosen = [o for o in only.offered(item) if o.name in body.data] if only else []
+        said = runnable.delete(paths, item, body.confirm, body.environment)
+        return f"{said} {only.delete(chosen)}" if only and chosen else said
+
+    @api.get("/projects/{project_id}/import/only-data")
+    def only_data(project_id: UUID) -> list[OnlyDataset]:
+        found = only.offered(project(project_id)) if only else []
+        return [OnlyDataset(name=item.name, bytes=str(item.bytes)) for item in found]
 
     @api.post("/projects/{project_id}/import/updates")
     def updates(project_id: UUID) -> ImportUpdates:

@@ -13,11 +13,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from forge.datastore.store import Store
-from forge.getdata import catalogue, notebook
+from forge.getdata import catalogue, notebook, use
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
 from forge.getdata.targets import NAMES, Target, category
 from forge.instruments.browse import Saved, Snapshot
 from forge.lab import projects
+from forge.lab.projects import imported
 from forge.shared.database.connection import database_environment
 from forge.shared.errors import FinThesisError
 from forge.shared.ownership import WorkspaceOwnership
@@ -232,6 +233,21 @@ def _day(ns: int) -> date:
     return datetime.fromtimestamp(ns // 1_000_000_000, UTC).date()
 
 
+def note_use(
+    context: ApplicationContext, store: Callable[[], Store]
+) -> Callable[[GetJob, GetPart], None]:
+    def used(job: GetJob, part: GetPart) -> None:
+        data = store()
+        if not (data.folder("raw", part.dataset) / "dataset.json").is_file():
+            return
+        if job.then == "notebook" and job.project:
+            use.record(data, projects.resolve(context.paths, job.project), part.dataset)
+        else:
+            data.mark(part.dataset, "raw", keep=True)
+
+    return used
+
+
 def queue(context: ApplicationContext) -> Queue:
     testing = context.testing
 
@@ -249,8 +265,64 @@ def queue(context: ApplicationContext) -> Queue:
         store,
         folder="downloads-testing" if testing else "downloads",
         notebook=make_notebook(context, store),
+        used=note_use(context, store),
         settings=context.settings.http,
     )
+
+
+class OnlyDataset(BaseModel):
+    """A dataset that only the project being deleted uses."""
+
+    name: str
+    bytes: str
+
+
+class ProjectData:
+    """The data side of deleting a project. When in doubt, the data is kept."""
+
+    def __init__(
+        self, context: ApplicationContext, downloads: Queue, other_downloads: Callable[[], bool]
+    ) -> None:
+        self.context = context
+        self.downloads = downloads
+        self.other_downloads = other_downloads
+
+    def store(self) -> Store:
+        return Store(self.context.paths, testing=self.context.testing)
+
+    def busy(self) -> set[str] | None:
+        """The datasets being written; None when that cannot be told."""
+        return None if self.other_downloads() else self.downloads.busy_datasets()
+
+    def offered(self, project: projects.Project) -> list[use.Offered]:
+        try:
+            others = projects.discover(self.context.paths).projects
+            # A project used where it is keeps its code outside its folder.
+            elsewhere = tuple(
+                imported.files_root(other)
+                for other in others
+                if other.id != project.id and imported.record(other)
+            )
+        except (FinThesisError, OSError):
+            return []
+        return use.offered(self.context.paths, self.store(), project, self.busy(), elsewhere)
+
+    def delete(self, chosen: list[use.Offered]) -> str:
+        """Delete what was offered a moment ago; say what could not be."""
+        busy = self.busy()
+        done = 0
+        kept: list[str] = []
+        for item in chosen:
+            if busy is None or item.name in busy:
+                kept.append(f"{item.name} (a download is using it)")
+                continue
+            try:
+                self.store().delete(item.name, "raw", self.context.paths.data_root)
+                done += 1
+            except (FinThesisError, OSError) as error:
+                kept.append(f"{item.name} ({error})")
+        said = f"{done} {'dataset' if done == 1 else 'datasets'} deleted."
+        return said + (f" Kept: {', '.join(kept)}." if kept else "")
 
 
 def router(context: ApplicationContext, downloads: Queue) -> APIRouter:
