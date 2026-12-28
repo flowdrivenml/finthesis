@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from forge.datastore.store import Store
-from forge.getdata import alpaca, catalogue, engine, inside
+from forge.getdata import alpaca, catalogue, engine, inside, questions
 from forge.getdata.catalogue import DataKind, KindSource
 from forge.getdata.inside import Amounts, Inside
 from forge.getdata.jobs import GetJob, GetKind, GetPart, Queue
@@ -165,12 +165,14 @@ class OrderStart(BaseModel):
     project: str | None = None
     editor: Literal["marimo", "jupyter"] = "marimo"
     compare: bool = False
+    question: str = Field(default="", max_length=40)
 
 
 class OrderNotebook(OrderAsk):
     project: str
     editor: Literal["marimo", "jupyter"] = "marimo"
     compare: bool = False
+    question: str = Field(default="", max_length=40)
 
 
 class OrderOpened(BaseModel):
@@ -193,10 +195,33 @@ class ItemKind(BaseModel):
     sure: bool = True
 
 
+class QuestionNeed(BaseModel):
+    kind: GetKind
+    name: str
+    # Of the days that would be good to have.
+    days: int
+    here: int
+
+
+class ItemQuestion(BaseModel):
+    """A question to start from, and what it needs that is here already."""
+
+    id: str
+    ask: str
+    about: str
+    needs: list[QuestionNeed]
+    interval: Interval
+    first: date
+    last: date
+    # some: not every day is here, and still enough of them to begin.
+    state: Literal["ready", "some", "get"]
+
+
 class ItemData(BaseModel):
     label: str
     kinds: list[ItemKind]
     here: list[Holding]
+    questions: list[ItemQuestion] = Field(default_factory=list[ItemQuestion])
 
 
 @dataclass
@@ -680,6 +705,8 @@ class Orders:
             raise FinThesisError("This does not fit on your disk.")
         job.then, job.project, job.editor = body.then, body.project, body.editor
         job.compare = body.compare and body.then == "notebook"
+        if body.question and body.then == "notebook":
+            job.question = questions.find(body.question).id
         # The size was seen. When a source did not say it, the queue still asks first.
         job.confirmed = not check.unknown
         return self.downloads.add(job)
@@ -691,12 +718,15 @@ class Orders:
         if problem:
             raise FinThesisError(problem)
         lines = self._lines(body, chosen, wanted)
-        lines = [line for line in lines if line.state == "here"]
+        # A question says itself when its days are too few.
+        some = bool(body.question)
+        lines = [line for line in lines if line.state == "here" or (some and line.here)]
         if not lines:
             raise FinThesisError("This data is not here yet.")
         job = self._job(body, chosen, lines)
         job.then, job.project, job.editor = "notebook", body.project, body.editor
         job.compare = body.compare
+        job.question = questions.find(body.question).id if body.question else ""
         for part in job.parts:
             part.state, part.dataset = "done", part.target.dataset(part.data or part.kind)
         if not self.downloads.notebook or not (name := self.downloads.notebook(job)):
@@ -729,7 +759,53 @@ class Orders:
             row = self.saved.snapshot().find(item.exchange, item.section, item.symbol)
             assert row
             kinds += self._elsewhere(row, {kind.id for kind in kinds})
-        return ItemData(label=label, kinds=kinds, here=holdings.holdings(index, known))
+        return ItemData(
+            label=label,
+            kinds=kinds,
+            here=holdings.holdings(index, known),
+            questions=self._questions(item, chosen) if isinstance(chosen, _Chosen) else [],
+        )
+
+    def _questions(self, item: OrderItem, chosen: _Chosen) -> list[ItemQuestion]:
+        """What can be asked of this instrument. Read from this computer alone."""
+        first, last = questions.year(self.yesterday())
+        found: list[ItemQuestion] = []
+        kinds = {kind.id: kind for kind in catalogue.load().kinds}
+        for one in questions.for_target(chosen.target):
+            best: tuple[int, Interval, list[OrderLine]] | None = None
+            for step in questions.STEPS:
+                ask = OrderAsk(
+                    items=[item], kinds=[*one.needs], first=first, last=last, interval=step
+                )
+                wanted = self._dates(ask)[1]
+                lines = [self._line(ask, 0, chosen, kinds[need], wanted) for need in one.needs]
+                if any(line.state == "none" for line in lines):
+                    continue
+                # The smallest bars that do, unless finer ones are here for more days.
+                here = lines[one.needs.index("bars")].here
+                if best is None or here > best[0]:
+                    best = here, step, lines
+            if best is None:
+                continue
+            _, step, lines = best
+            ready = all(line.state == "here" for line in lines)
+            enough = all(line.here >= one.least for line in lines)
+            found.append(
+                ItemQuestion(
+                    id=one.id,
+                    ask=one.ask,
+                    about=one.about,
+                    needs=[
+                        QuestionNeed(kind=n.kind, name=n.name, days=n.wanted, here=n.here)
+                        for n in lines
+                    ],
+                    interval=step,
+                    first=first,
+                    last=last,
+                    state="ready" if ready else "some" if enough else "get",
+                )
+            )
+        return found
 
     def _elsewhere(self, row: dict[str, object], have: set[GetKind]) -> list[ItemKind]:
         """What sources with a page of their own offer for it, with their own rules."""

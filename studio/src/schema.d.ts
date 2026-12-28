@@ -8420,6 +8420,11 @@ export interface components {
              * @default false
              */
             compare: boolean;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
         };
         /** @enum {string} */
         GetKind: "bars" | "mark-index" | "trades" | "option-trades" | "quotes" | "order-book" | "funding" | "open-interest" | "liquidations";
@@ -9591,6 +9596,8 @@ export interface components {
             kinds: components["schemas"]["ItemKind"][];
             /** Here */
             here: components["schemas"]["Holding"][];
+            /** Questions */
+            questions?: components["schemas"]["ItemQuestion"][];
         };
         /**
          * ItemKind
@@ -9618,6 +9625,36 @@ export interface components {
              * @default true
              */
             sure: boolean;
+        };
+        /**
+         * ItemQuestion
+         * @description A question to start from, and what it needs that is here already.
+         */
+        ItemQuestion: {
+            /** Id */
+            id: string;
+            /** Ask */
+            ask: string;
+            /** About */
+            about: string;
+            /** Needs */
+            needs: components["schemas"]["QuestionNeed"][];
+            interval: components["schemas"]["Interval"];
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "some" | "get";
         };
         /** Job */
         Job: {
@@ -11459,6 +11496,11 @@ export interface components {
              * @default false
              */
             compare: boolean;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
         };
         /** OrderOpened */
         OrderOpened: {
@@ -11520,6 +11562,11 @@ export interface components {
              * @default false
              */
             compare: boolean;
+            /**
+             * Question
+             * @default
+             */
+            question: string;
         };
         /** Overlap */
         Overlap: {
@@ -12602,6 +12649,16 @@ export interface components {
             versions?: components["schemas"]["PackageVersion"][];
             /** Error */
             error?: string | null;
+        };
+        /** QuestionNeed */
+        QuestionNeed: {
+            kind: components["schemas"]["GetKind"];
+            /** Name */
+            name: string;
+            /** Days */
+            days: number;
+            /** Here */
+            here: number;
         };
         /** @enum {string} */
         Reading: "" | "read" | "reading" | "later";

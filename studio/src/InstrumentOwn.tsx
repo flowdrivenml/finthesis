@@ -7,16 +7,19 @@ import { api, post, type Workspace } from "./api";
 import { useDownloads } from "./downloads";
 import { dates } from "./myData";
 import { UseInNotebook } from "./MyDataSet";
+import { projectTitle } from "./names";
 import { MOST, type Item, type Kind } from "./order";
 import OrderPanel, { type Order } from "./OrderPanel";
 import { link } from "./report";
 import type { components } from "./schema";
+import { useThen } from "./then";
 import "./MyData.css";
 
 type Schema = components["schemas"];
 type OnPage = Schema["MineOnPage"];
 type Saved = Schema["MineSaved"];
 type ItemData = Schema["ItemData"];
+type ItemQuestion = Schema["ItemQuestion"];
 
 export type Only = "" | "saved" | "mine";
 /** One row of any of the lists: how it is named, and how its data can be had. */
@@ -489,6 +492,158 @@ export function DataPart({ own, one }: { own: Own; one: One }) {
             </li>
           );
         })}
+      </ul>
+      {!!data.questions?.length && (
+        <Questions own={own} one={one} questions={data.questions} />
+      )}
+    </section>
+  );
+}
+
+/** A click says what a question needs. Nothing is asked or downloaded by it. */
+function Questions({
+  own,
+  one,
+  questions,
+}: {
+  own: Own;
+  one: One;
+  questions: ItemQuestion[];
+}) {
+  const [open, setOpen] = useState("");
+  const { navigate, projects, project } = own.workspace;
+  const [chosen, remember] = useThen();
+  const client = useQueryClient();
+  const inProject = chosen.project || project || projects[0]?.id || "";
+  const make = useMutation({
+    mutationFn: (q: ItemQuestion) =>
+      post<Schema["OrderOpened"]>("/get-data/order/notebook", {
+        items: [itemOf(one)],
+        kinds: q.needs.map((need) => need.kind),
+        first: q.first,
+        last: q.last,
+        interval: q.interval,
+        project: inProject,
+        editor: chosen.editor,
+        question: q.id,
+      }),
+    onSuccess: (made) => {
+      void client.invalidateQueries({ queryKey: ["projects"] });
+      navigate(
+        `/notebooks/${made.project}?show=${encodeURIComponent("notebooks/" + made.notebook)}`,
+      );
+    },
+  });
+  return (
+    <section className="in-ask" aria-label="Start with a question">
+      <h3>Start with a question</h3>
+      <ul>
+        {questions.map((q) => (
+          <li key={q.id} aria-label={q.ask}>
+            <button
+              type="button"
+              aria-expanded={open === q.id}
+              onClick={() => {
+                make.reset();
+                setOpen(open === q.id ? "" : q.id);
+              }}
+            >
+              {q.ask}
+            </button>
+            {open === q.id && (
+              <div className="in-needs">
+                <p className="muted">{q.about}</p>
+                <p>It needs {dates({ first: q.first, last: q.last })}:</p>
+                <ul>
+                  {q.needs.map((need) => (
+                    <li key={need.kind}>
+                      <span>
+                        {need.name}
+                        {need.kind === "bars" && `, every ${q.interval}`}
+                      </span>
+                      <small className={need.here ? "in-have" : "muted"}>
+                        {need.here
+                          ? `You have ${need.here} of ${need.days} days`
+                          : "Not here yet"}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+                {q.state !== "get" &&
+                  (projects.length ? (
+                    <div className="row">
+                      <select
+                        aria-label="Project"
+                        value={inProject}
+                        onChange={(e) => remember({ project: e.target.value })}
+                      >
+                        {projects.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {projectTitle(item, projects)}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Notebook type"
+                        value={chosen.editor}
+                        onChange={(e) =>
+                          remember({
+                            editor: e.target.value as typeof chosen.editor,
+                          })
+                        }
+                      >
+                        <option value="marimo">Marimo</option>
+                        <option value="jupyter">Jupyter</option>
+                      </select>
+                    </div>
+                  ) : (
+                    <p className="muted">
+                      A notebook belongs to a project, and you have none yet.{" "}
+                      <button
+                        type="button"
+                        onClick={() => navigate("/projects?new=notebook")}
+                      >
+                        Create a project
+                      </button>
+                    </p>
+                  ))}
+                <div className="row">
+                  {q.state !== "get" && !!projects.length && (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={make.isPending}
+                      onClick={() => make.mutate(q)}
+                    >
+                      {q.state === "ready"
+                        ? "Open the notebook"
+                        : "Open it with these days"}
+                    </button>
+                  )}
+                  {q.state !== "ready" && (
+                    <button
+                      type="button"
+                      className={q.state === "get" ? "primary" : undefined}
+                      onClick={() =>
+                        own.order({
+                          items: [itemOf(one)],
+                          kinds: q.needs.map((need) => need.kind),
+                          interval: q.interval,
+                          first: q.first,
+                          last: q.last,
+                          question: { id: q.id, ask: q.ask },
+                        })
+                      }
+                    >
+                      Get what is missing
+                    </button>
+                  )}
+                </div>
+                {make.error && <p role="alert">{make.error.message}</p>}
+              </div>
+            )}
+          </li>
+        ))}
       </ul>
     </section>
   );

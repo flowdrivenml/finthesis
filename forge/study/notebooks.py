@@ -6,6 +6,7 @@ here downloads anything, and nothing is advice on what to trade.
 
 import json
 import os
+from collections.abc import Sequence
 from contextlib import ExitStack, suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -422,6 +423,11 @@ def content(kind: str, editor: Editor, store: Path) -> str:
         (form, source.replace("__STORE__", repr(str(store))))
         for form, source in NOTEBOOKS[kind].cells
     ]
+    return written(cells, editor)
+
+
+def written(cells: Sequence[tuple[str, str]], editor: Editor) -> str:
+    """A notebook of text ("md") and code cells."""
     if editor == "marimo":
         parts = ["import marimo\n\napp = marimo.App()\n"]
         parts.append("\n@app.cell\ndef _():\n    import marimo as mo\n\n    return (mo,)\n")

@@ -687,6 +687,10 @@ tr:is(:hover, :focus-within, .in-current) .in-tools {
   align-items: center;
   gap: 12px;
 }
+.in-data li > div > button {
+  flex-shrink: 0;
+  max-width: 60%;
+}
 .in-data li small {
   display: block;
 }
@@ -707,4 +711,31 @@ tr:is(:hover, :focus-within, .in-current) .in-tools {
 /* A word is never cut in two to make room for the panel; the table scrolls instead. */
 .in-page .table-wrap > table > tbody > tr > td {
   overflow-wrap: break-word;
+}
+
+.in-ask {
+  margin-top: 18px;
+}
+.in-ask > ul > li {
+  padding: 4px 0;
+  border: 0;
+}
+.in-ask > ul > li > button {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+}
+.in-ask .in-needs {
+  display: grid;
+  gap: 10px;
+  padding: 10px 0;
+}
+.in-needs > * {
+  min-width: 0;
+  margin: 0;
+}
+.in-needs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }

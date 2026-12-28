@@ -88,6 +88,8 @@ class GetJob(BaseModel):
 
     # One notebook with the prices of every instrument beside each other.
     compare: bool = False
+    # The question that the notebook asks, from ``questions.toml``.
+    question: str = ""
 
     @property
     def sources(self) -> list[str]:

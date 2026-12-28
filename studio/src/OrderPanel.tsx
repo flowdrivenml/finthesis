@@ -54,6 +54,8 @@ export type Order = {
   then?: "notebook" | "download";
   /** One notebook with the prices of all of them on one chart. */
   compare?: boolean;
+  /** The question that the notebook asks. It decides what is needed. */
+  question?: { id: string; ask: string };
 };
 
 type Props = {
@@ -84,9 +86,10 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
   const [chosen, remember] = useThen();
   const [meant, setMeant] = useState(order.then);
   const compare = !!order.compare;
+  const question = order.question;
   const then = {
     ...chosen,
-    then: compare ? "notebook" : (meant ?? chosen.then),
+    then: compare || question ? "notebook" : (meant ?? chosen.then),
   };
   const inProject = then.project || project || projects[0]?.id || "";
 
@@ -157,6 +160,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
         project: then.then === "notebook" ? inProject : null,
         editor: then.editor,
         compare,
+        question: question?.id ?? "",
       }),
     onSuccess: refresh,
   });
@@ -167,6 +171,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
         project: inProject,
         editor: then.editor,
         compare,
+        question: question?.id ?? "",
       }),
     onSuccess: (made) => {
       void client.invalidateQueries({ queryKey: ["projects"] });
@@ -216,16 +221,24 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
       <header className="between">
         <div>
           <h2 id="or-title" ref={heading} tabIndex={-1}>
-            {compare
-              ? `Compare ${many}`
-              : many > 1
-                ? `Get data for ${many}`
-                : "Get data"}
+            {question
+              ? question.ask
+              : compare
+                ? `Compare ${many}`
+                : many > 1
+                  ? `Get data for ${many}`
+                  : "Get data"}
           </h2>
           <p className="muted">
             {names.slice(0, 5).join(". ")}
             {names.length > 5 && ` and ${names.length - 5} more`}
           </p>
+          {question && (
+            <p className="muted">
+              This is what the question needs. When it is here, the notebook is
+              made.
+            </p>
+          )}
           {compare && (
             <p className="muted">
               Bars of each, and one chart where every price starts at 100.
@@ -259,12 +272,17 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
             <h3 id="or-what">What</h3>
             <div className="or-chips">
               {plan?.kinds
-                .filter((kind) => !compare || kind.id === "bars")
+                .filter((kind) =>
+                  question
+                    ? order.kinds.includes(kind.id)
+                    : !compare || kind.id === "bars",
+                )
                 .map((kind) => (
                   <button
                     key={kind.id}
                     type="button"
                     title={kind.about}
+                    disabled={!!question}
                     aria-pressed={kinds.includes(kind.id)}
                     onClick={() => {
                       changed();
@@ -284,6 +302,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                 One bar every
                 <select
                   value={every}
+                  disabled={!!question}
                   onChange={(e) => {
                     changed();
                     setEvery(e.target.value as Interval);
@@ -440,7 +459,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
 
           <section role="group" aria-labelledby="or-then">
             <h3 id="or-then">Then</h3>
-            {step !== "use" && !compare && (
+            {step !== "use" && !compare && !question && (
               <div className="or-chips">
                 {(
                   [
