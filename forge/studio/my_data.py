@@ -618,8 +618,9 @@ def append(context: ApplicationContext, body: MyAppend) -> MyAppended:
         raise FinThesisError("Close that notebook first.")
     dataset = Store(paths).load(body.name, body.kind)
     if dataset.source == "alpaca" or dataset.source in MORE_NAMES:
+        # Takes the workspace for itself, so it comes before this does.
         ignore_saved(paths, project)
-    with ExitStack() as stack:
+    with WorkspaceOwnership(paths), ExitStack() as stack:
         folder = projects.checked_directory(stack, project)
         inside = os.open("notebooks", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=folder)
         stack.callback(os.close, inside)
@@ -743,8 +744,7 @@ def router(
         try:
             if not body.notebook:
                 return new_notebook(context, body)
-            with WorkspaceOwnership(context.paths):
-                return append(context, body)
+            return append(context, body)
         except (FinThesisError, OSError, ValueError) as error:
             raise refuse(error) from None
 

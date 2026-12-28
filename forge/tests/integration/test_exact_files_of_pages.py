@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from forge.datastore import reads
 from forge.getdata import notebook
@@ -157,11 +159,15 @@ def test_an_old_notebook_is_pointed_out_and_left_alone(context: ApplicationConte
     assert (found.needs_cell, found.notebook, found.dataset) == (True, "notebooks/old.ipynb", name)
     assert path.read_text() == old
 
-    body = my_data.MyAppend.model_validate(
-        {"kind": "raw", "name": name, "project": project.id, "notebook": found.notebook}
-    )
-    assert my_data.append(context, body).added
+    # As the button asks it, through the route and its lock on the workspace.
+    app = FastAPI()
+    app.include_router(my_data.router(context))
+    body = {"kind": "raw", "name": name, "project": project.id, "notebook": found.notebook}
+    with TestClient(app) as studio:
+        said = studio.post("/my-data/notebook", json=body)
+        assert said.status_code == 200, said.text
+        assert said.json()["added"]
+        assert not studio.post("/my-data/notebook", json=body).json()["added"]
     cells = json.loads(path.read_text())["cells"]
     assert cells[: len(json.loads(old)["cells"])] == json.loads(old)["cells"]
     assert my_data.behind(context, [("raw", name)]) == []
-    assert not my_data.append(context, body).added
