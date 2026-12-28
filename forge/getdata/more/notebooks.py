@@ -6,6 +6,7 @@ Each gives: the helper it needs, the helper's name, the variable and the code.
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 from ..targets import MORE_NAMES, SourceTarget
@@ -21,8 +22,13 @@ _HOURS = '''def recorded_hours(folder, day, time):
         time=pl.from_epoch(time, time_unit=unit).dt.replace_time_zone("UTC")
     )'''
 
+_LIGHTER = '''def lighter_day(folder, day, column, value):
+    """One market's rows from Lighter's file of one UTC day, which holds every market."""
+    (path,) = files_of(folder, day)
+    return pl.scan_parquet(path).filter(pl.col(column) == value).collect()'''
+
 # The helpers, and the names each gives the other cells.
-GIVEN = {_HOURS: ["recorded_hours"]}
+GIVEN = {_HOURS: ["recorded_hours"], _LIGHTER: ["lighter_day"]}
 
 _UNITS = (
     "# Numbers are written as text to keep every digit: pl.col(\"price\").cast(pl.Float64).\n"
@@ -64,6 +70,8 @@ def cell(
 ) -> tuple[str, str, str, str, str]:
     day_name = f"day_{number}"
     variable = f"{data.replace('-', '_')}_{number}"
+    if target.source == "lighter":
+        return _lighter(target, data, folder, first, last, day_name, variable)
     time, columns = _COLUMNS[data]
     exchange = target.venue.replace("_", " ")
     lines = [
@@ -77,3 +85,49 @@ def cell(
         f"{variable}.head()",
     ]
     return _HOURS, "recorded_hours", variable, day_name, "\n".join(lines)
+
+
+def _lighter(
+    target: SourceTarget,
+    data: str,
+    folder: Path,
+    first: date,
+    last: date,
+    day_name: str,
+    variable: str,
+) -> tuple[str, str, str, str, str]:
+    lines = [
+        f"# Lighter {target.venue}, {target.symbol}: {data}. For your own research only.",
+    ]
+    where = f"{str(folder)!r}, {day_name}"
+    if data == "trades":
+        price = -Decimal(target.price_step or "1").adjusted()
+        size = -Decimal(target.size_step or "1").adjusted()
+        lines += [
+            "# Lighter does not document these columns. timestamp is read as milliseconds, UTC.",
+            f"# This market is market_id {target.number}. price and size are whole numbers: the",
+            f"# market list gives {price} price and {size} size decimals, used for the two",
+            "# columns added here (rounded floats; the whole numbers stay exact).",
+            "# Check them against a price you know.",
+        ]
+        read = f'lighter_day({where}, "market_id", {target.number})'
+        added = (
+            ".with_columns(\n"
+            '    time=pl.from_epoch("timestamp", time_unit="ms").dt.replace_time_zone("UTC"),\n'
+            f'    price_scaled=pl.col("price") / 10**{price},\n'
+            f'    size_scaled=pl.col("size") / 10**{size},\n'
+            ")"
+        )
+    else:
+        lines += [
+            "# hour: the start of the hour, UTC; the reading is taken at its end.",
+            "# open_interest in the base asset; mark_price; open_interest_usd is the two multiplied.",
+        ]
+        read, added = f'lighter_day({where}, "symbol", {target.symbol!r})', ""
+    lines += [
+        f"# Downloaded {first} to {last}. Change the day to load another.",
+        f"{day_name} = date({first.year}, {first.month}, {first.day})",
+        f"{variable} = {read}{added}",
+        f"{variable}.head()",
+    ]
+    return _LIGHTER, "lighter_day", variable, day_name, "\n".join(lines)

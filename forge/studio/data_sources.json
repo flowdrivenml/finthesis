@@ -310,21 +310,24 @@
    "name": "Lighter",
    "about": "Free daily files from a public AWS bucket.",
    "website": "https://lighter.xyz",
-   "terms": "Check its terms before sharing the data.",
+   "terms": "For your own research. Lighter's services are not offered in some countries: see its terms.",
    "access": "free",
-   "tag": "Later",
+   "tag": "",
    "data": [
     {
      "type": "trades",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "open_interest",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     },
     {
      "type": "mark_prices",
-     "status": "later"
+     "status": "works",
+     "via": "get-data"
     }
    ],
    "ccxt": {

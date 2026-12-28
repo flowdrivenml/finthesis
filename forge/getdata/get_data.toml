@@ -104,6 +104,14 @@ perpetual = "Since Jun 2025"
 detail = "Recorded from nine exchanges"
 note = "A recording by CryptoHFTData, not the exchange's own file."
 
+[[market.source]]
+id = "lighter"
+page = true
+spot = "Since Jan 2025"
+perpetual = "Since Jan 2025"
+detail = "Every market in one file a day"
+note = "Free public files. One day holds all markets, so it is large."
+
 [[market]]
 id = "option-trades"
 group = "Trades"
@@ -234,6 +242,13 @@ page = true
 perpetual = "Since Jun 2025"
 detail = "Recorded from nine exchanges"
 note = "A recording by CryptoHFTData, not the exchange's own file."
+
+[[market.source]]
+id = "lighter"
+page = true
+perpetual = "Since Jan 2025"
+detail = "Every market in one file a day"
+note = "Free public files. One day holds all markets, so it is large."
 
 # Companies, economy and options, through OpenBB 5. Each call was run once.
 # FRED's two need the user's own free key and could not be run here.

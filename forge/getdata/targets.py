@@ -25,9 +25,10 @@ NAMES = {
 # Sources with their own page and their own list of markets, not the Instruments list.
 MORE_NAMES = {
     "cryptohftdata": "CryptoHFTData",
+    "lighter": "Lighter",
 }
 ALL_NAMES = {**NAMES, **MORE_NAMES}
-type MoreId = Literal["cryptohftdata"]
+type MoreId = Literal["cryptohftdata", "lighter"]
 _SYMBOL = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$"
 _INVERSE_SECTIONS = ("coinm", "inverse", "COIN-FUTURES", "futures_btc")
 
@@ -126,6 +127,10 @@ class SourceTarget(BaseModel):
     symbol: str = Field(pattern=r"^[^\x00-\x20\\]{1,60}$")
     base: str | None = None
     quote: str | None = None
+    # The source's own number for the market, and its smallest steps, when its list says.
+    number: int | None = None
+    price_step: str | None = None
+    size_step: str | None = None
 
     @property
     def family(self) -> None:
@@ -149,7 +154,13 @@ class SourceTarget(BaseModel):
             "symbol": self.symbol,
             "instrument": self.type,
         }
-        for key, value in (("base", self.base), ("quote", self.quote)):
+        for key, value in (
+            ("base", self.base),
+            ("quote", self.quote),
+            ("tick_size", self.price_step),
+            ("size_step", self.size_step),
+            ("source_number", self.number),
+        ):
             if value is not None:
                 document[key] = value
         return document

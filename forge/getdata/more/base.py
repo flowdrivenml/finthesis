@@ -45,6 +45,9 @@ class SourceMarket(BaseModel):
     type: str
     base: str | None = None
     quote: str | None = None
+    number: int | None = None
+    price_step: str | None = None
+    size_step: str | None = None
 
 
 class SourceChoice(BaseModel):
