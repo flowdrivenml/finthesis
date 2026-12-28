@@ -13,6 +13,7 @@ from forge.instruments import details as words
 from forge.instruments.browse import Saved as CryptoSaved
 from forge.instruments.browse import Wanted as CryptoWanted
 from forge.startup.context import ApplicationContext
+from forge.studio import mine
 from forge.studio.data_sources import no_data_file
 
 _PAGE = 100
@@ -77,6 +78,9 @@ class MarketRow(BaseModel):
     name: str
     # Listings of the company beyond this one.
     others: int = 0
+    # How data of it can be had: ordered here, or from OpenBB's page.
+    data: Literal["order", "page"] = "page"
+    status: str | None = None
     shown: dict[str, str] = Field(default_factory=dict[str, str])
 
 
@@ -165,10 +169,19 @@ def _openbb_symbol(market: str, row: dict[str, object]) -> str:
     return str(row["symbol"])
 
 
-def router(context: ApplicationContext, crypto: CryptoSaved) -> APIRouter:
+def _american(market: str, row: dict[str, object], listed: frozenset[str]) -> bool:
+    """Whether Alpaca has it. Before a key is saved its list is not known; Studio asks for one."""
+    return (
+        market in mine.SHARES
+        and row["listed_in_country"] == "United States"
+        and (not listed or alpaca.symbol_of(str(row["symbol"])) in listed)
+    )
+
+
+def router(context: ApplicationContext, crypto: CryptoSaved, own: mine.Mine) -> APIRouter:
     api = APIRouter(prefix="/markets")
     root = context.paths.data_root
-    saved = markets.Saved(root)
+    saved = own.shares
 
     def label(market: str, key: str) -> tuple[str, str]:
         return words.catalogue().lists[market, key]
@@ -192,9 +205,15 @@ def router(context: ApplicationContext, crypto: CryptoSaved) -> APIRouter:
             any_of=chosen,
             filters=tuple(filters),
             delisted=params.get("delisted") == "1",
+            only=_only(params.get("view", ""), market),
             sort=params.get("sort", ""),
             descending=params.get("desc") == "1",
         )
+
+    def _only(view: str, market: str) -> frozenset[str] | None:
+        if view not in ("saved", "mine"):
+            return None
+        return frozenset(symbol for _, _, symbol in own.only(view, market) or ())
 
     def exists(market: str) -> bool:
         return finance_database.path_of(root, market).exists()
@@ -254,11 +273,14 @@ def router(context: ApplicationContext, crypto: CryptoSaved) -> APIRouter:
             raise HTTPException(422, str(error)) from None
         pages = max(1, -(-found.height // _PAGE))
         page = min(page, pages)
+        theirs = alpaca.assets(root)
         rows = [
             MarketRow(
                 symbol=row["symbol"],
                 name=row["name"],
                 others=int(row["listings"]) - 1,
+                data="order" if _american(market, row, theirs) else "page",
+                status=row["status"],
                 shown={key: _shown(row, key) for key in keys},
             )
             for row in found.slice((page - 1) * _PAGE, _PAGE).iter_rows(named=True)
@@ -302,13 +324,9 @@ def router(context: ApplicationContext, crypto: CryptoSaved) -> APIRouter:
             notes.append(f"No data was found on {nothing}.")
         updated = snapshot.meta.get("updated")
         theirs = None
-        if market in ("stocks", "etfs") and row["listed_in_country"] == "United States":
-            symbol_there = alpaca.symbol_of(row["symbol"])
-            listed = alpaca.assets(root)
-            # Before a key is saved Alpaca's list is not known; the page asks for one.
-            if not listed or symbol_there in listed:
-                query = urlencode({"kind": "bars", "i": f"stock|{symbol_there}"})
-                theirs = f"/get-data?{query}"
+        if _american(market, row, alpaca.assets(root)):
+            query = urlencode({"kind": "bars", "i": f"stock|{alpaca.symbol_of(row['symbol'])}"})
+            theirs = f"/get-data?{query}"
         return MarketDetails(
             name=row["name"],
             symbol=row["symbol"],

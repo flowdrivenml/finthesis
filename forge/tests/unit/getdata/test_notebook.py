@@ -134,3 +134,61 @@ def test_every_format_opens_in_marimo(tmp_path: Path) -> None:
     spec.loader.exec_module(module)
     _, found = module.app.run()
     check(found)
+
+
+def _bars(root: Path) -> list[notebook.Source]:
+    """Three hours at one exchange, two of them at another, and one share with its own names."""
+    hours = [MS + n * 3_600_000 for n in range(3)]
+    first = "".join(f"{t * 1000},1,2,1,{50 + n},5,{t},9,1,1,1,0\n" for n, t in enumerate(hours))
+    second = "instrument_name,open_time,close\n" + "".join(
+        f"ABC-USDT-SWAP,{t},{200 + 20 * n}\n" for n, t in enumerate(hours[1:])
+    )
+    share = {"bars": {"XYZ": [{"t": f"{DAY}T0{n}:00:00Z", "c": 10 + n} for n in (1, 2)]}}
+    items = [
+        (target("binance", type="spot"), "a.zip", zipped("a.csv", first.encode())),
+        (target("okx", "ABC-USDT-SWAP"), "a.zip", zipped("a.csv", second.encode())),
+        (target("alpaca", "XYZ", "stock"), "a.json", json.dumps(share).encode()),
+    ]
+    return [
+        notebook.Source(item, dataset(root / f"c{n}", name, body), DAY, DAY, "bars-1h")
+        for n, (item, name, body) in enumerate(items)
+    ]
+
+
+def _compared(frame: Any) -> None:
+    # Only the two hours that all three have, each starting at 100.
+    assert frame.height == 2
+    ends = [round(value, 3) for value in frame.drop("time").row(1)]
+    assert frame.drop("time").row(0) == (100.0, 100.0, 100.0)
+    assert ends == [101.961, 110.0, 109.091]
+
+
+def test_prices_are_compared_in_jupyter(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pytest.importorskip("matplotlib")
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+    names: dict[str, Any] = {}
+    sources = _bars(tmp_path)
+    for cell in json.loads(notebook.content("jupyter", sources, compare=True))["cells"]:
+        exec(cell["source"], names)
+    _compared(names["compared"])
+    said = capsys.readouterr().out
+    assert "3 bars, 2 of them compared" in said and "Some of these markets are closed" in said
+    # One alone has nothing to be compared with.
+    assert "side_by_side" not in notebook.content("jupyter", sources[:1], compare=True)
+    assert "side_by_side" not in notebook.content("jupyter", sources)
+
+
+def test_prices_are_compared_in_marimo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("marimo")
+    pytest.importorskip("matplotlib")
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+    file = tmp_path / "compared.py"
+    file.write_text(notebook.content("marimo", _bars(tmp_path), compare=True))
+    spec = importlib.util.spec_from_file_location("compared", file)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _, found = module.app.run()
+    _compared(found["compared"])

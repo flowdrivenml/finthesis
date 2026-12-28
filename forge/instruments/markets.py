@@ -70,6 +70,8 @@ class Wanted:
     # A detail, "is" or "contains", and text: from "Add a filter".
     filters: tuple[tuple[str, str, str], ...] = ()
     delisted: bool = False
+    # Only these symbols, each on its own and also when delisted.
+    only: frozenset[str] | None = None
     sort: str = ""
     descending: bool = False
 
@@ -128,7 +130,9 @@ class Snapshot:
     def _conditions(self, wanted: Wanted) -> dict[str, pl.Expr]:
         """One condition for each thing chosen, by the detail it is about."""
         found: dict[str, pl.Expr] = {}
-        if not wanted.delisted:
+        if wanted.only is not None:
+            found[" only"] = pl.col("symbol").is_in(sorted(wanted.only))
+        elif not wanted.delisted:
             found[" delisted"] = pl.col("status") != "delisted"
         for number, word in enumerate(wanted.search.lower().split()):
             found[f" search {number}"] = pl.col("haystack").str.contains(word, literal=True)
@@ -157,7 +161,9 @@ class Snapshot:
 
     def select(self, wanted: Wanted) -> pl.DataFrame:
         """One row for each company: the best listing among those that match."""
-        found = self._matching(wanted).sort("rank").unique("group", keep="first")
+        # A company is one row, but someone's own list has what they chose in it.
+        one = "group" if wanted.only is None else "symbol"
+        found = self._matching(wanted).sort("rank").unique(one, keep="first")
         found = found.join(self.listings, on="group", how="left")
         name = pl.col("name").str.to_lowercase()
         key = wanted.sort
@@ -214,6 +220,10 @@ class Snapshot:
             .sort("count", "value", descending=[True, False])
         )
         return [(str(value), int(count)) for value, count in counted.iter_rows()]
+
+    def row(self, symbol: str) -> dict[str, object] | None:
+        found = self.rows.filter(pl.col("symbol") == symbol)
+        return found.row(0, named=True) if found.height else None
 
     def listings_of(self, symbol: str) -> pl.DataFrame:
         """Every listing of the company that has this symbol, the main one first."""

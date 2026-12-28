@@ -73,6 +73,10 @@ test("a line says what is here and never makes up a size", () => {
     size(line({ size: "known", bytes: 2.1e9, exact: false })),
     "about 2.1 GB",
   );
+  assert.equal(
+    size(line({ size: "known", bytes: 900, exact: false })),
+    "under 1 MB",
+  );
   assert.equal(size(line({ size: "nothing", bytes: 0 })), "Nothing");
   assert.equal(
     days(line({ size: "known", days: 28 })),
@@ -122,6 +126,7 @@ test("the big button never gets before the size was asked", () => {
   const none = check({ lines: [line({ size: "nothing" })], bytes: 0 });
   assert.equal(next(plan(line()), none), "nothing");
   assert.equal(getLabel(check({ bytes: 2.1e9 })), "Get 2.1 GB");
+  assert.equal(getLabel(check({ bytes: 900 })), "Get it, under 1 MB");
   assert.equal(
     getLabel(check({ exact: false, unknown: 1 })),
     "Get about 1.0 GB, and 1 of unknown size",

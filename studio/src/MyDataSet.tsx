@@ -163,7 +163,7 @@ function Readers({ row }: { row: Row }) {
   );
 }
 
-function UseInNotebook({
+export function UseInNotebook({
   about,
   workspace,
 }: {

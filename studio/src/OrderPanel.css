@@ -16,12 +16,16 @@
 .or h2:focus {
   outline: none;
 }
-.or h3 {
+.or.or h3 {
   margin: 0 0 8px;
   font-size: 17px;
 }
 .or p {
   margin: 0;
+}
+.or header {
+  flex-wrap: nowrap;
+  align-items: flex-start;
 }
 .or header p {
   margin-top: 4px;
@@ -111,6 +115,14 @@
   justify-content: space-between;
   gap: 8px;
   margin-top: 10px;
+}
+/* The next step stays in sight however long the list is. */
+.or-go {
+  position: sticky;
+  bottom: -24px;
+  margin: 0 -24px;
+  padding: 10px 24px;
+  background: var(--panel);
 }
 .or-go > .primary {
   flex: 1;

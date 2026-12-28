@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api } from "./api";
 import CanGet from "./CanGet";
+import { DataPart, type Own } from "./InstrumentOwn";
 import type { MarketDetails } from "./instruments";
 
 const SEEN = "openbb-yahoo-seen";
@@ -13,6 +14,7 @@ type Props = {
   symbol: string;
   show: (symbol: string) => void;
   navigate: (path: string) => void;
+  own: Own;
 };
 
 export default function MarketDetailsPanel(props: Props) {
@@ -54,6 +56,20 @@ export default function MarketDetailsPanel(props: Props) {
       {data && (
         <>
           <p className="mono in-symbol">{data.symbol}</p>
+          {data.get.alpaca && (
+            <DataPart
+              own={props.own}
+              one={{
+                exchange: market,
+                section: "",
+                symbol,
+                name: data.name,
+                where: "Alpaca",
+                type: market,
+                data: "order",
+              }}
+            />
+          )}
           <CanGet text={data.get.text}>
             {data.get.alpaca && (
               <button
@@ -89,6 +105,7 @@ export default function MarketDetailsPanel(props: Props) {
               </button>
             )}
           </CanGet>
+          <h3>All details</h3>
           <dl>
             {data.details.map((item) => (
               <div key={item.name}>

@@ -1412,6 +1412,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instruments/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything */
+        get: operations["everything_api_v1_instruments_mine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change */
+        post: operations["change_api_v1_instruments_saved_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instruments/markets": {
         parameters: {
             query?: never;
@@ -9167,6 +9201,12 @@ export interface components {
             options?: number | null;
             /** Follows */
             follows?: string | null;
+            /**
+             * Data
+             * @default none
+             * @enum {string}
+             */
+            data: "order" | "page" | "none";
             /** Shown */
             shown?: {
                 [key: string]: string;
@@ -9803,6 +9843,14 @@ export interface components {
              * @default 0
              */
             others: number;
+            /**
+             * Data
+             * @default page
+             * @enum {string}
+             */
+            data: "order" | "page";
+            /** Status */
+            status?: string | null;
             /** Shown */
             shown?: {
                 [key: string]: string;
@@ -9861,6 +9909,63 @@ export interface components {
             digest: string;
             /** Applied */
             applied: boolean;
+        };
+        /** MineChange */
+        MineChange: {
+            /** Exchange */
+            exchange: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /** Symbol */
+            symbol: string;
+            /** Saved */
+            saved: boolean;
+        };
+        /** MineKey */
+        MineKey: {
+            /** Exchange */
+            exchange: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /** Symbol */
+            symbol: string;
+        };
+        /** MineOnPage */
+        MineOnPage: {
+            /** Saved */
+            saved: components["schemas"]["MineSaved"][];
+            /** Here */
+            here: components["schemas"]["MineKey"][];
+        };
+        /** MineSaved */
+        MineSaved: {
+            /** Exchange */
+            exchange: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /** Symbol */
+            symbol: string;
+            /** Name */
+            name: string;
+            /**
+             * Gone
+             * @default false
+             */
+            gone: boolean;
+            /**
+             * Listed
+             * @default true
+             */
+            listed: boolean;
         };
         /** MonitorPreferences */
         MonitorPreferences: {
@@ -16830,6 +16935,59 @@ export interface operations {
             };
         };
     };
+    everything_api_v1_instruments_mine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MineOnPage"];
+                };
+            };
+        };
+    };
+    change_api_v1_instruments_saved_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MineChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MineSaved"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     tabs_api_v1_instruments_markets_get: {
         parameters: {
             query?: {
@@ -16976,6 +17134,7 @@ export interface operations {
                 sort?: string;
                 descending?: boolean;
                 page?: number;
+                view?: "" | "saved" | "mine";
             };
             header?: never;
             path?: never;
@@ -17166,6 +17325,7 @@ export interface operations {
                 settle?: string;
                 status?: string;
                 f?: string[] | null;
+                view?: "" | "saved" | "mine";
             };
             header?: never;
             path?: never;

@@ -50,6 +50,10 @@ export function bytes(size: number): string {
   return "under 1 MB";
 }
 
+/** With "about" for a size that was judged from a few files. */
+const roughly = (size: number, exact?: boolean) =>
+  (exact || size < 1e6 ? "" : "about ") + bytes(size);
+
 const count = (n: number) =>
   `${n.toLocaleString("en-GB")} ${n === 1 ? "day" : "days"}`;
 
@@ -79,7 +83,7 @@ export function size(line: Line): string {
   if (line.size === "unknown") return "Size unknown";
   if (line.size !== "known") return "";
   if (!line.bytes) return "✓";
-  return (line.exact ? "" : "about ") + bytes(line.bytes);
+  return roughly(line.bytes, line.exact);
 }
 
 /** One total for each kind, when there are too many lines to read. */
@@ -104,7 +108,12 @@ export function totals(lines: Line[]) {
         ),
       ].join(", "),
       size: [
-        sum ? (known.every((l) => l.exact) ? "" : "about ") + bytes(sum) : "",
+        sum
+          ? roughly(
+              sum,
+              known.every((l) => l.exact),
+            )
+          : "",
         unknown ? `${unknown} of unknown size` : "",
       ]
         .filter(Boolean)
@@ -131,11 +140,11 @@ export function next(plan: Plan | undefined, check?: Check): Next {
 }
 
 export function getLabel(check: Check): string {
-  const about = check.exact ? "" : "about ";
   if (!check.bytes)
     return check.unknown ? "Get it, size unknown" : "Get the rest";
   const rest = check.unknown ? `, and ${check.unknown} of unknown size` : "";
-  return `Get ${about}${bytes(check.bytes)}${rest}`;
+  if (check.bytes < 1e6) return `Get it, under 1 MB${rest}`;
+  return `Get ${roughly(check.bytes, check.exact)}${rest}`;
 }
 
 /** Whether to offer one day first: a lot, or a lot perhaps. */

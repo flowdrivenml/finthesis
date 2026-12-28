@@ -516,11 +516,14 @@ def make_notebook(
             sources.append(notebook.Source(part.target, folder, first, last, part.data))
         if not sources:
             return ""
-        content = notebook.content(job.editor, sources)
+        content = notebook.content(job.editor, sources, compare=job.compare)
         if any(source == "alpaca" or source in MORE_NAMES for source in job.sources):
             ignore_saved(paths, project)
         symbol = re.sub(r"[^a-z0-9]+", "-", job.parts[0].target.symbol.lower()).strip("-")
         base = f"{job.parts[0].data}-{job.source}-{symbol}"
+        if job.compare:
+            names = dict.fromkeys(part.target.symbol.lower() for part in job.parts)
+            base = "compare-" + re.sub(r"[^a-z0-9]+", "-", "-".join(names))[:80].strip("-")
         suffix = ".py" if job.editor == "marimo" else ".ipynb"
         return publish_notebook(paths, project, base, suffix, content)
 

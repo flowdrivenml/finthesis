@@ -570,3 +570,141 @@ button.in-word:hover {
     right: auto;
   }
 }
+
+.in-views {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin-left: auto;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.in-views > button {
+  background: transparent;
+}
+.in-views > button[aria-pressed="true"] {
+  background: var(--panel-active);
+}
+.in-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.in-cell .in-name {
+  flex: 1;
+  min-width: 130px;
+}
+.in-tick {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  min-height: var(--target);
+  cursor: pointer;
+}
+.in-page .in-have {
+  color: var(--up-text);
+}
+/* Their place is always kept, so nothing moves when they appear. */
+.in-tools,
+.in-tools > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.in-tools > span > :is(button, a) {
+  min-height: 36px;
+  padding: 0 10px;
+  border-color: var(--line);
+  background: var(--panel);
+  font-size: 15px;
+  white-space: nowrap;
+}
+.in-tools > span > :is(button, a):hover {
+  border-color: var(--up);
+}
+.in-tools {
+  --seen: 0;
+}
+.in-tools > :is(span, .in-mark) {
+  opacity: var(--seen);
+}
+.in-tools > .in-mark[aria-pressed="true"] {
+  opacity: 1;
+}
+tr:is(:hover, :focus-within, .in-current) .in-tools {
+  --seen: 1;
+}
+@media (hover: none) {
+  .in-tools {
+    --seen: 1;
+  }
+}
+.in-page .in-mark[aria-pressed="true"] {
+  background: none;
+  color: var(--up-text);
+  box-shadow: none;
+}
+.in-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--up) 12%, transparent);
+}
+.in-picked > span {
+  margin-right: auto;
+}
+.in-gone {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.in-gone li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.in-columns > .or {
+  flex: 0 0 420px;
+}
+.in-details .in-data ul {
+  padding: 0;
+  list-style: none;
+}
+.in-data li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.in-data li > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.in-data li small {
+  display: block;
+}
+.in-data .md-form {
+  padding: 10px 0;
+}
+@media (max-width: 1100px) {
+  .in-columns > .or {
+    flex-basis: auto;
+  }
+}
+@media (max-width: 700px) {
+  .in-cell {
+    flex-wrap: wrap;
+  }
+}
+
+/* A word is never cut in two to make room for the panel; the table scrolls instead. */
+.in-page .table-wrap > table > tbody > tr > td {
+  overflow-wrap: break-word;
+}

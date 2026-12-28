@@ -89,6 +89,8 @@ class Wanted:
     columns: list[str] = field(default_factory=list[str])
     sort: str = "name"
     descending: bool = False
+    # Only these, by exchange, section and symbol: a person's own part of the list.
+    only: frozenset[tuple[str, str, str]] | None = None
 
 
 @dataclass(frozen=True)
@@ -329,6 +331,15 @@ class Snapshot:
     def select(self, wanted: Wanted) -> Selection:
         """The matching rows."""
         keep = pl.Series([True] * self.rows.height, dtype=pl.Boolean)
+        if wanted.only is not None:
+            names = [name for _, _, name in wanted.only]
+            likely = self.rows.filter(pl.col("symbol").is_in(names))
+            mine = [
+                row
+                for row, *key in likely.select("row", "exchange", "section", "symbol").iter_rows()
+                if tuple(key) in wanted.only
+            ]
+            keep = self.rows["row"].is_in(mine)
         for name in ("exchange", "type", "coin", "quote", "settle"):
             if value := getattr(wanted, name):
                 keep &= (self.rows[name] == value).fill_null(False)

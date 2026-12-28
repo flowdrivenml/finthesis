@@ -49,6 +49,10 @@ export type Order = {
   /** The dates to begin with. */
   first?: string;
   last?: string;
+  /** What is meant to happen then, whatever was chosen the last time. */
+  then?: "notebook" | "download";
+  /** One notebook with the prices of all of them on one chart. */
+  compare?: boolean;
 };
 
 type Props = {
@@ -76,7 +80,13 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
         ? { name: "", first: order.first, last: order.last }
         : quick.find((range) => range.name === usual)!,
   );
-  const [then, remember] = useThen();
+  const [chosen, remember] = useThen();
+  const [meant, setMeant] = useState(order.then);
+  const compare = !!order.compare;
+  const then = {
+    ...chosen,
+    then: compare ? "notebook" : (meant ?? chosen.then),
+  };
   const inProject = then.project || project || projects[0]?.id || "";
 
   const typed = isDay(when.first) && isDay(when.last);
@@ -145,6 +155,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
         then: then.then,
         project: then.then === "notebook" ? inProject : null,
         editor: then.editor,
+        compare,
       }),
     onSuccess: refresh,
   });
@@ -154,6 +165,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
         ...ask,
         project: inProject,
         editor: then.editor,
+        compare,
       }),
     onSuccess: (made) => {
       void client.invalidateQueries({ queryKey: ["projects"] });
@@ -174,8 +186,16 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
     setWhen(range);
   };
 
-  const step = planned.isPlaceholderData ? "nothing" : next(plan, checked);
-  const lines = checked?.state === "stopped" ? plan?.lines : checked?.lines;
+  // A chart needs at least two that have bars.
+  const alone =
+    compare &&
+    !!plan &&
+    plan.lines.filter((l) => l.state === "get" || l.state === "here").length <
+      2;
+  const step =
+    planned.isPlaceholderData || alone ? "nothing" : next(plan, checked);
+  const lines =
+    checked?.state === "stopped" || start.data ? undefined : checked?.lines;
   const shown = lines ?? plan?.lines ?? [];
   const many = plan?.items.length ?? order.items.length;
   const names = plan?.items.map((item) => item.label) ?? [];
@@ -195,12 +215,21 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
       <header className="between">
         <div>
           <h2 id="or-title" ref={heading} tabIndex={-1}>
-            {many > 1 ? `Get data for ${many}` : "Get data"}
+            {compare
+              ? `Compare ${many}`
+              : many > 1
+                ? `Get data for ${many}`
+                : "Get data"}
           </h2>
           <p className="muted">
             {names.slice(0, 5).join(". ")}
             {names.length > 5 && ` and ${names.length - 5} more`}
           </p>
+          {compare && (
+            <p className="muted">
+              Bars of each, and one chart where every price starts at 100.
+            </p>
+          )}
           {!!hidden && (
             <p className="muted">
               {hidden} of them {hidden === 1 ? "is" : "are"} not on this page
@@ -228,24 +257,26 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
           <section role="group" aria-labelledby="or-what">
             <h3 id="or-what">What</h3>
             <div className="or-chips">
-              {plan?.kinds.map((kind) => (
-                <button
-                  key={kind.id}
-                  type="button"
-                  title={kind.about}
-                  aria-pressed={kinds.includes(kind.id)}
-                  onClick={() => {
-                    changed();
-                    setKinds(
-                      kinds.includes(kind.id)
-                        ? kinds.filter((id) => id !== kind.id)
-                        : [...kinds, kind.id],
-                    );
-                  }}
-                >
-                  {kind.name}
-                </button>
-              ))}
+              {plan?.kinds
+                .filter((kind) => !compare || kind.id === "bars")
+                .map((kind) => (
+                  <button
+                    key={kind.id}
+                    type="button"
+                    title={kind.about}
+                    aria-pressed={kinds.includes(kind.id)}
+                    onClick={() => {
+                      changed();
+                      setKinds(
+                        kinds.includes(kind.id)
+                          ? kinds.filter((id) => id !== kind.id)
+                          : [...kinds, kind.id],
+                      );
+                    }}
+                  >
+                    {kind.name}
+                  </button>
+                ))}
             </div>
             {!!steps?.length && (
               <label className="or-every">
@@ -359,7 +390,12 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                 ))}
               </ul>
             )}
-            {!!plan && !plan.problem && (
+            {alone && (
+              <p className="or-warn">
+                At least two of them need bars of this size.
+              </p>
+            )}
+            {!!plan && !plan.problem && !alone && !start.data && (
               <div className="or-note" role="status">
                 <Note
                   plan={plan}
@@ -387,7 +423,7 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
 
           <section role="group" aria-labelledby="or-then">
             <h3 id="or-then">Then</h3>
-            {step !== "use" && (
+            {step !== "use" && !compare && (
               <div className="or-chips">
                 {(
                   [
@@ -399,7 +435,10 @@ export default function OrderPanel({ order, workspace, close, hidden }: Props) {
                     key={value}
                     type="button"
                     aria-pressed={then.then === value}
-                    onClick={() => remember({ then: value })}
+                    onClick={() => {
+                      setMeant(undefined);
+                      remember({ then: value });
+                    }}
                   >
                     {label}
                   </button>
