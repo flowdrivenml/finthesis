@@ -1,6 +1,7 @@
 """Get data with invented files. Nothing leaves this computer."""
 
 import asyncio
+import errno
 import hashlib
 import io
 import json
@@ -16,6 +17,7 @@ from forge.getdata import engine, notebook
 from forge.getdata.targets import DataTarget, category
 from forge.shared.config.models import HttpSettings
 from forge.shared.errors import FinThesisError
+from forge.shared.http.client import HttpClient
 from forge.shared.paths import ProjectPaths
 
 TODAY = date(2026, 3, 10)
@@ -223,3 +225,24 @@ def test_the_notebook_opens_a_file_without_a_heading_row(tmp_path: Path) -> None
     frame = names["trades_1"]
     assert frame.columns[:2] == ["trade_id", "price"] and frame["trade_id"].to_list() == [1]  # pyright: ignore
     compile(notebook.content("marimo", [opened]), "notebook", "exec")
+
+
+def test_a_full_disk_keeps_what_arrived_and_leaves_no_part(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source, (data, root) = Binance([1, 2]), workspace(tmp_path)
+    real = engine.transfer
+
+    async def full(http: HttpClient, url: str, path: Path, **more: object) -> tuple[int, str]:
+        if url.endswith("-02.zip"):
+            path.write_bytes(b"half")  # noqa: ASYNC240
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return await real(http, url, path, **more)  # pyright: ignore[reportArgumentType]
+
+    monkeypatch.setattr(engine, "transfer", full)
+    with pytest.raises(FinThesisError, match="No space left on device"):
+        get(source, data, root, 1, 2)
+    assert len(data.load("binance/spot/abcusdt/trades", "raw").latest.files) == 1
+    assert not list((root / "downloads").rglob("*.part"))
+    monkeypatch.setattr(engine, "transfer", real)
+    assert get(source, data, root, 1, 2).done == 1

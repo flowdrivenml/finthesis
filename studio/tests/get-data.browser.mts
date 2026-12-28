@@ -124,6 +124,14 @@ test("choose trades and get them", { timeout: 180_000 }, async () => {
     );
     await shot("get-data-light");
 
+    // With the keyboard: a kind, then on to the next control.
+    await kinds.getByRole("button", { name: /^Bars/ }).focus();
+    await page.keyboard.press("Enter");
+    await page.waitForURL(/kind=bars/);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space");
+    await page.waitForURL(/kind=mark-index/);
+
     // Every kind and topic opens, and the choice is in the address.
     const buttons = kinds.getByRole("button");
     const total = await buttons.count();

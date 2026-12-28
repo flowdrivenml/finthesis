@@ -145,6 +145,12 @@ function Page(workspace: Workspace) {
     mutationFn: (path: string) => post("/get-data/queue/" + path),
     onSettled: refresh,
   });
+  // What was ticked or refused for one kind does not follow to the next.
+  function choose(kind: string) {
+    setAlso([]);
+    start.reset();
+    set({ kind });
+  }
 
   const kinds = offered.data?.kinds ?? [];
   const kind = kinds.find((item) => item.id === kindId) ?? kinds[0];
@@ -245,7 +251,7 @@ function Page(workspace: Workspace) {
                     key={item.id}
                     type="button"
                     aria-pressed={item.id === current}
-                    onClick={() => set({ kind: item.id })}
+                    onClick={() => choose(item.id)}
                   >
                     <span>{item.name}</span>
                     {item.tag && <small>{item.tag}</small>}
@@ -257,7 +263,7 @@ function Page(workspace: Workspace) {
             <button
               type="button"
               aria-pressed={every}
-              onClick={() => set({ kind: "all-openbb" })}
+              onClick={() => choose("all-openbb")}
             >
               <span>All OpenBB data</span>
             </button>
