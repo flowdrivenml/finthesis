@@ -1497,6 +1497,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/instruments/ccxt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** More */
+        get: operations["more_api_v1_instruments_ccxt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/instruments/ccxt/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove
+         * @description Hide an exchange and stop refreshing it. Its file stays.
+         */
+        post: operations["remove_api_v1_instruments_ccxt_remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instruments/refresh": {
         parameters: {
             query?: never;
@@ -7396,6 +7433,37 @@ export interface components {
             /** Log */
             log: string[];
         };
+        /** InstrumentCcxt */
+        InstrumentCcxt: {
+            /** Environment */
+            environment?: string | null;
+            /** Version */
+            version?: string | null;
+            /** Environments */
+            environments: components["schemas"]["InstrumentCcxtEnvironment"][];
+            /** Exchanges */
+            exchanges: components["schemas"]["InstrumentCcxtExchange"][];
+        };
+        /** InstrumentCcxtEnvironment */
+        InstrumentCcxtEnvironment: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Version */
+            version?: string | null;
+        };
+        /** InstrumentCcxtExchange */
+        InstrumentCcxtExchange: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Popular */
+            popular: boolean;
+            /** Added */
+            added: boolean;
+        };
         /** InstrumentChange */
         InstrumentChange: {
             /** Until */
@@ -7434,6 +7502,8 @@ export interface components {
             changes: components["schemas"]["InstrumentChange"][];
             /** Also */
             also: components["schemas"]["InstrumentRef"][];
+            /** Through */
+            through?: string | null;
         };
         /** InstrumentExchange */
         InstrumentExchange: {
@@ -7535,6 +7605,11 @@ export interface components {
         InstrumentRefresh: {
             /** Exchanges */
             exchanges?: string[];
+        };
+        /** InstrumentRemove */
+        InstrumentRemove: {
+            /** Exchange */
+            exchange: string;
         };
         /** InstrumentRow */
         InstrumentRow: {
@@ -13729,6 +13804,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstrumentDetails"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    more_api_v1_instruments_ccxt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentCcxt"];
+                };
+            };
+        };
+    };
+    remove_api_v1_instruments_ccxt_remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstrumentRemove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstrumentCcxt"];
                 };
             };
             /** @description Validation Error */

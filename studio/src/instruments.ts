@@ -9,6 +9,7 @@ export type Details = Schema["InstrumentDetails"];
 export type Expiry = Schema["InstrumentExpiry"];
 export type Ref = Schema["InstrumentRef"];
 export type Job = Schema["InstrumentJob"];
+export type Ccxt = Schema["InstrumentCcxt"];
 
 export type Filter = { key: string; op: string; value: string };
 export type Choice =

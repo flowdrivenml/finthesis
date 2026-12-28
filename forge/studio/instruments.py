@@ -2,16 +2,19 @@
 
 import asyncio
 import threading
+from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-from forge.instruments import store
+from forge.instruments import store, through_ccxt
 from forge.instruments.browse import LABELS, Filter, Saved, Snapshot, Wanted, leaves, plain
+from forge.instruments.model import EXCHANGES
 from forge.instruments.refresh import ExchangeResult, names, refresh
 from forge.instruments.values import obj
+from forge.lab.environments.management import all_managed
 from forge.shared.errors import FinThesisError
 from forge.startup.context import ApplicationContext
 
@@ -110,6 +113,35 @@ class InstrumentDetails(BaseModel):
     everything: list[InstrumentDetail]
     changes: list[InstrumentChange]
     also: list[InstrumentRef]
+    # "ccxt <version>" when the record came through CCXT.
+    through: str | None = None
+
+
+class InstrumentCcxtEnvironment(BaseModel):
+    id: str
+    name: str
+    # The version of CCXT installed there.
+    version: str | None = None
+
+
+class InstrumentCcxtExchange(BaseModel):
+    name: str
+    label: str
+    popular: bool
+    added: bool
+
+
+class InstrumentCcxt(BaseModel):
+    # The environment CCXT is read from, when one has it.
+    environment: str | None = None
+    version: str | None = None
+    environments: list[InstrumentCcxtEnvironment]
+    exchanges: list[InstrumentCcxtExchange]
+
+
+class InstrumentRemove(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    exchange: str = Field(pattern=r"^[a-z0-9]+$", max_length=64)
 
 
 class InstrumentRefresh(BaseModel):
@@ -135,6 +167,12 @@ def _reasons(failed: dict[str, str]) -> list[str]:
     for section, message in failed.items():
         sections.setdefault(message, []).append(section)
     return [f"{', '.join(names)}: {message}" for message, names in sections.items()]
+
+
+def _label(data_root: Path, exchange: str) -> str:
+    return EXCHANGES.get(exchange) or str(
+        through_ccxt.POPULAR.get(exchange) or store.label(data_root, exchange)
+    )
 
 
 def _outcome(result: ExchangeResult, label: str) -> InstrumentProgress:
@@ -170,15 +208,16 @@ class Refreshes:
     def start(self, chosen: list[str]) -> InstrumentJob:
         root = self.context.paths.data_root
         exchanges = names(chosen, root, self.context.paths)
-        labels = store.shown(root)
+        added = [name for name in exchanges if name not in EXCHANGES]
         with self._lock:
             if self.job.running:
                 raise FinThesisError("A refresh is already running.")
+            if added:
+                store.choose(root, add=added)
             self.job = InstrumentJob(
                 running=True,
                 exchanges=[
-                    InstrumentProgress(exchange=n, label=labels.get(n, n.title()))
-                    for n in exchanges
+                    InstrumentProgress(exchange=n, label=_label(root, n)) for n in exchanges
                 ],
             )
             started = threading.Event()
@@ -188,8 +227,7 @@ class Refreshes:
         return self.job.model_copy(deep=True)
 
     def _finished(self, result: ExchangeResult) -> None:
-        labels = store.shown(self.context.paths.data_root)
-        found = _outcome(result, labels.get(result.exchange, result.exchange.title()))
+        found = _outcome(result, _label(self.context.paths.data_root, result.exchange))
         with self._lock:
             self.job.exchanges = [
                 found if item.exchange == found.exchange else item for item in self.job.exchanges
@@ -287,6 +325,41 @@ def _reference(row: dict[str, object], labels: dict[str, str]) -> InstrumentRef:
         symbol=str(row["symbol"]),
         label=labels[str(row["exchange"])],
         status=plain(row["status"]),
+    )
+
+
+def _ccxt(context: ApplicationContext) -> InstrumentCcxt:
+    """What can be added, read from files. Nothing is started or contacted."""
+    paths, root = context.paths, context.paths.data_root
+    chosen = store.chosen(root)
+    found = through_ccxt.installation(paths, chosen.environment)
+    installed = {i.environment: i.version for i in through_ccxt.installations(paths)}
+    try:
+        managed = all_managed(paths)
+    except (FinThesisError, OSError):
+        managed = []
+    names_ = through_ccxt.listing(paths, found.environment) if found else []
+    # An added exchange stays removable, also without CCXT.
+    names_ += [name for name in chosen.exchanges if name not in names_]
+    exchanges: list[InstrumentCcxtExchange] = []
+    for name in names_:
+        saved = store.read_meta(store.path_of(root, name)).get("label")
+        exchanges.append(
+            InstrumentCcxtExchange(
+                name=name,
+                label=str(through_ccxt.POPULAR.get(name) or saved or name),
+                popular=name in through_ccxt.POPULAR,
+                added=name in chosen.exchanges,
+            )
+        )
+    return InstrumentCcxt(
+        environment=found.environment if found else None,
+        version=found.version if found else None,
+        environments=[
+            InstrumentCcxtEnvironment(id=e.id, name=e.name, version=installed.get(e.id))
+            for e in managed
+        ],
+        exchanges=exchanges,
     )
 
 
@@ -447,7 +520,20 @@ def router(context: ApplicationContext, refreshes: Refreshes) -> APIRouter:
                 for until, label, before, after in snapshot.changes(exchange, section, symbol)
             ],
             also=also,
+            through=str(row["source"]) if str(row["source"]).startswith("ccxt ") else None,
         )
+
+    @api.get("/ccxt")
+    def more() -> InstrumentCcxt:
+        return _ccxt(context)
+
+    @api.post("/ccxt/remove")
+    def remove(body: InstrumentRemove) -> InstrumentCcxt:
+        """Hide an exchange and stop refreshing it. Its file stays."""
+        if refreshes.job.running:
+            raise HTTPException(409, "Wait for the refresh to finish, or stop it.")
+        store.choose(context.paths.data_root, remove=[body.exchange])
+        return _ccxt(context)
 
     @api.post("/refresh")
     def start(body: InstrumentRefresh) -> InstrumentJob:

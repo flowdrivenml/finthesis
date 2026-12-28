@@ -80,9 +80,14 @@ def shown(data_root: Path) -> dict[str, str]:
     """Every exchange on show and its name: our own, then those chosen through CCXT."""
     found = dict(EXCHANGES)
     for name in chosen(data_root).exchanges:
-        label = read_meta(path_of(data_root, name)).get("label")
-        found[name] = str(label) if label else name.title()
+        found[name] = label(data_root, name)
     return found
+
+
+def label(data_root: Path, exchange: str) -> str:
+    """The name of an exchange read through CCXT, as CCXT last gave it."""
+    saved = read_meta(path_of(data_root, exchange)).get("label")
+    return str(saved) if saved else exchange.title()
 
 
 def read_meta(path: Path) -> dict[str, object]:

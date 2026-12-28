@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { X } from "lucide-react";
+import AddExchanges from "./AddExchanges";
 import { api, post, type Workspace } from "./api";
 import InstrumentDetails from "./InstrumentDetails";
 import InstrumentOptions from "./InstrumentOptions";
@@ -76,6 +77,7 @@ export default function Instruments({ navigate }: Workspace) {
   const [columns, setColumns] = useState(remembered);
   const [picker, setPicker] = useState<"filter" | "columns" | null>(null);
   const [opened, setOpened] = useState<string[]>([]);
+  const [adding, setAdding] = useState(false);
 
   const go = (change: Partial<View>, replace = false) => {
     // Any change to what is chosen starts again at the first page.
@@ -301,6 +303,9 @@ export default function Instruments({ navigate }: Workspace) {
           {updated && (
             <span className="muted">Last updated {ago(updated)}</span>
           )}
+          <button aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            Add exchanges
+          </button>
           {!first && (
             <button
               className="primary"
@@ -317,6 +322,17 @@ export default function Instruments({ navigate }: Workspace) {
       )}
       {(start.error ?? list.error) && (
         <p role="alert">{(start.error ?? list.error)!.message}</p>
+      )}
+      {adding && (
+        <AddExchanges
+          navigate={navigate}
+          running={running || start.isPending}
+          add={(exchanges) => {
+            setAdding(false);
+            start.mutate(exchanges);
+          }}
+          close={() => setAdding(false)}
+        />
       )}
       {progress.length > 0 && (
         <section className="panel pad" aria-label="Refresh" aria-live="polite">

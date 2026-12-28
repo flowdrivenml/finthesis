@@ -39,10 +39,20 @@ TIMEOUT = 180.0
 AT_ONCE = 3
 _ANSWER_LIMIT = 256 * 1024**2
 
-POPULAR = (
-    "kraken", "krakenfutures", "coinbase", "kucoin", "mexc", "htx",
-    "bingx", "cryptocom", "bitfinex", "lighter", "dydx", "aster",
-)  # fmt: skip
+POPULAR = {
+    "kraken": "Kraken",
+    "krakenfutures": "Kraken Futures",
+    "coinbase": "Coinbase",
+    "kucoin": "KuCoin",
+    "mexc": "MEXC",
+    "htx": "HTX",
+    "bingx": "BingX",
+    "cryptocom": "Crypto.com",
+    "bitfinex": "Bitfinex",
+    "lighter": "Lighter",
+    "dydx": "dYdX",
+    "aster": "Aster",
+}
 # Our own exchanges and every other version of them that CCXT has.
 _OURS = (*EXCHANGES, "gate", "myokx")
 _LEFT_OUT = frozenset(("kucoinfutures", "kalshi", "polymarket", "interactivebrokers"))

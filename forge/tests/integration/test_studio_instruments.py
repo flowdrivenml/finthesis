@@ -7,11 +7,13 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from forge.instruments import store
 from forge.startup.context import ApplicationContext, build_context
 from forge.studio import app as studio
 from forge.studio import instruments as page
 from forge.studio.session import Session
 from forge.tests.unit.instruments.exchange_answers import NOW, edited, run, sample
+from forge.tests.unit.instruments.fake_ccxt import VERSION, FakeCcxt, market, saved_root
 
 DAY = 86_400 * 10**9
 
@@ -174,3 +176,51 @@ async def test_the_page_works_without_a_registry(
         assert (await client.get("/api/v1/datasets")).status_code == 409
         for path in ("", "/fields", "/coins", "/refresh"):
             assert (await client.get("/api/v1/instruments" + path)).status_code == 200
+
+
+@pytest.mark.anyio
+async def test_adding_and_removing_exchanges_through_ccxt(context: ApplicationContext) -> None:
+    refreshes = page.Refreshes(context, httpx.MockTransport(unreachable))
+    async with client(context, refreshes) as api:
+        without = (await api.get("/instruments/ccxt")).json()
+        assert without == {
+            "environment": None,
+            "version": None,
+            "environments": [],
+            "exchanges": [],
+        }
+        refused = await api.post("/instruments/refresh", json={"exchanges": ["kraken"]})
+        assert refused.status_code == 409 and "need CCXT" in refused.json()["detail"]
+
+        fake = FakeCcxt(context.paths)
+        fake.answer("kraken", market("BTC/USDT"), name="Kraken")
+        fake.answer("zonda", **{"raise": "AuthenticationError"})
+        offered = (await api.get("/instruments/ccxt")).json()
+        assert offered["version"] == VERSION
+        assert offered["environments"] == [{"id": fake.id, "name": "research", "version": VERSION}]
+        assert [e["name"] for e in offered["exchanges"][:2]] == ["kraken", "krakenfutures"]
+        assert not any(e["added"] for e in offered["exchanges"])
+
+        started = await api.post("/instruments/refresh", json={"exchanges": ["kraken", "zonda"]})
+        assert [e["label"] for e in started.json()["exchanges"]] == ["Kraken", "Zonda"]
+        assert refreshes.thread
+        refreshes.thread.join(timeout=60)
+        done = {
+            e["exchange"]: e for e in (await api.get("/instruments/refresh")).json()["exchanges"]
+        }
+        assert done["kraken"]["state"] == "done"
+        assert done["zonda"]["state"] == "failed" and "needs a login" in done["zonda"]["message"]
+
+        listed = (await api.get("/instruments")).json()
+        assert [(r["exchange"], r["symbol"]) for r in listed["rows"]] == [("kraken", "BTCUSDT")]
+        one = {"exchange": "kraken", "section": "spot", "symbol": "BTCUSDT"}
+        details = (await api.get("/instruments/details", params=one)).json()
+        assert details["through"] == f"ccxt {VERSION}" and details["about"] == "Kraken spot"
+
+        kept = await api.post("/instruments/ccxt/remove", json={"exchange": "kraken"})
+        assert {e["name"] for e in kept.json()["exchanges"] if e["added"]} == {"zonda"}
+        assert (await api.get("/instruments")).json()["rows"] == []
+        assert (saved_root(context.paths) / "kraken.parquet").is_file()
+        # Added again, its saved list is there before anything is fetched.
+        store.choose(context.paths.data_root, add=["kraken"])
+        assert len((await api.get("/instruments")).json()["rows"]) == 1

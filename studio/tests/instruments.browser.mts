@@ -195,6 +195,46 @@ test("find instruments and their details", { timeout: 180_000 }, async () => {
     await details.getByRole("button", { name: "Copy symbol" }).waitFor();
     await shot("options");
 
+    // More exchanges: nothing to choose from until CCXT is installed.
+    await page.goto(new URL("/instruments", page.url()).href);
+    await page.getByRole("button", { name: "Add exchanges" }).click();
+    const more = page.getByRole("region", { name: "Add exchanges" });
+    await more.getByText("CCXT is not installed yet").waitFor();
+    await more.getByRole("button", { name: "Create an environment" }).waitFor();
+    await more.getByRole("button", { name: "Close" }).click();
+
+    await promisify(execFile)(python, ["tests/ccxt_seed.py"], { env });
+    await page.reload();
+    await page.getByRole("button", { name: "Add exchanges" }).click();
+    const popular = more.getByRole("region", { name: "Popular" });
+    await popular
+      .getByRole("checkbox", { name: "Kraken", exact: true })
+      .check();
+    await more.getByLabel("Search exchanges").fill("zonda");
+    await more.getByRole("checkbox", { name: "zonda" }).check();
+    await shot("add");
+    await more.getByRole("button", { name: "Add 2 exchanges" }).click();
+    await job.getByText("needs a login").waitFor();
+    await job.getByText("1 instruments").waitFor();
+
+    // Its records are marked as coming through CCXT.
+    await page
+      .getByRole("combobox", { name: /^Exchange/ })
+      .selectOption("kraken");
+    await page
+      .getByRole("status")
+      .filter({ hasText: /^1 instruments$/ })
+      .waitFor();
+    await table.getByRole("button", { name: /BTCUSDT/ }).click();
+    await details.getByText("Through CCXT 4.5.99").waitFor();
+    await shot("through-ccxt");
+
+    await page.getByRole("button", { name: "Add exchanges" }).click();
+    await more.getByRole("button", { name: "Remove Kraken" }).click();
+    await popular
+      .getByRole("checkbox", { name: "Kraken", exact: true })
+      .waitFor();
+
     // Nothing went out while looking around.
     assert.equal(outside, 0);
     await page.setViewportSize({ width: 390, height: 800 });

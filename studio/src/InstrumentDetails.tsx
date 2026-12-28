@@ -49,6 +49,19 @@ export default function InstrumentDetails({ selected, fields, show }: Props) {
         <>
           <p className="muted">{data.about}</p>
           <p className="mono in-symbol">{data.symbol}</p>
+          {data.through && (
+            <p className="muted">
+              Through CCXT {data.through.replace("ccxt ", "")}. Thanks to the{" "}
+              <a
+                href="https://github.com/ccxt/ccxt"
+                target="_blank"
+                rel="noreferrer"
+              >
+                CCXT
+              </a>{" "}
+              team and its contributors.
+            </p>
+          )}
           <button
             onClick={() =>
               navigator.clipboard
