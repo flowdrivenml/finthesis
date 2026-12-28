@@ -31,6 +31,7 @@ import {
   verdict,
 } from "./Decisions";
 import { BotWarning } from "./Safety";
+import { licenseOf, Notes } from "./Notes";
 
 export function Avatar({ item, size = 36 }: { item: Card; size?: number }) {
   const [failed, fail] = useState(false);
@@ -321,6 +322,7 @@ export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
         />
       )}
       <Why item={item} />
+      <Notes notes={item.notes} />
       <BotWarning item={item} />
       <div className="dc-meta">
         <Language name={item.language} />
@@ -340,7 +342,7 @@ export function RepositoryCard({ item, sort }: { item: Card; sort: Sort }) {
       </div>
       <div className="dc-meta muted">
         <span>Pushed {ago(item.pushed_at)}</span>
-        <span>{item.license ?? "No license listed"}</span>
+        <span>{licenseOf(item)}</span>
       </div>
       <div className="dc-card-foot">
         <PackageBadge item={item} short />
@@ -444,7 +446,11 @@ export function RepositoryTable({
                 {compact(item.forks)}
               </td>
               <td>{ago(item.pushed_at)}</td>
-              <td className="dc-optional">{item.license ?? "—"}</td>
+              <td className="dc-optional">
+                {item.notes?.some((n) => n.kind === "license") || item.license
+                  ? licenseOf(item)
+                  : "—"}
+              </td>
               <td>
                 <PackageBadge item={item} short />
               </td>

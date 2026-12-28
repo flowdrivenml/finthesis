@@ -870,6 +870,36 @@ min_stars = 30
 search_pages = 2
 
 [[categories]]
+id = "chart-patterns"
+on_demand = true
+name = "Chart patterns"
+group = "Trading interfaces"
+description = "Skill or astrology? Tools that find candle patterns, trend lines and chart shapes, so you can test them."
+icon = "search"
+color = "cyan"
+topics_any = ["candlestick-patterns", "candlestick-pattern", "chart-patterns", "trendlines", "support-and-resistance", "support-resistance", "smart-money-concepts"]
+keywords_any = ["candlestick pattern", "candlestick patterns", "chart pattern", "chart patterns", "trend line", "trend lines", "trendline", "trendlines", "support and resistance", "smart money concept", "smart money concepts"]
+# Signal sellers and trading bots are left out.
+excluded_topics = ["awesome", "awesome-list", "trading-bot", "trading-bots", "tradingbot", "trade-bot", "expert-advisor", "expert-advisors", "trading-signals", "forex-signals", "telegram-bot"]
+excluded_keywords = ["bot", "bots", "signal", "signals", "expert advisor", "expert advisors", "scalp", "scalper", "scalping", "auto trader"]
+# Words and topics that are enough to show a trading project, for one that is
+# in no other category. "trend lines" alone is not: any chart can have them.
+shows_trading = ["candlestick-patterns", "candlestick-pattern", "chart-patterns", "support-and-resistance", "support-resistance", "smart-money-concepts", "candlestick pattern", "candlestick patterns", "chart pattern", "chart patterns", "support and resistance", "smart money concept", "smart money concepts"]
+# Always here, even with few stars. A project the reader removed stays removed.
+repositories = [
+  "TA-Lib/ta-lib-python",
+  "TA-Lib/ta-lib",
+  "xgboosted/pandas-ta-classic",
+  "GregoryMorse/trendln",
+  "ednunezg/pytrendline",
+  "joshyattridge/smart-money-concepts",
+  "zeta-zetra/chart_patterns",
+  "keithorange/PatternPy",
+  "white07S/TradingPatternScanner",
+]
+min_stars = 20
+
+[[categories]]
 id = "pine-script"
 on_demand = true
 name = "Pine Script and TradingView"

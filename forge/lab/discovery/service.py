@@ -24,11 +24,22 @@ from forge.lab.environments import management, package_index, selection
 from forge.shared.errors import FinThesisError
 from forge.shared.paths import ProjectPaths
 
-from . import associations, classify, osv, query, relevance, reported, safety, specializations
-from .definitions import Category, CategoryView, Definitions, Rule, Subject, builtin
+from . import (
+    associations,
+    classify,
+    notes,
+    osv,
+    query,
+    relevance,
+    reported,
+    safety,
+    specializations,
+)
+from .definitions import NAMED, Category, CategoryView, Definitions, Rule, Subject, builtin
 from .github import GitHub, NotFound
 from .login import Login, LoginStatus
 from .models import Decision, Filters, PackageState, Reason, Repository, Sort
+from .notes import ProjectNote
 from .relevance import Label
 from .specializations import Fit, Specialization
 from .store import Store
@@ -64,6 +75,8 @@ class PackageSummary(BaseModel):
 
 
 class Card(BaseModel):
+    # Dated facts about this project, each with where it was read.
+    notes: list[ProjectNote] = Field(default_factory=list[ProjectNote])
     id: int
     full_name: str
     owner: str
@@ -283,6 +296,17 @@ def _standard_packages() -> dict[str, str]:
 
 # Topics and words that keep curated lists out of ordinary categories.
 LISTS = frozenset({"awesome", "awesome-list"})
+
+
+def trading_hint(categories: dict[str, list[str]], shows: dict[str, set[str]]) -> str:
+    """A reason enough to show a project that no other category holds."""
+    if not categories or not categories.keys() <= shows.keys():
+        return ""
+    for identity, reasons in categories.items():
+        for reason in reasons:
+            if reason.partition(": ")[2] in shows[identity]:
+                return reason
+    return ""
 
 
 def referenced(entry: query.Entry) -> bool:
@@ -579,6 +603,11 @@ class Discovery:
                 if entry := result.get(identity):
                     entry.decision = decision
             known = {item.id for item in builtin()}
+            shows = {
+                item.id: set(item.shows_trading)
+                for item in self.definitions.load()[0]
+                if item.shows_trading
+            }
             for entry in result.values():
                 entry.verdict = judge.judge(
                     entry.subject,
@@ -586,6 +615,8 @@ class Discovery:
                     entry.categories or {**entry.learn, **entry.emerging},
                     builtin=known,
                     tagged=entry.decision == "trading",
+                    named=any(NAMED in reasons for reasons in entry.categories.values()),
+                    hint=trading_hint(entry.categories, shows),
                 )
             growth = self.store.growth()
             for identity, entry in result.items():
@@ -714,6 +745,7 @@ class Discovery:
             bot=entry.bot,
             trusted=entry.trusted,
             warnings=entry.warnings,
+            notes=notes.for_repository(item.full_name),
         )
 
     def _enabled(self) -> set[str]:

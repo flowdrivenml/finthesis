@@ -71,6 +71,8 @@ export function blank(): Rule {
     keywords_any: [],
     excluded_topics: [],
     excluded_keywords: [],
+    repositories: [],
+    shows_trading: [],
     languages: [],
     licenses: [],
     min_stars: 0,

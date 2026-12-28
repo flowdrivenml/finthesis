@@ -76,6 +76,7 @@ export const categoryArt: Record<string, Print> = {
   "feature-engineering": "slices",
   "feature-stores": "drums",
   "finance-mcp": "bridge",
+  "chart-patterns": "lens",
   "financial-charting": "candles",
   "financial-datasets": "drums",
   "financial-econometrics": "spread",
