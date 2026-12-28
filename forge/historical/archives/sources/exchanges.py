@@ -556,26 +556,32 @@ class ExchangeSource:
                         if marker not in filename:
                             raise DiscoveryError("Unrecognized OKX archive filename.")
                         file_id = filename.split(marker, 1)[0]
-                        if file_id.endswith("-futureschain"):
-                            # Historical dated-futures bundles identify a family, not a contract.
+                        if file_id.endswith(("-futureschain", "-optionchain")):
+                            # Dated futures and option bundles identify a family, not a contract.
+                            chain, kind = (
+                                ("-optionchain", "OPTION")
+                                if file_id.endswith("-optionchain")
+                                else ("-futureschain", "FUTURES")
+                            )
                             suffix = (
                                 r"-trades-\d{4}-\d{2}-\d{2}\.zip"
                                 if request.data_type == "trades"
                                 else r"-L2orderbook-5000lv-\d{4}-\d{2}-\d{2}\.tar\.gz"
                             )
                             if not (
-                                request.instrument_type == "future"
+                                request.instrument_type
+                                == ("option" if kind == "OPTION" else "future")
                                 and request.scope.kind == "family"
-                                and detail.get("instType") == "FUTURES"
+                                and detail.get("instType") == kind
                                 and detail.get("instFamily") == request.scope.identifier
                                 and returned_id == ""
                                 and re.fullmatch(
-                                    re.escape(request.scope.identifier + "-futureschain") + suffix,
+                                    re.escape(request.scope.identifier + chain) + suffix,
                                     filename,
                                 )
                             ):
                                 raise DiscoveryError(
-                                    "Invalid OKX futures family bundle metadata or filename."
+                                    "Invalid OKX family bundle metadata or filename."
                                 )
                         else:
                             self._validate_okx_id(request, file_id)
