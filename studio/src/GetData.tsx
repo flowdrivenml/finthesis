@@ -53,6 +53,20 @@ function remembered(): Then {
   }
 }
 
+/** Which markets of this kind there are, and where. */
+function close(kind: Catalogue["kinds"][number]) {
+  const names = { spot: "spot", perpetual: "perpetual", future: "dated" };
+  const found = (["spot", "perpetual", "future"] as const).flatMap((type) => {
+    const sources = kind.sources
+      .filter((source) => source[type] && !source.adapter)
+      .map((source) => source.name);
+    return sources.length
+      ? [`${sources.join(", ")} for ${names[type]} markets`]
+      : [];
+  });
+  return found.length ? `There is data from ${found.join("; ")}.` : "";
+}
+
 export default function GetData(workspace: Workspace) {
   return location.pathname.startsWith("/data-sources/") ? (
     <DataSources {...workspace} />
@@ -548,7 +562,7 @@ function Page(workspace: Workspace) {
                       {typing
                         ? own.symbol
                         : picked.map((i) => i.label).join(", ")}
-                      . Try the spot or perpetual market of the same coin.
+                      . {close(kind)}
                     </p>
                   )}
                 <ul className="gd-sources">

@@ -124,6 +124,19 @@ test("choose trades and get them", { timeout: 180_000 }, async () => {
     );
     await shot("get-data-light");
 
+    // When nothing has it, the page says which market does.
+    const chosen = page.url();
+    await page.goto(
+      new URL(
+        "/get-data?kind=funding&i=" + encodeURIComponent("BTC|USDT|spot||"),
+        chosen,
+      ).href,
+    );
+    await page
+      .getByText(/There is data from .* for perpetual markets/)
+      .waitFor();
+    await page.goto(chosen);
+
     // With the keyboard: a kind, then on to the next control.
     await kinds.getByRole("button", { name: /^Bars/ }).focus();
     await page.keyboard.press("Enter");
